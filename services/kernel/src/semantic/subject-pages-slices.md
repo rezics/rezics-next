@@ -279,17 +279,29 @@ arrival, duplicate or intervening inverse starts a new turn. On failure
 each participant keeps its own source obligation and releases the turn.
 Remote writers and replay still use the ordinary owner transaction.
 
-When Links and Page run under one scheduler, a grouped direct inverse may
+When Links and Page run under one scheduler, a direct inverse may
 install its single matching version-one dependency at the same owner, even
-before the holder commands. An [inverse receipt](links-claim-initial-inverse.sql)
+before the holder commands for a grouped grant. A lone grant must first
+prove its committed private holder. An [inverse receipt](links-claim-initial-inverse.sql)
 only covers the Link copy. It never proves a Page obligation complete. The
 Page checkpoint must independently precede that exact birth. The Link receiver checks
 the source, relation and owner identities and passes the admitted event ID and
-original evidence. The store skips any previously changed owner. The ordinary Page
-receipt still runs its version comparison and advances its own checkpoint.
+original evidence. The store skips any previously changed owner. Page still
+checks each membership and advances its own checkpoint.
 An equal or newer version requires no new original. A prior owner change
 still requires independent repair. The combined transaction retains the full
 Links copy and erasure contract and cannot issue a role-free Page marker.
+
+Page may [confirm the installed memberships](subject-page-publication-owner-receipt.sql)
+for one unchanged Subject owner and at most 32 distinct foreign source homes.
+Require every full owner, subject and relation component key, present version
+one, original event ID and exact known time on a single snapshot under the
+active destination fence. Versions only increase and removals retain their
+tombstone. A complete match avoids opening a second command. A busy fence,
+changed owner, missing row or different evidence returns the whole group to
+the ordinary versioned write. Lost replies repeat the check from the Page
+checkpoint. [Native coverage](../../test/semantic/links.test.ts) checks both
+single and grouped grants after an interrupted inverse delivery.
 
 The native store slice owns the producer schemas in
 `semantic/events.ts:SEMANTIC_EVENTS`, already spread into

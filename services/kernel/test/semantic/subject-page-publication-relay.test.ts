@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { createPool } from '../../src/database/pool.ts';
+import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { noEffect, runCommand, type CommandEvent, type CommandTransaction } from '../../src/command/command.ts';
 import { projectBatch, type CloudEvent, type Envelope } from '../../src/events/log.ts';
@@ -250,36 +250,25 @@ async function checkpoint(relay: Relay, partition: number) {
 
 // Only checkpoint transport is faulted. Every source read and destination transaction delegates unchanged.
 // A size-one pool also makes holding a source checkout across a home change observably impossible.
-function checkpointFault(pool: Pool) {
-  const original = pool.connect.bind(pool);
-  let armed = false;
-  let failures = 0;
-  (pool as any).connect = async () => {
-    const client = await original();
-    const query = client.query.bind(client);
-    const release = client.release.bind(client);
-    (client as any).query = (...args: any[]) => {
-      const sql = typeof args[0] === 'string' ? args[0] : args[0]?.text;
-      if (armed && /UPDATE\s+core\.consumer_checkpoint/i.test(sql ?? '')) {
-        armed = false;
-        failures++;
-        return Promise.reject(new Error('Injected loss after destination commit before checkpoint CAS'));
-      }
-      return (query as any)(...args);
-    };
-    client.release = (...args) => {
-      client.query = query;
-      client.release = release;
-      release(...args);
-    };
-    return client;
-  };
-  return {
-    arm() {
-      armed = true;
-    },
-    count: () => failures,
-  };
+async function expectLostCheckpoint(run: () => Promise<unknown>) {
+  // Observe both direct pool reads and checked-out commands without
+  // replacing pg's callback checkout used by pool.query on a single slot.
+  const message = 'Injected loss after destination commit before checkpoint CAS';
+  let attempts = 0;
+  await expect(
+    withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _args, dispatch) {
+          if (/UPDATE\s+core\.consumer_checkpoint/i.test(sql) && ++attempts === 1)
+            return Promise.reject(new Error(message));
+          return dispatch();
+        },
+      },
+      run,
+    ),
+  ).rejects.toThrow(message);
+  expect(attempts).toBe(1);
 }
 
 async function checkLocatorAdmissionGrowth(
@@ -580,7 +569,6 @@ test('durable Relay delivers dependency and original-time owner changes with res
   expect(sourceHome).not.toBe(ownerHome);
   const transport = createPool(db.url);
   transport.options.max = 1;
-  const fault = checkpointFault(transport);
   try {
     const p = await ports(transport);
     const native = await observed(sourceHome);
@@ -593,11 +581,7 @@ test('durable Relay delivers dependency and original-time owner changes with res
       BigInt((await db.admin.query('SELECT position::text FROM core.partition WHERE partition_no=$1', [ownerHome])).rows[0].position);
     const opening = await ownerPosition();
     const before = await checkpoint(p.relay, sourceHome);
-    fault.arm();
-    await expect(p.relay.run(sourceHome)).rejects.toThrow(
-      'Injected loss after destination commit before checkpoint CAS',
-    );
-    expect(fault.count()).toBe(1);
+    await expectLostCheckpoint(() => p.relay.run(sourceHome));
     const installed = await reverse(owner, subject);
     expect(installed.length).toBeGreaterThan(0);
     expect(installed.every((row) => row.route === owner.route && row.present)).toBe(true);
@@ -672,10 +656,7 @@ test('durable Relay delivers dependency and original-time owner changes with res
         subject.id,
       ])
     ).rows;
-    fault.arm();
-    await expect(restarted.run(ownerHome)).rejects.toThrow(
-      'Injected loss after destination commit before checkpoint CAS',
-    );
+    await expectLostCheckpoint(() => restarted.run(ownerHome));
     const target = (
       await db.admin.query(`SELECT * FROM semantic.subject_page_repair WHERE route=$1 AND subject_id=$2`, [
         subject.route,

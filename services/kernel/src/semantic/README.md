@@ -3043,12 +3043,20 @@ still-present holder. Each Links checkpoint retires only its own pages.
 
 When both relays share lifecycle, the same target command can install the
 [matching Page dependency](subject-pages-slices.md#partition-local-dependency-delivery).
-For N eligible origins this costs N holder originals plus one target original.
+For N eligible origins this costs N holder commits and one target commit.
+A lone private holder without an invitation can use that same target command
+when the Page checkpoint immediately precedes its sole dependency. Reopen
+the copy against the committed private transaction and compare its exact
+type and order in the inverse writer. On a changed target roll back the
+direct attempt, use ordinary receiving and reconcile the current key. A
+missing Page cut retains the ordinary path. This adds one holder lookup on
+an eligible solo grant. An unchanged, paired installation avoids the later
+key reconciliation and a separate Page write.
 Target-first delivery also pays one bounded claim statement with point reads per
 source, one receipt per inverse, and ordinary holder recovery and key checks.
 Independent Page confirmation still runs. [Native coverage](../../test/semantic/links.test.ts)
-includes an altered payload, a lost result before eight holders, separate
-Page cuts, partial acknowledgement and a rename between installations.
+includes an altered payload, a lost result before eight holders, a rename
+after a private holder check, separate Page cuts and partial acknowledgement.
 
 ### Adopted contribution evidence
 

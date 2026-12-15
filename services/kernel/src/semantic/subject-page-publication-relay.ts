@@ -23,6 +23,7 @@ import {
 import {
   applySubjectPageDependencyDelta,
   applySubjectPageDependencyPage,
+  confirmInitialDependencies,
   type ReceivedDependency,
   applySubjectPageOwnerChange,
   enqueueSubjectPageRepair,
@@ -80,8 +81,8 @@ export function createSubjectPagePublicationRelay({
   destinations?: RelationDestinations;
 }): Relay {
   const write = async (partition: number, rows: readonly ReceivedDependency[]) => {
+    if (await confirmInitialDependencies(pool, partition, rows)) return;
     await runCommand(pool, { partition, clock }, async (tx) => {
-      // Even when a paired inverse committed, check each original CAS.
       const { installed, outbox } = await applySubjectPageDependencyPage(tx, rows);
       if (!installed) return noEffect(null);
       return { value: null, events: outbox.length ? outbox : await dependencyProgress(tx) };

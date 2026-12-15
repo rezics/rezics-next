@@ -58,6 +58,7 @@ import retainOwnerStatement from './subject-page-publication-owner-retain.sql';
 import readOwnerStatement from './subject-page-publication-owner-read.sql';
 import ownerDeltaStatement from './subject-page-publication-owner-delta.sql';
 import ownerPage from './subject-page-publication-owner-page.sql';
+import ownerReceipt from './subject-page-publication-owner-receipt.sql';
 import repairCASStatement from './subject-page-publication-repair-cas.sql';
 import fanoutCASStatement from './subject-page-publication-fanout-cas.sql';
 import bootstrapCASStatement from './subject-page-publication-bootstrap-cas.sql';
@@ -825,6 +826,52 @@ function repairEvent(
   };
 }
 export type ReceivedDependency = Omit<DependencyDelta, 'changeId'>;
+
+/** A paired inverse may already have installed this exact Page membership.
+ * Check the retained owner rows independently of Links, including after a
+ * restart. A miss anywhere leaves the whole group to the ordinary command. */
+export async function confirmInitialDependencies(pool: Pool, partition: number, inputs: readonly ReceivedDependency[]) {
+  const owner = inputs[0]?.owner;
+  if (
+    !owner ||
+    inputs.length > 32 ||
+    owner.kind !== 'subject' ||
+    routeOf(owner.key) !== owner.route ||
+    partitionOf(owner.route) !== partition ||
+    inputs.some(
+      (row) =>
+        row.owner.kind !== owner.kind ||
+        row.owner.route !== owner.route ||
+        row.owner.key !== owner.key ||
+        row.component.kind !== 'relation' ||
+        routeOf(row.component.key) !== row.subject.route ||
+        routeOf(row.subject.id) !== row.subject.route ||
+        partitionOf(row.subject.route) === partition ||
+        row.sourceVersion !== '1' ||
+        !row.present ||
+        row.time.evidence !== 'known' ||
+        !row.time.effectiveAt,
+    ) ||
+    new Set(inputs.map((row) => partitionOf(row.subject.route))).size !== inputs.length ||
+    new Set(inputs.map((row) => row.eventId)).size !== inputs.length
+  )
+    return false;
+  const result = await pool.query({
+    name: 'semantic_dependency_receipt_v1',
+    text: ownerReceipt.sql,
+    values: [
+      partition,
+      owner.route,
+      owner.key,
+      inputs.map((row) => row.subject.route),
+      inputs.map((row) => row.subject.id),
+      inputs.map((row) => encoded(row.component)),
+      inputs.map((row) => row.eventId),
+      inputs.map((row) => row.time.effectiveAt),
+    ],
+  });
+  return result.rows.length === 1;
+}
 
 /** One mutation per key at a single destination. A delayed arrival observes
  * the pending owner change under exactly the same fence as scalar delivery. */

@@ -210,16 +210,17 @@ export function initialLinkPage(
       const row = states.get(i.origin.partition);
       return row?.prepared && row.order_key === sample?.order_key && row.target_type === sample?.target_type;
     });
+    const dependencies = prepared.flatMap((i) =>
+      states.get(i.origin.partition)?.dependency_ready ? (initialLinkDependency(i) ?? []) : [],
+    );
     if (
       sample?.order_key != null &&
       sample.target_type !== null &&
-      prepared.length >= 2 &&
+      (prepared.length >= 2 || (cohort.length === 1 && dependencies.length === 1)) &&
       (await receive(
         { id: prepared[0]!.target, order: sample.order_key, type: sample.target_type },
         prepared.map((i) => i.origin),
-        prepared.flatMap((i) =>
-          states.get(i.origin.partition)?.dependency_ready ? (initialLinkDependency(i) ?? []) : [],
-        ),
+        dependencies,
       ))
     ) {
       for (const i of prepared) covered.add(i.origin.partition);
@@ -241,7 +242,11 @@ export function initialLinkPage(
   }
 
   return {
-    async join(link: Initial, holder: Promise<InitialHolderCommit>): Promise<'joined' | 'solo' | 'retry'> {
+    async join(
+      link: Initial,
+      holder: Promise<InitialHolderCommit>,
+      invited: boolean,
+    ): Promise<'joined' | 'solo' | 'retry'> {
       const group: Group = active.get(link.target) ?? { writing: new Map() };
       const home = link.origin.partition;
       if (priority || group.writing.size >= 32 || group.writing.has(home)) {
@@ -250,8 +255,9 @@ export function initialLinkPage(
       }
       active.set(link.target, group);
       group.writing.set(home, { link, holder });
+      let commit: InitialHolderCommit;
       try {
-        await holder;
+        commit = await holder;
       } catch (error) {
         group.writing.delete(home);
         if (!group.writing.size && active.get(link.target) === group) active.delete(link.target);
@@ -259,6 +265,12 @@ export function initialLinkPage(
       }
       if (!group.result) {
         active.delete(link.target);
+        // A sole private holder can still share the target commit with its
+        // own Page dependency. An invitation reserves the original split.
+        if (group.writing.size === 1 && !priority && !invited && receivePageDependencies && 'through' in commit) {
+          const { covered } = await deliver([{ ...link, commit }]);
+          return covered.has(home) ? 'joined' : 'solo';
+        }
         group.result = flush(group);
       }
       if ((await group.result).has(home)) return 'joined';

@@ -1428,7 +1428,7 @@ async function applyOrderedLinkBatch(
         const joined: { status?: 'joined' | 'solo' | 'retry'; private?: boolean } = {};
         try {
           await applyOutboundChanges(pool, outbound, undefined, pages, link, async (holder) => {
-            joined.status = await initial.join(link, holder);
+            joined.status = await initial.join(link, holder, invited);
             joined.private = 'through' in (await holder);
           });
           if (joined.status === 'joined') return envelopes.length;
