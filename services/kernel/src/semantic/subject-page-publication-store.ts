@@ -1,6 +1,11 @@
 import { IndirectSubjectBirth, subjectBirthInstall } from '../command/subject-birth.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
-import { closeInitialBookFacts, type InitialBookBody, type SemanticRecordSourceSet } from './record-source-set.ts';
+import {
+  closeInitialBookFacts,
+  currentSemanticRecordSourceSet,
+  type InitialBookBody,
+  type SemanticRecordSourceSet,
+} from './record-source-set.ts';
 import { jsonParameter } from '../database/json.ts';
 import workHomes from './subject-page-publication-homes.sql';
 import generationWitnesses from './subject-page-publication-witnesses.sql';
@@ -29,7 +34,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { globalReadEligibility, subjectReadEligibility } from './eligibility.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
-import { slotView } from './slots.ts';
+import { slotId, slotView } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
 import { readCandidateDisclosure } from './disclosure.ts';
 import { candidateSources, fencedIds } from './fences.ts';
@@ -1162,20 +1167,45 @@ export async function readSubjectPageFanoutWindow(
 // Keep tag admission identical to apps/web/src/subject/language.ts.
 const LANGUAGE_CODE = /^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$/;
 
+type CurrentWitness = {
+  property: string;
+  slot: string;
+  candidate: string;
+  view: Awaited<ReturnType<typeof slotView>>;
+  sources: Awaited<ReturnType<typeof candidateSources>>;
+};
+
 /** Two bounded descriptive slots, resolved by the same public selector as the native page. */
-async function readOriginalLanguage(client: PoolClient, subject: SubjectKey, routeKey: Uint8Array) {
+async function readOriginalLanguage(
+  client: PoolClient,
+  subject: SubjectKey,
+  routeKey: Uint8Array,
+  witness: CurrentWitness,
+) {
   for (const property of ['schema:name', 'schema:inLanguage']) {
-    const view = await slotView(client, subject.id, property, GLOBAL_CONTEXT);
+    // A Global witness can also supply the canonical display selection within this
+    // exact read-only snapshot. Never share between slots or command source sets.
+    const matched =
+      witness.property === property &&
+      witness.slot === slotId(subject.id, property) &&
+      !currentSemanticRecordSourceSet(client);
+    const view = matched ? witness.view : await slotView(client, subject.id, property, GLOBAL_CONTEXT);
     const selected = view.facts.filter(
       (fact) => fact.statement_id && (fact.body as { rank: string }).rank !== 'deprecated',
     );
     const gone = new Set<string>();
     for (let offset = 0; offset < selected.length; offset += 256) {
       const batch = selected.slice(offset, offset + 256);
-      const sources = await candidateSources(
-        client,
-        batch.map((fact) => ({ route: subject.route, subject_id: subject.id, candidate_id: fact.statement_id! })),
-      );
+      const sources =
+        matched &&
+        batch.length === 1 &&
+        batch[0]!.statement_id === witness.candidate &&
+        witness.sources.has(`${subject.id}\n${witness.candidate}`)
+          ? witness.sources
+          : await candidateSources(
+              client,
+              batch.map((fact) => ({ route: subject.route, subject_id: subject.id, candidate_id: fact.statement_id! })),
+            );
       for (const id of await fencedIds(
         client,
         routeKey,
@@ -1276,7 +1306,7 @@ export function createSubjectPagePublicationStore({ pool, access, clock, routeKe
             uncertain = true;
             return null;
           }
-          let proved: string | null = null;
+          let proved: CurrentWitness | null = null;
           const identities = witnesses(point.witnesses).slice(0, 8);
           for (const identity of identities) {
             if (routeOf(identity.key) !== subject.route) continue;
@@ -1327,18 +1357,18 @@ export function createSubjectPagePublicationStore({ pool, access, clock, routeKe
                 if (!disclosed) continue;
               }
             }
-            proved = identity.key;
+            proved = { property: located.property, slot: located.slot_id, candidate: identity.key, view, sources };
             break;
           }
           if (!proved) {
             uncertain = identities.length > 0 || point.readiness !== 'ready';
             return null;
           }
-          const originalLanguage = await readOriginalLanguage(client, subject, routeKey);
+          const originalLanguage = await readOriginalLanguage(client, subject, routeKey, proved);
           if (
             !(await gate(client)) ||
             !(await original(client)) ||
-            !(await readCandidateDisclosure(client, { subject: subject.id, candidate: proved }))?.disclosed
+            !(await readCandidateDisclosure(client, { subject: subject.id, candidate: proved.candidate }))?.disclosed
           )
             return null;
           const labels = Object.entries(state.labels)
