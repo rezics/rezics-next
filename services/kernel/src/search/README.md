@@ -2878,6 +2878,14 @@ selection and invalidation. The [mounted reader](../../test/search/book-word-fil
 checks both bindings, bounded privacy probes and automatic plan reuse on the
 fixed native fixture.
 
+The embedded [direct identity point](../semantic/identity-adapters/identity-epoch-read.ts)
+binds one scalar original, route and source home. Form the one-element arrays in
+SQL so that PostgreSQL can see the same source cardinality while comparing
+[generic and custom plans](https://www.postgresql.org/docs/18/sql-prepare.html).
+Control homes still come from the current mapping. Multi-key pages keep
+their array parameters. Two prepared plans can have similar visit counts
+and different estimated costs. Preserve the automatic plan selection check.
+
 In `mxntu6ul-1c3c1f76`, eight alternating First and Next pairs on one new
 connection used five custom plans and eleven generic executions. The separate
 names had used ten custom plans and six generic executions. The paired

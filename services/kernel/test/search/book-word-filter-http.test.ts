@@ -136,16 +136,15 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         return reply;
       });
     }
-    const openedKeywords = typeof query === 'object' && query.name === keywordDispatch ? query.values?.[10] : undefined;
-    if (changedKeyword && Array.isArray(openedKeywords) && openedKeywords[0] === changedKeyword) keywordObservations++;
-    const packetKeywords = typeof query === 'object' ? query.values?.at(-4) : undefined;
+    const openedKeyword = typeof query === 'object' && query.name === keywordDispatch ? query.values?.[10] : undefined;
+    if (changedKeyword && openedKeyword === changedKeyword) keywordObservations++;
+    const packetKeyword = typeof query === 'object' ? query.values?.at(-4) : undefined;
     if (
       changedKeyword &&
       typeof query === 'object' &&
       isKeywordClosing(query.name) &&
       query.values?.at(-1) === true &&
-      Array.isArray(packetKeywords) &&
-      packetKeywords[0] === changedKeyword
+      packetKeyword === changedKeyword
     ) {
       return Promise.resolve(result).then((reply) => {
         const group = reply.rows[0]?.identity?.direct_scope?.group;

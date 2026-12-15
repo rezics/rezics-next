@@ -765,16 +765,30 @@ async function readIdentityMappingsInSnapshot(
 }
 
 function directIdentityScopePage() {
-  const subjects = identityScopeSubjects('$1', '$2');
-  const group = identityScopeGroup('source.control_partition', 'source.terminal', 'source.epoch::bigint', '$1');
-  return `WITH mapping AS MATERIALIZED (${pageMappings.sql.trim().replace(/;$/, '')})
+  // A point always has one original, one route and one source home. Keep
+  // that cardinality visible when a caller prepares the whole disclosure.
+  // A redirect can still add an independently proved control home.
+  const point = ['ARRAY[$1::uuid]', 'ARRAY[$2::integer]', 'ARRAY[$3::integer]'] as const;
+  const mapping = pageMappings.sql
+    .trim()
+    .replace(/;$/, '')
+    .replace(/\$([123])\b/g, (_, n: string) => point[Number(n) - 1]!);
+  const subjects = identityScopeSubjects(point[0], point[1]);
+  const group = identityScopeGroup('source.control_partition', 'source.terminal', 'source.epoch::bigint', point[0]);
+  return `WITH mapping AS MATERIALIZED (${mapping})
     SELECT mapping.*, (SELECT json_build_object(
       'subjects', (SELECT COALESCE(json_agg(s ORDER BY s.id),'[]'::json) FROM (${subjects}) s),
       'group', (SELECT row_to_json(g) FROM (${group}) g)
     )
     FROM json_to_recordset(mapping.sources) AS source(original uuid,terminal uuid,control_partition integer,epoch text)
-    WHERE source.original=($1::uuid[])[1] AND source.terminal=source.original AND source.control_partition IS NOT NULL
+    WHERE source.original=$1::uuid AND source.terminal=source.original AND source.control_partition IS NOT NULL
     LIMIT 1) AS direct_scope FROM mapping`;
+}
+
+const directScopeSql = directIdentityScopePage();
+
+function directScopeQuery(original: string, route: number) {
+  return { text: directScopeSql, values: [original, route, partitionOf(route)] };
 }
 
 type ReleasedIdentityMappingRow = {
@@ -790,8 +804,7 @@ export function prepareReleasedIdentityScopePoint(original: string) {
   const routes = mappingRoutes(keys);
   const sourceHomes = new Set(routes.map(partitionOf));
   return {
-    text: directIdentityScopePage(),
-    values: [keys, routes, [...sourceHomes]],
+    ...directScopeQuery(original, routes[0]!),
     decode: (row: ReleasedIdentityMappingRow) => releasedMappingObservation(row, keys, routes, sourceHomes),
   };
 }
@@ -804,12 +817,15 @@ async function readReleasedMappingPage(
   sourceHomes: ReadonlySet<number>,
   withDirectScope = false,
 ) {
+  if (withDirectScope && (keys.length !== 1 || exactRoutes.length !== 1))
+    throw new TypeError('A direct identity scope requires one original');
   const {
     rows: [row],
   } = await client.query<ReleasedIdentityMappingRow>({
     name: withDirectScope ? 'semantic_identity_subject_scope_point_v1' : 'semantic_identity_page_mappings_v3',
-    text: withDirectScope ? directIdentityScopePage() : pageMappings.sql,
-    values: [keys, exactRoutes, [...sourceHomes]],
+    ...(withDirectScope
+      ? directScopeQuery(keys[0]!, exactRoutes[0]!)
+      : { text: pageMappings.sql, values: [keys, exactRoutes, [...sourceHomes]] }),
   });
   if (!row) throw new Error('Missing native identity page observation');
   return releasedMappingObservation(row, keys, exactRoutes, sourceHomes);
