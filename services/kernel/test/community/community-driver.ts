@@ -28,6 +28,7 @@ import { FollowCountUnavailableError } from '../../src/library/contract/index.ts
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import type { WorkClient } from '../../src/work/client.ts';
 import { createNativeLibraryWorkClient } from '../library/support/native-library-fixture-binding.ts';
+import { pendingSemanticErasure } from './support/erasure-settlement.ts';
 import { communityFollowCountsReady, prepareCommunityFollowCounts } from './support/follow-count-readiness.ts';
 import {
   contentGovernanceCredential,
@@ -424,6 +425,8 @@ export async function createCommunityDriver(
   options: {
     databaseUrl?: string;
     settleTimeoutMs?: number;
+    /** Only the Community erasure companion expects independent, unresolved Semantic custody. */
+    erasureRequests?: ReadonlyMap<string, string>;
     authPoolFactory?: ContentSystemOptions['authPoolFactory'];
     /** Request Following and progress consent in a shared Subject session. Access and exposure are independent. */
     sharedSubject?: boolean;
@@ -442,7 +445,7 @@ export async function createCommunityDriver(
     base.system.auth.ordinaryScopes.includes('atlas:read') !== Boolean(options.atlas)
   )
     throw new Error('Close the current Community driver before changing the registered client scopes');
-  return bindDriver(base, options.settleTimeoutMs ?? 30_000);
+  return bindDriver(base, options.settleTimeoutMs ?? 30_000, options.erasureRequests);
 }
 
 /** Ends the system and worker the file's drivers share. Call it once when the file is done. */
@@ -470,7 +473,11 @@ export async function queryCommunityDatabase<T extends QueryResultRow>(
   return (await shared.system.database.pool.query<T>(statement, values)).rows;
 }
 
-function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDriver {
+function bindDriver(
+  base: SharedCommunity,
+  settleTimeoutMs: number,
+  erasureRequests?: ReadonlyMap<string, string>,
+): CommunityDriver {
   const { system, kernel, worker, work, observer } = base;
   const pending = new Set<string>();
   let fixture: Fixture | undefined;
@@ -555,8 +562,16 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
         const maintenance = row.queueName === 'maintenance' || row.workflowName === 'library.followCountSweepBatch';
         return !maintenance || (row.status !== 'PENDING' && row.status !== 'ENQUEUED');
       });
-      for (const workflow of workflows) await result(workflow.workflowID);
-      if (!behind.rowCount && workflows.length === 0) return;
+      let busy = false;
+      for (const workflow of workflows) {
+        const hold = erasureRequests?.size
+          ? await pendingSemanticErasure(system.database.pool, erasureRequests, workflow)
+          : undefined;
+        if (hold === 'local-cleanup' || hold === 'pending-shared-custody') continue;
+        busy = true;
+        if (hold !== 'waiting') await result(workflow.workflowID);
+      }
+      if (!behind.rowCount && !busy) return;
       if (Date.now() >= deadline)
         throw new Error(
           `Production community worker did not settle: ${JSON.stringify({ behind: behind.rows, workflows, exitCode: worker.child.exitCode })}`,
