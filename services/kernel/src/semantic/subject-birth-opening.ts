@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import type { checkSubjectInput } from '@rezics/definitions/validate';
 import { currentCommand, type CommandTransaction } from '../command/command.ts';
 import { bindSubjectOpening } from '../command/subject-opening.ts';
+import type { subjectBirthInstall } from '../command/subject-birth.ts';
 import { jsonParameter } from '../database/json.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { Resource } from '../request/access.ts';
@@ -14,6 +15,8 @@ import type { SubjectFactPlan } from './contract/subject-values.ts';
 import type { DefinitionReleaseSelection } from './definition-release-read.ts';
 import { enrollRevisionErasureSource } from './erasure-producer.ts';
 import { isRelationProperty, itemFacts, type Fact } from './item.ts';
+import { labelOrderKey } from './link-keys.ts';
+import type { LinkChange } from './link-changes.ts';
 import type { ItemTypeDetails } from './public-subject-facts.ts';
 import { matchesTarget } from './targets.ts';
 import insertSubject from './create-subject.sql';
@@ -59,10 +62,45 @@ type Opened = {
   facts: readonly Fact[];
   revision: number;
   details: Map<string, ItemTypeDetails>;
+  named: { id: string; type: string; order: string } | undefined;
 };
 const allocated = new WeakMap<CommandTransaction, Opened>();
 export function openedSubject(tx: CommandTransaction) {
   return allocated.get(tx);
+}
+
+/** Send the exact target key observed at this receipt miss. Only the
+ * committed, independently witnessed receipt can later spare the holder
+ * writer. Links still validates the current target at inverse delivery. */
+export function prepareBirthHolder(
+  tx: CommandTransaction,
+  install: NonNullable<ReturnType<typeof subjectBirthInstall>>,
+  subject: string,
+  changes: readonly LinkChange[],
+) {
+  const named = allocated.get(tx)?.named;
+  const [edge] = changes;
+  if (
+    !named ||
+    changes.length !== 1 ||
+    !edge?.relation ||
+    !edge.present ||
+    !edge.project_outbound ||
+    edge.target !== named.id ||
+    edge.outbound_order !== 'name' ||
+    edge.context_id !== undefined ||
+    edge.suppressed ||
+    edge.source_type !== 'schema:Book' ||
+    edge.filter_value !== '00000000-0000-0000-0000-000000000000'
+  )
+    return;
+  const { partition, transactionId } = currentCommand(tx);
+  install.operations.initialHolder = () =>
+    tx.query({
+      name: 'semantic_prepare_birth_holder_v1',
+      text: 'SELECT semantic.prepare_birth_holder($1, $2, $3, $4, $5, $6)',
+      values: [partition, transactionId, subject, named.id, named.order, named.type],
+    });
 }
 
 function statement(sql: string, offset: number) {
@@ -121,8 +159,11 @@ export function planBookBirth(
   const ranges = JSON.stringify(valid);
   if (ranges.length > 65_536) return;
   const fields = birthFields(facts, selection, true);
+  // This probe is part of the existing one-home target observation. Only
+  // nominate a single foreign target and never inline a wide label set.
+  const namedRoute = ids.length === 1 && home !== partitionOf(target.route) ? routes[0]! : null;
   const targetValues = readTypes['~standard'].query.encode({ partition_no: home, routes, subject_ids: ids });
-  const sql = `WITH visible AS MATERIALIZED (${statement(readTypes.sql, 5)})
+  const sql = `WITH visible AS MATERIALIZED (${statement(readTypes.sql, 6)})
     SELECT CASE WHEN $1::integer / 16 = $5::integer AND NOT EXISTS (
       SELECT FROM semantic.identity_epoch_mapping
       WHERE route=$1::integer AND original=$2::uuid
@@ -130,8 +171,14 @@ export function planBookBirth(
       AND NOT EXISTS (SELECT FROM visible
         WHERE agent_account_id IS NOT NULL OR NOT coalesce(($4::jsonb -> id) ? type, false))
     THEN json_build_object(
-      'birth', (SELECT row_to_json(b) FROM (${statement(insertSubject.sql, 5 + targetValues.length)}) b),
-      'targets', (SELECT coalesce(json_agg(row_to_json(v)), '[]') FROM visible v)
+      'birth', (SELECT row_to_json(b) FROM (${statement(insertSubject.sql, 6 + targetValues.length)}) b),
+      'targets', (SELECT coalesce(json_agg(row_to_json(v)), '[]') FROM visible v),
+      'labels', CASE WHEN $6::integer IS NOT NULL THEN (
+        SELECT CASE WHEN count(*) BETWEEN 1 AND 8 AND sum(octet_length(body::text))<=8192
+                    THEN jsonb_object_agg(language,body) END
+        FROM (SELECT language,body FROM semantic.current_label_fact
+              WHERE route=$6 AND subject_id=(SELECT id::uuid FROM visible LIMIT 1) LIMIT 9) labels
+      ) END
     ) END`;
   bindSubjectOpening(body, (tx, receipt) => {
     const command = currentCommand(tx);
@@ -158,12 +205,13 @@ export function planBookBirth(
     });
     return {
       sql,
-      values: [target.route, target.id, ids.length, ranges, command.partition, ...targetValues, ...input],
+      values: [target.route, target.id, ids.length, ranges, command.partition, namedRoute, ...targetValues, ...input],
       enroll: () => enrollRevisionErasureSource(tx, target.route, target.id, 1, true, receipt, true),
       accept(json) {
-        const { birth, targets } = JSON.parse(json) as {
+        const { birth, targets, labels } = JSON.parse(json) as {
           birth: { denied: boolean; source_revision: number };
           targets: Array<{ id: string; type: string; agent_account_id: null; agent_verified: boolean }>;
+          labels: Record<string, string> | null;
         };
         if (birth.denied === true) throw new AccountAgentWriteDeniedError(target.id);
         if (
@@ -178,7 +226,12 @@ export function planBookBirth(
           if (row.agent_account_id !== null || !ids.includes(row.id)) throw new TypeError('Unexpected Subject target');
           details.set(row.id, { type: row.type, agentAccountId: null, agentVerified: row.agent_verified });
         }
-        allocated.set(tx, { plan, facts, revision: birth.source_revision, details });
+        const sole = targets[0];
+        const named =
+          labels && sole && namedRoute !== null
+            ? { id: sole.id, type: sole.type, order: labelOrderKey(labels) }
+            : undefined;
+        allocated.set(tx, { plan, facts, revision: birth.source_revision, details, named });
       },
     };
   });

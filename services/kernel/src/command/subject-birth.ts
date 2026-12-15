@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { AuthoritativeTime, CommandAuthorization, CommandTransaction } from './command.ts';
 
 type Operation = () => Promise<unknown>;
-type Owner = 'grants' | 'identity' | 'facts' | 'components' | 'history' | 'canonicalCoverage';
+type Owner = 'grants' | 'identity' | 'facts' | 'components' | 'history' | 'canonicalCoverage' | 'initialHolder';
 type Installation = {
   readonly epoch: number;
   readonly position: bigint;

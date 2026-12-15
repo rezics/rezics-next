@@ -1,4 +1,10 @@
-import { birthFields, simpleBookFacts, openedSubject, planBookBirth } from './subject-birth-opening.ts';
+import {
+  birthFields,
+  simpleBookFacts,
+  openedSubject,
+  planBookBirth,
+  prepareBirthHolder,
+} from './subject-birth-opening.ts';
 import { prepareBirthCanonicalCoverage } from './canonical-birth-coverage.ts';
 import { IndirectSubjectBirth, subjectBirthInstall } from '../command/subject-birth.ts';
 import { jsonParameter } from '../database/json.ts';
@@ -511,6 +517,7 @@ async function writeSubjectNative(
   events.push(...linkChangeEvents(subjectId, 1, 0, changes));
   if (initialBook) {
     await publishInitialBookFacts(tx, subjectId, facts, options.release.release, sourceSet, events, body);
+    if (install && events.length === 3) prepareBirthHolder(tx, install, subjectId, changes);
     return result();
   }
   if (options.source && 'source' in options.source && options.routeKey)

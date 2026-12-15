@@ -3008,7 +3008,27 @@ No projection result substitutes for current read authorization or disclosure.
 When holders run first, the first committed holder closes the set of started
 copies. Each already owns a grant, has released its source read and has a
 bounded deadline. No grant waits for a future arrival. A failed holder cannot
-lend its proof. Isolated births still pay separate holder and target commits.
+lend its proof. An isolated birth without a prepared holder still pays
+separate holder and target commits.
+
+The [signed Book opening](subject-birth-opening.ts) can prepare one compact
+named Global holder and its first count on the original writer. The existing
+visible target probe reads at most nine labels, accepting one through eight
+within 8 KiB from the sole foreign target. Only a receipt miss can allocate.
+After the ordinary fence, History and deferred checks, the
+[holder proof](../../db/semantic/migrations/20261215081458_prepare_named_link_at_birth.sql)
+requires this transaction's authenticated terminal original, exact three
+events, compact fact, direct identity and open copy gate. A missing proof or
+busy gate leaves the ordinary receiver responsible.
+
+The original keeps its actor, operator and write basis. A separate copy ID
+and outbound receipt identify only this physical row. Commit checks its
+coordinates, original, system seal and absence of personal roles, locator
+and basis. A mismatched proof aborts the whole creation. This creates no
+extra position and advances no consumer. After restart the ordinary receiver
+must still verify the committed receipt, ordered cut, current target and
+inverse. [Signed coverage](../../test/semantic/book-create-home.test.ts)
+includes replay, an unpaired restart, a forged original and a late role.
 
 The [private initial holder](../../db/semantic/migrations/20261215050020_receive_private_initial_holder.sql)
 can install one new named Global edge and its first counter under the closed
@@ -3043,7 +3063,8 @@ still-present holder. Each Links checkpoint retires only its own pages.
 
 When both relays share lifecycle, the same target command can install the
 [matching Page dependency](subject-pages-slices.md#partition-local-dependency-delivery).
-For N eligible origins this costs N holder commits and one target commit.
+For N eligible origins this costs one target commit plus a separate holder
+commit per origin that did not already prepare its copy at creation.
 A lone private holder without an invitation can use that same target command
 when the Page checkpoint immediately precedes its sole dependency. Reopen
 the copy against the committed private transaction and compare its exact
