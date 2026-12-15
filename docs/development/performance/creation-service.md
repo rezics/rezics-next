@@ -1449,6 +1449,67 @@ arguments for the [paired ledger](models/creation_transition.csv) and
 both mixed budgets. To reconstruct the ledger pass
 `A="$E/derive6A.log" B="$E/derive6B.log"` in that order.
 
+### Does the saving survive the actual signed transition?
+
+At `5665a62b79e56`, create a keyword and 3,500 background Books. Analyze
+and clone the database before mounting the same authenticated command in
+each. Give each measured original a distinct home in the cohort. Match
+writer, key, submitted fields and order across arms. Every attempt still
+pays the rate check, Access, serializable command, real History and Source,
+deferred checks, durable commit and full reply. No publishers or socket
+listeners participate. This isolates the foreground.
+
+On the clone, use the submitted assertions to construct first Source
+membership within the owner. Derive the seal from the actual returned
+keys and a bounded post-trigger reread. Use the initial identity and
+type fences, check the prior mapping and the actual gate. Bind the
+erasure packet, continuation, three outbox events and holder to their
+original addresses. Retain the independent late checks. The live
+comparison replaces ten procedures, including both the opening and the
+terminal path, plus the corresponding initial Source input builder.
+
+On each host reverse both orders after four blocks. B starts with the
+candidate. A and B each measured 640 signed commands per arm after 32
+warm originals. Each arm recovered eight byte-identical replies, one per
+block. Per-host counts of rows attributed to the original transactions
+agreed in all 48 tables. For all 672 originals check submitted Facts,
+selected values, Source identifiers, order, digest, Page and holder state,
+and 8,704 role images across the packets. This checks membership with
+multiplicity, not arbitrary packet order. The cohorts cannot establish
+the safety of all direct writes, later withdrawals or uncommon shapes.
+
+| Four writers, one label | Opens / 160 | Two inputs, bytes each command | Whole CPU ms | PG CPU ms | Request ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A control | 188 | 2,112 | 23.49 | 17.93 | 28.39 |
+| A candidate | 186 | 1,096 | 21.62 | 16.44 | 26.69 |
+| B control | 183 | 2,112 | 17.18 | 13.07 | 21.49 |
+| B candidate | 183 | 1,096 | 17.18 | 13.40 | 20.81 |
+
+The input size covers just Fact and Source JSON in the **final opening**.
+Every warm and measured candidate took the proposed path. CPU and time
+cover all attempts. In the other six blocks on A, differences include
+increases. Across the eight blocks the whole CPU saving was 0.21 ms on
+A and −0.06 ms on B per original. A smaller payload alone does not
+explain a cheaper durable transition.
+
+On C add procedure and statement tracking, 64 originals per block. At
+one writer all 256 measured commands per arm succeeded on the first
+opening. The mean index scan count fell from 306.81 to 294.05. The old
+seal used 0.267 procedure self ms per original. Its replacement removed
+that call but increased the body from 0.605 to 0.882 self ms. Total self
+time changed from 6.646 to 6.639 ms. The actual membership still has to
+be derived and checked somewhere. At four writers one unrelated
+`maintain_freshness_home` control block alone spent 6.51 self ms per
+original. Its elapsed time cannot establish a CPU saving for changed
+procedures. Retain the ordinary command. Require an explanation for
+removed work beyond moving an obligation between its callers.
+
+The [native ledger](models/creation_native.csv) includes both orders.
+Run [creation_native.py](models/creation_native.py) without arguments to
+pool each shape per host, or pass `A="$E/live2A.log" B="$E/live2B.log"
+C="$E/profile1C.log"` to rebuild it. Never add the instrumented self
+times to process CPU or request duration.
+
 ## Does a smaller group of operations explain an increase in throughput?
 
 Keep the full [offer](models/window_service.csv), [attempt](models/creation_occupancy.csv)
