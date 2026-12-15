@@ -15,6 +15,7 @@ import { createAccess } from '../../src/access/index.ts';
 import { createRegistrationPorts } from '../support/registration-ports.ts';
 import { createRegistrationProofBindings } from '../../src/access/registration-proof.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
+import { commandTime, type AuthoritativeTime } from '../../src/command/command.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
@@ -54,7 +55,15 @@ let protectedNonmember: Person;
 let publicRealm: Realm;
 let protectedRealm: Realm;
 let scopes: string[] = [];
-let participationEvaluations = 0;
+
+type PostingAction = 'thread:create' | 'post:create';
+type PostingAttempt = {
+  action: PostingAction;
+  transactionTime: AuthoritativeTime;
+  actionTime: AuthoritativeTime | undefined;
+};
+const participationChecks: { accountId: string | null; realmId: string; time: AuthoritativeTime | undefined }[] = [];
+const postingAttempts: PostingAttempt[] = [];
 
 type Person = { accountId: string; bearer: string };
 type Realm = { realmId: string };
@@ -302,7 +311,15 @@ beforeAll(async () => {
       });
       const authorize = access.authorize.bind(access);
       access.authorize = async (client, actor, action, resource, evidence, time) => {
-        if (action === 'realm:participate') participationEvaluations++;
+        if (action === 'realm:participate') {
+          const accountId = actor.kind === 'account' ? actor.accountId : null;
+          participationChecks.push({ accountId, realmId: resource.id, time });
+        }
+        if (action === 'thread:create' || action === 'post:create') {
+          // Only the live action runs on the command transaction. Parent preparation also checks this action.
+          const transactionTime = commandTime(client);
+          if (transactionTime) postingAttempts.push({ action, transactionTime, actionTime: time });
+        }
         return authorize(client, actor, action, resource, evidence, time);
       };
       return access;
@@ -401,9 +418,31 @@ async function expectUnknownEquivalent(
   expect(problemSnapshot(target)).toEqual(problemSnapshot(missing));
 }
 
+async function publicPosting(action: PostingAction, path: string, request: CallOptions, delivery: 'new' | 'replay') {
+  const firstCheck = participationChecks.length;
+  const firstAttempt = postingAttempts.length;
+  const result = await call('POST', path, request);
+  expect(result.response.status).toBe(201);
+  // A receipt miss releases the preflight before admission. Two checks at the same T would leave one turn unproved.
+  const expected = delivery === 'new' ? 2 : 1;
+  const checks = participationChecks.slice(firstCheck);
+  const attempts = postingAttempts.slice(firstAttempt);
+  expect(checks).toHaveLength(expected);
+  expect(attempts).toHaveLength(expected);
+  expect(new Set(attempts.map((entry) => entry.transactionTime)).size).toBe(expected);
+  for (const [index, live] of attempts.entries()) {
+    expect(live.action).toBe(action);
+    expect(live.actionTime).toBe(live.transactionTime);
+    const check = checks[index]!;
+    expect(check.accountId).toBe(member.accountId);
+    expect(check.realmId).toBe(publicRealm.realmId);
+    expect(check.time).toBe(live.transactionTime);
+  }
+  return result;
+}
+
 test.serial('public Realm participants write content while a banned account keeps public reads', async () => {
-  const threadCheck = participationEvaluations;
-  const created = await call('POST', '/v1/threads', {
+  const opening = {
     bearer: member.bearer,
     key: crypto.randomUUID(),
     body: {
@@ -412,30 +451,34 @@ test.serial('public Realm participants write content while a banned account keep
       placeId: publicRealm.realmId,
       visibility: 'published',
     },
-  });
-  expect(created.response.status).toBe(201);
-  expect(participationEvaluations - threadCheck).toBe(1);
+  };
+  const created = await publicPosting('thread:create', '/v1/threads', opening, 'new');
   const threadId = created.value.thread.id as string;
+  expect(threadId).toBeString();
+  const replay = await publicPosting('thread:create', '/v1/threads', opening, 'replay');
+  expect(replay.value.thread.id).toBe(threadId);
 
-  const postCheck = participationEvaluations;
-  const post = await call('POST', `/v1/threads/${threadId}/posts`, {
+  const replies = `/v1/threads/${threadId}/posts`;
+  const reply = {
     bearer: member.bearer,
     key: crypto.randomUUID(),
     body: contentBody('A member replies in a public Realm.'),
-  });
-  expect(post.response.status).toBe(201);
-  expect(participationEvaluations - postCheck).toBe(1);
+  };
+  const post = await publicPosting('post:create', replies, reply, 'new');
+  expect(post.value.post.id).toBeString();
+  const repeated = await publicPosting('post:create', replies, reply, 'replay');
+  expect(repeated.value.post.id).toBe(post.value.post.id);
 
-  const reactionCheck = participationEvaluations;
+  const reactionCheck = participationChecks.length;
   const reaction = await call('PUT', `/v1/threads/${threadId}/reaction`, {
     bearer: member.bearer,
     key: crypto.randomUUID(),
     body: { kind: 'upvote' },
   });
   expect(reaction.response.status).toBe(200);
-  expect(participationEvaluations - reactionCheck).toBe(1);
+  expect(participationChecks.length - reactionCheck).toBe(1);
 
-  const mediaCheck = participationEvaluations;
+  const mediaCheck = participationChecks.length;
   const media = await call('POST', '/v1/media', {
     bearer: member.bearer,
     key: crypto.randomUUID(),
@@ -448,7 +491,7 @@ test.serial('public Realm participants write content while a banned account keep
     },
   });
   expect(media.response.status).toBe(201);
-  expect(participationEvaluations - mediaCheck).toBe(1);
+  expect(participationChecks.length - mediaCheck).toBe(1);
 
   const publicRead = await call('GET', `/v1/threads/${threadId}`, { bearer: banned.bearer });
   expect(publicRead.response.status).toBe(200);
@@ -675,7 +718,6 @@ test.serial('a content write has constant participation cost as unrelated Realms
     hotPartition: partitionOf(growthRoute),
     hotShare: 1,
     rows({ ordinal }) {
-
       const realmId = newId(growthRoute);
       const realmRevisionId = newId(growthRoute);
       const threadId = newId(growthRoute);
@@ -918,8 +960,7 @@ test.serial('a content write has constant participation cost as unrelated Realms
       await seed(database, population, { from: previous === 0 ? 0 : baseline + previous, to: baseline + scale });
     },
     async operation(_database, _scale, repetition) {
-      const before = participationEvaluations;
-      const result = await call('POST', '/v1/threads', {
+      const opening = {
         bearer: member.bearer,
         key: crypto.randomUUID(),
         body: {
@@ -928,9 +969,8 @@ test.serial('a content write has constant participation cost as unrelated Realms
           placeId: publicRealm.realmId,
           visibility: 'published',
         },
-      });
-      expect(result.response.status).toBe(201);
-      expect(participationEvaluations - before).toBe(1);
+      };
+      await publicPosting('thread:create', '/v1/threads', opening, 'new');
     },
   });
   expect(report.samples.map(({ scale }) => scale)).toEqual([256, 1024, 4096]);
