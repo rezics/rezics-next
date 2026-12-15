@@ -3,6 +3,7 @@ import {
   isProjectionCommandDeclined,
   isUnconfirmedCommandCommit,
   projectionCommandAttempt,
+  projectionSettlementAttempt,
   runCommand,
   runProjectionCommand,
   runProjectionReservation,
@@ -92,6 +93,7 @@ test('lost final reply retains only the attempted projection coordinate and neve
   const calls: string[] = [];
   const error = await observe(command, calls, true).catch((error) => error);
   expect(isUnconfirmedCommandCommit(error)).toBe(true);
+  expect(projectionSettlementAttempt(error)).toBeUndefined();
   expect(isProjectionCommandDeclined(error)).toBe(false);
   const attempted = projectionCommandAttempt(error)!;
   expect(attempted).toBeDefined();
@@ -104,6 +106,9 @@ test('lost final reply retains only the attempted projection coordinate and neve
 test('the mechanical owner refuses a foreign event, home or oversized payload before any durable change', async () => {
   const command = enrollment(3903);
   await expect(runProjectionCommand(pool, { ...command, events: [] })).rejects.toThrow('writer notification');
+  await expect(runProjectionReservation(pool, { ...command, operation: 'search_subject_confirm' })).rejects.toThrow(
+    'cannot emit events',
+  );
   await expect(
     runProjectionCommand(pool, { ...command, events: [{ ...command.events[0]!, subject: command.payload.original }] }),
   ).rejects.toThrow('writer notification');
@@ -201,4 +206,22 @@ test('reservation requires the complete pending original, current source and the
   await launch({});
   expect(await inspect()).toEqual({ ...before, dispatch_state: 'dispatched' });
   expect(isProjectionCommandDeclined(await launch({}).catch((error) => error))).toBe(true);
+  // A launch and a matching writer key cannot substitute for an acknowledged item.
+  const refusal = await runProjectionReservation(pool, {
+    partition,
+    operation: 'search_subject_confirm',
+    payload: {
+      ...payload,
+      observation,
+      writerEpoch: hold.epoch,
+      writerPosition: String(hold.through),
+      writerTransaction: hold.transactionId,
+      sourcePosition: String(hold.through),
+      intent: intent(hold.through),
+    },
+  }).catch((error) => error);
+  expect(isProjectionCommandDeclined(refusal)).toBe(true);
+  expect(projectionCommandAttempt(refusal)).toBeUndefined();
+  expect(projectionSettlementAttempt(refusal)).toBeUndefined();
+  expect(await inspect()).toEqual({ ...before, dispatch_state: 'dispatched' });
 });

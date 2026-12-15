@@ -78,6 +78,32 @@ uses digests for input files, Book, receipt, birth evidence and publisher target
   describe that one read. The new Book has no filter facts, so this check
   covers generic Discovery and leaves the two-page filtered visit independent.
 
+### Subject acknowledgement evidence
+
+Both Subject outcomes require the exact current active home, epoch, writer
+and index incarnation. A settled writer must have no token or identity
+close and must name the same visible transaction and cut as its settlement.
+The source version must cover the original birth. A positioned settlement
+must be strictly later than that version.
+
+An observed confirmation can share the source position. Require the exact
+slot-zero creation ID, position, home, route, payload and owner epoch from
+the independent census. Check the durable reservation and its admission
+cut, current checkpoint reset revision and the open gate for the same native
+allocation and consumer. Reject a reused enrollment transaction, unresolved
+intent, outstanding receipt, repair or deletion. Every receipt still needs
+independent consumer coverage. The observed cut supplies no new event.
+
+For the separate capacity sampler, [physical verification](book-publication-observer.mjs)
+checks both active registrations and physical UUIDs around complete shard
+responses. A Subject hit must match the settled external version as well
+as the original ID, type, home and physical target. A newer or older valid
+hit remains pending until a later sample proves a matching receipt and
+physical version within the original deadline. Discovery independently
+checks the semantic owner, Book key, home, physical target and exact
+document source position. Neither diagnostic can award one publisher
+credit from the other's receipt.
+
 Exit zero for the publication command requires a verified, acknowledged birth, both native publisher proofs,
 and all three observations by the shared deadline. The separate visit score still owns author readback and
 idempotent replay. One block cannot qualify sustained freshness, backlog stability or recovery.

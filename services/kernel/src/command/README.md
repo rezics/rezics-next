@@ -266,14 +266,22 @@ authoritative transaction clock. Run the owning native function on the current
 active home and conditionally advance **that same** epoch and position and append
 the event. Then send the explicit commit. A miss at the fence rolls everything back.
 
-Two fixed [operational reservations](../search/subject-birth-custody.ts) share
-that executor. A pending singleton creation can acquire its first writer token
-and subsequently commit its exact dispatch intent. Each takes a shared row lock
-on the identical active home, epoch and position after its owner checks and holds
-it to commit. Neither operation advances the home or acknowledges the original.
-Both change durable writer custody. Neither accepts events or issues a command
-receipt. An uncertain commit supplies no position or authority to continue.
-Settlement remains a positioned command.
+The [operational reservation executor](projection.ts) accepts only its
+closed list of native functions. Each operation locks the identical active
+home, epoch and position after its owner checks and holds the lock through
+explicit commit. It cannot append an event, advance the position, acknowledge
+work for another consumer or issue a positioned receipt. The
+[initial Link holder](../semantic/README.md#links-projection-write) has
+its own binding and owner checks.
+
+For a pending singleton creation, [Search](../search/subject-birth-custody.ts)
+uses separate reservations to acquire its first writer token, commit the
+exact dispatch intent and confirm a proved initial Book ACK. The first two
+operations supply no coordinate on uncertain commit. Only an uncertain
+confirmation exposes `projectionSettlementAttempt(error)` with the transaction
+ID, owner epoch, partition and observed `through` cut. It neither authorizes
+dispatch nor claims the event at that cut. It is distinct from
+`projectionCommandAttempt(error)`, which applies to positioned commands.
 
 The Search functions own generation, dispatch and settlement checks. Each phase
 has a separate durable outcome. Count every native statement, trigger and retry in

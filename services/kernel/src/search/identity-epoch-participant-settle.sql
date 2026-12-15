@@ -10,6 +10,7 @@ UPDATE search.identity_writer AS writer SET writer_token=NULL,
   settled_transaction_id=input.settled_transaction_id, settled_position=input.settled_position,
   visible_transaction_id=CASE WHEN input.source_position IS NULL THEN writer.visible_transaction_id ELSE input.settled_transaction_id END,
   visible_position=CASE WHEN input.source_position IS NULL THEN writer.visible_position ELSE input.settled_position END,
+  visible_as_observation=input.source_position IS NULL AND writer.visible_as_observation,
   source_position=COALESCE(input.source_position,writer.source_position),
   dispatch_state=CASE WHEN input.source_position IS NULL THEN 'cancelled' ELSE 'settled' END
 FROM input

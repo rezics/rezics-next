@@ -1,7 +1,7 @@
 SELECT p.epoch,p.position::text,g.consumer,g.incarnation,g.write_alias,
  w.closed_job::text,w.closed_epoch::text,w.closed_transaction_id::text,w.closed_position::text,
  w.writer_token::text,w.writer_transaction_id::text,w.writer_position::text,w.dispatch_state,
- w.settled_transaction_id::text,w.settled_position::text,w.visible_transaction_id::text,w.visible_position::text,
+ w.settled_transaction_id::text,w.settled_position::text,w.visible_transaction_id::text,w.visible_position::text,w.visible_as_observation,
  (c.transaction_id IS NOT NULL) AS close_proven
 FROM core.partition p
 JOIN search.identity_writer_gate g ON g.partition_no=p.partition_no AND g.physical_target=$2 AND g.owner_epoch=p.epoch

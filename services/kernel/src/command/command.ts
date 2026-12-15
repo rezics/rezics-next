@@ -29,9 +29,10 @@ import {
   reservationPlan,
   type ProjectionInput,
   type ProjectionReceipt,
+  type ProjectionSettlement,
   type ReservationInput,
 } from './projection.ts';
-export { isProjectionCommandDeclined } from './projection.ts';
+export { isProjectionCommandDeclined, type ProjectionSettlement } from './projection.ts';
 import noEffectFenceStatement from './no-effect-fence.sql';
 import { claimPublisherCoordination } from './publisher-coordination.ts';
 import readReceipt from './read-receipt.sql';
@@ -805,6 +806,13 @@ export async function preflightCommandReceipt<T>(
   return result === receiptNotFound ? undefined : result;
 }
 
+// An uncertain confirmation can only be resolved against the exact visible
+// writer. It supplies neither a positioned receipt nor dispatch authority.
+const settlementAttempts = new WeakMap<CommandCommitUncertainError, ProjectionSettlement>();
+export function projectionSettlementAttempt(error: unknown) {
+  return isUnconfirmedCommandCommit(error) ? settlementAttempts.get(error) : undefined;
+}
+
 const projectionAttempts = new WeakMap<CommandCommitUncertainError, ProjectionReceipt>();
 export function projectionCommandAttempt(error: unknown) {
   return isUnconfirmedCommandCommit(error) ? projectionAttempts.get(error) : undefined;
@@ -839,22 +847,28 @@ export async function runProjectionCommand(pool: Pool, input: ProjectionInput): 
 export async function runProjectionReservation(pool: Pool, input: ReservationInput) {
   const { partition } = input;
   const projection = reservationPlan(input);
-  const result = await runCommandLifetime(
-    pool,
-    { partition },
-    async () => ({ value: undefined, events: projection.events }),
-    false,
-    undefined,
-    projection,
-  );
-  if (result === receiptNotFound) throw new Error('Unexpected reservation receipt lookup');
-  return {
-    kind: 'reservation' as const,
-    partition,
-    epoch: result.epoch,
-    through: result.position,
-    transactionId: result.transactionId,
-  };
+  try {
+    const result = await runCommandLifetime(
+      pool,
+      { partition },
+      async () => ({ value: undefined, events: projection.events }),
+      false,
+      undefined,
+      projection,
+    );
+    if (result === receiptNotFound) throw new Error('Unexpected reservation receipt lookup');
+    return {
+      kind: 'reservation' as const,
+      partition,
+      epoch: result.epoch,
+      through: result.position,
+      transactionId: result.transactionId,
+    };
+  } catch (error) {
+    if (isUnconfirmedCommandCommit(error) && projection.settlement)
+      settlementAttempts.set(error, projection.settlement);
+    throw error;
+  }
 }
 
 async function runCommandLifetime<T>(
@@ -1115,6 +1129,7 @@ async function executeCommand<T>(
           dispatch?.checkpoint();
           if (projection) {
             projection.attempted = undefined;
+            projection.settlement = undefined;
             time = await measureCommandPhase('time_mint', async () => {
               const start = await client.query(
                 `BEGIN ISOLATION LEVEL SERIALIZABLE; SET LOCAL lock_timeout = '200ms';
@@ -1440,6 +1455,14 @@ async function executeCommand<T>(
               transactionId,
               epoch: row[0]!.epoch,
               position: BigInt(row[0]!.position),
+            });
+          else if (projection?.confirms)
+            projection.settlement = Object.freeze({
+              kind: 'settlement',
+              partition,
+              transactionId,
+              epoch: row[0]!.epoch,
+              through: BigInt(row[0]!.position),
             });
           await measureCommandPhase('commit', () =>
             dispatch ? dispatch.control('commit', () => client.query('COMMIT')) : commit(!noEffect || receipt !== null),

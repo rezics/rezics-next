@@ -21,6 +21,7 @@ KINDS = ('sql', 'begin', 'commit', 'rollback')
 WITH = {
     'search.subject_birth_reserve,core.partition': 'reserve',
     'search.subject_birth_launch,core.partition': 'launch',
+    'search.subject_birth_confirm,core.partition': 'confirm',
     'search.subject_birth_settle,core.partition,core.outbox': 'settle',
     'core.consumer_checkpoint,core.outbox,core.partition': 'checkpoint',
     'core.consumer_checkpoint,core.partition,core.outbox': 'shared_intake',
@@ -82,6 +83,8 @@ def census(directory, births):
         raise ValueError('Statement entries lost')
     result = dict(pg_status='complete')
     for name in GROUPS:
+        if name == 'confirm' and not totals[name, 'calls']:
+            continue  # Retain pre-confirmation arm columns for the original controls.
         for field in ('calls', 'rows', 'planning', 'execution', 'hits'):
             result[name + '_' + field] = totals[name, field] / births
     return result

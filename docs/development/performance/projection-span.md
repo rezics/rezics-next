@@ -105,8 +105,9 @@ reopens the pending checkpoint, reset revision and mutable envelope after
 the Source and physical allocation checks. Only the delivered intent can
 reach settlement. The two receipt transitions are in **one** transaction.
 Collapsing them to a single writer update changes the repair trigger's
-old-row evidence. The settlement position also supplies a real event. Its
-existence alone cannot establish another consumer's successful apply.
+old-row evidence. In this baseline the settlement position also supplied
+a real event. Its existence alone cannot establish another consumer's
+successful apply.
 Discovery still has reverse dependencies, partial delivery and per-home
 visibility checks. Keep the independent final comparisons, including a
 lost checkpoint race after a successful bulk.
@@ -271,6 +272,132 @@ the physical winner. Both protocols can wait between GET and settlement.
 Neither serializes an out-of-band cluster mutation against PostgreSQL.
 Current gate, epoch, token, version and intent checks remain mandatory.
 
+## Discovery acknowledgement timing
+
+A native C crossover exercised two cohorts of 160 signed originals. The
+first fixture ran control then candidate, the second candidate then
+control. Each arm had 80 originals. A single larger fixture reached the
+signed rate limit, so the comparison uses separate fixtures at the same
+admission settings. Keep eight active grants, ten ordinary homes, ten
+parked homes, a 50 ms dispatch cadence and the existing 100 ms refresh
+cadence. The candidate registered a positive bulk acknowledgement for
+the next refresh before the sender returned to ordinary admission.
+
+All 160 originals in each protocol settled. Under the existing protocol
+only 14 acknowledgements missed the first eligible barrier. All fourteen
+were the seven followers of the first packet in each fixture. Earlier
+registration eliminated those misses. Beyond startup the warm mean
+intervals from release to barrier were 42.40 and 48.56 ms for the
+control and 46.16 and 47.77 ms for the candidate. Total client SQL calls
+rose from 1,985 to 2,025, bulks from 29 to 31 and refreshes from 15 to 16.
+Process CPU was 660 and 714 ms respectively. Elapsed time changed by
+−98 ms in the first fixture and +51 ms in the second. Host pressure
+delayed setup. These elapsed samples cannot establish a throughput gain.
+
+Keep the existing handoff. The candidate changed an independently tested
+[visibility wait](../../../services/kernel/test/search/discovery-book-birth-publication.test.ts)
+and the proposed steady-state barrier loss was absent. The exposed time
+belongs mainly to waiting for the next physical refresh.
+
+## What the writer notification costs
+
+In the 60 s homeA write offer at 105/s, 4,926 originals made both
+indexes within 8.098 s. Through drain the original-position ledger
+contained 4,926 creations, 4,928 Search writer events, 5,742 Link
+events and 1,852 Page events. Seven consumers each traversed all 17,448
+positions. The marker had zero History consumer effects. The corresponding
+1,000/s mixed offer produced 3,002 births and 3,004 writer events. For
+each arm count the delta of slot-zero events by type, then sum each
+consumer's actual checkpoint displacement. Do not infer SQL writes from
+the number of positions.
+
+| homeA offer | Positions per original | Logical consumer advances | Checkpoint row updates | Partition updates | Outbox inserts |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 105 writes/s | 3.542 | 24.794 | 17.119 | 4.184 | 6.413 |
+| 1,000 mixed/s | 3.409 | 23.861 | 18.438 | 4.009 | 6.009 |
+
+Position and effect counts are from retained rows. Table activity comes
+from PostgreSQL statistics through the drain sample and includes retries
+and work by other owners. Collection delay can shift counts between arms.
+A private confirmation for every birth would remove one positioned write
+and seven logical advances at these exposures. That is 28.2% and 29.3%
+of logical advances. Exact suffix consumption can already coalesce the
+marker with its predecessor. The avoided updates must be measured.
+
+The [Subject reservation](../../../services/kernel/src/search/identity-epoch-participant.md#native-ordering-and-non-resurrection)
+leaves the confirmed writer on the exact original key. The single marker
+contains an empty object and no subject. History classifies it as
+[non-personal](../../../services/kernel/src/history/contract/contracts.ts).
+The two Search consumers can skip this maintenance position. Links,
+Page, provider review, rating classification and effects receive no
+new work from its payload. The 30 s
+[takeover check](../../../services/kernel/src/search/identity-epoch-participant-enroll.sql)
+dates positioned enrollment by its own event and a reservation by its
+native start time. It never needs a marker for a later positive outcome.
+No nonordinary marker is removed.
+
+The publication fence, writer token, repair revision and winner
+comparison still cover the transition. Enrollment invalidates prior
+repair evidence. A pending token cannot prove a winner. Only a validated
+initial acknowledgement for the same unchanged reservation can close
+at the source cut without advancing the clock again. The rank owner
+takes the durable effect in that transaction. Erasure still checks the
+exact settled transaction under its independent fence. A withdrawal
+requires its own deletion evidence. Neither the private ACK nor a
+checkpoint opens disclosure or supplies a canonical identity receipt.
+
+Compare the same committed originals through drain, including the new
+confirmation query, checkpoint work, every receiver's occupancy, retries,
+lag, useful HTTP outcomes and both publication deadlines. A reduced
+marker count without lower limiting service rejects the capacity claim.
+To restore positioned settlement for new positives, dispatch the
+existing positioned operation and retain both reader kinds until the
+previous observed holders have been replaced or retired. The database
+rejects a downgrade with live observed visibility.
+
+## What can still be shared
+
+Both destinations already coalesce a [rated Source read](../../../services/kernel/src/search/credit-index.ts)
+over at most four homes. Subject commits enrollment first. Discovery
+can arrive earlier. A late peer or a different cut reopens the proof.
+The prior 105/s charge of 0.592 groups per original exposes 4.74 calls
+at the saving of eight above. Applying that exposure to the laneCostB2
+arm 3 mix gives a sensitivity of 27.31 remaining calls per original.
+Even perfect groups of four at 15 calls would save only another
+`15 × (0.592 − 0.25) = 5.13` submissions and about 1.71 isolated leader
+ms. Combining client and occupied grant time would double-count the same
+intervals.
+
+A larger experiment would pair already funded predecessors on the same
+creation before either destination starts its source read. Authenticate
+the entire committed slot sequence and the native record set of the
+original transaction. The creation event contains the key alone.
+Membership of initial facts cannot attest current visibility, selected
+statements, credit, listing, rating, reference targets or release.
+Reuse immutable inputs within the sealed cohort only. Open the current
+owner observations and independent foreign dependencies, close them
+against those keys, then copy the two exact inputs for the destinations.
+Unpaired, moved, conflicting or unsupported work must keep its ordinary
+path. Do not wait on another home with a database checkout.
+
+As a falsifier, require at most three native submissions for that proof
+over four distinct paired homes, including the two listing lookups and
+the prior Discovery inventory. The upper exposure is then
+`15 × 0.592 + 2 + 1 − 3/4 = 11.13` calls per original. This assumes
+every original eligible and all current obligations actually proved by
+those three statements. It prices no change in engine time and claims
+no authorization from a batch. Reduced width, extra planning, proof
+rejections or higher admission occupancy can erase the gain.
+
+Retain one transaction per native home for each irreversible Subject
+boundary. A successful enrollment precedes any source work. Durable
+intent precedes transport. Confirmation consumes exact transport evidence.
+A single transaction cannot span the network or settle another owner's
+checkpoint. Independent dispatch and completion groups can share transport
+while retaining exact per-item effects. One-sided failures still require
+replay of the affected destination. Matching creation IDs alone never
+justify advancing both predecessors.
+
 ## Reproduce the ledger
 
 From this directory pass the returned series directories to the
@@ -293,4 +420,6 @@ disqualifies the whole statement comparison. The paidHandoffA2 1,000/s
 arm lost an entry and supplies no statement prices. The signatures here
 apply to the pre-intervention build. After combining the owner and Subject
 headers, its normalized statement may coincide with the later reanchor.
-Use the native client phase observation to distinguish them.
+Use the native client phase observation to distinguish them. The reducer
+reports private confirmations separately from positioned settlements
+when they appear in the sanitized statement census.

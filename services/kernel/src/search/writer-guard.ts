@@ -38,6 +38,8 @@ import {
   isUnconfirmedCommandCommit,
   noEffect,
   projectionCommandAttempt,
+  projectionSettlementAttempt,
+  type ProjectionSettlement,
   runCommand,
   type CommandTransaction,
 } from '../command/command.ts';
@@ -1010,7 +1012,7 @@ export type SearchWriterBarrier = Readonly<{
 export type SearchRetainedCopy = Readonly<{
   original: string;
   sourcePosition: bigint | null;
-  visible: IdentityNativeReceipt | null;
+  visible: IdentityNativeReceipt | ProjectionSettlement | null;
   enrollment: WriterEnrollment | null;
   state: 'enrolled' | 'dispatched' | 'settled' | 'cancelled';
 }>;
@@ -1065,7 +1067,7 @@ export type SearchWriterNativeCustody = SearchWriterGuard &
         actionDigest: string;
         previousPlan: string | null;
         firstAbsence: boolean;
-        previousVisible: IdentityNativeReceipt | null;
+        previousVisible: SearchRetainedCopy['visible'];
       }>
     >;
     dispatchIdentityAction(
@@ -1214,10 +1216,21 @@ type CopyRow = {
   source_position: string | null;
   visible_transaction_id: string | null;
   visible_position: string | null;
+  visible_as_observation: boolean;
   writer_transaction_id: string | null;
   writer_position: string | null;
   reservation_origin: string | null;
 };
+
+function writerVisibility(
+  partition: number,
+  row: Pick<CopyRow, 'owner_epoch' | 'visible_transaction_id' | 'visible_position' | 'visible_as_observation'>,
+): SearchRetainedCopy['visible'] {
+  if (row.visible_transaction_id === null || row.visible_position === null) return null;
+  const owner = { partition, epoch: row.owner_epoch, transactionId: row.visible_transaction_id };
+  const cut = BigInt(row.visible_position);
+  return row.visible_as_observation ? { ...owner, kind: 'settlement', through: cut } : { ...owner, position: cut };
+}
 
 function activeEnrollment(partition: number, row: CopyRow): WriterEnrollment | null {
   if (!row.writer_token) return null;
@@ -1228,7 +1241,7 @@ function activeEnrollment(partition: number, row: CopyRow): WriterEnrollment | n
 
 // Each join uses its native primary key. Preserve a missing copy separately from a missing or moved barrier.
 export const readRetainedWriterCopySql = `SELECT g.incarnation AS gate_incarnation,g.owner_epoch AS gate_epoch,
-  w.original_id::text,w.source_position,w.visible_transaction_id,w.visible_position,
+  w.original_id::text,w.source_position,w.visible_transaction_id,w.visible_position,w.visible_as_observation,
   w.writer_transaction_id,w.writer_position,w.reservation_origin,w.writer_token,w.dispatch_state,w.owner_epoch,w.incarnation
  FROM core.partition p
  JOIN search.identity_writer_gate g ON g.partition_no=p.partition_no AND g.physical_target=$2
@@ -1297,7 +1310,7 @@ export function createSearchWriterGuard(options: {
       original: row.original_id,
       state: row.dispatch_state,
       sourcePosition: row.source_position === null ? null : BigInt(row.source_position),
-      visible: point(partition, row.owner_epoch, row.visible_transaction_id, row.visible_position),
+      visible: writerVisibility(partition, row),
       enrollment: activeEnrollment(partition, row),
     };
   }
@@ -2175,7 +2188,10 @@ export function createSearchWriterGuard(options: {
             return true;
           } catch (error) {
             if (settleBirth) attempted = projectionCommandAttempt(error);
-            if (attempted && isUnconfirmedCommandCommit(error)) {
+            const attempt = attempted ?? (settleBirth && projectionSettlementAttempt(error));
+            if (attempt && isUnconfirmedCommandCommit(error)) {
+              const observed = 'through' in attempt;
+              if (observed && (attempt.partition !== partition || attempt.epoch !== enrollment.epoch)) throw error;
               const [book] = actions;
               const confirmed = await options.pool.query(
                 `SELECT 1 FROM search.identity_writer w JOIN core.partition p USING (partition_no)
@@ -2183,6 +2199,7 @@ export function createSearchWriterGuard(options: {
                    AND (w.writer_transaction_id,w.writer_position)=($6,$7)
                    AND (w.settled_transaction_id,w.settled_position,w.visible_transaction_id,w.visible_position)=($8,$9,$8,$9)
                    AND w.source_position=$10 AND w.dispatch_state='settled' AND w.writer_token IS NULL
+                   AND w.visible_as_observation=$11 AND p.position>=w.settled_position
                    AND p.epoch=w.owner_epoch AND p.write_state='active' AND p.moved_to IS NULL`,
                 [
                   partition,
@@ -2192,9 +2209,10 @@ export function createSearchWriterGuard(options: {
                   incarnation,
                   enrollment.transactionId,
                   String(enrollment.cut),
-                  attempted.transactionId,
-                  String(attempted.position),
+                  attempt.transactionId,
+                  String(observed ? attempt.through : attempt.position),
                   String(book!.version),
+                  observed,
                 ],
               );
               if (confirmed.rowCount === 1) return true;
@@ -2890,6 +2908,7 @@ export function createSearchWriterGuard(options: {
           source_position: string | null;
           visible_transaction_id: string | null;
           visible_position: string | null;
+          visible_as_observation: boolean;
           closed_job: string | null;
           closed_epoch: string | null;
           closed_transaction_id: string | null;
@@ -2939,10 +2958,7 @@ export function createSearchWriterGuard(options: {
           ).rows[0]?.plan_id ?? null;
         if (!previousPlan) throw unavailable('Previous Search original has no published and released writer handoff');
       }
-      const previousVisible =
-        before?.visible_transaction_id && before.visible_position
-          ? point(close.partition, close.epoch, before.visible_transaction_id, before.visible_position)
-          : null;
+      const previousVisible = before ? writerVisibility(close.partition, before) : null;
       if (!firstAbsence && !previousVisible)
         throw unavailable('Search original prior visibility requires retained writer custody');
       if (close.position > BigInt(Number.MAX_SAFE_INTEGER))
@@ -3066,7 +3082,7 @@ export function createSearchWriterGuard(options: {
         const rows = (
           await tx.query<CopyRow>(
             `SELECT original_id::text,source_position,visible_transaction_id,
-          visible_position,writer_transaction_id,writer_position,reservation_origin,writer_token,dispatch_state,owner_epoch,incarnation
+          visible_position,visible_as_observation,writer_transaction_id,writer_position,reservation_origin,writer_token,dispatch_state,owner_epoch,incarnation
           FROM search.identity_writer WHERE partition_no=$1 AND physical_target=$2
           ${frontier} ORDER BY original_id LIMIT 100`,
             parameters,
@@ -3729,7 +3745,7 @@ export type SearchIdentityWriterFence = Readonly<{
   state: 'draining' | 'closed';
   gate: IdentityNativeReceipt;
   writer: WriterEnrollment | null;
-  settlement: IdentityNativeReceipt | null;
+  settlement: SearchRetainedCopy['visible'];
   sourcePosition: bigint | null;
 }>;
 
@@ -3762,11 +3778,17 @@ export async function fenceSearchIdentityWriter(
       throw unavailable('Search writer incarnation or home requires native handoff custody');
     const point = (transactionId: string | null, position: string | null): IdentityNativeReceipt | null =>
       transactionId === null ? null : { partition, epoch: receipt.epoch, transactionId, position: BigInt(position!) };
+    // A cancelled successor keeps the prior visibility, but has a
+    // separate, positioned cancellation transaction of its own.
+    const settlement = (row: typeof previous) =>
+      row.visible_as_observation && row.visible_transaction_id === row.settled_transaction_id
+        ? writerVisibility(partition, row)
+        : point(row.settled_transaction_id, row.settled_position);
     const decode = (row: typeof previous): SearchIdentityWriterFence => ({
       state: row.writer_token === null ? 'closed' : 'draining',
       gate: point(row.closed_transaction_id, row.closed_position)!,
       writer: activeEnrollment(partition, row),
-      settlement: point(row.settled_transaction_id, row.settled_position),
+      settlement: settlement(row),
       sourcePosition: row.source_position === null ? null : BigInt(row.source_position),
     });
     if (previous?.closed_job) {
@@ -3794,7 +3816,7 @@ export async function fenceSearchIdentityWriter(
         state: previous?.writer_token ? ('draining' as const) : ('closed' as const),
         gate: receipt,
         writer: previous ? activeEnrollment(partition, previous) : null,
-        settlement: previous ? point(previous.settled_transaction_id, previous.settled_position) : null,
+        settlement: previous ? settlement(previous) : null,
         sourcePosition: previous?.source_position == null ? null : BigInt(previous.source_position),
       },
       events: changed(),

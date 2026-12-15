@@ -1,5 +1,5 @@
 export const lockSearchIdentityOriginalSql = `SELECT incarnation,owner_epoch,writer_token::text,dispatch_state,
-  source_position::text,visible_transaction_id::text,visible_position::text,closed_job::text,
+  source_position::text,visible_transaction_id::text,visible_position::text,visible_as_observation,closed_job::text,
   closed_epoch::text,closed_transaction_id::text,repair_locator
  FROM search.identity_writer
  WHERE (partition_no,physical_target,original_id)=($1,$2,$3) FOR UPDATE`;

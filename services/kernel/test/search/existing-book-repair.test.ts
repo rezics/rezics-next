@@ -208,9 +208,9 @@ test('a superseding writer reopens every original obligation before the generati
     });
     expect((await withScheduledRelay(f.db.pool, () => relay.run(reservedHome))).status).toBe('read');
     const positioned = await f.db.pool.query(
-      `SELECT count(*) FILTER(WHERE reservation_origin IS NULL)::integer AS positioned,
+      `SELECT count(*) FILTER(WHERE reservation_origin IS NULL AND NOT visible_as_observation AND settled_position>source_position)::integer AS positioned,
          count(*) FILTER(WHERE reservation_origin IS NOT NULL AND original_id=$3 AND reservation_position=1
-           AND writer_position=1 AND source_position=1 AND settled_position>writer_position)::integer AS reserved
+           AND writer_position=1 AND source_position=1 AND settled_position=writer_position AND visible_as_observation)::integer AS reserved
        FROM search.identity_writer WHERE physical_target=$1 AND original_id=ANY($2::uuid[]) AND dispatch_state='settled'`,
       [target, [...neighbours, reserved], reserved],
     );
@@ -327,6 +327,7 @@ test('a superseding writer reopens every original obligation before the generati
       const db = await f.db.admin.connect();
       try {
         for (const assignment of [
+          'visible_as_observation=false',
           'reservation_origin=gen_random_uuid()',
           'reservation_revision=pg_current_xact_id()',
           "reserved_at=reserved_at+interval '1 microsecond'",

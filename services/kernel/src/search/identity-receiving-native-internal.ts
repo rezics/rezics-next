@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import type { ProjectionSettlement } from '../command/command.ts';
 import type { IdentityFrontier, IdentityNativeReceipt, NativeStepWork } from '../semantic/identity-epoch-contract.ts';
 import type { PublicFilterProjectionFrontier } from '../semantic/index.ts';
 import type {
@@ -29,7 +30,7 @@ export type SearchNativeReceivingCopy = Readonly<{
   original: string;
   close: IdentityNativeReceipt;
   enrollment: IdentityNativeReceipt | null;
-  visible: IdentityNativeReceipt | null;
+  visible: IdentityNativeReceipt | ProjectionSettlement | null;
 }>;
 export type SearchNativeReceivingPreparation = Readonly<{
   selection: SearchIdentityReceivingSelection;
@@ -85,7 +86,7 @@ export type StoredCopy = Omit<SearchNativeReceivingCopy, 'close' | 'enrollment' 
   Readonly<{
     close: StoredReceipt;
     enrollment: StoredReceipt | null;
-    visible: StoredReceipt | null;
+    visible: StoredReceipt | (Omit<ProjectionSettlement, 'through'> & { through: string }) | null;
   }>;
 export type PlanRow = {
   source: StoredSource;
@@ -146,6 +147,7 @@ export type WriterRow = {
   settled_position: string | null;
   visible_transaction_id: string | null;
   visible_position: string | null;
+  visible_as_observation: boolean;
   source_position: string | null;
   changed_in_command: boolean;
 };

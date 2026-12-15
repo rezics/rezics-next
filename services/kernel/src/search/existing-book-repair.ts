@@ -28,6 +28,7 @@ type Copy = Readonly<{
         originPosition: string;
         revision: string;
         reservedAt: string;
+        observedVisibility: boolean;
       }
     | null;
   completed: string | null;
@@ -134,7 +135,8 @@ SELECT w.source_position::text AS position,w.settled_transaction_id::text AS att
          jsonb_build_object('kind','positioned','transaction',w.writer_transaction_id,'position',w.writer_position::text)
        ELSE jsonb_build_object('kind','reservation','transaction',w.writer_transaction_id,'through',w.writer_position::text,
          'origin',w.reservation_origin,'originPosition',w.reservation_position::text,'revision',w.reservation_revision::text,
-         'reservedAt',encode(timestamptz_send(w.reserved_at),'hex')) END AS writer,
+         'reservedAt',encode(timestamptz_send(w.reserved_at),'hex'),
+         'observedVisibility',w.visible_as_observation) END AS writer,
        w.settled_position::text AS completed
 FROM original o JOIN search.identity_writer_gate g ON (g.partition_no,g.physical_target)=(o.partition_no,$2)
 JOIN search.identity_writer w ON (w.partition_no,w.physical_target,w.original_id)=(o.partition_no,$2,o.subject_id)
@@ -143,7 +145,9 @@ WHERE (g.owner_epoch,g.incarnation,g.consumer,g.write_alias)=(k.epoch,$3,$4,$5) 
   AND w.writer_token IS NULL AND w.closed_job IS NULL AND w.dispatch_state='settled'
   AND w.writer_transaction_id IS NOT NULL AND w.writer_position<=w.source_position
   AND w.visible_transaction_id=w.settled_transaction_id AND w.visible_position=w.settled_position
-  AND w.source_position>0 AND w.source_position<w.settled_position AND w.settled_position<=o.position
+  AND w.source_position>0 AND w.settled_position<=o.position
+  AND ((NOT w.visible_as_observation AND w.source_position<w.settled_position) OR
+       (w.visible_as_observation AND w.reservation_origin IS NOT NULL AND w.source_position<=w.settled_position))
   AND w.repair_locator IS NULL AND w.repair_action IS NULL AND w.repair_receipt IS NULL AND w.repair_account IS NULL
   AND w.catalogue_delete_token IS NULL
 FOR SHARE OF g,w`;
