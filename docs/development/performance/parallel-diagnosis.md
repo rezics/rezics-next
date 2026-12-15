@@ -435,3 +435,49 @@ member has left. Other members may still be entitled to that grant. Reuse
 takes precedence over an observed PIT opening. The remaining bucket
 proves neither. Blank fields denote an unobserved population. Reproduce
 with `python3 -B models/admission_observations.py room RUN=DATA`.
+
+## When earlier replacement repeats the expensive read
+
+The five-second Book cut can be replaced by the next independent First.
+Nominate just one visitor after a previously reused cut reaches age four
+seconds (A) or three seconds (B). Keep the original expiry, the two
+separately admitted requests, the signed cursor and every disclosure check.
+A nomination starts a real opening. Only the matching completed Next can
+seal another session. A displaced, changed or unvisited opening has no
+replacement power. No process starts work on behalf of an idle page.
+
+LeadA kept HomeA's listeners and workers and the [client timing
+observer](models/listener_service.csv). Precede ABBA by 60 seconds
+of writes at 105/s. Use 60 seconds at 1,000 mixed starts/s for each
+following arm. Change the lead on both listeners between arms and collect
+the old counters before resetting them. An early claim is a nomination
+while the previous cut is younger than four seconds. It need not complete.
+The [opening and sealing events](models/rank_service.csv) also include
+ordinary visitors. Do not divide those totals to infer the success rate
+of the nominated visitors.
+
+| Order | Claims / early | PIT opens / seals | Reused visits | Other successful First visits over 500 ms | Search/s | Search p95 ms | On-time creations/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 25 / 0 | 158 / 62 | 15,049 | 325 | 127.75 | 435 | 45.00 |
+| B | 36 / 36 | 180 / 67 | 15,255 | 297 | 129.02 | 408 | 42.93 |
+| B | 30 / 30 | 144 / 104 | 15,282 | 602 | 134.58 | 1,134 | 46.48 |
+| A | 28 / 0 | 98 / 48 | 16,745 | 176 | 141.03 | 231 | 50.98 |
+
+The intervention reached all 66 B nominations. It also spent the
+five-second lifetime faster whenever a replacement succeeded. Both
+observations offered 120 seconds of mixed traffic per policy. B had
+68 extra opens, 61 extra seals and 1,257 fewer reused visits. In
+[the third arm](models/admission_tails.csv) 573 successful First visitors
+outside reuse incurred no checkout. Of these 494 spent over 500 ms.
+Waiting for another opening is expensive even for a visitor with no
+private query. Session checks reported 9 lifetime and 13 input failures
+in that arm. Starting earlier cannot preserve a changed input.
+
+The four arms shared a growing database. Throughput rose from 852.33
+to 914.17/s between A endpoints while listener consumption fell from
+1.831 to 1.632 cores. The sign of the change in complete searches/s
+reversed with the order. Retain the one-second lead. Paying for more
+replacement attempts did not demonstrate more successful reuse. A
+stronger experiment would concentrate the visitors to a cut on one
+executor and measure actual roster widths, repeated openings, spillover
+to Detail and creation, and the [full cost](models/origin_work.csv).
