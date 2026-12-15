@@ -18,7 +18,8 @@ import { createRealAccess } from './real-access.ts';
 import { newId, routeOf, partitionOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { linkProjection, LINKS_CONSUMER } from '../../src/semantic/links.ts';
-import { initialLink } from '../../src/semantic/initial-link-page.ts';
+import { initialLink, initialLinkDependency } from '../../src/semantic/initial-link-page.ts';
+import { confirmInitialDependencies } from '../../src/semantic/subject-page-publication-store.ts';
 import { createSubjectPagePublicationRelay } from '../../src/semantic/subject-page-publication-relay.ts';
 import { createRelationDestinations } from '../../src/semantic/relation-destinations.ts';
 import { labelOrderKey } from '../../src/semantic/link-keys.ts';
@@ -963,7 +964,74 @@ test('an ordered inverse page survives restart before any holder, without lendin
     ).toEqual([]);
     // Crash before any holder. Re-offer, advance Page first, then just one holder.
     expect(await offer(fresh().projectionPage!)).toBeUndefined();
-    for (const home of homes) expect((await pages.run(home)).status).toBe('read');
+    const first = homes[0]!;
+    const origin = await readCommittedProjectionEnvelope(
+      pool,
+      { partition: first, epoch: 1, position: 1n },
+      3,
+      'projector',
+    );
+    const delta = initialLinkDependency(initialLink([origin!])!)!;
+    const exact = (row: typeof delta) => confirmInitialDependencies(pool, receiver, [row]);
+    expect(await exact(delta)).toBe(true);
+    expect(await exact({ ...delta, eventId: origin!.events[0]!.id })).toBe(false);
+    expect(await exact({ ...delta, time: { ...delta.time, effectiveAt: '2000-01-01T00:00:00Z' } })).toBe(false);
+    expect(await exact({ ...delta, sourceVersion: '2' })).toBe(false);
+    expect(await exact({ ...delta, present: false })).toBe(false);
+    const conflict = await admin.connect();
+    try {
+      await conflict.query('BEGIN');
+      await conflict.query('SELECT 1 FROM core.partition WHERE partition_no=$1 FOR UPDATE', [receiver]);
+      expect(await exact(delta)).toBe(false);
+    } finally {
+      await conflict.query('ROLLBACK');
+      conflict.release();
+    }
+    // The committed owner row can answer a replay, but neither that read
+    // nor an inverse receipt owns the source checkpoint.
+    let reads = 0;
+    let writes = 0;
+    let commands = 0;
+    const countPage = <T>(run: () => Promise<T>) =>
+      withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          async query(sql, _args, dispatch) {
+            const result = await dispatch();
+            if (sql.includes('BEGIN ISOLATION LEVEL SERIALIZABLE')) commands++;
+            if (sql.includes('INSERT INTO semantic.subject_page_owner_dependency')) writes++;
+            if (sql.includes('AS receipt_epoch') && ++reads === 1) throw new Error('Lost owner receipt result');
+            return result;
+          },
+        },
+        run,
+      );
+    await expect(countPage(() => pages.run(first))).rejects.toThrow('Lost owner receipt result');
+    expect(
+      (
+        await admin.query('SELECT position::int FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=$2', [
+          first,
+          pages.consumer,
+        ])
+      ).rows,
+    ).toEqual([{ position: 0 }]);
+    const paired = homes.slice(0, 6);
+    const settled = await countPage(() =>
+      settleChangePage(pool, [
+        {
+          consumer: pages.consumer,
+          homes: paired.map((partition_no) => ({ partition_no, position: '1' })),
+          projection: pages.projectionPage!,
+        },
+      ]),
+    );
+    expect(settled.get(pages.consumer)).toEqual(new Set(paired));
+    expect((await countPage(() => pages.run(homes[6]!))).status).toBe('read');
+    expect({ reads, writes, commands }).toEqual({ reads: 3, writes: 0, commands: 0 });
+    // The eighth home had no Page predecessor. Its inverse alone cannot
+    // certify the missing owner row, so the actual owner command must run.
+    expect((await countPage(() => pages.run(homes[7]!))).status).toBe('read');
+    expect({ reads, writes, commands }).toEqual({ reads: 4, writes: 1, commands: 1 });
     expect(await position()).toBe(before + 2);
     const heads = async () =>
       (
