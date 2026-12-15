@@ -1,19 +1,22 @@
 -- One immutable opening, then the ordinary ordered index seek for only the remaining keys.
-WITH input AS NOT MATERIALIZED (SELECT :route::integer AS route, :subject_id::uuid AS id),
+WITH input AS NOT MATERIALIZED (
+  SELECT :route::integer AS route, :subject_id::uuid AS id, :after::bigint AS cursor_pos,
+         :scan_limit::integer AS scan_size, :limit::integer AS page_size
+),
 point AS MATERIALIZED (
   SELECT initial_changes,initial_effective_at FROM semantic.subject_page_publication
-  WHERE :after::bigint < 8 AND (route,subject_id)=(SELECT route,id FROM input) AND initial_changes IS NOT NULL
+  WHERE (SELECT cursor_pos FROM input) < 8 AND (route,subject_id)=(SELECT route,id FROM input) AND initial_changes IS NOT NULL
 ), opening AS MATERIALIZED (
   SELECT ordinal::bigint AS position
   FROM point CROSS JOIN LATERAL generate_series(1,jsonb_array_length(initial_changes)) AS slots(ordinal)
-  WHERE ordinal > :after::bigint
-  ORDER BY position LIMIT :scan_limit::integer
+  WHERE ordinal > (SELECT cursor_pos FROM input)
+  ORDER BY position LIMIT (SELECT scan_size FROM input)
 ), subject_page_source_window_replay AS MATERIALIZED (
   SELECT position FROM opening
   UNION ALL
   (SELECT position FROM semantic.subject_page_change
-   WHERE (route, subject_id) = (SELECT route, id FROM input) AND position > :after::bigint
-   ORDER BY position LIMIT (:scan_limit::integer - (SELECT count(*) FROM opening)))
+   WHERE (route, subject_id) = (SELECT route, id FROM input) AND position > (SELECT cursor_pos FROM input)
+   ORDER BY position LIMIT ((SELECT scan_size FROM input) - (SELECT count(*) FROM opening)))
 ), ordered AS (
   SELECT position, row_number() OVER (ORDER BY position) AS ordinal FROM subject_page_source_window_replay
 )
@@ -26,11 +29,11 @@ LEFT JOIN LATERAL (
          jsonb_build_object('shown',true,'digest',item->>'digest') AS after_state,
          initial_effective_at AS effective_at, 'known'::text AS evidence
   FROM point CROSS JOIN LATERAL (SELECT initial_changes->(ordered.position::integer-1) AS item) entry
-  WHERE ordered.ordinal <= :limit::integer AND ordered.position BETWEEN 1 AND jsonb_array_length(initial_changes)
+  WHERE ordered.ordinal <= (SELECT page_size FROM input) AND ordered.position BETWEEN 1 AND jsonb_array_length(initial_changes)
   UNION ALL
   SELECT change_id, component_kind, component_key, before_state, after_state, effective_at, evidence
   FROM semantic.subject_page_change
-  WHERE ordered.ordinal <= :limit::integer
+  WHERE ordered.ordinal <= (SELECT page_size FROM input)
     AND (route, subject_id, position) = ((SELECT route FROM input), (SELECT id FROM input), ordered.position)
   LIMIT 1
 ) change ON true
