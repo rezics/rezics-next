@@ -141,13 +141,13 @@ const statement = (property: string, content: string) => ({
 async function person() {
   return (await post('/v1/subjects', { type: 'schema:Person', labels: { en: 'Foreign native owner' } }, 201)).subject;
 }
-async function book(target?: string, extraLabels = false) {
+async function book(target?: string, labels: Record<string, string> = { en: 'Dependent' }) {
   return (
     await post(
       '/v1/subjects',
       {
         type: 'schema:Book',
-        labels: extraLabels ? { en: 'Dependent', de: 'Abhängig', fr: 'Dépendant', it: 'Dipendente' } : { en: 'Dependent' },
+        labels,
         statements: {
           'schema:url': [statement('schema:url', 'https://example.test/survivor')],
           ...(target ? { 'schema:author': [statement('schema:author', target)] } : {}),
@@ -157,11 +157,11 @@ async function book(target?: string, extraLabels = false) {
     )
   ).subject;
 }
-async function pair(extraLabels = false) {
+async function pair(labels?: Record<string, string>) {
   const owner = await person();
   let subject;
   do {
-    subject = await book(owner.id, extraLabels);
+    subject = await book(owner.id, labels);
   } while (partitionOf(routeOf(subject.id)!) === partitionOf(routeOf(owner.id)!));
   return { owner, subject };
 }
@@ -374,9 +374,30 @@ async function checkLocatorAdmissionGrowth(
 }
 
 async function locatorAdmission() {
-  // Exercise both scalar overflow and a complete original in this same real admission transaction.
-  const { owner, subject } = await pair(true);
+  // Each Book also declares a URL and an author. Six members still fit on the
+  // original. A seventh requires real scalar locator work for the primary event.
+  const labels = { en: 'Dependent', de: 'Abhängig', fr: 'Dépendant', it: 'Dipendente' };
+  const { owner, subject } = await pair({ ...labels, es: 'Dependiente' });
   const direct = await pair();
+  const continued = await pair(labels);
+  const custody = async (id: string) =>
+    (
+      await db.admin.query(
+        `SELECT s.members, coalesce(cardinality(s.initial_sources),0) +
+          (SELECT count(*)::int FROM semantic.record_source_set_member m
+           WHERE (m.partition_no,m.transaction_id)=(s.partition_no,s.transaction_id)) AS stored,
+           cardinality(o.images) AS images, cardinality(o.continuation) AS continuation
+         FROM semantic.subject b JOIN semantic.record_source_set s
+           ON (s.partition_no,s.transaction_id)=(b.route/16,b.recorded_transaction_id)
+         LEFT JOIN semantic.erasure_original o
+           ON (o.partition_no,o.transaction_id,o.subject_id)=(s.partition_no,s.transaction_id,b.subject_id)
+         WHERE (b.route,b.subject_id)=($1,$2) AND s.sealed`,
+        [routeOf(id), id],
+      )
+    ).rows;
+  expect(await custody(subject.id)).toEqual([{ members: 7, stored: 7, images: null, continuation: null }]);
+  expect(await custody(direct.subject.id)).toEqual([{ members: 3, stored: 3, images: 12, continuation: null }]);
+  expect(await custody(continued.subject.id)).toEqual([{ members: 6, stored: 6, images: 12, continuation: 6 }]);
   const home = partitionOf(routeOf(subject.id)!);
   const ownerHome = partitionOf(routeOf(owner.id)!);
   const locator = createSemanticLocatorEffect(db.pool);
@@ -396,12 +417,19 @@ async function locatorAdmission() {
     events: all.filter(e => e.sequence === event.sequence),
   });
   const birth = envelope(home, source, forward);
-  const directHome = partitionOf(routeOf(direct.subject.id)!);
-  const directSource = await observed(directHome);
-  const directEvent = directSource.find(e => e.type === dependencyType && e.subject === direct.subject.id)!;
-  const covered = envelope(directHome, directSource, directEvent);
-  const anchorId = effectWorkflowId(covered, 0, locator.name);
-  const coveredId = effectWorkflowId(covered, covered.events.indexOf(directEvent), locator.name);
+  const original = async (id: string) => {
+    const partition = partitionOf(routeOf(id)!);
+    const events = await observed(partition);
+    const event = events.find((e) => e.type === dependencyType && e.subject === id)!;
+    const input = envelope(partition, events, event);
+    return {
+      input,
+      anchorId: effectWorkflowId(input, 0, locator.name),
+      coveredId: effectWorkflowId(input, input.events.indexOf(event), locator.name),
+    };
+  };
+  const { input: covered, anchorId, coveredId } = await original(direct.subject.id);
+  const extended = await original(continued.subject.id);
   const done = envelope(ownerHome, destination, reverse);
   const empty = envelope(home, source, source.at(-3)!);
   const mixed = envelope(home, source, source.at(-1)!);
@@ -414,7 +442,9 @@ async function locatorAdmission() {
   const reverseId = effectWorkflowId(done, 0, locator.name);
   const admit = async (client: PoolClient) => {
     let jobs: ReadonlySet<string> = new Set();
-    await consumer.admit!(client, [birth, covered, done, empty, mixed], (ids) => { jobs = ids; });
+    await consumer.admit!(client, [birth, covered, extended.input, done, empty, mixed], (ids) => {
+      jobs = ids;
+    });
     return jobs;
   };
   const client = await db.pool.connect();
@@ -427,23 +457,34 @@ async function locatorAdmission() {
     expect(closed.has(id(0))).toBe(false);
     expect(closed.has(anchorId)).toBe(true);
     expect(closed.has(coveredId)).toBe(true);
+    expect(closed.has(extended.anchorId)).toBe(true);
+    expect(closed.has(extended.coveredId)).toBe(true);
     expect(closed.has(sibling)).toBe(true);
     expect(closed.has(reverseId)).toBe(true);
     expect(closed.has(emptyId)).toBe(true);
     expect(closed.has(effectWorkflowId(mixed, 0, locator.name))).toBe(false);
     expect(closed.has(effectWorkflowId(mixed, 1, locator.name))).toBe(false);
     expect(await admitted()).toEqual(closed);
-    const receipts = async () => (await client.query(
-      `SELECT h.workflow_id,h.state,h.coordinate_only,w.state AS barrier
+    const receipts = async () =>
+      (
+        await client.query(
+          `SELECT h.workflow_id,h.state,h.coordinate_only,w.state AS barrier
        FROM core.history_event_consumer h LEFT JOIN access.erasure_locator_work w USING(workflow_id)
-       WHERE h.workflow_id=ANY($1::text[])`, [[id(0), sibling, reverseId, anchorId, coveredId]])).rows;
-    expect(await receipts()).toEqual(expect.arrayContaining([
-      { workflow_id: id(0), state: 'open', coordinate_only: false, barrier: 'open' },
-      { workflow_id: anchorId, state: 'completed', coordinate_only: true, barrier: null },
-      { workflow_id: coveredId, state: 'transferred', coordinate_only: false, barrier: null },
-      { workflow_id: sibling, state: 'transferred', coordinate_only: false, barrier: null },
-      { workflow_id: reverseId, state: 'completed', coordinate_only: true, barrier: null },
-    ]));
+       WHERE h.workflow_id=ANY($1::text[])`,
+          [[id(0), sibling, reverseId, anchorId, coveredId, extended.anchorId, extended.coveredId]],
+        )
+      ).rows;
+    expect(await receipts()).toEqual(
+      expect.arrayContaining([
+        { workflow_id: id(0), state: 'open', coordinate_only: false, barrier: 'open' },
+        { workflow_id: anchorId, state: 'completed', coordinate_only: true, barrier: null },
+        { workflow_id: coveredId, state: 'transferred', coordinate_only: false, barrier: null },
+        { workflow_id: extended.anchorId, state: 'completed', coordinate_only: true, barrier: null },
+        { workflow_id: extended.coveredId, state: 'transferred', coordinate_only: false, barrier: null },
+        { workflow_id: sibling, state: 'transferred', coordinate_only: false, barrier: null },
+        { workflow_id: reverseId, state: 'completed', coordinate_only: true, barrier: null },
+      ]),
+    );
     await client.query('ROLLBACK TO before_handoff');
     expect(await receipts()).toEqual([]);
     await openLocatorWork(client, [{ workflow_id: anchorId, effect: locator.name }]);
