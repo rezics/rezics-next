@@ -7,7 +7,7 @@ import platform from '../../packages/composition/profiles/platform.json' with { 
 import classics from '../../fixtures/literature/classics.json' with { type: 'json' };
 import { characterOverviews } from './character-journey.mjs';
 import { captureBookJourneyFixture } from './book-journey-fixture.mjs';
-import { prepareCapacityReference } from './native-capacity.mjs';
+import { capacitySteps, prepareCapacityReference } from './native-capacity.mjs';
 import {
   bookJourneyCreateStatements,
   bookJourneyEvidenceText,
@@ -30,6 +30,38 @@ const bookCase = {
   evidenceSha256: { [first]: 'b'.repeat(64), [second]: 'c'.repeat(64) },
 };
 const fixture = { cases: [bookCase] };
+
+test('a refused arrival cannot hide another creation that remains open across interval boundaries', () => {
+  const log = (status, start, finish) =>
+    JSON.stringify({
+      msg:
+        'Mixed Scheduled Outcome ' +
+        JSON.stringify({
+          steps: [
+            {
+              step: 'create',
+              status,
+              correct: status === 201,
+              startedAtMs: start,
+              finishedAtMs: finish,
+            },
+          ],
+        }),
+    });
+  const report = capacitySteps([log(503, 1110, 1110), log(201, 1090, 1300)].join('\n'), 1000);
+  assert.deepEqual(report['create/503//false'].intervals100ms, { 1: { started: 1, finished: 1, busyMs: 0 } });
+  assert.deepEqual(report['create/201//true'], {
+    count: 1,
+    totalMs: 210,
+    worstMs: 210,
+    intervals100ms: {
+      0: { started: 1, finished: 0, busyMs: 10 },
+      1: { started: 0, finished: 0, busyMs: 100 },
+      2: { started: 0, finished: 0, busyMs: 100 },
+      3: { started: 0, finished: 1, busyMs: 0 },
+    },
+  });
+});
 
 test('Book journey fixture freezes two exact ranked pages and the complete Detail', () => {
   assert.equal(validateBookJourneyFixture(fixture), fixture);

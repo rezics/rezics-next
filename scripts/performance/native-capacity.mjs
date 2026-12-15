@@ -165,6 +165,40 @@ export async function prepareCapacityReference(origin, expected, record, request
   }
 }
 
+// Reduce the completed issuer log. Attribute a request to the intervals it
+// actually occupied, including work finishing after the offer closed.
+export function capacitySteps(log, windowStartMs) {
+  const steps = new Map();
+  const tag = 'Mixed Scheduled Outcome ';
+  for (const line of log.split('\n')) {
+    if (!line.includes(tag)) continue;
+    const message = JSON.parse(line).msg;
+    if (!message.startsWith(tag)) continue;
+    const turn = JSON.parse(message.slice(tag.length));
+    for (const { step, status, code, correct, startedAtMs, finishedAtMs } of turn.steps) {
+      const key = [step, status, code, correct].join('/');
+      const entry = steps.get(key) ?? { count: 0, totalMs: 0, worstMs: 0, intervals100ms: {} };
+      entry.count++;
+      entry.totalMs += finishedAtMs - startedAtMs;
+      entry.worstMs = Math.max(entry.worstMs, finishedAtMs - startedAtMs);
+      const start = startedAtMs - windowStartMs;
+      const finish = finishedAtMs - windowStartMs;
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(finish) || finish < start)
+        throw new Error('Invalid capacity step clock');
+      const first = Math.floor(start / 100);
+      const last = Math.floor(finish / 100);
+      for (let i = first; i <= last; i++) {
+        const bin = (entry.intervals100ms[i] ??= { started: 0, finished: 0, busyMs: 0 });
+        if (i === first) bin.started++;
+        if (i === last) bin.finished++;
+        bin.busyMs += Math.min(finish, (i + 1) * 100) - Math.max(start, i * 100);
+      }
+      steps.set(key, entry);
+    }
+  }
+  return Object.fromEntries(steps);
+}
+
 export async function nativeCapacity({
   root,
   output,
@@ -357,23 +391,7 @@ export async function nativeCapacity({
     throw new Error('Capacity issuer failed ' + failure + ' at ' + status);
   }
   record('report', report);
-  const steps = new Map();
-  const tag = 'Mixed Scheduled Outcome ';
-  for (const line of log.split('\n')) {
-    if (!line.includes(tag)) continue;
-    const message = JSON.parse(line).msg;
-    if (!message.startsWith(tag)) continue;
-    const turn = JSON.parse(message.slice(tag.length));
-    for (const { step, status, code, correct, startedAtMs, finishedAtMs } of turn.steps) {
-      const key = [step, status, code, correct].join('/');
-      const entry = steps.get(key) ?? { count: 0, totalMs: 0, worstMs: 0 };
-      entry.count++;
-      entry.totalMs += finishedAtMs - startedAtMs;
-      entry.worstMs = Math.max(entry.worstMs, finishedAtMs - startedAtMs);
-      steps.set(key, entry);
-    }
-  }
-  record('steps', Object.fromEntries(steps));
+  record('steps', capacitySteps(log, report.windowStartMs));
   const brief = {
     ...(repairTrial && { repairTrial }),
     profile: report.profile,
