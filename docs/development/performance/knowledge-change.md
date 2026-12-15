@@ -127,3 +127,65 @@ that observer.
 ```sh
 python3 -B models/origin_work.py homeA="$E/homeA/data"
 ```
+
+## Can the foreground sustain 105 arrivals/s without delivery?
+
+On B with two HTTP listeners and the Home A session allocation, use 240
+signed writers at 65/s for 30 seconds. Then offer 105/s for four 30 s
+windows. Use the same running processes and database throughout.
+DebtB instrumented the [relay lifecycle](../../../services/kernel/src/events/relays.ts)
+at `68702a6257cd0`. Before every offer send a monotonically numbered mode
+to each scheduler, including the separate relation worker. For the
+stopped mode await pause and idle for every participant. Require the seven
+names and matching acknowledgements, then wait 1.5 s in every mode.
+Keep all other services online. After the issuer and close census, release
+every participant. Continue the original publication observer and wait
+for two quiet samples before the next offer. The intervention is confined
+to the disposable trial. No public configuration allows this pause.
+
+| Order | Timely/s | Failed / late | p95 ms | Clean / all checkout ms per 201 | Retries per 201 | Both within 15 s | Last bound s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Active | 76.20 | 860 / 4 | 618.75 | 20.72 / 28.57 | 0.524 | 2,290 / 2,290 | 3.030 |
+| Stopped | 104.97 | 0 / 1 | 28 | 15.87 / 16.27 | 0.045 | 66 / 3,150 | 42.382 |
+| Stopped | 104.97 | 0 / 1 | 27 | 16.03 / 16.31 | 0.031 | 62 / 3,150 | 42.243 |
+| Active | 102.57 | 69 / 4 | 187 | 23.09 / 26.82 | 0.236 | 3,081 / 3,081 | 6.343 |
+
+Both stopped closes had exactly 3,150 positions and zero progress across
+all consumers. All seven caught up through 12,413 and 12,669 positions
+respectively, including the extra work produced during recovery. No
+issued request gave a wrong result. The first and last active offers
+differed by 26.37 timely responses/s. This is a growing database on a
+different host from A. Neither the latency ratio nor that difference
+isolates a product speedup. The second active arm reached higher throughput
+with a **slower** clean checkout. Its retry premium fell from 7.57 to
+3.72 ms and occupied sessions rose from 2.18 to 2.75.
+
+| Order | Offer + recovery CPU ms per birth | PostgreSQL share ms | Client backend WAL syncs at close / through recovery | Tuple changes at close / through recovery |
+| --- | ---: | ---: | ---: | ---: |
+| Active | 79.53 + 1.86 | 46.53 | 10.02 / 10.35 | 193.83 / 196.34 |
+| Stopped | 24.81 + 41.47 | 40.39 | 1.72 / 12.54 | 89.81 / 169.75 |
+| Stopped | 24.78 + 41.97 | 41.48 | 1.74 / 12.56 | 87.66 / 166.58 |
+| Active | 69.84 + 3.01 | 45.69 | 7.41 / 8.04 | 172.06 / 176.62 |
+
+The [delivery accounting](models/delivery_cost.csv) checks the actual
+receiver set and distances against the requested stop. The CPU split is
+at the nearest whole sample to offer end. Both stopped windows have a
+sample within 32 ms of the boundary. Release came 163 and 196 ms after
+the planned end. Recovery includes idle observation, competing services
+and consolidation. Cumulative database statistics can arrive later than
+the tuple changes. Include failed attempts, grouped flushes and all other
+users of the database in the denominators. In particular the host-wide
+number of syncs cannot be multiplied by the latency of one writer's commit.
+
+Even granting the stopped foreground price, the complete path still
+required 66.28 and 66.75 CPU ms per original. At 100/s that would consume
+6.63 to 6.68 cores **before** any Detail or ranked read traffic. Recovery
+after releasing the stopped schedulers ran for 33.49 and 32.68 seconds.
+Blindly alternating phases could not sustain the offer or respect the
+publication window. Reduce delivered work and interactions under load.
+Measure the original and the subsequent effects separately. Shortening
+only the acknowledgement would hide the larger cost.
+
+```sh
+python3 -B models/delivery_cost.py debtB="$E/debtB/data"
+```

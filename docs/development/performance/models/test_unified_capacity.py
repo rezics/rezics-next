@@ -12,6 +12,7 @@ from pathlib import Path
 import admission_observations
 import birth_overlap
 import capacity_service
+import delivery_cost
 import discovery_scope
 import native_screen
 import offer_screen
@@ -32,6 +33,26 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_paused_receivers_cannot_trade_incomplete_progress_for_another_lanes_advance(self):
+        names = ['search_1', 'search_2', *sorted(delivery_cost.ALL - {'search'})]
+
+        def snapshot(*distances):
+            return dict(checkpoints=[dict(consumer=k, positions=str(v)) for k, v in zip(names, distances, strict=True)])
+
+        before, drained = snapshot(*([1] * 7)), snapshot(*([4] * 7))
+        closed = snapshot(1, 1, *([2] * 5))
+        delivery_cost.verify('index', before, closed, drained, 3, 1)
+        for invalid in [snapshot(2, 1, *([2] * 5)), snapshot(1, 1, 1, *([2] * 4))]:
+            with self.assertRaises(ValueError):
+                delivery_cost.verify('index', before, invalid, drained, 3, 1)
+        with self.assertRaises(ValueError):
+            delivery_cost.verify('index', before, closed, snapshot(3, 5, *([4] * 5)), 3, 1)
+
+    def test_no_offer_or_recovery_credit_for_a_disappearing_table_counter(self):
+        prior = dict(tables=[dict(schemaname='core', relname='witness', n_tup_ins='3', n_tup_upd='0', n_tup_del='0')])
+        with self.assertRaises(ValueError):
+            delivery_cost.physical(prior, dict(tables=[]))
+
     def test_a_notification_can_have_more_slots_than_positions_and_a_partial_consumer(self):
         before = dict(changes=[], checkpoints=[])
         drained = dict(changes=[
