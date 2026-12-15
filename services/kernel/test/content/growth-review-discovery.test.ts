@@ -1,7 +1,6 @@
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { afterAll, expect, test } from 'bun:test';
-import { createHash } from 'node:crypto';
-import { fromPlainText, serializeDocument } from '@rezics/document';
+import { fromPlainText } from '@rezics/document';
 import { createThread } from '../../src/content/commands.ts';
 import { softDeletePost } from '../../src/content/erase-post.ts';
 import { restorePost } from '../../src/content/restore-post.ts';
@@ -9,8 +8,8 @@ import {
   createReviewDiscoveryEffect,
   processReviewDiscoveryPage,
 } from '../../src/content/review-discovery-lifecycle.ts';
-import { createReviewDiscoverySource } from '../../src/content/review-discovery.ts';
-import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { createReviewDiscoverySource, pendingReviewCensusHomes } from '../../src/content/review-discovery.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase, type Population } from '../support/growth.ts';
 import { observeSql } from './support/sql-observer.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
@@ -19,8 +18,6 @@ const scales = [256, 1024, 4096] as const;
 const routeKey = new Uint8Array(32).fill(73);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(8)]]) };
 const body = fromPlainText('A fixed native review discovery growth body.');
-const bodyBytes = Buffer.from(serializeDocument(body));
-const bodyDigest = createHash('sha256').update(bodyBytes).digest();
 
 const fixture = await standingFixture();
 let growth: GrowthDatabase | undefined;
@@ -29,12 +26,8 @@ afterAll(async () => {
   await fixture.close();
 });
 
-function requestAt(route?: number) {
-  for (;;) {
-    const idempotencyKey = Bun.randomUUIDv7();
-    if (route === undefined || anchorRoute(routeKey, idempotencyKey) === route)
-      return { idempotencyKey, requestId: Bun.randomUUIDv7(), deadline: Date.now() + 30_000 };
-  }
+function requestAt() {
+  return { idempotencyKey: Bun.randomUUIDv7(), requestId: Bun.randomUUIDv7(), deadline: Date.now() + 30_000 };
 }
 
 async function original(
@@ -78,7 +71,13 @@ async function invalidate(
   throw new Error('Review discovery growth fixture exceeded its durable bound');
 }
 
-function reviewPopulation(input: { route: number; authorId: string; boardId: string; subjectId: string }): Population {
+function reviewPopulation(input: {
+  route: number;
+  authorId: string;
+  boardId: string;
+  subjectId: string;
+  base: number;
+}): Population {
   return {
     name: 'review-discovery-native-population',
     hotPartition: partitionOf(input.route),
@@ -88,7 +87,26 @@ function reviewPopulation(input: { route: number; authorId: string; boardId: str
       const postId = newId(input.route);
       const revisionId = newId(input.route);
       const transactionId = newId(input.route);
+      const home = partitionOf(input.route);
+      const position = input.base + ordinal + 1;
       return {
+        'content.review_discovery_change': [
+          {
+            route: input.route,
+            partition_no: home,
+            thread_id: threadId,
+            position,
+            origin_id: transactionId,
+            origin: {
+              partition: home,
+              epoch: 1,
+              position: String(position),
+              eventIndex: 0,
+              id: transactionId,
+              type: 'com.rezics.content.post.erased.v1',
+            },
+          },
+        ],
         'content.thread': [
           {
             route: input.route,
@@ -129,7 +147,7 @@ function reviewPopulation(input: { route: number; authorId: string; boardId: str
             post_id: postId,
             revision_id: revisionId,
             body: null,
-            body_sha256: bodyDigest,
+            body_sha256: null,
             search_text: null,
             licence: 'MIT',
             subject_ids: [input.subjectId],
@@ -147,8 +165,12 @@ function reviewPopulation(input: { route: number; authorId: string; boardId: str
 
 type PlanNode = Readonly<{
   'Node Type': string;
+  'Subplan Name'?: string;
+  'Relation Name'?: string;
   'Index Name'?: string;
   'Actual Rows'?: number;
+  'Actual Loops'?: number;
+  'Rows Removed by Filter'?: number;
   Plans?: readonly PlanNode[];
 }>;
 function planNodes(node: PlanNode): PlanNode[] {
@@ -171,7 +193,8 @@ async function assertReviewWithheld(
 }
 
 test('Review discovery source versions and continued reads stay physically bounded at three native scales', async () => {
-  const author = (await fixture.context()).actor;
+  const signed = await fixture.context();
+  const author = signed.actor;
   const board = (
     await fixture.reader.query<{ route: number; board_id: string }>(
       "SELECT route,board_id FROM content.publication_policy WHERE realm_id IS NULL AND purpose='reviews'",
@@ -182,9 +205,18 @@ test('Review discovery source versions and continued reads stay physically bound
   if (typeof connectionString !== 'string') throw new Error('Native review pool has no connection string');
   growth = await openGrowthDatabase(connectionString);
   const db = growth;
-  const partition = 0x6a4;
-  const liveRoute = partition * 16 + 1;
-  const withheldRoute = partition * 16 + 2;
+  const authenticate = () =>
+    fixture.access.authenticate(signed.bearer, { pool: db.pool, deadline: Date.now() + 30_000 });
+  // A Review belongs to its author. Keep withheld rows after the live prefix.
+  const liveRoute = routeOf(author.accountId)!;
+  const partition = partitionOf(liveRoute);
+  const sweep = Array.from({ length: 100 }, (_, n) => partition - 50 + n);
+  const withheldRoute = liveRoute + 1;
+  expect(partitionOf(withheldRoute)).toBe(partition);
+  const withheldAuthor = newId(withheldRoute);
+  const discussionRoute = liveRoute - 1;
+  expect(partitionOf(discussionRoute)).toBe(partition);
+  const discussionAuthor = newId(discussionRoute);
   const subjectIds: string[] = [];
   const liveReviews: Array<{ id: string; itemId: string }> = [];
   const source = createReviewDiscoverySource(
@@ -204,7 +236,7 @@ test('Review discovery source versions and continued reads stay physically bound
     );
     const created = await createThread(
       { clock: () => new Date(), pool: db.pool, access: fixture.access, routeKey },
-      author,
+      await authenticate(),
       {
         kind: 'review',
         title: `Current review ${scale}`,
@@ -214,7 +246,7 @@ test('Review discovery source versions and continued reads stay physically bound
         placeId: GLOBAL_CONTEXT,
         visibility: 'published',
       },
-      requestAt(liveRoute),
+      requestAt(),
     );
     await invalidate(db.pool, created, 'com.rezics.content.thread.created.v1');
     const beforeDelete = (await source.read(partition, [created.value.threadId])).reviews[0]!;
@@ -224,7 +256,7 @@ test('Review discovery source versions and continued reads stay physically bound
     });
     const deleted = await softDeletePost(
       { clock: () => new Date(), pool: db.pool, access: fixture.access, routeKey },
-      author,
+      await authenticate(),
       { postId: created.value.itemId, reason: 'Growth lifecycle' },
       requestAt(),
     );
@@ -232,7 +264,7 @@ test('Review discovery source versions and continued reads stay physically bound
     expect((await source.hydrate(partition, [created.value.threadId])).reviews).toEqual([]);
     const restored = await restorePost(
       { clock: () => new Date(), pool: db.pool, access: fixture.access, routeKey },
-      author,
+      await authenticate(),
       created.value.itemId,
       requestAt(),
     );
@@ -243,6 +275,14 @@ test('Review discovery source versions and continued reads stay physically bound
     liveReviews.push({ id: created.value.threadId, itemId: created.value.itemId });
   }
 
+  // Hold the complete three-page public prefix fixed. Growing that prefix by
+  // one live review per scale adds a real request and its authorization.
+  for (const label of scales) await addLiveReview(label);
+  const frontier = await db.admin.query<{ position: string }>(
+    'SELECT position::text FROM content.review_discovery_frontier WHERE route=$1',
+    [partition * 16],
+  );
+  const base = Number(frontier.rows[0]!.position);
   const report = await checkGrowth(db, {
     name: 'Native review discovery continued current population',
     scales,
@@ -250,13 +290,49 @@ test('Review discovery source versions and continued reads stay physically bound
     repetitions: 1,
     warmups: 1,
     grow: async (growthDb, scale, previous) => {
-      await addLiveReview(scale);
       const subjectId = subjectIds.at(-1)!;
+      const hidden = scale - liveReviews.length;
+      // A merge can read every unrelated Post before the first matching
+      // Review. Give the earlier route a growing independent discussion
+      // population. It contributes no Review and no Review change.
+      const background = reviewPopulation({
+        route: discussionRoute,
+        authorId: discussionAuthor,
+        boardId: board.board_id,
+        subjectId,
+        base,
+      });
       await seed(
         { pool: growthDb.pool, admin: growthDb.admin },
-        reviewPopulation({ route: withheldRoute, authorId: author.accountId, boardId: board.board_id, subjectId }),
-        { from: previous, to: scale - 1 },
+        {
+          ...background,
+          name: 'discussion-posts-before-review-prefix',
+          rows(point) {
+            const rows = background.rows!(point);
+            return {
+              'content.thread': rows['content.thread']!.map((thread) => ({
+                ...thread,
+                title: 'An unrelated discussion',
+                kind: 'discussion',
+                review_subject_id: null,
+                review_live: true,
+              })),
+              'content.post': rows['content.post']!,
+              'content.revision': rows['content.revision']!,
+            };
+          },
+        },
+        { from: previous, to: scale },
       );
+      await seed(
+        { pool: growthDb.pool, admin: growthDb.admin },
+        reviewPopulation({ route: withheldRoute, authorId: withheldAuthor, boardId: board.board_id, subjectId, base }),
+        { from: Math.max(0, previous - liveReviews.length), to: hidden },
+      );
+      await growthDb.admin.query('UPDATE content.review_discovery_frontier SET position=$2 WHERE route=$1', [
+        partition * 16,
+        base + hidden,
+      ]);
       const count = await growthDb.admin.query<{ count: number }>(
         `SELECT count(*)::integer AS count FROM content.thread WHERE kind='review' AND route >= $1 AND route < $2`,
         [partition * 16, (partition + 1) * 16],
@@ -265,6 +341,15 @@ test('Review discovery source versions and continued reads stay physically bound
     },
     async warmup(growthDb) {
       const trace = observeSql(growthDb.pool);
+      expect(await pendingReviewCensusHomes(growthDb.pool, sweep, Date.now() + 30_000)).toEqual([partition]);
+      const scheduler = trace.records.find(({ statement }) => statement.includes('AS vacant'));
+      if (!scheduler) throw new Error('Missing Review scheduling observation');
+      const examined = await growthDb.admin.query<{ 'QUERY PLAN': Array<{ Plan: PlanNode }> }>(
+        `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${scheduler.statement}`,
+        [...scheduler.parameters],
+      );
+      const scheduleNodes = planNodes(examined.rows[0]!['QUERY PLAN'][0]!.Plan);
+      expect(scheduleNodes.some((node) => node['Index Name'] === 'thread_review_discovery_population_idx')).toBe(true);
       const first = await source.pageWithCut!(partition, null, 1);
       if (first.state !== 'ready' || !first.next || first.reviews.length !== 1)
         throw new Error('Native review page did not retain a bounded continuation');
@@ -288,24 +373,62 @@ test('Review discovery source versions and continued reads stay physically bound
       expect(current.sourceVersion).toBe(versions[0]!);
       expect(sparse).toBe(true);
       expect(first.next.token.length).toBeLessThan(65_536);
-      const candidateStatement = trace.records.find(
+      const seeks = trace.records.filter(
         ({ statement }) =>
           statement.includes("WHERE t.kind = 'review'") && statement.includes('ORDER BY t.route, t.thread_id LIMIT $5'),
       );
-      if (!candidateStatement) throw new Error('Native review population seek was not observed');
-      const plan = await growthDb.admin.query<{ 'QUERY PLAN': Array<{ Plan: PlanNode }> }>(
-        `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${candidateStatement.statement}`,
-        [...candidateStatement.parameters],
+      const opening = seeks.find(({ statement }) => statement.includes('WITH candidates AS MATERIALIZED'));
+      const continuation = seeks.find(({ statement }) => !statement.includes('WITH candidates AS MATERIALIZED'));
+      if (!opening || !continuation) throw new Error('Missing native Review opening or continuation');
+      // A merge starting at the first post can pass the second-page probe.
+      // Exercise the actual continuation at the middle and end of the tail.
+      const anchors = await growthDb.admin.query<{ id: string }>(
+        `WITH ranked AS (
+           SELECT thread_id, row_number() OVER (ORDER BY thread_id DESC) AS n, count(*) OVER () AS total
+           FROM content.thread WHERE kind='review' AND route=$1
+         )
+         SELECT thread_id::text AS id FROM ranked WHERE n IN (9, total / 2) ORDER BY n`,
+        [withheldRoute],
       );
-      const root = plan.rows[0]!['QUERY PLAN'][0]!.Plan;
-      const nodes = planNodes(root);
-      expect(nodes.some((node) => node['Index Name'] === 'thread_review_discovery_population_idx')).toBe(true);
-      expect(nodes.some((node) => node['Node Type'] === 'Sort')).toBe(false);
-      expect(root['Actual Rows']).toBeLessThanOrEqual(5);
+      expect(anchors.rows).toHaveLength(2);
+      const extra = anchors.rows.map(({ id }) => ({
+        statement: continuation.statement,
+        parameters: [...continuation.parameters.slice(0, 2), withheldRoute, id, 5],
+      }));
+      for (const seek of [opening, continuation, ...extra]) {
+        const plan = await growthDb.admin.query<{ 'QUERY PLAN': Array<{ Plan: PlanNode }> }>(
+          `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${seek.statement}`,
+          [...seek.parameters],
+        );
+        const root = plan.rows[0]!['QUERY PLAN'][0]!.Plan;
+        const nodes = planNodes(root);
+        // Both paths must limit the raw population before optional point
+        // reads. Only the returned prefix may require ordering afterwards.
+        const population = nodes.find((node) => node['Subplan Name'] === 'CTE review_prefix');
+        if (!population || population['Node Type'] !== 'Limit') throw new Error('Missing Review page limit');
+        const input = planNodes(population);
+        expect(input.some((node) => node['Index Name'] === 'thread_review_discovery_population_idx')).toBe(true);
+        expect(input.some((node) => node['Node Type'].includes('Sort'))).toBe(false);
+        for (const table of ['thread', 'post', 'review_discovery_change']) {
+          const reads = nodes.filter((node) => node['Relation Name'] === table);
+          expect(reads.length).toBeGreaterThan(0);
+          for (const read of reads) {
+            expect(read['Node Type']).toContain('Index');
+            expect(
+              (read['Actual Rows']! + (read['Rows Removed by Filter'] ?? 0)) * read['Actual Loops']!,
+            ).toBeLessThanOrEqual(5);
+          }
+        }
+        for (const sort of nodes.filter((node) => node['Node Type'].includes('Sort'))) {
+          expect(sort.Plans?.[0]?.['Actual Rows']).toBeLessThanOrEqual(5);
+        }
+        expect(root['Actual Rows']).toBe(5);
+      }
       await trace.close();
     },
     async operation(growthDb) {
       const trace = observeSql(growthDb.pool);
+      expect(await pendingReviewCensusHomes(growthDb.pool, sweep, Date.now() + 30_000)).toEqual([partition]);
       const first = await source.pageWithCut!(partition, null, 1);
       if (first.state !== 'ready' || !first.next || first.reviews.length !== 1)
         throw new Error('Native review page did not retain a bounded continuation');
@@ -328,7 +451,7 @@ test('Review discovery source versions and continued reads stay physically bound
       const current = (await source.hydrate(partition, [first.reviews[0]!.id])).reviews[0]!;
       expect(current.sourceVersion).toBe(first.reviews[0]!.sourceVersion);
       expect(sparse).toBe(true);
-      expect(pages).toBeLessThanOrEqual(5);
+      expect(pages).toBe(4);
       expect(first.next.token.length).toBeLessThan(65_536);
       const controls = trace.records.filter(({ statement }) => /^(BEGIN|COMMIT|ROLLBACK|SET LOCAL)\b/i.test(statement));
       const seeks = trace.records.filter(

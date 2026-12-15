@@ -2225,6 +2225,27 @@ Review invalidation children use their native source partition key on the partit
 Original-envelope validation, durable workflow IDs and replay remain unchanged.
 
 The default Content supervisor registers `content.review-census.sweep` and its persistent hourly schedule.
+In each group of at most 100 homes the scheduling step checks installations
+and active home state on a native read snapshot. For a new active home with
+no move it seeks the first raw Review key in the home's 16 routes using
+`thread_review_discovery_population_idx`. One key is sufficient even when
+the Review is hidden, deleted or otherwise excluded. With no key, defer
+installation to a future sweep, even during invalidation. This creates no
+durable partition workflow, position, generation, proof of public absence
+or negative cache. The next sweep performs the seek again. A Review arriving
+after selection still uses normal publication and invalidation. Explicit
+maintenance can still install an empty page. Pending invalidation keeps
+the original initialization path for populated homes and continues to
+withhold every public census result. Existing installations keep their own
+continuation, reset, cut comparison and cleanup rules. The [growth check](../../test/content/growth-review-discovery.test.ts)
+includes a 100-home selection with a growing population on one of them.
+Opening and continuation seek the raw Review prefix on this index first.
+Only these keys may consult the first Post and latest lifecycle change.
+Read each through its own point lookup, retaining a Review with a missing
+Post for the ordinary disclosure decision. Both the cursor and exhaustion
+still count the withheld candidates. The growth check places unrelated
+discussions before the matching prefix and probes the middle and end of
+the populated route as well.
 Each sweep runs at most eight partition children concurrently. Each child processes at most eight durable pages,
 including cut resets, then yields to the next scheduled turn. It stops on exhaustion, preparing or unavailable;
 exceptions use the bounded durable-step retry policy. Every page constructs the anonymous native source with the

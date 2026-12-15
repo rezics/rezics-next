@@ -126,6 +126,40 @@ installed-cut checks, scheduling or host pressure. The second WAL delta
 even has the opposite sign. Do not use the first ratio for ordinary
 traffic, populated homes or a steady-state forecast.
 
+### Why two scans of five Reviews can have very different costs
+
+The first [growth fixture](../../../services/kernel/test/content/growth-review-discovery.test.ts)
+grew the live prefix as well as the withheld population. Each extra
+public page added a complete request and 25 statements. This explained
+108, 133 and 158 calls. A sort over three to nine lifecycle changes did
+not explain them. Retain three public originals, each erased and restored
+through its author, then request the same three live pages and a sparse
+continuation. Grow withheld rows and lifecycle entries separately from
+the request count.
+
+On C the original left join used a merge on early pages and individual
+Post probes midway and at the end. With only Review originals the opener
+read five Post rows and the first continuation read six. Holding the raw
+limit above the join required only 17 shared hits at 4,096 Reviews,
+versus 25 for five explicit probes. The extra point probes appeared to
+lose. Add an equal number of unrelated discussions on the preceding
+route, ahead of the first Review in the Post index. Repeat both queries
+against the same settled population with identical arguments.
+Check every returned column and use unforced `EXPLAIN (ANALYZE, BUFFERS)`.
+
+| Earlier discussions | Merge Post rows, opening / continuation | Bounded Post rows | Shared hits, opening before / after | Continuation before / after |
+| ---: | ---: | ---: | ---: | ---: |
+| 256 | 261 / 262 | 5 / 5 | 26 / 33 | 26 / 27 |
+| 1,024 | 1,029 / 1,030 | 5 / 5 | 54 / 27 | 54 / 27 |
+| 4,096 | 4,101 / 4,102 | 5 / 5 | 160 / 27 | 160 / 27 |
+
+In the middle and at the end both forms still read five Posts with
+25–26 shared hits in this placement. The location of the unrelated
+population determines whether a merge pays for the prefix. Limit the
+raw keys before the joins and bind each optional read to its key.
+The reduction of more than 800 times is local to examined Post rows.
+Neither buffer hits nor request latency scale by that ratio.
+
 ## What the search handoff model got wrong
 
 The first [handoff forecast](parallel-creation.md#why-six-writer-connections-still-delivered-42-writess)

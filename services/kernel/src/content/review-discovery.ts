@@ -359,10 +359,28 @@ async function currentCandidatesMatch(
   return observed.every((item) => JSON.stringify(item) === JSON.stringify(byId.get(item.id)));
 }
 
-const populationCandidatePage = `SELECT ${candidateColumns} ${populationJoins}
+// The cursor advances over raw Review keys, including withheld rows. Establish
+// that bound before observing the optional post and lifecycle heads. A join
+// below LIMIT can otherwise read an unrelated Post prefix in a merge.
+const populationPrefix = `SELECT t.route, t.thread_id, t.author_account_id, t.board_id,
+       t.review_subject_id, t.publication_place_id, t.title, t.security_revision,
+       t.first_post_id, t.review_live, t.availability, t.visibility
+     FROM content.thread t
+     WHERE t.kind = 'review'
        AND t.route >= $1 AND t.route < $2
        AND (t.route, t.thread_id) > ($3::integer, $4::uuid)
      ORDER BY t.route, t.thread_id LIMIT $5`;
+
+const populationCandidatePage = `WITH review_prefix AS MATERIALIZED (${populationPrefix})
+     SELECT ${candidateColumns}
+     FROM review_prefix t
+     LEFT JOIN LATERAL (
+       SELECT head_revision_id,security_revision,availability,visibility,deleted_at FROM content.post
+       WHERE route=t.route AND thread_id=t.thread_id AND post_id=t.first_post_id
+       LIMIT 1
+     ) p ON true
+     ${lifecycleJoin}
+     ORDER BY t.route,t.thread_id`;
 
 function populationPageParameters(partition: number, after: ReviewDiscoveryPageKey | null, limit: number) {
   const routeFloor = partition * 16;
@@ -499,7 +517,7 @@ export function prepareReviewDiscoveryAdmission(source: ReviewDiscoverySource, p
   if (native?.pool !== pool) return;
   return () => ({
     deadline: checkedContext(native.context).deadline,
-    text: `SELECT CASE WHEN NOT EXISTS (${populationCandidatePage}) THEN
+    text: `SELECT CASE WHEN NOT EXISTS (${populationPrefix}) THEN
         jsonb_build_object('root',(SELECT to_jsonb(home) FROM (SELECT ${singleHomeCutColumns}
           FROM core.partition p WHERE p.partition_no=$1::integer / 16) home)) END`,
     values: populationPageParameters(0, null, 1),
@@ -580,6 +598,7 @@ export async function pendingReviewCensusHomes(
       const { rows } = await client.query<{
         home: number;
         installed: boolean;
+        vacant: boolean;
         active: boolean;
         continuing: boolean;
         multiple: boolean;
@@ -588,6 +607,11 @@ export async function pendingReviewCensusHomes(
         pending: boolean;
       }>(
         `SELECT h.home, i.route IS NOT NULL AS installed, p.write_state='active' AS active, i.after_token IS NOT NULL AS continuing, i.exhausted,
+          CASE WHEN i.route IS NULL AND p.write_state='active' AND p.moved_to IS NULL THEN (
+            SELECT TRUE FROM content.thread t WHERE t.kind='review'
+              AND t.route>=h.home*16 AND t.route<(h.home+1)*16
+            ORDER BY t.route,t.thread_id LIMIT 1
+          ) IS NULL ELSE FALSE END AS vacant,
           jsonb_array_length(i.cut->'homes') IS DISTINCT FROM 1 AND i.cut IS NOT NULL AS multiple,
           CASE WHEN jsonb_array_length(i.cut->'homes')=1 THEN i.cut END AS cut, ${pendingInvalidation} AS pending
          FROM unnest($1::integer[]) WITH ORDINALITY h(home,n)
@@ -595,15 +619,21 @@ export async function pendingReviewCensusHomes(
          LEFT JOIN core.partition p ON p.partition_no=h.home ORDER BY h.n`,
         [partitions],
       );
-      // A live lifecycle invalidation withholds every original native page. New homes still initialize.
+      // A home with no installation and no raw Review has no contribution
+      // or continuation to maintain. Look again on every sweep. This negative
+      // scheduling observation never supplies a cut or a public zero.
+      const candidates = rows.filter((row) => !row.vacant);
+      // A pending invalidation elsewhere does not create a local Review.
+      // Keep initialization of populated homes and the existing page barrier.
       if (rows[0]?.pending)
-        return rows
+        return candidates
           .filter((row) => !row.installed || !row.active || row.continuing || row.multiple)
           .map((row) => row.home);
-      const local = rows.filter(
+      const due = candidates.map((row) => row.home);
+      const local = candidates.filter(
         (row) => row.exhausted && row.cut?.homes?.length === 1 && row.cut.homes[0]?.partition === row.home,
       );
-      if (!local.length) return partitions;
+      if (!local.length) return due;
       const current = await captureEmptyCuts(
         client,
         local.map((row) => row.home),
@@ -623,7 +653,7 @@ export async function pendingReviewCensusHomes(
         )
           unchanged.add(row.home);
       }
-      return partitions.filter((home) => !unchanged.has(home));
+      return due.filter((home) => !unchanged.has(home));
     },
     deadline,
   );
