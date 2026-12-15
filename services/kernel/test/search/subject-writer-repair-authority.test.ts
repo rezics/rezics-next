@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import pg from 'pg';
+import { runCommand, runProjectionReservation } from '../../src/command/command.ts';
+import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { newId } from '../../src/route/route.ts';
 
 test('ordinary Subject writers can settle a retained acknowledgement without writing the shared repair revision', async () => {
@@ -10,7 +12,7 @@ test('ordinary Subject writers can settle a retained acknowledgement without wri
   const target = prefix + 'subjects-g1';
   const discovery = prefix + 'discovery-g1';
   const first = 1040;
-  const second = first + 4;
+  const second = first + 16;
   const [firstId, secondId] = [newId(first * 16), newId(second * 16)];
   const revisionSql =
     'SELECT revision::text FROM search.public_filter_repair_authority WHERE (physical_target,lane)=($1,0)';
@@ -155,6 +157,123 @@ test('ordinary Subject writers can settle a retained acknowledgement without wri
     await pool.query('DELETE FROM search.public_filter_repair_authority WHERE physical_target=ANY($1)', [
       [target, discovery],
     ]);
+    await pool.end();
+  }
+});
+
+test.each([4, 16])('a pending Subject reservation after a repair update %i homes away', async (distance) => {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error('DATABASE_URL must name the migrated test database');
+  const pool = createPool(url);
+  const peer = new pg.Client({ connectionString: url });
+  await peer.connect();
+  const target = `separate-${crypto.randomUUID()}-subjects-g1`;
+  const consumer = 'separate_subject_reservation';
+  const partition = 1039;
+  const original = newId(partition * 16);
+  try {
+    await pool.query(
+      `INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position)
+       SELECT partition_no,$2,CASE WHEN position>0 THEN epoch END,position FROM core.partition WHERE partition_no=$1`,
+      [partition, consumer],
+    );
+    const birth = await runCommand(pool, { partition }, async () => ({
+      value: null,
+      events: [{ type: 'com.rezics.subject.created.v1', subject: original, data: { id: original } }],
+    }));
+    const { rows } = await pool.query<{ id: string }>(
+      'SELECT id FROM core.outbox WHERE partition_no=$1 AND position=$2 ORDER BY event_seq',
+      [partition, String(birth.position)],
+    );
+    const observation = { epoch: birth.epoch, position: String(birth.position), ids: rows.map(({ id }) => id) };
+    await pool.query(
+      `INSERT INTO search.public_filter_repair_authority(physical_target,lane)
+       SELECT $1,lane FROM generate_series(0,15) lane`,
+      [target],
+    );
+    // Sparse Subject activation also takes the four global vectors.
+    const witness = async () => {
+      const result = await peer.query<{ digest: Buffer | null }>(
+        "SELECT search.public_filter_ack_witness(ARRAY['','@source','@accounts','@ack-retention',$1]) AS digest",
+        [target],
+      );
+      return result.rows[0]!.digest;
+    };
+    const before = await witness();
+    expect(before?.length).toBe(32);
+    let attempts = 0;
+    let conflicts = 0;
+    const receipt = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        async query(text, _, dispatch) {
+          try {
+            const result = await dispatch();
+            if (text.startsWith('BEGIN ISOLATION LEVEL SERIALIZABLE') && ++attempts === 1) {
+              // Commit the competing trigger's revision after the real transaction
+              // snapshot is fixed but before the first Subject reservation writes.
+              await peer.query('SELECT search.advance_public_filter_repair_authority($1,$2)', [
+                target,
+                partition + distance,
+              ]);
+            }
+            return result;
+          } catch (error) {
+            if (error instanceof Error && 'code' in error && error.code === '40001') conflicts++;
+            throw error;
+          }
+        },
+      },
+      () =>
+        runProjectionReservation(pool, {
+          partition,
+          operation: 'search_subject_reserve',
+          payload: {
+            target,
+            consumer,
+            original,
+            token: crypto.randomUUID(),
+            alias: target + '-writer',
+            incarnation: 'allocation',
+            observation,
+          },
+        }),
+    );
+    expect(receipt).toMatchObject({ kind: 'reservation', partition, epoch: birth.epoch, through: birth.position });
+    expect({ attempts, conflicts }).toEqual(
+      distance === 4 ? { attempts: 1, conflicts: 0 } : { attempts: 2, conflicts: 1 },
+    );
+    const after = await peer.query(
+      `SELECT lane,revision::int FROM search.public_filter_repair_authority
+       WHERE physical_target=$1 AND revision>0 ORDER BY lane`,
+      [target],
+    );
+    // New home gate and original writer each retain their independent increment.
+    expect(after.rows).toEqual(
+      distance === 4
+        ? [
+            { lane: 3, revision: 1 },
+            { lane: 15, revision: 2 },
+          ]
+        : [{ lane: 15, revision: 3 }],
+    );
+    const current = await witness();
+    expect(current?.length).toBe(32);
+    expect(current).not.toEqual(before);
+    await peer.query('DELETE FROM search.public_filter_repair_authority WHERE physical_target=$1 AND lane=15', [
+      target,
+    ]);
+    expect(await witness()).toBeNull();
+  } finally {
+    await peer.query('DELETE FROM search.identity_writer WHERE physical_target=$1', [target]);
+    await peer.query('DELETE FROM search.identity_writer_gate WHERE physical_target=$1', [target]);
+    await peer.query('DELETE FROM search.generation_publication_lock WHERE physical_target=$1', [target]);
+    await peer.query('DELETE FROM search.public_filter_repair_authority WHERE physical_target=$1', [target]);
+    await peer.query('DELETE FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=$2', [
+      partition,
+      consumer,
+    ]);
+    await peer.end();
     await pool.end();
   }
 });

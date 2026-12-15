@@ -1418,6 +1418,16 @@ appends the writer notification. A successful uncontended path still uses
 three database submissions per phase, plus engine, Source, listing, intake
 and checkpoint calls. See [interruption and recovery](identity-epoch-participant.md#native-ordering-and-non-resurrection).
 
+A physical Subject target has [16 repair revision rows](../../db/search/migrations/20261215011133_subject_writer_repair_lanes.sql).
+Every enrollment, ordinary update, fence and recovery that invalidates a possible winner
+advances the revision at the original home modulo 16 in the same transaction. A new
+home gate and original writer each pay their own increment. Unrelated reservations
+four homes apart can now commit independently. A [reservation using an older
+snapshot](../../test/search/subject-writer-repair-authority.test.ts) still has to
+restart if a peer changed its own revision row. This separates a possible shared
+write conflict from the mandatory ordering of custody at one home. Same-home
+contention, shared index pages and other serializable dependencies can still cause retries.
+
 Validate the current physical allocation before dispatch and again after bulk.
 For an ordinary original, up to 32 already waiting Subject probes on the
 same physical target can share a fresh allocation read. The first ready turn
@@ -3103,9 +3113,12 @@ Physical observation, materialization, and original repair still begin after rec
 Activation first obtains the ordinary producer's durable publication fence and advances its native all-enrolled
 writer/uncertain-first-apply/retained-copy drain. A second finite pass compares under that continuously held
 barrier. For a cold shared Subject job with a committed receiver manifest, the drained writer may fund a
-bounded physical comparison under the same fence. The raw Subject primary-key scan admits at most 32 keys plus a
-lookahead. Source must return complete pages for their homes. The ordinary writer supplies current actions, bodies
-and external versions. Search refreshes the physical UUID and exhausts its composite key enumeration. The shard
+bounded physical comparison under the same fence. A sparse cut charges 44 authority inputs, including
+the 16 physical writer revisions and four global vectors of four rows each. Reserve two inputs
+for each raw Subject key and its owner, including one lookahead. A larger comparison can reserve
+its closing cut on the subsequent intent turn. Source must return complete pages for their homes.
+The ordinary writer supplies current actions, bodies and external versions. Search refreshes
+the physical UUID and verifies every visible action and the exact document count. The shard
 checkpoints, occupied home heads, placement, receiver and writer clocks must match across that work. A larger
 population or a physical mismatch continues on the paged pass. An inconclusive read or changed cut retains the
 fence for one more bounded comparison. Activation rechecks the original Source completion and drain on that
@@ -3402,6 +3415,18 @@ primary term in the native checkpoint, and rechecks the physical allocation, ori
 authority revisions before it writes the final fence. A stored fence alone cannot authorize acknowledgement.
 Subject and mixed targets retain their original receipt and refresh rules. Immutable release authority is
 resolved before taking the local checkout. Source operations use the native binding.
+
+For a Subject index, charge all 16 physical revision keys at opening and lock
+all 16 in the same order at closure. Require a complete vector both times.
+[A change in the last row](../../test/search/public-filter-repair-settlement.test.ts)
+invalidates a retained pass even when the Source revision stands still. An
+unstarted pass may initialize up to 16 keys. Allow 36 more keys for these three
+operations inside the same per-turn budget. Moving from four to 16 rows takes
+the chance of two uniformly distributed homes choosing the same row from one in
+four to one in 16. Doubling again would save at most another one in 32 such pairs
+and charge 32 extra keys per verification. Discovery, Source and acknowledgement
+clocks keep their four rows. The wider Subject vector invalidates old winner
+digests and never extends a retention or delivery deadline.
 
 The existing caller allowance charges all phases, including actual escaped intent and effect bytes, owner
 reads, SQL controls, refreshes and engine work. Nonterminal progress returns the original execution as
