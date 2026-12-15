@@ -18,17 +18,19 @@ JOIN semantic.subject s
 LEFT JOIN semantic.candidate c
   ON c.route = i.route AND c.subject_id = s.subject_id AND c.candidate_id = i.candidate_id
 LEFT JOIN LATERAL (
+  -- Seek the requested statement in fact_statement_identity order. A path
+  -- parameterized by the Subject row can walk unrelated slots on a hot Book.
   SELECT fact.statement_id
   FROM semantic.fact fact
-  WHERE fact.route = i.route AND fact.subject_id = s.subject_id AND fact.statement_id = i.candidate_id
+  WHERE fact.route = i.route AND fact.subject_id = i.subject_id AND fact.statement_id = i.candidate_id
     AND fact.kind = 'statement' AND fact.operation = 'assert'
     AND NOT EXISTS (
       SELECT 1 FROM semantic.fact newer
-      WHERE newer.route = i.route AND newer.subject_id = fact.subject_id
-        AND newer.slot_id = fact.slot_id AND newer.statement_id = fact.statement_id
+      WHERE newer.route = i.route AND newer.subject_id = i.subject_id
+        AND newer.statement_id = i.candidate_id AND newer.slot_id = fact.slot_id
         AND newer.log_seq > fact.log_seq
     )
-  LIMIT 1
+  ORDER BY fact.log_seq DESC LIMIT 1
 ) f ON true
 LEFT JOIN semantic.statement_disclosure d
   ON d.route = i.route AND d.subject_id = s.subject_id AND d.candidate_id = i.candidate_id AND (NOT d.disclosed OR EXISTS (SELECT 1 FROM semantic.retraction t
