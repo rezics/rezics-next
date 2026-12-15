@@ -355,7 +355,7 @@ existing positioned operation and retain both reader kinds until the
 previous observed holders have been replaced or retired. The database
 rejects a downgrade with live observed visibility.
 
-## What can still be shared
+## A shared current observation for the two physical writers
 
 Both destinations already coalesce a [rated Source read](../../../services/kernel/src/search/credit-index.ts)
 over at most four homes. Subject commits enrollment first. Discovery
@@ -368,26 +368,59 @@ Even perfect groups of four at 15 calls would save only another
 ms. Combining client and occupied grant time would double-count the same
 intervals.
 
-A larger experiment would pair already funded predecessors on the same
-creation before either destination starts its source read. Authenticate
-the entire committed slot sequence and the native record set of the
-original transaction. The creation event contains the key alone.
-Membership of initial facts cannot attest current visibility, selected
-statements, credit, listing, rating, reference targets or release.
-Reuse immutable inputs within the sealed cohort only. Open the current
-owner observations and independent foreign dependencies, close them
-against those keys, then copy the two exact inputs for the destinations.
-Unpaired, moved, conflicting or unsupported work must keep its ordinary
-path. Do not wait on another home with a database checkout.
+Three submissions across four fully paired homes including both listing
+lookups and the prior Discovery inventory would expose
+`15 × 0.592 + 2 + 1 − 3/4 = 11.13` calls per original. That assumption
+does not survive the actual order. Discovery needs its inventory before
+it knows whether to withdraw or read an original. Subject cannot read
+anything before committing its enrollment. The creation event gives a
+key. Neither the event nor an original fact proves current selection,
+visibility, rating, collection count or rights to the referenced inputs.
 
-As a falsifier, require at most three native submissions for that proof
-over four distinct paired homes, including the two listing lookups and
-the prior Discovery inventory. The upper exposure is then
-`15 × 0.592 + 2 + 1 − 3/4 = 11.13` calls per original. This assumes
-every original eligible and all current obligations actually proved by
-those three statements. It prices no change in engine time and claims
-no authorization from a batch. Reduced width, extra planning, proof
-rejections or higher admission occupancy can erase the gain.
+The [bounded observation](../../../services/kernel/src/semantic/book-index-opening.ts)
+uses the actual funded tickets in the existing admission interval.
+Matching Subject and Discovery tickets for one ready Book can share this
+input. A singleton or multiple independently admitted Books can use the
+same statement. A later ticket cannot inherit a sealed result.
+The eligible set and normal fallback are defined by
+[Search](../../../services/kernel/src/search/README.md#initial-book-input).
+There is no retained result, new durable payload or extra admission.
+
+For a tagged eligible cohort the budget is five client submissions.
+Read the entire first revision with the owner, current terms and active
+selection, disclosure and provenance, base release and rating absence.
+Reanchor foreign and local relation headers, confirm the active release
+and close the admitted credit selections independently. Only then read
+the eligible Library listings. The two writers receive independent mutable
+copies. Keep Discovery's prior copy inventory and reverse work separate
+in both controls.
+
+At 0.592 groups and two listing requests per original the corresponding
+exposure is `(15 − 5) × 0.592 + 2 = 7.92` fewer calls per original.
+This is 24.7% of 32.05 Subject and Discovery calls or 10.9% of 72.67
+worker calls in laneCostB2 arm 3. Those percentages assume the same
+mixture and full eligibility. A one-key group previously used the scalar
+reader, so use measured scalar prices for those groups in a live bill.
+An ineligible opening can add one query before the ordinary path.
+Unpaired work can still benefit from fewer exchanges even when no
+same-key reuse occurs. The corresponding prior 105/s arm returned
+1.996 closing credit rows per original, or about 3.37 distinct keys per
+group. With exactly one successful read per destination, at most about
+0.4% of originals could have shared one observation across both writers.
+A retry or fallback breaks that inference. Price first-revision attempts,
+successful inputs, general reader fallbacks and the total drain before
+attributing a gain to the pairing rate.
+
+Use the same no-eviction criterion as the earlier census. Identify the
+new opening by its top-level `WITH` and first eight table references
+in order, independent of function inlining. These are
+`semantic.search_selection_state`, `semantic.redirect`, `semantic.revision`,
+`semantic.definition_activation`, `core.partition`, `semantic.fact`,
+`semantic.search_selected` and `semantic.hidden_candidate`. Opening rows
+precede credit and target checks. Grouped listings use `SELECT` on
+`library.subject_listing`, with one row per eligible key. The ordinary
+lookup uses `WITH` and only returns present listings. Other queries with
+the same signature can also contribute.
 
 Retain one transaction per native home for each irreversible Subject
 boundary. A successful enrollment precedes any source work. Durable
@@ -397,6 +430,51 @@ checkpoint. Independent dispatch and completion groups can share transport
 while retaining exact per-item effects. One-sided failures still require
 replay of the affected destination. Matching creation IDs alone never
 justify advancing both predecessors.
+
+## Comparing the first-revision observation
+
+The [scheduled writer case](../../../services/kernel/test/search/discovery-book-birth-dispatch.test.ts)
+runs the Subject and Discovery relays separately. Each must submit the
+initial observation, reanchor the relation, close credit and read Library.
+Subject must reserve before observing, then launch afterwards. Check
+settlement and the same original position in each independent physical
+owner. In the growth control the initial statement for two keys examined
+two Subject rows by index both at 1,024 and at 8,192 unrelated Books.
+That bounds the measured holder scan. It does not measure every join
+under a generic plan.
+
+The [native input comparison](../../../services/kernel/test/semantic/credit-search.test.ts)
+on C used authenticated Book creation with two labels, a keyword and a
+word count, one ordinary pool connection, a verified base release and
+the automatic planner at `16ce7d23b73c3` plus this change. Each block
+reads eight roster inputs. The order is ordinary, compact, compact,
+ordinary with no timing discard. The four-home control uses the existing
+rated cohort. A singleton control uses the actual one-Book rated reader.
+The paired check requires **five** dispatches to return both inputs at
+two homes including counts. The timing comparison covers the rated Source
+alone. It excludes ticket collection, Library and both physical writes.
+
+The first four-home trial measured 15 to four submissions per group,
+6.225 to 3.806 ms elapsed, and 2.997 to 1.808 ms of process CPU. Its
+subsequent negative fixture incorrectly attempted to delete activation
+history. The database refused the deletion. The corrected fixture leaves
+the advanced head in its disposable database. That run passed the
+live credit, release advance, withdrawal, changed terms, rating and
+reader-identity controls with the following measurements.
+
+| Distinct Books | Calls per group before / after | Mean elapsed ms before / after | Mean process CPU ms before / after |
+| --- | ---: | ---: | ---: |
+| 4 | 15 / 4 | 6.51 / 3.46 | 3.31 / 1.65 |
+| 1 | 18 / 4 | 5.17 / 1.46 | 2.67 / 1.16 |
+
+The four-home elapsed delta at 0.592 groups exposes about 1.80 leader
+ms per original. This would free 0.18 active grants at 100 originals/s
+if the isolated cost reproduced under load. The application process
+delta excludes database CPU. Grouping Library before handing back the
+two inputs can reduce overlap with analysis. The first candidate block
+includes initial planning. A change in the general reader's prepared
+statement handling also changes the comparison. Use the integrated rate
+and full drain to decide whether this saves the limiting resource.
 
 ## Can one confirmation replace another commit?
 

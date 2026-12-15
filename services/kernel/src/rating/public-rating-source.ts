@@ -72,6 +72,15 @@ export async function readNativeSearchPublicRating(client: Pick<Pool, 'query'>, 
   return figure?.count ? toPublicFigure(figure) : undefined;
 }
 
+/** Native Book opening over a routed holder. Any published or pending
+ * figure keeps the full owner read. Operands are trusted SQL expressions. */
+export function bookIndexRatingAbsenceSql(route: string, subject: string) {
+  return `(SELECT 1 FROM rating.public_figure f
+     WHERE (f.partition_no,f.route,f.question_id,f.population_id,f.subject_id)=
+       (${route}/16,${route},'${STANDARD_QUESTION_ID}'::uuid,'${GLOBAL_CONTEXT.id}'::uuid,${subject})
+     LIMIT 1) IS NULL`;
+}
+
 /** Resolve the same released figures with one keyset in the co-located owner snapshot. */
 export async function readBookIndexCohortPublicRatings(client: Pick<Pool, 'query'>, subjectIds: readonly string[]) {
   const figures = await readRoutedPublicFigures(client, {

@@ -1,6 +1,12 @@
 import { isDeepStrictEqual } from 'node:util';
 import { jsonParameter } from '../database/json.ts';
-import { emptyBookCreditCohortOpenings, emptyBookCreditOpening, loadReleases } from './credit-search-selection.ts';
+import { hasQueryAccounting } from '../database/pool.ts';
+import {
+  emptyBookCreditCohortOpenings,
+  emptyBookCreditOpening,
+  loadReleases,
+  withOriginalBookCreditOpenings,
+} from './credit-search-selection.ts';
 import type { ConceptStatementReader } from '../search/concept-browse-statements.ts';
 import { indexedStatement, selectedRank } from './scope-leaf-selection.ts';
 export { indexedStatement } from './scope-leaf-selection.ts';
@@ -20,7 +26,7 @@ import {
   requireAccessDeadline,
   throwAccessUnavailable,
 } from '../access/unavailable.ts';
-import { withoutErasedStatementAgents } from './search-statement-attribution.ts';
+import { statementAgentIds, withoutErasedStatementAgents } from './search-statement-attribution.ts';
 import { withoutFencedEntries } from './fences.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
 import {
@@ -332,7 +338,11 @@ async function readSearchSourceContent(
   const statements = visible.length
     ? ((await readStatements.run(
         partition === null
-          ? preparedStatementClient(client, readStatements['~standard'].query.text, 'semantic_book_cohort_disclosure_v1')
+          ? preparedStatementClient(
+              client,
+              readStatements['~standard'].query.text,
+              'semantic_book_cohort_disclosure_v1',
+            )
           : client,
         {
           partition_no: partition,
@@ -356,14 +366,35 @@ async function readSearchSourceContent(
   }
   for (const values of termRows.values())
     values.sort((left, right) => ASCII(left.slot_id, right.slot_id) || left.log_seq - right.log_seq);
-  const indexed = new Map<string, Map<string, { ordinal: number; statement: IndexedStatement }[]>>();
-  const descriptive = statements.flatMap((row) => {
+  const descriptive = descriptiveStatements(statements, releases);
+  const subjects = assembleSearchSubjects(
+    pairs,
+    found,
+    releases,
+    await withoutErasedStatementAgents(client, descriptive),
+    (id) => retainedTerms ?? currentTerms(termRows.get(id) ?? []),
+  );
+  return { subjects, releases, headers: [...found.values()] };
+}
+
+function descriptiveStatements(statements: StatementRow[], releases: ReadonlyMap<string, Release>) {
+  return statements.flatMap((row) => {
     const release = releases.get(row.release);
     if (!release) throw new Error(`Statement definition release ${row.release} is missing`);
     const statement = indexedStatement(row, release);
     return statement ? [{ row, release, statement }] : [];
   });
-  for (const { row, statement } of await withoutErasedStatementAgents(client, descriptive)) {
+}
+
+function assembleSearchSubjects(
+  pairs: readonly SubjectKey[],
+  found: ReadonlyMap<string, SubjectRow>,
+  releases: ReadonlyMap<string, Release>,
+  descriptive: readonly ReturnType<typeof descriptiveStatements>[number][],
+  terms: (id: string) => BookTerms,
+) {
+  const indexed = new Map<string, Map<string, { ordinal: number; statement: IndexedStatement }[]>>();
+  for (const { row, statement } of descriptive) {
     const properties = indexed.get(row.subject_id) ?? new Map();
     const values = properties.get(row.property) ?? [];
     values.push({ ordinal: row.ordinal, statement });
@@ -375,7 +406,6 @@ async function readSearchSourceContent(
   for (const { id } of pairs) {
     const row = found.get(id);
     if (!row) continue;
-    const facts = termRows.get(id) ?? [];
     const release = row.currentRelease ? releases.get(row.currentRelease) : undefined;
     const properties: Map<string, { ordinal: number; statement: IndexedStatement }[]> = indexed.get(id) ?? new Map();
     const order = release?.types[row.type]?.properties ?? [...properties.keys()].sort(ASCII);
@@ -391,11 +421,11 @@ async function readSearchSourceContent(
       visibility: row.redirect ? 'hidden' : row.visibility,
       redirect: row.redirect,
       securityRevision: Number(row.securityRevision),
-      ...(retainedTerms ?? currentTerms(facts)),
+      ...terms(id),
       statements: indexedStatements,
     });
   }
-  return { subjects, releases, headers: [...found.values()] };
+  return subjects;
 }
 
 function appendSearchSourceRelations(subject: IndexedSubject, related: SearchSourceRelations | undefined) {
@@ -419,6 +449,7 @@ export function subjectSource(
     readBookIndexSources(
       ids: readonly string[],
       observe: (client: Pick<PoolClient, 'query'>, admitted: readonly string[]) => Promise<void>,
+      birth?: true,
     ): Promise<ReadonlyMap<string, BookIndexSourceRow>>;
     canonicalNames: SubjectCanonicalNames;
     conceptBrowse: ReturnType<typeof relationSource>['conceptBrowse'];
@@ -426,6 +457,72 @@ export function subjectSource(
     readCompleteWorkLinks: NonNullable<SubjectSource['readCompleteWorkLinks']>;
   } {
   const relations = relationSource(pool, routeKey);
+  type PreparedRelations = Awaited<ReturnType<typeof relations.prepare>>;
+  function excludeCitedPeers(relation: PreparedRelations, credits: Map<string, object>) {
+    // An original that also names a cohort peer needs its independent target check.
+    // Another member's source revision must not narrow that target's public identity.
+    const conflicted = new Set<string>();
+    for (const row of relation.rows) {
+      if (!object(row.body)) continue;
+      const peer = (value: unknown) =>
+        object(value) &&
+        value.type === 'value' &&
+        typeof value.content === 'string' &&
+        value.content !== row.subject_id &&
+        credits.has(value.content);
+      if (
+        peer(row.body.value) ||
+        (Array.isArray(row.body.qualifiers) && row.body.qualifiers.some((item) => object(item) && peer(item.value)))
+      )
+        conflicted.add(row.subject_id);
+    }
+    if (conflicted.size) {
+      for (const id of conflicted) credits.delete(id);
+      relation.rows = relation.rows.filter(({ subject_id }) => !conflicted.has(subject_id));
+      relation.subjects = relation.subjects.filter(({ subject }) => !conflicted.has(subject.id));
+    }
+  }
+
+  function firstBookOpening(ids: readonly string[], deadline: number) {
+    return withOriginalBookCreditOpenings(pool, ids, deadline, async (client, packet) => {
+      const { rows, runtime } = packet;
+      const releases = new Map([[runtime.digest, runtime.release]]);
+      const credits = new Map<string, object>();
+      const homes = new Map<number, { epoch: number; position: bigint }>();
+      const headers = new Map<string, SubjectRow>();
+      const selected = [];
+      const owners = new Set<string>();
+      const subjects: IndexedSubject[] = [];
+      for (const { position, epoch, head: _head, terms, selected: active, ...work } of rows) {
+        const credit = packet.credits.get(work.id);
+        if (!credit) continue;
+        // The ordinary owner sorts descriptive candidates by slot before
+        // applying released property order and the selected ordinal.
+        const descriptive = descriptiveStatements(
+          active.filter((row) => !row.relation).sort((a, b) => ASCII(a.slot_id, b.slot_id) || a.ordinal - b.ordinal),
+          releases,
+        );
+        if (descriptive.some((row) => statementAgentIds(row).length)) continue;
+        for (const row of active) {
+          if (owners.has(row.candidate_id)) return;
+          owners.add(row.candidate_id);
+          selected.push({ ...row, eligible: true });
+        }
+        credits.set(work.id, credit);
+        homes.set(partitionOf(work.route), { epoch, position: BigInt(position) });
+        headers.set(work.id, work);
+        subjects.push(...assembleSearchSubjects([work], headers, releases, descriptive, () => currentTerms(terms)));
+      }
+      if (!credits.size) return;
+      const relation = await relations.prepare(client, [...headers.values()], releases, null, false, {
+        runtime,
+        selected,
+      });
+      excludeCitedPeers(relation, credits);
+      return { subjects, homes, credits, relation };
+    });
+  }
+
   // The normal worker uses this native Source for both index writers. Retain
   // only authored terms; the other owner observations still open afresh.
   const retainedBookTerms = new Map<string, RetainedBookTerms>();
@@ -463,69 +560,54 @@ export function subjectSource(
     readBookCandidateNames: bookCandidateNames(pool, routeKey, (deadline, subject) =>
       resumeSelection(pool, deadline, subject),
     ),
-    async readBookIndexSources(ids, observe) {
+    async readBookIndexSources(ids, observe, birth) {
       const output = new Map<string, BookIndexSourceRow>();
-      if (!routeKey || ids.length < 2) return output;
+      if (!routeKey) return output;
       const deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
-      const opening = await withReadTransaction(
-        pool,
-        async (client) => {
-          const selected = await readBookIndexCohortHeaders(client, ids);
-          if (!selected?.cuts.length) return;
-          const { keys, homes, cuts } = selected;
-          const releases = await loadReleases(
-            client,
-            cuts.flatMap(({ work }) => (work.currentRelease ? [work.currentRelease] : [])),
-          );
-          // A Book with active credit keys needs its own rated and credited read.
-          const credits = await emptyBookCreditCohortOpenings(pool, client, cuts, releases);
-          if (!credits.size) return;
-          const content = await readSearchSourceContent(
-            client,
-            routeKey,
-            null,
-            keys.filter(({ id }) => credits.has(id)),
-            cuts.filter(({ work }) => credits.has(work.id)).map(({ work }) => work),
-            false,
-            BOOK_INDEX_COHORT_STATEMENTS,
-            { releases },
-          );
-          if ('pending' in content || 'ambiguous' in content) return;
-          const visible = new Set(content.subjects.map(({ id }) => id));
-          for (const id of credits.keys()) if (!visible.has(id)) credits.delete(id);
-          if (!credits.size) return;
-          const relation = await relations.prepare(client, content.headers, content.releases, null, false);
-          if (!relation.complete) return;
-          // An original that also names a cohort peer needs its independent target check.
-          // Another member's source revision must not narrow that target's public identity.
-          const conflicted = new Set<string>();
-          for (const row of relation.rows) {
-            if (!object(row.body)) continue;
-            const peer = (value: unknown) =>
-              object(value) &&
-              value.type === 'value' &&
-              typeof value.content === 'string' &&
-              value.content !== row.subject_id &&
-              credits.has(value.content);
-            if (
-              peer(row.body.value) ||
-              (Array.isArray(row.body.qualifiers) &&
-                row.body.qualifiers.some((item) => object(item) && peer(item.value)))
-            )
-              conflicted.add(row.subject_id);
-          }
-          if (conflicted.size) {
-            for (const id of conflicted) credits.delete(id);
-            relation.rows = relation.rows.filter(({ subject_id }) => !conflicted.has(subject_id));
-            relation.subjects = relation.subjects.filter(({ subject }) => !conflicted.has(subject.id));
-          }
-          if (!credits.size) return;
-          await observe(client, [...credits.keys()]);
-          return { subjects: content.subjects, homes, credits, relation };
-        },
-        deadline,
-        { batchTransactionSetup: true },
-      );
+      const first =
+        birth && !currentReadSnapshot(pool) && !hasQueryAccounting(pool)
+          ? await firstBookOpening(ids, deadline)
+          : undefined;
+      if (!first && ids.length < 2) return output;
+      const opening =
+        first ??
+        (await withReadTransaction(
+          pool,
+          async (client) => {
+            const selected = await readBookIndexCohortHeaders(client, ids);
+            if (!selected?.cuts.length) return;
+            const { keys, homes, cuts } = selected;
+            const releases = await loadReleases(
+              client,
+              cuts.flatMap(({ work }) => (work.currentRelease ? [work.currentRelease] : [])),
+            );
+            // A Book with active credit keys needs its own rated and credited read.
+            const credits = await emptyBookCreditCohortOpenings(pool, client, cuts, releases);
+            if (!credits.size) return;
+            const content = await readSearchSourceContent(
+              client,
+              routeKey,
+              null,
+              keys.filter(({ id }) => credits.has(id)),
+              cuts.filter(({ work }) => credits.has(work.id)).map(({ work }) => work),
+              false,
+              BOOK_INDEX_COHORT_STATEMENTS,
+              { releases },
+            );
+            if ('pending' in content || 'ambiguous' in content) return;
+            const visible = new Set(content.subjects.map(({ id }) => id));
+            for (const id of credits.keys()) if (!visible.has(id)) credits.delete(id);
+            if (!credits.size) return;
+            const relation = await relations.prepare(client, content.headers, content.releases, null, false);
+            if (!relation.complete) return;
+            excludeCitedPeers(relation, credits);
+            if (!credits.size) return;
+            await observe(client, [...credits.keys()]);
+            return { subjects: content.subjects, homes, credits, relation };
+          },
+          deadline,
+          { batchTransactionSetup: true },
+        ));
       if (!opening) return output;
       const related = await withRequestDeadline(deadline, () => relations.finish(opening.relation));
       for (const subject of opening.subjects) {

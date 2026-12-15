@@ -1,3 +1,4 @@
+import { readBookIndexOpening } from './book-index-opening.ts';
 import type { Release } from '@rezics/definitions';
 import type { Pool, PoolClient } from 'pg';
 import { jsonParameter } from '../database/json.ts';
@@ -121,6 +122,45 @@ export async function emptyBookCreditOpening(
   const empty = await emptyCreditSelections(client, partitionOf(work.route), [cut], releases, noActiveStatements);
   const selection = empty.get(work.id);
   return selection && retainEmptyBookCredit(pool, selection);
+}
+
+// The first-revision reader enumerates *all* active keys before applying a
+// property plan. Keep the same independent closing proof as an ordinary Book.
+type OriginalOpening = NonNullable<Awaited<ReturnType<typeof readBookIndexOpening>>> & {
+  credits: ReadonlyMap<string, object>;
+};
+
+export function withOriginalBookCreditOpenings<T>(
+  pool: Pool,
+  ids: readonly string[],
+  deadline: number,
+  prepare: (client: PoolClient, packet: OriginalOpening) => Promise<T>,
+) {
+  return withSingleStatementObservation(
+    pool,
+    async (client) => {
+      const packet = await readBookIndexOpening(client, ids);
+      if (!packet) return;
+      const { runtime, rows } = packet;
+      const properties = creditSearchProperties(runtime.release, 'schema:Book', runtime.digest);
+      if (!properties.length) return;
+      const credits = new Map<string, object>();
+      for (const work of rows) {
+        if (work.selected.some((row) => properties.includes(row.property))) continue;
+        credits.set(
+          work.id,
+          retainEmptyBookCredit(pool, {
+            id: work.id,
+            route: work.route,
+            properties,
+            observation: emptySelectionObservationOf({ work, epoch: work.epoch }),
+          }),
+        );
+      }
+      if (credits.size) return prepare(client, { ...packet, credits });
+    },
+    deadline,
+  );
 }
 
 /** Keep each Book's admitted property plan under the original Source snapshot. */

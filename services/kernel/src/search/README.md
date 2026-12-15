@@ -1493,6 +1493,8 @@ checkpoint owner can acknowledge the batch.
 committed intent, pre-send rollback, post-send loss, allocation loss, settlement
 rollback and lost commit response.
 
+### Initial Book input
+
 Subject and Discovery can request the same initial Book projection. A ticket
 records order only. The [input window](credit-index.ts) starts at the first
 ready read on the same Source and database pool. Subject must already have
@@ -1517,6 +1519,31 @@ A previously accepted sibling cannot cross that boundary. Metered callers keep
 distinct transaction controls. Fixed statements can reuse plans under the
 database's normal planner. No permission, prior result or selected key survives
 a read. [Publication costs](../../../../docs/development/performance/projection-span.md)
+
+Ordinary, unmetered creation on the native rated Source and Library reader
+can request the [complete first revision](../semantic/book-index-opening.ts)
+for the sealed keys. The one-statement opening requires an active home,
+a visible, security-zero Book at revision one, ready selection, direct
+creation without imported provenance, the verified base release and
+[absence of the public Rating](../rating/public-rating-source.ts). Read
+at most nine ordered fact keys, term rows and active selections per original.
+Only one through eight original assertions, each at most 8 KiB as JSON text,
+qualify. The ninth means that the short reader cannot prove completeness.
+Match direct assertions and disclosed compact selections in both directions.
+Descriptive agent dependencies and active credits keep their ordinary paths.
+Reapply the released property plan. Close relation targets, release and the
+empty-credit observation independently as above. A later change cannot use
+the creation record to override current concealment or an incomplete close.
+
+After that close, an eligible writer can share a [routed collection count](../library/listing-counts.ts)
+with another admitted writer of the same key. Only an observed absent
+listing supplies zero. A missing reply does not. The lookup belongs to the
+delivered input and the exact Library reader. The ordinary path still handles
+a changed reader, an unsupported shape or an unproved observation. Discovery
+keeps its prior inventory and reverse checks. Each writer still prepares,
+dispatches and verifies its own physical copy.
+
+### Analysis and transport
 
 After validation, a scheduled singleton Book birth can share the
 [installed analysis request](book-birth-analysis.ts) with up to three other
@@ -1630,7 +1657,9 @@ document types keep the individual transport and visibility checks. See the
 
 - Touches: `subjectListingSource(pool).read(partition, ids)` runs `listing-counts.sql` once, selecting `subject_id,
   public_collection_count` from `library.subject_listing` by primary key `(route, subject_id)` for the ids in that
-  partition. An id without a row is absent. Grow N and the number of Collections, fixing b.
+  partition. An id without a row is absent. The [initial Book input](#initial-book-input) can instead
+  read one through four exact routed keys with one row per input, including zero for a missing listing.
+  Grow N and the number of Collections, fixing b.
 - Bound: One statement per call: primary-key lookups of at most b rows, constant in N stored subjects and in the
   number of Collections. The document gains one integer field, `public_collection_count`, and no field per
   Collection.
