@@ -239,6 +239,8 @@ export async function checkHits<NativeHit extends Hit>(
     includeOutcomes?: boolean;
     /** Identify individual unresolved candidates after the shared observations close. */
     includeUnprovenCandidates?: true;
+    /** A prefix window needs only names and scalar Book terms, but cannot consume a rejected live relation. */
+    bookPrefix?: true;
     /** A ranked candidate superset can consume an authoritatively false predicate. */
     allowDefiniteRelationNonmatches?: true;
     /** Resolve both polarities over a complete intrinsic keyword window. */
@@ -293,9 +295,16 @@ export async function checkHits<NativeHit extends Hit>(
   );
   const keywordLeaf = keywordLeaves?.length === 1 ? keywordLeaves[0] : undefined;
   const bookDeadline = options?.candidateTermsDeadline;
-  const bookKeywordValues =
+  const prefixReader =
+    options?.bookPrefix &&
+    source.prepareBookKeywords &&
+    source.readAnchors &&
+    !relationProperties.has('schema:wordCount') &&
+    source.readBookFilterCandidates?.bind(source);
+  const keywordValues =
+    options &&
     bookDeadline !== undefined &&
-    options?.allowDefiniteRelationNonmatches &&
+    (options.allowDefiniteRelationNonmatches || prefixReader) &&
     !options.conceptFilter &&
     options.spoilerThreshold === undefined &&
     options.filter &&
@@ -310,7 +319,6 @@ export async function checkHits<NativeHit extends Hit>(
     keywordLeaf.values.every((value) => routeOf(value) !== null)
       ? keywordLeaf.values
       : undefined;
-  const bookKeywords = source.prepareBookKeywords && bookKeywordValues ? sortedValues(bookKeywordValues) : undefined;
   let relationRejected = false;
   let sourceChanged = false;
   let textRejected = false;
@@ -363,7 +371,11 @@ export async function checkHits<NativeHit extends Hit>(
   };
   const partitions = [...groups];
   const termIds = [...groups.values()].flatMap(({ ids }) => [...ids]);
-  const termSnapshots =
+  // Prefix order proves only text candidacy. Read the whole bounded window
+  // together and separately prove the current relation for every eligible Book.
+  const prefixTerms =
+    prefixReader && keywordValues?.length === 1 && termIds.length ? await prefixReader(termIds, bookDeadline) : null;
+  let termSnapshots =
     options?.candidateTermsDeadline !== undefined &&
     source.readCandidateTerms &&
     termIds.length > 0 &&
@@ -371,12 +383,22 @@ export async function checkHits<NativeHit extends Hit>(
     !options.conceptFilter &&
     [...(plan?.leaves ?? clauses.values())].every((clause) => clause.facet === 'type')
       ? await source.readCandidateTerms(termIds, options.candidateTermsDeadline)
-      : null;
+      : prefixTerms;
   if (termSnapshots) {
     if (termSnapshots.size !== groups.size) throw new Error('Incomplete catalogue candidate page');
     for (const [partition, { ids }] of groups)
       validateRequestSourceSnapshot(termSnapshots.get(partition), partition, [...ids]);
+    if (
+      prefixTerms &&
+      [...prefixTerms.values()].some(
+        (page) => page.epoch === undefined || page.subjects.some(({ type }) => type !== 'schema:Book'),
+      )
+    )
+      termSnapshots = null;
   }
+  const prefixPage = prefixTerms !== null && termSnapshots !== null;
+  const bookKeywordValues = options?.allowDefiniteRelationNonmatches || prefixPage ? keywordValues : undefined;
+  const bookKeywords = source.prepareBookKeywords && bookKeywordValues ? sortedValues(bookKeywordValues) : undefined;
   const lifetime = new RequestSourceLifetime();
   type Point = { probe: RelationFacetProbe; inverse?: true; result?: RelationFacetMatch };
   const pagePoints: Point[] = [];
@@ -413,13 +435,14 @@ export async function checkHits<NativeHit extends Hit>(
           const snapshot = termSnapshots?.get(partition) ?? (await source.read(partition, chunk));
           const subjects = validateRequestSourceSnapshot(snapshot, partition, chunk);
           if (
-            (options?.requireStablePage || options?.requireLiveKeyword) &&
-            termIds.length <= REQUEST_SOURCE_KEYS &&
             snapshot.epoch !== undefined &&
-            chunk.every((id) => {
-              const type = subjects.get(id)?.type;
-              return type === 'schema:Book' || (options?.requireStablePage && type === 'schema:Recipe');
-            })
+            (prefixPage ||
+              ((options?.requireStablePage || options?.requireLiveKeyword) &&
+                termIds.length <= REQUEST_SOURCE_KEYS &&
+                chunk.every((id) => {
+                  const type = subjects.get(id)?.type;
+                  return type === 'schema:Book' || (options?.requireStablePage && type === 'schema:Recipe');
+                })))
           )
             openings.set(partition, { epoch: snapshot.epoch, position: snapshot.position });
           return { position: snapshot.position, epoch: snapshot.epoch, subjects };
@@ -459,7 +482,7 @@ export async function checkHits<NativeHit extends Hit>(
                 )
               : undefined;
           // A definite scalar failure decides this conjunction before any keyword reads.
-          if (bookScalars && plan.evaluate(bookScalars) === false) {
+          if (bookScalars && options?.allowDefiniteRelationNonmatches && plan.evaluate(bookScalars) === false) {
             recheckBookAnchors = true;
             evaluations.set(subject.id, async () => ({ match: false, relationRejected: false }));
             continue;
@@ -473,7 +496,11 @@ export async function checkHits<NativeHit extends Hit>(
                   plan.leaves[index] === keywordLeaf ? (bookMatches.get(subject.id) ?? 'not_proven') : value,
                 ),
               );
-              return { match, relationRejected: match === 'not_proven' };
+              return {
+                match,
+                relationRejected:
+                  match === 'not_proven' || (match === false && !options?.allowDefiniteRelationNonmatches),
+              };
             });
             continue;
           }
@@ -709,6 +736,7 @@ export async function checkHits<NativeHit extends Hit>(
               const before = subjects.get(id);
               const after = read.value.subjects.get(id);
               if (
+                (prefixPage && read.value.position !== positions.get(id)) ||
                 (!observedAgain && !matchesSourceAnchorPosition(read.value, positions.get(id), opening)) ||
                 (epochs?.has(id) && epochs.get(id) !== read.value.epoch) ||
                 after?.visibility !== before?.visibility ||
