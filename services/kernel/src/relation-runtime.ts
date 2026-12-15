@@ -8,8 +8,8 @@ import { initializeEventTypes } from './events/catalogue.ts';
 import { startRelationRelays } from './semantic/relation-relays.ts';
 import type { RelationRuntime } from './worker-relations.ts';
 
-/** A projection executor only. The parent owns workflow registration,
- * bootstrap, Review, publication, effects and every external producer. */
+/** The parent owns workflow registration, bootstrap, Review, Discovery,
+ * generation inventory and effects. This executor owns only native projections. */
 export async function runRelations(port: MessagePort, config: RelationRuntime): Promise<void> {
   installNativeHistory();
   initializeEventTypes();
@@ -24,19 +24,45 @@ export async function runRelations(port: MessagePort, config: RelationRuntime): 
   try {
     configureReceiptKeys(pool, config.receiptKeys);
     await pool.query('SELECT 1');
-    const stopped = new Promise<void>((resolve) => {
-      port.once('message', (message) => {
-        if (message === 'stop') resolve();
-      });
-      port.once('close', resolve);
+
+    const stopped = Promise.withResolvers<void>();
+    let failure: Error | undefined;
+    const fail = () => {
+      failure ??= new Error('Projection control lost');
+      stopped.resolve();
+    };
+    const subject = config.subject
+      ? (await import('./composition/subject-projection-worker.ts')).createSubjectWorker(
+          port,
+          pool,
+          config.subject,
+          config.routeKey,
+          config.receiptKeys,
+          fail,
+        )
+      : undefined;
+    const lost = () => {
+      subject?.abort();
+      fail();
+    };
+    port.on('message', (message: unknown) => {
+      if (message === 'stop') stopped.resolve();
+      else if (!subject?.accept(message)) lost();
     });
+    port.once('messageerror', lost);
+    port.once('close', lost);
     const relays = startRelationRelays(pool, systemClock, config.routeKey);
     try {
       port.postMessage('ready');
-      await stopped;
+      await stopped.promise;
     } finally {
-      await relays.stop();
+      try {
+        await subject?.finish();
+      } finally {
+        await relays.stop();
+      }
     }
+    if (failure) throw failure;
   } finally {
     await pool.end();
   }

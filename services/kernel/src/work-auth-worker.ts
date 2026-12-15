@@ -115,7 +115,15 @@ async function run() {
     const { readWorkerConfig, startWorker } = await import('./worker.ts');
     if (stopping) return;
     return startWorker(
-      { ...readWorkerConfig(process.env), sessionRevocation, realmConsent, handleSignals: false },
+      {
+        ...readWorkerConfig(process.env),
+        sessionRevocation,
+        realmConsent,
+        handleSignals: false,
+        onProjectionFailure: () => {
+          void stop(1);
+        },
+      },
       undefined,
       process.env,
     );

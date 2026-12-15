@@ -18,6 +18,36 @@ const elapsedSeconds = (started: number) => Math.round(((performance.now() - sta
 const reportFixturePhases = (phases: Record<string, number>) =>
   process.stdout.write(`REZICS_KERNEL_FIXTURE_PHASES=${JSON.stringify(phases)}\n`);
 
+test('only an explicitly funded native worker can place Subject on the relation executor', async () => {
+  const env = {
+    ...workerEnvironment,
+    DATABASE_URL: databaseUrl,
+    OPENSEARCH_URL: 'http://search.example.test',
+    KERNEL_WORKER_POOL_SIZE: '18',
+    KERNEL_WORKER_RELATION_SESSIONS: '10',
+  };
+  expect(readWorkerConfig(env).subjectPlacement).toBeUndefined();
+  const active = { ...env, KERNEL_WORKER_SUBJECT_PLACEMENT: 'relations' };
+  const config = readWorkerConfig(active);
+  expect(config).toMatchObject({ poolSize: 18, relationSessions: 10, subjectPlacement: 'relations' });
+  const key = 'KERNEL_WORKER_SUBJECT_PLACEMENT';
+  for (const overrides of [
+    { [key]: '' },
+    { [key]: 'split' },
+    { KERNEL_WORKER_POOL_SIZE: '17' },
+    { KERNEL_WORKER_RELATION_SESSIONS: '7' },
+    { OPENSEARCH_URL: '' },
+  ])
+    expect(() => readWorkerConfig({ ...active, ...overrides })).toThrow(key);
+  // The runtime validates direct callers too, before touching either pool.
+  await expect(startWorker({ ...config, relationSessions: 9 }, undefined, active)).rejects.toThrow(key);
+  await expect(startWorker(config, undefined, active)).rejects.toThrow(key);
+  expect(readWorkerConfig({ ...active, KERNEL_WORKER_MODE: 'drain-originals', OPENSEARCH_URL: '' })).toMatchObject({
+    drainOriginals: true,
+    poolSize: 18,
+  });
+});
+
 test('projection sessions come out of the worker budget and cannot discard injected dependencies', async () => {
   const read = (size: string, reserved: string) =>
     readWorkerConfig({

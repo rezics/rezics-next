@@ -506,10 +506,30 @@ separate thread running the first two consumers together. Set it to zero for sha
 execution or to an integer from 2 through `KERNEL_WORKER_POOL_SIZE - 3`. For example,
 18 total and 7 reserved give the parent 11 sessions and the relation thread 7.
 Both run under the same process supervisor. The parent starts DBOS once and retains
-review, effects and bootstrap. Only readiness, stop and drain signals cross the port
-after startup. Unexpected exit fails the parent. Closing waits for admitted work
+review, effects and bootstrap. Unexpected exit fails the parent. Closing waits for admitted work
 and connection release. A drain-only process starts no projection thread. Custom
 clocks, pool factories and module lists require shared execution.
+
+`KERNEL_WORKER_SUBJECT_PLACEMENT` defaults to `main`. To run Subject indexing on the
+existing relation thread, set it to `relations` with `KERNEL_WORKER_POOL_SIZE=18`,
+`KERNEL_WORKER_RELATION_SESSIONS=10` and configured Search. Active workers require
+the native process environment. A different active budget or missing Search fails
+startup. The placement has no effect on `drain-originals`.
+
+The main pool retains eight sessions and shares seven active relay grants across
+Discovery and its other consumers. The relation pool shares nine active grants
+across Subject, inverse links and Page dependencies. Once a relay releases its
+checkout, a transport or visibility wait can still occupy a home. Subject admits
+14 ordinary homes plus 22 extra visibility waits. Discovery admits 15 plus 11.
+This keeps 16 active grants and 62 waiting or active Search homes across both pools.
+
+The parent still selects generations, runs public preparation and controls the
+catalogue. The child prepares each replacement before the previous owner drains.
+Activation carries pause intent and the original deadline. The native Subject guard,
+recovery enrollment, visibility verification and checkpoint stay together. Only
+lifecycle commands, catalogue wakes by generation and their acknowledgements pass
+between executors after startup. The parent acknowledges each wake even while an
+admitted batch is draining. Shutdown requires a drained child and a clean exit.
 
 The worker registers the queues in `src/work/core/queues.ts` once, calls every module registration in order, then
 launches DBOS once. Governance and publication classification have separate concurrency. Import work supplies its

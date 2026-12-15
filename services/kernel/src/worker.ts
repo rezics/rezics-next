@@ -28,6 +28,8 @@ import { composeWork, type WorkModule } from './work/registry.ts';
 import { effectsRelay, type EffectsRelayProbe } from './events/effects.ts';
 import { relayConcurrencyForPool, startRelays } from './events/relays.ts';
 import { startRelationService } from './worker-relations.ts';
+import { readSearchConfig } from './search/config.ts';
+import { RELATION_SUBJECT_BUDGET, type SubjectExecutor } from './search/subject-placement.ts';
 import { configureReceiptKeys, readReceiptKeyRing } from './command/receipt-key.ts';
 import type { KeyRing } from './tokens/seal.ts';
 import type { CurrentConsentReader } from './access/auth-consent.ts';
@@ -72,6 +74,8 @@ export type WorkerConfig = {
   poolSize: number;
   /** Included in poolSize. Zero keeps both consumers in the main executor. */
   relationSessions?: number;
+  /** Active native workers can run Subject relays beside the relation consumers. */
+  subjectPlacement?: 'main' | 'relations';
   drainOriginals?: boolean;
   receiptKeys?: KeyRing;
   /** Trusted service composition only; never read from the environment. */
@@ -92,6 +96,8 @@ export type WorkerConfig = {
   buyerPaymentMethods?: TestStripePaymentProfilesConfig;
   /** An enclosing worker entry may own signals and channel teardown. */
   handleSignals?: boolean;
+  /** The enclosing host closes its own IPC on loss of the Subject executor. */
+  onProjectionFailure?: () => void;
 };
 
 function relationBudget(total: number, sessions: number) {
@@ -100,6 +106,22 @@ function relationBudget(total: number, sessions: number) {
   if (!Number.isInteger(sessions) || (sessions !== 0 && (sessions < 2 || total - sessions < 3)))
     throw new ConfigError('KERNEL_WORKER_RELATION_SESSIONS');
   return sessions;
+}
+
+function subjectWorkerConfig(
+  placement: string | undefined,
+  total: number,
+  reserved: number,
+  drain: boolean,
+  env: Readonly<Record<string, string | undefined>>,
+) {
+  if (placement === undefined || placement === 'main') return;
+  if (placement !== 'relations') throw new ConfigError('KERNEL_WORKER_SUBJECT_PLACEMENT');
+  if (drain) return;
+  const search = readSearchConfig(env);
+  if (!search || total !== RELATION_SUBJECT_BUDGET.total || reserved !== RELATION_SUBJECT_BUDGET.reserved)
+    throw new ConfigError('KERNEL_WORKER_SUBJECT_PLACEMENT');
+  return { url: search.url, prefix: search.prefix };
 }
 
 export function readWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
@@ -123,6 +145,8 @@ export function readWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
   const reserved = env.KERNEL_WORKER_RELATION_SESSIONS ?? '0';
   if (!/^\d+$/.test(reserved)) throw new ConfigError('KERNEL_WORKER_RELATION_SESSIONS');
   const relationSessions = relationBudget(Number(size), Number(reserved));
+  const placement = env.KERNEL_WORKER_SUBJECT_PLACEMENT;
+  subjectWorkerConfig(placement, Number(size), relationSessions, mode === 'drain-originals', env);
   let executorId = env.KERNEL_EXECUTOR_ID;
   if (executorId !== undefined) {
     if (!/^[A-Za-z0-9_.:-]{1,255}$/.test(executorId)) throw new ConfigError('KERNEL_EXECUTOR_ID');
@@ -143,6 +167,7 @@ export function readWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
     ...(firstPostTrial === undefined ? {} : { firstPostTrial }),
     poolSize: Number(size),
     ...(relationSessions && { relationSessions }),
+    ...(placement === 'relations' && { subjectPlacement: placement }),
     ...(mode === 'drain-originals' ? { drainOriginals: true } : {}),
     ...(receiptKeys === undefined ? {} : { receiptKeys }),
     ...(executorId === undefined ? {} : { executorId }),
@@ -167,6 +192,11 @@ export async function startWorker(
     throw new ConfigError('KERNEL_WORKER_POOL_SIZE');
   const reserved = relationBudget(config.poolSize, config.relationSessions ?? 0);
   const relationSessions = config.drainOriginals ? 0 : reserved;
+  const subject = subjectWorkerConfig(config.subjectPlacement, config.poolSize, reserved, !!config.drainOriginals, env);
+  // Native composition in the child reads the inherited process environment.
+  if (subject && env !== process.env) throw new ConfigError('KERNEL_WORKER_SUBJECT_PLACEMENT');
+  let subjectExecutor: SubjectExecutor | undefined;
+  let projectionFailed = false;
   // An injected clock, pool or substitute registration cannot be cloned
   // into the standard native executor without losing its semantics.
   if (relationSessions && (config.clock || config.kernelPool || modules !== undefined))
@@ -211,15 +241,33 @@ export async function startWorker(
       config.realmConsent,
       config.buyerPaymentMethods,
       relationSessions
-        ? (routeKey) =>
-            startRelationService(
-              { databaseUrl: config.databaseUrl, sessions: relationSessions, routeKey, receiptKeys },
+        ? async (routeKey) => {
+            const service = await startRelationService(
+              {
+                databaseUrl: config.databaseUrl,
+                sessions: relationSessions,
+                routeKey,
+                receiptKeys,
+                ...(subject && { subject }),
+              },
               () => {
+                projectionFailed = true;
                 console.error('Relation service exited unexpectedly');
                 process.exitCode = 1;
                 void stop(workerShutdownDeadline()).catch(() => console.error('Worker shutdown failed'));
+                if (subject) config.onProjectionFailure?.();
               },
-            )
+            );
+            subjectExecutor = service.subject;
+            return service;
+          }
+        : undefined,
+      subject
+        ? (search) => {
+            if (!subjectExecutor || subject.url !== search.url || subject.prefix !== search.prefix)
+              throw new Error('Subject placement unavailable');
+            return subjectExecutor;
+          }
         : undefined,
     );
     return [...ordinary, ...trial];
@@ -338,6 +386,7 @@ export async function startWorker(
       }
     })();
     await starting;
+    if (projectionFailed) throw new Error('Projection service failed during worker startup');
     return { stop };
   } catch (error) {
     await stop();

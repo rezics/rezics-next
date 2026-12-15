@@ -1,6 +1,7 @@
 import { discoveryFailureObservation } from './discovery-finalization-trace.ts';
 import { initialClaimDrain } from './initial-discovery-population.ts';
 import { SUBJECT_BIRTH_WINDOW } from './subject-birth-window.ts';
+import { RELATION_SUBJECT_BUDGET, type SubjectExecutor } from './subject-placement.ts';
 import { createReviewDiscoveryReceiving } from './review-discovery-receiving.ts';
 import type { ReviewDiscoverySource } from '../content/index.ts';
 import { discardConnection } from '../database/pool.ts';
@@ -78,7 +79,7 @@ import { subjectConsumer } from './consumer-name.ts';
 export { subjectConsumer } from './consumer-name.ts';
 
 /** Bind native requests to the lifetime that owns the runner and its relays. */
-function runnerSearch(search: OpenSearch, signal: AbortSignal): OpenSearch {
+export function runnerSearch(search: OpenSearch, signal: AbortSignal): OpenSearch {
   const combined = (requestSignal?: AbortSignal) => (requestSignal ? AbortSignal.any([signal, requestSignal]) : signal);
   return {
     ...(search.bookRankTerms && { bookRankTerms: true }),
@@ -140,7 +141,51 @@ type DiscoveryRelayObservers = {
   observeProjection?: (observation: RelayProjectionObservation) => void;
 };
 
+// A single factory supplies both placements. Each relay and its guard retain
+// the same pool, source, generation, recovery enrollment and writer lifetime.
+export function nativeSubjectProjection(
+  options: { pool: Pool; source: SubjectSource; listing: SubjectListingSource; prefix: string },
+  search: OpenSearch,
+  generation: number,
+  wakeCatalogue: ((index: string) => void | Promise<void>) | undefined,
+  durableReady: boolean,
+) {
+  const { pool, source, listing, prefix } = options;
+  const owner = {
+    pool,
+    source,
+    listing,
+    search,
+    index: subjectIndexName(prefix, generation),
+    consumer: subjectConsumer(prefix, generation),
+  };
+  return createSubjectIndexer({
+    ...owner,
+    ...(wakeCatalogue && { wakeCatalogue }),
+    writer: createSearchWriterGuard({
+      ...owner,
+      recoverRelayEnrollment: true,
+      ...(durableReady && { retainRelayReady: true }),
+    }),
+  });
+}
+
+export function startPlacedSubjectRelays(
+  pool: Pool,
+  relays: ReturnType<typeof nativeSubjectProjection>[],
+  paused: boolean,
+) {
+  return outsideSearchTurn(() =>
+    startRelays(pool, relays, {
+      paused,
+      concurrency: relayConcurrencyForPool(pool, REFRESH_VISIBLE_RELAY_HOMES),
+      ...RELATION_SUBJECT_BUDGET.subject,
+    }),
+  );
+}
+
 export async function startSearchIndexing(options: {
+  subjectExecutor?: SubjectExecutor;
   pool: Pool;
   search: OpenSearch;
   source: SubjectSource;
@@ -181,6 +226,20 @@ export async function startSearchIndexing(options: {
   const observeSubjectSchedule = options.observeSubjectSchedule ?? currentSubjectScheduleObservation();
   const observeSubjectProjection = currentSubjectProjectionObservation();
   const fixtureDurableReady = currentSubjectTransportMode() === 'durable-ready';
+  const remote = options.subjectExecutor;
+  if (
+    remote &&
+    (!options.discovery ||
+      options.pool.options.max !== RELATION_SUBJECT_BUDGET.total - RELATION_SUBJECT_BUDGET.reserved ||
+      fixtureDurableReady ||
+      options.durableSubjectTransportReady ||
+      options.concurrency !== undefined ||
+      options.maxSubjectTransportHomes !== 'concurrency' ||
+      options.intervalMs !== undefined ||
+      observeSubjectSchedule ||
+      observeSubjectProjection)
+  )
+    throw new Error('Subject placement requires native projection');
   const subjectConcurrency = fixtureDurableReady
     ? 1
     : (options.concurrency ?? relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES));
@@ -196,6 +255,7 @@ export async function startSearchIndexing(options: {
     ? startDiscoveryIndexing({
         ...options,
         ...options.discovery,
+        ...(remote && { separateSubject: true }),
         search,
         source: options.discovery.producers.subjects,
       })
@@ -322,33 +382,29 @@ export async function startSearchIndexing(options: {
         const prepared = await Promise.allSettled(
           liveGenerations.map(async (generation) => {
             await upgradeSearchRefreshInterval(search, options.prefix, generation, 'subject');
-            return createSubjectIndexer({
-              pool: options.pool,
-              search: relaySearch,
-              source: options.source,
-              listing: options.listing,
-              index: subjectIndexName(options.prefix, generation),
-              consumer: subjectConsumer(options.prefix, generation),
-              ...(options.publicPreparation?.wakeCatalogue && {
-                wakeCatalogue: options.publicPreparation.wakeCatalogue,
-              }),
-              writer: createSearchWriterGuard({
-                consumer: subjectConsumer(options.prefix, generation),
-                pool: options.pool,
-                search: relaySearch,
-                source: options.source,
-                listing: options.listing,
-                index: subjectIndexName(options.prefix, generation),
-                recoverRelayEnrollment: true,
-                ...((fixtureDurableReady || options.durableSubjectTransportReady) && { retainRelayReady: true }),
-              }),
-            });
+            if (remote) return;
+            return nativeSubjectProjection(
+              options,
+              relaySearch,
+              generation,
+              options.publicPreparation?.wakeCatalogue,
+              !!(fixtureDurableReady || options.durableSubjectTransportReady),
+            );
           }),
         );
-        const relays = prepared.map((result) => {
+        const relays = prepared.flatMap((result) => {
           if (result.status === 'rejected') throw result.reason;
-          return result.value;
+          return result.value ? [result.value] : [];
         });
+        turn.check();
+        const wake = options.publicPreparation?.wakeCatalogue;
+        const activate =
+          remote && liveGenerations.length
+            ? await remote.prepare(
+                liveGenerations,
+                wake && ((generation) => wake(subjectIndexName(options.prefix, generation))),
+              )
+            : undefined;
         turn.check();
         const previous = current;
         if (previous) await previous.stop();
@@ -356,6 +412,7 @@ export async function startSearchIndexing(options: {
         currentGenerations = undefined;
         if (stopped) return;
         turn.check();
+        const placed = activate?.(paused, turn.deadline);
         const next =
           relays.length === 0
             ? undefined
@@ -378,7 +435,17 @@ export async function startSearchIndexing(options: {
                   concurrency: subjectConcurrency,
                 }),
               );
-        current = next;
+        current = placed ?? next;
+        if (placed) {
+          await placed.ready;
+          try {
+            turn.check();
+          } catch (error) {
+            await placed.stop();
+            current = undefined;
+            throw error;
+          }
+        }
         currentGenerations = liveGenerations;
       }
 
@@ -516,6 +583,7 @@ export async function startSearchIndexing(options: {
 
 /** Default mixed-family lifecycle. Population and relays share the exact native projection/writer. */
 export function startDiscoveryIndexing(options: {
+  separateSubject?: true;
   pool: Pool;
   search: OpenSearch;
   source: SubjectSource;
@@ -724,9 +792,10 @@ export function startDiscoveryIndexing(options: {
             paused,
             intervalMs: options.intervalMs ?? 100,
             concurrency: relayConcurrency,
-            maxTransportHomes: relayConcurrency,
-            // Allow one additional cohort to wait on the shared Book refresh.
-            maxParkedVisibilityHomes: relayConcurrency,
+            // The main placement allows one additional cohort to wait on the shared Book refresh.
+            ...(options.separateSubject
+              ? RELATION_SUBJECT_BUDGET.discovery
+              : { maxTransportHomes: relayConcurrency, maxParkedVisibilityHomes: relayConcurrency }),
             ...options.relayObservers,
           },
         ),
