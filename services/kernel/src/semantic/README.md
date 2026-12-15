@@ -3060,6 +3060,12 @@ One target command checks current direct identity, type and order before applyin
 the per-statement copy gates, erasure roles, revisions and counts. Ordered recovery
 checks for renames that missed the inverse, refreshing only a newer target key on a
 still-present holder. Each Links checkpoint retires only its own pages.
+When earlier work is parked, the [sparse scan](relation-publication-scan.ts)
+also checks the current name after both physical pages and before recording
+completion. A correction requires a live scan and direct receiver in its
+writer. On interruption the two physical receipts survive independently.
+See [sparse restart](../../test/semantic/context-default-current-reading.test.ts)
+and [signed rename and operator erasure](../../test/semantic/book-create-erasure.test.ts).
 
 When both relays share lifecycle, the same target command can install the
 [matching Page dependency](subject-pages-slices.md#partition-local-dependency-delivery).
@@ -3078,6 +3084,42 @@ source, one receipt per inverse, and ordinary holder recovery and key checks.
 Independent Page confirmation still runs. [Native coverage](../../test/semantic/links.test.ts)
 includes an altered payload, a lost result before eight holders, a rename
 after a private holder check, separate Page cuts and partial acknowledgement.
+
+#### Cost of preparing a named holder on the original home
+
+On 2026-12-15, a managed C diagnostic used the signed pipeline at
+`4c602c8a96af2`. Each batch submitted eight simultaneous authorized Book
+creations on eight previously unused homes. Each Book had one English
+label, a word count and the same foreign keyword. The control passed
+a null name-probe route at opening and used inverse-first discovery
+followed by ordinary scalar grants. The candidate used the visible
+target probe and prepared its own local holder. Both arms ran the same
+Links discovery with no independent Page checkpoint seeded.
+
+After one warm-up per arm, eight interleaved batches per arm verified
+128 pairs of outbound and inverse links. Each source head and Links
+checkpoint remained at the original position of one. Each candidate
+batch took one inverse command and no scalar grants. The table reports
+client query calls and elapsed batch
+time divided by eight, including failed attempts. Verification and
+fixture setup were outside the timed windows.
+
+| Mean per creation    | Control | Prepared at creation |
+| -------------------- | ------: | -------------------: |
+| Origin query calls   |  34.203 |               38.141 |
+| Links query calls    |  16.734 |                1.625 |
+| Combined query calls |  50.938 |               39.766 |
+| Origin wall ms       |  15.750 |               16.783 |
+| Links wall ms        |   5.640 |                1.552 |
+| Combined wall ms     |  21.390 |               18.335 |
+
+The 64 successful creations per arm needed 95 and 102 opening attempts
+respectively, with 31 and 38 rollback calls. The candidate added one
+local statement per attempt and increased measured creation time by
+6.6%. The 10.3-fold decrease in Links calls reduced combined wall time
+by 14.3%. These are isolated, closed-loop measurements on a fresh
+database. They do not measure request latency, mixed capacity, sustained
+throughput or the cost of many unrelated targets.
 
 ### Adopted contribution evidence
 

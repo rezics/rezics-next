@@ -543,10 +543,12 @@ async function applyOutboundChanges(
   pool: Pool,
   changes: StoredOutboundChange[],
   publication?: RelationProjectionClaim,
-  ordinary?: OrdinaryLinkPages,
+  delivery?: OrdinaryLinkPages | { reconcile: SparseRelationDispatch },
   initial?: ReturnType<typeof initialLink>,
   join?: (holder: Promise<InitialHolderCommit>) => Promise<void>,
 ): Promise<void> {
+  const ordinary = delivery && 'pages' in delivery ? delivery : undefined;
+  const reconcile = delivery && 'reconcile' in delivery ? delivery.reconcile : undefined;
   const routes = new Map<number, StoredOutboundChange[]>();
   for (const change of changes) {
     const group = routes.get(change.route) ?? [];
@@ -602,6 +604,18 @@ async function applyOutboundChanges(
         }),
       };
       const install = async (tx: CommandTransaction, transactionId: string, roles: SemanticCopyRole[][]) => {
+        // A sparse key repair has no second membership receipt. Require
+        // the same live scan and direct receiver as its physical page.
+        if (
+          reconcile &&
+          (!(await reconcile.authorize(tx)) ||
+            !(await ordinaryReceiverReady(
+              tx,
+              partition,
+              page.map(({ subjectId }) => subjectId),
+            )))
+        )
+          throw new RelationPublicationSourceUnavailableError();
         if (publication)
           await requireCurrentRelationReceiver(
             tx,
@@ -1356,7 +1370,7 @@ async function applyLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promi
 // A target key change can run before the inverse exists and therefore miss
 // this holder. Ordered recovery checks after the inverse commits, when any
 // later rename can find the edge. Refresh cannot recreate a withdrawn edge.
-async function reconcileInitialTarget(pool: Pool, envelope: Envelope) {
+async function reconcileInitialTarget(pool: Pool, envelope: Envelope, sparse?: SparseRelationDispatch) {
   const link = initialLink([envelope]);
   if (!link) return;
   const [row] = (await readOutboundForTargetReemit.run(pool, {
@@ -1387,15 +1401,20 @@ async function reconcileInitialTarget(pool: Pool, envelope: Envelope) {
       return { type: target.type, order: labelOrderKey(target.labels), revision: state.revision };
   });
   if (!current) return;
-  await applyOutboundChanges(pool, [
-    {
-      ...outboundProjectionRow(row),
-      refreshKeys: 'target',
-      targetRevision: current.revision,
-      targetOrderKey: current.order,
-      targetType: current.type,
-    },
-  ]);
+  await applyOutboundChanges(
+    pool,
+    [
+      {
+        ...outboundProjectionRow(row),
+        refreshKeys: 'target',
+        targetRevision: current.revision,
+        targetOrderKey: current.order,
+        targetType: current.type,
+      },
+    ],
+    undefined,
+    sparse && { reconcile: sparse },
+  );
 }
 
 /** Preserve ordinary prefix coalescing between independently delivered envelopes. */
@@ -1480,6 +1499,9 @@ async function applySparseOrdinaryLinkBatch(pool: Pool, envelope: Envelope, disp
   const pages = ordinaryLinkPages(envelope, delivered.get(String(envelope.position)), dispatch);
   try {
     await applyRelationProjection(pool, [envelope], undefined, pages);
+    // A later birth can already hold its old target name while an earlier
+    // publication is parked. No ordered replay revisits a complete page.
+    if (pages.expected.every((page) => pages.pages.has(page))) await reconcileInitialTarget(pool, envelope, dispatch);
     await completeOrdinaryLinkDelivery(pool, pages);
   } catch (error) {
     if (!(error instanceof RelationPublicationSourceUnavailableError)) throw error;
