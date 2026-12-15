@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import { runCommand } from '../../src/command/command.ts';
 import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
-import { withQueryAccounting } from '../../src/database/pool.ts';
+import { withQueryAccounting, type QueryAccounting } from '../../src/database/pool.ts';
 import { startRelays } from '../../src/events/relays.ts';
 import { withScheduledRelay } from '../../src/events/scheduled-checkpoints.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createDiscoveryProjection, nativeDiscoveryRegistry } from '../../src/search/account-discovery.ts';
 import { searchIdentityWriterChanged } from '../../src/search/identity-epoch-participant-events.ts';
 import { createDiscoveryIndexer } from '../../src/search/indexer.ts';
@@ -12,6 +12,7 @@ import type { OpenSearch } from '../../src/search/opensearch.ts';
 import { createRatedSubjectSource } from '../../src/search/rated-source.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { statement } from '../semantic/support/public-filter-source.ts';
+import { explainPlanEntries, walkPlanTree } from '../support/growth-plan-walk.ts';
 import { createSubjectRelayFixture } from './coverage-fixture.ts';
 import { createDiscoveryFixture } from './support/discovery-fixture.ts';
 
@@ -141,15 +142,26 @@ test('a busy dispatch home keeps its own custody and the scheduled backlog prese
     const completed = new Set<number>();
     const done = Promise.withResolvers<void>();
     const costs = { sql: 0, attempts: 0, settlements: 0 };
+    const probes = new Map<string, { sql: string; operands: unknown[] }>();
+    const observe: QueryAccounting = {
+      connection: (dispatch) => dispatch(),
+      async query(sql, operands, dispatch) {
+        if (sql.includes('AS no_credit_keys') && sql.includes('AS has_base_release'))
+          probes.set('subject', { sql, operands: [...operands] });
+        if (sql.includes('INSERT INTO search.discovery_copy') && sql.includes('fresh AS MATERIALIZED'))
+          probes.set('discovery_copy', { sql, operands: [...operands] });
+        return dispatch();
+      },
+    };
     const relay = createDiscoveryIndexer(pool, projection, consumer);
     const scheduler = await withQueryAccounting(
       {
         connection: (dispatch) => dispatch(),
-        async query(sql, _operands, dispatch) {
+        async query(sql, operands, dispatch) {
           costs.sql++;
           if (sql.includes('INSERT INTO search.discovery_copy')) costs.attempts++;
           if (sql.includes('UPDATE search.discovery_copy c SET settled=true')) costs.settlements++;
-          return dispatch();
+          return observe.query(sql, operands, dispatch);
         },
       },
       async () =>
@@ -210,6 +222,58 @@ test('a busy dispatch home keeps its own custody and the scheduled backlog prese
         uuid: target.uuid,
         incarnation: target.incarnation,
       });
+    }
+    // A ready cohort should only probe its own keys as unrelated Books grow.
+    // Reuse exact statements and bindings from the real owner. All copies now
+    // exist, so a fresh admission must refuse them without a new attempt.
+    await withQueryAccounting(observe, () => source.readBookIndexCohort!([...ids.values()].slice(0, 2)));
+    expect([...probes.keys()].sort()).toEqual(['discovery_copy', 'subject']);
+    const client = await admin.connect();
+    try {
+      await client.query('BEGIN');
+      const visits: { relation: string; size: number; scans: string[]; examined: number }[] = [];
+      let prior = 0;
+      for (const size of [1024, 8192]) {
+        const unrelated = Array.from({ length: size - prior }, (_, i) => newId(((i + prior) * 4051) % 65536));
+        prior = size;
+        await client.query(
+          `WITH subjects AS (
+          INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,current_release)
+          SELECT get_byte(uuid_send(id),10)*256+get_byte(uuid_send(id),11), id, 'schema:Book', gen_random_uuid(),
+                 (SELECT current_release FROM semantic.subject LIMIT 1)
+            FROM unnest($1::uuid[]) id
+          RETURNING route,subject_id
+        )
+        INSERT INTO search.discovery_copy(route,source_id,prefix,generation,kind)
+        SELECT route,subject_id,$2,1,'schema:Book' FROM subjects`,
+          [unrelated, target.prefix],
+        );
+        await client.query('ANALYZE semantic.subject, search.discovery_copy');
+        for (const [relation, { sql, operands }] of probes) {
+          const result = await client.query('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ' + sql, operands);
+          const scans: string[] = [];
+          let examined = 0;
+          for (const { plan } of explainPlanEntries(result.rows[0]['QUERY PLAN'])) {
+            for (const { node } of walkPlanTree(plan)) {
+              if (node['Relation Name'] !== relation || !Number(node['Actual Loops'])) continue;
+              scans.push(String(node['Node Type']));
+              examined +=
+                Number(node['Actual Loops']) *
+                (Number(node['Actual Rows']) + Number(node['Rows Removed by Filter'] ?? 0));
+            }
+          }
+          visits.push({ relation, size, scans, examined });
+        }
+      }
+      console.info('Scheduled Book key probes', JSON.stringify(visits));
+      for (const { scans, examined } of visits) {
+        expect(scans.length).toBeGreaterThan(0);
+        expect(scans).not.toContain('Seq Scan');
+        expect(examined).toBeLessThanOrEqual(8);
+      }
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
     }
   } finally {
     await f.close();

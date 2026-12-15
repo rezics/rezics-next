@@ -141,7 +141,7 @@ function readEmptyBookCreditClose(client: PoolClient, openings: readonly EmptyCr
     client,
     closeEmptyBookCredit,
     { books: jsonParameter(books) },
-    { name: 'semantic_empty_book_credit_close_v2' },
+    { name: 'semantic_empty_book_credit_close_v3' },
   );
 }
 

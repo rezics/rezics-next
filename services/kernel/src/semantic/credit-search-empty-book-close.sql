@@ -16,10 +16,23 @@ SELECT p.epoch, p.write_state='active' AS active_home, s.subject_id::text AS id,
            AND selected.active AND selected.property = ANY(input.properties)
        ) AS no_credit_keys
 FROM input
-JOIN core.partition p ON p.partition_no = input.home AND p.write_state <> 'moved'
-JOIN semantic.search_subject s ON (s.route, s.subject_id) = (input.route, input.id)
-  AND s.route >= input.home * 16 AND s.route < (input.home + 1) * 16
-LEFT JOIN semantic.search_selection_state state ON (state.route, state.subject_id) = (s.route, s.subject_id)
+-- The roster is smaller than the planner estimate for jsonb_to_recordset.
+-- Keep each lookup parameterized by its complete unique key, including on
+-- a newly analyzed population. Visibility still comes from the public view.
+CROSS JOIN LATERAL (
+  SELECT epoch,write_state FROM core.partition
+  WHERE partition_no=input.home AND write_state <> 'moved' LIMIT 1
+) p
+CROSS JOIN LATERAL (
+  SELECT subject_id,route,type,visibility,security_revision,current_release
+  FROM semantic.search_subject
+  WHERE (route,subject_id)=(input.route,input.id)
+    AND route >= input.home * 16 AND route < (input.home + 1) * 16 LIMIT 1
+) s
+LEFT JOIN LATERAL (
+  SELECT ready FROM semantic.search_selection_state
+  WHERE (route,subject_id)=(s.route,s.subject_id) LIMIT 1
+) state ON true
 LEFT JOIN LATERAL (
   SELECT target FROM semantic.redirect
   WHERE (route, subject_id) = (s.route, s.subject_id)
