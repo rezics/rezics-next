@@ -1,4 +1,4 @@
-import type { SemanticRecordSourceSet } from './record-source-set.ts';
+import type { InitialBookBody, SemanticRecordSourceSet } from './record-source-set.ts';
 import type { Release } from '@rezics/definitions';
 import type { CommandEvent, CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
@@ -70,6 +70,7 @@ export async function publishInitialBookFacts(
   release: Release,
   set: SemanticRecordSourceSet,
   outbox: CommandEvent[],
+  body?: InitialBookBody,
 ) {
   const targets = pageTargets(facts, release);
   const candidates = facts.flatMap(({ statement_id }) => (statement_id ? [statement_id] : []));
@@ -80,6 +81,7 @@ export async function publishInitialBookFacts(
     targets,
     candidates,
     outbox,
+    body,
     async (direct) => {
       const after = await projectPageFacts(tx, subject, facts, release, targets, direct);
       return [...after.values()].map(({ component, state, dependencies }) => ({

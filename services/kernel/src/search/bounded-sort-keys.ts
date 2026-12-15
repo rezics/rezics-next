@@ -1,3 +1,4 @@
+import type { BookBirthAnalysis } from './book-birth-analysis.ts';
 import { readPhysicalMatchAtomFormat } from './match-atoms.ts';
 import { MAX_NAME_SORT_CHARACTERS } from './document.ts';
 import { analyzeInstalledMany, ENGINE_ANALYSIS_LIMITS, NAME_KEY_NORMALIZER } from './engine-analysis.ts';
@@ -63,7 +64,7 @@ function normalizedKey(
 /** Prepare full native name sort keys before bulk writes, replacing oversized keys with null. */
 export async function prepareBoundedSortKeys<
   Action extends { op: 'index'; document: { name_sort?: string | null } } | { op: 'delete' },
->(search: OpenSearch, index: string, actions: readonly Action[]): Promise<Action[]> {
+>(search: OpenSearch, index: string, actions: readonly Action[], birth?: BookBirthAnalysis): Promise<Action[]> {
   // Historical target mappings are immutable. Only writes with an ambiguous native text value
   // need to inspect this capability. The same preparation runs for replay and reconciliation.
   if (actions.some((action) => action.op === 'index' && 'match_atoms' in action.document)) {
@@ -103,7 +104,10 @@ export async function prepareBoundedSortKeys<
       const batch = batches[position];
       if (batch === undefined) return;
       try {
-        const groups = await analyzeInstalledMany(search, index, { normalizer: NAME_KEY_NORMALIZER, text: batch });
+        const groups =
+          birth?.search === search && birth.index === index
+            ? await birth.names(batch)
+            : await analyzeInstalledMany(search, index, { normalizer: NAME_KEY_NORMALIZER, text: batch });
         for (let item = 0; item < batch.length; item += 1)
           normalized.set(batch[item]!, normalizedKey(batch[item]!, groups[item]!));
       } catch (error) {

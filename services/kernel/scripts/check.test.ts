@@ -239,6 +239,18 @@ test('the check database logs each error with its SQLSTATE', () => {
   expect(prefix).toBeGreaterThan(0);
   expect(args[prefix - 1]).toBe('-c');
   expect(args).toContain('fsync=off');
+  expect(args).toContain('shared_buffers=32MB');
+  expect(observePostgresStart({ capacityBuffers: true }).args).toContain('shared_buffers=32MB');
+  expect(observePostgresStart({ durable: true, capacityBuffers: true }).args).toContain('shared_buffers=256MB');
+  expect(args).not.toContain('shared_preload_libraries=pg_stat_statements');
+  const profiled = observePostgresStart({ durable: true, statements: true }).args;
+  expect(profiled).toContain('shared_preload_libraries=pg_stat_statements');
+  expect(profiled).toContain('pg_stat_statements.track_planning=on');
+  expect(profiled).toContain('pg_stat_statements.track=all');
+  expect(profiled).toContain('track_functions=pl');
+  expect(profiled).toContain('fsync=on');
+  expect(profiled).toContain('synchronous_commit=on');
+  expect(profiled).toContain('full_page_writes=on');
 });
 
 test('an isolated walk bind-mounts a unix socket directory instead of publishing a host port', () => {
@@ -317,7 +329,7 @@ test('a check whose database ran out of space reports an environment failure and
     ['exec', 'postgres-container', 'df', '-B1', '/var/lib/postgresql'],
   ]);
   expect(printed).toBe(
-    `${formatPostgresErrors(logOutput)}\nkernel check: environment failure: database storage full (SQLSTATE 53100) on check-host; 8589933568 of 8589934592 bytes free\n`,
+    `kernel check database container=postgres-container\n${formatPostgresErrors(logOutput)}\nkernel check: environment failure: database storage full (SQLSTATE 53100) on check-host; 8589933568 of 8589934592 bytes free\n`,
   );
 });
 
@@ -343,7 +355,7 @@ test('a failed file reporting no space exits 75 and reports unknown disk usage w
     ['exec', 'postgres-container', 'df', '-B1', '/var/lib/postgresql'],
   ]);
   expect(printed).toBe(
-    'kernel check: environment failure: database storage full (SQLSTATE 53100) on check-host; unknown of unknown bytes free\n',
+    'kernel check database container=postgres-container\nkernel check: environment failure: database storage full (SQLSTATE 53100) on check-host; unknown of unknown bytes free\n',
   );
 });
 
@@ -361,7 +373,7 @@ test('a check that fails for any other reason exits 1 without an environment lin
 
   expect(exitCode).toBe(1);
   expect(calls).toEqual([['logs', '--tail', '300', 'postgres-container']]);
-  expect(printed).toBe('');
+  expect(printed).toBe('kernel check database container=postgres-container\n');
 });
 
 test("the check reports each file's peak database connections and the run's peak against max_connections", async () => {

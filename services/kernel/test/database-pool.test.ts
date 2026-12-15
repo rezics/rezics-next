@@ -2,7 +2,10 @@ import { expect, test } from 'bun:test';
 import { ConfigError, readConfig, startServer } from '../src/server.ts';
 import { createPool, NestedPoolCheckoutError, withConnection } from '../src/database/pool.ts';
 import { newId } from '../src/route/route.ts';
-import { testReceiptKeysEnv } from './support/receipt-keys.ts';
+import { configureTestReceiptKeys, testReceiptKeysEnv } from './support/receipt-keys.ts';
+import { configuredReceiptKeys } from '../src/command/receipt-key.ts';
+import { fillPool, httpWriteSessions } from '../src/database/http-pool.ts';
+import { createApp } from '../src/http/app.ts';
 import { withIndependentReadSnapshots, withReadTransaction, withRequestDeadline } from '../src/semantic/read.ts';
 import { AccessUnavailableError } from '../src/access/unavailable.ts';
 
@@ -92,8 +95,95 @@ test('a started server fills its pool before serving and retains every connectio
   }
 });
 
+test('isolated HTTP sessions follow mounted work through bearer verification, queueing and shutdown', async () => {
+  const pool = createPool(databaseUrl!, { httpPolicy: 'separate', max: 4, min: 4, connectionTimeoutMillis: 5000 });
+  expect(httpWriteSessions(pool)).toBe(1);
+  configureTestReceiptKeys(pool);
+  const seen = { opened: 0, removed: 0, acquired: 0, released: 0 };
+  pool.on('connect', () => seen.opened++);
+  pool.on('acquire', () => seen.acquired++);
+  pool.on('release', () => seen.released++);
+  pool.on('remove', () => seen.removed++);
+  const sql = 'SELECT pg_backend_pid() AS id';
+  const verified = new Map<string, number>();
+  const detail = {
+    operationId: 'probe.visit',
+    'x-action': 'probe:read',
+    'x-exposure': 'public',
+    security: [{ bearerAuth: [] }],
+  };
+  const handler = async () => (await pool.query<{ id: number }>(sql)).rows[0]!;
+  const app = createApp({
+    pool,
+    access: {
+      async authenticate(name, context) {
+        expect(context.pool).toBe(pool);
+        await withConnection(pool, async (client) => {
+          expect(configuredReceiptKeys(client)).toBe(configuredReceiptKeys(pool));
+          await expect(pool.connect()).rejects.toBeInstanceOf(NestedPoolCheckoutError);
+          verified.set(name, (await client.query<{ id: number }>(sql)).rows[0]!.id);
+        });
+        return {
+          kind: 'account',
+          accountId: newId(0x0042),
+          clientId: name,
+          requestedBy: null,
+          authnEpoch: 1,
+          scopes: ['probe:read'],
+        };
+      },
+      async authorize() {
+        throw new Error('No application authorization expected');
+      },
+    },
+  })
+    .post('/lookup/:term', { detail: { ...detail, operationId: 'subject.search' } }, handler)
+    .delete('/record/:id', { detail }, handler)
+    .get('/record/:id', { detail }, handler);
+  const visit = (method: string, path: string, name: string) =>
+    app.handle(new Request(`http://kernel.test${path}`, { method, headers: { authorization: `Bearer ${name}` } }));
+  try {
+    await fillPool(pool);
+    expect([seen.opened, pool.totalCount, pool.idleCount]).toEqual([4, 4, 4]);
+    // Exhaust ordinary reads. Search takes priority over its POST verb, and
+    // the two private queues must be available before the route handler runs.
+    const ordinary = await Promise.all([pool.connect(), pool.connect()]);
+    try {
+      const [search, write] = await Promise.all([
+        visit('POST', '/lookup/book', 'search'),
+        visit('DELETE', '/record/1', 'write'),
+      ]);
+      expect([search.status, write.status]).toEqual([200, 200]);
+      expect(verified.get('search')).not.toBe(verified.get('write'));
+      expect(await search.json()).toEqual({ id: verified.get('search') });
+      expect(await write.json()).toEqual({ id: verified.get('write') });
+      const reading = visit('GET', '/record/1', 'read');
+      const until = Date.now() + 1000;
+      while (!pool.waitingCount && Date.now() < until) await Bun.sleep(5);
+      expect([pool.waitingCount, pool.idleCount]).toEqual([1, 2]);
+      ordinary.pop()!.release();
+      expect(await (await reading).json()).toEqual({ id: verified.get('read') });
+      expect(new Set(verified.values()).size).toBe(3);
+      const closing = pool.end();
+      expect([pool.ending, pool.ended]).toEqual([true, false]);
+      ordinary.pop()!.release();
+      await closing;
+      expect([pool.ended, pool.totalCount, pool.waitingCount]).toEqual([true, 0, 0]);
+      const closedBy = Date.now() + 1000;
+      while (seen.removed < 4 && Date.now() < closedBy) await Bun.sleep(5);
+      expect(seen.removed).toBe(4);
+      expect(seen.acquired).toBe(seen.released);
+    } finally {
+      for (const client of ordinary) client.release();
+    }
+  } finally {
+    if (!pool.ending) await pool.end();
+  }
+});
+
 test('serialized writers leave a pool slot for other targets and continue after a failed writer', async () => {
   const pool = createPool(databaseUrl!, { max: 2 });
+  expect(httpWriteSessions(pool)).toBeUndefined();
   const acquired = Promise.withResolvers<void>();
   const finish = Promise.withResolvers<void>();
   const failure = new Error('writer failed');

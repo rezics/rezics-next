@@ -1,24 +1,8 @@
 import type { Pool, PoolClient } from 'pg';
+import { type LogRow, type Envelope, type StopReason } from './validated-log.ts';
+export { parseRows, type CloudEvent, type Envelope, type LogRow, type StopReason } from './validated-log.ts';
 export { EVENT_TYPES } from './catalogue.ts';
 export declare const BATCH_ENVELOPES = 64;
-export type CloudEvent = {
-    specversion: '1.0';
-    id: string;
-    source: string;
-    type: string;
-    subject?: string;
-    time: string;
-    datacontenttype: 'application/json';
-    sequence: string;
-    data: unknown;
-};
-export type Envelope = {
-    partition: number;
-    epoch: number;
-    position: bigint;
-    events: CloudEvent[];
-};
-export type StopReason = 'gap' | 'epoch' | 'unknown_type' | 'invalid_data';
 export type BatchResult = {
     status: 'busy';
 } | {
@@ -30,19 +14,6 @@ export type BatchResult = {
     reason: StopReason;
     envelopes: number;
     position: bigint;
-};
-type LogRow = {
-    head_epoch: number | null;
-    position: bigint | null;
-    event_seq: number | null;
-    event_count: number | null;
-    epoch: number | null;
-    id: string | null;
-    type: string | null;
-    subject: string | null;
-    data: unknown;
-    time: string | null;
-    payload_state: string | null;
 };
 declare function logPoint(row: LogRow): {
     epoch: number | null;
@@ -95,6 +66,20 @@ export declare function readCommittedProjectionEnvelope(client: Pick<PoolClient,
 }, maximum: number, payload?: 'inline' | 'projector'): Promise<Envelope | undefined>;
 /** Read a bounded, contiguous page without certifying consumer coverage. */
 export declare function readProjectorEnvelopePage(client: Pick<PoolClient, 'query'>, suffix: ProjectionSuffix): Promise<Envelope[]>;
+type ProjectionRow = LogRow & {
+    partition_no: number;
+};
+export type InlineProjectionSuffix = {
+    after: string;
+    rows: Array<Omit<ProjectionRow, 'position'> & {
+        position: string;
+    }> | null;
+};
+/** One home, one owner statement. Use only trusted SQL expressions.
+ * The same ordered source, probe limit and payload restrictions apply.
+ * Return both bigint positions as strings across the JSON boundary. */
+export declare function inlineProjectionSuffixSql(home: string, epoch: string, through: string, consumer: string): string;
+export declare function inlineProjectionUnaffected(input: InlineProjectionSuffix | null, partition: number, epoch: number, through: bigint, noEffects: (envelopes: readonly Envelope[]) => boolean): boolean;
 /** Certify complete per-home suffixes on one snapshot within a single shared event budget. */
 export declare function readUnaffectingProjectionSuffixes(client: Pick<PoolClient, 'query'>, suffixes: readonly ProjectionSuffix[], noEffects: (envelopes: readonly Envelope[]) => boolean): Promise<boolean>;
 type CheckpointLogRow = LogRow & {
@@ -111,7 +96,7 @@ declare function captureCheckpointLog(rows: CheckpointLogRow[], partition: numbe
     rows: CheckpointLogRow[];
 } | undefined;
 type LogSnapshot = NonNullable<ReturnType<typeof captureCheckpointLog>>;
-type RelayIntake = (partition: number, limit: number) => Promise<LogSnapshot | undefined> | undefined;
+export type RelayIntake = (partition: number, limit: number) => Promise<LogSnapshot | undefined> | undefined;
 /** Coalesce ready work already holding its own scheduler grant. Never wait for
  * another home to become ready, and return uncaptured homes to ordinary intake. */
 export declare function createProjectionIntake(pool: Pool, consumer: string): RelayIntake;
@@ -138,6 +123,8 @@ export declare function projectBatch(pool: Pool, options: {
     trace?: (progress: ProjectionTrace) => void;
     /** Recognize a validated batch with no apply effects for this consumer. */
     noEffects?: (envelopes: readonly Envelope[]) => boolean;
+    /** Select a leading obligation before classification, tracing or owner apply. */
+    prefixLength?: (envelopes: readonly Envelope[]) => number;
     /** An empty singleton event owned by this consumer that can extend a successful checkpoint. */
     checkpointMaintenanceEvent?: string;
     intake?: RelayIntake;

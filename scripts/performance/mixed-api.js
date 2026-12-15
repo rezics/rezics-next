@@ -132,6 +132,12 @@ const profiles = {
     'subject inbox subject search create inbox subject search subject inbox subject search replay subject inbox create search subject inbox subject',
   capacity: capacitySlots,
   'book-journey': capacitySlots,
+  'book-reads': capacitySlots
+    .split(' ')
+    .filter((op) => op !== 'create')
+    .join(' '),
+  'book-detail': Array(20).fill('subject').join(' '),
+  'book-ranking': Array(20).fill('search').join(' '),
   'search-only': Array(20).fill('search').join(' '),
   'create-only': Array(20).fill('create').join(' '),
 };
@@ -139,9 +145,11 @@ const profile = __ENV.MIXED_PROFILE ?? 'extended';
 if (!Object.hasOwn(profiles, profile)) throw new Error('Invalid MIXED_PROFILE');
 const searchOnly = profile === 'search-only';
 const createOnly = profile === 'create-only';
-const measureVisibility = !searchOnly && !createOnly;
+const bookReads = ['book-reads', 'book-detail', 'book-ranking'].includes(profile);
+const checksRank = !createOnly && profile !== 'book-detail';
+const measureVisibility = !searchOnly && !createOnly && !bookReads;
 const capacityProfile = profile === 'capacity' || profile === 'book-journey';
-if ((profile === 'book-journey') !== Boolean(bookJourney))
+if (!createOnly && (profile === 'book-journey' || bookReads) !== Boolean(bookJourney))
   throw new Error('The book-journey profile requires MIXED_BOOK_JOURNEY_FIXTURE and its SHA-256');
 if (bookJourney && (rawCorpus || rankFixture || detailFixture || typeLabelFixture))
   throw new Error('The Book journey fixture owns its Search and Detail references');
@@ -281,7 +289,7 @@ export const options = {
           ]),
         )
       : {}),
-    ...(bookJourney && { book_journey_create_replay_exact: ['rate==1'] }),
+    ...(bookJourney && measureVisibility && { book_journey_create_replay_exact: ['rate==1'] }),
     ...(p95Budget
       ? Object.fromEntries(
           Object.keys(operations).flatMap((name) => [
@@ -295,6 +303,11 @@ export const options = {
 
 function requestArgs(name, path, method, account, body, key, limit = timeout) {
   const headers = {};
+  // The isolated listener uses this marker only for attribution. Scored runs
+  // send the original requests, and no application code consumes the marker.
+  if (__ENV.MIXED_DIAGNOSTIC_STEPS === '1' && path === '/v1/subjects:search')
+    headers['X-Diagnostic-Step'] =
+      name === 'book.search.first' ? 'first' : name === 'book.search.second' ? 'next' : 'probe';
   if (name === 'subject.read' && (detailFixture || bookJourney)) headers['Accept-Language'] = 'zh-Hant,en';
   if (account) headers.Authorization = `Bearer ${account.bearer}`;
   if (body) headers['Content-Type'] = 'application/json';
@@ -803,14 +816,14 @@ export function handleSummary({ metrics }) {
         }
       : { fixtureBooks: fixtureCount }),
     fixtureSubjects: fixtureCount,
-    searchMode: createOnly
+    searchMode: !checksRank
       ? null
       : bookJourney
         ? 'filtered-book-journey'
         : rawCorpus
           ? 'original-title-discovery'
           : 'book',
-    detailBodyChecked: Boolean(detailFixture || bookJourney),
+    detailBodyChecked: !createOnly && Boolean(detailFixture || bookJourney),
     ...(detailFixture && {
       detailAcceptLanguage: 'zh-Hant,en',
       detailReferenceSha256: sha256(
@@ -818,38 +831,40 @@ export function handleSummary({ metrics }) {
         'hex',
       ),
     }),
-    searchOrderChecked: Boolean(rankFixture || bookJourney),
-    searchExhaustionChecked: rankBoundary === 'exhausted' || Boolean(bookJourney),
-    ...(bookJourney && {
-      bookJourney: {
-        fixtureSha256: bookJourney.sha256,
-        queryCases: bookCases.length,
-        standaloneDetailSubjects: new Set(bookDetails.map(({ id }) => id)).size,
-        standaloneDetailReferenceSha256: sha256(JSON.stringify(bookDetails), 'hex'),
-        scoredUnit: 'complete-original-action',
-        detailAcceptLanguage: 'zh-Hant,en',
-        firstPageHttpArrivalBudget: arrivalBudget(
-          offered.search,
-          values('book_journey_first_exact_within_budget').count ?? 0,
-          bookFirstPageBudgetMs,
-        ),
-        searchSteps: Object.fromEntries(
-          Object.keys(bookSteps).map((step) => [
-            step,
-            { valid: values(`book_journey_${step}_valid`), latencyMs: values(`book_journey_${step}_ms`) },
-          ]),
-        ),
-        publicationProbeReplay: {
-          ...values('book_journey_create_replay_exact'),
-          failures: Object.fromEntries(
-            Object.keys(replayFailures).map((outcome) => [
-              outcome,
-              values(`book_journey_create_replay_${outcome}`).count ?? 0,
+    searchOrderChecked: checksRank && Boolean(rankFixture || bookJourney),
+    searchExhaustionChecked: checksRank && (rankBoundary === 'exhausted' || Boolean(bookJourney)),
+    ...(createOnly && bookJourney && { createStatementsFixtureSha256: bookJourney.sha256 }),
+    ...(bookJourney &&
+      !createOnly && {
+        bookJourney: {
+          fixtureSha256: bookJourney.sha256,
+          queryCases: bookCases.length,
+          standaloneDetailSubjects: new Set(bookDetails.map(({ id }) => id)).size,
+          standaloneDetailReferenceSha256: sha256(JSON.stringify(bookDetails), 'hex'),
+          scoredUnit: 'complete-original-action',
+          detailAcceptLanguage: 'zh-Hant,en',
+          firstPageHttpArrivalBudget: arrivalBudget(
+            offered.search ?? 0,
+            values('book_journey_first_exact_within_budget').count ?? 0,
+            bookFirstPageBudgetMs,
+          ),
+          searchSteps: Object.fromEntries(
+            Object.keys(bookSteps).map((step) => [
+              step,
+              { valid: values(`book_journey_${step}_valid`), latencyMs: values(`book_journey_${step}_ms`) },
             ]),
           ),
+          publicationProbeReplay: {
+            ...values('book_journey_create_replay_exact'),
+            failures: Object.fromEntries(
+              Object.keys(replayFailures).map((outcome) => [
+                outcome,
+                values(`book_journey_create_replay_${outcome}`).count ?? 0,
+              ]),
+            ),
+          },
         },
-      },
-    }),
+      }),
     ...(typeLabels && {
       publicTypeLabelCheck: {
         release: typeLabels.release,

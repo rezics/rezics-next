@@ -104,6 +104,7 @@ export type PublicFilterSourceBinding = Readonly<{
             work: string;
             scoped: boolean;
             retryPendingRank?: true;
+            terms?: readonly [number, number];
         } | {
             reason: PublicFilterConsumerUnavailable['reason'];
         }>;

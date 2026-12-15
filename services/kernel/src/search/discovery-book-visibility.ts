@@ -36,9 +36,11 @@ export function createDiscoveryBookRefresh(search: OpenSearch, index: string) {
       });
   }
 
-  return () => {
+  function refresh() {
     const wait = (next ??= Promise.withResolvers<void>()).promise;
     schedule();
     return wait;
-  };
+  }
+
+  return refresh;
 }

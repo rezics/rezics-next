@@ -17,6 +17,83 @@ A task that emits a new event type registers its schema in that same task.
 Test-only types are registered by the kernel test preload; production code never
 imports those fixtures.
 
+## Shared changes at discovery
+
+An outbox position can wake several projections even when only one needs its payload.
+[Change pages](change-page.ts) let each owner prove that a complete suffix has no effect.
+The owner uses its ordinary predicate, plus an addressed native pending-work check when
+events alone cannot prove absence. A page can also submit work after releasing its read
+connection. The receiving owner must durably cover each accepted source in full, tolerate
+replay and use a single receiving partition. A lost result falls back to ordinary delivery.
+
+One pool admits one page checkout at a time. Each consumer in a scheduler waits
+for the result of its current page before offering another. During a receiving
+command the source checkout is free for another scheduler to read or commit.
+Keep pages with receiving commands within one scheduler tick. Independent
+schedulers can still share a page of passive proofs. Every command uses the
+existing grant budget and returns to the same checkout queue for its own
+checkpoint comparison. A page has at most 64 consumer and partition pairs,
+32 partitions, eight consecutive positions and 16 events per partition plus one overflow
+probe. Missing checkpoint rows start at zero in the same statement. A concurrent
+enrollment winner requires an independent read. Only uncompressed payloads up to
+8 KiB enter this path. Validate the log, epoch,
+contiguity, count and schema before running owner code. The final checkpoint statement
+compares each original checkpoint and current active epoch under lock. A racing reader
+can win any subset. No new cursor, coverage inferred from time or process-local success
+survives a restart.
+
+For an affected home a [validated page](validated-log.ts) can feed the
+first individual grant synchronously. It must reach the observed head.
+Only an owner without a pending probe or page receiver can offer this read.
+The pool, consumer, intake, partition, grant and batch limit must agree.
+The offer disappears as soon as the first call returns a promise. A queued
+grant, a failed page, a diagnostic that needs raw rows or a different
+consumer starts its own read. No shared page grants writer custody.
+
+The [log reader](log.ts) permits an owner to choose a nonempty contiguous
+prefix after validating the entire captured batch. A known invalid suffix
+or a raw observation disables this cut. Only the selected interval can be
+applied and compared. Remaining work reopens from the committed checkpoint.
+The [Search owner](../search/README.md#creation-in-a-shared-log) describes
+which notifications may travel with a new original.
+
+When a home starts an independent native read and an engine request, keep
+the grant until the native read releases its checkout. Yield the grant for
+any remaining engine wait and resume before consulting either result. Drain
+both branches on failure. A Source reader collecting peers can also yield
+while its invitation is open. It retains ordinary home admission so a full
+set of waiting followers cannot prevent the reader from returning to SQL.
+Only dispatched visibility work can also give up ordinary admission.
+The schedule observer labels an unfinished external input as `inputs`.
+If analysis finishes first there is no such pause. Verify the sequence
+of grants through shutdown, including the final reentry after dispatch.
+
+Each scheduler visit offers at most eight pages per participating consumer, starting
+with four ready homes. Keep the ordered remainder of the native scan, at most 4,096
+homes per consumer. Once the current individual grants have started, offer the next
+slice, checking blocked and running work again. A page with zero accepted checkpoints
+does not predict whether later pages are affected. A failed page falls back to the
+ordinary receiver. Pausing drops the remainder and cancels ungranted page requests.
+Reopening always rereads the durable checkpoint.
+
+An eligible receiver can wait without a checkout even when every local seat is
+occupied. One offer per consumer waits in arrival order. Grant a local seat and
+shared pool turn together. Service admitted transport resumptions and urgent
+turns first, then alternate a prepared page with an ordinary home when both are
+waiting. A home with more batches yields at the next batch boundary. Recheck
+active homes and priority before the receiver runs. A refusal still uses its
+turn. After 100 ms of waiting, return the page to individual delivery and
+allow no new waits in this scan. The bound covers waiting for a grant only.
+Pause and stop cancel queued offers and wait for already granted work.
+Shared capture and checkpoint
+require at most two statements per page plus the participating pending probes and
+receiving commands. Every uncovered case keeps the cost of ordinary dispatch. The
+[relay order tests](../../test/relays-order.test.ts) include holes, competing grants,
+lost receiver acknowledgement, two independent consumers on the same 32 homes,
+a fully affected first page with a 320-home backlog, a 32-home acceptance followed
+by four refusals behind a saturated local grant, rediscovery of urgent work,
+cancellation and passive progress while a different scheduler holds the last grant.
+
 ## Consumer lag
 
 `core.consumer_lag` stores one row per consumer with the oldest pending envelope time and the time the relay observed
@@ -29,6 +106,16 @@ without exposing a new pending envelope. A checkpoint deletion, truncation, move
 revision in the same transaction and forces a complete scan. Each polled consumer records its oldest pending time, or NULL
 when caught up. Equal lag observations refresh the heartbeat after 60 seconds.
 
+The [warm scan](scan-changed-partitions.sql) checks every prior snapshot, reset revision,
+pending home and current lag record in one statement snapshot. A pool can collect up to
+16 distinct consumers before starting it, for at most 16 ms or one fifth of the polling
+interval. Only equal prior snapshots share the indexed transaction probes. Each consumer
+retains its own pending set, checkpoint order and lag. Return an explicit empty list for
+a covered consumer. An omitted consumer requires a full repeatable-read scan. Write only
+changed or due lag observations and check them again on the next native scan. A failed
+scan cannot replace the scheduler's previous cut. The [relay tests](../../test/relays-order.test.ts)
+cover two different opening cuts, an idle peer and a checkpoint deletion.
+
 Overlapping lag observations skip rows owned by another writer. The relay can claim work from its completed
 scan while the row stays locked. Another scan can record the heartbeat after the lock is released.
 
@@ -37,8 +124,11 @@ A one-connection pool runs at most one batch. A waiting scheduler receives the n
 between batches on a long home. Each scheduler also enforces its own configured concurrency and scan order.
 
 Scheduled projections share a checkpoint commit for up to 32 independently applied consumers of one partition.
-An idle partition collects its first batch for up to one millisecond. While that commit is in flight, later
-attempts for the same partition queue in the worker and other partitions can commit independently. Repeated
+An idle partition normally collects its first batch for up to one millisecond. If an applied writer with a
+maintenance tail opens the batch, it collects peers until the next microtask. At that point the paid grant
+needs only the checkpoint comparison. There is no checkout while gathering. The first ready submission
+sets the policy for that batch. While that commit is in flight, later attempts for the same partition queue
+in the worker and other partitions can commit independently. Repeated
 attempts by one consumer run in successive batches. Each consumer advances only from its expected epoch and
 position. A stale or locked checkpoint reports busy and can retry while the other consumers commit. An apply
 failure never enters the checkpoint batch.
@@ -52,6 +142,12 @@ An applied consumer can declare an empty maintenance event it owns. The
 checkpoint statement can also cover a contiguous singleton tail of that
 event on the same active home and epoch, using at most four positions from
 the remaining batch budget. The first unproven position stays pending.
+For each distance, [look up slot zero](advance-scheduled-checkpoints.sql)
+by its full primary key and reject any positive event sequence at that
+position. A scalar probe preserves that key through query planning. A
+join over all candidate distances can instead scan the full home twice.
+The [crowded-home control](../../test/relays-order.test.ts) checks the
+measured rows of automatic, custom and generic plans.
 
 `readConsumerLag(client, consumer)` returns the consumer's `{ oldestPendingAt, observedAt }` with one primary-key
 read, or `null` if no tick has recorded the consumer. `consumerReady(lag, { maxLagMs, now })` is true only when the
@@ -84,6 +180,40 @@ and identity originals. Only literal `true` completes this subscriber's exact hi
 Each flush handles at most 128 receipts and adds at most one keyed completion statement. Replay closes a matching
 open receipt left by an interrupted dispatch and preserves terminal dispositions. Other subscribers and adjacent
 events keep their own delivery. An already queued workflow still executes its original handler.
+
+A coordinate-only inventory wake may prove that its native work list is empty during admission.
+Every later change must provide a fresh durable wake. After the batch's owner hooks, the relay calls
+`idleAtAdmission` once per declared inventory on the same connection. Only literal `true` closes its
+exact open receipts as coordinate-only, in groups of at most 128. Only a successful commit authorizes the
+relay to omit those workflows on this dispatch. A failed proof rolls the transaction back. Replay looks
+again, and direct enqueue has no such evidence. No owner admission, dedicated queue, erasure locator,
+identity original or payload-bearing continuation qualifies. Identity bootstrap checks the installation
+frontier, unfinished homes and dirty originals. Canonical generation delivery uses the native population
+index directly. Only startup pagination subscribes to a canonical continuation.
+
+When the registered owner can prove an empty original, only a freshly inserted
+receipt can use that proof. A previously open receipt may already have a workflow.
+Replay can recover its exact completed coordinate-only disposition. Review discovery
+checks every retained dependency, including a removed one. A later dependent has
+its own durable original. An ordinary new Book also has an authoritative card read
+while its bounded warming scan is pending. A missing card cannot suppress the Book.
+
+The [shared intake](#shared-changes-at-discovery) can take one receipt transaction
+for two to 32 ready homes with at most 128 subscribed slots in total. Only the sealed
+registry can select it. Include a home only if its entire range can close by an
+immutable no-op, the locator rule, an empty original or an idle inventory. Run the
+ordinary admission proofs and compare the actual committed IDs separately per home.
+No transaction in this path runs a native owner callback, attaches a foreign original
+or dispatches a job. A remaining open slot leaves its whole range for normal delivery.
+The [admission tests](../../test/events/effect-admission.test.ts) lose the receipt
+commit reply before checkpoint movement, then mix terminal, busy and native deliveries.
+
+The Semantic locator has a separate [source delivery rule](../semantic/account-erasure-contract.md#effect-locators-and-terminal-closure).
+One position can have several subscribed slots. The owner can transfer a new companion only to the
+same position's durable locator barrier, close an already delivered reverse page with native proof,
+or certify an empty projection after all native role triggers have committed.
+Each history receipt keeps its own slot. The relay intersects returned IDs with the registered owner's
+batch of at most 128 slots and discards that decision on rollback. An older barrier keeps its workflow.
 
 ## Shared-history erasure
 

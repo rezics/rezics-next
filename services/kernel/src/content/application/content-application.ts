@@ -22,6 +22,7 @@ export function createContentApplication(ports: ContentApplicationPorts): Conten
     elapsed: (deadline) => documents.elapsed(deadline),
     admitsDocumentRead: (route, deadline, maxSourceBytes) => documents.admits(route, deadline, maxSourceBytes),
     activeRank: (score, activityAt) => ranking.activeRank(score, activityAt),
+    pendingRankHomes: (pool, partitions, deadline) => ranking.pendingHomes(pool, partitions, deadline),
     refreshRanks: (pool, partitions) => ranking.refresh(pool, partitions),
     admitAuthoredField: (input) => authoredFields.admit(input),
     nextAuthoredFieldId: () => authoredFields.nextId(),

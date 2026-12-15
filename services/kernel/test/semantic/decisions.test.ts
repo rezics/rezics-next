@@ -18,6 +18,7 @@ const ACTIONS = [
   'subject:create',
   'subject:read',
   'statement:propose',
+  'context:create',
   'context:accept',
   'context:adopt',
   'context:read',
@@ -35,6 +36,7 @@ else process.env.KERNEL_WRITE_RATE_OVERRIDES = originalWriteRateOverrides;
 beforeAll(async () => {
   await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'subject:create');
   await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'statement:propose');
+  await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'context:create');
   await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'acceptor', 'context:accept');
   await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'acceptor', 'context:adopt');
   expect(await bootstrapRelease(pool, bundledRelease)).toBe(bundledDigest);
@@ -180,13 +182,14 @@ async function expansions(id: string, property: string): Promise<number> {
   );
   return rows[0].n;
 }
-async function community(near: string, granted = true): Promise<string> {
-  const id = newId(routeOf(near)!);
-  await admin.query("INSERT INTO semantic.context (route, context_id, kind, labels) VALUES ($1, $2, 'community', $3)", [
-    routeOf(id),
-    id,
-    { en: 'Literature readers' },
-  ]);
+async function community(granted = true): Promise<string> {
+  const created = await call('POST', '/v1/contexts', {
+    token: 'editor',
+    key: key(),
+    body: { labels: { en: 'Literature readers' } },
+  });
+  expect(created.response.status).toBe(201);
+  const id = created.body.context.id as string;
   if (granted) {
     const route = routeOf(id);
     if (route === null) throw new Error('Community Context id must carry its route');
@@ -364,7 +367,7 @@ test('decisions and adoptions are validated and authorized before anything is wr
   });
   const author = book.statements['schema:author'][0];
   const language = book.statements['schema:inLanguage'][0];
-  const context = await community(book.id);
+  const context = await community();
   const before = await revisions(book.id);
   const invalid: [Record<string, unknown>, string, string][] = [
     [{ property: 'schema:author', mode: 'inherit', selection: [], expected_head: 1 }, '/mode', 'unsupported'],
@@ -490,7 +493,7 @@ test('a community Context inherits, rejects, suppresses and replaces without cha
   });
   const original = book.statements['schema:author'][0];
   const global = await view(book.id);
-  const context = await community(soseki.id);
+  const context = await community();
   expect((await view(book.id, context)).subject).toEqual({ ...global.subject, context });
   const rejected = await decide(book.id, original.id, 'reject', context, null);
   expect(rejected.body.acceptance).toEqual({ context, candidate: original.id, decision: 'reject', head: 1 });
@@ -557,7 +560,7 @@ test('a community Context inherits, rejects, suppresses and replaces without cha
   const rows = await revisions(book.id);
   expect(rows.map((row) => row.kind)).toEqual(['create', 'reject', 'adopt', 'accept', 'adopt', 'adopt']);
   expect(rows.every((row) => row.route === routeOf(book.id))).toBe(true);
-  const other = await community(soseki.id, false);
+  const other = await community(false);
   const denied = [
     await decide(book.id, original.id, 'accept', other, null),
     await adopt(book.id, {

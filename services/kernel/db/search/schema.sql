@@ -183,7 +183,8 @@ END $$;
 CREATE FUNCTION search.advance_public_filter_repair_authority(target text, home integer) RETURNS void
     LANGUAGE sql
     AS $$
-  INSERT INTO search.public_filter_repair_authority AS a(physical_target,lane,revision) VALUES (target,home%4,1)
+  INSERT INTO search.public_filter_repair_authority AS a(physical_target,lane,revision)
+  VALUES (target,home%search.public_filter_repair_lanes(target),1)
   ON CONFLICT (physical_target,lane) DO UPDATE SET revision=a.revision+1
 $$;
 
@@ -510,10 +511,10 @@ $_$;
 
 
 --
--- Name: book_rank_pending_candidates(text, bigint, search.book_rank_keyword_multirange, numrange); Type: FUNCTION; Schema: search; Owner: -
+-- Name: book_rank_pending_candidates(text, bigint, search.book_rank_keyword_multirange, numrange, jsonb); Type: FUNCTION; Schema: search; Owner: -
 --
 
-CREATE FUNCTION search.book_rank_pending_candidates(prefix text, generation bigint, keywords search.book_rank_keyword_multirange, words numrange) RETURNS TABLE(previous_filter jsonb, planned_filter jsonb)
+CREATE FUNCTION search.book_rank_pending_candidates(prefix text, generation bigint, keywords search.book_rank_keyword_multirange, words numrange, terms jsonb) RETURNS TABLE(previous_filter jsonb, planned_filter jsonb)
     LANGUAGE sql STABLE ROWS 3
     SET enable_seqscan TO 'off'
     SET enable_bitmapscan TO 'off'
@@ -525,6 +526,8 @@ WHERE (c.prefix,c.generation,c.kind)=($1,$2,'schema:Book')
   AND NOT (search.book_rank_filter_excludes(c.book_rank_previous_filter) AND search.book_rank_filter_excludes(c.book_rank_filter))
   AND range_merge(search.book_rank_keyword_bounds(c.book_rank_previous_filter),search.book_rank_keyword_bounds(c.book_rank_filter)) && $3
   AND range_merge(search.book_rank_word_bounds(c.book_rank_previous_filter),search.book_rank_word_bounds(c.book_rank_filter)) && $4
+  AND search.book_rank_term_capacity(c.book_rank_previous_filter,c.book_rank_filter,0)>=coalesce(($5->>0)::integer,0)
+  AND search.book_rank_term_capacity(c.book_rank_previous_filter,c.book_rank_filter,1)>=coalesce(($5->>1)::integer,0)
 LIMIT 3
 $_$;
 
@@ -552,6 +555,63 @@ FROM native CROSS JOIN LATERAL semantic.discovery_book_view_shape(
   CASE WHEN capture->>0='object' AND jsonb_typeof(capture->1)='array' THEN capture::text END, true
 ) shape
 $$;
+
+
+--
+-- Name: book_rank_term_bound(jsonb, integer); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_term_bound(value jsonb, axis integer) RETURNS integer
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $_$
+  SELECT CASE WHEN search.book_rank_filter_excludes($1) THEN 0
+    WHEN jsonb_typeof($1->'terms')='array' AND ($1->'terms'->2) IS NULL
+      AND jsonb_typeof($1->'terms'->0)='number' AND ($1->'terms'->>0) ~ '^(0|[1-9][0-9]{0,3})$'
+      AND jsonb_typeof($1->'terms'->1)='number' AND ($1->'terms'->>1) ~ '^(0|[1-9][0-9]{0,3})$'
+    THEN CASE WHEN ($1->'terms'->>0)::int+($1->'terms'->>1)::int BETWEEN 1 AND 4096
+      THEN ($1->'terms'->>$2)::int ELSE 4097 END
+    ELSE 4097 END
+$_$;
+
+
+--
+-- Name: book_rank_term_capacity(jsonb, jsonb, integer); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_term_capacity(prior jsonb, planned jsonb, axis integer) RETURNS integer
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $_$
+  SELECT greatest(search.book_rank_term_bound($1,$3),search.book_rank_term_bound($2,$3))
+$_$;
+
+
+--
+-- Name: book_rank_term_demand_valid(jsonb, text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_term_demand_valid(demand jsonb, request_capture text) RETURNS boolean
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $_$
+  SELECT CASE WHEN jsonb_typeof($1)='array' AND $1->3 IS NULL
+    AND jsonb_typeof($1->0)='number' AND ($1->>0) ~ '^(0|[1-9][0-9]{0,3})$'
+    AND jsonb_typeof($1->1)='number' AND ($1->>1) ~ '^(0|[1-9][0-9]{0,3})$'
+    AND $1->>2=encode(sha256(convert_to($2,'UTF8')),'hex')
+  THEN ($1->>0)::integer+($1->>1)::integer BETWEEN 1 AND 4096 ELSE false END
+$_$;
+
+
+--
+-- Name: book_rank_term_run_excludes(bigint[], bigint, bigint, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_term_run_excludes(frontier bigint[], opening bigint, closing bigint, demand jsonb) RETURNS boolean
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $_$
+  SELECT $1[1]=$3 AND EXISTS (
+    SELECT FROM (VALUES (0,1,2),(1,1,3),(0,2,4),(1,2,5),(0,4,6),(1,4,7)) AS term(axis,minimum,cell)
+    WHERE ($4->>term.axis)::integer>=term.minimum AND $1[term.cell] BETWEEN 0 AND $2
+  )
+$_$;
 
 
 --
@@ -1037,16 +1097,20 @@ $_$;
 
 
 --
--- Name: discovery_book_pit_open_excludes(text, text, jsonb, jsonb, text); Type: FUNCTION; Schema: search; Owner: -
+-- Name: discovery_book_pit_open_excludes(text, text, jsonb, jsonb, text, uuid); Type: FUNCTION; Schema: search; Owner: -
 --
 
-CREATE FUNCTION search.discovery_book_pit_open_excludes(target text, consumer text, original jsonb, terminal jsonb, request_capture text) RETURNS boolean
+CREATE FUNCTION search.discovery_book_pit_open_excludes(target text, consumer text, original jsonb, terminal jsonb, request_capture text, request_bootstrap uuid DEFAULT NULL::uuid) RETURNS boolean
     LANGUAGE sql STABLE
     AS $_$
 WITH comparable AS MATERIALIZED (
   SELECT CASE WHEN $5::text IS NULL THEN search.book_rank_registered_predicate($2)
-    ELSE (SELECT shape.rank_predicate FROM semantic.discovery_book_view_shape($5, true) shape) END AS predicate
-  WHERE $3->>'allocation'=$4->>'allocation' AND $3->>'lineage'=$4->>'lineage'
+    ELSE coalesce((SELECT b.book_rank_predicate FROM semantic.public_filter_bootstrap b
+      WHERE (b.partition_no,b.bootstrap,b.book_request_capture)=(0,$6,$5)),
+      (SELECT shape.rank_predicate FROM semantic.discovery_book_view_shape($5, true) shape)) END AS predicate
+  WHERE ($3->'demand') IS NOT DISTINCT FROM ($4->'demand')
+    AND ($3->'demand' IS NULL OR search.book_rank_term_demand_valid($3->'demand',$5))
+    AND $3->>'allocation'=$4->>'allocation' AND $3->>'lineage'=$4->>'lineage'
     AND jsonb_array_length($3->'lanes')=4 AND jsonb_array_length($4->'lanes')=4
 ), operands AS MATERIALIZED (
   SELECT (SELECT range_agg(search.book_rank_keyword_range(tag::uuid,tag::uuid,'[]'))
@@ -1072,14 +1136,16 @@ SELECT EXISTS (
     LEFT JOIN search.public_filter_repair_authority a ON (a.physical_target,a.lane)=($1,l.number)
     WHERE (l.since=l.through OR (
       a.book_rank_tip=l.through AND l.since>=a.book_rank_floor AND l.since<l.through
-      AND (SELECT min(e.previous_tip)=l.since AND max(e.tip)=l.through
+      AND (search.book_rank_term_run_excludes(a.book_rank_term_frontier,l.since,l.through,$3->'demand')
+        OR (SELECT min(e.previous_tip)=l.since AND max(e.tip)=l.through
         AND bool_and((e.next_from IS NULL OR e.tip=e.next_from) AND e.previous_tip<e.tip
-          AND (NOT (e.previous_keywords && o.keywords AND e.previous_words && o.words)) IS TRUE
-          AND (NOT (e.planned_keywords && o.keywords AND e.planned_words && o.words)) IS TRUE)
+          AND (((NOT (e.previous_keywords && o.keywords AND e.previous_words && o.words)) IS TRUE
+            AND (NOT (e.planned_keywords && o.keywords AND e.planned_words && o.words)) IS TRUE)
+            OR (e.capacity%8192<($3#>>'{demand,0}')::integer OR e.capacity/8192<($3#>>'{demand,1}')::integer) IS TRUE))
         FROM (
-          SELECT h.*,lag(h.previous_tip) OVER (ORDER BY h.tip DESC) AS next_from
-          FROM unnest(a.book_rank_history) h WHERE h.tip>l.since
-        ) e) IS TRUE
+          SELECT h.*,a.book_rank_term_history[h.ordinality] AS capacity,lag(h.previous_tip) OVER (ORDER BY h.tip DESC) AS next_from
+          FROM unnest(a.book_rank_history) WITH ORDINALITY h WHERE h.tip>l.since
+        ) e) IS TRUE)
     )) IS NOT TRUE
   )
 )
@@ -1151,10 +1217,10 @@ $_$;
 
 
 --
--- Name: discovery_book_rank_registered_cut(text, text, text, text); Type: FUNCTION; Schema: search; Owner: -
+-- Name: discovery_book_rank_registered_cut(text, text, text, text, jsonb, uuid); Type: FUNCTION; Schema: search; Owner: -
 --
 
-CREATE FUNCTION search.discovery_book_rank_registered_cut(target text, index_uuid text, consumer text, request_capture text) RETURNS jsonb
+CREATE FUNCTION search.discovery_book_rank_registered_cut(target text, index_uuid text, consumer text, request_capture text, demand jsonb DEFAULT NULL::jsonb, request_bootstrap uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE sql STABLE
     AS $_$
 WITH name(parts) AS (SELECT regexp_match($1,'^(.+)discovery-g([1-9][0-9]*)$')),
@@ -1169,7 +1235,9 @@ allocation AS MATERIALIZED (
     AND NOT EXISTS (SELECT FROM search.identity_receiving_native_pending p WHERE p.physical_target=$1)
 ), scope AS MATERIALIZED (
   SELECT a.prefix,a.generation,CASE WHEN $4::text IS NULL THEN search.book_rank_registered_predicate($3)
-    ELSE (SELECT shape.rank_predicate FROM semantic.discovery_book_view_shape($4, true) shape) END AS predicate
+    ELSE coalesce((SELECT b.book_rank_predicate FROM semantic.public_filter_bootstrap b
+      WHERE (b.partition_no,b.bootstrap,b.book_request_capture)=(0,$6,$4)),
+      (SELECT shape.rank_predicate FROM semantic.discovery_book_view_shape($4, true) shape)) END AS predicate
   FROM allocation a WHERE EXISTS (
     SELECT FROM search.discovery_copy c WHERE (c.prefix,c.generation,c.kind)=(a.prefix,a.generation,'schema:Book')
       AND NOT c.settled AND NOT (search.book_rank_filter_excludes(c.book_rank_previous_filter)
@@ -1188,7 +1256,7 @@ allocation AS MATERIALIZED (
   ) w WHERE s.predicate IS NOT NULL
 ), candidates AS MATERIALIZED (
   SELECT c.* FROM operands s
-  CROSS JOIN LATERAL search.book_rank_pending_candidates(s.prefix,s.generation,s.keywords,s.words) c
+  CROSS JOIN LATERAL search.book_rank_pending_candidates(s.prefix,s.generation,s.keywords,s.words,$5) c
   WHERE s.keywords IS NOT NULL
 ), classifiable AS MATERIALIZED (
   SELECT predicate FROM operands
@@ -1198,14 +1266,16 @@ SELECT jsonb_build_object('allocation',a.incarnation::text,'lineage',a.lineage,'
     SELECT jsonb_agg(coalesce(l.book_rank_tip,0)::text ORDER BY lane.number)
     FROM generate_series(0,3) lane(number)
     LEFT JOIN search.public_filter_repair_authority l ON (l.physical_target,l.lane)=($1,lane.number)
-  )) || CASE WHEN s.prefix IS NOT NULL THEN '{"scope":true}'::jsonb ELSE '{}'::jsonb END
+  )) || CASE WHEN $5 IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('demand',$5) END
+     || CASE WHEN $5 IS NOT NULL OR s.prefix IS NOT NULL THEN '{"scope":true}'::jsonb ELSE '{}'::jsonb END
 FROM allocation a LEFT JOIN scope s USING(prefix,generation)
-WHERE s.prefix IS NULL OR EXISTS (
+WHERE ($5 IS NULL OR search.book_rank_term_demand_valid($5,$4))
+  AND (s.prefix IS NULL OR EXISTS (
   SELECT FROM classifiable r WHERE NOT EXISTS (
     SELECT FROM candidates c WHERE (search.book_rank_filter_excludes(c.previous_filter,r.predicate)
       AND search.book_rank_filter_excludes(c.planned_filter,r.predicate)) IS NOT TRUE
   )
-)
+))
 $_$;
 
 
@@ -1316,6 +1386,99 @@ BEGIN
 EXCEPTION WHEN check_violation THEN RETURN false;
 END
 $$;
+
+
+--
+-- Name: finish_subject_birth(integer, integer, bigint, uuid, jsonb, boolean); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.finish_subject_birth(home_no integer, home_epoch integer, home_position bigint, attempt_id uuid, payload jsonb, observe boolean) RETURNS void
+    LANGUAGE plpgsql
+    AS $_$
+DECLARE
+  target text := payload->>'target';
+  original uuid := (payload->>'original')::uuid;
+  token uuid := (payload->>'token')::uuid;
+  allocation text := payload->>'incarnation';
+  source_at bigint := (payload->>'sourcePosition')::bigint;
+  enrolled_at bigint := (payload->>'writerPosition')::bigint;
+  enrolled_by uuid := (payload->>'writerTransaction')::uuid;
+  intent text := payload->>'intent';
+  ack text := payload->>'receipt';
+  item jsonb := ack::jsonb;
+  revision xid8;
+BEGIN
+  -- The caller validates the complete native response and the exact
+  -- retained item again. Require its bytes and the original digest in
+  -- both ordered transitions; a sibling's acknowledgement cannot settle this row.
+  IF ((payload->>'writerEpoch')::integer=home_epoch AND enrolled_at<=source_at AND (source_at<home_position OR (observe AND source_at=home_position))
+      AND intent ~ '^[1-9][0-9]{0,15}:[0-9a-f]{64}$' AND split_part(intent,':',1)=source_at::text
+      AND item->>'op'='index' AND item->>'version'=source_at::text
+      AND item#>>'{bulk,items,0,index,_id}'=original::text
+      AND item#>>'{bulk,items,0,index,_index}'=target
+      AND item#>>'{bulk,items,0,index,_version}'=source_at::text
+      AND payload#>>'{rank,subjectType}'='schema:Book') IS NOT TRUE THEN
+    RAISE EXCEPTION 'Invalid initial Book settlement' USING ERRCODE='PBR01';
+  END IF;
+  IF observe THEN
+    revision := search.subject_birth_observation(home_no,home_epoch,home_position,payload);
+    PERFORM search.subject_birth_publication_lock(target);
+    IF EXISTS (SELECT FROM search.identity_writer_gate
+               WHERE partition_no=0 AND physical_target=target AND publication_fence IS NOT NULL) THEN
+      RAISE EXCEPTION 'Subject publication fenced before confirmation' USING ERRCODE='PBR01';
+    END IF;
+  END IF;
+  PERFORM 1 FROM search.identity_writer_gate g
+    WHERE (g.partition_no,g.physical_target,g.consumer,g.incarnation,g.owner_epoch,g.write_alias)=
+          (home_no,target,payload->>'consumer',allocation,home_epoch,payload->>'alias')
+      AND (NOT observe OR g.closed_token IS NULL)
+    FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Subject writer gate changed before settlement' USING ERRCODE='PBR01';
+  END IF;
+  -- A concurrent claim of this very same request cannot invalidate
+  -- its original exact positive acknowledgement.
+  UPDATE search.identity_writer w SET relay_receipt=ack,relay_rejected_action=NULL
+    WHERE (w.partition_no,w.physical_target,w.original_id,w.incarnation,w.owner_epoch)=
+          (home_no,target,original,allocation,home_epoch)
+      AND (w.writer_token,w.writer_transaction_id,w.writer_position)=(token,enrolled_by,enrolled_at)
+      AND (NOT observe OR (
+        (w.reservation_origin,w.reservation_position,w.reservation_revision)=
+          ((payload#>>'{observation,ids,0}')::uuid,(payload#>>'{observation,position}')::bigint,revision)
+        AND w.reserved_at IS NOT NULL AND w.closed_job IS NULL AND w.visible_transaction_id IS NULL
+        AND w.settled_transaction_id IS NULL AND w.catalogue_delete_token IS NULL
+        AND w.repair_action IS NULL AND w.repair_receipt IS NULL AND w.repair_account IS NULL))
+      AND w.dispatch_state='dispatched' AND w.relay_intent=intent AND w.relay_receipt IS NULL
+      AND w.source_position IS NULL AND w.repair_locator IS NULL
+      AND (w.relay_rejected_action IS NULL OR w.relay_rejected_action::jsonb->>'rejected'='http_request_retry');
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Subject writer lost its original bulk dispatch' USING ERRCODE='PBR01';
+  END IF;
+  UPDATE search.identity_writer w SET writer_token=NULL,relay_receipt=NULL,relay_intent=NULL,
+    settled_transaction_id=attempt_id,settled_position=home_position,
+    visible_transaction_id=attempt_id,visible_position=home_position,visible_as_observation=observe,
+    source_position=source_at,dispatch_state='settled'
+    WHERE (w.partition_no,w.physical_target,w.original_id,w.incarnation,w.owner_epoch)=
+          (home_no,target,original,allocation,home_epoch)
+      AND (w.writer_token,w.writer_transaction_id,w.writer_position)=(token,enrolled_by,enrolled_at)
+      AND w.dispatch_state='dispatched' AND w.relay_intent=intent AND w.relay_receipt=ack
+      AND w.relay_rejected_action IS NULL AND w.source_position IS NULL AND w.repair_locator IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Subject writer lost its exact receipt' USING ERRCODE='PBR01';
+  END IF;
+  -- Registration and settlement must serialize even when no build exists yet.
+  IF NOT observe THEN PERFORM search.subject_birth_publication_lock(target); END IF;
+  IF EXISTS (SELECT FROM search.type_collection_rank_build b
+             WHERE (b.partition_no,b.physical_target,b.incarnation)=(0,target,allocation)
+               AND b.phase IN ('backfill','ready')) THEN
+    INSERT INTO search.type_collection_rank_dirty AS d
+      (partition_no,physical_target,incarnation,subject,owner_epoch,source_position,rank)
+    VALUES (home_no,target,allocation,original,home_epoch,source_at,payload->'rank')
+    ON CONFLICT (partition_no,physical_target,incarnation,subject) DO UPDATE SET
+      owner_epoch=excluded.owner_epoch,source_position=excluded.source_position,rank=excluded.rank
+    WHERE (d.owner_epoch,d.source_position)<(excluded.owner_epoch,excluded.source_position);
+  END IF;
+END $_$;
 
 
 --
@@ -1933,10 +2096,10 @@ END $$;
 
 
 --
--- Name: open_ranked_book_pit_claim(text, uuid, text, bigint, text, text, text, boolean); Type: FUNCTION; Schema: search; Owner: -
+-- Name: open_ranked_book_pit_claim(text, uuid, text, bigint, text, text, text, boolean, jsonb); Type: FUNCTION; Schema: search; Owner: -
 --
 
-CREATE FUNCTION search.open_ranked_book_pit_claim(text, uuid, text, bigint, text, text, text, boolean) RETURNS TABLE(consumer text, cut jsonb)
+CREATE FUNCTION search.open_ranked_book_pit_claim(text, uuid, text, bigint, text, text, text, boolean, jsonb DEFAULT NULL::jsonb) RETURNS TABLE(consumer text, cut jsonb)
     LANGUAGE sql
     AS $_$
 WITH eligible AS MATERIALIZED (
@@ -1956,11 +2119,11 @@ WITH eligible AS MATERIALIZED (
       r.physical_target,t.incarnation,r.id,b.read_definition,b.coverage_publication))
   FOR UPDATE OF c
 ), qualified AS MATERIALIZED (
-  SELECT *,CASE WHEN $8 THEN search.discovery_book_rank_registered_cut(physical_target,incarnation,consumer,book_request_capture)
+  SELECT *,CASE WHEN $8 THEN search.discovery_book_rank_registered_cut(physical_target,incarnation,consumer,book_request_capture,$9,bootstrap)
       ELSE search.discovery_book_rank_copy_cut(physical_target,incarnation) END AS cut FROM eligible
   WHERE deadline>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
 ), opened AS (
-  UPDATE search.public_filter_pit_claim c SET state='opening',consumer_work=coalesce($7::text,c.consumer_work)
+  UPDATE search.public_filter_pit_claim c SET state='opening',book_rank_term_demand=q.cut->'demand',consumer_work=coalesce($7::text,c.consumer_work)
   FROM qualified q
   WHERE (c.partition_no,c.registration,c.bootstrap)=(0,$1,q.bootstrap) AND c.state='new' AND q.cut IS NOT NULL
   RETURNING q.consumer,q.cut
@@ -2458,7 +2621,9 @@ END $_$;
 CREATE FUNCTION search.public_filter_ack_witness(targets text[]) RETURNS bytea
     LANGUAGE sql
     AS $$
-  SELECT CASE WHEN count(*)=4*cardinality(targets) THEN
+  SELECT CASE WHEN count(*)=(
+    SELECT sum(coalesce(search.public_filter_repair_lanes(t),4)) FROM unnest(targets) t
+  ) THEN
     sha256(convert_to(jsonb_agg(jsonb_build_array(physical_target,lane,revision) ORDER BY physical_target,lane)::text,'UTF8')) END
   FROM (SELECT * FROM search.public_filter_repair_authority WHERE physical_target=ANY(targets)
     ORDER BY physical_target,lane FOR SHARE) locked
@@ -2622,6 +2787,17 @@ $$;
 
 
 --
+-- Name: public_filter_repair_lanes(text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.public_filter_repair_lanes(target text) RETURNS integer
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $_$
+  SELECT CASE WHEN target ~ 'subjects-g[1-9][0-9]*$' THEN 16 ELSE 4 END
+$_$;
+
+
+--
 -- Name: receive_subject_privacy_v1(integer, text, bigint, integer); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -2657,12 +2833,28 @@ CREATE FUNCTION search.record_discovery_book_rank(target text, home integer, pre
     LANGUAGE sql
     AS $_$
   INSERT INTO search.public_filter_repair_authority AS a
-    (physical_target,lane,revision,book_rank_tip,book_rank_history)
+    (physical_target,lane,revision,book_rank_tip,book_rank_history,book_rank_term_history,book_rank_term_frontier)
   VALUES ($1,$2%4,1,1,ARRAY[ROW(0,1,
     search.book_rank_keyword_bounds($3),search.book_rank_word_bounds($3),
-    search.book_rank_keyword_bounds($4),search.book_rank_word_bounds($4))::search.book_rank_transition])
+    search.book_rank_keyword_bounds($4),search.book_rank_word_bounds($4))::search.book_rank_transition],
+    ARRAY[search.book_rank_term_capacity($3,$4,0)+8192*search.book_rank_term_capacity($3,$4,1)],
+    ARRAY[1,1,1,1,1,1,1]::bigint[])
   ON CONFLICT (physical_target,lane) DO UPDATE SET
     revision=a.revision+1,book_rank_tip=a.revision+1,
+    book_rank_term_frontier=ARRAY[a.revision+1,
+      CASE WHEN excluded.book_rank_term_history[1]%8192>=1 THEN a.revision+1
+           WHEN a.book_rank_term_frontier[1]=a.book_rank_tip THEN a.book_rank_term_frontier[2] ELSE a.book_rank_tip END,
+      CASE WHEN excluded.book_rank_term_history[1]/8192>=1 THEN a.revision+1
+           WHEN a.book_rank_term_frontier[1]=a.book_rank_tip THEN a.book_rank_term_frontier[3] ELSE a.book_rank_tip END,
+      CASE WHEN excluded.book_rank_term_history[1]%8192>=2 THEN a.revision+1
+           WHEN a.book_rank_term_frontier[1]=a.book_rank_tip THEN a.book_rank_term_frontier[4] ELSE a.book_rank_tip END,
+      CASE WHEN excluded.book_rank_term_history[1]/8192>=2 THEN a.revision+1
+           WHEN a.book_rank_term_frontier[1]=a.book_rank_tip THEN a.book_rank_term_frontier[5] ELSE a.book_rank_tip END,
+      CASE WHEN excluded.book_rank_term_history[1]%8192>=4 THEN a.revision+1
+           WHEN a.book_rank_term_frontier[1]=a.book_rank_tip THEN a.book_rank_term_frontier[6] ELSE a.book_rank_tip END,
+      CASE WHEN excluded.book_rank_term_history[1]/8192>=4 THEN a.revision+1
+           WHEN a.book_rank_term_frontier[1]=a.book_rank_tip THEN a.book_rank_term_frontier[7] ELSE a.book_rank_tip END],
+    book_rank_term_history=excluded.book_rank_term_history||a.book_rank_term_history[1:3],
     book_rank_history=ARRAY[ROW(a.book_rank_tip,a.revision+1,
       (excluded.book_rank_history[1]).previous_keywords,(excluded.book_rank_history[1]).previous_words,
       (excluded.book_rank_history[1]).planned_keywords,(excluded.book_rank_history[1]).planned_words
@@ -3207,7 +3399,7 @@ BEGIN
   ), ranked AS MATERIALIZED (
     SELECT r.*,CASE
       WHEN r.book_rank_copy_cut->'scope'='true'::jsonb
-        THEN search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer,r.retained_capture)
+        THEN search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer,r.retained_capture,r.book_rank_copy_cut->'demand',r.bootstrap)
       WHEN r.book_rank_copy_cut IS NOT NULL THEN (SELECT cut FROM current_book_rank)
     END AS current_rank
     FROM registered r CROSS JOIN input
@@ -3215,13 +3407,13 @@ BEGIN
     SELECT r.*,CASE WHEN r.allow_rank_history AND r.book_rank_copy_cut IS NOT NULL
         AND r.book_rank_copy_cut IS DISTINCT FROM r.current_rank
       THEN CASE WHEN r.book_rank_copy_cut->'scope'='true'::jsonb THEN r.current_rank
-        ELSE search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer,r.retained_capture) END
+        ELSE search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer,r.retained_capture,r.book_rank_copy_cut->'demand',r.bootstrap) END
     END AS terminal_rank
     FROM ranked r CROSS JOIN input
   ), qualified AS MATERIALIZED (
     SELECT r.*,CASE WHEN r.book_rank_copy_cut=r.current_rank THEN r.current_rank
       WHEN r.terminal_rank IS NOT NULL AND search.discovery_book_pit_open_excludes(
-        input.physical,r.consumer,r.book_rank_copy_cut,r.terminal_rank,r.retained_capture
+        input.physical,r.consumer,r.book_rank_copy_cut,r.terminal_rank,r.retained_capture,r.bootstrap
       ) THEN r.terminal_rank
     END AS retained_rank
     FROM changed r CROSS JOIN input
@@ -3270,6 +3462,7 @@ BEGIN
       consumer_work=CASE WHEN i.adoption IS NULL THEN coalesce(i.retained_work,c.consumer_work) END
     FROM input,qualified i LEFT JOIN book_handoff a USING(partition_no,bootstrap),semantic.public_filter_bootstrap b
     WHERE (c.partition_no,c.registration,c.bootstrap)=(i.partition_no,i.registration,i.bootstrap)
+      AND c.book_rank_term_demand IS NOT DISTINCT FROM i.book_rank_copy_cut->'demand'
       AND c.state='opening' AND c.consumer_work IS NOT NULL AND c.deadline>input.now_ms
       AND CASE WHEN i.adoption IS NOT NULL THEN a.bootstrap IS NOT NULL AND i.previous_work=c.consumer_work
         ELSE (i.previous_work IS NULL AND i.retained_work IS NULL)
@@ -3431,6 +3624,262 @@ BEGIN
   ELSIF hi=lo+1 THEN
     RETURN QUERY SELECT lo,w.epoch,w.base,w.through_pos,w.receipt,member FROM search.public_filter_ack_window(step_state,lo) w;
   END IF;
+END $$;
+
+
+--
+-- Name: subject_birth_confirm(integer, integer, bigint, uuid, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.subject_birth_confirm(home_no integer, home_epoch integer, home_position bigint, attempt_id uuid, payload jsonb) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM search.finish_subject_birth(home_no,home_epoch,home_position,attempt_id,payload,true);
+END $$;
+
+
+--
+-- Name: subject_birth_dispatch(integer, integer, bigint, uuid, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.subject_birth_dispatch(home_no integer, home_epoch integer, home_position bigint, attempt_id uuid, payload jsonb) RETURNS void
+    LANGUAGE plpgsql
+    AS $_$
+DECLARE
+  target text := payload->>'target';
+  source_at bigint := (payload->>'sourcePosition')::bigint;
+  enrolled_at bigint := (payload->>'writerPosition')::bigint;
+  intent text := payload->>'intent';
+BEGIN
+  IF ((payload->>'writerEpoch')::integer=home_epoch AND enrolled_at<=source_at AND source_at<home_position
+      AND intent ~ '^[1-9][0-9]{0,15}:[0-9a-f]{64}$' AND split_part(intent,':',1)=source_at::text) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Invalid initial Subject dispatch' USING ERRCODE='PBR01';
+  END IF;
+  PERFORM 1 FROM search.identity_writer_gate g
+    WHERE (g.partition_no,g.physical_target,g.consumer,g.incarnation,g.owner_epoch,g.write_alias)=
+          (home_no,target,payload->>'consumer',payload->>'incarnation',home_epoch,payload->>'alias')
+    FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Subject writer gate changed before dispatch' USING ERRCODE='PBR01';
+  END IF;
+  UPDATE search.identity_writer w SET dispatch_state='dispatched',relay_intent=intent
+    WHERE (w.partition_no,w.physical_target,w.original_id,w.incarnation,w.owner_epoch)=
+          (home_no,target,(payload->>'original')::uuid,payload->>'incarnation',home_epoch)
+      AND (w.writer_token,w.writer_transaction_id,w.writer_position)=
+          ((payload->>'token')::uuid,(payload->>'writerTransaction')::uuid,enrolled_at)
+      AND w.dispatch_state='enrolled' AND w.source_position IS NULL AND w.repair_locator IS NULL
+      AND w.relay_intent IS NULL AND w.relay_receipt IS NULL AND w.relay_rejected_action IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Subject writer was revoked before dispatch' USING ERRCODE='PBR01';
+  END IF;
+END $_$;
+
+
+--
+-- Name: subject_birth_enroll(integer, integer, bigint, uuid, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.subject_birth_enroll(home_no integer, home_epoch integer, home_position bigint, attempt_id uuid, payload jsonb) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM search.subject_birth_open(home_no,home_epoch,home_position,attempt_id,payload,false);
+END $$;
+
+
+--
+-- Name: subject_birth_launch(integer, integer, bigint, uuid, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.subject_birth_launch(home_no integer, home_epoch integer, home_position bigint, attempt_id uuid, payload jsonb) RETURNS void
+    LANGUAGE plpgsql
+    AS $_$
+DECLARE
+  target text := payload->>'target';
+  source_at bigint := (payload->>'sourcePosition')::bigint;
+  enrolled_at bigint := (payload->>'writerPosition')::bigint;
+  intent text := payload->>'intent';
+  observed xid8;
+BEGIN
+  IF ((payload->>'writerEpoch')::integer=home_epoch AND source_at BETWEEN enrolled_at AND home_position
+      AND intent ~ '^[1-9][0-9]{0,15}:[0-9a-f]{64}$' AND split_part(intent,':',1)=source_at::text) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Invalid reserved Subject dispatch' USING ERRCODE='PBR01';
+  END IF;
+  observed := search.subject_birth_observation(home_no,home_epoch,home_position,payload);
+  PERFORM search.subject_birth_publication_lock(target);
+  IF EXISTS (SELECT FROM search.identity_writer_gate
+             WHERE partition_no=0 AND physical_target=target AND publication_fence IS NOT NULL) THEN
+    RAISE EXCEPTION 'Subject publication fenced during reservation' USING ERRCODE='PBR01';
+  END IF;
+  PERFORM 1 FROM search.identity_writer_gate g
+    WHERE (g.partition_no,g.physical_target,g.consumer,g.incarnation,g.owner_epoch,g.write_alias)=
+          (home_no,target,payload->>'consumer',payload->>'incarnation',home_epoch,payload->>'alias')
+      AND g.closed_token IS NULL FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Subject reservation gate changed' USING ERRCODE='PBR01';
+  END IF;
+  UPDATE search.identity_writer w SET dispatch_state='dispatched',relay_intent=intent
+    WHERE (w.partition_no,w.physical_target,w.original_id,w.incarnation,w.owner_epoch)=
+          (home_no,target,(payload->>'original')::uuid,payload->>'incarnation',home_epoch)
+      AND (w.writer_token,w.writer_transaction_id,w.writer_position)=
+          ((payload->>'token')::uuid,(payload->>'writerTransaction')::uuid,enrolled_at)
+      AND (w.reservation_origin,w.reservation_position,w.reservation_revision)=
+          ((payload#>>'{observation,ids,0}')::uuid,(payload#>>'{observation,position}')::bigint,observed)
+      AND w.dispatch_state='enrolled' AND w.source_position IS NULL AND w.repair_locator IS NULL
+      AND w.closed_job IS NULL AND w.relay_intent IS NULL AND w.relay_receipt IS NULL AND w.relay_rejected_action IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Subject reservation no longer current' USING ERRCODE='PBR01';
+  END IF;
+END $_$;
+
+
+--
+-- Name: subject_birth_observation(integer, integer, bigint, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.subject_birth_observation(home_no integer, home_epoch integer, home_position bigint, payload jsonb) RETURNS xid8
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  origin bigint := (payload#>>'{observation,position}')::bigint;
+  ids jsonb := payload#>'{observation,ids}';
+  revision xid8;
+  slot record;
+  seen integer := 0;
+BEGIN
+  IF ((payload#>>'{observation,epoch}')::integer=home_epoch AND origin BETWEEN 1 AND home_position
+      AND jsonb_array_length(ids) BETWEEN 1 AND 16) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Invalid Subject observation' USING ERRCODE='PBR01';
+  END IF;
+  SELECT r.revision INTO revision
+  FROM core.consumer_checkpoint c CROSS JOIN core.relay_checkpoint_reset r
+  WHERE r.singleton AND c.partition_no=home_no AND c.consumer=payload->>'consumer'
+    AND c.position=origin-1 AND (c.epoch=home_epoch OR (c.epoch IS NULL AND origin=1))
+  FOR SHARE OF c;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Subject consumer no longer at observed birth' USING ERRCODE='PBR01';
+  END IF;
+  FOR slot IN
+    SELECT e.event_seq,e.event_count,e.id,e.type,e.data,e.subject,e.payload_state
+    FROM core.outbox e
+    WHERE (e.partition_no,e.epoch,e.position)=(home_no,home_epoch,origin)
+    ORDER BY e.event_seq LIMIT 17 FOR SHARE
+  LOOP
+    IF (slot.event_seq=seen AND slot.event_count=jsonb_array_length(ids)
+        AND slot.id::text=ids->>seen AND slot.payload_state='present'
+        AND CASE WHEN seen=0 THEN
+          slot.type='com.rezics.subject.created.v1' AND slot.subject=payload->>'original'
+          AND slot.data=jsonb_build_object('id',slot.subject)
+        ELSE slot.type<>'com.rezics.subject.created.v1' END) IS NOT TRUE THEN
+      RAISE EXCEPTION 'Changed Subject birth envelope' USING ERRCODE='PBR01';
+    END IF;
+    seen := seen+1;
+  END LOOP;
+  IF seen<>jsonb_array_length(ids) THEN
+    RAISE EXCEPTION 'Missing Subject birth slot' USING ERRCODE='PBR01';
+  END IF;
+  RETURN revision;
+END $$;
+
+
+--
+-- Name: subject_birth_open(integer, integer, bigint, uuid, jsonb, boolean); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.subject_birth_open(home_no integer, home_epoch integer, home_position bigint, attempt_id uuid, payload jsonb, reserve boolean) RETURNS void
+    LANGUAGE plpgsql
+    AS $_$
+DECLARE
+  observed xid8 := CASE WHEN reserve THEN search.subject_birth_observation(home_no,home_epoch,home_position,payload) END;
+  inserted record;
+  target text := payload->>'target';
+  original uuid := (payload->>'original')::uuid;
+  token uuid := (payload->>'token')::uuid;
+BEGIN
+  IF token IS NULL OR original IS NULL OR home_no<>((get_byte(uuid_send(original),10)*256+get_byte(uuid_send(original),11))>>4)
+    OR target !~ 'subjects-g[1-9][0-9]*$' THEN
+    RAISE EXCEPTION 'Invalid Subject birth enrollment' USING ERRCODE='22023';
+  END IF;
+  PERFORM search.subject_birth_publication_lock(target);
+  IF EXISTS (SELECT FROM search.identity_writer_gate
+             WHERE partition_no=0 AND physical_target=target AND publication_fence IS NOT NULL) THEN
+    RAISE EXCEPTION 'Subject generation is fenced for publication' USING ERRCODE='PBR01';
+  END IF;
+  INSERT INTO search.identity_writer_gate AS g
+    (partition_no,physical_target,consumer,incarnation,owner_epoch,write_alias,enrollment_generation)
+  VALUES (home_no,target,payload->>'consumer',payload->>'incarnation',home_epoch,payload->>'alias',1)
+  ON CONFLICT (partition_no,physical_target) DO UPDATE
+    SET enrollment_generation=g.enrollment_generation+1
+    WHERE (g.consumer,g.incarnation,g.owner_epoch,g.write_alias)=
+          (excluded.consumer,excluded.incarnation,excluded.owner_epoch,excluded.write_alias)
+      AND g.closed_token IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Subject writer gate declined initial enrollment' USING ERRCODE='PBR01';
+  END IF;
+  INSERT INTO search.identity_writer
+    (partition_no,physical_target,original_id,incarnation,owner_epoch,writer_token,writer_transaction_id,writer_position,
+     reservation_origin,reservation_position,reservation_revision,reserved_at)
+  VALUES (home_no,target,original,payload->>'incarnation',home_epoch,token,attempt_id,home_position,
+          CASE WHEN reserve THEN (payload#>>'{observation,ids,0}')::uuid END,
+          CASE WHEN reserve THEN (payload#>>'{observation,position}')::bigint END,
+          observed,CASE WHEN reserve THEN statement_timestamp() END)
+  ON CONFLICT (partition_no,physical_target,original_id) DO NOTHING
+  RETURNING partition_no,physical_target,original_id,writer_token,writer_transaction_id INTO inserted;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Subject already has a writer' USING ERRCODE='PBR01';
+  END IF;
+  IF reserve AND (inserted.partition_no,inserted.physical_target,inserted.original_id,
+                  inserted.writer_token,inserted.writer_transaction_id)
+                 IS DISTINCT FROM (home_no,target,original,token,attempt_id) THEN
+    RAISE EXCEPTION 'Subject reservation failed' USING ERRCODE='PBR01';
+  END IF;
+END $_$;
+
+
+--
+-- Name: subject_birth_publication_lock(text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.subject_birth_publication_lock(target text) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- Same order as lockWriterPublicationAdmission. The durable witness
+  -- detects a newer fence hidden by the snapshot used to wait on the lock.
+  PERFORM pg_advisory_xact_lock_shared(hashtextextended(target,741));
+  PERFORM 1 FROM search.generation_publication_lock WHERE physical_target=target FOR SHARE;
+  IF NOT FOUND THEN
+    INSERT INTO search.generation_publication_lock (physical_target) VALUES (target)
+      ON CONFLICT DO NOTHING;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Subject publication witness changed' USING ERRCODE='PBR01';
+    END IF;
+  END IF;
+END $$;
+
+
+--
+-- Name: subject_birth_reserve(integer, integer, bigint, uuid, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.subject_birth_reserve(home_no integer, home_epoch integer, home_position bigint, attempt_id uuid, payload jsonb) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM search.subject_birth_open(home_no,home_epoch,home_position,attempt_id,payload,true);
+END $$;
+
+
+--
+-- Name: subject_birth_settle(integer, integer, bigint, uuid, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.subject_birth_settle(home_no integer, home_epoch integer, home_position bigint, attempt_id uuid, payload jsonb) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM search.finish_subject_birth(home_no,home_epoch,home_position,attempt_id,payload,false);
 END $$;
 
 
@@ -4396,6 +4845,11 @@ CREATE TABLE search.identity_writer (
     relay_intent text,
     relay_rejected_action text,
     catalogue_delete_token uuid,
+    reservation_origin uuid,
+    reservation_position bigint,
+    reservation_revision xid8,
+    reserved_at timestamp with time zone,
+    visible_as_observation boolean DEFAULT false NOT NULL,
     CONSTRAINT identity_writer_check CHECK (((writer_transaction_id IS NULL) = (writer_position IS NULL))),
     CONSTRAINT identity_writer_check1 CHECK (((writer_token IS NULL) OR (writer_transaction_id IS NOT NULL))),
     CONSTRAINT identity_writer_check2 CHECK (((settled_transaction_id IS NULL) = (settled_position IS NULL))),
@@ -4417,8 +4871,10 @@ CREATE TABLE search.identity_writer (
     CONSTRAINT identity_writer_repair_action_check CHECK ((octet_length(repair_action) <= 1048576)),
     CONSTRAINT identity_writer_repair_locator_check CHECK ((octet_length(repair_locator) <= 8192)),
     CONSTRAINT identity_writer_repair_receipt_check CHECK ((octet_length(repair_receipt) <= 1048576)),
+    CONSTRAINT identity_writer_reservation CHECK ((((reservation_origin IS NULL) AND (reservation_position IS NULL) AND (reservation_revision IS NULL) AND (reserved_at IS NULL)) OR ((reservation_origin IS NOT NULL) AND (reservation_position IS NOT NULL) AND (reservation_revision IS NOT NULL) AND (reserved_at IS NOT NULL) AND (writer_position IS NOT NULL) AND ((reservation_position >= 1) AND (reservation_position <= writer_position))))),
     CONSTRAINT identity_writer_settled_position_check CHECK ((settled_position > 0)),
     CONSTRAINT identity_writer_source_position_check CHECK ((source_position >= 0)),
+    CONSTRAINT identity_writer_visible_cut CHECK (((NOT visible_as_observation) OR ((visible_transaction_id IS NOT NULL) AND (source_position IS NOT NULL) AND (source_position <= visible_position)))),
     CONSTRAINT identity_writer_visible_position_check CHECK ((visible_position > 0)),
     CONSTRAINT identity_writer_writer_position_check CHECK ((writer_position > 0))
 );
@@ -4928,6 +5384,7 @@ CREATE TABLE search.public_filter_pit_claim (
     member_until bigint,
     home_published_at bigint,
     home_release_head bigint,
+    book_rank_term_demand jsonb,
     CONSTRAINT public_filter_pit_claim_consumer_work_check CHECK ((octet_length(consumer_work) <= 1048576)),
     CONSTRAINT public_filter_pit_claim_home_view_check CHECK ((((home_published_at IS NULL) AND (home_release_head IS NULL)) OR ((home_published_at IS NOT NULL) AND (home_release_head IS NOT NULL) AND (home_published_at > 0) AND (home_release_head > 0) AND (home_published_at < deadline)))),
     CONSTRAINT public_filter_pit_claim_member_until_check CHECK ((member_until > 0)),
@@ -5009,10 +5466,14 @@ CREATE TABLE search.public_filter_repair_authority (
     book_rank_floor bigint DEFAULT 0 NOT NULL,
     book_rank_tip bigint DEFAULT 0 NOT NULL,
     book_rank_history search.book_rank_transition[] DEFAULT '{}'::search.book_rank_transition[] NOT NULL,
+    book_rank_term_history integer[] DEFAULT '{}'::integer[] NOT NULL,
+    book_rank_term_frontier bigint[] DEFAULT '{}'::bigint[] NOT NULL,
     CONSTRAINT public_filter_repair_authority_book_rank_floor_check CHECK (((book_rank_floor >= 0) AND (book_rank_floor <= revision))),
     CONSTRAINT public_filter_repair_authority_book_rank_history_check CHECK ((cardinality(book_rank_history) <= 4)),
+    CONSTRAINT public_filter_repair_authority_book_rank_term_frontier_check CHECK ((cardinality(book_rank_term_frontier) = ANY (ARRAY[0, 7]))),
+    CONSTRAINT public_filter_repair_authority_book_rank_term_history_check CHECK ((cardinality(book_rank_term_history) <= 4)),
     CONSTRAINT public_filter_repair_authority_book_rank_tip_check CHECK (((book_rank_tip >= book_rank_floor) AND (book_rank_tip <= revision))),
-    CONSTRAINT public_filter_repair_authority_lane_check CHECK (((lane >= 0) AND (lane <= 3))),
+    CONSTRAINT public_filter_repair_authority_lane_check CHECK (((lane >= 0) AND (lane < search.public_filter_repair_lanes(physical_target)))),
     CONSTRAINT public_filter_repair_authority_revision_check CHECK ((revision >= 0)),
     CONSTRAINT subject_ack_page_clock CHECK (((subject_pages IS NULL) OR ((physical_target = '@source'::text) AND (octet_length(subject_pages) = 512))))
 );
@@ -5264,6 +5725,7 @@ CREATE TABLE search.review_discovery_receiving_scan (
     incarnation uuid NOT NULL,
     meaning text NOT NULL,
     partition_no integer DEFAULT 0 NOT NULL,
+    initial_empty bit(4096),
     CONSTRAINT review_discovery_receiving_scan_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
 );
 
@@ -6413,7 +6875,7 @@ CREATE UNIQUE INDEX book_rank_grant_open_target ON search.book_rank_grant USING 
 -- Name: discovery_book_rank_unproved_intent; Type: INDEX; Schema: search; Owner: -
 --
 
-CREATE INDEX discovery_book_rank_unproved_intent ON search.discovery_copy USING gist (prefix, generation, range_merge(search.book_rank_keyword_bounds(book_rank_previous_filter), search.book_rank_keyword_bounds(book_rank_filter)), range_merge(search.book_rank_word_bounds(book_rank_previous_filter), search.book_rank_word_bounds(book_rank_filter))) WHERE ((kind = 'schema:Book'::text) AND (NOT settled) AND (NOT (search.book_rank_filter_excludes(book_rank_previous_filter) AND search.book_rank_filter_excludes(book_rank_filter))));
+CREATE INDEX discovery_book_rank_unproved_intent ON search.discovery_copy USING gist (prefix, generation, range_merge(search.book_rank_keyword_bounds(book_rank_previous_filter), search.book_rank_keyword_bounds(book_rank_filter)), range_merge(search.book_rank_word_bounds(book_rank_previous_filter), search.book_rank_word_bounds(book_rank_filter)), search.book_rank_term_capacity(book_rank_previous_filter, book_rank_filter, 0), search.book_rank_term_capacity(book_rank_previous_filter, book_rank_filter, 1)) WHERE ((kind = 'schema:Book'::text) AND (NOT settled) AND (NOT (search.book_rank_filter_excludes(book_rank_previous_filter) AND search.book_rank_filter_excludes(book_rank_filter))));
 
 
 --
@@ -7424,7 +7886,7 @@ CREATE TRIGGER public_filter_repair_writer_revision AFTER INSERT OR DELETE ON se
 -- Name: identity_writer public_filter_repair_writer_update_revision; Type: TRIGGER; Schema: search; Owner: -
 --
 
-CREATE TRIGGER public_filter_repair_writer_update_revision AFTER UPDATE ON search.identity_writer FOR EACH ROW WHEN (((old.writer_token IS NULL) OR (old.physical_target !~ 'subjects-g[1-9][0-9]*$'::text) OR ((((((old.partition_no IS DISTINCT FROM new.partition_no) OR (old.physical_target IS DISTINCT FROM new.physical_target)) OR (old.original_id IS DISTINCT FROM new.original_id)) OR (old.incarnation IS DISTINCT FROM new.incarnation)) OR (old.owner_epoch IS DISTINCT FROM new.owner_epoch)) OR (old.closed_job IS DISTINCT FROM new.closed_job)) OR ((new.writer_token IS NULL) AND (((old.dispatch_state = 'dispatched'::text) AND (old.relay_intent IS NOT NULL) AND (old.relay_receipt IS NOT NULL) AND (new.dispatch_state = 'settled'::text) AND (new.relay_intent IS NULL) AND (new.relay_receipt IS NULL) AND (ROW(old.repair_locator, old.repair_action, old.repair_receipt, old.repair_account) IS NULL) AND (ROW(new.repair_locator, new.repair_action, new.repair_receipt, new.repair_account) IS NULL) AND (NOT ((old.writer_transaction_id IS DISTINCT FROM new.writer_transaction_id) OR (old.writer_position IS DISTINCT FROM new.writer_position))) AND (new.source_position >= old.writer_position) AND (new.visible_transaction_id = new.settled_transaction_id) AND (new.visible_position = new.settled_position) AND (new.visible_position > new.source_position)) IS NOT TRUE)))) EXECUTE FUNCTION search.mark_public_filter_repair_writer();
+CREATE TRIGGER public_filter_repair_writer_update_revision AFTER UPDATE ON search.identity_writer FOR EACH ROW WHEN (((old.writer_token IS NULL) OR (old.physical_target !~ 'subjects-g[1-9][0-9]*$'::text) OR ((((((old.partition_no IS DISTINCT FROM new.partition_no) OR (old.physical_target IS DISTINCT FROM new.physical_target)) OR (old.original_id IS DISTINCT FROM new.original_id)) OR (old.incarnation IS DISTINCT FROM new.incarnation)) OR (old.owner_epoch IS DISTINCT FROM new.owner_epoch)) OR (old.closed_job IS DISTINCT FROM new.closed_job)) OR ((new.writer_token IS NULL) AND (((old.dispatch_state = 'dispatched'::text) AND (old.relay_intent IS NOT NULL) AND (old.relay_receipt IS NOT NULL) AND (new.dispatch_state = 'settled'::text) AND (new.relay_intent IS NULL) AND (new.relay_receipt IS NULL) AND (ROW(old.repair_locator, old.repair_action, old.repair_receipt, old.repair_account) IS NULL) AND (ROW(new.repair_locator, new.repair_action, new.repair_receipt, new.repair_account) IS NULL) AND (NOT ((old.writer_transaction_id IS DISTINCT FROM new.writer_transaction_id) OR (old.writer_position IS DISTINCT FROM new.writer_position))) AND (new.source_position >= old.writer_position) AND (new.visible_transaction_id = new.settled_transaction_id) AND (new.visible_position = new.settled_position) AND (((NOT new.visible_as_observation) AND (new.visible_position > new.source_position)) OR (new.visible_as_observation AND (new.visible_position >= new.source_position) AND (old.reservation_origin IS NOT NULL) AND (old.reserved_at IS NOT NULL) AND ((new.reservation_origin = old.reservation_origin) AND (new.reservation_position = old.reservation_position) AND (new.reservation_revision = old.reservation_revision) AND (new.reserved_at = old.reserved_at)) AND (old.source_position IS NULL) AND (old.visible_transaction_id IS NULL) AND (old.closed_job IS NULL)))) IS NOT TRUE)))) EXECUTE FUNCTION search.mark_public_filter_repair_writer();
 
 
 --

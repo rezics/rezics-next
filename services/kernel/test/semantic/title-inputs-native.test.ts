@@ -143,6 +143,42 @@ test('a title home records committed writers across repeated changes, savepoints
   }
 }, 30_000);
 
+test('native title triggers touch only the distinct typed homes without serializing other fields', async () => {
+  const client = await driver.fixtures.pool.connect();
+  try {
+    await client.query('BEGIN');
+    // A legal json number outside the jsonb numeric range makes a whole-row
+    // conversion observable. The trigger needs none of the payload.
+    await client.query(`
+      CREATE TEMP TABLE title_inputs (
+        route integer, control_partition integer, partition_no integer, payload json
+      ) ON COMMIT DROP;
+      CREATE TRIGGER title_route AFTER INSERT ON title_inputs
+        FOR EACH ROW EXECUTE FUNCTION semantic.bump_title_input_revision_route('route');
+      CREATE TRIGGER title_mapping AFTER UPDATE ON title_inputs
+        FOR EACH ROW EXECUTE FUNCTION semantic.bump_title_input_revision_identity_mapping();
+      CREATE TRIGGER title_partition AFTER DELETE ON title_inputs
+        FOR EACH ROW EXECUTE FUNCTION semantic.bump_title_input_revision_partition('partition_no');
+    `);
+    const touched = async () =>
+      (
+        await client.query<{ partition_no: number }>(`
+      SELECT partition_no FROM semantic.title_input_home_revision
+      WHERE xmin=pg_current_xact_id()::xid AND writer_xid=pg_current_xact_id() ORDER BY partition_no
+    `)
+      ).rows.map((row) => row.partition_no);
+    await client.query("INSERT INTO title_inputs VALUES (3000 * 16 + 15, 3001, 3004, '1e1000000')");
+    expect(await touched()).toEqual([3000]);
+    await client.query('UPDATE title_inputs SET route=3002 * 16, control_partition=3003');
+    expect(await touched()).toEqual([3000, 3001, 3002, 3003]);
+    await client.query('DELETE FROM title_inputs');
+    expect(await touched()).toEqual([3000, 3001, 3002, 3003, 3004]);
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
+});
+
 test('native title currentness follows term and original-language writers', async () => {
   const subjectId = await createSubject(`Title input ${randomUUID()}`);
   const beforeTitle = await currentTitle(subjectId);

@@ -173,7 +173,7 @@ test('ordinary anonymous Book Detail reads one exactly witnessed birth keyword b
     };
     const exact = await create(1, emptyHome!);
     const multiple = await create(2, multipleHome!);
-    await create(0, populatedHome!);
+    const neighbour = await create(1, populatedHome!);
     const checkpoint = async (home: number) =>
       (
         await pool.query<{ position: string }>(
@@ -203,6 +203,9 @@ test('ordinary anonymous Book Detail reads one exactly witnessed birth keyword b
     await waitForCheckpoint(emptyHome!, 1n);
     await waitForCheckpoint(populatedHome!, 1n);
     expect(await read(exact)).toEqual(live);
+    const baseline = await read(neighbour);
+    expect(baseline.status).toBe(200);
+    expect(baseline.body.subject?.statements['schema:keywords']?.[0]?.value).toMatchObject({ content: tags[0] });
 
     const extraKeys = [];
     for (let attempt = 0; extraKeys.length < 2 && attempt < 100_000; attempt++) {
@@ -211,15 +214,30 @@ test('ordinary anonymous Book Detail reads one exactly witnessed birth keyword b
     }
     expect(extraKeys).toHaveLength(2);
     await driver.projection('paused');
-    expect(await checkpoint(populatedHome!)).toBe('1');
+    // Processing the first relation can also publish its own position.
+    // Count new originals relative to the actual settled home.
+    const {
+      rows: [settled],
+    } = await pool.query<{ position: string }>('SELECT position::text FROM core.partition WHERE partition_no=$1', [
+      populatedHome!,
+    ]);
+    const predecessor = settled!.position;
+    expect(BigInt(predecessor)).toBeGreaterThanOrEqual(1n);
+    expect(await checkpoint(populatedHome!)).toBe(predecessor);
     const successor = await create(1, populatedHome!, extraKeys[0]!);
     const beforeProjection = await read(successor);
     expect(beforeProjection.status, JSON.stringify(beforeProjection.body)).toBe(200);
-    expect(await checkpoint(populatedHome!)).toBe('1');
+    expect(await checkpoint(populatedHome!)).toBe(predecessor);
     const twoBehind = await create(1, populatedHome!, extraKeys[1]!);
+    // A new holder sharing both the home and keyword leaves the original
+    // Detail unchanged. It cannot lend its proof to either pending holder.
+    expect(await read(neighbour)).toEqual(baseline);
+    expect(await checkpoint(populatedHome!)).toBe(predecessor);
+    expect(await read(successor)).toMatchObject({ status: 503, body: { code: 'semantic_not_ready' } });
     expect(await read(twoBehind)).toMatchObject({ status: 503, body: { code: 'semantic_not_ready' } });
     await driver.projection('running');
-    await waitForCheckpoint(populatedHome!, 3n);
+    await waitForCheckpoint(populatedHome!, BigInt(predecessor) + 2n);
+    expect(await read(neighbour)).toEqual(baseline);
     expect(await read(successor)).toEqual(beforeProjection);
   } finally {
     server.stop(true);

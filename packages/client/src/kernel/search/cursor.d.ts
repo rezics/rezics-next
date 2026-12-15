@@ -4,6 +4,7 @@ import type { SearchConsumedWindow, SearchFrontier, SearchWindowWork } from './u
 import type { RatingCursorContext } from './rating-cursor.ts';
 import type { TypeCollectionRankContinuation } from './type-collection-rank.ts';
 import type { SearchGeoObservation } from './geo-contract.ts';
+import type { SearchObservation } from './search-context.ts';
 export type SearchCursorBinding = {
     operation: string;
     request: unknown;
@@ -50,9 +51,15 @@ export type DiscoveryCursorState = {
         execution: string;
         consumed: number;
         kind?: 'complete-book-window';
+        /** Display the original ranking time. Every page still needs current disclosure. */
+        publication?: SearchObservation;
     };
     repair?: PublicFilterConsumerJob;
 };
+/** An ordinary signed PIT may already be at its size bound. In that case
+ * leave the ordinary rank alone. The fixed public descriptor adds less
+ * than 128 bytes including escaping in the outer list envelope. */
+export declare function publishedBookCursor(state: DiscoveryCursorState, original: string, publication: SearchObservation): DiscoveryCursorState | undefined;
 export declare function encodeDiscoveryCursor(ring: KeyRing, binding: SearchCursorBinding, state: DiscoveryCursorState, now?: number): Promise<string>;
 export declare function decodeDiscoveryCursor(ring: KeyRing, binding: SearchCursorBinding, token: string, now?: number): Promise<{
     ok: true;

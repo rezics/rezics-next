@@ -1,5 +1,7 @@
 import { decidePolicy, type PolicyCatalogue } from '@rezics/access';
-import type { AccessClient, ReadDecisions } from '../request/access.ts';
+import { accessEvidenceDeadline } from './evidence-deadline.ts';
+import { hasLiveCommandTransaction } from '../command/command.ts';
+import type { Access, Actor, AccessClient, ReadDecisions } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { AccessUnavailableError, requireAccessDeadline } from './unavailable.ts';
 
@@ -35,13 +37,8 @@ export function anonymousSubjectObservationSql(ids: string, deadline: string) {
     'live',clock_timestamp() < ${deadline}::timestamptz)`;
 }
 
-/** The unmetered anonymous formula has no principal, assignment, grant rows or explicit branch. */
-export function installAnonymousSubjectRead(
-  handle: ReadDecisions,
-  catalogue: PolicyCatalogue,
-  deadline: number,
-  databaseDeadline: string,
-) {
+/** Public Subject points and batches use the same native policy. */
+export function anonymousSubjectPolicy(catalogue: PolicyCatalogue) {
   const action = catalogue.actionByName['subject:read'];
   if (
     !action ||
@@ -50,7 +47,7 @@ export function installAnonymousSubjectRead(
     !action.resourceTypes.includes('semantic.subject')
   )
     return;
-  const allowed = (publicFloor: boolean) =>
+  return (publicFloor: boolean) =>
     decidePolicy(
       catalogue,
       {
@@ -72,6 +69,17 @@ export function installAnonymousSubjectRead(
         global: { denial: null, actor: noGlobalGrants },
       },
     ).decision === 'allow';
+}
+
+/** The unmetered anonymous formula has no principal, assignment, grant rows or explicit branch. */
+export function installAnonymousSubjectRead(
+  handle: ReadDecisions,
+  catalogue: PolicyCatalogue,
+  deadline: number,
+  databaseDeadline: string,
+) {
+  const allowed = anonymousSubjectPolicy(catalogue);
+  if (!allowed) return;
   let byVisibility: Readonly<{ visible: boolean; hidden: boolean }> | undefined;
   installed.set(handle, {
     async read(client, load, close) {
@@ -113,4 +121,90 @@ export function forwardAnonymousSubjectRead(inner: ReadDecisions, outer: ReadDec
 
 export function anonymousSubjectRead(handle: ReadDecisions) {
   return installed.get(handle);
+}
+
+type PublicSubjectPolicy = {
+  catalogue: PolicyCatalogue;
+  clock(): Date;
+  ordinary(): boolean;
+};
+const nativePolicies = new WeakMap<object, PublicSubjectPolicy>();
+const exactReaders = new WeakMap<
+  Access,
+  PublicSubjectPolicy & Pick<Access, 'prepare' | 'authorize' | 'prepareReadDecisions'>
+>();
+
+export function installPublicSubjectPolicy(owner: object, policy: PublicSubjectPolicy) {
+  nativePolicies.set(owner, policy);
+}
+
+export function bindPublicSubjectPolicy(access: Access, owner: object) {
+  const policy = nativePolicies.get(owner);
+  if (policy && access.prepare && access.prepareReadDecisions)
+    exactReaders.set(access, {
+      ...policy,
+      prepare: access.prepare,
+      authorize: access.authorize,
+      prepareReadDecisions: access.prepareReadDecisions,
+    });
+}
+
+/** A fresh, single-statement public projection can admit all of its named
+ * Subject points at the materialized observation. Only the native app owns
+ * this profile. Private, compiled, explicit and custom policies use the
+ * complete preparation and independent verification machinery. */
+export function preparePublicSubjectObservation(access: Access, actor: Actor, deadline: number) {
+  const native = exactReaders.get(access);
+  if (
+    !native ||
+    actor.kind !== 'anonymous' ||
+    !native.ordinary() ||
+    native.prepare !== access.prepare ||
+    native.authorize !== access.authorize ||
+    native.prepareReadDecisions !== access.prepareReadDecisions
+  )
+    return;
+  const policy = anonymousSubjectPolicy(native.catalogue);
+  if (!policy) return;
+  const start = Date.now();
+  const expires = accessEvidenceDeadline(deadline);
+  if (!Number.isFinite(native.clock().getTime())) throw new TypeError('Invalid command clock');
+  let used = false;
+  return {
+    expires,
+    close(
+      client: AccessClient,
+      ids: readonly string[],
+      visible: ReadonlySet<string>,
+      observation: { at: string; checkedAt: string },
+    ) {
+      if (used) return false;
+      used = true;
+      requireAccessDeadline(expires);
+      const databaseAt = Date.parse(observation.at);
+      const checkedAt = Date.parse(observation.checkedAt);
+      if (
+        Date.now() < start ||
+        !Number.isFinite(databaseAt) ||
+        !Number.isFinite(checkedAt) ||
+        checkedAt < databaseAt ||
+        checkedAt >= databaseAt + expires - start
+      )
+        throw new AccessUnavailableError('deadline');
+      if (
+        !ids.length ||
+        ids.length > ANONYMOUS_SUBJECT_OBSERVATION_LIMIT ||
+        new Set(ids).size !== ids.length ||
+        ids.some((id) => routeOf(id) === null) ||
+        hasLiveCommandTransaction(client) ||
+        actor.kind !== 'anonymous' ||
+        native.prepare !== access.prepare ||
+        native.authorize !== access.authorize ||
+        native.prepareReadDecisions !== access.prepareReadDecisions ||
+        !native.ordinary()
+      )
+        return false;
+      return ids.every((id) => policy(visible.has(id)));
+    },
+  };
 }

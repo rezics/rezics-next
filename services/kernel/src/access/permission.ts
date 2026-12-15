@@ -1,6 +1,11 @@
 import { bookGlobalRead, checkBookGlobalRead, globalReadPreparation } from './global-read-preparation.ts';
-import { installAnonymousSubjectRead } from './anonymous-subject-read.ts';
 import {
+  anonymousSubjectPolicy,
+  installAnonymousSubjectRead,
+  installPublicSubjectPolicy,
+} from './anonymous-subject-read.ts';
+import {
+  bookDetailObservation,
   subjectDetailBatchPermissionTime,
   subjectDetailHolderPermissionTime,
 } from './subject-detail-permission-clock.ts';
@@ -35,7 +40,7 @@ import { readNativeAccountStates, readNativePermissionAccount, type PermissionAc
 import { readAccount, type Account } from './account-data.ts';
 import { readAccountActionStates, accountProfileAuthorityAnchor } from './account-viewer-actions.ts';
 import { installAccountStandingCheck } from './account-standing.ts';
-import { accessCommandAttempt } from './command-admission.ts';
+import { accessCommandAttempt, admittedSubjectObservation } from './command-admission.ts';
 import {
   authoritativeTimeValue,
   mintReadTime,
@@ -654,6 +659,35 @@ async function checkPreparedPermission(
     const policyResourceType = pointCheckPolicyResourceType(facts.policyCatalogue, action, resource, page);
     const policyCore =
       policyResourceType !== undefined && hasNativePolicyProfile(facts.policyCatalogue, action, policyResourceType);
+    // The materialized holder has already supplied its visibility and
+    // security revision to verifyFloor. The anonymous formula needs no ACL
+    // rows. Match the native policy and database deadline on this same cut.
+    if (
+      facts.anonymous &&
+      action === 'subject:read' &&
+      facts.verifyFloor &&
+      kernelTime &&
+      !time &&
+      !facts.work &&
+      !page &&
+      !includeExplicit &&
+      !facts.ownAccount &&
+      !facts.buyerEvidence &&
+      facts.principalId === null &&
+      facts.assignmentRequestId === null &&
+      !facts.roles.length &&
+      !isPlatformResource(resource) &&
+      !hasLiveCommandTransaction(client) &&
+      !compiledPermissionChecks.getStore() &&
+      (!policyCore || policyResourceType === 'semantic.subject')
+    ) {
+      const observed = bookDetailObservation(client, facts.capability);
+      const policy = observed !== undefined && anonymousSubjectPolicy(facts.policyCatalogue);
+      if (observed !== undefined && policy) {
+        const allowed = observed < Date.parse(facts.databaseDeadline) && policy(floor);
+        return { allowed, explicit: false, decisions: Object.freeze({ [resource.id]: allowed }) };
+      }
+    }
     if (emptySelfRead && !policyCore && !includeExplicit && !facts.ownAccount) {
       const self = await selfReadDecision.run(
         preparedStatementClient(client, selfReadDecision['~standard'].query.text, 'access_self_read_v1'),
@@ -676,8 +710,19 @@ async function checkPreparedPermission(
     // supply grant keys. The current snapshot still decides all three grant operands.
     // An ordinary root or Realm sampled its own permission time and verified its
     // floor above. Keep the same instant and check each exact resource separately.
-    const discussionPoint =
-      (discussionRoot() || (time !== undefined && (action === 'post:read' || action === 'thread:read'))) &&
+    const subjectPoint =
+      action === 'subject:create' &&
+      actor.kind === 'account' &&
+      time !== undefined &&
+      facts.time === time &&
+      !facts.buyerEvidence &&
+      !floor &&
+      isPlatformResource(resource) &&
+      admittedSubjectObservation(time, actor)?.retained === true;
+    const directPoint =
+      (subjectPoint ||
+        discussionRoot() ||
+        (time !== undefined && (action === 'post:read' || action === 'thread:read'))) &&
       actor.kind === 'account' &&
       actor.requestedBy === null &&
       !facts.anonymous &&
@@ -686,7 +731,7 @@ async function checkPreparedPermission(
       facts.roles.length === 0 &&
       !facts.ownAccount &&
       !formula.input.include_global &&
-      !isPlatformResource(resource) &&
+      (subjectPoint || !isPlatformResource(resource)) &&
       !facts.grantRoles.includes('semantic.subject.classification_ballot_standing') &&
       !page &&
       !includeExplicit &&
@@ -703,12 +748,12 @@ async function checkPreparedPermission(
       !facts.work &&
       !includeExplicit;
     const rows = await accessNativeWork(facts.work, 'formula', formula.input, formula.shape, () => {
-      if (discussionPoint)
+      if (directPoint)
         return discussionPermissionRead.run(
           preparedStatementClient(
             source,
             discussionPermissionRead['~standard'].query.text,
-            'access_discussion_point_v1',
+            subjectPoint ? 'access_subject_creation_point_v1' : 'access_discussion_point_v1',
           ),
           formula.input,
         );
@@ -931,8 +976,7 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
   ) {
     const evidence = Object.freeze({});
     const shared = globalReadPreparation(context.pool);
-    const deadline = shared?.deadline ?? accessEvidenceDeadline(context.deadline, ACCESS_EVIDENCE_TTL_MS);
-    const source = permissionReadClient(context.pool, deadline);
+    let deadline = shared?.deadline ?? accessEvidenceDeadline(context.deadline, ACCESS_EVIDENCE_TTL_MS);
     try {
       requireAccessDeadline(deadline);
       const metadata = actions.get(action);
@@ -970,6 +1014,23 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
       // The native read caller owns mintReadTime/releaseOperationalTime. Access
       // does not introduce another clock or a hidden time lifetime for benefits.
       if (benefit && !time) return evidence;
+      const admission =
+        action === 'subject:create' &&
+        !page &&
+        !shared &&
+        !benefit &&
+        !context.work &&
+        attempt &&
+        actor.kind === 'account'
+          ? admittedSubjectObservation(attempt.time, actor)
+          : undefined;
+      // An earlier owner observation must never gain a fresh TTL by
+      // reaching the generic permission evaluator later in the request.
+      if (admission) {
+        deadline = Math.min(deadline, admission.recorded.observedAt + ACCESS_EVIDENCE_TTL_MS);
+        requireAccessDeadline(deadline);
+      }
+      const source = permissionReadClient(context.pool, deadline);
       const ownAccount = metadata.authority === 'own-account';
       const binding = bind(actor, action, resource, page);
       let account: PermissionAccount | null | undefined;
@@ -1003,11 +1064,11 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
           !compiledPermissionChecks.getStore() &&
           verifyFloor !== undefined);
       const inverseAccount =
-        (compactSubjectDetail || boundedRead) &&
+        (compactSubjectDetail || boundedRead || admission) &&
         !page &&
         !shared &&
         !benefit &&
-        !attempt &&
+        (!attempt || admission) &&
         actor.kind === 'account' &&
         actor.requestedBy === null &&
         account?.operatorAccountId === null
@@ -1039,6 +1100,7 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
           : undefined;
       const recorded =
         shared?.clock ??
+        admission?.recorded ??
         holderTime ??
         (selfRead
           ? await readSelfPreparation(source, resource, config.clock)
@@ -2062,6 +2124,12 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
       return allowed;
     },
   };
+  if (actions.get('subject:read')?.anonymous && config.clock)
+    installPublicSubjectPolicy(access, {
+      catalogue: policyCatalogue,
+      clock: config.clock,
+      ordinary: () => !compiledPermissionChecks.getStore() && !kindOriginalInvocation.getStore(),
+    });
   installPreparedAccessCheckWork(access, preparedCheckWork);
   installAccountStandingCheck(access, async ({ accountId, action, target, context }) => {
     const page = 'ids' in target ? resourcePage(target) : undefined;

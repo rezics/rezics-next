@@ -1,7 +1,8 @@
+import { readBookIndexOpening } from './book-index-opening.ts';
 import type { Release } from '@rezics/definitions';
 import type { Pool, PoolClient } from 'pg';
 import { jsonParameter } from '../database/json.ts';
-import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { CreditSearchQualifier } from '../search/credit-search.ts';
 import { BOOK_INDEX_COHORT_WIDTH } from '../search/source.ts';
@@ -10,7 +11,7 @@ import { withoutFencedEntries } from './fences.ts';
 import { workCreditProperties, workDirections } from './list-presentation-work-context.ts';
 import { semanticCopyWorkApplication } from './copy-work-application.ts';
 import { indexedStatement } from './scope-leaf-selection.ts';
-import { currentReadSnapshot, withReadStatement, withReadTransaction } from './read.ts';
+import { currentReadSnapshot, withReadStatement, withSingleStatementObservation } from './read.ts';
 import {
   ZERO_UUID,
   emptySelectionObservationOf,
@@ -123,6 +124,45 @@ export async function emptyBookCreditOpening(
   return selection && retainEmptyBookCredit(pool, selection);
 }
 
+// The first-revision reader enumerates *all* active keys before applying a
+// property plan. Keep the same independent closing proof as an ordinary Book.
+type OriginalOpening = NonNullable<Awaited<ReturnType<typeof readBookIndexOpening>>> & {
+  credits: ReadonlyMap<string, object>;
+};
+
+export function withOriginalBookCreditOpenings<T>(
+  pool: Pool,
+  ids: readonly string[],
+  deadline: number,
+  prepare: (client: PoolClient, packet: OriginalOpening) => Promise<T>,
+) {
+  return withSingleStatementObservation(
+    pool,
+    async (client) => {
+      const packet = await readBookIndexOpening(client, ids);
+      if (!packet) return;
+      const { runtime, rows } = packet;
+      const properties = creditSearchProperties(runtime.release, 'schema:Book', runtime.digest);
+      if (!properties.length) return;
+      const credits = new Map<string, object>();
+      for (const work of rows) {
+        if (work.selected.some((row) => properties.includes(row.property))) continue;
+        credits.set(
+          work.id,
+          retainEmptyBookCredit(pool, {
+            id: work.id,
+            route: work.route,
+            properties,
+            observation: emptySelectionObservationOf({ work, epoch: work.epoch }),
+          }),
+        );
+      }
+      if (credits.size) return prepare(client, { ...packet, credits });
+    },
+    deadline,
+  );
+}
+
 /** Keep each Book's admitted property plan under the original Source snapshot. */
 export async function emptyBookCreditCohortOpenings(
   pool: Pool,
@@ -141,7 +181,7 @@ function readEmptyBookCreditClose(client: PoolClient, openings: readonly EmptyCr
     client,
     closeEmptyBookCredit,
     { books: jsonParameter(books) },
-    { name: 'semantic_empty_book_credit_close_v2' },
+    { name: 'semantic_empty_book_credit_close_v3' },
   );
 }
 
@@ -169,16 +209,18 @@ export async function confirmEmptyBookCredit(
 /** Recheck all admitted Books on one current native snapshot. */
 export async function confirmEmptyBookCreditCohort(pool: Pool, openings: ReadonlyMap<string, object>) {
   if (currentReadSnapshot(pool)) return;
-  const accepted = new Set<string>();
-  if (!openings.size || openings.size > BOOK_INDEX_COHORT_WIDTH) return accepted;
+  if (!openings.size || openings.size > BOOK_INDEX_COHORT_WIDTH) return new Set<string>();
   const expected = new Map<string, EmptyCreditSelection>();
   for (const [id, opening] of openings) {
     const native = nativeBookCreditOpenings.get(opening);
     if (native?.pool === pool && native.id === id) expected.set(id, native);
   }
   if (!expected.size || new Set([...expected.values()].map(({ route }) => partitionOf(route))).size !== expected.size)
-    return accepted;
-  return withReadTransaction(pool, async (client) => {
+    return new Set<string>();
+  return withSingleStatementObservation(pool, async (client) => {
+    // A composed release expands the entire close. Never carry even a
+    // base-release sibling forward from the abandoned statement.
+    const accepted = new Set<string>();
     const current = await readEmptyBookCreditClose(client, [...expected.values()]);
     const composed: string[] = [];
     for (const row of current) {
@@ -281,10 +323,16 @@ async function emptyCreditSelections(
   }
   // Both this snapshot's witness and the property-specific seek require an active selection.
   if (requests.length && !noActiveStatements) {
-    const nonempty = await readNonemptyCreditKeys.run(client, {
-      partition_no: partition,
-      requests,
-    });
+    const nonempty = await readNonemptyCreditKeys.run(
+      partition === null
+        ? preparedStatementClient(
+            client,
+            readNonemptyCreditKeys['~standard'].query.text,
+            'semantic_book_cohort_credit_keys_v1',
+          )
+        : client,
+      { partition_no: partition, requests },
+    );
     for (const { id } of nonempty) {
       if (id === null) return new Map<string, EmptyCreditSelection>();
       empty.delete(id);

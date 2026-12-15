@@ -1,0 +1,9 @@
+series,background,placement,distinct,retried,pairs,retries,observed,both,one,neither,shared_reads
+overlapsC2,768,any,1,0,62,0,62,18,21,23,62
+overlapsC2,768,any,1,1,34,34,34,34,0,0,34
+distancesC,3500,any,1,0,89,0,89,2,19,68,89
+distancesC,3500,any,1,1,7,7,7,7,0,0,7
+distancesC,3500,far,1,0,96,0,96,0,18,78,96
+distancesC,3500,far,1,1,0,0,0,0,0,0,0
+distancesC,3500,near,1,0,0,0,0,0,0,0,0
+distancesC,3500,near,1,1,96,96,96,96,0,0,96

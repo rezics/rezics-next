@@ -20,19 +20,63 @@ An expired or uncertain checkout is retired and its underlying pool client is re
 with an error; late body or callback code has no further SQL dispatch authority. The
 executor retains custody of the original callback and its eventual settlement.
 
-A fresh `subject.create` takes the exact command home lock on its original bounded checkout before
-starting the serializable writer. A busy home admits an authorized receipt lookup. A hit returns the
-existing result. After a miss, the next attempt waits on the original home before its writer snapshot.
-While holding that lease it mints a new time and prepares current authorization. Same-pool bounded point reads reuse the
-leased backend before writer BEGIN. A distinct authority pool retains its own connection. The writer
-checks the receipt again before applying its effect. Explicit single-attempt operations and commands with a
-predeclared work budget retain their original executor. The request deadline covers the wait and all native
-work. PostgreSQL releases the transferred advisory
-lock at transaction completion. A lost acquisition or transfer discards the underlying session.
+A fresh `subject.create` holds its exact home before taking the serializable writer snapshot. A busy
+home admits an authorized receipt lookup. A miss releases the attempt. The next attempt waits for that
+home, mints a fresh time and prepares current authorization on the retained lease. Bounded local reads
+finish before writer BEGIN. Distinct authority pools retain their own connections. The writer checks
+the receipt again before applying any effect. Explicit single-attempt and predeclared work operations
+retain their separate executor. The request deadline covers all waits and native work.
 
-Ordinary fresh Subject creation runs its deferred constraints after recording its receipt, outbox and
-History sources. The original transaction remains open while these checks run. An expired request can
-still roll back during source capture. The separate writing `COMMIT` retains its native acknowledgment boundary.
+The HTTP data pool uses ordered PostgreSQL submissions on each existing connection. Every query retains
+its own parameter binding, response, accounting and deadline. Custom query streams and partial portals
+are unsupported on this pool. No command can submit COMMIT while a prior query remains unsettled. A failed
+batch drains all its replies before rollback. An uncertain or timed-out checkout is discarded. Worker
+and health pools keep their own transports.
+
+The common Global Book request observes both live definition heads before selecting immutable
+definitions. After the local gate, the next exchange mints T and reads the acting account and its
+complete empty-inverse predicate on the account lease. Access checks its authenticated snapshot,
+including the current floor and operator. Permission evidence expires from the start of observation.
+For a mounted direct Book with the original authenticated Access ports, two-entry manifest,
+native opening and complete empty inverse, the Global anchor and ACL run on the same physical
+backend after the bounded account reads. Each read settles independently. Only then may the writer
+acquire its home lock and open a serializable transaction. Reuse removes two pool queue entries.
+A nonempty or incomplete inverse releases the account lease before group preparation. A different
+pool, wrapped authority, metered request or unplanned body keeps separate preparation. Each retry
+repeats the current checks. A busy home still uses the fresh admission after its wait.
+A cold release, changed target, cross-home reference set, missing coverage or private input can require
+additional consultations. None can reuse a prior attempt's authority.
+
+For an immediate prepared Subject attempt, the lock probe, BEGIN and transfer can travel together. The
+probe ends before BEGIN and leaves only a boolean hint for the conditional transfer. Writer admission
+requires a successful session acquisition, a confirmed serializable transaction and the matching
+release after acquiring its transaction lock. A failed or lost response discards the session. A busy
+probe never grants a writer. Local limits remain 200 ms for locks and the remaining request budget for
+statements. PostgreSQL releases the transferred home at transaction completion.
+
+For an attempt with an installed [direct Book opening](../semantic/subject-birth-opening.ts),
+the confirmed writer discourages sequential plans in its own transaction. A full scan of a small
+source or grant table can protect the entire table under serializable isolation, even when the
+two origins and all of their lookup keys differ. Both immediate and waiting writers set the
+preference on lock transfer. Receipt-only attempts and other commands leave the preference alone.
+The transaction restores the prior setting on commit or rollback. Previously cached plans may
+still be used. This choice supplies no coverage or authority. Retain the key checks and complete
+retry on a serialization failure.
+
+Final authorization runs inside the serializable transaction before the receipt lookup. For eligible
+[Book originals](../semantic/subject-birth-opening.ts), that lookup guards a scalar allocation. An existing
+receipt cannot evaluate the allocation. Only a revision in this native transaction's unsealed Source set
+can enroll. The ordered installation submits creator grants, identity, facts, Page components, account
+guard, fence, History and deferred constraints on that same writer. The installed native receiver can
+finish [empty canonical coverage](../semantic/canonical-birth-coverage.ts) and prepare a
+[local named Link holder](../semantic/README.md#links-projection-write) at the end of that flight.
+Only the original home writes. The independent Links checkpoint and target still follow commit.
+History uses the expected epoch and next position observed during Source enrollment. Commit requires
+agreement with the actual fence, every owner's successful reply, sealed Source and completed creation
+capabilities. Missing direct evidence discards provisional work and re-enters ordinary validation
+once with fresh authority. Only a separate
+acknowledged COMMIT releases the response. These turns overlap transport waits. Each SQL statement,
+trigger and unsuccessful attempt still consumes service.
 
 PostgreSQL can reject a writing `COMMIT` when it checks a deferred integrity constraint.
 An ordinary command propagates the original class 23 server error after observing it on
@@ -95,7 +139,7 @@ barrier and a native progress anchor. No receipt enumeration, account-prefix inv
 The native acceptance is `test/history/command-custody.test.ts`; `growth-command-custody.test.ts` uses the shared
 harness/catalog classifier with unrelated same-partition receipts, locators and history at 64/512/4096.
 `runCommand` validates native identity, partition, key and digest, prepares separately anchored authorization
-without holding the resource connection, and runs the final authorization inside each serializable attempt.
+before taking the resource transaction, and runs the final authorization inside each serializable attempt.
 Authorization precedes own-receipt lookup and body execution. A matching receipt replays before the body;
 a changed digest raises `IdempotencyConflictError`. Receipt-only authorization retains its existing meaning.
 Current principal kind/id, partition, command kind and native idempotency key identify the receipt; token bytes
@@ -217,6 +261,46 @@ Test barriers observe and control timing; they never replace native receipt, que
   actual plans, rows, buffers, statements and wire bytes for matching/absent/conflicting/minimized cases and a denied
   zero-lookup path. It requires constant rows/statements/bytes, logarithmic blocks and no receipt sequential scan.
   The separate expired-context test requires zero receipt statements. The check log records the measured samples.
+
+## Projection commands
+
+Each [positioned Subject custody command](projection.ts) advances exactly one
+owned position and appends one independently validated, non-personal writer event. The operation list and statement names are
+fixed. The caller supplies a JSON object of at most 256 KiB. A projection cannot
+carry an actor, user receipt, authorization callback, association, work reservation
+or publisher capability. The [executor](command.ts) retains its actual home gate,
+bounded checkout, serializable transaction, event and history validation, deadline,
+rollback, retry and uncertain-commit rules.
+
+An attempt uses three client submissions. Begin with both local timeouts and the
+authoritative transaction clock. Run the owning native function on the current
+active home and conditionally advance **that same** epoch and position and append
+the event. Then send the explicit commit. A miss at the fence rolls everything back.
+
+The [operational reservation executor](projection.ts) accepts only its
+closed list of native functions. Each operation locks the identical active
+home, epoch and position after its owner checks and holds the lock through
+explicit commit. It cannot append an event, advance the position, acknowledge
+work for another consumer or issue a positioned receipt. The
+[initial Link holder](../semantic/README.md#links-projection-write) has
+its own binding and owner checks.
+
+For a pending singleton creation, [Search](../search/subject-birth-custody.ts)
+uses separate reservations to acquire its first writer token, commit the
+exact dispatch intent and confirm a proved initial Book ACK. The first two
+operations supply no coordinate on uncertain commit. Only an uncertain
+confirmation exposes `projectionSettlementAttempt(error)` with the transaction
+ID, owner epoch, partition and observed `through` cut. It neither authorizes
+dispatch nor claims the event at that cut. It is distinct from
+`projectionCommandAttempt(error)`, which applies to positioned commands.
+
+The Search functions own generation, dispatch and settlement checks. Each phase
+has a separate durable outcome. Count every native statement, trigger and retry in
+addition to these three submissions. A lost settlement reply supplies only the attempted
+native coordinate. Verify the actual writer before continuing. Only a definite
+decline during enrollment permits the ordinary path to start from the beginning.
+See [projection tests](../../test/command/projection.test.ts) and the
+[scheduled writer](../../test/search/subject-guard-drain.test.ts).
 
 ## Operational transactions
 

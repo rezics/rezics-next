@@ -30,6 +30,25 @@ export const PublicFigureSchema = t.Object(
 export type PublicFigureView = Static<typeof PublicFigureSchema>;
 type PublicFigureViews = ReadonlyMap<string, Readonly<{ figure: PublicFigureView; revision: string }>>;
 
+/** Keep every input to a published figure, including pending and missing states,
+ * in a caller's bounded observation. The question and population are fixed here. */
+export function publicFigureObservation(subjectIds: readonly string[]) {
+  if (!subjectIds.length || subjectIds.length > 256) throw new TypeError('Invalid public figure observation');
+  const subjects = subjectIds.map((subject_id) => {
+    const route = routeOf(subject_id);
+    if (route === null) throw new TypeError('Invalid subject figure address');
+    return { partition_no: partitionOf(route), route, subject_id };
+  });
+  return {
+    text: readViews.sql.trim().replace(/;$/, ''),
+    values: readViews['~standard'].query.encode({
+      subjects,
+      question_id: STANDARD_QUESTION_ID,
+      population_id: GLOBAL_CONTEXT.id,
+    }),
+  };
+}
+
 /** Read the standard scale and Global figures in the caller's snapshot. */
 export async function readPublicFigureViews(
   client: Queryable,

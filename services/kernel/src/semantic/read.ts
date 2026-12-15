@@ -128,6 +128,51 @@ export function withReadStatement<T>(
   );
 }
 
+/** Run a native read that normally needs one SELECT. Keep metered and
+ * inherited work on its original snapshot path. If more evidence is needed,
+ * release this checkout and repeat the whole observation in a fresh read-only
+ * transaction under the same deadline. Neither attempt can feed the other. */
+export async function withSingleStatementObservation<T>(
+  pool: Pool,
+  read: (client: PoolClient) => Promise<T>,
+  deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS),
+  expanded: (client: PoolClient) => Promise<T> = read,
+): Promise<T> {
+  const expand = () => withReadTransaction(pool, expanded, deadline, { batchTransactionSetup: true });
+  if (currentReadSnapshot(pool) || hasQueryAccounting(pool)) return expand();
+  const needsSnapshot = Symbol('expand Book observation');
+  const value = await withBoundedReadConnection(
+    pool,
+    deadline,
+    async (client): Promise<T | typeof needsSnapshot> => {
+      if (client.getTransactionStatus() !== 'I') {
+        client.release(true);
+        throw new AccessUnavailableError('overloaded');
+      }
+      const single = Object.create(client) as PoolClient;
+      let probes = 0;
+      single.query = ((...args: unknown[]) => {
+        if (++probes > 1) throw needsSnapshot;
+        return Reflect.apply(client.query, client, args);
+      }) as PoolClient['query'];
+      try {
+        const observed = await read(single);
+        return probes > 1 ? needsSnapshot : observed;
+      } catch (error) {
+        if (error === needsSnapshot) return needsSnapshot;
+        throw error;
+      }
+    },
+    readLifetimeOptions,
+  );
+  requireAccessDeadline(deadline);
+  return value === needsSnapshot ? expand() : value;
+}
+
+/** Detail can supply a separate full reader for a cold release, redirect,
+ * changed home or dependent cover. */
+export const withBookDetailObservation = withSingleStatementObservation;
+
 /** Run one fixed, parameter-free SELECT with a local timeout in one Simple Query exchange. */
 export function withStaticReadStatement<T>(
   pool: Pool,

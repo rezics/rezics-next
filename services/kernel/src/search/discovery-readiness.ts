@@ -1,5 +1,6 @@
 import type { RealmDiscoveryDependencyReadiness } from '../community/index.ts';
 import { DiscoveryProducerCoverageError } from './discovery-errors.ts';
+import { openBookOwners } from './book-owner-query.ts';
 import type { DiscoveryMetadataKind, DiscoveryMetadataProducers } from './discovery-api.ts';
 
 export type DiscoveryReadinessSchedule = 'serial' | 'overlap';
@@ -26,9 +27,14 @@ export async function classifyDiscoveryMetadataProducers(
   omittedKinds: DiscoveryProducerOmission[];
   witnesses: DiscoveryCapabilityWitnesses;
 }> {
+  const opening =
+    purpose === 'population' && schedule === 'overlap' && kinds.includes('review') && kinds.includes('realm')
+      ? openBookOwners(producers)
+      : undefined;
   const read = async (kind: DiscoveryMetadataKind) => {
     const producer = producers[kind];
-    const readiness = producer ? await producer.readiness(purpose) : 'unavailable';
+    const observed = opening && (kind === 'review' || kind === 'realm') ? (await opening)[kind] : undefined;
+    const readiness = observed ?? (producer ? await producer.readiness(purpose) : 'unavailable');
     if (typeof readiness === 'string') {
       if (kind === 'realm' && readiness === 'ready')
         throw new DiscoveryProducerCoverageError({ missingKinds: [], unsupportedKinds: [kind], duplicateKinds: [] });

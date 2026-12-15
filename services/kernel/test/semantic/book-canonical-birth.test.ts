@@ -9,11 +9,13 @@ import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions
 import { LINKS_CHANGED, SUBJECT_PAGE_DEPENDENCIES_CHANGED } from '../../src/semantic/events.ts';
 import countSubject from '../../src/semantic/change-partition-subject-count.sql';
 import openBookPage from '../../src/semantic/initial-book-page-inputs.sql';
+import { pageSemanticRecordSourceSets } from '../../src/semantic/record-source-set.ts';
 import readTargets from '../../src/semantic/read-related-identities.sql';
 import sealSource from '../../src/semantic/record-source-set-seal.sql';
 import initializePoint from '../../src/semantic/subject-page-publication-initialize.sql';
 import readPageSources from '../../src/semantic/subject-page-publication-read-source.sql';
 import initializeComponents from '../../src/semantic/subject-page-publication-initial-components.sql';
+import insertChange from '../../src/semantic/subject-page-publication-change.sql';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import { createRealAccess } from './real-access.ts';
@@ -54,6 +56,11 @@ test('authored Book birth confirms one native name and captures its full erasure
       BEGIN INSERT INTO public.book_birth_authority_writes VALUES(NEW.home_no); RETURN NULL; END $$;
       CREATE TRIGGER observe_book_birth_authority AFTER UPDATE ON core.publication_authority_epoch
       FOR EACH ROW EXECUTE FUNCTION public.observe_book_birth_authority();
+      CREATE TABLE public.book_birth_source_batches (members integer);
+      CREATE FUNCTION public.observe_book_birth_members() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN INSERT INTO public.book_birth_source_batches SELECT count(*) FROM appended; RETURN NULL; END $$;
+      CREATE TRIGGER observe_book_birth_members AFTER INSERT ON semantic.record_source_set_member
+      REFERENCING NEW TABLE AS appended FOR EACH STATEMENT EXECUTE FUNCTION public.observe_book_birth_members();
       CREATE TABLE public.book_birth_partition_writes (home_no integer, canonical bigint, population bigint, visible bigint);
       CREATE FUNCTION public.observe_book_birth_partition() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN
@@ -106,6 +113,7 @@ test('authored Book birth confirms one native name and captures its full erasure
       { labels: { ja: '一冊' }, erasureCount: 15, seed: 'generation' },
       { labels: { en: 'Retained dependency' }, erasureCount: 15, seed: 'dependency' },
       { labels: { ja: '二冊', en: 'The first native name' }, erasureCount: 19 },
+      { labels: { en: 'Several names', ja: '書名', fr: 'Titre', it: 'Titolo' }, erasureCount: 27 },
     ] as const;
     for (const scenario of cases) {
       const { labels, erasureCount } = scenario;
@@ -133,9 +141,7 @@ test('authored Book birth confirms one native name and captures its full erasure
       expect(submissions.filter((statement) => statement.startsWith('INSERT INTO semantic.revision ('))).toHaveLength(
         0,
       );
-      expect(submissions.filter((statement) => statement.includes('AS agent_verified'))).toHaveLength(
-        labelCount === 1 ? 0 : 1,
-      );
+      expect(submissions.filter((statement) => statement.includes('AS agent_verified'))).toHaveLength(0);
       expect(
         submissions.filter(
           (statement) =>
@@ -255,10 +261,13 @@ test('authored Book birth confirms one native name and captures its full erasure
             (SELECT sum(w.visible)::int FROM public.book_birth_partition_writes w
              WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS visible_delta,
             (SELECT a.epoch::text FROM core.publication_authority_epoch a WHERE a.home_no=b.route/16) AS authority_epoch,
+            (SELECT 2*cardinality(p.images || p.continuation)-1 FROM semantic.erasure_original p
+              WHERE (p.partition_no,p.transaction_id,p.account_id)=(b.route/16,b.recorded_transaction_id,$3)) AS locators,
+            (SELECT count(*)::int FROM semantic.erasure_original p CROSS JOIN LATERAL semantic.original_role_records(p) r
+              WHERE (p.partition_no,p.transaction_id,p.account_id)=(b.route/16,b.recorded_transaction_id,$3)
+                AND r.native_present) AS sources,
             (SELECT count(*)::int FROM semantic.erasure_locator l
-             WHERE (l.partition_no,l.source_transaction_id,l.account_id)=(b.route/16,b.recorded_transaction_id,$3)) AS locators,
-            (SELECT count(*)::int FROM semantic.erasure_source_record r
-             WHERE (r.partition_no,r.source_transaction_id,r.account_id)=(b.route/16,b.recorded_transaction_id,$3)) AS sources
+             WHERE (l.partition_no,l.source_transaction_id,l.account_id)=(b.route/16,b.recorded_transaction_id,$3)) AS eager
           FROM semantic.subject b JOIN semantic.kind_type_anchor_fence k USING(route,subject_id)
           WHERE (b.route,b.subject_id)=($1,$2)`,
             [route, id, writer],
@@ -270,11 +279,12 @@ test('authored Book birth confirms one native name and captures its full erasure
         kind_version: String(2 + labelCount),
         updates: 0,
         authority_writes: 1,
-        partition_writes: labelCount === 1 ? 1 : 4,
+        partition_writes: labelCount === 1 ? 1 : 2,
         canonical_generation_delta: 2 + 2 * labelCount,
         canonical_count_delta: 1,
         visible_delta: 1,
         authority_epoch: expect.stringMatching(/^[1-9][0-9]*$/),
+        eager: 0,
         locators: erasureCount,
         sources: erasureCount,
       });
@@ -300,6 +310,16 @@ test('authored Book birth confirms one native name and captures its full erasure
       expect(editTrace.records.filter(({ statement }) => statement === birthGrantSql)).toHaveLength(0);
       const edited = await state();
       expect(edited.name).toBe('Edited');
+      // A term's first replacement copies the original actor as well as
+      // the new command's independently enrolled operator.
+      const copied = await admin.query(
+        `SELECT role FROM semantic.revision v JOIN semantic.erasure_source_role r
+           ON (r.partition_no,r.transaction_id)=(v.route/16,v.recorded_transaction_id)
+         WHERE (v.route,v.subject_id,v.revision,r.account_id)=($1,$2,2,$3) ORDER BY role`,
+        [route, id, writer],
+      );
+      // Adding English to a Japanese-only Book replaces no earlier Fact.
+      expect(copied.rows).toEqual([...('en' in labels ? [{ role: 'actor' }] : []), { role: 'operator' }]);
       expect(edited.updates).toBeGreaterThan(0);
     }
     expect((await request('POST', '/v1/subjects', { type: 'schema:Book', labels: {} })).status).toBe(400);
@@ -337,7 +357,17 @@ test('authored Book birth confirms one native name and captures its full erasure
       const writes = trace.records.map(({ statement }) => statement);
       expect(writes.filter((sql) => sql.includes('FROM semantic.create_subject_and_revision('))).toHaveLength(1);
       expect(writes.filter((sql) => sql.includes('INSERT INTO semantic.record_source_set('))).toHaveLength(0);
+      expect(writes.filter((sql) => sql.includes('AS agent_verified'))).toHaveLength(1);
+      expect(writes.filter((sql) => sql.includes('SELECT * FROM semantic.identity_epoch_mapping'))).toEqual([
+        expect.stringContaining('WHERE $2::integer / 16 = $1::integer AND route=$2 AND original=$3::uuid FOR UPDATE'),
+      ]);
+      const transfer = writes.find((sql) => sql.includes('FROM pg_advisory_xact_lock($1::integer, $2::integer)'));
+      expect(transfer).toContain("set_config('lock_timeout','200ms',true)");
+      expect(transfer).toContain("set_config('statement_timeout',$3,true)");
       const opening = openBookPage['~standard'].query.text;
+      expect(opening).toContain('semantic.write_initial_book_body(');
+      expect(writes.some((sql) => sql.includes('semantic.append_record_source_set('))).toBe(false);
+      expect(writes.some((sql) => sql.includes('INSERT INTO semantic.fact ('))).toBe(false);
       expect(writes.filter((sql) => sql === opening)).toHaveLength(1);
       for (const separate of [countSubject, readTargets, readPageSources, initializePoint, sealSource]) {
         expect(writes).not.toContain(separate['~standard'].query.text);
@@ -349,9 +379,7 @@ test('authored Book birth confirms one native name and captures its full erasure
         false,
       );
       expect(writes.filter((sql) => sql === initializeComponents['~standard'].query.text)).toHaveLength(1);
-      expect(writes.filter((sql) => sql.startsWith('INSERT INTO semantic.subject_page_change('))).toHaveLength(
-        batched ? 0 : 3,
-      );
+      expect(writes.filter((sql) => sql === insertChange['~standard'].query.text)).toHaveLength(batched ? 0 : 3);
 
       const page = async () =>
         (
@@ -410,8 +438,34 @@ test('authored Book birth confirms one native name and captures its full erasure
         { sealed: true, members: 3, receipts: 1, events: expect.any(Number), exact_positions: true },
       ]);
       const committed = await admin.query(
-        `SELECT (SELECT sum(w.visible)::int FROM public.book_birth_partition_writes w
+        `SELECT EXISTS(
+                  SELECT FROM semantic.erasure_delivery d JOIN semantic.erasure_source_commit c
+                   ON (c.partition_no,c.transaction_id,c.position,c.epoch)=
+                      (d.partition_no,d.original_transaction_id,d.source_position,d.original_epoch)
+                  WHERE (d.partition_no,d.source_position,d.original_transaction_id,d.original_epoch)=
+                        (r.partition_no,r.position,r.transaction_id,r.epoch)
+                    AND d.complete AND d.after_account=r.principal_id AND d.xmin=r.xmin AND c.xmin=r.xmin
+                ) AS enrolled,
+                (SELECT count(*)::int FROM semantic.erasure_original p
+                   CROSS JOIN LATERAL semantic.original_role_records(p) f
+                  WHERE (p.partition_no,p.transaction_id,p.account_id)=(r.partition_no,r.transaction_id,r.principal_id)
+                    AND p.xmin=r.xmin AND f.native_present) AS roles,
+                (SELECT count(*)::int FROM semantic.erasure_locator l
+                  WHERE (l.partition_no,l.delivery_position)=(r.partition_no,r.position)) AS locator_writes,
+                (SELECT count(*)::int FROM semantic.erasure_source_record sr
+                  WHERE (sr.partition_no,sr.source_transaction_id)=(r.partition_no,r.transaction_id)) AS source_writes,
+                (SELECT sum(w.visible)::int FROM public.book_birth_partition_writes w
                  WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS counted,
+                (SELECT count(*)::int FROM public.book_birth_partition_writes w
+                 WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS home_writes,
+                (SELECT sum(w.population)::int FROM public.book_birth_partition_writes w
+                 WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS population,
+                (SELECT sum(w.canonical)::int FROM public.book_birth_partition_writes w
+                 WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS generation,
+                ARRAY(SELECT m.members FROM public.book_birth_source_batches m WHERE m.xmin=b.xmin) AS source_batches,
+                (SELECT cardinality(s.initial_sources) FROM semantic.record_source_set s
+                  WHERE (s.partition_no,s.transaction_id)=(r.partition_no,r.transaction_id)) AS initial_sources,
+                r.transaction_id::text AS transaction_id,
                 ARRAY(SELECT o.type FROM core.outbox o WHERE (o.partition_no,o.position)=(r.partition_no,r.position)
                       ORDER BY o.event_seq) AS events
          FROM semantic.subject b JOIN core.receipt r
@@ -419,13 +473,37 @@ test('authored Book birth confirms one native name and captures its full erasure
          WHERE (b.route,b.subject_id)=($1,$2)`,
         [route, id],
       );
-      expect(committed.rows[0]?.counted).toBe(1);
+      expect(committed.rows[0]).toMatchObject({
+        enrolled: true,
+        roles: 23,
+        locator_writes: 0,
+        source_writes: 0,
+        counted: 1,
+        home_writes: 1,
+        population: 1,
+        generation: 4,
+        source_batches: [],
+        initial_sources: 3,
+      });
       expect(committed.rows[0]?.events).toEqual([
         'com.rezics.subject.created.v1',
         LINKS_CHANGED,
         SUBJECT_PAGE_DEPENDENCIES_CHANGED,
       ]);
       expect(source.rows[0]?.events).toBe(committed.rows[0]?.events.length);
+      const term = { kind: 'terms', subjectId: id, revision: 1, field: 'labels', language: 'en' } as const;
+      const lookup = (frontier: string | null) =>
+        pageSemanticRecordSourceSets({ pool }, term, { frontier, limit: 1, deadline: Date.now() + 5000 });
+      const first = await lookup(null);
+      expect(first.sets.map((s) => s.locator.transactionId)).toEqual([committed.rows[0].transaction_id]);
+      expect(first.frontier).not.toBeNull();
+      expect((await lookup(first.frontier)).sets).toEqual([]);
+      await expect(
+        admin.query(
+          'UPDATE semantic.record_source_set SET initial_sources=NULL WHERE partition_no=$1 AND transaction_id=$2',
+          [Math.floor(route / 16), committed.rows[0].transaction_id],
+        ),
+      ).rejects.toThrow('Immutable');
       const replayTrace = observeSql(pool);
       const replay = await request('POST', '/v1/subjects', input, key).finally(() => replayTrace.close());
       expect(await accepted(replay, 201)).toEqual(body);

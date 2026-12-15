@@ -1,8 +1,10 @@
 import readProjectionSuffix from './read-projection-suffix.sql';
 import type { Pool, PoolClient } from 'pg';
 import { MAX_COMMAND_EVENTS } from '../command/command.ts';
-import { lookupEventType } from './catalogue.ts';
+import { takeOpening } from './change-page.ts';
+import { parseRows, type LogRow, type Envelope, type StopReason } from './validated-log.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
+import { preparedStatementClient } from '../database/native-source-query.ts';
 import advanceCheckpoint from './advance-checkpoint.sql';
 import compareAdvanceCheckpoint from './compare-advance-checkpoint.sql';
 import ensureCheckpoint from './ensure-checkpoint.sql';
@@ -15,6 +17,7 @@ import {
   tryAdvanceCheckpoint,
 } from './scheduled-checkpoints.ts';
 
+export { parseRows, type CloudEvent, type Envelope, type LogRow, type StopReason } from './validated-log.ts';
 export { EVENT_TYPES } from './catalogue.ts';
 
 export const BATCH_ENVELOPES = 64;
@@ -24,40 +27,10 @@ const COHORT_ENVELOPES = 4;
 const COHORT_EVENTS_PER_HOME = 16;
 const MAX_OUTBOX_POSITION = 9223372036854775807n;
 
-export type CloudEvent = {
-  specversion: '1.0';
-  id: string;
-  source: string;
-  type: string;
-  subject?: string;
-  time: string;
-  datacontenttype: 'application/json';
-  sequence: string;
-  data: unknown;
-};
-
-export type Envelope = { partition: number; epoch: number; position: bigint; events: CloudEvent[] };
-export type StopReason = 'gap' | 'epoch' | 'unknown_type' | 'invalid_data';
 export type BatchResult =
   | { status: 'busy' }
   | { status: 'read'; envelopes: number; position: bigint }
   | { status: 'stopped'; reason: StopReason; envelopes: number; position: bigint };
-
-type LogRow = {
-  head_epoch: number | null;
-  position: bigint | null;
-  event_seq: number | null;
-  event_count: number | null;
-  epoch: number | null;
-  id: string | null;
-  type: string | null;
-  subject: string | null;
-  data: unknown;
-  time: string | null;
-  payload_state: string | null;
-};
-
-type EnvelopeGroup = { position: bigint; rows: LogRow[] };
 
 function logPoint(row: LogRow) {
   return { epoch: row.epoch, position: String(row.position), eventSeq: row.event_seq, eventId: row.id, type: row.type };
@@ -95,89 +68,6 @@ export type ProjectionTrace =
 
 function stop(reason: StopReason, envelopes: number, position: bigint): BatchResult {
   return { status: 'stopped', reason, envelopes, position };
-}
-
-function parseRows(
-  rows: LogRow[],
-  partition: number,
-  checkpoint: { epoch: number | null; position: bigint },
-): {
-  envelopes: Envelope[];
-  reason?: StopReason;
-} {
-  const groups: EnvelopeGroup[] = [];
-  for (const row of rows) {
-    if (row.position === null) continue;
-    const rowPosition = BigInt(row.position);
-    let group = groups.at(-1);
-    if (!group || group.position !== rowPosition) {
-      group = { position: rowPosition, rows: [] };
-      groups.push(group);
-    }
-    if (row.event_seq !== null) group.rows.push(row);
-  }
-  const envelopes: Envelope[] = [];
-  let expectedEpoch = checkpoint.epoch;
-  let reason: StopReason | undefined;
-  for (const group of groups) {
-    const groupRows = group.rows;
-    const count = groupRows[0]?.event_count;
-    if (
-      groupRows.length === 0 ||
-      count == null ||
-      groupRows.length !== count ||
-      groupRows.some((row, index) => row.event_count !== count || row.event_seq !== index)
-    ) {
-      reason = 'gap';
-      break;
-    }
-    const envelopeEpoch = groupRows[0]!.epoch;
-    if (envelopeEpoch === null || groupRows.some((row) => row.epoch !== envelopeEpoch)) {
-      reason = 'epoch';
-      break;
-    }
-    expectedEpoch ??= envelopeEpoch;
-    if (groupRows.some((row) => row.epoch !== expectedEpoch)) {
-      reason = 'epoch';
-      break;
-    }
-    const events: CloudEvent[] = [];
-    for (const row of groupRows) {
-      const validator = row.type === null ? undefined : lookupEventType(row.type);
-      if (!validator) {
-        reason = 'unknown_type';
-        break;
-      }
-      const minimized = row.payload_state === 'minimized';
-      if (
-        (row.payload_state !== 'present' && !minimized) ||
-        (minimized
-          ? row.subject !== null ||
-            typeof row.data !== 'object' ||
-            row.data === null ||
-            Array.isArray(row.data) ||
-            Object.keys(row.data).length !== 0
-          : !validator.Check(row.data))
-      ) {
-        reason = 'invalid_data';
-        break;
-      }
-      events.push({
-        specversion: '1.0',
-        id: row.id!,
-        source: `urn:rezics:log:${partition}.${envelopeEpoch}`,
-        type: minimized ? 'com.rezics.history.minimized.v1' : row.type!,
-        ...(row.subject === null ? {} : { subject: row.subject }),
-        time: row.time!,
-        datacontenttype: 'application/json',
-        sequence: group.position.toString().padStart(19, '0'),
-        data: row.data,
-      });
-    }
-    if (reason) break;
-    envelopes.push({ partition, epoch: envelopeEpoch, position: group.position, events });
-  }
-  return { envelopes, ...(reason === undefined ? {} : { reason }) };
 }
 
 export type ProjectionSuffix = { partition: number; epoch: number; after: bigint; through: bigint };
@@ -247,6 +137,56 @@ export async function readProjectorEnvelopePage(client: Pick<PoolClient, 'query'
   return gap === -1 ? envelopes : envelopes.slice(0, gap);
 }
 
+type ProjectionRow = LogRow & { partition_no: number };
+export type InlineProjectionSuffix = {
+  after: string;
+  rows: Array<Omit<ProjectionRow, 'position'> & { position: string }> | null;
+};
+
+/** One home, one owner statement. Use only trusted SQL expressions.
+ * The same ordered source, probe limit and payload restrictions apply.
+ * Return both bigint positions as strings across the JSON boundary. */
+export function inlineProjectionSuffixSql(home: string, epoch: string, through: string, consumer: string) {
+  const args = [
+    `ARRAY[${home}]`,
+    `ARRAY[${epoch}]`,
+    'ARRAY[progress.position]',
+    `ARRAY[${through}]`,
+    String(BATCH_ENVELOPES + 1),
+    'false',
+  ];
+  const select = readProjectionSuffix.sql
+    .trim()
+    .replace(/;$/, '')
+    .replace(/\$(\d+)\b/g, (_, n: string) => {
+      const arg = args[Number(n) - 1];
+      if (!arg) throw new TypeError('Unknown projection suffix operand');
+      return arg;
+    });
+  return `SELECT jsonb_build_object('after',progress.position::text,'rows',(
+      SELECT jsonb_agg(to_jsonb(entry) || jsonb_build_object('position',entry.position::text)
+        ORDER BY entry.position,entry.event_seq)
+      FROM (${select}) entry))
+    FROM core.consumer_checkpoint progress
+    WHERE progress.partition_no=${home} AND progress.epoch=${epoch} AND progress.consumer=${consumer}
+      AND progress.position>0 AND (${through})-progress.position BETWEEN 1 AND ${BATCH_ENVELOPES}
+    LIMIT 1`;
+}
+
+export function inlineProjectionUnaffected(
+  input: InlineProjectionSuffix | null,
+  partition: number,
+  epoch: number,
+  through: bigint,
+  noEffects: (envelopes: readonly Envelope[]) => boolean,
+) {
+  if (!input?.rows) return false;
+  const after = BigInt(input.after);
+  if (after <= 0n || through <= after || through - after > BigInt(BATCH_ENVELOPES)) return false;
+  const rows = input.rows.map((row) => ({ ...row, position: BigInt(row.position) }));
+  return validateUnaffectingProjectionSuffixes(rows, [{ partition, epoch, after, through }], noEffects);
+}
+
 /** Certify complete per-home suffixes on one snapshot within a single shared event budget. */
 export async function readUnaffectingProjectionSuffixes(
   client: Pick<PoolClient, 'query'>,
@@ -264,6 +204,14 @@ export async function readUnaffectingProjectionSuffixes(
   }
   if (!suffixes.length) return true;
   const rows = await projectionSuffixRows(client, suffixes, BATCH_ENVELOPES);
+  return validateUnaffectingProjectionSuffixes(rows, suffixes, noEffects);
+}
+
+function validateUnaffectingProjectionSuffixes(
+  rows: ProjectionRow[],
+  suffixes: readonly ProjectionSuffix[],
+  noEffects: (envelopes: readonly Envelope[]) => boolean,
+) {
   if (rows.length > BATCH_ENVELOPES || rows.some((row) => row.data === null)) return false;
   const byHome = Map.groupBy(rows, (row) => row.partition_no);
   return suffixes.every(({ partition, epoch, after, through }) => {
@@ -291,7 +239,7 @@ function captureCheckpointLog(rows: CheckpointLogRow[], partition: number) {
 }
 
 type LogSnapshot = NonNullable<ReturnType<typeof captureCheckpointLog>>;
-type RelayIntake = (partition: number, limit: number) => Promise<LogSnapshot | undefined> | undefined;
+export type RelayIntake = (partition: number, limit: number) => Promise<LogSnapshot | undefined> | undefined;
 type CohortLogRow = Omit<CheckpointLogRow, 'checkpoint_position' | 'position'> & {
   partition_no: number;
   checkpoint_position: string;
@@ -368,12 +316,13 @@ export function createProjectionIntake(pool: Pool, consumer: string): RelayIntak
 async function readCheckpointLog(client: PoolClient, consumer: string, partition: number, limit: number) {
   const key = { partition_no: partition, consumer };
   const params = { ...key, envelopes: limit };
-  let rows = await readLog.run(client, params);
+  const reader = preparedStatementClient(client, readLog['~standard'].query.text, 'events_checkpoint_log_v1');
+  let rows = await readLog.run(reader, params);
   if (rows.length === 0) {
     // A competing insert can commit after the first statement's snapshot.
     // Enroll if needed, then observe its committed position or a still-locked row.
     await ensureCheckpoint.run(client, key);
-    rows = await readLog.run(client, params);
+    rows = await readLog.run(reader, params);
   }
   return captureCheckpointLog(rows, partition);
 }
@@ -386,14 +335,25 @@ async function readSnapshot(
     envelopes?: number;
     observe?: (progress: ProjectionProgress) => void;
     noEffects?: (envelopes: readonly Envelope[]) => boolean;
+    prefixLength?: (envelopes: readonly Envelope[]) => number;
     intake?: RelayIntake;
   },
 ) {
   const limit = validateOptions(options);
   const { consumer, partition } = options;
-  const queued = options.intake?.(partition, limit);
-  const captured = queued && (await queued);
+  const opening = options.intake && !options.observe && takeOpening(pool, consumer, partition, options.intake, limit);
+  const queued = !opening && options.intake?.(partition, limit);
+  const captured = opening || (queued && (await queued));
   const finish = async (snapshot: LogSnapshot, client?: PoolClient) => {
+    // Keep an ordinary diagnostic or a known stop intact. For a complete
+    // native read, an owner may select a smaller nonempty leading batch.
+    if (options.prefixLength && !options.observe && !snapshot.reason && snapshot.envelopes.length > 1) {
+      const length = options.prefixLength(snapshot.envelopes);
+      if (!Number.isInteger(length) || length < 1 || length > snapshot.envelopes.length)
+        throw new RangeError('Invalid selected envelope count');
+      if (length < snapshot.envelopes.length)
+        snapshot = { ...snapshot, envelopes: snapshot.envelopes.slice(0, length) };
+    }
     const last = snapshot.envelopes.at(-1);
     let advanced = false;
     if (last && !options.observe && options.noEffects?.(snapshot.envelopes)) {
@@ -490,6 +450,8 @@ export async function projectBatch(
     trace?: (progress: ProjectionTrace) => void;
     /** Recognize a validated batch with no apply effects for this consumer. */
     noEffects?: (envelopes: readonly Envelope[]) => boolean;
+    /** Select a leading obligation before classification, tracing or owner apply. */
+    prefixLength?: (envelopes: readonly Envelope[]) => number;
     /** An empty singleton event owned by this consumer that can extend a successful checkpoint. */
     checkpointMaintenanceEvent?: string;
     intake?: RelayIntake;

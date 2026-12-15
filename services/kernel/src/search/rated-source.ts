@@ -23,7 +23,7 @@ import {
 import { withPublicRatings } from './rating-subject-source.ts';
 import type { SubjectSnapshot, SubjectSource } from './source.ts';
 import type { CreditSearchSource } from './credit-search.ts';
-import { projectIndexCredits } from './credit-index.ts';
+import { registerBookIndexReader, projectIndexCredits } from './credit-index.ts';
 import { SearchUnavailableError } from './operation-outcomes.ts';
 
 /** One native composition for API disclosure, default indexing and generation replay. */
@@ -87,7 +87,7 @@ export function createRatedSubjectSource(
     if (!confirmed) throw new SearchUnavailableError('Credit index observation changed');
     return { ...snapshot, creditSearch: new Map([[id, { state: 'complete' as const, names: [] }]]) };
   }
-  async function readBookIndexCohort(this: SubjectSource, ids: readonly string[]) {
+  async function readBookIndexCohort(this: SubjectSource, ids: readonly string[], birth?: true) {
     const result = new Map<string, SubjectSnapshot>();
     const credit = this.creditSearch;
     if (
@@ -98,9 +98,15 @@ export function createRatedSubjectSource(
     )
       return result;
     let figures = new Map<string, PublicRatingFigure>();
-    const candidates = await semantic.readBookIndexSources(ids, async (client, admitted) => {
-      figures = await readBookIndexCohortPublicRatings(client, admitted);
-    });
+    const candidates = await semantic.readBookIndexSources(
+      ids,
+      async (client, admitted) => {
+        figures = await readBookIndexCohortPublicRatings(client, admitted);
+      },
+      birth && this.readForIndex === readForIndex && this.readBookIndexCohort === readBookIndexCohort
+        ? true
+        : undefined,
+    );
     if (!candidates.size) return result;
     const confirmed = await credit.confirmEmptyBookIndexCohort(
       pool,
@@ -134,7 +140,7 @@ export function createRatedSubjectSource(
   }
 
   return {
-    source: {
+    source: registerBookIndexReader(pool, {
       ...rated,
       // This native closure ignores receiver and has its own Semantic owner binding.
       ...(keywordReader &&
@@ -156,7 +162,7 @@ export function createRatedSubjectSource(
         ? { readBookFilterCandidates: native.readBookFilterCandidates.bind(native) }
         : {}),
       ...(native.creditSearch ? { creditSearch: native.creditSearch } : {}),
-    },
+    }),
     ratings,
   };
 }

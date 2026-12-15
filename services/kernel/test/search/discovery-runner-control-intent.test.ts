@@ -4,6 +4,7 @@ import * as generations from '../../src/search/generations.ts';
 import * as indexer from '../../src/search/indexer.ts';
 import * as reviewDiscovery from '../../src/search/review-discovery-receiving.ts';
 import { CALENDAR_INDEX_FORMAT } from '../../src/search/release-search-calendar.ts';
+import { initialClaimDrain } from '../../src/search/initial-discovery-population.ts';
 
 const INTERVAL = 60_000;
 const generation = {
@@ -245,6 +246,50 @@ test('resume during an unresolved discovery pause wins after drains settle; stop
     await runner.stop();
     globalThis.setTimeout = originalSet;
     globalThis.clearTimeout = originalClear;
+  }
+});
+
+test('initial mixed enrollment waits for claim delivery only once and never renews a busy queue', async () => {
+  let at = 0;
+  let busy = true;
+  const pending = mock(async () => busy);
+  const first = initialClaimDrain(() => at);
+  expect(await first(pending)).toBe(true);
+  at = 999;
+  expect(await first(pending)).toBe(true);
+  expect(pending).toHaveBeenCalledTimes(1);
+  busy = false;
+  at = 1000;
+  expect(await first(pending)).toBe(false);
+  busy = true;
+  at = 2000;
+  expect(await first(pending)).toBe(false);
+  expect(pending).toHaveBeenCalledTimes(2);
+  const stalled = initialClaimDrain(() => at);
+  expect(await stalled(pending)).toBe(true);
+  at = 61_999;
+  expect(await stalled(pending)).toBe(true);
+  at = 62_000;
+  expect(await stalled(pending)).toBe(false);
+  expect(pending).toHaveBeenCalledTimes(4);
+});
+
+test('only first installation schedules the complete Book population before Home', async () => {
+  const first = { ...generation, state: 'reconciling' };
+  availableGenerations = [first];
+  const prepareDefaultHome = mock(
+    async (_target: accountDiscovery.DiscoveryTarget, _deadline: number, _population: string) => true,
+  );
+  const active = runner(5, undefined, { prepareDefaultHome } as unknown as RunnerOptions['publicPreparation']);
+  try {
+    await active.refresh();
+    await active.refresh();
+    expect(prepareDefaultHome.mock.calls).toEqual([
+      [first, expect.any(Number), 'book-filters'],
+      [first, expect.any(Number), 'home'],
+    ]);
+  } finally {
+    await active.stop();
   }
 });
 

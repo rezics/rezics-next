@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
+import { withQueryAccounting, withoutQueryAccounting } from '../../src/database/pool.ts';
 import { readBatch, type CloudEvent } from '../../src/events/log.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { readContextRoleProvenance, type ContextRoleProvenance } from '../../src/access/shared-history-context.ts';
@@ -92,9 +93,19 @@ async function relay(result: Awaited<ReturnType<typeof enroll>>) {
   throw new Error('Context locator page did not finish');
 }
 
-test('one public Book command delivers all its open-fence roles once across a lost source checkpoint', async () => {
+test('a Book missing local enrollment delivers all its open-fence roles once across a lost source checkpoint', async () => {
   const author = await f.author();
-  const created = await f.call(author, 'POST', '/v1/subjects', { type: 'schema:Book', labels: { en: 'Held Book' } });
+  // Losing just the direct proof must leave the full receiving protocol live.
+  await single.query(`CREATE FUNCTION public.withhold_original() RETURNS trigger LANGUAGE plpgsql AS
+    $$BEGIN RETURN NULL; END$$`);
+  await single.query(`CREATE TRIGGER withhold_original BEFORE INSERT ON semantic.erasure_delivery
+    FOR EACH ROW WHEN (NEW.original_transaction_id IS NOT NULL) EXECUTE FUNCTION public.withhold_original()`);
+  const created = await f
+    .call(author, 'POST', '/v1/subjects', { type: 'schema:Book', labels: { en: 'Held Book' } })
+    .finally(async () => {
+      await single.query('DROP TRIGGER withhold_original ON semantic.erasure_delivery');
+      await single.query('DROP FUNCTION public.withhold_original()');
+    });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   const subject = created.body.subject.id as string;
   const partition = partitionOf(routeOf(subject)!);
@@ -192,6 +203,17 @@ const nativeSourceLabels = { en: 'Native source', fr: 'Source native', de: 'Quel
 test.each([
   { outcome: 'fits the initial Subject page', labels: nativeSourceLabels, overflow: false },
   {
+    outcome: 'retains all six native members on the original',
+    labels: { ...nativeSourceLabels, ja: '原本', es: 'Fuente', it: 'Fonte' },
+    overflow: false,
+  },
+  {
+    outcome: 'fully expands a refused local enrollment before commit',
+    labels: { ...nativeSourceLabels, ja: '原本' },
+    overflow: true,
+    refuse: true,
+  },
+  {
     outcome: 'retains its next source cursor',
     labels: {
       ...nativeSourceLabels,
@@ -207,12 +229,31 @@ test.each([
   },
 ])(
   'an original with open-fence roles $outcome',
-  async ({ labels, overflow }) => {
+  async (scenario) => {
+    const { labels, overflow } = scenario;
+    const refuse = 'refuse' in scenario;
     const who = await f.author();
-    const result = await f.call(who, 'POST', '/v1/subjects', {
-      type: 'schema:Book',
-      labels,
-    });
+    if (refuse) {
+      await single.query(`CREATE FUNCTION public.refuse_original_delivery() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NOT EXISTS (SELECT FROM semantic.erasure_original o
+            WHERE (o.partition_no,o.transaction_id)=(NEW.partition_no,NEW.original_transaction_id)
+              AND o.continuation IS NOT NULL) THEN RAISE EXCEPTION 'Expected continued original'; END IF;
+          RETURN NULL;
+        END $$;
+        CREATE TRIGGER decline_original BEFORE INSERT ON semantic.erasure_delivery
+          FOR EACH ROW WHEN (NEW.original_transaction_id IS NOT NULL) EXECUTE FUNCTION public.refuse_original_delivery()`);
+    }
+    const result = await f
+      .call(who, 'POST', '/v1/subjects', {
+        type: 'schema:Book',
+        labels,
+      })
+      .finally(async () => {
+        if (refuse)
+          await single.query(`DROP TRIGGER decline_original ON semantic.erasure_delivery;
+        DROP FUNCTION public.refuse_original_delivery()`);
+      });
     expect(result.status, JSON.stringify(result.body)).toBe(201);
     const id = result.body.subject.id as string,
       partition = partitionOf(routeOf(id)!);
@@ -231,13 +272,87 @@ test.each([
     const position = BigInt(original.sequence).toString();
     const total = (
       await single.query(
-        'SELECT count(*)::int n FROM semantic.erasure_locator WHERE partition_no=$1 AND delivery_position=$2',
+        `SELECT count(*)::int n FROM (
+           SELECT FROM semantic.erasure_locator WHERE partition_no=$1 AND delivery_position=$2
+           UNION ALL SELECT FROM semantic.erasure_original p CROSS JOIN LATERAL semantic.original_role_records(p) r
+             WHERE p.partition_no=$1 AND p.position=$2
+         ) roles`,
         [partition, position],
       )
     ).rows[0]!.n;
-    expect(total).toBeGreaterThan(16);
-    expect(total > 24).toBe(overflow);
+    expect(total).toBe(11 + 4 * Object.keys(labels).length);
+    if (overflow) {
+      expect(
+        (
+          await single.query(
+            `SELECT
+        (SELECT count(*)::int FROM semantic.erasure_original WHERE partition_no=$1 AND position=$2) AS pending,
+        (SELECT count(*)::int FROM semantic.erasure_source_record WHERE partition_no=$1 AND delivery_position=$2) AS frozen,
+        (SELECT count(*)::int FROM semantic.erasure_locator WHERE partition_no=$1 AND delivery_position=$2) AS live`,
+            [partition, position],
+          )
+        ).rows,
+      ).toEqual([{ pending: 0, frozen: total, live: total }]);
+    }
     const effect = createSemanticLocatorEffect(single);
+    if (!overflow) {
+      const state = await single.query(
+        `SELECT d.complete,d.after_account=$3 AS author,d.xmin=c.xmin AS same_command,
+                (SELECT count(*)::int FROM semantic.erasure_original p CROSS JOIN LATERAL semantic.original_role_records(p) r
+                  WHERE p.partition_no=$1 AND p.position=$2 AND p.transaction_id=c.transaction_id
+                    AND p.account_id=$3 AND p.xmin=c.xmin AND r.native_present) AS enrolled
+         FROM semantic.erasure_delivery d JOIN semantic.erasure_source_commit c
+           ON (d.partition_no,d.source_position,d.original_epoch,d.original_transaction_id)=
+              (c.partition_no,c.position,c.epoch,c.transaction_id)
+         WHERE d.partition_no=$1 AND d.source_position=$2`,
+        [partition, position, who.accountId],
+      );
+      expect(state.rows).toEqual([{ complete: true, author: true, same_command: true, enrolled: total }]);
+      await Promise.all([effect.run(original), createSemanticLocatorEffect(f.db.pool).run(original)]);
+      expect(
+        (
+          await single.query('SELECT FROM semantic.erasure_inbox WHERE source_partition=$1 AND delivery_position=$2', [
+            partition,
+            position,
+          ])
+        ).rowCount,
+      ).toBe(0);
+      await expect(
+        single.query(
+          `INSERT INTO semantic.erasure_locator(partition_no,account_id,role,store,record_key,source_transaction_id,source_position,delivery_position)
+         SELECT r.partition_no,r.account_id,'owner',r.store,r.record_key,r.source_transaction_id,r.source_position,r.delivery_position
+           FROM semantic.erasure_original p CROSS JOIN LATERAL semantic.original_role_records(p) r
+           WHERE p.partition_no=$1 AND p.position=$2 AND r.store='subject' LIMIT 1`,
+          [partition, position],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+      await expect(
+        single.query(
+          `INSERT INTO semantic.erasure_source_seal(partition_no,account_id,version,at)
+         VALUES($1,$2,1,statement_timestamp())`,
+          [partition, who.accountId],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+      await expect(
+        single.query('DELETE FROM semantic.erasure_original WHERE partition_no=$1 AND position=$2', [
+          partition,
+          position,
+        ]),
+      ).rejects.toMatchObject({ code: '23514' });
+      await expect(
+        single.query(
+          'UPDATE semantic.erasure_delivery SET complete=false WHERE partition_no=$1 AND source_position=$2',
+          [partition, position],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+      await expect(
+        single.query('DELETE FROM semantic.erasure_delivery WHERE partition_no=$1 AND source_position=$2', [
+          partition,
+          position,
+        ]),
+      ).rejects.toMatchObject({ code: '23514' });
+      return;
+    }
     let input = original;
     let received = 0;
     while (received < total) {
@@ -335,33 +450,53 @@ test('Native Access Context creator new and former owner occurrences enroll exac
   ).toEqual(before);
   expect((await f.call(creator, 'GET', `/v1/contexts/${resource.id}`)).status).toBe(200);
 
-  // The original native producer and Source insertion also share an uncommitted command.
+  // Before the executor writes its basis a just-staged grant is pending.
+  // The real deferred receiver must bind it in that same commit.
   const another = await f.person();
-  await runCommand(single, { partition: delivered.partition, basis: platform }, async (tx, { transactionId }) => {
-    await tx.query(
-      `INSERT INTO access.resource_role_grant(route,resource_id,subject_kind,subject_id,subject_role,grant_role,valid,transaction_id)
+  const produced = await runCommand(
+    single,
+    { partition: delivered.partition, basis: platform },
+    async (tx, { transactionId }) => {
+      await tx.query(
+        `INSERT INTO access.resource_role_grant(route,resource_id,subject_kind,subject_id,subject_role,grant_role,valid,transaction_id)
       VALUES($1,$2,'identity',$3,'','semantic.context.owner','(,)',$4)`,
-      [resource.route, resource.id, another.accountId, transactionId],
-    );
-    const row = (await occurrences(tx, resource, another.accountId))[0]!;
-    expect(row.sourceTransaction).toBe(transactionId);
-    expect(await enrollContextRoleProvenance(tx, { route: resource.route, occurrence: row })).toEqual({
-      state: 'enrolled',
-      contextKey: key,
-    });
-    const native = await tx.query(
-      `SELECT e.xmin=l.xmin AS same_transaction,e.enrollment_transaction::text,l.delivery_position::text
-      FROM semantic.context_role_enrollment e JOIN semantic.erasure_locator l ON l.partition_no=e.route/16 AND l.record_key=e.context_key
-      WHERE e.route=$1 AND e.occurrence=$2 AND l.store='context' AND l.account_id=$3 AND l.role='owner'`,
-      [resource.route, row.occurrence, another.accountId],
-    );
-    expect(native.rows[0]?.same_transaction).toBe(true);
-    expect(native.rows[0]?.enrollment_transaction).toBe(transactionId);
-    return {
-      value: null,
-      events: [{ type: SEMANTIC_LOCATOR_SCHEDULED, data: { position: native.rows[0]!.delivery_position } }],
-    };
-  });
+        [resource.route, resource.id, another.accountId, transactionId],
+      );
+      const row = (await occurrences(tx, resource, another.accountId))[0]!;
+      expect(row.sourceTransaction).toBe(transactionId);
+      expect(await enrollContextRoleProvenance(tx, { route: resource.route, occurrence: row })).toEqual({
+        state: 'pending',
+      });
+      const position = (
+        await tx.query('SELECT (position+1)::text AS position FROM core.partition WHERE partition_no=$1', [
+          delivered.partition,
+        ])
+      ).rows[0]!.position;
+      return {
+        value: row.occurrence,
+        events: [{ type: SEMANTIC_LOCATOR_SCHEDULED, data: { position } }],
+      };
+    },
+  );
+  const native = await single.query(
+    `SELECT e.xmin=l.xmin AND e.xmin=p.xmin AND e.xmin=b.xmin AS same_transaction,
+       e.enrollment_transaction::text,l.delivery_position::text,p.delivery,e.context_key::text
+     FROM semantic.context_role_enrollment e
+     JOIN access.resource_role_provenance p USING(route,occurrence)
+     JOIN editorial.write_basis b ON (b.partition_no,b.transaction_id)=(e.route/16,e.enrollment_transaction)
+     JOIN semantic.erasure_locator l ON l.partition_no=e.route/16 AND l.record_key=e.context_key
+     WHERE e.route=$1 AND e.occurrence=$2 AND l.store='context' AND l.account_id=$3 AND l.role='owner'`,
+    [resource.route, produced.value, another.accountId],
+  );
+  expect(native.rows).toEqual([
+    {
+      same_transaction: true,
+      enrollment_transaction: produced.transactionId,
+      delivery_position: produced.position.toString(),
+      delivery: 'delivered',
+      context_key: key,
+    },
+  ]);
 });
 
 test('late native Context generations reopen local obligations and the existing account-home receiver without a final ACK', async () => {
@@ -455,16 +590,50 @@ test('late native Context generations reopen local obligations and the existing 
   ).rows[0]!;
   expect(next.state).toBe('pending');
   expect(BigInt(next.delivery_position)).toBeGreaterThan(BigInt(initialPosition));
-  await relay({ ...late, position: BigInt(next.delivery_position) });
+  const delivery = { ...late, position: BigInt(next.delivery_position) };
+  let inspected = false;
+  let settledHome: string | undefined;
+  // Complete the competing delivery after the first receiver releases its
+  // inspection checkout, before it rechecks the now-empty pending page.
+  await withQueryAccounting(
+    {
+      query(sql, values, run) {
+        if (sql.includes('AS home_applied') && values[0] === late.partition && values[1] === owner.accountId)
+          inspected = true;
+        return run();
+      },
+      async connection(run) {
+        const result = await run();
+        if (inspected && !settledHome) {
+          settledHome = await withoutQueryAccounting(async () => {
+            await relay(delivery);
+            const home = await f.db.admin.query<{ revision: string }>(
+              `SELECT xmin::text AS revision FROM semantic.erasure_home WHERE partition_no=$1 AND account_id=$2
+               AND NOT EXISTS (SELECT FROM semantic.erasure_locator WHERE partition_no=$1 AND account_id=$2
+                 AND delivery_position=$3 AND state='pending')`,
+              [late.partition, owner.accountId, next.delivery_position],
+            );
+            expect(home.rowCount).toBe(1);
+            return home.rows[0]!.revision;
+          });
+        }
+        return result;
+      },
+    },
+    () => relay(delivery),
+  );
+  expect(settledHome).toBeDefined();
   const former = late.value.rows.find((row) => row.side === 'former')!;
   const locator = (
     await f.db.admin.query(
-      `SELECT l.state,l.delivery_position::text,l.source_transaction_id::text
+      `SELECT l.state,l.delivery_position::text,l.source_transaction_id::text,h.xmin::text AS home_revision
     FROM semantic.erasure_locator l JOIN semantic.context c ON c.erasure_key=l.record_key AND c.route=$1
+    JOIN semantic.erasure_home h ON (h.partition_no,h.account_id)=(l.partition_no,l.account_id)
     WHERE l.partition_no=$2 AND c.context_id=$3 AND l.account_id=$4 AND l.role='owner' AND l.store='context'`,
       [resource.route, late.partition, resource.id, owner.accountId],
     )
   ).rows[0]!;
+  expect(locator.home_revision).toBe(settledHome);
   expect(locator.source_transaction_id).toBe(former.sourceTransaction);
   expect(locator.state).toBe('minimized');
   const nativeLate = await f.db.admin.query(
@@ -498,20 +667,47 @@ test('unresolved native Context keys stay pending and caller rollback removes bo
   const holder = await f.person();
   const resource = await context(creator);
   let rolledBack: ContextRoleProvenance | undefined;
-  await expect(
-    runCommand(single, { partition: partitionOf(resource.route), basis: platform }, async (tx, { transactionId }) => {
-      await tx.query(
-        `INSERT INTO access.resource_role_grant(route,resource_id,subject_kind,subject_id,subject_role,grant_role,valid,transaction_id)
-      VALUES($1,$2,'identity',$3,'','semantic.context.owner','(,)',$4)`,
-        [resource.route, resource.id, holder.accountId, transactionId],
-      );
-      rolledBack = (await occurrences(tx, resource, holder.accountId))[0]!;
-      expect((await enrollContextRoleProvenance(tx, { route: resource.route, occurrence: rolledBack })).state).toBe(
-        'enrolled',
-      );
-      throw new Error('caller rollback');
-    }),
-  ).rejects.toThrow('caller rollback');
+  // Abort from the real deferred enrollment, after the executor's basis
+  // exists. A throw in the earlier grant body cannot test this rollback.
+  await single.query(`CREATE FUNCTION public.interrupt_context_enrollment() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF EXISTS (SELECT FROM access.resource_role_provenance p JOIN editorial.write_basis b
+                   ON (b.partition_no,b.transaction_id)=(p.route/16,p.source_transaction)
+                 WHERE p.route=NEW.route AND p.occurrence=NEW.occurrence AND p.xmin=b.xmin
+                   AND p.source_transaction=NEW.enrollment_transaction AND b.xmin::text=pg_current_xact_id()::text)
+        THEN RAISE EXCEPTION 'caller rollback'; END IF;
+      RETURN NEW;
+    END; $$`);
+  await single.query(`CREATE TRIGGER interrupt_context_enrollment AFTER INSERT ON semantic.context_role_enrollment
+    FOR EACH ROW WHEN (NEW.route=${resource.route} AND NEW.side='new') EXECUTE FUNCTION public.interrupt_context_enrollment()`);
+  try {
+    await expect(
+      runCommand(single, { partition: partitionOf(resource.route), basis: platform }, async (tx, { transactionId }) => {
+        await tx.query(
+          `INSERT INTO access.resource_role_grant(route,resource_id,subject_kind,subject_id,subject_role,grant_role,valid,transaction_id)
+          VALUES($1,$2,'identity',$3,'','semantic.context.owner','(,)',$4)`,
+          [resource.route, resource.id, holder.accountId, transactionId],
+        );
+        rolledBack = (await occurrences(tx, resource, holder.accountId))[0]!;
+        expect((await enrollContextRoleProvenance(tx, { route: resource.route, occurrence: rolledBack })).state).toBe(
+          'pending',
+        );
+        const position = (
+          await tx.query('SELECT (position+1)::text AS position FROM core.partition WHERE partition_no=$1', [
+            partitionOf(resource.route),
+          ])
+        ).rows[0]!.position;
+        return { value: null, events: [{ type: SEMANTIC_LOCATOR_SCHEDULED, data: { position } }] };
+      }),
+    ).rejects.toMatchObject({
+      name: 'CommandCommitUncertainError',
+      partition: partitionOf(resource.route),
+      cause: { message: 'caller rollback', code: 'P0001' },
+    });
+  } finally {
+    await single.query('DROP TRIGGER interrupt_context_enrollment ON semantic.context_role_enrollment');
+    await single.query('DROP FUNCTION public.interrupt_context_enrollment()');
+  }
   expect(
     (
       await f.db.admin.query('SELECT 1 FROM semantic.context_role_enrollment WHERE route=$1 AND occurrence=$2', [

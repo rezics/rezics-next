@@ -62,13 +62,12 @@ import { type ShelfNativeReadBindings } from '../library/shelf-reader-defaults.t
 import { type ContentShelfTitleInputs } from '../library/shelf-title-content-source.ts';
 import type { ShelfTypeDigest } from '../library/shelf-type-keys.ts';
 import { profileRoutes } from '../presentation/http/profiles.ts';
-import type { Access, AccessConfig, AccessFactory, AccessRealmRoleReader } from '../request/access.ts';
+import type { Access, AccessConfig, AccessRealmRoleReader } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { Pool } from 'pg';
 import { type WorkClient } from '../work/client.ts';
 import { profileContributionSearchRoutes } from '../search/profile-activity-http.ts';
 import { recentSearchRoutes } from '../search/recent-searches.ts';
-import { searchRoutes } from '../search/http/routes.ts';
+import type { searchRoutes } from '../search/http/routes.ts';
 import type { SearchService as SearchRuntime } from '../search/service-scope.ts';
 import { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { DefinitionImportRoutes, SubjectReadingApplication } from '../semantic/index.ts';
@@ -87,6 +86,7 @@ import { atlasExplorationRoutes } from '../application-data/atlas.ts';
 import { footprintRoutes } from '../footprint/routes.ts';
 import { privateFileRoutes } from '../private-files/routes.ts';
 import type { SteamPlaytimeLookup } from '../footprint/steam.ts';
+export { createKernelAccessResolver, KernelAccessCompositionError, realmAwareContentAccess } from './kernel-access.ts';
 export type KernelDependencies = Parameters<typeof createApp>[0] & {
     routeKey: Uint8Array;
     rating?: RatingCapabilities;
@@ -155,33 +155,6 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
     /** Test and deployment override for the kernel-registered current Realm role reader. */
     realmRoleReader?: AccessRealmRoleReader;
 };
-/** A Realm's read grant gates every content item on its boards. Bind the
- * relationship before checkout, then recheck it with both read formulas at T.
- * Wrapping is identity-preserving: parent Content and worker authorization share
- * one wrap of the mounted Access.
- */
-export declare function realmAwareContentAccess(access: Access): Access;
-export declare class KernelAccessCompositionError extends Error {
-    constructor();
-}
-/** One Access per kernel, built on first use after composition from the complete
- * mounted catalogue; composition code receives Access lazily. Standalone test
- * compositions may supply their already-complete catalogue in resolveAccess.
- */
-export declare function createKernelAccessResolver(options: {
-    pool: Pool;
-    tokens: KeyRing;
-    clock: () => Date;
-    /** Real wall time for the Realm membership role reader's request deadlines. */
-    deadlineNow: () => number;
-    access?: Access | AccessFactory;
-    realmRoleReader?: AccessRealmRoleReader;
-    /** Undefined until the kernel has mounted its last route. */
-    composedActions?: () => AccessConfig['actions'] | undefined;
-}): {
-    resolveAccess: (config: AccessConfig) => Access;
-    realmRoleReader: AccessRealmRoleReader;
-};
 /** Complete native declarations and composition checks, without compiling an HTTP request host. */
 export declare function createKernelActionCatalogue(dependencies: KernelDependencies): AccessConfig['actions'];
 /** The route key must stay the same across restarts, or retries lose their receipts. */
@@ -201,4 +174,3 @@ type ClientRoutes<Routes, Base> = {
 };
 /** createKernel guarantees one parameter name for each route position. */
 export type ClientKernel = Elysia<KernelComposition['~Prefix'], 'local', KernelComposition['~Singleton'], KernelComposition['~Definitions'], KernelComposition['~Metadata'], ClientRoutes<KernelComposition['~Routes'], ReturnType<typeof definitionRoutes>['~Routes']> & DefinitionImportRoutes, KernelComposition['~Ephemeral'], KernelComposition['~Volatile']>;
-export {};

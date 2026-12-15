@@ -25,8 +25,14 @@ export async function observePublicationSitemap(
       publicChangedAt: Date | null;
     }>('SELECT handle, state, authn_fenced AS fenced, public_changed_at AS "publicChangedAt" FROM access.account');
     const subjects = await pool.query<{ id: string; at: Date | null }>(
-      `SELECT subject_id AS id, max(effective_at) AS at FROM semantic.subject_page_change
-       WHERE subject_id = ANY($1::uuid[]) GROUP BY subject_id`,
+      `SELECT p.subject_id AS id, greatest(p.initial_effective_at, (
+          SELECT max(c.effective_at) FROM semantic.subject_page_change c
+          WHERE (c.route,c.subject_id)=(p.route,p.subject_id)
+        )) AS at
+       FROM unnest($1::uuid[]) AS ids(id)
+       JOIN semantic.subject_page_publication p
+         ON (p.route,p.subject_id)=(get_byte(uuid_send(ids.id),10)*256+get_byte(uuid_send(ids.id),11),ids.id)
+       WHERE p.change_position>0`,
       [subjectIds],
     );
     const threads = await pool.query<{ id: string; activity: Date }>(

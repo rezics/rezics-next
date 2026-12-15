@@ -6,6 +6,7 @@ export declare const CATALOGUE_PROGRESS: 'com.rezics.definitions.catalogue.progr
 export declare const CATALOGUE_ACTIVATED: 'com.rezics.definitions.catalogue.activated.v1';
 export declare const SUBJECT_MERGED: 'com.rezics.subject.merged.v1';
 export declare const SUBJECT_REVISED: 'com.rezics.subject.revised.v1';
+export declare const RELATION_FACET_CHANGED: 'com.rezics.subject.relation_facet_changed.v1';
 export declare const SEMANTIC_ERASURE_PROGRESS: 'com.rezics.semantic.erasure.progress.v1';
 export declare const CANONICAL_GENERATION_COMMITTED: 'com.rezics.semantic.canonical-generation.committed.v1';
 export declare const CANONICAL_GENERATION_CONTINUATION: 'com.rezics.semantic.canonical-generation.continuation.v1';
@@ -257,6 +258,10 @@ export declare const SEMANTIC_EVENTS: {
     readonly "com.rezics.subject.merged.v1": Type.TObject<{
         id: Type.TString;
         survivor: Type.TString;
+    }>;
+    readonly "com.rezics.subject.relation_facet_changed.v1": Type.TObject<{
+        phase: Type.TUnion<[Type.TLiteral<"requested">, Type.TLiteral<"published">]>;
+        generation: Type.TString;
     }>;
     readonly "com.rezics.subject.revised.v1": Type.TObject<{
         id: Type.TString;

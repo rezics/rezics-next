@@ -86,6 +86,7 @@ export async function prepareProviderReviewQueue(
     async (tx) => {
       await enqueueIntent(tx, {
         queue: 'effects',
+        queuePartitionKey: `provider-review:${partition}`,
         workflowName: WORKFLOW,
         workflowId: `${WORKFLOW}:${options.source}:${generation}:${options.actor.accountId}:${options.actor.authnEpoch}`,
         input: { source: options.source, accounts: [options.actor.accountId] },
@@ -240,6 +241,26 @@ async function publishKeys(pool: Pool, partition: number, through: bigint): Prom
 export function providerReviewProjection(pool: Pool): Relay {
   return {
     consumer: PROVIDER_REVIEW_CONSUMER,
+    projectionPage: {
+      // Any original can also carry a native queue key. Check all 16
+      // routes at its captured high-water mark, including concealed keys.
+      unaffected: () => true,
+      async pending(client, cuts) {
+        const { rows } = await client.query<{ home: number }>({
+          name: 'semantic_provider_pending_cuts_v1',
+          text: `SELECT c.home FROM unnest($1::integer[],$2::bigint[]) AS c(home,through)
+            WHERE EXISTS (
+              SELECT FROM generate_series(c.home*16,c.home*16+15) r(route)
+              JOIN LATERAL (
+                SELECT 1 FROM semantic.provider_review_queue_key k
+                 WHERE k.route=r.route AND NOT k.published AND k.captured_position<=c.through LIMIT 1
+              ) visible ON true
+            )`,
+          values: [cuts.map((c) => c.partition_no), cuts.map((c) => String(c.position))],
+        });
+        return new Set(rows.map((row) => row.home));
+      },
+    },
     run: (partition) =>
       projectBatch(pool, {
         consumer: PROVIDER_REVIEW_CONSUMER,
@@ -254,7 +275,66 @@ export function providerReviewProjection(pool: Pool): Relay {
   };
 }
 
+const providerHomes = 64;
+type ProviderOwner = { partition_no: number; epoch: number };
+
+async function publishReadiness(pool: Pool, source: string, owners: readonly ProviderOwner[]) {
+  if (!owners.length) return;
+  if (owners.length > providerHomes) throw new RangeError('Too many provider homes');
+  await runCommand(pool, { partition: 0 }, async (tx) => {
+    const { rowCount } = await tx.query(
+      `INSERT INTO semantic.provider_review_queue_ready(route,source,source_partition,source_epoch)
+       SELECT 0,$1,p.home,p.epoch FROM unnest($2::integer[], $3::integer[]) p(home,epoch)
+       ORDER BY p.home
+       ON CONFLICT(route,source,source_partition) DO UPDATE SET source_epoch=EXCLUDED.source_epoch
+       WHERE provider_review_queue_ready.source_epoch<EXCLUDED.source_epoch`,
+      [source, owners.map((o) => o.partition_no), owners.map((o) => o.epoch)],
+    );
+    return rowCount ? { value: null, events: [{ type: PROVIDER_REVIEW_PROJECTED, data: {} }] } : noEffect(null);
+  });
+}
+
+/** Absence is a proof about one source at an active epoch. The live capture
+ * trigger and its own relay still cover every later candidate. The consumer
+ * checks all epochs on each read, including after a move during publication. */
+async function prepareProviderHomes(pool: Pool, source: string, start: number) {
+  const homes = Array.from({ length: providerHomes }, (_, n) => start + n);
+  const { empty, occupied } = await withReadTransaction(pool, async (tx) => {
+    const { rows: owners } = await tx.query<ProviderOwner>(
+      `SELECT partition_no,epoch FROM core.partition WHERE partition_no=ANY($1::integer[])
+       AND write_state='active' AND moved_to IS NULL ORDER BY partition_no`,
+      [homes],
+    );
+    if (owners.length !== homes.length) throw new ProviderReviewNotReadyError();
+    const routes = Array.from({ length: homes.length * 16 }, (_, n) => start * 16 + n);
+    const candidates = await tx.query<{ home: number }>(
+      `SELECT DISTINCT r.route/16 AS home FROM unnest($1::integer[]) r(route)
+       CROSS JOIN LATERAL (
+         SELECT 1 FROM semantic.source_candidate WHERE route=r.route AND source=$2 LIMIT 1
+       ) present`,
+      [routes, source],
+    );
+    const pending = await tx.query<{ home: number }>(
+      `SELECT DISTINCT r.route/16 AS home FROM unnest($1::integer[]) r(route)
+       CROSS JOIN LATERAL (
+         SELECT 1 FROM semantic.provider_review_queue_key WHERE route=r.route AND NOT published LIMIT 1
+       ) present`,
+      [routes],
+    );
+    const real = new Set([...candidates.rows, ...pending.rows].map((row) => row.home));
+    return { empty: owners.filter((h) => !real.has(h.partition_no)), occupied: homes.filter((h) => real.has(h)) };
+  });
+  await publishReadiness(pool, source, empty);
+  return occupied;
+}
+
 export function registerProviderReviewWork(context: WorkContext) {
+  const page = DBOS.registerStep((source: string, start: number) => prepareProviderHomes(context.pool, source, start), {
+    name: `${WORKFLOW}.homes`,
+    retriesAllowed: true,
+    intervalSeconds: 1,
+    maxAttempts: 10,
+  });
   const step = DBOS.registerStep(
     async (source: string, partition: number) => {
       const complete = await stepProviderReviewBootstrap(context.pool, source, partition);
@@ -262,23 +342,18 @@ export function registerProviderReviewWork(context: WorkContext) {
       if (!owner || owner.writeState !== 'active') throw new ProviderReviewNotReadyError();
       const transferred = await publishKeys(context.pool, partition, owner.position);
       if (complete && transferred < 100)
-        await runCommand(context.pool, { partition: 0 }, async (tx) => {
-          await tx.query(
-            `INSERT INTO semantic.provider_review_queue_ready(route,source,source_partition,source_epoch)
-         VALUES(0,$1,$2,$3) ON CONFLICT(route,source,source_partition) DO UPDATE SET source_epoch=EXCLUDED.source_epoch`,
-            [source, partition, owner.epoch],
-          );
-          return { value: null, events: [{ type: PROVIDER_REVIEW_PROJECTED, data: {} }] };
-        });
+        await publishReadiness(context.pool, source, [{ partition_no: partition, epoch: owner.epoch }]);
       return complete && transferred < 100;
     },
     { name: `${WORKFLOW}.step`, retriesAllowed: true, intervalSeconds: 1, maxAttempts: 10 },
   );
   DBOS.registerWorkflow(
     async ({ source }: { source: string; accounts: string[] }) => {
-      for (let partition = 0; partition < 4096; partition++) {
-        while (!(await step(source, partition))) {
-          /* durable bounded bootstrap continuation */
+      for (let start = 0; start < 4096; start += providerHomes) {
+        for (const partition of await page(source, start)) {
+          while (!(await step(source, partition))) {
+            /* durable bounded bootstrap continuation */
+          }
         }
       }
     },

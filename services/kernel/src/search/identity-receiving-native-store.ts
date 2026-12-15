@@ -147,18 +147,24 @@ const copy = (value: StoredCopy): SearchNativeReceivingCopy => ({
   ...value,
   close: receipt(value.close),
   enrollment: value.enrollment && receipt(value.enrollment),
-  visible: value.visible && receipt(value.visible),
+  visible:
+    value.visible &&
+    ('through' in value.visible
+      ? { ...value.visible, through: BigInt(value.visible.through) }
+      : receipt(value.visible)),
 });
 const key = (locator: SearchIdentityReceivingLocator): readonly [number, string] => [locator.partition, locator.planId];
-const validReceipt = (value: IdentityNativeReceipt, home: number): boolean =>
+const validPoint = (value: Omit<IdentityNativeReceipt, 'position'>, home: number, cut: bigint): boolean =>
   value.partition === home &&
   Number.isInteger(value.epoch) &&
   value.epoch > 0 &&
   value.epoch <= 2147483647 &&
-  typeof value.position === 'bigint' &&
-  value.position > 0n &&
-  value.position <= 9223372036854775807n &&
+  typeof cut === 'bigint' &&
+  cut > 0n &&
+  cut <= 9223372036854775807n &&
   uuid.test(value.transactionId);
+const validReceipt = (value: IdentityNativeReceipt, home: number): boolean =>
+  !('through' in value) && validPoint(value, home, value.position);
 
 /** An opaque observation returned only by this store's real, released owner read. */
 export type SearchNativeReceivingCopyObservation = Readonly<{ copyNo: number; settlement: IdentityNativeReceipt }>;
@@ -264,7 +270,14 @@ export function createSearchIdentityReceivingNativeStore(configuration: SearchNa
         !item.incarnation ||
         !item.consumer ||
         (item.enrollment && !validReceipt(item.enrollment, item.home)) ||
-        (item.visible && !validReceipt(item.visible, item.home))
+        (item.visible &&
+          ('through' in item.visible
+            ? item.visible.kind !== 'settlement' ||
+              'position' in item.visible ||
+              !validPoint(item.visible, item.home, item.visible.through) ||
+              item.visible.epoch !== item.close.epoch ||
+              item.visible.through >= item.close.position
+            : !validReceipt(item.visible, item.home)))
       )
         work.fail('changed', 'Invalid original copy locator');
     }
@@ -972,6 +985,7 @@ export function createSearchIdentityReceivingNativeStore(configuration: SearchNa
           row.writer_position !== op.writer_position ||
           row.settled_transaction_id !== own.transactionId ||
           row.settled_position !== String(own.position) ||
+          row.visible_as_observation ||
           row.visible_transaction_id !== own.transactionId ||
           row.visible_position !== String(own.position)
         )
@@ -1243,11 +1257,13 @@ export function createSearchIdentityReceivingNativeStore(configuration: SearchNa
                 row.writer_transaction_id !== replacement.writer_transaction_id ||
                 row.writer_position !== replacement.writer_position ||
                 row.settled_transaction_id !== replacement.visible_transaction_id ||
+                row.visible_as_observation ||
                 row.visible_transaction_id !== replacement.visible_transaction_id ||
                 row.settled_position !== replacement.visibility_component ||
                 row.visible_position !== replacement.visibility_component ||
                 BigInt(row.position) < BigInt(replacement.visibility_component) ||
-                BigInt(replacement.visibility_component) <= item.visible.position
+                BigInt(replacement.visibility_component) <=
+                  ('through' in item.visible ? item.visible.through : item.visible.position)
               )
                 work.fail('draining', 'Original visible copy still needs its exact replacement settlement');
               return {
@@ -1278,7 +1294,8 @@ export function createSearchIdentityReceivingNativeStore(configuration: SearchNa
               ((item.state === 'dispatched' || item.state === 'settled') && row.dispatch_state !== 'settled') ||
               BigInt(row.position) < BigInt(row.settled_position) ||
               (row.dispatch_state === 'settled' &&
-                (!row.visible_transaction_id ||
+                (row.visible_as_observation ||
+                  !row.visible_transaction_id ||
                   !row.visible_position ||
                   row.visible_transaction_id !== row.settled_transaction_id ||
                   row.visible_position !== row.settled_position))

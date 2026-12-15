@@ -446,6 +446,16 @@ test.serial(
       );
       return reasons.rows[0]?.reason === '' && reasons.rows[1]?.reason === 'Second retained reason';
     }, 'the first retained ban reason to expire');
+    // The next expiry is thirty days away. It must be durable without a running worker.
+    await waitUntil(async () => {
+      const { rowCount } = await system.database.pool.query(
+        `SELECT 1 FROM dbos.workflow_status
+         WHERE workflow_uuid LIKE $1 AND name='community.account-erasure.retention'
+           AND queue_name='governance' AND status='DELAYED' AND delay_until_epoch_ms >= $2`,
+        [`community-account-erasure:${account.id}:complete:%:retention:${secondDue}`, Date.parse(secondDue)],
+      );
+      return rowCount === 1;
+    }, 'the next ban expiry to wait in the governance queue');
     const afterFirst = await system.database.pool.query<{ account_id: string; reason: string }>(
       `SELECT account_id::text,reason FROM community.realm_ban
        WHERE realm_id=$1 AND account_id=ANY($2::uuid[]) ORDER BY lower(valid)`,

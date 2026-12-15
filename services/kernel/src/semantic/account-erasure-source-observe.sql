@@ -1,7 +1,8 @@
 SELECT p.epoch,p.position::text,s.subject_id::text,
   CASE WHEN semantic.search_agent_erased(s.route,s.subject_id) THEN 'hidden' ELSE s.visibility END AS visibility,s.security_revision::text,s.current_release,
   s.projection_pending,r.revision,m.terminal::text,m.epoch::text AS identity_epoch,m.origin,m.owner_epoch,
-  g.pending_job::text,coalesce(d.revision,0)::text AS dirty_revision,coalesce(d.captured_revision,0)::text AS captured_revision
+  g.pending_job::text,g.pending_epoch::text,g.recorded_transaction_id::text AS gate_transaction,g.xmin::text AS gate_creator,
+  coalesce(d.revision,0)::text AS dirty_revision,coalesce(d.captured_revision,0)::text AS captured_revision
 FROM semantic.subject s
 JOIN core.partition p ON p.partition_no=$1 AND p.write_state='active'
 JOIN semantic.identity_epoch_mapping m ON m.route=s.route AND m.original=s.subject_id

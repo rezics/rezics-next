@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { SubjectDocument } from '../../src/search/document.ts';
@@ -21,6 +21,11 @@ import {
   subjectRelayIntent,
 } from '../../src/search/subject-relay-recovery.ts';
 import { IndexWriteError } from '../../src/search/write-actions.ts';
+import {
+  createSubjectAllocationReader,
+  createSubjectBirthWindow,
+  SUBJECT_BIRTH_WINDOW,
+} from '../../src/search/subject-birth-window.ts';
 
 const index = 'subjects';
 const action = { op: 'index', id: 'applied', version: 2n, document: { id: 'applied' } as SubjectDocument } as const;
@@ -279,6 +284,120 @@ function bulkReply(response: unknown) {
   };
   return { search, requests };
 }
+
+const book = (id: string) => ({ ...action, id, document: { id, type: 'schema:Book' } as SubjectDocument });
+
+test('post-bulk custody never borrows a pending preflight and a failed observation cannot poison the next', async () => {
+  const old = Promise.withResolvers<string>();
+  let requests = 0;
+  const observe = createSubjectAllocationReader(async () => {
+    requests++;
+    if (requests === 1) return old.promise;
+    if (requests === 2) return 'replacement';
+    if (requests === 3) throw new Error('missing alias');
+    return 'fresh';
+  });
+  const prior = observe();
+  await Promise.resolve();
+  expect(requests).toBe(1);
+  const later = await Promise.all([observe(), observe(), observe()]);
+  expect(later).toEqual(['replacement', 'replacement', 'replacement']);
+  expect(requests).toBe(2);
+  old.resolve('original');
+  expect(await prior).toBe('original');
+  const failed = await Promise.allSettled([observe(), observe()]);
+  expect(failed.map(({ status }) => status)).toEqual(['rejected', 'rejected']);
+  expect(await observe()).toBe('fresh');
+  expect(requests).toBe(4);
+});
+
+test('one ordered visibility window returns only the exact receipts for thirty-two independent origins', async () => {
+  const ids = Array.from({ length: SUBJECT_BIRTH_WINDOW }, (_, i) => `subject-${i}`);
+  const items = ids.map((_id) => ({ index: { ...confirmed, _id } }));
+  const { search, requests } = bulkReply({ errors: false, items });
+  const send = createSubjectBirthWindow(search, index);
+  const replies = await Promise.all(ids.map((id, home) => send(home, writeAlias, book(id))));
+  expect(requests).toHaveLength(1);
+  expect(requests[0]![0]).toHaveLength(ids.length * 2);
+  expect(requests[0]![1]?.query).toEqual({ require_alias: true, wait_for_active_shards: 'all', refresh: 'wait_for' });
+  for (const [i, reply] of replies.entries()) {
+    expect(reply.kind).toBe('response');
+    expect(reply.failure).toBeUndefined();
+    expect(reply.items).toHaveLength(1);
+    expect(JSON.parse(reply.items[0]!)).toEqual({
+      op: 'index',
+      version: '2',
+      bulk: { errors: false, items: [items[i]] },
+    });
+  }
+});
+
+test('an ordered item conflict keeps only the failed owner pending, while a swapped reply rejects both', async () => {
+  for (const reverse of [false, true]) {
+    const { search, requests } = bulkReply({
+      errors: true,
+      items: reverse ? [failedItem, responseItem] : [responseItem, failedItem],
+    });
+    const send = createSubjectBirthWindow(search, index);
+    const results = await Promise.allSettled([
+      send(1, writeAlias, book(action.id)),
+      send(2, writeAlias, book(missing.id)),
+    ]);
+    expect(requests).toHaveLength(1);
+    if (reverse) {
+      expect(results.every((r) => r.status === 'rejected' && r.reason instanceof IndexWriteError)).toBe(true);
+      continue;
+    }
+    if (results[0].status !== 'fulfilled' || results[1].status !== 'fulfilled')
+      throw new Error('Lost individual outcomes');
+    expect(results[0].value.items[0]).toBeString();
+    expect(results[0].value.failure).toBeUndefined();
+    expect(results[1].value.items).toEqual([null]);
+    expect(results[1].value.failure).toBeInstanceOf(IndexWriteError);
+  }
+});
+
+test.each(['before', 'after'])(
+  'a lost reply %s the next Subject group closes cannot borrow its receipt',
+  async (loss) => {
+    const first = Promise.withResolvers<unknown>();
+    const began = Promise.withResolvers<void>();
+    const calls: number[] = [];
+    const send = createSubjectBirthWindow(
+      {
+        ...transport([]),
+        async bulk<T>(lines: readonly unknown[]) {
+          calls.push(lines.length);
+          if (calls.length === 1) {
+            began.resolve();
+            return (await first.promise) as T;
+          }
+          return {
+            errors: false,
+            items: [{ index: { ...confirmed, _id: 'second' } }, { index: { ...confirmed, _id: 'third' } }],
+          } as T;
+        },
+      },
+      index,
+    );
+    const lost = send(1, writeAlias, book('first'));
+    await began.promise;
+    const timers = spyOn(globalThis, 'setTimeout');
+    const live = Promise.all([send(2, writeAlias, book('second')), send(3, writeAlias, book('third'))]);
+    const delay = timers.mock.calls[0]?.[1] ?? 0;
+    timers.mockRestore();
+    try {
+      expect(calls).toEqual([2]);
+      expect(delay).toBeLessThanOrEqual(48);
+      if (loss === 'after') await live;
+    } finally {
+      first.reject(new Error('lost'));
+      await expect(lost).rejects.toThrow('lost');
+    }
+    expect((await live).map((r) => JSON.parse(r.items[0]!).bulk.items[0].index._id)).toEqual(['second', 'third']);
+    expect(calls).toEqual([2, 4]);
+  },
+);
 
 test('ordinary Subject transport keeps exact proof after the accepted bulk loses its response', async () => {
   const initial = { ...action, document: { ...action.document, names: ['Original Book'] } };

@@ -129,6 +129,15 @@ commands keep their original operands and keys for explicit retry.
 atomically records derived preparation work through the kernel operational transaction and shared worker.
 Preparation is idempotent and has no public operation identifier or domain receipt. GET never starts work.
 
+Prepare 64 source homes per discovery step. One repeatable snapshot checks their
+active epochs and probes 16 routes per home, at most one source candidate and one
+unpublished key per route. Record the empty homes together at the receiving queue.
+Process occupied homes through the native bootstrap and delivery steps with up to
+100 raw records per page. Each step releases its source connection before the next
+receiving command. The live source trigger and relay cover later changes. A delayed
+step cannot lower a recorded epoch. A moved or missing home leaves completeness
+unproved until the current epoch is prepared.
+
 An unbuilt or unproved index without useful rows or progress returns the standard retryable 503. Current useful
 rows may be returned while bootstrap is incomplete, with `caught_up:false`. A bounded raw discovery step that advances
 without a useful page returns only `202 {next}`. A complete empty 200 requires completed source preparation and

@@ -18,7 +18,7 @@ import {
 import { REVIEW_DISCOVERY_OPENED, type ReviewDiscoveryWork } from '../../src/content/review-discovery-events.ts';
 import { observeSql } from './support/sql-observer.ts';
 import { erasePost, takedown } from '../../src/content/moderation.ts';
-import { createReviewDiscoverySource } from '../../src/content/review-discovery.ts';
+import { createReviewDiscoverySource, prepareReviewDiscoveryAdmission } from '../../src/content/review-discovery.ts';
 import { routeOf, newId, partitionOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
@@ -365,6 +365,12 @@ test('the empty Review readiness page captures its opening cut in the candidate 
     { clock: () => new Date(), pool: fixture.pool, access: fixture.access, tokens },
     () => ({ actor: { kind: 'anonymous' }, deadline: Date.now() + 30_000 }),
   );
+  const sample = prepareReviewDiscoveryAdmission(source, fixture.pool)!;
+  expect(prepareReviewDiscoveryAdmission({ ...source }, fixture.pool)).toBeUndefined();
+  const sampleReadiness = async () => {
+    const plan = sample();
+    return plan.read((await fixture.reader.query(`SELECT (${plan.text}) AS observed`, plan.values)).rows[0]!.observed);
+  };
   const observer = observeSql(fixture.pool);
   const dataReads = ({ statement }: { statement: string }) =>
     statement.includes('ORDER BY t.route, t.thread_id LIMIT $5') ||
@@ -373,10 +379,13 @@ test('the empty Review readiness page captures its opening cut in the candidate 
     expect(await source.populationReadiness(0)).toBe('ready');
     const admissionReads = observer.records.filter(dataReads);
     expect(admissionReads).toHaveLength(1);
+    expect(await sampleReadiness()).toBe('ready');
+    expect(sample().read(null)).toBeUndefined();
 
     await fixture.reader.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=0");
     try {
       expect(await source.populationReadiness(0)).toBe('unavailable');
+      expect(await sampleReadiness()).toBe('unavailable');
     } finally {
       await fixture.reader.query("UPDATE core.partition SET write_state='active' WHERE partition_no=0");
     }

@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { type CommandTransaction } from '../command/command.ts';
 import type { FactRow } from './item.ts';
+import type { StoredFact } from './write-facts.ts';
 import type { InitialLabelOutcome } from './subject-page-publication-store.ts';
 import { type RecordHistorySourceReference } from '../history/contract/index.ts';
 declare const semanticSourceSet: unique symbol;
@@ -61,21 +62,23 @@ export declare function writeInitialSubjectLabelBody(tx: CommandTransaction, set
         evidence: 'known';
     };
 }>;
-/**
- * The initial Book has written every Fact and its original Source members. The
- * Page still needs its live inputs and the command still owes scoped History.
- */
-export declare function closeInitialBookFacts(tx: CommandTransaction, set: SemanticRecordSourceSet, subject: string, targets: readonly string[], candidates: string[]): Promise<{
-    sealed: string | null;
-    generation: string;
-    readiness: "cold" | "repairing" | "ready";
-    change_position: string;
-    completed_position: string;
-    public_effective_at: string | null;
-    evidence: "known" | "missing";
-    witnesses: import("reylo").Json;
-    direct: boolean;
+export type InitialBookBody = Readonly<{
+    members: readonly Record<string, unknown>[];
+    facts: readonly StoredFact[];
 }>;
+/** Only stage a bounded birth that needs no separate document Source custody. */
+export declare function prepareInitialBookBody(tx: CommandTransaction, set: SemanticRecordSourceSet, subject: string, facts: readonly StoredFact[]): Promise<InitialBookBody | undefined>;
+/** A Page observes all Fact triggers before closing its original Source set. */
+export declare function closeInitialBookFacts(tx: CommandTransaction, set: SemanticRecordSourceSet, subject: string, targets: readonly string[], candidates: string[], body?: InitialBookBody): Promise<{
+    generation: string | null;
+    readiness: string | null;
+    change_position: string | null;
+    completed_position: string | null;
+    public_effective_at: string | null;
+    evidence: string | null;
+    witnesses: import("reylo").Json;
+    direct: boolean | null;
+} | null>;
 export declare function sealSemanticRecordSourceSet(tx: CommandTransaction, set: SemanticRecordSourceSet, options?: Readonly<{
     verifyInScopedHistory: boolean;
 }>): Promise<void>;

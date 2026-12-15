@@ -1389,6 +1389,221 @@ Relay discovery, freshness, reconciliation and retirement use cross-partition SQ
 
 ### Document build, bulk and erasure
 
+For a single new Subject on the scheduled rated relay, [birth custody](subject-birth-custody.ts)
+attempts an insert-only enrollment in the original home. An existing writer, closed
+admission or publication fence requires a rolled-back decline before ordinary
+enrollment or recovery can run. No Source read or sort preparation precedes the
+committed enrollment.
+
+For one parsed envelope with at most 16 present events, one original and a
+registered creation in slot zero, the indexer offers the observed envelope
+once to its own scheduled writer. A copied observation cannot enter this path.
+The native owner reserves the first writer at the active home cut only after
+it verifies the pending checkpoint, epoch, created key
+and complete ordered event IDs. A visible Book can commit its dispatch intent
+after a second check of that envelope, checkpoint, reset revision, gate,
+allocation, writer and fresh Source floor. The event carries no type or visibility
+proof. A non-Book or newly hidden Subject therefore pays for a positioned
+cancellation and another Source read under ordinary enrollment. That call
+omits the birth offer. If cancellation rolls back, recovery must first revoke
+the enrolled token or satisfy the usual 30-second replacement rule. If only
+the cancellation reply was lost, the retained row already excludes first
+absence. Multi-envelope births use positioned commands. Existing writers, ready-to-send retention, replays and repairs retain
+their ordinary custody rules.
+
+[Initial writer custody](../../db/search/migrations/20261215024231_subject_birth_open.sql)
+inserts the holder once. The reservation entry point reads and locks the exact
+pending checkpoint and ordered outbox slots before publication admission.
+Its insert carries the origin, position, reset revision and statement time.
+The positioned entry point leaves all four fields null. The caller's payload
+cannot select the mode. Both retain the publication fence, gate generation
+and first-absence check. A reservation compares the returned key, writer
+token and transaction to its attempt. A conflict rolls back the gate too.
+
+Each phase retains its own serializable transaction, active owner fence and
+explicit commit. A still-pending reserved Book can
+[confirm visibility](../../db/search/migrations/20261215045951_subject_birth_confirmation.sql)
+under the same reservation after the physical write. Confirmation reopens
+the complete original envelope, predecessor, reset revision, owner, writer
+and publication gates. It requires the same initial dispatch with no previous
+visibility, structural close or repair. The durable positive observation owns
+its own transaction. Its active cut may equal the original external version.
+Only the relay can advance its own checkpoint after this commit. No other
+consumer receives a new position.
+
+The normal path still uses three database submissions per phase, plus engine,
+Source, listing, intake and checkpoint calls. The saving is the partition
+update, outbox notification and its work across all consumers. There is no
+change to generation registration, the enrollment repair revision or the
+positive rank effect. See [interruption and recovery](identity-epoch-participant.md#native-ordering-and-non-resurrection).
+
+A physical Subject target has [16 repair revision rows](../../db/search/migrations/20261215011133_subject_writer_repair_lanes.sql).
+Every enrollment, ordinary update, fence and recovery that invalidates a possible winner
+advances the revision at the original home modulo 16 in the same transaction. A new
+home gate and original writer each pay their own increment. Unrelated reservations
+four homes apart can now commit independently. A [reservation using an older
+snapshot](../../test/search/subject-writer-repair-authority.test.ts) still has to
+restart if a peer changed its own revision row. This separates a possible shared
+write conflict from the mandatory ordering of custody at one home. Same-home
+contention, shared index pages and other serializable dependencies can still cause retries.
+
+A native PostgreSQL diagnostic on C pinned both serializable snapshots before
+either reservation. Across 192 pairs of distinct homes, 48 shared one of
+four revisions and 12 shared one of sixteen. Direct revision increments
+restarted exactly 48 and 12 transactions respectively. With 4,096 existing
+gates and statistics from an empty writer table, a second update to save
+the observation acquired a relation-wide predicate lock. At sixteen
+revisions, 192 pairs needed a retry. Inserting the complete row reduced
+this to the same 12 as the clock alone. With 4,096 settled holders both
+versions needed 12 retries. The paired regression checks the absence of a
+second write and of a relation-wide writer predicate before commit.
+
+With populated holders, median native reservation execution across two
+mirrored passes fell from 532 to 409 microseconds and mean WAL from 1,559
+to 1,416 bytes. The complete sparse publication witness still locks 32
+rows including four global clocks, up from 20 with four physical revisions.
+In a separate width control its median execution rose from 76 to 122
+microseconds. These costs exclude the listener, Source read, engine and
+other consumers. A saving of about 0.12 ms per eligible Book cannot by
+itself multiply end-to-end throughput tenfold.
+
+Validate the current physical allocation before dispatch and again after bulk.
+For an ordinary original, up to 32 already waiting Subject probes on the
+same physical target can share a fresh allocation read. The first ready turn
+goes immediately. During a burst, collect until 24 ms after the last send or
+the size bound. Freeze before sending. A request arriving during transport,
+including a post-bulk check, requires another read. Every writer compares
+the returned UUID and alias with its own admission before proceeding.
+
+On Discovery, up to eight ready distinct homes can share a dispatch.
+The [dispatch window](discovery-book-dispatch.ts) starts immediately from idle.
+While busy it seals at capacity or 50 ms after the last group sealed.
+The 100 ms refresh clock is independent. Every item retains its own winner check.
+
+Dispatch compares the writer token, transaction and admission cut, then retains the
+original external version and document digest. Settlement revalidates the compact
+native acknowledgement against that action. Store and consume those same bytes
+in two ordered updates inside one transaction so repair observers see the original
+transitions. Register the corresponding Collection rank effect under its publication
+lock before the final home fence. A lost settlement commit requires the exact committed
+transaction, kind, cut and visible version. On an uncertain transport the dispatcher
+retains custody until ordinary recovery proves the outcome. Only the existing
+checkpoint owner can acknowledge the batch.
+[Native custody tests](../../test/search/subject-guard-drain.test.ts) exercise the
+committed intent, pre-send rollback, post-send loss, allocation loss, settlement
+rollback and lost commit response.
+
+### Initial Book input
+
+Subject and Discovery can request the same initial Book projection. A ticket
+records order only. The [input window](credit-index.ts) starts at the first
+ready read on the same Source and database pool. Subject must already have
+committed its enrollment. Seal before reading, after at most 20 ms of waiting
+or at four distinct homes. Each home can have one writer of each kind for the
+same Book. The first ready writer pays for the read. Followers can release
+their relay grants while they wait. The writers receive separate mutable
+inputs and check their own minimum positions. A late, conflicting, missing or
+behind-floor input uses an independent read. No document, dispatch authority,
+external version, acknowledgement or checkpoint is transferable.
+
+The [rated opening](../semantic/search-source.ts) reads active home positions, epochs
+and routed Subject headers in one statement on its original read-only snapshot.
+An inactive home cannot supply a cut. Terms, released property plans, selection,
+disclosure, provenance and rating still belong to that snapshot. After any
+tuple-owner reads, [relation targets](../semantic/search-relations.ts) on multiple
+homes can be reanchored in one fresh statement. The release and the final
+[empty-credit check](../semantic/credit-search-selection.ts) are still independent.
+When a composed release needs more evidence, discard the entire one-statement
+close and recompute it on one read-only transaction within the original deadline.
+A previously accepted sibling cannot cross that boundary. Metered callers keep
+distinct transaction controls. Fixed statements can reuse plans under the
+database's normal planner. No permission, prior result or selected key survives
+a read. [Publication costs](../../../../docs/development/performance/projection-span.md)
+
+Ordinary, unmetered creation on the native rated Source and Library reader
+can request the [complete first revision](../semantic/book-index-opening.ts)
+for the sealed keys. The one-statement opening requires an active home,
+a visible, security-zero Book at revision one, ready selection, direct
+creation without imported provenance, the verified base release and
+[absence of the public Rating](../rating/public-rating-source.ts). Read
+at most nine ordered fact keys, term rows and active selections per original.
+Only one through eight original assertions, each at most 8 KiB as JSON text,
+qualify. The ninth means that the short reader cannot prove completeness.
+Match direct assertions and disclosed compact selections in both directions.
+Descriptive agent dependencies and active credits keep their ordinary paths.
+Reapply the released property plan. Close relation targets, release and the
+empty-credit observation independently as above. A later change cannot use
+the creation record to override current concealment or an incomplete close.
+
+After that close, an eligible writer can share a [routed collection count](../library/listing-counts.ts)
+with another admitted writer of the same key. Only an observed absent
+listing supplies zero. A missing reply does not. The lookup belongs to the
+delivered input and the exact Library reader. The ordinary path still handles
+a changed reader, an unsupported shape or an unproved observation. Discovery
+keeps its prior inventory and reverse checks. Each writer still prepares,
+dispatches and verifies its own physical copy.
+
+### Analysis and transport
+
+After validation, a scheduled singleton Book birth can share the
+[installed analysis request](book-birth-analysis.ts) with up to three other
+inputs ready on that event-loop turn. The Subject writer binds its current UUID
+and write alias. The Discovery writer binds its UUID and allocation. Each index
+reads its own name keys, and only Discovery reads its eligible CJK term counts.
+The roster closes before transport. New arrivals, other allocations and retries
+need their own analysis. No timer or extra relay admission funds a group.
+
+Keep each value separate. The installed adapter restores local UTF-16 offsets
+and positions. Check one final independent value at the expected slot of every
+input, including punctuation-only and empty groups. Discard these extra values
+before validating full normalized names or counting distinct terms per Book.
+The combined input admits at most 64 values and 4,096 JSON bytes including the
+extra values. A singleton, excessive input, token-limit response or unproved
+final slot takes the original per-Book path. Transport failures and malformed
+offsets still fail the turn. Listing reads, native qualification, physical
+checks before and after writing, visible winners and all checkpoint obligations
+stay independent. [Native comparisons](../../test/search/book-rank-terms.test.ts)
+check token streams and exact outputs. [Writer tests](../../test/search/subject-relay-actions.test.ts)
+cover rotation, late arrival and loss of an earlier response.
+
+The [relation reader](../semantic/search-selected-batch.sql) preserves each
+original's ordered prefix, up to 128 raw active keys per property and 1,000
+per home. The bundled Book release declares nine relation properties. Their
+combined maximum is 1,152 even for a Book that has only one tag. Apply the
+limit to actual keys before disclosure and keep the complete-keyword evidence
+separate for each home. Hitting either relevant cap prevents a claim of a
+complete sample. A late creator credit invalidates that Book's opening while
+a sibling can retain its own [rating and credit evidence](../../test/semantic/credit-search.test.ts).
+
+The scheduled Subject relay can share a physical refresh across independent first
+Book writes. Each home commits its own dispatch before joining the
+[window](subject-birth-window.ts). One alias, distinct homes and distinct IDs are
+required. Seal at 32 items, each at most 64 KiB including bulk metadata and newlines.
+The first page goes on the next event loop turn. A waiting page leaves on the
+preceding response, on reaching capacity, on a conflict or two allocation intervals
+(48 ms) after the previous launch, whichever comes first. A page opened after that
+deadline goes on the next turn. Each group still waits for its own refresh reply
+and checks its own allocation. The default scheduler allows 32 homes parked for visibility. Active
+SQL grants remain bounded separately.
+
+For a dispatched initial Book, a positive bulk result and the subsequent
+[allocation GET](writer-guard.ts) share one visibility wait. Start the GET
+after validating that very response. It must still match the original
+incarnation and write alias. No second grant or ordinary admission is
+required between these two external calls. A full parking budget keeps
+the original ordinary reservation. In either case, reacquire before any
+native settlement or receipt retention. Compare the current gate, owner,
+token, dispatch intent and exact receipt under the original locks. A
+failed lookup can retain a positive reply for recovery. If the gate
+has changed even that retention must fail. [Writer controls](../../test/search/subject-guard-drain.test.ts)
+cover both interruptions and the ordered readmission.
+
+Validate the complete bulk reply before splitting it by item. A successful sibling
+cannot settle a rejected or uncertain dispatch. An invalid response leaves every
+member under its own recovery guard. Replay, uncertain dispatch, oversize and other
+document types keep the individual transport and visibility checks. See the
+[relay recovery cases](../../test/search/subject-relay-recovery.test.ts).
+
 - Touches: `documentActions` builds one action per requested ID in its anchor partition; visible nonredirected
   subjects index into `subjects-g<generation>` by `_id`; missing, hidden, taken-down or redirected subjects delete by
   `_id`. External version is the snapshot partition position. After the subject snapshot, indexing reads public
@@ -1444,7 +1659,9 @@ Relay discovery, freshness, reconciliation and retirement use cross-partition SQ
 
 - Touches: `subjectListingSource(pool).read(partition, ids)` runs `listing-counts.sql` once, selecting `subject_id,
   public_collection_count` from `library.subject_listing` by primary key `(route, subject_id)` for the ids in that
-  partition. An id without a row is absent. Grow N and the number of Collections, fixing b.
+  partition. An id without a row is absent. The [initial Book input](#initial-book-input) can instead
+  read one through four exact routed keys with one row per input, including zero for a missing listing.
+  Grow N and the number of Collections, fixing b.
 - Bound: One statement per call: primary-key lookups of at most b rows, constant in N stored subjects and in the
   number of Collections. The document gains one integer field, `public_collection_count`, and no field per
   Collection.
@@ -1634,7 +1851,18 @@ Decision: a confirmed-empty first page may offer at most three current public ne
 - Bound: At most two Suggest reads return eight candidate ids each. Every read retains Suggest's existing native index and source checks and the batched current summary authorization for its candidate ids; there is no per-result refetch or automatic refill. The component returns at most three alternatives and eight actions within a 16 KiB UTF-8 envelope.
 - A caught-up Subject generation reports PostgreSQL observation time. An empty ordinary page and its scoped Suggest reads can therefore have different timestamps over the same frontier. Only these compound reads also compare the active physical publication, native incarnation, definition activation, reset revision, grouped heads and checkpoints, and pending heads from the same SQL statement as each freshness observation. The opaque digest stays in the request. Every Suggest page must match the parent's coverage and its own observed timestamp before contributing an alternative. Standalone Suggest and nonempty pages keep their normal freshness reader.
 
-- Evidence: `test/search/empty-recovery.test.ts` pins two reads, the eight-candidate limit, three-alternative cap, shared freshness cut, preparing/unavailable states and serialized byte bound.
+- An exhausted, empty first Discovery window can also compare its active allocation with the Subject publication
+  used by Suggest. At the original freshness read, each caller independently proves zero lag for its own consumer.
+  Its SQL snapshot binds both checkpoint vectors, common folded and pending heads, reset revision, writer fences,
+  Subject publication and incarnation, Discovery allocation and capability, current release and any Book registration.
+  Each of the three grouped streams has at most 64 shards. At most 4,096 pending homes replace folded heads.
+  Discovery resolves the Subject alias and UUID, and each prefix checks that same generation and UUID in addition
+  to its normal final alias and disclosure checks. Each caller keeps its actual observation time and deadline.
+  An unavailable required witness or a moved frontier prevents alternatives. Real pending observations still require
+  matching oldest-envelope timestamps. A Book window sampled before filtering raw hits keeps that original sample.
+- `test/search/empty-recovery.test.ts` pins envelope limits and refusal rules. The mounted
+  `test/search/empty-recovery-http.test.ts` exercises the count and keyword filters, a write between observations,
+  the same pending envelope and an explicit opt-out.
 
 ### Suggest
 
@@ -2330,6 +2558,34 @@ the enrollment's hits or grants. Each page owns its predicate, position, disclos
 verification. Ready and retiring allocations retain the named Book rules. Loss of coverage
 keeps the normal preparation path. [Cost and refusal conditions](../../../../docs/development/performance/unified-capacity.md#sharing-a-verified-population-across-name-orders)
 
+While the first Discovery allocation is populating, [maintenance](runner.ts)
+lets pending foreign Account claims drain before either mixed enrollment.
+Consuming one claim advances the Account revision and can invalidate an
+entire mixed baseline. Check the first indexed claim at most once a second
+for up to 60 seconds. An empty queue, elapsed budget or the end of population
+restores ordinary scheduling. Later claims still require full receiver proof.
+
+On this first allocation maintenance schedules complete Book enrollment
+before Home. A worker which started it before activation can
+[defer duplicate Home population](initial-discovery-population.ts) on the same
+generation, UUID, allocation and release. It resolves both definitions and checks
+the durable repair locator, live registration, consumer substitution, complete
+domain, common kinds and exact dependency and coverage inclusion. The check reads
+one bootstrap, its two definitions and its keyed work records. Track the account
+and coverage cursors and a digest of bounded native work. Once a query closes,
+that work can stay unchanged throughout verification. Follow its exact execution
+to the verification cursor and the single verified Source tip. A later linked
+page, checked item, winner home or acknowledgement can move the frontier.
+Revisiting a prefix after an authority change, renewing the lease or retrying
+the same job cannot buy another interval.
+
+Missing evidence, settlement or 60 seconds without progress returns Home enrollment
+and ordered publication to their own checks. Activation can carry the same in-flight
+repair through that interval. A restart on an active generation starts independently.
+Replacement and retirement retain their original schedules. Every foreground
+request still uses its own opening, and only ordinary mixed reconciliation can
+recognize a settled parent. A waiting worker has no authority to expose a page.
+
 Ordinary mixed Discovery can share a **physical reader** for independent public pages. Only a
 fresh, funded claim on an eligible single-primary target can request this. Book ranking, published
 Home readers, repair, preparation and withdrawal have their own custody. Search still resolves the
@@ -2426,8 +2682,19 @@ lend its opening proof to already enrolled peers in that group. An exact memo hi
 of the original rank. Each reader still reads its own identity evidence and proves its roster entry, current
 rank, Source, Access and disclosure at FINAL. It encodes its own cursor position. The original execution
 owns expiry, and the close worker can release its physical PIT before those cursors finish. A request arriving
-after the roster seal joins a fresh opening. [HTTP admission](http/stock-book-rank-openings.ts) ·
+after the roster seal joins a fresh opening unless the [whole public result](#public-book-rank-publication)
+has separately qualified. [HTTP admission](http/stock-book-rank-openings.ts) ·
 [Native rank custody](stock-book-rank-window.ts)
+
+At both page openings, [composition](../composition/discovery-adapters.ts) can bind the
+installed Realm and Review producers from one pool to [one statement](book-owner-query.ts).
+An empty Review prefix uses its current root cut. A candidate still requires the full
+Review admission read, including its dependencies. At the closing check, when Realm
+alone supplies a capability witness, compare it to the published generation in a
+fresh statement. Each sample retains the Realm installation and tuple frontier checks,
+including writers still active at the [previous snapshot](../../test/community/realm-discovery-readiness-snapshot.test.ts).
+Substitute producers retain their own reads. This change saves five SQL submissions per
+page on the empty native path. It leaves the separate Source and Access checks in place.
 
 The native Book PIT action checks the actual shard UUID during reader creation and reads the current UUID
 through the cluster-manager settings action before returning a usable locator. A failed UUID proof deletes
@@ -2443,6 +2710,18 @@ displace the newest ordinary entry when the queue is full. When both queues have
 ordinary starts separate preferred starts. A missing credit follows ordinary admission. Both paths run
 current native Source, Access and disclosure checks. [Admission scheduler](../http/admission.ts) ·
 [Continuation binding](http/stock-book-rank-openings.ts)
+
+When one opening serves several anonymous visitors, the listener tags their individual credits
+with a local group ID. Up to eight returning visitors with unspent credits for that group and
+the same request can share a new read. Enrollment ends before selecting the current Book
+publication. There is no fill timer. Decrypt each cursor under the same anonymous request and
+require identical complete PIT state, including release, registry, observation, execution and
+consumed position. Require rank custody through the latest member deadline. Check each visitor's
+opening and final Access under its own job. A failed shared disclosure cannot issue a reply to
+a peer. Each accepted visitor gets its own next cursor when applicable and its own Detail credit
+bound to that visitor's incoming cursor. Replays, arrivals after the seal and other listeners
+need a new read. [Mounted case](../../test/search/book-word-filter-http.test.ts) ·
+[Cancellation and refusal](../../test/search/stock-book-rank-openings.test.ts)
 
 A confirmed anonymous Book continuation can return `X-Rezics-Book-Detail-Admission`.
 Forward it on an ordinary anonymous Global Detail read of a Book from that page. The credit
@@ -2501,6 +2780,20 @@ The normal PIT path remains available when the grant is unavailable or the recei
 refusal before scoring. A fresh read-only disclosure snapshot rechecks the Source parent, erasure
 revision, every raw candidate, current Access, and the presentation being published.
 
+The [Book parent](book-rank-window-reader.ts) reports the native position of
+home zero. A projection command can advance that counter while leaving the
+published Source untouched. The opening records home zero's privacy position,
+owner epoch, enrollment generation, Discovery privacy revision, coverage
+baseline and acknowledgement positions and revisions. Closing reads the full
+active parent again. It may accept a strictly newer native position only with
+the same Source evidence and an exact match on every other parent field.
+Missing evidence cannot justify movement. The proof is four keyed rows in
+the existing opening and closing statements and does not scan event history.
+It leaves all candidate homes, release, rank, erasure and permission checks
+in place. [Source changes and missing evidence](../../test/search/discovery-book-withdrawal-scope.test.ts)
+and [maintenance during a real Next](../../test/search/book-word-filter-http.test.ts)
+exercise this distinction.
+
 During grant turnover the receiver signs a request-bound refusal for an unspent permit on the
 sealed grant or its exact drained predecessor. It retains the charged attempts for that one
 predecessor so a replay cannot acquire fallback authority. HTTP can use independent stock serving
@@ -2512,6 +2805,246 @@ locator before returning the authenticated cursor. Erasure admission and the phy
 lock cover adoption through commit. The saved window has its own expiry and can outlive the original
 grant. Native retained-copy erasure and the expiry worker scrub the same segments and observation.
 
+### Pending Book publications and fresh ranks
+
+For a named Book request the writer and reader can sometimes prove that a copy with
+the requested tag and word range still cannot match. The [term bounds](book-rank-terms.ts)
+count distinct terms produced by the installed `search_text` analyzer. One count covers
+ASCII-only tokens and the other covers all remaining tokens. These are properties of
+native tokens after analysis. A script label on the original text cannot supply this evidence.
+
+The ordinary single-Book birth relay analyzes every name, alias and description together,
+in parallel with the existing sort and listing reads. A missing required facet already
+excludes the copy. The term proof is optional for inputs outside 64 values or 4 KiB of JSON,
+empty analysis, historical copies and other writer paths. The reader uses only mandatory
+AND terms in the published Book grammar. Repetition creates no extra obligation. The
+reader retains up to 128 physical-target and operand digests with their counts. A cold
+operand uses one metered analysis request after the target's analysis settings and
+`copy_to` roster qualify. Rank and FINAL recheck that contract on their physical observations.
+
+If the required count in either class exceeds what **both** the previous and proposed
+images could supply, neither image can match. For example, a Book about Tokyo with
+several English names and the single bigram 東京 cannot meet the three distinct
+bigrams of 海風航誌. A matching alias or description contributes its own terms.
+Two unrelated single-term English names can still collide. Unknown prior images and
+malformed bounds cannot prove shortage.
+
+The [indexed pending proof and fixed history](../../db/search/migrations/20261214153901_qualify_book_rank_term_bounds.sql)
+use the same upper bounds. The opening claim binds the reader's two counts to the exact
+canonical capture and carries the same demand through PIT retention, delta checks,
+enrolled first-page borrowers and FINAL. Each lane retains at most four pairs of bounds.
+Each pair uses two 13-bit fields for counts up to 4096 and an unknown value of 4097.
+A changed allocation, missing interval, matching intermediate image or unproven withdrawal
+still blocks an opening. The engine executes the full original query and scores on the fresh
+PIT. The proof never selects a past reader, changes the corpus for scoring, settles a write,
+or waives current Source, Access, expiry, erasure or continuation checks.
+
+The [Source attachment](../../db/semantic/migrations/20261214162800_derive_named_book_rank_predicate.sql)
+derives the keyword and word-count predicate from the immutable capture on INSERT.
+Reject a supplied or modified predicate. Clear it with the original capture on abort.
+A change to the meaning of the native grammar requires invalidating or deriving these
+values again in the same migration. The stored predicate omits text, language and rank.
+Predicates over 4 KiB and missing values use the original decoder.
+
+With writes in flight the [pending and history readers](../../db/search/migrations/20261214162801_read_current_book_rank_predicate.sql)
+seek the funded definition point by bootstrap ID and compare the entire capture.
+A locator from another visit cannot change the predicate. The rank decision still
+checks every current pending image and the complete intervening lane interval.
+Each page still pays for its own live parent, release, access and disclosure.
+[Concurrent visitors, changed meaning and cleanup](../../test/search/discovery-book-withdrawal-scope.test.ts)
+
+The [named PIT interval check](../../db/search/migrations/20261214190058_seal_continuous_book_rank.sql)
+can cover a lane beyond the four detailed transitions through the same continuous
+term bounds as a public opening. This applies to PIT retention, the paid first
+window seal and roster members opening page one. It uses the original history
+allowance for four lane keys and one definition. The opening claim must already
+bind the demand to this capture. Each advanced lane must still cover the original
+tip at or above its loss floor and certify the exact terminal tip. A previous or
+planned image with enough terms in a family blocks exclusion by that family even
+after the detailed transition ages out. Without the certificate, require complete
+detailed history or leave the ordinary changed-rank checks in force. The original
+physical PIT, its score order and its expiry stay fixed.
+[Physical allocation and lost demand](../../test/search/book-pit-rank-copy-cut.test.ts)
+
+### Public Book rank publication
+
+The [public query contract](discovery-query.md#request-ordering-and-currentness) permits an
+anonymous two-page Book result to retain the original exhaustive relevance order and BM25
+statistics for up to five seconds. The five seconds start before the first HTTP admission
+wait. Both wall time and elapsed time bound reuse. This interval buys no additional index
+lag. Each independent opening still proves that no pending or settled edit could add or
+remove a predicate member. The ordinary PIT still scores every new publication. Term
+exclusion by itself never chooses a past scorer.
+
+The [listener](public-book-session.ts) observes the ordinary signed cursor on a complete,
+single-round PIT with 2–32 originals. It can finish publication only after the original
+Next request succeeds. Both native closing snapshots must agree on their complete
+[Semantic input set](../semantic/search-public-book-inputs.ts). Every raw hit must appear
+in the same order in the two disclosed pages. Omitted or hidden rows, a refill, different
+language or properties, private fields and unsupported relationships exclude this path.
+The provisional and complete pools each hold at most 64 entries, 4 MiB total and
+192 KiB per entry including input identities. They store no signed visitor tokens,
+authorization verdicts or grants. Timeouts, capacity eviction and process loss return
+requests to ordinary custody.
+
+Each completed cut occupies its own slot. A bounded request digest directory points
+to the most recently opened complete cut for each predicate. Select it at admission,
+then keep that exact slot through live disclosure and signing. Another visitor can
+finish publishing a newer cut in parallel. That changes the choice for a later First
+without invalidating either the earlier proof or the original Next. Both the original
+five-second limit and pool membership still apply at return. A local continuation
+credit carries the exact slot digest for one attempt. It cannot substitute for the
+signed state or select a different PIT.
+
+The [issuer](http/public-book-issuers.ts) lets the first stock roster enroll as
+usual. Further identical anonymous Firsts on that listener may wait for the
+real issuer's signed Next. Each waiting original takes a Normal queue position,
+with at most half the Normal waiting room shared across all issuers. The wait
+holds no permit or database connection and costs at most 700 ms or half the
+remaining request budget, whichever is smaller. Only an actual provisional
+capture with waiters leaves a handoff open after First returns. Its own
+single-use credit must return within 50 ms to keep that handoff alive.
+No opening, authority check, token or result comes from the wait itself.
+A failed or abandoned issuer releases those positions. On wake a live
+visitor selects a complete publication or takes the ordinary opening.
+Missing room also takes the ordinary path. The original deadline applies
+throughout. Other listeners, predicates and continuations do not wait.
+
+The [warm reader](http/public-book-reads.ts) can group at most eight requests
+on one listener for the same entry and page role. Each follower spends a Normal
+queue position. One Normal permit funds the sealed group, retaining continuation
+priority for Next. An idle page starts immediately. While a read of the same page
+is active, the next group can gather for up to 10 ms including its admission wait.
+Gathering holds no database lease. The First roster may choose a newer
+publication of the same predicate completed while queued. Freeze that exact
+slot for all members at grant. Next stays bound to the original slot and each
+signed token.
+
+While a physical checkout is pending, separately funded rosters on the same
+scheduler can share it after selecting the same immutable slot. A First and
+an authenticated Next on that slot can share the physical observation while
+retaining both grants. When the last disclosure on this slot is still
+running, a new partial roster can wait for its completion before requesting
+a backend. Limit this wait to 20 ms from the earliest original arrival,
+including admission and the page-role gathering interval. A full roster,
+a tighter joining bound or a short remaining deadline can wake it early.
+The predecessor supplies only a wake-up. The new roster always takes
+its own opening and closing observations, even if its predecessor failed.
+Request the current interval if any member needs First.
+Evaluate stock custody, current disclosure and the original order for everyone.
+A lost opening interval retires that proposal for new visitors. It leaves a
+newer proposal alone and preserves a qualifying signed Next on the old cut.
+Loss of common custody still retires the complete slot.
+The combined limit is still eight. Seal at checkout before sampling the opening
+clock or reading any row. Discard abandoned callers, release the backend after
+the opening and prepare each live member on its own roster's permit. No later
+arrival can use that opening or the final statement. If the earlier checkout
+expires before dispatch, live joining rosters can submit their own opening.
+Stock must cover the latest deadline in the group.
+Each participant still prepares its own Access check. Access evaluates the same
+native Global context and integer database timestamp against each participant's
+deadline. Each Subject observation closes once, with separate check, expiry and
+response signing. The observer can report the number sharing this statement as
+`rankGroupSize`.
+
+After at least one successful warm First, one actual visitor in the last second
+of that entry's original lifetime takes the ordinary ranked opening. This chance
+is consumed on selection, even on abandonment. There is no timer or background
+request. All other visitors can still independently qualify for the older cut.
+The replacement must obtain its own physical PIT, native proof and signed Next
+before it becomes a complete publication. The existing deadlines, rank time
+and signed continuations of both cuts remain separate.
+
+On a failed current proof, retire only the checked slot. A fresh visitor releases
+its permit before entering the ordinary bounded opening group with the original
+request deadline. A held Next goes back to its own retained execution. Live local
+credits for the same request and completed window can form a returning roster before
+taking a new permit. A missing publication at entry retains the one continuation
+preference. A miss after a funded check releases that permit and joins a separate
+ordinary entry roster. An expired credit receives neither preference nor grouping.
+Every member authenticates its signed original state at the native return and passes
+current disclosure checks. No member can reuse another visitor's Access decision.
+The optional serving observer reports
+which proof failed before `session_changed`, without recording the digest or cursor.
+
+For a new visitor, admission opens the current exposure groups and Global Context.
+Its own anonymous Access decision observes current visibility on the same final
+statement as the native Realm witness, empty Review prefix, active release, selected
+physical identity, Source parent and privacy heads. Every holder and the direct
+keyword must still be public singletons. Compare restore lineage, home revisions,
+latest editorial writes, selection and account state, the anchored Global link range
+and the complete standard Rating inputs, including absent rows. Check every original
+copy, the exact retained execution, erasure clock, writer revision and custody expiry.
+Apply [List coverage](../semantic/list-presentation.ts) at each Book's current editorial
+write position and epoch. Require a covering links checkpoint on every read and retain
+the complete present Global range. A later maintenance position in the same home
+does not identify a new Book revision. A missing or behind checkpoint takes the
+ordinary path, which can independently prove an unaffected event suffix.
+Only after that check can a page use its public bytes. Issue fresh signed cursors
+with the original issue time and a separate continuation credit. A continuation
+must authenticate the exact original state and recheck all originals. Only its
+membership interval is fixed. A matching birth joins a fresh opening. A withdrawal
+can invalidate both pages even if the first page already passed that Book.
+
+First and Next use [one named statement](stock-book-rank-window.ts) per
+database connection. The server binds the role after checking any signed
+continuation. The completed public window requires an absent temporary
+roster member in SQL. That member belongs only to the earlier opening
+protocol, which still checks it. Each execution binds the role to the one
+retained row and compares the complete original copy set. Only First computes
+the current cut for the four-lane interval check. Next keeps the authenticated
+order. Each release still checks current authority. PostgreSQL owns plan
+selection and invalidation. The [mounted reader](../../test/search/book-word-filter-http.test.ts)
+checks both bindings, bounded privacy probes and automatic plan reuse on the
+fixed native fixture.
+
+The embedded [direct identity point](../semantic/identity-adapters/identity-epoch-read.ts)
+binds one scalar original, route and source home. Form the one-element arrays in
+SQL so that PostgreSQL can see the same source cardinality while comparing
+[generic and custom plans](https://www.postgresql.org/docs/18/sql-prepare.html).
+Control homes still come from the current mapping. Multi-key pages keep
+their array parameters. Two prepared plans can have similar visit counts
+and different estimated costs. Preserve the automatic plan selection check.
+
+In `mxntu6ul-1c3c1f76`, eight alternating First and Next pairs on one new
+connection used five custom plans and eleven generic executions. The separate
+names had used ten custom plans and six generic executions. The paired
+statement time fell from 255.21 to 167.69 ms. The last four calls took
+24.86 and 26.09 ms respectively. The gain was in initial planning. Generic
+First used 400 shared block hits against 416 previously, with 370 on Next
+in both arms. Although the visited relation rows matched, estimated generic
+cost rose from about 26,200 to 76,500. Check plan choice, compilation and
+actual area again on a larger population or after statistics change.
+
+For a published pair, the signed window's `publication` field carries the original
+UTC ranking time and public freshness state. Only anonymous complete PIT continuations
+accept it. An oversized locator skips publication and keeps its ordinary cursor.
+A receiving listener without the issuing listener's local credit
+must open the original retained execution, verify the selected physical identity
+and obtain current freshness and disclosure evidence. It returns the authenticated
+ranking time. Neither a change of listener nor replay restarts the clock, creates
+a third page or extends the signed lifetime. The original observation grants
+no permission to disclose a Book.
+
+For an independent opening the live registered cut checks pending images first.
+The [four lanes](../../db/search/migrations/20261214164500_book_rank_term_frontier.sql)
+each store seven integers on the existing authority row. Beside the certified tip,
+each stores the last previous or new image capable of supplying at least 1, 2 or
+4 distinct required terms in either analyzer family. One required family above
+the certified maximum for the whole interval suffices. Unknown images advance
+the corresponding bounds conservatively. A gap, loss floor, incompatible capture,
+changed allocation or possible winner needs the ordinary bounded history or a new
+opening. No transition log grows with publication rate.
+
+The warm path uses two database submissions and no engine call. With `h ≤ 32` original
+Books it checks four lanes, the bounded registration and owner points, up to three
+active selection rows, nine Global link rows and the first 65 fact rows per Book,
+plus one tag. Each point or ordered prefix adds logarithmic B-tree block work.
+This bound excludes the native Realm installation census on a cold or changed
+connection and the ordinary fallback. Measure the actual statement cost and cold
+share separately. [Mounted publication and withdrawal](../../test/search/book-word-filter-http.test.ts)
+· [Long intervals and history loss](../../test/search/discovery-book-withdrawal-scope.test.ts)
+
 ### Complete Book continuations
 
 [Discovery](discovery-query.md#request-ordering-and-currentness) fixes membership and score order
@@ -2520,6 +3053,31 @@ at the exhaustive opening. Authenticate the principal and request before dispatc
 original observation and expiry. A roster member opening page one still checks current index membership.
 An authenticated continuation needs no new engine comparison against unrelated pending or settled copies.
 
+The [stock opener](book-rank-window-reader.ts) reads the retained execution, direct keyword
+identity and Source parent in one bounded statement. If direct identity cannot settle the
+scope, reopen all three under repeatable read before following the general identity lookup.
+Keep the separate closing transaction in both cases. The single statement saves transaction
+setup and commit on direct openings. Sharing removes repeated rank and presentation reads
+for overlapping sibling visits. [Capacity limits](../../../../docs/development/performance/search-service.md)
+
+The reader keeps at most 128 SHA-256 digests of validated Book request shapes.
+Each digest covers the release, the complete canonical capture and both proposed JSON
+values for the kind domain and ranked predicate. On a miss PostgreSQL decodes the
+capture with the immutable `semantic.discovery_book_view_shape` function. Both values
+must equal the native JSON before the reader can reuse that decoding. A miss or
+eviction costs a new decode. The retained child must still match the exact request
+bytes under the 1 MiB limit. Every independent opening checks the live Source
+parent, keyword identity and publication guards. No title, rank or parent row
+is retained by this optimization. [Shape and refusal cases](../../test/search/book-rank-window-reader.test.ts)
+
+The [protocol-zero ACK reader](../../db/semantic/migrations/20261214144601_seek_unsettled_home_keys.sql)
+selects up to nine ordered keys from the pending-home index before retrieving
+the complete receipts in the same statement. Selecting whole rows first can make
+the planner visit every settled home to prove an empty pending set. A named
+opening and its FINAL still query that set separately. Single-home reads, shared
+subscriptions and explicit ACKs keep their own proofs.
+[Receipt ordering and limits](../../test/search/discovery-book-withdrawal-scope.test.ts)
+
 On the same read-only snapshot as FINAL, check the original index UUID, allocation, restore lineage,
 identity writers and four repair lanes. Each original lane tip must still lie between the current history
 floor and tip. Probe one Discovery copy primary key per raw candidate, including previously consumed and
@@ -2527,6 +3085,15 @@ filtered candidates. Require the original source position, settlement, a live co
 or below that lane's opening tip. A same-version repair receives a new stamp. Missing evidence, a changed
 original, custody loss or an unknown writer prevents disclosure. Keep current Source parent, identity,
 privacy, Access, membership, presentation and capability checks. A pending owner can still refuse a page.
+
+When a Book home moves between its opening and FINAL, the [anchor reader](../semantic/search-candidate-page.ts)
+can prove unchanged Book inputs across a complete same-epoch command suffix. In particular, a single
+subjectless Subject page work notice can describe bootstrap, subject, fanout, dependency, owner or
+delivery progress for that home. These steps maintain the separate page publication and its reverse
+dependencies. They cannot certify ranking, disclosures, erasure receipts or canonical generation.
+Require a current header for every requested Book and validate every envelope within the existing
+64-event bound. A different home, unknown role, extra event or incomplete suffix prevents this
+proof. [Projection and withdrawal controls](../../test/semantic/public-filter-projection.test.ts)
 
 The [HTTP case](../../test/search/book-word-filter-http.test.ts) opens a cursor, publishes a matching
 Book, then compares the new first search and old continuation. The [grant case](../../test/search/book-rank-grant-custody.test.ts)
@@ -2680,9 +3247,12 @@ Physical observation, materialization, and original repair still begin after rec
 Activation first obtains the ordinary producer's durable publication fence and advances its native all-enrolled
 writer/uncertain-first-apply/retained-copy drain. A second finite pass compares under that continuously held
 barrier. For a cold shared Subject job with a committed receiver manifest, the drained writer may fund a
-bounded physical comparison under the same fence. The raw Subject primary-key scan admits at most 32 keys plus a
-lookahead. Source must return complete pages for their homes. The ordinary writer supplies current actions, bodies
-and external versions. Search refreshes the physical UUID and exhausts its composite key enumeration. The shard
+bounded physical comparison under the same fence. A sparse cut charges 44 authority inputs, including
+the 16 physical writer revisions and four global vectors of four rows each. Reserve two inputs
+for each raw Subject key and its owner, including one lookahead. A larger comparison can reserve
+its closing cut on the subsequent intent turn. Source must return complete pages for their homes.
+The ordinary writer supplies current actions, bodies and external versions. Search refreshes
+the physical UUID and verifies every visible action and the exact document count. The shard
 checkpoints, occupied home heads, placement, receiver and writer clocks must match across that work. A larger
 population or a physical mismatch continues on the paged pass. An inconclusive read or changed cut retains the
 fence for one more bounded comparison. Activation rechecks the original Source completion and drain on that
@@ -2725,6 +3295,89 @@ The writer checks the copy high water and retains the exact pending intent in on
 that custody. A refused statement returns the existing position, revision and deletion or settlement state
 for the normal replay decision. A settled replay still needs the identical visible winner.
 
+### Creation in a shared log
+
+The [scheduled indexer](indexer.ts) can split a validated batch of
+distinct creations from the same home. Each original must have its own
+created event first. Only its Link and Page dependency changes may share
+that envelope. Known single-event writer, projected Link and Page work
+receipts are inert here. An edit, repeated original, foreign home, erasure,
+unrecognized payload or mixed work keeps the full ordinary path.
+
+Subject commits a leading receipt interval first. It must observe the exact
+birth immediately after its own checkpoint. Trailing receipts stay with
+that birth through the next boundary, including on interrupted enrollment.
+Admission binds a one-use observation to the writer, home, original and
+last required position. The database rechecks the pending birth slots.
+Source must cover the **end** of the interval even when the reservation
+belongs to its first envelope. Discovery can include leading receipts with
+the first creation. Neither consumer advances through another original
+on that grant. The [native tests](../../test/search/subject-guard-drain.test.ts)
+check two originals behind a marker and independent recovery after dispatch.
+
+### Scheduled Book dispatch
+
+The scheduled relay can nominate one original Book per home for a common physical dispatch.
+A maintenance position in the same captured batch does not require another Book. A second
+changed Subject, credit fanout, another owner, repair or a separate generation uses its own
+ordinary work. Each projection checks the scheduled pool, the dispatch owner and the nominated
+home. The single indexed Book must match the original ID. Only finished Source, listing, sort
+and analysis work can enter the dispatch. A skipped nominee never holds a place.
+
+The first ready Book on an idle relay starts the dispatch on the next immediate turn. Under
+continuous load, collect until 50 ms after the previous group sealed. Close early at eight
+distinct homes or 256 KiB of serialized bulk records, including alias metadata and newlines.
+A repeated home or a record that would overflow starts another group. A single record above
+64 KiB keeps ordinary admission. Even a lone eligible Book can use the first-intent statement.
+During a timed gather the leader and its peers return their active grants and keep their ordinary
+home admissions. The leader must resume before acquiring any PostgreSQL session or writer
+custody. Peers also resume before acting on their results. Only the subsequent visibility wait
+can borrow the existing additional home budget. A sealed group survives delayed readmission.
+
+The writer tries the exact home locks before taking shared generation custody. An unavailable
+home retains independent admission and contributes no intent or write to the group. A failed
+generation try-lock releases all acquired homes. One serving copy, a matching alias and an
+unchanged UUID and incarnation are required. A competing prior copy still needs its own
+high-water and replay proof. Each member retains its own attempt. A valid partial reply
+settles only confirmed winners after refresh and readback. An ambiguous reply leaves the
+original attempts and checkpoints pending. [Interruption and recovery](../../test/search/discovery-bulk-interruption.test.ts)
+exercise replacement replay with both Books live and with a withdrawal between apply and recovery.
+
+The [scheduled dispatch case](../../test/search/discovery-book-birth-dispatch.test.ts) holds
+one of three home locks. The other two dispatch together, including a home whose birth is
+followed by a writer notice. The held home gets an independent send after release. All three
+must prove their exact checkpoints and visible versions.
+
+The same case then drains 32 durable Books on distinct homes through the real scheduled relay
+with eight transport and eight parked visibility admissions. The Books include a shared
+keyword, a word count of 100,000 and distinct English titles. B run `mxnye8q9-db37367a`
+sent groups of 8, 4, 4, 4, 3, 5, 3 and 1, or 0.25 bulk requests per Book. Six explicit
+refreshes and 439 metered SQL submissions included 16 intent statements counting individual
+fallbacks and six settlement statements. Each physical version, sequence and primary term
+matched the retained allocation and receipt. The test also checked the analyzed term evidence
+and original checkpoint in the same epoch. The fixed backlog starts from committed originals.
+A live mixed offer must separately count eligibility, dispatch widths, time to both checkpoints,
+and pending work after the offer stops.
+
+Earlier four-home B diagnostics used the scheduled Discovery relay over four bursts of eight durable Books on
+distinct homes per arm after warmup. Both arms had 32 eligible originals and all 32 preserved intent,
+bulk, settlement and checkpoint order, with matching physical IDs and versions. The first candidate
+always entered the collector. The reversed comparison included the lone nominee bypass. The reference
+in both runs was `423c297516636`. Widths count native sends of one, two, three and four Books.
+
+| Run and arm | Entered collector | Widths | SQL submissions | Ready to intent, mean / p95 ms | Pending, mean / p95 ms | Create reply to checkpoint return, mean / p95 ms |
+| --- | ---: | --- | ---: | --- | --- | --- |
+| `mxneuyxl-9444b879` reference | 16 | 20 / 2 / 0 / 2 | 588 | 9.01 / 15.43 | 166.06 / 301.14 | 404.21 / 661.73 |
+| First candidate | 32 | 10 / 7 / 0 / 2 | 564 | 7.26 / 11.10 | 162.99 / 215.56 | 364.12 / 565.70 |
+| `mxnf1pmr-31f2cb53` candidate | 31 | 7 / 5 / 1 / 3 | 556 | 5.05 / 10.48 | 141.41 / 155.87 | 300.90 / 516.94 |
+| Reversed reference | 14 | 22 / 2 / 2 / 0 | 592 | 7.04 / 13.33 | 127.60 / 165.51 | 308.35 / 480.95 |
+
+Readiness starts at the collector eligibility check, or dispatch for the first candidate. Pending spans
+the successful intent reply through the settlement reply. Each arm used eight refreshes. The last column
+includes creation of the rest of its burst. Both comparisons reduced submissions and ready hold. Mean
+pending time and p95 checkpoint lag rose in the reversed comparison. These isolated bursts do not
+establish a shorter uncertainty interval or sustained mixed capacity.
+
 The ordinary writer owns native admission, dispatch, uncertainty and settlement. Generation publication and
 erasure share one target fence. A registration replay may confirm the exact stored definition and incarnation while
 the fence is held. Creating registrations, observations, prepared rows, segments, reader references or new writer
@@ -2745,6 +3398,11 @@ or held. Its original prepared proof payload is emptied only after original read
 proof metadata remains available for replay. Every other retained copy and dispatched writer still blocks the
 drain. Preparation retires its temporary materialization observation through the existing finite custody
 cleanup, retaining its locator until removal so a restart resumes child-before-parent retirement.
+When recovery pins an observation, require its own build and generation at the requested coverage.
+A missing coverage can still be pending. A conflicting build at that coverage is a binding failure.
+An unpinned recovery must find a unique match. Direct rows can bind only to the identical active
+direct materialization. A segmented build's empty header never proves the contents of its segments.
+
 The publication's prepared observation remains until explicit custody retirement, independently of serving
 lease expiry. Draining removes legacy prepared payloads or deletes new segment rows in batches of at most 100,
 then clears their parent counters and cursor; new consumer control rows retain no candidate or owner arrays.
@@ -2771,6 +3429,12 @@ writer settlements already covered by the saved position, a complete current Sou
 home equality down to each document and external version. The physical check includes a lookahead for extras.
 The saved position advances only while the new home position still matches. Changed epochs, moving writers and
 homes without this complete proof replay their native key work.
+An ID-ordered engine page can split one occupied home. The first unfenced protocol-zero
+pass can retain its PIT cursor across a same-epoch advance when the entire current home
+fits the remaining preparation budget. All page members must occur in the complete
+Source roster. A split requires the full settled writer and physical home checks,
+including the extra-document lookahead. The Source position must equal both live
+home observations. The later all-home validation and activation fences remain mandatory.
 Mixed discovery still checks its Account-owner witnesses. Durable progress dispatches
 the next preparation step immediately. A step waiting for a dependency or in-flight writer backs off. Source
 enumeration runs only in generation maintenance. Publication adopts an unfiltered full-population definition; a narrowed
@@ -2792,6 +3456,37 @@ holds `repair_locator`, `repair_action` and `repair_receipt` beside its ordinary
 owner epoch, incarnation and visible/settled command positions. The locator binds observation, execution,
 page and item. No repair writes bypass this writer. Native bulk receipts or exact winner/refresh recovery
 are retained there; a lost response retains the dispatched token until recovery.
+
+During first-generation Subject publication and Discovery preparation a complete original Book can already
+have its physical winner. One Source step with one to four ordered locators can use a comparison if each
+locator verifies the same complete projection and has an exact, indexed record. The Book must still be the
+original visible terminal at revision one, with unchanged birth lineage, security revision zero and the same
+meaning. The active home and epoch, exact allocated UUID and writer alias, and the settled Subject writer or
+single live Discovery copy must agree. A pending identity handoff, a prior keyed repair, another retained
+kind or an incomplete page excludes the comparison. The actual writer projection includes the current
+listing and sort inputs. Discovery compares its complete body at the settled copy's recorded source position.
+Both targets require the exact search-visible key, physical index, external version and body between two
+matching owner reads. A comparison miss leaves the ordinary keyed writer responsible.
+
+For a match, the page's `comparedBook` digest binds the observation, consumer, execution, ordinal, original
+step, source and ordered locator receipts to a single `compared-book` effect at item zero. That effect
+identifies the allocation, external version, document key, full body digest, encoded body size and native settlement digest.
+A settled Subject writer binds either its positioned enrollment or its reservation. The latter
+binds the observed home cut, original event ID and position, checkpoint reset revision and reservation
+timestamp. Both bind the writer transaction and actual positive settlement. Intent and effect commit
+together. The comparison creates no enrollment, command, dispatch, refresh or event. Replay
+before advancement must recover that exact comparison. Independent settlement checks every original
+locator and reopens the physical winner under the ordinary refresh, authority and shard checkpoint checks.
+
+A strictly newer settled physical version under the original home, epoch and allocation can supersede a
+comparison while its Source page remains current. The settlement attempt fails and returns one repair
+coordinate to its maintenance caller. Outside the verification transaction the worker verifies the
+original page again and dispatches the ordinary writer. Items one through the number of locators retain
+each new native receipt in order. Item zero is unchanged. Interrupted dispatch reuses that exact writer
+locator. Settlement then requires the entire sequence and a fresh winner pass. A missing witness, changed
+allocation, changed Source or changed body at the same version cannot authorize replacement. In particular,
+this protocol cannot restart a generation whose adopted Source step has itself become obsolete. Serving
+reads and withdrawal checks gain no authority from this maintenance record.
 
 `readPublicFilterRepairSettlement(pool, {queried, execution}, context)` in `public-filter-custody.ts`
 returns `PublicFilterRepairSettlementResult`; its settled value contains the retained definition, queried
@@ -2818,11 +3513,34 @@ complete window/chain and creation/change closure; an empty final step needs no 
 Search does not infer this from counts, a current equivalent page, callback completion or a serialized brand.
 For an exact bound Subject publication, the same native step invocation can supply the verified repair bodies.
 Search compares them to its retained intent. The other paths keep separate receipt and Account owner reads.
-A bounded pass checks contiguous linkage across every retained page, including empty pages. A fresh local
+A bounded pass checks contiguous linkage across every retained page, including empty pages.
+The ordinal and predecessor cursor is bound to the closed execution, registration, definition,
+queried cut and exact settlement excluding its renewable fence. When only the Source authority
+changes, retain this local prefix and restart every owner check, effect and winner. An insert,
+update or removal of a retained page or effect clears the prefix in the same transaction through
+the evidence trigger. A different execution starts at the first ordinal. A fresh local
 transaction compares the staged custody identity and evidence revision before it records the verified Source page. The same execution owns an ordinal and item cursor, unfinished copy sources and the latest
 effect coordinate per subject. A later call resumes from that cursor. The original intents, writer receipts
 and settlement locator keep their existing encoding. A terminal Source read verifies the original complete
 seal again before each attempt to authorize acknowledgement.
+
+For the first generation, [native maintenance](public-filter-custody.ts) can stage up to eight
+effect-bearing pages for distinct original Books. Each page must have exactly its item-zero comparison.
+An ordinary receipt, a replacement, a duplicate Subject or a larger input ends the run in order.
+The batch admits at most 64 KiB per intent, 4 KiB per comparison and 64 KiB per encoded document.
+The ordinary reader handles larger items. Source can share its immutable execution join. Each step,
+predecessor, current projection and ordered locator still needs independent verification outside the
+Search transaction. Reopen the same custody identity, authority revision, evidence revision and progress.
+Only the verified prefix can commit together. Each Subject must still have no unfinished projection,
+no prior command completion and no newer position in that revision.
+
+The [physical pass](existing-book-repair.ts) can reopen a separate run of at most eight such
+comparisons in home and Subject order. Keep the same per-key gate, owner, writer and copy locks.
+Check every current custody digest and require one versioned hit per original from a complete physical
+search. Match by document key and check every index, version and body regardless of hit order.
+A failed member earns the group no progress. A proven superseding writer returns one coordinate
+to the ordinary replacement path. The [native case](../../test/search/existing-book-repair.test.ts)
+covers a shared fold beside a replacement, reversed physical hits and rejection of a changed winner.
 
 Winner checks read the original receipts and exact native Search winners in bounded batches. Source-head
 and owner changes invalidate the page proof. Writer, gate, copy and native shard checkpoint changes
@@ -2831,6 +3549,18 @@ primary term in the native checkpoint, and rechecks the physical allocation, ori
 authority revisions before it writes the final fence. A stored fence alone cannot authorize acknowledgement.
 Subject and mixed targets retain their original receipt and refresh rules. Immutable release authority is
 resolved before taking the local checkout. Source operations use the native binding.
+
+For a Subject index, charge all 16 physical revision keys at opening and lock
+all 16 in the same order at closure. Require a complete vector both times.
+[A change in the last row](../../test/search/public-filter-repair-settlement.test.ts)
+invalidates a retained pass even when the Source revision stands still. An
+unstarted pass may initialize up to 16 keys. Allow 36 more keys for these three
+operations inside the same per-turn budget. Moving from four to 16 rows takes
+the chance of two uniformly distributed homes choosing the same row from one in
+four to one in 16. Doubling again would save at most another one in 32 such pairs
+and charge 32 extra keys per verification. Discovery, Source and acknowledgement
+clocks keep their four rows. The wider Subject vector invalidates old winner
+digests and never extends a retention or delivery deadline.
 
 The existing caller allowance charges all phases, including actual escaped intent and effect bytes, owner
 reads, SQL controls, refreshes and engine work. Nonterminal progress returns the original execution as

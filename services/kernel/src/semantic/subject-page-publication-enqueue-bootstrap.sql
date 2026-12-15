@@ -16,6 +16,9 @@ WITH subjects AS MATERIALIZED (
     SELECT generation, change_position
     FROM semantic.subject_page_publication
     WHERE route=subjects.route AND subject_id=subjects.subject_id
+      -- A complete original was built in the Subject command itself. Owner
+      -- changes still have their own repair rows, including arrivals in flight.
+      AND NOT (generation=1 AND readiness='ready' AND completed_position=change_position AND change_position>0)
     LIMIT 1
   ) point
   UNION ALL

@@ -1,7 +1,7 @@
 -- One routed point per candidate. Probe only the current label heads and the
 -- selected original-language property needed by Book's catalogue rendering.
 WITH limits AS (SELECT :label_limit::integer AS labels, :language_limit::integer AS languages)
-SELECT wanted.route, wanted.id::text AS id, home.position::text AS position,
+SELECT wanted.route, wanted.id::text AS id, home.epoch, home.position::text AS position,
        home.write_state AS "writeState", home.moved_to AS "movedTo",
        subject.type, subject.visibility, subject.security_revision::text AS "securityRevision",
        redirect.target::text AS redirect, COALESCE(state.ready, false) AS ready,
@@ -9,7 +9,7 @@ SELECT wanted.route, wanted.id::text AS id, home.position::text AS position,
        COALESCE(labels.wide, false) OR COALESCE(languages.wide, false) AS wide
 FROM unnest(:routes::integer[], :subject_ids::uuid[]) WITH ORDINALITY AS wanted(route, id, ordinal)
 LEFT JOIN LATERAL (
-  SELECT position, write_state, moved_to FROM core.partition
+  SELECT epoch, position, write_state, moved_to FROM core.partition
   WHERE partition_no = wanted.route / 16 LIMIT 1
 ) home ON true
 LEFT JOIN LATERAL (

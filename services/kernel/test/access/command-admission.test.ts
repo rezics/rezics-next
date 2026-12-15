@@ -1,3 +1,6 @@
+import { subjectAdmission } from '../../src/command/subject-birth.ts';
+import { createResourceCreationManifest } from '../../src/access/creation-manifest.ts';
+import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createReceiptTestPool } from '../support/receipt-test-pool.ts';
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
@@ -182,12 +185,24 @@ async function denied(promise: Promise<unknown>) {
     ),
   ).toBe(true);
 }
-function assertOneRead(f: Fixture) {
-  const reads = statements.filter(({ text }) => actorRead(text));
-  expect(reads).toHaveLength(1);
-  expect(reads[0]!.values).toEqual([routeOf(f.id), f.id]);
-  const read = statements.indexOf(reads[0]!);
+function assertOneRead(f: Fixture, prior?: 'account-profile-target') {
+  // readAccount uses the PostgreSQL text transport. Keep both operands exact.
+  const address = [String(routeOf(f.id)), f.id];
+  const time = statements.findIndex(({ text }) => text.includes('transaction_timestamp()'));
   const checkout = statements.findIndex(({ text }) => text === 'BEGIN ISOLATION LEVEL SERIALIZABLE');
+  expect(time).toBeGreaterThanOrEqual(0);
+  const reads = statements.filter(({ text }) => actorRead(text));
+  if (prior) {
+    // updateAccount resolves the profile authority before preparing the command.
+    // Its target can be the actor itself, but never supplies admission at T.
+    const target = reads.shift()!;
+    expect(target.values).toEqual(address);
+    expect(statements.indexOf(target)).toBeLessThan(time);
+  }
+  expect(reads).toHaveLength(1);
+  expect(reads[0]!.values).toEqual(address);
+  const read = statements.indexOf(reads[0]!);
+  expect(read).toBeGreaterThan(time);
   expect(read).toBeLessThan(checkout);
 }
 for (const local of [false, true]) {
@@ -286,7 +301,7 @@ test('captured lifecycle check stays stable while evidence refreshes per attempt
     { actor: f.actor, deadline: f.context.deadline },
     { accountId: f.id, key: Bun.randomUUIDv7(), patch: { displayName: 'fresh' } },
   );
-  assertOneRead(f);
+  assertOneRead(f, 'account-profile-target');
   await admin.query('UPDATE access.account SET minimum_authn_epoch=2 WHERE route=$1 AND account_id=$2', [
     routeOf(f.id),
     f.id,
@@ -297,6 +312,34 @@ test('captured lifecycle check stays stable while evidence refreshes per attempt
       { accountId: f.id, key: Bun.randomUUIDv7(), patch: { displayName: 'stale' } },
     ),
   );
+});
+test('prepared Subject admission cannot substitute a writer pool or a wrapped finalizer', async () => {
+  const f = await fixture();
+  const creation = {
+    async validate() {
+      return true;
+    },
+  };
+  const revision = { route: f.resource.route, id: newId(f.resource.route) };
+  const manifest = createResourceCreationManifest([
+    { resource: f.resource, type: 'semantic.subject', creator: f.id, creation },
+    { resource: revision, type: 'semantic.revision', creator: f.id, creation },
+  ]);
+  const authorization = parentCreationAuthorization({
+    access,
+    actor: f.actor,
+    action: 'subject:create',
+    parent: {
+      resource: GLOBAL_CONTEXT,
+      async validate() {
+        return true;
+      },
+    },
+    context: { ...f.context, resource: f.resource, creation, manifest },
+  });
+  expect(typeof subjectAdmission(authorization, pool)).toBe('function');
+  expect(subjectAdmission(authorization, admin)).toBeUndefined();
+  expect(subjectAdmission({ ...authorization }, pool)).toBeUndefined();
 });
 test('parent creation forwards trusted attempt admission without duplicate refresh', async () => {
   const f = await fixture();

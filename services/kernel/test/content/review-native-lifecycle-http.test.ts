@@ -6,6 +6,7 @@ import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
 import readPolicy from '../../src/content/read-publication-policy.sql';
 import type { CloudEvent } from '../../src/events/log.ts';
 import {
+  createReviewDiscoveryEffect,
   openReviewDiscoveryWork,
   processReviewDiscoveryPage,
   readReviewDiscoveryProgress,
@@ -645,7 +646,28 @@ test('review gate admission records empty source progress and delivers existing 
     }
     const birth = (id: string) => original(id, 'com.rezics.subject.created.v1');
     const source = await birth(await f.subject('Review admission without an existing dependency'));
+    const confirmEmpty = async (event: CloudEvent) => {
+      const [, home, epoch] = /:(\d+)\.(\d+)$/.exec(event.source)!;
+      const envelope = {
+        partition: Number(home),
+        epoch: Number(epoch),
+        position: BigInt(event.sequence),
+        events: [event],
+      };
+      const client = await pool.connect();
+      try {
+        return await createReviewDiscoveryEffect(pool).emptyOriginals!.confirm(client, [
+          { envelope, eventSeq: 0, workflowId: 'empty-gate' },
+        ]);
+      } finally {
+        client.release();
+      }
+    };
+    expect(await confirmEmpty(source)).toEqual(['empty-gate']);
+    expect(await confirmEmpty({ ...source, id: crypto.randomUUID() })).toEqual([]);
+    expect(await confirmEmpty({ ...source, data: { id: source.subject, extra: true } })).toEqual([]);
     const empty = (await openReviewDiscoveryWork(pool, source))!;
+    expect(await confirmEmpty(source)).toEqual([]);
     expect(await readReviewDiscoveryProgress(pool, empty)).toMatchObject({
       complete: true,
       version: '2',
@@ -672,6 +694,7 @@ test('review gate admission records empty source progress and delivers existing 
 
     const existing = await f.subject('Review admitted before its Subject event was processed');
     const published = await createReview(f, f.author, existing, 'Present at admission');
+    expect(await confirmEmpty(await birth(existing))).toEqual([]);
     const pending = (await openReviewDiscoveryWork(pool, await birth(existing)))!;
     expect(await readReviewDiscoveryProgress(pool, pending)).toMatchObject({ complete: false, version: '1' });
     expect(await processReviewDiscoveryPage(pool, pending)).toMatchObject({
@@ -697,7 +720,9 @@ test('review gate admission records empty source progress and delivers existing 
     );
     if (!admission) throw new Error('Review admission statement was not observed');
     const barrier = observer.hold({ statement: admission.statement }, 'after');
-    const delayed = openReviewDiscoveryWork(pool, await birth(later));
+    const laterEvent = await birth(later);
+    expect(await confirmEmpty(laterEvent)).toEqual(['empty-gate']);
+    const delayed = openReviewDiscoveryWork(pool, laterEvent);
     const arriving = await (async () => {
       try {
         await barrier.entered;
@@ -708,6 +733,7 @@ test('review gate admission records empty source progress and delivers existing 
       }
     })();
     const raced = (await delayed)!;
+    expect(await confirmEmpty(laterEvent)).toEqual([]);
     expect(await readReviewDiscoveryProgress(pool, raced)).toMatchObject({ complete: true, version: '2' });
     const post = await original(arriving.threadId, 'com.rezics.content.thread.created.v1');
     const direct = (await openReviewDiscoveryWork(pool, post))!;

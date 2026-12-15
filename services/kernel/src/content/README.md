@@ -2225,6 +2225,27 @@ Review invalidation children use their native source partition key on the partit
 Original-envelope validation, durable workflow IDs and replay remain unchanged.
 
 The default Content supervisor registers `content.review-census.sweep` and its persistent hourly schedule.
+In each group of at most 100 homes the scheduling step checks installations
+and active home state on a native read snapshot. For a new active home with
+no move it seeks the first raw Review key in the home's 16 routes using
+`thread_review_discovery_population_idx`. One key is sufficient even when
+the Review is hidden, deleted or otherwise excluded. With no key, defer
+installation to a future sweep, even during invalidation. This creates no
+durable partition workflow, position, generation, proof of public absence
+or negative cache. The next sweep performs the seek again. A Review arriving
+after selection still uses normal publication and invalidation. Explicit
+maintenance can still install an empty page. Pending invalidation keeps
+the original initialization path for populated homes and continues to
+withhold every public census result. Existing installations keep their own
+continuation, reset, cut comparison and cleanup rules. The [growth check](../../test/content/growth-review-discovery.test.ts)
+includes a 100-home selection with a growing population on one of them.
+Opening and continuation seek the raw Review prefix on this index first.
+Only these keys may consult the first Post and latest lifecycle change.
+Read each through its own point lookup, retaining a Review with a missing
+Post for the ordinary disclosure decision. Both the cursor and exhaustion
+still count the withheld candidates. The growth check places unrelated
+discussions before the matching prefix and probes the middle and end of
+the populated route as well.
 Each sweep runs at most eight partition children concurrently. Each child processes at most eight durable pages,
 including cut resets, then yields to the next scheduled turn. It stops on exhaustion, preparing or unavailable;
 exceptions use the bounded durable-step retry policy. Every page constructs the anonymous native source with the
@@ -3008,6 +3029,11 @@ in current feed advice. The client publishes this dependency-free module for Web
 requires the target's own access checks. Arrow layout, Realm scoring weights and the wider stored vocabulary
 have no role in granting a write. Clearing a slot does not require its old kind to be enabled.
 
+Thread and post reaction sets and clears check current read access before consulting a receipt, even on an
+exact retry. If Access denies `board:read`, `thread:read` or `post:read` in the target chain, the caller receives
+`404 not_found` with `not_applied`, just like a missing target. Denial of `reaction:set` on a readable target
+returns `403 forbidden`.
+
 The retained Content slot implementation understands upvote, downvote, like, love, laugh, insightful and sad.
 A Subject reaction requires an admitted actor with `reaction:set` on the Global Context (route 0)
 and a readable Subject at the same authorization time. After semantic setup,
@@ -3036,8 +3062,23 @@ kind after clearing. Deltas come from that projected slot, never the event's pre
 actor in the same source partition still contributes. Slot, per-partition counts, totals and subject reactor changes
 commit atomically, with aggregate kinds locked in a fixed order. Replays and stale actor events change nothing.
 Installation freezes native slot writers and rebuilds this derived state once, recording each source partition's
-cutover; older events are already represented, including cleared slots. Runtime reads that one source cutover before
-releasing its checkout and updating one target, with no source history scan or producer changes.
+cutover. Older events are already represented, including cleared slots.
+
+The [registered reaction effect](reaction-projection.ts) runs on the ordinary effects queue. Each original
+retains its source home, workflow, receipt and cutover point read. The worker admits eight deliveries, with one
+active per effect and source partition. Concurrent deliveries for the same target kind and ID can gather for up
+to 4 ms during those source reads. A full group starts immediately. Each source releases its checkout before
+the target transaction. Failed sources reject independently. Other targets can commit in parallel.
+
+The target transaction holds its partition active through commit. In actor ID order the highest incoming
+epoch and position for each actor compete with the stored slot. Only accepted rows can change counts or Subject
+membership. Each source and kind receives one signed net change, including a zero change when its watermark
+advances. A missing counter starts with the newly added votes. The total for each kind receives the sum of
+the **actual** counter changes and the newest accepted version for that kind. Fixed source and kind order
+prevents opposing switches from taking the same aggregate locks in reverse order. A failed write rolls back
+the complete target group. Each participating workflow can complete its own receipt only after commit, and a
+lost acknowledgment returns through the same actor comparison. The direct log reader settles each bounded
+wave before advancing its checkpoint. The actor's immediate read still comes from the native slot.
 
 Board activity is a separate monotone value from its source watermark: a delayed post creation can advance activity
 even after a revision from the same or a later envelope. Such an update retains the newer source revision and
@@ -3120,9 +3161,24 @@ this change adds no deletion path.
 
 #### Subject reaction relay
 
-- Touches: one source cutover point read, then one actor contribution CAS, at most two per-partition count/total upserts and one reactor upsert or delete in the subject's partition in one transaction.
-- Bound: constant statements. Blocks O(log R).
-- Growth check: `test/content/growth-reactions.test.ts`, `Subject reaction relay`, at 64, 512 and 4096 reactors.
+- For N concurrent eligible deliveries in one group (1–8), pay N source cutover probes and one target transaction.
+  The target takes one partition lock, at most N contribution locks, up to 2N source/kind rows, seven total rows
+  and N Subject memberships. It uses BEGIN, the owner check, the slot comparison, at most one aggregate write,
+  at most one delete and one upsert for membership, and COMMIT. A separate target pays its own transaction.
+  Durable dispatch and completion remain per original. The projection cost is O(N log R) in R reactors.
+- [Native effect coverage](../../test/content/reaction-effect-batch.test.ts) verifies simultaneous delivery,
+  independent targets, source cutover, failure, replay and competing receivers.
+  `test/content/growth-reactions.test.ts` covers 64, 512 and 4096 reactors.
+
+In native run `mxnx2xcr-4ef9bf7d`, eight upvotes from distinct actor homes to one Subject reached the
+registered effect together. The target committed 25 rows in one transaction (eight contributions, eight
+source counts, one total and eight memberships). The cold wave used 23 SQL statements, including nine
+concurrent Reylo schema checks. A second DBOS wave without a start barrier also acquired one owner lock
+and updated one total, using 14 statements. Serial delivery to one target used 56 statements, eight
+transactions and eight total writes. Eight independent targets cost the same as serial delivery in those
+units, but seven could commit while the eighth waited on an owner transfer. The counts cover the projector.
+Workflow dispatch, source commands and durable receipt updates still run per original. Different arrival
+times or workers can split the group and a lone delivery can pay the full 4 ms gather interval.
 
 ## Covers
 
@@ -3796,6 +3852,11 @@ commits. The participant processes at most 50 keys per page and never holds a co
 Locator effects add one locked point read, or one insert for the account's first locator; closing the fence is one
 account-partition statement.
 
+Pending pages enqueue their existing successor with its delay in the governance queue. A retained moderation
+statement schedules its purge the same way using the earliest remaining expiry. This releases the running
+workflow's place while keeping the work durable. Repeated handoffs retain the first scheduled time for the
+same workflow ID. Each purge checks the owner clock again before clearing statements.
+
 The retention inventory is:
 
 | Store                                                   | Erasure disposition                                                                                                                                                         | Retained data and purpose                                                                                                             | Trigger                                                        |
@@ -3982,6 +4043,42 @@ Realm membership and ban checks apply before serialization.
 
 Content setup writes one installation marker and one Global `reaction:set` grant once. The Global grant growth
 check uses scales [256, 1024, 4096] with the series rule.
+
+### Scheduled board rank refresh
+
+Every ten minutes UTC, `content.board-rank.refresh` checks the configured homes in windows of at most 128.
+Each durable selection step gets a fresh Content clock reading and a 30-second wall-clock budget. It records
+the elected homes in request order. Recovery reuses that list. The workflow patch preserves the original
+eight-home step sequence for sweeps already in progress. Each new sweep starts at the beginning, including
+after a missed tick. The schedule has no automatic backfill.
+
+One read joins only consecutive requested homes into route ranges. Within each range it seeks the first
+nonzero rank in `board_thread_rank_refresh_idx`, ordered by route and then oldest refresh time. A fresh first
+row rules out that route. A row last refreshed at least ten minutes ago elects the entire home. The next seek
+starts after that route or elected home. For H homes in R disjoint ranges this takes at most 16H + R index
+seeks, including one possible empty tail per range. The bound counts logical probes. Each probe can incur
+index traversal and heap visibility work.
+
+The selection grants no locks. Up to eight elected owners run concurrently. Each checks its own current time
+and eligibility again in a separate read-committed transaction, locking at most 500 candidates with
+`FOR UPDATE SKIP LOCKED`. A concurrent refresh can leave zero rows to update. Locked or newly due rows remain
+eligible for later sweeps.
+
+For the default 4,096 consecutive homes and D elected owners, one successful sweep uses 32 + D Content pool
+checkouts before retries. With no active ranks, each window needs one seek and the sweep uses 32 checkouts
+instead of 4,096, a 128-fold reduction. With every home due the selection adds 32 reads. These counts exclude
+DBOS bookkeeping. `test/content/board-rank-partition.test.ts` covers gaps, the inclusive cutoff and lock
+recovery. `test/content/board-hot-refresh.test.ts` checks the index probes against a dense fresh route.
+
+The same check measures a fresh 500-row batch at 128,000, 512,000 and 2,048,000 background candidates.
+Each candidate has its own Realm, revision, policy, thread entry and reaction total. The private growth database
+uses ordinary triggers for every due batch and the first 32 background rows of each scale. Two disposable
+admin connections initialize the remaining background rows in sets, including the seven related membership,
+follow, discovery and moderation rows per candidate. Replica mode on those connections bypasses row triggers
+and foreign keys during setup. Every write count is checked and both ends of each lane verify persisted
+identity links. The connections are destroyed before restoring the shared counters and checking them against
+the ordinary slice. Population setup has a cumulative 300-second guard. The original 180 seconds still cover
+the rest of the series, including vacuum, analysis, warm-ups, retries, measurement and cleanup.
 
 ### Board pins
 
@@ -4413,6 +4510,15 @@ cannot be associated with an account after migration; they contain no identifier
   reservation, one target-home ticket transaction and one board activation transaction. The legacy hash handoff
   adds at most one actor point read/update/delete. The normal command then uses its existing target-home Access,
   receipt and write path.
+- Realm participation costs one `realm:participate` evaluation per posting attempt at the same authoritative
+  time as its live `thread:create` or `post:create` check. A fresh opening or reply uses two attempts, one for
+  receipt preflight and one for the write. Even at zero interval, admission fences a concurrent policy change.
+  An existing receipt ends the request after the first attempt. Each transaction retry requires fresh evidence.
+  [Realm participation coverage](../../test/content/realm-participation.test.ts) checks these time identities
+  on creation and replay and repeats the opening bound as unrelated Realms, memberships and bans grow.
+  Each scale includes completed permits linked to their target tickets, revisions and receipts, plus unrelated
+  actors with outstanding reservations on the same board. Every opening repetition checks that actor, permit
+  and ticket lookups execute without sequential scans.
 - Bound: at most 20 slow-protocol statements over three sequential checkouts, plus the existing bounded Access
   evidence/formula and command executor work; at most one selected actor, one permit and one ticket. The legacy
   handoff may inspect two actor keys. No thread, account, permit-history or board enumeration; indexed blocks are
@@ -5237,14 +5343,19 @@ probes. Keep identity, scopes, membership, denials and live time. Verify signed
 account home, state, creation, fence and epoch. Check Realm, Thread, access and chain fingerprints.
 Block ineligible subtrees. Fail closed. Purchases never grant ancestors or Threads.
 
-For direct members read the range and [heads](read-discussion-heads.sql) on one snapshot.
-Reopen after Access preparation. Read revisions and restrictions together without bodies.
-Use those rows for eligibility only on this checkout. On each side of hydration disclose the
-Thread, then probe author erasure before the range. Only an exact uncited published opening
-with unchanged chain, place, home epochs and complete order without refill or enrichment can
-close in the Post snapshot. Decide all Posts then the Thread before bytes. Recheck Realm
-independently around each disclosure. Otherwise close separately. Keep list, delegation,
-barrier and other compositions' individual checks.
+On each side of hydration disclose the Thread and probe author erasure before the range.
+For direct members the [opening seek](read-discussion-heads.sql) keeps raw microsecond keys,
+including one lookahead before any filtering. Join only consumed rows to current revisions and
+restrictions. Release before Access preparation. Reopen exact IDs on another snapshot. Only an
+uncited published opening with unchanged chain, place, epochs and complete order without refill
+or enrichment may close in that snapshot. Decide Posts then Thread before bytes. Recheck Realm
+independently. Keep separate checks for lists, delegation, barriers and other compositions.
+
+For a full direct opening the [action reader](viewer-actions.ts) reopens all 21 exact heads
+under its own snapshot. Require all ancestors in the set. Resolve one publication place and
+ban, then evaluate Realm, Thread and every Post path. Share preparation only between the two
+native owners here. Consume the Post results once on this client and instant. Keep every
+mounted operation check. Changed or incomplete paths use the ordinary source readers.
 
 Retain at most 21 decoded unrestricted published uncited documents per member request. Match chain,
 revision, epoch and [SHA-256](../../db/content/schema.sql) after fresh authorization. Rebuild metadata.
@@ -5281,10 +5392,10 @@ run separately.
   (partition and account) and one [Access decision](../access/README.md#read-decisions-prepare)
   over at most 100 Posts per phase. An unchanged, uncited signed opening with 20 unrestricted
   replies uses two decisions including the opening, no Commerce probes, one opening body,
-  two point reopens, two erasure checks and one batch of 20 reply bodies. Its two range seeks
-  and four metadata sets require four Thread snapshots. The sets read 84 selected heads and check
-  their restrictions once each. Charge any off-page ancestors separately. A full continuation
-  loads its own opening and 20 replies. Charge fallback metadata, exact reads and buyer facts.
+  two point reopens, two erasure checks and one batch of 20 reply bodies. Two opening seeks
+  and two exact reopens check 84 heads and restrictions across four Thread snapshots. The action
+  snapshot checks 21 more, with one container key for 22 references. Charge fallback sources,
+  off-page ancestors, exact reads and buyer facts. Continuations read their own opening and replies.
   Count Accounts, Semantic/citations, watch, slow-mode, action and reaction reads on their own homes.
   Charge one activity selection and at most two confirmations of one Thread and policy under the same
   deadline. Each uses its own [native snapshot](#installed-conversation-activity-batch).

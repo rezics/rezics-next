@@ -87,13 +87,14 @@ import { readScopeLeafEvidence } from '../semantic/scope-leaf-evidence.ts';
 import { readBookPageSummaries, readSubjectSummaries } from '../semantic/summaries.ts';
 import { openPublishedBookCards, prepareBookCardMembership } from '../semantic/book-card-publication.ts';
 import { bindSearchNativeCapabilities, type SearchNativePorts } from '../search/composition.ts';
-import { createKernelActionCatalogue } from '../http/kernel.ts';
 import type { Access } from '../request/access.ts';
 import type { SearchNativeAccessInput } from '../search/work.ts';
 
 /** Build the complete native Access without compiling an HTTP request host. */
 export function composeSearchNativeAccess(input: SearchNativeAccessInput): Access {
   let access: Access | undefined;
+  // HTTP executors also import this module. Only the standalone authority host needs every route owner.
+  const { createKernelActionCatalogue } = require('../http/kernel.ts') as typeof import('../http/kernel.ts');
   createKernelActionCatalogue({
     pool: input.pool,
     routeKey: input.routeKey,

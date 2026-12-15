@@ -8,12 +8,23 @@ import {
 } from '../../src/semantic/search-candidate-page.ts';
 import permissionTime from '../../src/access/permission-time.sql';
 import { subjectDetailEligibilityClockSql } from '../../src/semantic/eligibility.ts';
+import { subjectDetailSingleHolderSql } from '../../src/semantic/subject-detail-primary-batch.ts';
 import anonymousPermission from '../../src/access/permission-check-anonymous.sql';
+import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
+import { SESSION_HEADER } from '../../src/http/request.ts';
+import { Admission } from '../../src/http/admission.ts';
+import { runCommand } from '../../src/command/command.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
+import { LINK_KEYS_CHANGED } from '../../src/semantic/events.ts';
+import { linkProjection } from '../../src/semantic/links.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createSemanticCopyWorkEvidencePort } from '../../src/search/composition.ts';
 import { beginSemanticErasure, stepSemanticErasure } from '../../src/semantic/account-erasure.ts';
-import { openPublishedBookCards, prepareBookCardMembership } from '../../src/semantic/book-card-publication.ts';
+import {
+  openPublishedBookCards,
+  prepareBookCardMembership,
+  prepareBookCardPublication,
+} from '../../src/semantic/book-card-publication.ts';
 import { readListPresentationFacts } from '../../src/semantic/copy-work-application.ts';
 import { readSubjectSummaries } from '../../src/semantic/summaries.ts';
 import { publicGlobalRelationPreviewSql } from '../../src/semantic/current-relations.ts';
@@ -23,7 +34,8 @@ import {
   warmBookCardPublicationPage,
 } from '../../src/semantic/book-card-publication-store.ts';
 import { withBoundedReadOnlyTransaction, withQueryAccounting } from '../../src/database/pool.ts';
-import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
+import { citedValue, createListPresentationFixture, listRouteKey } from './support/list-presentation-fixture.ts';
+import { subjectTarget } from '../../src/semantic/subject.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import fullSummaries from '../../src/semantic/summaries-read.sql';
 import listSecurityFloors from '../../src/semantic/public-filter-identity-floors.sql';
@@ -77,6 +89,8 @@ test('native Book card delivery warms locale changes and statement visibility be
     };
     const created = 'com.rezics.subject.created.v1';
     const original = await event(book, created);
+    expect(effect.isNoop(original)).toBe(true);
+    expect(effect.isNoop({ ...original, type: 'com.rezics.subject.visibility_changed.v1' })).toBe(false);
     const bilingual = ['zh-Hant', 'en'];
     const detail = async (id = book, languages = bilingual, stockRelations = false) => {
       const trace = observeSql(fixture.pool);
@@ -114,19 +128,30 @@ test('native Book card delivery warms locale changes and statement visibility be
         );
         const accessInputs = records.flatMap((record, offset) => {
           if (!record.statement.includes('AS "accessObservation"')) return [];
-          const snapshot = records.slice(offset + 1).filter((next) => next.connectionId === record.connectionId);
-          const commit = snapshot.findIndex(({ statement }) => /^COMMIT/.test(statement));
-          expect(commit).toBeGreaterThanOrEqual(0);
-          const formulas = snapshot
-            .slice(0, commit)
+          const before = records
+            .slice(0, offset)
+            .findLast(
+              (row) => row.connectionId === record.connectionId && /^(BEGIN|COMMIT|ROLLBACK)/.test(row.statement),
+            );
+          const explicit = before?.statement.startsWith('BEGIN') === true;
+          const after = records.slice(offset + 1).filter((next) => next.connectionId === record.connectionId);
+          const end = explicit
+            ? after.findIndex(({ statement }) => /^COMMIT/.test(statement))
+            : after.findIndex(({ statement }) => /^(BEGIN|WITH )/.test(statement));
+          if (explicit) expect(end).toBeGreaterThanOrEqual(0);
+          const formulas = after
+            .slice(0, end === -1 ? after.length : end)
             .filter(({ statement }) => statement === anonymousPermission['~standard'].query.text);
-          return [{ packet: record.statement.includes(" - 'result' AS variant"), formulas: formulas.length }];
+          return [{ packet: record.statement.includes(" - 'result' AS variant"), explicit, formulas: formulas.length }];
         });
         return {
           response,
           statements: records.length,
+          singleHolders: records.filter(({ statement }) => statement === subjectDetailSingleHolderSql).length,
           transactions: records.filter(({ statement }) => /^BEGIN\b/i.test(statement)).length,
           reconstructed: nativeBookRead.length,
+          currentLabels: records.filter(({ statement }) => statement.includes('FROM selected WHERE labels IS NOT NULL'))
+            .length,
           published: records.filter(({ statement }) => statement.includes(" - 'result' AS variant")).length,
           closingInputs: records.filter(({ statement }) => statement.includes(' AS lookahead_ready')).length,
           relationPreviews:
@@ -152,11 +177,11 @@ test('native Book card delivery warms locale changes and statement visibility be
     const stockDetail = await detail();
     expect(stockDetail.response.status).toBe(200);
     expect(stockDetail.response.body.summary.label).toEqual({ value: 'Initial native Book', language: 'en' });
-    expect((await detail(book, ['zh-Hant'])).response.body.summary.label).toEqual({
-      value: '日本語の書名',
-      language: 'ja',
-    });
-    expect(stockDetail.reconstructed).toBeGreaterThan(0);
+    const originalLanguage = await detail(book, ['zh-Hant']);
+    expect(originalLanguage.response.body.summary.label).toEqual({ value: '日本語の書名', language: 'ja' });
+    expect(originalLanguage.reconstructed).toBeGreaterThan(0);
+    expect(stockDetail.currentLabels).toBe(1);
+    expect(stockDetail.reconstructed).toBe(0);
     expect(stockDetail.published).toBe(0);
     expect((await read([book, retained])).size).toBe(0);
     await effect.run(original);
@@ -168,8 +193,8 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(publishedDetail.eligibilityTimes).toBe(1);
     expect(publishedDetail.standaloneAccessTimes).toBe(0);
     expect(publishedDetail.accessInputs.toSorted((a, b) => Number(a.packet) - Number(b.packet))).toEqual([
-      { packet: false, formulas: 0 },
-      { packet: true, formulas: 0 },
+      { packet: false, explicit: false, formulas: 0 },
+      { packet: true, explicit: false, formulas: 0 },
     ]);
     let expiredDatabaseClock = false;
     const expired = await withQueryAccounting(
@@ -192,7 +217,9 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(publishedDetail.response).toEqual(previousRelations.response);
     expect(publishedDetail.response.body.subject.statements['schema:author'][0].value.content).toBe(author);
     expect(publishedDetail.response.body.subject.statements['schema:inLanguage'][0].value.content).toBe('ja');
-    expect(publishedDetail.relationPreviews).toBe(1);
+    expect(publishedDetail.singleHolders).toBe(1);
+    expect(publishedDetail.relationPreviews).toBe(0);
+    expect(previousRelations.relationPreviews).toBe(1);
     expect(publishedDetail.relationLocators).toBe(0);
     expect(publishedDetail.relationCompacts).toBe(0);
     expect(publishedDetail.relationSources).toBe(0);
@@ -227,7 +254,11 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(withEdition.published).toBe(1);
     expect(withEdition.closingInputs).toBe(1);
     expect(withEdition.reconstructed).toBe(0);
-    expect(withEdition.accessInputs.find(({ packet }) => packet)).toEqual({ packet: true, formulas: 0 });
+    expect(withEdition.accessInputs.find(({ packet }) => packet)).toEqual({
+      packet: true,
+      explicit: false,
+      formulas: 0,
+    });
     expect((await read([editionBook])).get(editionBook)?.summaryInputs.edition).toBe(edition);
     const loaded = await read([retained, book]);
     expect(loaded.get(book)?.summary.label?.value).toBe('Initial native Book');
@@ -412,8 +443,23 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(advanced.response).toEqual(publishedDetail.response);
     expect(advanced.published).toBe(1);
     expect(advanced.closingInputs).toBe(1);
-    expect(advanced.reconstructed).toBe(1);
+    expect(advanced.reconstructed).toBe(0);
     expect(advanced.transactions).toBe(publishedDetail.transactions);
+    // Edition changes need additional evidence. Discard the implicit read and
+    // reopen the complete packet on the reconstruction's RR snapshot.
+    await fixture.db.admin.query('SELECT semantic.bump_title_input_home_revision($1)', [
+      partitionOf(routeOf(editionBook)!),
+    ]);
+    const editionAdvanced = await detail(editionBook);
+    expect(editionAdvanced.response).toEqual(withEdition.response);
+    expect(editionAdvanced.published).toBe(2);
+    expect(editionAdvanced.closingInputs).toBe(2);
+    expect(editionAdvanced.accessInputs.filter(({ packet }) => packet).map(({ explicit }) => explicit)).toEqual([
+      false,
+      true,
+    ]);
+    expect(editionAdvanced.reconstructed).toBe(1);
+    expect(editionAdvanced.transactions).toBe(withEdition.transactions + 1);
 
     const edited = await fixture.call(
       'PATCH',
@@ -425,11 +471,22 @@ test('native Book card delivery warms locale changes and statement visibility be
       { 'if-match': '"1"' },
     );
     expect(edited.status).toBe(200);
+    // The English label edit emits both Link key walks. Require the
+    // source checkpoint to cover them before returning the author edge.
+    const revision = await event(book, 'com.rezics.subject.revised.v1');
+    expect((await event(book, LINK_KEYS_CHANGED)).sequence).toBe(revision.sequence);
+    const pendingDetail = await detail();
+    expect(pendingDetail.response).toMatchObject({
+      status: 503,
+      body: { code: 'semantic_not_ready', retryable: true },
+    });
+    expect(pendingDetail.response.body).not.toHaveProperty('subject');
+    const projected = await linkProjection(fixture.pool).run(partitionOf(routeOf(book)!));
+    expect(projected).toMatchObject({ status: 'read', position: BigInt(revision.sequence) });
     const changedDetail = await detail();
     expect(changedDetail.response.status).toBe(200);
     expect(changedDetail.response.body.summary.label.value).toBe('Revised native Book');
     expect(changedDetail.reconstructed).toBeGreaterThan(0);
-    const revision = await event(book, 'com.rezics.subject.revised.v1');
     await effect.run(revision);
     await effect.run(original);
     await readPublishedBookCards.discard(fixture.pool, new Map([[book, loaded.get(book)!]]));
@@ -649,3 +706,338 @@ test('native Book candidate content rechecks a discarded scalar even when the op
     await fixture.close();
   }
 });
+
+test('native Book Detail closes a single label before independently admitting its changed keyword', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 17 });
+  const fixture = await createListPresentationFixture({ poolMax: 1, admission });
+  try {
+    const tag = await fixture.create('skos:Concept', {}, { en: 'Public topic' });
+    const book = await fixture.create(
+      'schema:Book',
+      {
+        'schema:keywords': tag,
+        'schema:wordCount': { amount: '+100001', unit: '1' },
+      },
+      { en: 'One native label' },
+    );
+    // The classification link doesn't populate the Book's displayed relation
+    // slots. Its quantity still needs the live author's exact fence and epoch.
+    const deps = { ...(await fixture.deps()), coLocatedHomes: true as const };
+    const options = { languages: ['en'], workContext: true };
+    const evidence = createSemanticCopyWorkEvidencePort();
+    const card = await prepareBookCardPublication(deps, book, options, evidence);
+    const opened = openPublishedBookCards(deps, [book], options, evidence, new Map([[book, card!]]))!;
+    expect(opened.facts).toEqual(await readListPresentationFacts(deps, [book], options));
+    const check = async () => {
+      const prepared = await opened.prepare();
+      return () => withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, prepared);
+    };
+    const observed = observeSql(fixture.pool, true);
+    try {
+      const first = await check();
+      expect(await first()).toBe(true);
+      const closing = observed.records.filter(({ preparedName }) => preparedName === 'semantic_list_scalar_close_v1');
+      expect(closing).toHaveLength(1);
+      expect(closing[0]!.parameters[1]).toEqual([fixture.accounts.editor]);
+      expect(
+        observed.records.filter(({ preparedName }) => preparedName === 'semantic_list_account_observation_v1'),
+      ).toHaveLength(0);
+      const ordinary = await check();
+      expect(
+        await withQueryAccounting(
+          {
+            connection: (dispatch) => dispatch(),
+            query: (_sql, _parameters, dispatch) => dispatch(),
+          },
+          ordinary,
+        ),
+      ).toBe(true);
+      expect(
+        observed.records.filter(({ preparedName }) => preparedName === 'semantic_list_account_observation_v1'),
+      ).toHaveLength(1);
+      expect(
+        observed.records.filter(({ preparedName }) => preparedName === 'semantic_list_scalar_close_v1'),
+      ).toHaveLength(1);
+      const prepared = await check();
+      const fence = (enabled: boolean) =>
+        fixture.db.admin.query('UPDATE access.account SET authn_fenced=$3 WHERE (route,account_id)=($1,$2)', [
+          routeOf(fixture.accounts.editor),
+          fixture.accounts.editor,
+          enabled,
+        ]);
+      expect((await fence(true)).rowCount).toBe(1);
+      try {
+        expect(await prepared()).toBe(false);
+      } finally {
+        await fence(false);
+      }
+      const restored = await check();
+      expect(await restored()).toBe(true);
+    } finally {
+      await observed.close();
+    }
+    const read = (languages = 'zh-Hant,en') =>
+      fixture.call('GET', '/v1/subjects/' + book, undefined, 'anonymous', {
+        'accept-language': languages,
+      });
+    const stock = () =>
+      withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          query: (_sql, _parameters, dispatch) => dispatch(),
+        },
+        () => read(),
+      );
+    const before = await stock();
+    expect(before.status).toBe(200);
+    expect(before.body.summary.label).toEqual({ language: 'en', value: 'One native label' });
+    expect(before.body.related[tag].labels.en).toBe('Public topic');
+    const trace = observeSql(fixture.pool, true);
+    try {
+      expect(await read()).toEqual(before);
+      const checks = trace.records.filter(
+        ({ preparedName }) => preparedName === 'semantic_book_detail_display_points_v1',
+      );
+      expect(checks).toHaveLength(2);
+      expect(checks.map((row) => JSON.parse(String(row.parameters[0])).map((key: { id: string }) => key.id))).toEqual([
+        [book],
+        [tag],
+      ]);
+      const raw = (id = book, signal?: AbortSignal) =>
+        fixture.kernel.handle(
+          new Request('http://kernel.test/v1/subjects/' + id, {
+            ...(signal && { signal }),
+            headers: { 'accept-language': 'zh-Hant,en' },
+          }),
+        );
+      const start = trace.records.length;
+      const warmed = await Promise.all(Array.from({ length: 4 }, () => raw()));
+      const statements = trace.records.slice(start);
+      expect(statements.map(({ preparedName }) => preparedName)).toEqual(['semantic_public_book_detail_v1']);
+      for (const response of warmed) {
+        expect(response.status).toBe(200);
+        expect(response.headers.get('etag')).toBe('"1"');
+        expect(response.headers.get('cache-control')).toBe('no-cache');
+        expect(response.headers.get(SESSION_HEADER)).toBeTruthy();
+        expect(await response.text()).toBe(JSON.stringify(before.body));
+      }
+      // A harmless, unconsumed position must not make one Book pay for
+      // reconstruction on every visit. No worker or checkpoint runs here.
+      const maintenance = (id: string) =>
+        runCommand(fixture.pool, { partition: partitionOf(routeOf(id)!) }, async () => ({
+          value: null,
+          events: [{ type: 'com.rezics.fixture.created.v1', data: {} }],
+        }));
+      const lag = await maintenance(book);
+      const settled = async (languages?: string, delayed = true) => {
+        const from = trace.records.length;
+        expect(await read(languages)).toEqual(before);
+        expect(trace.records.slice(from).map(({ preparedName }) => preparedName)).toEqual([
+          'semantic_public_book_detail_v1',
+          ...(delayed ? ['semantic_public_book_detail_delayed_v1'] : []),
+        ]);
+      };
+      await settled();
+      // A cold visitor can publish from the same fully checked interval.
+      expect(await read('ja,en')).toEqual(before);
+      await settled('ja,en');
+      const home = partitionOf(routeOf(book)!);
+      const alter = (count: number) =>
+        fixture.db.admin.query(
+          'UPDATE core.outbox SET event_count=$3 WHERE partition_no=$1 AND position=$2 AND event_seq=0',
+          [home, lag.position.toString(), count],
+        );
+      expect((await alter(2)).rowCount).toBe(1);
+      try {
+        const blocked = await raw();
+        expect(blocked.status).toBe(503);
+        const refusal = await blocked.json();
+        expect(refusal).toMatchObject({ code: 'semantic_not_ready', retryable: true });
+        expect(refusal).not.toHaveProperty('subject');
+      } finally {
+        await alter(1);
+      }
+      expect(await linkProjection(fixture.pool).run(home)).toMatchObject({ status: 'read', position: lag.position });
+      expect(await read()).toEqual(before);
+      await settled(undefined, false);
+
+      // A second original can share the home and the keyword without touching
+      // this holder. A cold visit and every subsequent disclosure owe the same
+      // interval proof. None of them can release the actual Links checkpoint.
+      const siblingKey = () => {
+        for (let n = 1; n <= 65_536; n++) {
+          const key = '7a000000-0000-4000-8000-' + String(n).padStart(12, '0');
+          if (partitionOf(subjectTarget(listRouteKey, fixture.accounts.editor, key).route) === home) return key;
+        }
+        throw new Error('Missing same-home Subject key');
+      };
+      const sibling = await fixture.call(
+        'POST',
+        '/v1/subjects',
+        {
+          type: 'schema:Book',
+          labels: { en: 'Independent title' },
+          statements: {
+            'schema:keywords': [citedValue('schema:keywords', tag)],
+            'schema:wordCount': [citedValue('schema:wordCount', { amount: '+100002', unit: '1' })],
+          },
+        },
+        'editor',
+        { 'idempotency-key': `"${siblingKey()}"` },
+      );
+      expect(sibling.status).toBe(201);
+      expect(sibling.body.subject.id).not.toBe(book);
+      expect(partitionOf(routeOf(sibling.body.subject.id)!)).toBe(home);
+      expect(await read()).toEqual(before);
+      await settled();
+      await settled();
+      expect(await linkProjection(fixture.pool).run(home)).toMatchObject({ status: 'read', envelopes: 1 });
+      await settled(undefined, false);
+
+      // Even with one Normal permit, each waiting original costs a queue
+      // position. The first cancellation cannot revoke the other callers.
+      const gate = Promise.withResolvers<void>();
+      const held = admission.run('normal', { deadline: Date.now() + 12_000 }, () => gate.promise);
+      const queued = async (expected: number) => {
+        const end = performance.now() + 2_000;
+        while (admission.waitingNormal !== expected && performance.now() < end) await Bun.sleep(1);
+        expect(admission.waitingNormal).toBe(expected);
+      };
+      const heldAt = trace.records.length;
+      const cancelled = new AbortController();
+      const leader = raw(book, cancelled.signal).then(
+        (response) => response.text(),
+        () => '',
+      );
+      const peers: Promise<Response>[] = [];
+      try {
+        await queued(1);
+        peers.push(...Array.from({ length: 16 }, () => raw()));
+        await queued(17);
+        expect((await raw()).status).toBe(503);
+        cancelled.abort();
+        expect(await leader).not.toContain(book);
+        await queued(16);
+        // The first roster remains sealed at sixteen, even after withdrawal.
+        expect(trace.records).toHaveLength(heldAt);
+      } finally {
+        gate.resolve();
+        await held;
+      }
+      for (const peer of await Promise.all(peers)) {
+        expect(peer.status).toBe(200);
+        expect(await peer.text()).toBe(JSON.stringify(before.body));
+      }
+      expect(trace.records.slice(heldAt).map(({ preparedName }) => preparedName)).toEqual([
+        'semantic_public_book_detail_v1',
+        'semantic_public_book_detail_v1',
+      ]);
+      expect(admission.waitingNormal).toBe(0);
+      const ordinary = trace.records.length;
+      const signed = await fixture.call('GET', '/v1/subjects/' + book, undefined, 'editor', {
+        'accept-language': 'zh-Hant,en',
+      });
+      expect(signed.status).toBe(200);
+      expect(signed.body.subject.id).toBe(book);
+      expect(await stock()).toEqual(before);
+      expect(
+        trace.records.slice(ordinary).some(({ preparedName }) => preparedName === 'semantic_public_book_detail_v1'),
+      ).toBe(false);
+      const expires = trace.hold({ statement: statements[0]!.statement }, 'after');
+      const delayed = raw();
+      try {
+        await Promise.race([
+          expires.entered,
+          delayed.then(() => {
+            throw new Error('No fresh public observation');
+          }),
+        ]);
+        await Bun.sleep(ACCESS_EVIDENCE_TTL_MS + 50);
+        expires.release();
+        const unavailable = await delayed;
+        expect(unavailable.status).toBe(503);
+        expect(await unavailable.text()).not.toContain('One native label');
+      } finally {
+        expires.release();
+        await delayed.catch(() => {});
+      }
+      // A distinct language profile must collect its own complete inputs.
+      expect(await read('fr')).toEqual(before);
+      const paused = trace.hold({ statement: checks[0]!.statement }, 'after');
+      const pending = read('de,en');
+      try {
+        await Promise.race([
+          paused.entered,
+          pending.then(() => {
+            throw new Error('Detail omitted independent Summary');
+          }),
+        ]);
+        const hidden = await fixture.db.admin.query(
+          "UPDATE semantic.subject SET visibility='hidden',security_revision=security_revision+1 WHERE (route,subject_id)=($1,$2)",
+          [routeOf(tag), tag],
+        );
+        expect(hidden.rowCount).toBe(1);
+      } finally {
+        paused.release();
+        await pending.catch(() => {});
+      }
+      const withdrawn = await pending;
+      expect(withdrawn.status).toBe(200);
+      expect(withdrawn).toEqual(await stock());
+      expect(withdrawn.body.subject.statements['schema:keywords']).toBeUndefined();
+      expect(withdrawn.body.related[tag]).toBeUndefined();
+      expect(await read()).toEqual(withdrawn);
+      expect(await read('fr')).toEqual(withdrawn);
+      await fixture.hide(book);
+      await fixture.drain();
+      expect((await read()).status).toBe(404);
+
+      // A normal term edit changes the best language while the original
+      // still has a live public floor. A hide invalidates a separate warm copy.
+      for (const change of ['edit', 'hide'] as const) {
+        const id = await fixture.create(
+          'schema:Book',
+          { 'schema:wordCount': { amount: '+120', unit: '1' } },
+          { en: 'Original public label' },
+        );
+        const original = await raw(id);
+        expect(original.status).toBe(200);
+        const body = await original.text();
+        const opened = trace.records.length;
+        expect(await (await raw(id)).text()).toBe(body);
+        expect(trace.records.slice(opened).map(({ preparedName }) => preparedName)).toEqual([
+          'semantic_public_book_detail_v1',
+        ]);
+        if (change === 'hide') await fixture.hide(id);
+        else {
+          const edited = await fixture.call(
+            'PATCH',
+            `/v1/subjects/${id}/terms`,
+            { labels: { 'zh-Hant': '修訂書名' } },
+            'editor',
+            { 'if-match': '"1"' },
+          );
+          expect(edited.status).toBe(200);
+        }
+        await fixture.drain();
+        if (change === 'edit') await maintenance(id);
+        const response = await raw(id);
+        if (change === 'hide') {
+          expect(response.status).toBe(404);
+          expect(await response.text()).not.toContain('Original public label');
+        } else {
+          expect(response.status).toBe(200);
+          expect(response.headers.get('etag')).toBe('"2"');
+          expect(await response.json()).toMatchObject({
+            subject: { id, revision: 2 },
+            summary: { label: { language: 'zh-Hant', value: '修訂書名' } },
+          });
+        }
+      }
+    } finally {
+      await trace.close();
+    }
+  } finally {
+    await fixture.close();
+  }
+}, 180_000);

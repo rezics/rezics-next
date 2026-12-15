@@ -32,6 +32,20 @@ export declare const publicBookHolders: {
             order_key: string;
         }[];
     } | undefined;
+    singleSql: string;
+    single: (client: import("pg").PoolClient, subject: string, linkConsumer: string) => Promise<{
+        identity: import("./eligibility.ts").SubjectDetailIdentity;
+        checkedAt: string;
+        terms: import("./subject-reading-application.ts").SubjectReadRow[];
+    } | undefined>;
+    observe: (client: import("pg").PoolClient, members: readonly {
+        subject: string;
+        linkConsumer: string;
+    }[]) => Promise<Map<number, {
+        identity: import("./eligibility.ts").SubjectDetailIdentity;
+        checkedAt: string;
+        terms: import("./subject-reading-application.ts").SubjectReadRow[];
+    }> | undefined>;
 };
 /** Keep native compact provenance on the preview read's transaction only. */
 export declare function readGlobalRelationPreviews(client: CommandTransaction, input: Parameters<typeof globalLinkPreviews.run>[1]): Promise<GlobalRelationPreview[]>;

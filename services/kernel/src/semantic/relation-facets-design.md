@@ -83,8 +83,12 @@ There is no synchronous membership materialization, publication barrier, qualifi
 
 ## Event production and finite rebuilds
 
-Register `com.rezics.subject.relation_facet_changed.v1` in `semantic/events.ts` through `events/catalogue.ts` before
-any emitting command. An unproven point read uses a bounded source-home `runCommand` to atomically upsert the dirty
+The [registered generation notice](events.ts) names only a source in the envelope. Its data is a
+positive decimal generation and phase `requested` or `published`. The [Search receiver](../../test/search/relation-facet-events.test.ts)
+reloads the source. A generation carries no witness, target identity or evidence of a successful rebuild.
+The producer and witness traversal below remain implementation requirements.
+
+An unproven point read uses a bounded source-home `runCommand` to atomically upsert the dirty
 job and emit one source-only changed event when a logical request first becomes pending. Its subject is the SOURCE
 subject and its partition is that source's partition; it never asks Search to rebuild the target. Duplicate probes,
 retries and replay coalesce while the request is pending. A source event and dirty request must be committed before the unproven call resolves. Emit completion/source changed after durable

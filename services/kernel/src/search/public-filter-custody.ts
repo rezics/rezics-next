@@ -20,8 +20,18 @@ import { encodeGenerationPublicationQueried } from './generation-publication-pin
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
 import { canonicalDiscoveryCatalogue, publicFilterCatalogue } from './discovery-catalogue.ts';
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
+import {
+  BOOK_COMPARISON_BYTES,
+  BOOK_COMPARISON_LIMIT,
+  bookComparisonDigest,
+  originalBookPage,
+  originalBookTarget,
+  reopenOriginalBook,
+  reopenOriginalBooks,
+  type ComparedBook,
+} from './existing-book-repair.ts';
 import { readRepairWinnerCheckpointDigest } from './public-filter-repair-checkpoint.ts';
-import { withNativePublicFilterRepairReadBatch } from './native-bindings.ts';
+import { hasNativePublicFilterRepair, withNativePublicFilterRepairReadBatch } from './native-bindings.ts';
 import repairTransaction from './public-filter-custody-repair-transaction.sql';
 import repairFinish from './public-filter-custody-repair-finish.sql';
 import repairWriters from './public-filter-custody-repair-writers.sql';
@@ -700,16 +710,26 @@ export function withPublicFilterRepairAllowance<T>(
 
 // Only the generation's maintenance call can receive a repair candidate from this read.
 // The candidate is invocation-local and never a successful settlement.
-const publicationRepair = new AsyncLocalStorage<{ job: string; writer?: SupersededSearchRepair }>();
+export type ComparedBookRepair = Readonly<{ ordinal: number; item: number; digest: string }>;
+type PublicationRepair = { job: string; writer?: SupersededSearchRepair; comparison?: ComparedBookRepair };
+const publicationRepair = new AsyncLocalStorage<PublicationRepair>();
 export async function readWithPublicationWriterRepair<T>(job: string, read: () => Promise<T>) {
-  const attempt: { job: string; writer?: SupersededSearchRepair } = { job };
+  const attempt: PublicationRepair = { job };
   const result = await publicationRepair.run(attempt, read);
-  return { result, writer: attempt.writer };
+  return { result, writer: attempt.writer, comparison: attempt.comparison };
+}
+
+// Match search.public_filter_repair_lanes. Charge the whole native range
+// before each query. A truncated or differently shaped vector cannot close.
+export const SUBJECT_REPAIR_LANES = 16;
+function repairLanes(target: string) {
+  return /subjects-g[1-9][0-9]*$/.test(target) ? SUBJECT_REPAIR_LANES : 4;
 }
 
 /** The sole native guard: owner verification runs between released and freshly reopened local homes. */
 type VerificationRow = { revision: string; evidence_revision: string; progress: string | null };
 type RepairVerificationProgress = {
+  chain: string;
   identity: string;
   linked: number;
   linkFrontier: string | null;
@@ -819,6 +839,9 @@ export async function readPublicFilterRepairSettlement(
       publicationRepair.getStore()?.job === input.execution && !('representation' in initial.definition.capture);
     const q = input.queried;
     const home = partition(q.snapshot.observation);
+    const targetLanes = repairLanes(q.consumer.physicalTarget);
+    // Initialization plus both observations can be due in the same turn.
+    const winnerReserve = 160 + 3 * (targetLanes - 4);
     const keys = {
       partition_no: home,
       observation: q.snapshot.observation,
@@ -843,8 +866,8 @@ export async function readPublicFilterRepairSettlement(
         admit,
       );
     const authority = async (db: Queryable, targets: string[], lock = false) => {
-      const points = targets.length * 4;
-      // Each target is one bounded range probe over four native revision rows.
+      const points = targets.reduce((sum, target) => sum + repairLanes(target), 0);
+      // Each target is one bounded range probe over all its native revision rows.
       meter.inputKeys += points - 1;
       meter.dependencyPoints += targets.length;
       meter.rows += points - 1;
@@ -939,9 +962,8 @@ export async function readPublicFilterRepairSettlement(
         throw new Failure('binding_mismatch');
       const sourceTargets = ['', '@source', ...('representation' in retained.definition.capture ? ['@accounts'] : [])];
       const sourceVersion = await authority(db, sourceTargets);
-      const identity = digest({
+      const chain = digest({
         ...state,
-        sourceVersion,
         fence: null,
         definition: retained.definition,
         execution: retained.execution,
@@ -950,6 +972,7 @@ export async function readPublicFilterRepairSettlement(
         // The original is bound above by its own closed execution, cut and native fence.
         registration: stateRow.registration,
       });
+      const identity = digest({ chain, sourceVersion });
       let row = (
         await db.query<VerificationRow>(
           `SELECT revision::text,evidence_revision::text,progress FROM search.public_filter_repair_verification
@@ -966,16 +989,30 @@ export async function readPublicFilterRepairSettlement(
           )
         ).rows[0]!;
       }
-      let progress = row.progress ? decode<RepairVerificationProgress>(row.progress) : null;
-      if (progress && progress.identity !== identity) {
+      const fresh: RepairVerificationProgress = {
+        chain,
+        identity,
+        linked: -1,
+        linkFrontier: null,
+        after: -1,
+        page: null,
+        item: 0,
+        winners: null,
+      };
+      let progress = row.progress ? decode<RepairVerificationProgress>(row.progress) : fresh;
+      if (progress.identity !== identity) {
+        // linkPages depends solely on the retained page sequence. Every
+        // page/effect mutation invalidates this row in the same transaction.
+        // A moving Source must still restart all foreign reads and winners.
+        progress =
+          progress.chain === chain ? { ...fresh, linked: progress.linked, linkFrontier: progress.linkFrontier } : fresh;
         row = (
           await db.query<VerificationRow>(
-            `UPDATE search.public_filter_repair_verification SET revision=revision+1,progress=NULL
+            `UPDATE search.public_filter_repair_verification SET revision=revision+1,progress=$4
              WHERE (partition_no,observation,execution)=($1,$2,$3) RETURNING revision::text,evidence_revision::text,progress`,
-            keyValues,
+            [...keyValues, encode(progress)],
           )
         ).rows[0]!;
-        progress = null;
       }
       return {
         state,
@@ -987,37 +1024,41 @@ export async function readPublicFilterRepairSettlement(
         revision: row.revision,
         evidenceRevision: row.evidence_revision,
         rowProgress: row.progress,
-        progress: progress ?? {
-          identity,
-          linked: -1,
-          linkFrontier: null,
-          after: -1,
-          page: null,
-          item: 0,
-          winners: null,
-        },
+        progress,
       };
     };
-    const verifySource = async (state: RetainedRepairSettlement, page: RetainedRepairPage) => {
+    const verifySource = async (state: RetainedRepairSettlement, pages: readonly RetainedRepairPage[]) => {
       const execution = {
         bootstrap: state.bootstrap,
         queried: q,
         execution: input.execution,
       };
-      const verify = () =>
-        withRequestDeadline(context.deadline, () =>
-          verifyPublicFilterRepairSourcePage(
-            binding,
-            { ...execution, predecessor: page.predecessor },
-            page,
-            context,
-            charge,
-          ),
-        );
-      await (withNativePublicFilterRepairReadBatch?.(binding, execution, context, verify, {
-        ids: page.account ? [page.account.id] : [],
-        charge,
-      }) ?? verify());
+      const verify = async () => {
+        let verified = 0;
+        for (const page of pages) {
+          // Only the original native join can be shared. Every locator and
+          // predecessor still belongs to a fresh owner call, outside our locks.
+          if (verified > 0 && (!room() || capacity().keys < 320)) break;
+          await withRequestDeadline(context.deadline, () =>
+            verifyPublicFilterRepairSourcePage(
+              binding,
+              { ...execution, predecessor: page.predecessor },
+              page,
+              context,
+              charge,
+            ),
+          );
+          verified++;
+        }
+        return verified;
+      };
+      const account = pages[0]!.account;
+      return (
+        withNativePublicFilterRepairReadBatch?.(binding, execution, context, verify, {
+          ids: account ? [account.id] : [],
+          charge,
+        }) ?? verify()
+      );
     };
     const save = async (
       db: Queryable,
@@ -1083,6 +1124,31 @@ export async function readPublicFilterRepairSettlement(
     };
     const remainingBytes = () => capacity().bytes;
     const coordinates = (page: RetainedRepairPage) => (page.account || page.subject ? 1 : page.repairs.length);
+    // A refusal can route one ordinary writer back to the original worker.
+    // Never call Source or dispatch under the receiver's verification locks.
+    const requireReplacement = (ordinal: number, page: RetainedRepairPage, item: number): never => {
+      const attempt = publicationRepair.getStore();
+      if (
+        attempt?.job === keys.execution &&
+        page.comparedBook &&
+        (subjectPublication || repairBootstrap(q) === initial.covered.observation) &&
+        item >= 1 &&
+        item <= page.repairs.length
+      )
+        attempt.comparison = { ordinal, item, digest: page.comparedBook };
+      throw new Failure('identity_pending');
+    };
+    const comparisonSource = (page: RetainedRepairPage, ordinal: number, proof: ComparedBook) => {
+      const source = originalBookPage(page, q);
+      if (
+        !source ||
+        proof.kind !== 'compared-book' ||
+        page.comparedBook !== bookComparisonDigest(q, keys.execution, ordinal, page, proof) ||
+        'representation' in initial.definition.capture !== (q.snapshot.kind === 'pit')
+      )
+        throw new Failure('binding_mismatch');
+      return source;
+    };
     const validatePage = (page: RetainedRepairPage, ordinal: number, terminal: number) => {
       if (
         ordinal < 0 ||
@@ -1095,6 +1161,137 @@ export async function readPublicFilterRepairSettlement(
       )
         throw new Failure('binding_mismatch');
     };
+    type Compared = {
+      page: RetainedRepairPage;
+      ordinal: number;
+      proof: ComparedBook;
+      source: ReturnType<typeof comparisonSource>;
+    };
+    const maintenance =
+      allowance?.maintenance &&
+      originalBookTarget(q) &&
+      hasNativePublicFilterRepair?.(binding) &&
+      (subjectPublication || repairBootstrap(q) === initial.covered.observation);
+    // Both scans take a prefix of the original order. A replacement, ordinary
+    // receipt, terminal, oversized row or repeated Subject ends the prefix.
+    // Never skip an effect to fill a batch. The scalar path owns all exceptions.
+    const comparedPrefix = async (
+      db: Queryable,
+      current: Awaited<ReturnType<typeof load>>,
+      cursor?: NonNullable<RepairVerificationProgress['winners']>,
+    ): Promise<Compared[]> => {
+      const remaining = capacity();
+      const limit = Math.min(
+        BOOK_COMPARISON_LIMIT,
+        Math.floor((remaining.keys - winnerReserve) / 48),
+        Math.floor((remaining.bytes - 1_500_000) / (256 * 1024)),
+      );
+      if (!maintenance || limit < 2 || !room()) return [];
+      const wanted = cursor
+        ? `SELECT s.page AS ordinal,s.subject::text,s.home,s.item
+        FROM search.public_filter_repair_subject s
+        WHERE (s.partition_no,s.observation,s.execution,s.revision)=($1,$2,$3,$4)
+          AND s.page IS NOT NULL AND (s.home,s.subject)>($5,COALESCE($6::uuid,'00000000-0000-0000-0000-000000000000'))
+        ORDER BY s.home,s.subject LIMIT $7`
+        : `SELECT p.ordinal,NULL::text AS subject,NULL::integer AS home,0 AS item
+        FROM search.public_filter_repair_page p
+        WHERE (p.partition_no,p.observation,p.execution)=($1,$2,$3) AND p.has_repairs AND p.ordinal>$4
+        ORDER BY p.ordinal LIMIT $5`;
+      const { rows } = await db.query<{
+        ordinal: number;
+        subject: string | null;
+        home: number | null;
+        intent: string | null;
+        receipt: string | null;
+      }>(
+        `WITH wanted AS MATERIALIZED (${wanted})
+        SELECT w.ordinal,w.subject,w.home,
+          CASE WHEN octet_length(e.receipt)<=4096 AND octet_length(p.intent)<=65536 THEN p.intent END AS intent,
+          CASE WHEN octet_length(e.receipt)<=4096 THEN e.receipt END AS receipt
+        FROM wanted w
+        LEFT JOIN LATERAL (
+          SELECT ordinal,intent FROM search.public_filter_repair_page
+          WHERE (partition_no,observation,execution,ordinal)=($1,$2,$3,w.ordinal) AND w.item=0 AND has_repairs
+          LIMIT 1
+        ) p ON true
+        LEFT JOIN LATERAL (
+          SELECT receipt FROM search.public_filter_repair_effect
+          WHERE (partition_no,observation,execution,page,item)=($1,$2,$3,p.ordinal,0)
+            AND NOT EXISTS (
+              SELECT FROM search.public_filter_repair_effect other
+              WHERE (other.partition_no,other.observation,other.execution,other.page)=($1,$2,$3,p.ordinal)
+                AND other.item>0)
+          LIMIT 1
+        ) e ON true
+        ORDER BY w.home,w.subject::uuid,w.ordinal`,
+        cursor
+          ? [...keyValues, current.revision, cursor.home, cursor.subject, limit]
+          : [...keyValues, current.progress.after, limit],
+      );
+      meter.inputKeys += 4 * rows.length;
+      meter.rows += 3 * rows.length;
+      meter.dependencyPoints += 4 * rows.length;
+      admit();
+      const seen = new Set<string>();
+      const batch: Compared[] = [];
+      for (const { ordinal, subject, home, intent, receipt } of rows) {
+        if (!receipt || !intent) break;
+        const page = decode<RetainedRepairPage>(intent);
+        if (!page.comparedBook) break;
+        validatePage(page, ordinal, current.state.pages - 1);
+        const proof = decode<ComparedBook>(receipt);
+        const source = comparisonSource(page, ordinal, proof);
+        if (
+          source.partition !== subjectPartition(source.subject) ||
+          (cursor && (source.subject !== subject || source.partition !== home))
+        )
+          throw new Failure('binding_mismatch');
+        if (
+          seen.has(source.subject) ||
+          !Number.isSafeInteger(proof.bytes) ||
+          proof.bytes < 1 ||
+          proof.bytes > BOOK_COMPARISON_BYTES
+        )
+          break;
+        seen.add(source.subject);
+        batch.push({ ordinal, page, proof, source });
+      }
+      return batch;
+    };
+    // The trigger on every page and effect change resets the verification
+    // revision. Only the exact independently reverified prefix can be folded.
+    const foldCompared = async (
+      db: Queryable,
+      current: Awaited<ReturnType<typeof load>>,
+      batch: readonly Compared[],
+    ) => {
+      const { progress, revision } = current;
+      const rows = batch.map(({ ordinal, source }) => ({
+        subject: source.subject,
+        home: source.partition,
+        page: ordinal,
+        position: String(source.position),
+      }));
+      meter.candidates += rows.length;
+      meter.accessPoints += rows.length;
+      meter.inputKeys += rows.length * 2;
+      meter.dependencyPoints += rows.length * 2;
+      meter.rows += rows.length;
+      const result = await db.query(
+        `INSERT INTO search.public_filter_repair_subject AS prior
+           (partition_no,observation,execution,revision,subject,home,pending_source,page,item,position,completion)
+        SELECT $1,$2,$3,$4,s.subject,s.home,NULL,s.page,0,s.position,NULL FROM jsonb_to_recordset($5::jsonb)
+          s(subject uuid,home integer,page integer,position bigint)
+        ON CONFLICT (partition_no,observation,execution,subject) DO UPDATE
+        SET (revision,home,pending_source,page,item,position,completion)=
+          (EXCLUDED.revision,EXCLUDED.home,NULL,EXCLUDED.page,0,EXCLUDED.position,NULL)
+        WHERE prior.revision<>EXCLUDED.revision OR (prior.pending_source IS NULL AND prior.completion IS NULL
+          AND (prior.position IS NULL OR prior.position<=EXCLUDED.position))`,
+        [...keyValues, revision, JSON.stringify(rows)],
+      );
+      if (!rows.length || result.rowCount !== rows.length) throw new Failure('binding_mismatch');
+      await save(db, current, { ...progress, after: rows.at(-1)!.page });
+    };
     const foldEffects = async (db: Queryable, current: Awaited<ReturnType<typeof load>>) => {
       const { progress, revision, state } = current;
       const ordinal = progress.page!;
@@ -1103,9 +1300,13 @@ export async function readPublicFilterRepairSettlement(
       const page = decode<RetainedRepairPage>(retained.intent);
       validatePage(page, ordinal, state.pages - 1);
       const end = Math.min(progress.item + 8, coordinates(page));
-      const items = [];
+      // A compared page reserves zero for immutable comparison evidence.
+      // Subsequent physical replacement uses every original locator in order.
+      const offset = page.comparedBook !== undefined ? 1 : 0;
+      const items: number[] = offset ? [0] : [];
       for (let item = progress.item; item < end; item++)
-        if (page.account || page.subject || page.repairs[item]!.projection.status === 'complete') items.push(item);
+        if (page.account || page.subject || page.repairs[item]!.projection.status === 'complete')
+          items.push(item + offset);
       meter.inputKeys += items.length;
       meter.dependencyPoints += items.length;
       const effects = items.length
@@ -1116,6 +1317,11 @@ export async function readPublicFilterRepairSettlement(
             bytes: Math.max(0, remainingBytes() - 128 * 1024),
           })
         : [];
+      if (offset) {
+        if (effects[0]?.item !== 0) throw new Failure('owner_unavailable');
+        comparisonSource(page, ordinal, decode<ComparedBook>(effects[0].receipt));
+      }
+      const replacing = offset && (progress.item > 0 || effects.length > 1);
       const values = new Map<string, RepairSubjectVerification>();
       let item = progress.item;
       for (; item < end; item++) {
@@ -1125,8 +1331,11 @@ export async function readPublicFilterRepairSettlement(
         const subject = account?.id ?? subjectSource!.subject;
         const partition_no = subjectPartition(subject);
         const source = subjectSource ? encode(subjectSource) : null;
-        const receipt = effects.find((effect) => effect.item === item);
+        const slot = replacing ? item + 1 : item;
+        const receipt = effects.find((effect) => effect.item === slot);
         const complete = !!account || !!page.subject || repair!.projection.status === 'complete';
+        if (replacing && complete && !receipt && item === progress.item && item > 0)
+          requireReplacement(ordinal, page, slot);
         if (complete && !receipt) break;
         meter.candidates++;
         meter.inputKeys++;
@@ -1164,14 +1373,39 @@ export async function readPublicFilterRepairSettlement(
           values.set(subject, { ...previous, pending_source: source });
           continue;
         }
-        const writer = decode<PublicFilterRepairWriterReceipt>(receipt!.receipt);
+        const writer = decode<PublicFilterRepairWriterReceipt | ComparedBook>(receipt!.receipt);
+        if ('kind' in writer) {
+          const original = comparisonSource(page, ordinal, writer);
+          if (
+            replacing ||
+            item !== 0 ||
+            effects.length !== 1 ||
+            end !== coordinates(page) ||
+            previous.pending_source !== null ||
+            previous.completion !== null ||
+            (previous.position !== null && original.position < BigInt(previous.position))
+          )
+            throw new Failure('binding_mismatch');
+          // Source verified every locator before this fold. A comparison is
+          // not a command. Any subsequent enrollment must follow this cut.
+          values.set(subject, {
+            ...previous,
+            page: ordinal,
+            item,
+            position: String(original.position),
+            completion: null,
+          });
+          item = end;
+          break;
+        }
         if (
+          (offset && !replacing) ||
           writer.locator !==
             encode({
               observation: keys.observation,
               execution: keys.execution,
               page: ordinal,
-              item,
+              item: slot,
             }) ||
           writer.subject !== subject ||
           writer.partition !== (account?.head.partition ?? subjectSource!.partition) ||
@@ -1186,7 +1420,7 @@ export async function readPublicFilterRepairSettlement(
               !isDeepStrictEqual({ ...writer.account, position: account.position }, account))) ||
           (previous.position !== null &&
             (repairWriterPosition(writer) < BigInt(previous.position) ||
-              writer.enrollment.position <= BigInt(previous.completion!)))
+              writer.enrollment.position <= BigInt(previous.completion ?? previous.position)))
         )
           throw new Failure('binding_mismatch');
         validatePublicFilterRepairWriterEvidence(q.consumer.physicalTarget, writer);
@@ -1194,7 +1428,7 @@ export async function readPublicFilterRepairSettlement(
           ...previous,
           pending_source: account ? previous.pending_source : null,
           page: ordinal,
-          item,
+          item: slot,
           position: String(repairWriterPosition(writer)),
           completion: String(writer.completion.position),
         });
@@ -1229,6 +1463,68 @@ export async function readPublicFilterRepairSettlement(
       if (physical.incarnation !== q.consumer.incarnation) throw new Failure('binding_mismatch');
       return physical;
     };
+    const lockedWinners = async (
+      db: Queryable,
+      physical: Awaited<ReturnType<typeof physicalFor>>,
+      subjects: readonly string[],
+    ) => {
+      const points = subjects.map((original_id) => ({ partition_no: subjectPartition(original_id), original_id }));
+      const homes = [...new Set(points.map(({ partition_no }) => partition_no))].sort((a, b) => a - b);
+      meter.candidates += points.length;
+      meter.inputKeys += 6 * points.length;
+      admit();
+      const gates = await repairGate.run(db, { homes, physical_target });
+      const owners = await repairOwner.run(db, { homes });
+      const writers = await repairWriters.run(db, { subjects: points, physical_target });
+      return (subject: string, coordinate?: Pick<RepairSubjectVerification, 'page' | 'item'>) => {
+        const home = subjectPartition(subject);
+        const gate = gates.find((row) => row.partition_no === home);
+        const owner = owners.find((row) => row.partition_no === home);
+        const writer = writers.find((row) => row.original_id === subject);
+        if (owner?.write_state !== 'active') throw new Failure('owner_unavailable');
+        const replacing =
+          coordinate?.item === 0 &&
+          writer?.repair_locator ===
+            encode({ observation: keys.observation, execution: keys.execution, page: coordinate.page, item: 1 });
+        if (
+          (gate &&
+            (gate.incarnation !== physical.incarnation ||
+              gate.write_alias !== physical.writeAlias ||
+              gate.closed_token ||
+              gate.owner_epoch !== owner.epoch)) ||
+          (writer &&
+            ((!replacing && (writer.writer_token || writer.dispatch_state !== 'settled')) ||
+              writer.closed_job ||
+              writer.incarnation !== physical.incarnation ||
+              writer.owner_epoch !== owner.epoch))
+        )
+          throw new Failure('identity_pending');
+        return { owner, gate, writer, replacing };
+      };
+    };
+    const comparedWinners = async (
+      db: Queryable,
+      batch: readonly Compared[],
+      physical: Awaited<ReturnType<typeof physicalFor>>,
+    ) => {
+      const check = await lockedWinners(
+        db,
+        physical,
+        batch.map(({ source }) => source.subject),
+      );
+      meter.inputKeys += 16 * batch.length;
+      meter.dependencyPoints += 16 * batch.length;
+      meter.accessPoints += batch.length;
+      admit();
+      const books = batch.map(({ source, page, proof, ordinal }) => {
+        const { replacing } = check(source.subject, { page: ordinal, item: 0 });
+        if (!isDeepStrictEqual(physical, proof.physical)) throw new Failure('binding_mismatch');
+        const superseded = () => requireReplacement(ordinal, page, 1);
+        if (replacing) superseded();
+        return { source, proof, superseded };
+      });
+      if (!(await reopenOriginalBooks(db, search, q, physical, books))) throw new Failure('identity_pending');
+    };
     const winner = async (
       db: Queryable,
       current: Awaited<ReturnType<typeof load>>,
@@ -1236,34 +1532,8 @@ export async function readPublicFilterRepairSettlement(
       subject: string,
       coordinate?: Pick<RepairSubjectVerification, 'page' | 'item'>,
     ): Promise<SupersededSearchRepair | undefined> => {
-      const partition_no = subjectPartition(subject);
-      meter.candidates++;
-      meter.inputKeys += 6;
-      admit();
-      const [gate] = await repairGate.run(db, {
-        homes: [partition_no],
-        physical_target,
-      });
-      const [owner] = await repairOwner.run(db, { homes: [partition_no] });
-      const [writer] = await repairWriters.run(db, {
-        subjects: [{ partition_no, original_id: subject }],
-        physical_target,
-      });
-      if (owner?.write_state !== 'active') throw new Failure('owner_unavailable');
-      if (
-        (gate &&
-          (gate.incarnation !== physical.incarnation ||
-            gate.write_alias !== physical.writeAlias ||
-            gate.closed_token ||
-            gate.owner_epoch !== owner.epoch)) ||
-        (writer &&
-          (writer.writer_token ||
-            writer.closed_job ||
-            writer.dispatch_state !== 'settled' ||
-            writer.incarnation !== physical.incarnation ||
-            writer.owner_epoch !== owner.epoch))
-      )
-        throw new Failure('identity_pending');
+      const check = await lockedWinners(db, physical, [subject]);
+      const { gate, owner, writer, replacing } = check(subject, coordinate);
       if (!coordinate) return;
       const stored = await repairEffect.run(db, {
         ...keys,
@@ -1271,7 +1541,27 @@ export async function readPublicFilterRepairSettlement(
         item: coordinate.item!,
       });
       if (!stored) throw new Failure('owner_unavailable');
-      let receipt = decode<PublicFilterRepairWriterReceipt>(stored.receipt);
+      const proof = decode<PublicFilterRepairWriterReceipt | ComparedBook>(stored.receipt);
+      if ('kind' in proof) {
+        meter.inputKeys += 16;
+        meter.dependencyPoints += 16;
+        meter.accessPoints++;
+        admit();
+        const ordinal = coordinate.page!;
+        const retained = await repairPage.run(db, { ...keys, ordinal });
+        if (!retained || coordinate.item !== 0) throw new Failure('binding_mismatch');
+        const page = decode<RetainedRepairPage>(retained.intent);
+        const source = comparisonSource(page, ordinal, proof);
+        if (subject !== source.subject || !isDeepStrictEqual(physical, proof.physical))
+          throw new Failure('binding_mismatch');
+        const replace = () => requireReplacement(ordinal, page, 1);
+        if (replacing) replace();
+        if (!(await reopenOriginalBook(db, search, q, source, physical, proof, replace)))
+          throw new Failure('identity_pending');
+        return;
+      }
+      if (replacing) throw new Failure('identity_pending');
+      let receipt = proof;
       if (
         q.snapshot.kind === 'prepared' &&
         !isDiscoveryRepairWriterReceipt(receipt) &&
@@ -1348,10 +1638,10 @@ export async function readPublicFilterRepairSettlement(
           [...keyValues, revision],
         );
         if (pending.rowCount) throw new Failure('owner_unavailable');
-        meter.inputKeys += 4;
+        meter.inputKeys += targetLanes;
         await db.query(
           `INSERT INTO search.public_filter_repair_authority(physical_target,lane)
-           SELECT $1,lane FROM generate_series(0,3) lane ON CONFLICT DO NOTHING`,
+           SELECT $1,lane FROM generate_series(0,search.public_filter_repair_lanes($1)-1) lane ON CONFLICT DO NOTHING`,
           [physical_target],
         );
       }
@@ -1368,7 +1658,18 @@ export async function readPublicFilterRepairSettlement(
       const own = [...new Set(retained.execution!.ownRows.flatMap((row) => [row.original, row.terminal]))].sort();
       // Bound both owner/writer work and exact engine bodies in this transaction.
       let checked = 0;
-      while (!cursor.done && checked < 8 && (checked === 0 || room())) {
+      if (!cursor.done && cursor.own === own.length) {
+        const batch = await comparedPrefix(db, current, cursor);
+        if (batch.length) {
+          await comparedWinners(db, batch, physical);
+          const last = batch.at(-1)!.source;
+          cursor.home = last.partition;
+          cursor.subject = last.subject;
+          checked = batch.length;
+        }
+      }
+
+      while (!cursor.done && checked < BOOK_COMPARISON_LIMIT && (checked === 0 || room())) {
         if (cursor.own < own.length) {
           await winner(db, current, physical, own[cursor.own]!);
           cursor.own++;
@@ -1493,7 +1794,12 @@ export async function readPublicFilterRepairSettlement(
     }
     const room = () => {
       const remaining = capacity();
-      return remaining.bytes >= 1_500_000 && remaining.keys >= 160 && remaining.rows >= 32 && remaining.points >= 10;
+      return (
+        remaining.bytes >= 1_500_000 &&
+        remaining.keys >= winnerReserve &&
+        remaining.rows >= 32 &&
+        remaining.points >= 10
+      );
     };
     for (let step = 0; step < 32; step++) {
       const stage = await local(async (db, raw) => {
@@ -1513,6 +1819,10 @@ export async function readPublicFilterRepairSettlement(
         if (subjectPublication && progress.after === terminal) {
           const result = await reopen(db, raw, current);
           return result ? { kind: 'settled' as const, result } : { kind: 'advanced' as const };
+        }
+        if (progress.after < terminal) {
+          const batch = await comparedPrefix(db, current);
+          if (batch.length) return { kind: 'compared' as const, current, batch };
         }
         const row = await repairPages.run(db, {
           ...keys,
@@ -1547,16 +1857,24 @@ export async function readPublicFilterRepairSettlement(
         return { kind: 'source' as const, row, page, current };
       });
       if (stage.kind === 'settled') return confirmed(stage.result);
-      if (stage.kind === 'source') {
-        await verifySource(stage.current.state, stage.page);
+      if (stage.kind === 'source' || stage.kind === 'compared') {
+        const verified = await verifySource(
+          stage.current.state,
+          stage.kind === 'compared' ? stage.batch.map(({ page }) => page) : [stage.page],
+        );
         const result = await local(async (db, raw) => {
           const current = await load(db, raw);
           if (
             stage.current.identity !== current.identity ||
             stage.current.revision !== current.revision ||
+            stage.current.evidenceRevision !== current.evidenceRevision ||
             stage.current.rowProgress !== current.rowProgress
           )
             throw new Failure('binding_mismatch');
+          if (stage.kind === 'compared') {
+            await foldCompared(db, current, stage.batch.slice(0, verified));
+            return null;
+          }
           const { progress, state } = current;
           if (progress.after === state.pages - 1) return reopen(db, raw, current);
           const { ordinal } = stage.row;
@@ -2402,6 +2720,7 @@ export function createPublicFilterCustody(
           if (readerScope && !donor && shards?.total !== 1) readerScope = undefined;
           const live = boundBookPit ? opened.live_uuid : await checkTarget(consumer, 'afterPit');
           if (live !== consumer.incarnation) throw new Failure('binding_mismatch');
+          claimWork?.observeRank?.('pit_opened');
           if (input.claim) {
             const adoptedWork = firstWindow ? await firstWindow.adopted(q) : undefined;
             const retainedWork = firstWindow ? undefined : claimWork?.retained(q, readerScope ? true : undefined);
@@ -2484,8 +2803,10 @@ export function createPublicFilterCustody(
                         result.rowCount !== 1 ||
                         retained?.id !== q.snapshot.observation ||
                         retained.reference_token !== rankedPageUse.token
-                      )
+                      ) {
+                        claimWork?.observeRank?.('retention_unproved');
                         throw new Failure('binding_mismatch');
+                      }
                       const quiet = retained.rank_history_used === false ? historyKeys : 0;
                       // With adoption supplied, only the adopted Source and its
                       // exact retained reference can produce this native receipt.
@@ -2521,6 +2842,7 @@ export function createPublicFilterCustody(
               }
               return saved;
             };
+            claimWork?.observeRank?.('retention_started');
             attemptedRetention = true;
             const group =
               !firstWindow && !readerScope &&
@@ -2541,8 +2863,12 @@ export function createPublicFilterCustody(
                 writesPerRow,
               );
             const saved = group ? await group : (await persist([item], meter)).rows[0];
-            if (!saved || (rankedPageUse && saved.reference_token !== rankedPageUse.token))
+            if (!saved || (rankedPageUse && saved.reference_token !== rankedPageUse.token)) {
+              claimWork?.observeRank?.('retention_unproved');
               throw new Failure('binding_mismatch');
+            }
+            if (saved.rank_history_used === true) claimWork?.observeRank?.('retained_history');
+            claimWork?.observeRank?.(saved.rank_scoped === true ? 'retained_scoped' : 'retained_strict');
             if (rankedPageUse) check(context);
             return {
               status: 'retained' as const,
@@ -2665,7 +2991,9 @@ export function createPublicFilterCustody(
             client,
             meter,
             `INSERT INTO search.public_filter_prepared(partition_no,registration,build,generation,rows) VALUES ($1,$2,$3,$4,$5)
-            ON CONFLICT (partition_no,registration,build,generation) DO UPDATE SET build=EXCLUDED.build WHERE public_filter_prepared.state='active' AND public_filter_prepared.rows=EXCLUDED.rows RETURNING build`,
+            ON CONFLICT (partition_no,registration,build,generation) DO UPDATE SET build=EXCLUDED.build
+            WHERE public_filter_prepared.state='active' AND public_filter_prepared.segment_state='legacy'
+              AND public_filter_prepared.rows=EXCLUDED.rows RETURNING build`,
             [
               input.registration.partition,
               input.registration.id,
@@ -4793,6 +5121,10 @@ export async function readGenerationPublicationCustody(
     if (sourceHome !== undefined) home(sourceHome);
     const original = typeof recovery === 'object' ? recovery : undefined;
     const build = original?.snapshot === 'prepared' ? original.bootstrap.observation : null;
+    // A pinned observation at the requested coverage must prove its own
+    // physical preparation. Hiding a mismatch as a miss permits recovery to
+    // treat the wrong cut as an unfinished registration.
+    const pinned = original !== undefined && observation !== undefined;
     // Direct retained rows keep their immutable build and generation in the queried envelope.
     // Segmented preparations also index them. Source bootstraps own generation one of their build.
     const preparedOwner =
@@ -4805,7 +5137,7 @@ export async function readGenerationPublicationCustody(
                   SELECT 1 FROM search.public_filter_prepared p
                   WHERE (p.partition_no,p.registration,p.build,p.generation)=
                     (retained.partition_no,retained.registration,$7,1)
-                    AND p.state='active' AND p.rows=retained.prepared_rows)))`;
+                    AND p.state='active' AND p.segment_state='legacy' AND p.rows=retained.prepared_rows)))`;
     // Only an unpinned population may resume its registered, unfinished materialization.
     const population = recovery === 'population' && observation === undefined;
     const discoveryBook = recovery === 'discovery-book-registration';
@@ -4819,7 +5151,7 @@ export async function readGenerationPublicationCustody(
     const registered = await sql(
       pool,
       meter,
-      `SELECT r.partition_no,r.id,r.definition,o.queried,o.expires_at${original ? ',o.observation' : ''}${population ? ',r.consumer_work AS registration_work' : ''}${
+      `SELECT r.partition_no,r.id,r.definition,o.queried,o.expires_at${original ? ',o.observation' : ''}${pinned ? ',o.owns_cut' : ''}${population ? ',r.consumer_work AS registration_work' : ''}${
         discoveryBook
           ? `, ${bookWithdrawalPlacementHint('$2', '$4', "(semantic.public_filter_native_json(($3::text)::jsonb)->>'meaningDigest')")}
               AS book_withdrawal_ready_placement`
@@ -4828,11 +5160,12 @@ export async function readGenerationPublicationCustody(
        FROM search.public_filter_registration r
        JOIN search.public_filter_target t USING(partition_no,physical_target)
        LEFT JOIN LATERAL (
-         SELECT queried,expires_at${original ? ',observation' : ''} FROM search.public_filter_observation${build === null ? '' : ' retained'}
+         SELECT queried,expires_at${original ? ',observation' : ''}${pinned ? `,(${preparedOwner}) AS owns_cut` : ''}
+         FROM search.public_filter_observation${build === null ? '' : ' retained'}
          WHERE (partition_no,registration)=(r.partition_no,r.id)
            AND NOT $8::boolean AND ${population ? 'r.consumer_work IS NULL AND ' : ''}(observation=$5::text OR $5::text IS NULL) AND state='open'
            AND ($6::text IS NULL OR
-             (md5(covered)=md5($6) AND covered=$6 AND ${preparedOwner}))
+             (md5(covered)=md5($6) AND covered=$6${pinned ? '' : ` AND ${preparedOwner}`}))
          ${original ? '' : 'ORDER BY observation DESC'} LIMIT (CASE WHEN $6::text IS NULL THEN 1 ELSE 2 END)
        ) o ON true
        WHERE ($1::integer IS NULL OR r.partition_no=$1) AND r.physical_target=$2 AND md5(r.consumer)=md5($3)
@@ -4874,6 +5207,7 @@ export async function readGenerationPublicationCustody(
         cost: meter,
       };
     }
+    if (pinned && row.owns_cut !== true) throw new Failure('binding_mismatch');
     const q = decode<PublicFilterQueriedObservation>(row.queried);
     queried(q);
     requireValue(encode(q.consumer) === encode(consumer) && encode(q) === row.queried);

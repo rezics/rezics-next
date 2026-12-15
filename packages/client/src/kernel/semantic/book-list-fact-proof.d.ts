@@ -25,7 +25,17 @@ export type PublishedFactProof = {
 };
 export declare const publicationFingerprint: (value: unknown) => string;
 export declare function publishedFactHomeMatches(proof: PublishedFactProof, home: ListHome | undefined): boolean;
-/** Only entered after current admission, relation checkpoint coverage and ordered locator selection. */
+/** Plan exact selected origins after admission. Only confirm after covering
+ * the checkpoint and proving every ordered relation input on this snapshot. */
+export declare function publishedFactInputs(proofs: ReadonlyMap<string, PublishedFactProof>, partitions: ReadonlyMap<number, ListHome>, holders: [string, {
+    header: ListInputHeader;
+    slotInputs: unknown[];
+}][]): {
+    keys: ProvenanceKey[];
+    eligible: number;
+    confirm(origins: OriginRow[]): Set<string>;
+};
+/** Historical editorial receipts can expire without a semantic home revision. */
 export declare function confirmPublishedFactProofs(proofs: ReadonlyMap<string, PublishedFactProof>, partitions: ReadonlyMap<number, ListHome>, holders: [string, {
     header: ListInputHeader;
     slotInputs: unknown[];

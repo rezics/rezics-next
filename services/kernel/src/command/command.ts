@@ -1,3 +1,13 @@
+import { hasSubjectOpening, subjectOpening, openAfterReceiptLookup } from './subject-opening.ts';
+import {
+  IndirectSubjectBirth,
+  offerSubjectBirth,
+  orderedSubjectBirth,
+  subjectAdmission,
+  subjectSession,
+  subjectBirthInstall,
+  submitSubjectBirth,
+} from './subject-birth.ts';
 import { ANONYMOUS_PRINCIPAL_ID, normalizeCommandKey, type CommandPrincipal } from './key.ts';
 import { jsonParameter } from '../database/json.ts';
 import {
@@ -14,6 +24,15 @@ import type { Actor } from '../request/access.ts';
 import { AccessUnavailableError, classifyUnavailability, CommandUnavailableError } from '../access/unavailable.ts';
 export { CommandUnavailableError } from '../access/unavailable.ts';
 import fenceStatement from './fence.sql';
+import {
+  projectionPlan,
+  reservationPlan,
+  type ProjectionInput,
+  type ProjectionReceipt,
+  type ProjectionSettlement,
+  type ReservationInput,
+} from './projection.ts';
+export { isProjectionCommandDeclined, type ProjectionSettlement } from './projection.ts';
 import noEffectFenceStatement from './no-effect-fence.sql';
 import { claimPublisherCoordination } from './publisher-coordination.ts';
 import readReceipt from './read-receipt.sql';
@@ -22,6 +41,7 @@ import readTime from './time.sql';
 import initializeTime from './initialize-time.sql';
 import {
   discardConnection,
+  hasQueryAccounting,
   withBoundedCommandConnection,
   withConnection,
   withPretransactionReads,
@@ -195,7 +215,8 @@ export type CommandAttempt = Readonly<{
 }>;
 export type CommandAuthorizationMode = 'execute' | 'receipt-only';
 /** Trusted service binding, never operation JSON. prepare runs with no resource
- * connection held; it can check a separately anchored parent at this attempt's T.
+ * transaction open. The native Subject path can retain a physical session
+ * across separately settled read snapshots before the writer takes its home.
  * authorize makes the final resource check before any receipt is read.
  */
 export type CommandAuthorization = {
@@ -203,7 +224,10 @@ export type CommandAuthorization = {
   readonly resource: Readonly<{ route: number; id: string }>;
   prepare?(attempt: CommandAttempt): Promise<unknown>;
   authorize(tx: CommandTransaction, attempt: CommandAttempt, evidence: unknown): Promise<CommandAuthorizationMode>;
-  /** Runs only after a successful body, before receipt/outbox writes. Never on replay. */
+  /** Runs only after a successful body and before receipt/outbox writes.
+   * The registered Subject creation manifest alone may confirm its ordered
+   * provisional writes immediately before COMMIT. Never runs on replay.
+   */
   finalize?(tx: CommandTransaction, attempt: CommandAttempt, evidence: unknown): Promise<void>;
   denied(): Error;
 };
@@ -409,6 +433,24 @@ async function mintTime(
       ? await runCompiledCommandControl(client, readTime, parameters)
       : await readTime.run(client, parameters);
   return retainTime(row);
+}
+
+/** This Simple Query owns only the clock. The implicit read-only transaction
+ * restores its own timeout. No attempt input enters the SQL, only the validated
+ * service Date and the remaining execution budget. Account reads follow it
+ * on the same lease with independent, bounded Read Committed snapshots.
+ */
+async function subjectTime(client: PoolClient, deadline: number, clock?: () => Date) {
+  const at = configuredTime(clock);
+  if (at && !/^[+0-9:.TZ-]+$/.test(at)) throw new TypeError('Invalid command clock');
+  const result = await client.query(
+    `SET TRANSACTION READ ONLY;
+     SET LOCAL statement_timeout = '${Math.min(200, remaining(deadline))}ms';
+     SELECT COALESCE(NULLIF('${at}', '')::timestamptz, transaction_timestamp())::text AS at`,
+  );
+  if (!Array.isArray(result) || result.length !== 3 || result[2]?.command !== 'SELECT')
+    throw new TypeError('Incomplete Subject clock');
+  return retainTime(result[2].rows[0]);
 }
 
 /** Mints an authoritative time for a read outside a command, with no command context. */
@@ -764,12 +806,78 @@ export async function preflightCommandReceipt<T>(
   return result === receiptNotFound ? undefined : result;
 }
 
+// An uncertain confirmation can only be resolved against the exact visible
+// writer. It supplies neither a positioned receipt nor dispatch authority.
+const settlementAttempts = new WeakMap<CommandCommitUncertainError, ProjectionSettlement>();
+export function projectionSettlementAttempt(error: unknown) {
+  return isUnconfirmedCommandCommit(error) ? settlementAttempts.get(error) : undefined;
+}
+
+const projectionAttempts = new WeakMap<CommandCommitUncertainError, ProjectionReceipt>();
+export function projectionCommandAttempt(error: unknown) {
+  return isUnconfirmedCommandCommit(error) ? projectionAttempts.get(error) : undefined;
+}
+
+/** A fixed non-personal projection can submit its conditional native mutation
+ * with the event fence. It still pays the original gate, deadline, transaction,
+ * retry, history validation and explicit COMMIT under the same checkout. */
+export async function runProjectionCommand(pool: Pool, input: ProjectionInput): Promise<ProjectionReceipt> {
+  const { partition } = input;
+  const projection = projectionPlan(input);
+  try {
+    const result = await runCommandLifetime(
+      pool,
+      { partition },
+      async () => ({ value: undefined, events: projection.events }),
+      false,
+      undefined,
+      projection,
+    );
+    if (result === receiptNotFound) throw new Error('Unexpected projection receipt lookup');
+    const { epoch, position, transactionId } = result;
+    return { epoch, position, transactionId };
+  } catch (error) {
+    if (isUnconfirmedCommandCommit(error) && projection.attempted) projectionAttempts.set(error, projection.attempted);
+    throw error;
+  }
+}
+
+/** Internal writer custody with no feed effect. A committed cut is not a
+ * native command receipt. A lost COMMIT reply grants no dispatch authority. */
+export async function runProjectionReservation(pool: Pool, input: ReservationInput) {
+  const { partition } = input;
+  const projection = reservationPlan(input);
+  try {
+    const result = await runCommandLifetime(
+      pool,
+      { partition },
+      async () => ({ value: undefined, events: projection.events }),
+      false,
+      undefined,
+      projection,
+    );
+    if (result === receiptNotFound) throw new Error('Unexpected reservation receipt lookup');
+    return {
+      kind: 'reservation' as const,
+      partition,
+      epoch: result.epoch,
+      through: result.position,
+      transactionId: result.transactionId,
+    };
+  } catch (error) {
+    if (isUnconfirmedCommandCommit(error) && projection.settlement)
+      settlementAttempts.set(error, projection.settlement);
+    throw error;
+  }
+}
+
 async function runCommandLifetime<T>(
   pool: Pool,
   input: LegacyCommandOptions | PrincipalCommandInput,
   body: (tx: CommandTransaction, context: CommandContext) => Promise<CommandResult<T>>,
   receiptPreflight: boolean,
   prepareBeforeBegin?: (client: CommandTransaction) => Promise<void>,
+  projection?: ReturnType<typeof projectionPlan>,
 ): Promise<CommandExecution<T>> {
   commandPhase('command_overhead');
   const dispatch = claimCommandDispatchLifetime(pool, input);
@@ -777,7 +885,16 @@ async function runCommandLifetime<T>(
   let succeeded = false;
   try {
     if (dispatch) await dispatch.prepare();
-    const result = await executeCommand(pool, input, body, dispatch, publisher, receiptPreflight, prepareBeforeBegin);
+    const result = await executeCommand(
+      pool,
+      input,
+      body,
+      dispatch,
+      publisher,
+      receiptPreflight,
+      prepareBeforeBegin,
+      projection,
+    );
     dispatch?.checkpoint();
     publisher?.assertLive();
     succeeded = true;
@@ -797,9 +914,24 @@ async function executeCommand<T>(
   publisher?: ReturnType<typeof claimPublisherCoordination>,
   receiptPreflight = false,
   prepareBeforeBegin?: (client: CommandTransaction) => Promise<void>,
+  projection?: ReturnType<typeof projectionPlan>,
 ): Promise<CommandExecution<T>> {
   const options = normalizeOptions(input);
   const commandWork = currentCommandWorkAssociation();
+  if (
+    projection &&
+    (commandWork ||
+      dispatch ||
+      publisher ||
+      prepareBeforeBegin ||
+      receiptPreflight ||
+      options.receipt ||
+      options.basis ||
+      options.principal ||
+      options.authorization ||
+      options.clock)
+  )
+    throw new TypeError('Invalid projection command scope');
   const waitForContentionRetry = dispatch || publisher || commandWork ? undefined : options.waitForContentionRetry;
   if (
     prepareBeforeBegin &&
@@ -850,6 +982,12 @@ async function executeCommand<T>(
     options.receipt?.kind === 'subject.create' &&
     authorization?.action === 'subject:create';
   let birthReceiptChecked = false;
+  const admission =
+    coordinatesBirth && options.basis?.requestedBy === null && !hasQueryAccounting(pool)
+      ? subjectAdmission(authorization, pool)
+      : undefined;
+  const localPreparation = admission && hasSubjectOpening(body) ? subjectSession(admission) : undefined;
+  let directSubject = admission !== undefined;
   while (Date.now() < deadline) {
     if (singleAttempt.getStore() && singleAttemptCount++ > 0)
       throw new CommandUnavailableError('contention', partition);
@@ -862,8 +1000,12 @@ async function executeCommand<T>(
       const waitForBirth = coordinatesBirth && birthReceiptChecked;
       const prepare = async (leased?: PoolClient) => {
         if (!authorization?.prepare) return;
-        const readTime = (client: PoolClient) => boundedRead(client, deadline, () => mintTime(client, options.clock));
-        time = await measureCommandPhase('time_mint', () =>
+        const account = directSubject && !leased ? admission : undefined;
+        const readTime = (client: PoolClient) =>
+          account && client.pipeline && client.getTransactionStatus() === 'I'
+            ? account(client, subjectTime(client, deadline, options.clock))
+            : boundedRead(client, deadline, () => mintTime(client, options.clock));
+        time ??= await measureCommandPhase('time_mint', () =>
           leased
             ? readTime(leased)
             : withBoundedCommandConnection(pool, deadline, readTime, {
@@ -883,8 +1025,7 @@ async function executeCommand<T>(
       let callbackState: CallbackState | undefined;
       let commitPending = false;
       let commitResponse: ReturnType<typeof observeCommitResponse> | undefined;
-      const checkout = async <R>(work: (client: PoolClient) => Promise<R>): Promise<R> => {
-        if (coordinatesBirth && !waitForBirth) await prepare();
+      const lease = async <R>(work: (client: PoolClient) => Promise<R>): Promise<R> => {
         dispatch?.checkout();
         const run = (client: PoolClient) => {
           // Actual acquisition boundary, inside withConnection's release custody.
@@ -909,6 +1050,28 @@ async function executeCommand<T>(
               },
             })
           : withConnection(pool, run);
+      };
+      const checkout = async <R>(work: (client: PoolClient) => Promise<R>): Promise<R> => {
+        if (!coordinatesBirth || waitForBirth) return lease(work);
+        if (ordinary && directSubject && admission && localPreparation) {
+          // Independently settled read snapshots can use the same backend.
+          // No home lock or writer transaction exists during Access preparation.
+          const retained = await lease(async (client) => {
+            if (!client.pipeline || client.getTransactionStatus() !== 'I') return;
+            const observed = await measureCommandPhase('time_mint', () =>
+              admission(client, subjectTime(client, deadline, options.clock)),
+            );
+            time = observed;
+            if (!localPreparation(observed)) return;
+            await withPretransactionReads(pool, client, prepare);
+            return { result: await work(client) };
+          });
+          if (retained) return retained.result;
+        }
+        // Group or external authority uses a released account point and its
+        // own checkouts. Only this attempt can retain its original T.
+        await prepare();
+        return lease(work);
       };
       const result = await checkout(async (client) => {
         if (prepareBeforeBegin) {
@@ -961,14 +1124,33 @@ async function executeCommand<T>(
           return result;
         };
         let checkBirthReceipt = false;
+        let preparedBirthControls = false;
         try {
           dispatch?.checkpoint();
-          if (dispatch) await dispatch.control('begin', () => client.query('BEGIN ISOLATION LEVEL SERIALIZABLE'));
+          if (projection) {
+            projection.attempted = undefined;
+            projection.settlement = undefined;
+            time = await measureCommandPhase('time_mint', async () => {
+              const start = await client.query(
+                `BEGIN ISOLATION LEVEL SERIALIZABLE; SET LOCAL lock_timeout = '200ms';
+                 SET LOCAL statement_timeout = '${remaining(deadline)}ms'; SELECT transaction_timestamp()::text AS at`,
+              );
+              if (!Array.isArray(start) || start.length !== 4)
+                throw new Error('Incomplete projection transaction controls');
+              return retainTime(start[3].rows[0]);
+            });
+            preparedBirthControls = true;
+          } else if (dispatch)
+            await dispatch.control('begin', () => client.query('BEGIN ISOLATION LEVEL SERIALIZABLE'));
           else if (coordinatesBirth) {
             const wait = waitForBirth
               ? { deadline, prepare: () => withPretransactionReads(pool, client, () => prepare(client)) }
               : undefined;
-            checkBirthReceipt = (await beginIdentityBirthTransaction(client, partition, wait)) === 'receipt';
+            const timeout = authorization?.prepare ? () => remaining(deadline) : undefined;
+            const lookup = hasSubjectOpening(body) ? 'keyed' : 'ordinary';
+            checkBirthReceipt =
+              (await beginIdentityBirthTransaction(client, partition, wait, timeout, lookup)) === 'receipt';
+            preparedBirthControls = !checkBirthReceipt && timeout !== undefined;
           } else await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
           // Literal SQL declarations fund the individual compiled maintenance controls.
           if (!time && ordinary && !commandWork && !compiled) {
@@ -977,13 +1159,16 @@ async function executeCommand<T>(
               return retainTime(await initializeTime.run(client, parameters));
             });
           } else {
-            if (dispatch) await dispatch.control('lockTimeout', () => client.query("SET LOCAL lock_timeout = '200ms'"));
-            else await client.query("SET LOCAL lock_timeout = '200ms'");
-            if (dispatch)
-              await dispatch.control('statementTimeout', () =>
-                client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`),
-              );
-            else await client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`);
+            if (!preparedBirthControls) {
+              if (dispatch)
+                await dispatch.control('lockTimeout', () => client.query("SET LOCAL lock_timeout = '200ms'"));
+              else await client.query("SET LOCAL lock_timeout = '200ms'");
+              if (dispatch)
+                await dispatch.control('statementTimeout', () =>
+                  client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`),
+                );
+              else await client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`);
+            }
             time ??= await measureCommandPhase('time_mint', () => mintTime(client, options.clock, dispatch, compiled));
           }
           attempt ??= Object.freeze({ partition, basis, time, ...(commandWork ? { commandWork } : {}) });
@@ -1009,13 +1194,26 @@ async function executeCommand<T>(
             );
           const receiptInput = options.receipt;
           if (receiptInput && receiptDigest) {
-            const row = await readReceipt.run(client, {
+            const address = {
               partition_no: partition,
               principal_kind: receiptInput.principal.kind,
               principal_id: receiptInput.principal.id,
               command_kind: receiptInput.kind,
               idempotency_keys: receiptCandidates,
-            });
+            };
+            const direct =
+              directSubject && authorization?.finalize && client.pipeline && mode === 'execute' && !checkBirthReceipt;
+            if (direct) offerSubjectBirth(tx);
+            const opening = direct
+              ? subjectOpening(
+                  body,
+                  tx,
+                  receiptCandidates.find((key) => key.startsWith(`rk1.${receiptKeys!.current}.`))!,
+                )
+              : undefined;
+            const row = opening
+              ? await openAfterReceiptLookup(tx, address, opening)
+              : await readReceipt.run(client, address);
             if (row) {
               if (!Buffer.from(row.requestDigest).equals(receiptDigest)) throw new IdempotencyConflictError(partition);
               if (row.payloadState === 'minimized') throw new CommandResultErasedError();
@@ -1066,7 +1264,7 @@ async function executeCommand<T>(
           const noEffect = response.events.length === 0 && noEffectResults.has(response);
           if (publisher && (noEffect || response.events.length))
             throw new TypeError('Publisher coordination changes require an eventless coordination fence');
-          if (response.events.length === 0 && !noEffect && !publisher)
+          if (response.events.length === 0 && !noEffect && !publisher && !projection?.reservation)
             throw new TypeError('A command must emit at least one event');
           if (response.events.length > MAX_COMMAND_EVENTS)
             throw new TooManyEventsError(partition, response.events.length);
@@ -1102,7 +1300,8 @@ async function executeCommand<T>(
                 return { type, subject, data, id: Bun.randomUUIDv7() };
               });
           validateCommandHistory(tx, options.receipt?.kind, response.value, events);
-          await authorization?.finalize?.(tx, attempt, evidence);
+          const install = subjectBirthInstall(tx);
+          if (!install) await authorization?.finalize?.(tx, attempt, evidence);
           dispatch?.checkpoint();
           if (noEffect && state.callbacks.length > 0) throw new TypeError('A no-effect command registers no work');
           const runCallbacks = async () => {
@@ -1112,7 +1311,7 @@ async function executeCommand<T>(
             }
           };
           if (dispatch?.admitsCallbacks()) await dispatch.callbacks(runCallbacks);
-          else await runCallbacks();
+          else if (!install) await runCallbacks();
           let receipt: Record<string, unknown> | null = null;
           let value = response.value;
           if (options.receipt && receiptDigest) {
@@ -1133,7 +1332,8 @@ async function executeCommand<T>(
             await dispatch.control('finalStatementTimeout', () =>
               client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`),
             );
-          else await client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`);
+          else if (!projection && !install)
+            await client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`);
           const noEffectFence = () => {
             const parameters: (typeof noEffectFenceStatement)['~reylo']['input'] = {
               partition_no: partition,
@@ -1145,6 +1345,10 @@ async function executeCommand<T>(
               : noEffectFenceStatement.run(client, parameters);
           };
           const eventFence = () => {
+            if (projection) {
+              if (Date.now() >= deadline) throw new CommandUnavailableError('deadline', partition);
+              return projection.run(client, partition, transactionId, events[0]?.id);
+            }
             const parameters: (typeof fenceStatement)['~reylo']['input'] = {
               partition_no: partition,
               events: jsonParameter(events),
@@ -1154,13 +1358,56 @@ async function executeCommand<T>(
                 : null,
               receipt: jsonParameter(receipt),
             };
+            if (install) return nativeSourceQuery(client, fenceStatement, parameters, { name: 'core_book_fence_v1' });
             return dispatch || compiled
               ? runCompiledCommandControl(client, fenceStatement, parameters)
               : fenceStatement.run(client, parameters);
           };
-          const row = noEffect
-            ? await (dispatch ? dispatch.control('noEffectFence', noEffectFence) : noEffectFence())
-            : await (dispatch ? dispatch.control('eventFence', eventFence) : eventFence());
+          let orderedFence: Awaited<ReturnType<typeof eventFence>> | undefined;
+          if (install) {
+            if (
+              !directSubject ||
+              !options.receipt ||
+              !receipt ||
+              noEffect ||
+              !hasCommandRecordSourceSet(tx) ||
+              commandRecordSources(tx).length ||
+              commandAgentIdentitySource(tx)
+            )
+              throw new TypeError('Incomplete native Subject installation');
+            const history = {
+              principal: options.receipt.principal,
+              kind: options.receipt.kind,
+              storageKey: receipt.key as string,
+              position: install.position,
+            };
+            await submitSubjectBirth([
+              () => client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`),
+              ...orderedSubjectBirth(install.operations),
+              async () => {
+                const result = await eventFence();
+                if (
+                  result.length !== 1 ||
+                  result[0]!.epoch !== install.epoch ||
+                  BigInt(result[0]!.position) !== install.position
+                )
+                  throw new IndirectSubjectBirth();
+                orderedFence = result;
+              },
+              () => recordCommandHistory(tx, history),
+              () => client.query('SET CONSTRAINTS ALL IMMEDIATE'),
+              ...(install.operations.canonicalCoverage ? [install.operations.canonicalCoverage] : []),
+              ...(install.operations.initialHolder ? [install.operations.initialHolder] : []),
+            ]);
+            if (!orderedFence) throw new TypeError('Missing ordered Subject fence');
+            await authorization!.finalize!(tx, attempt, evidence);
+            await runCallbacks();
+          }
+          const row =
+            orderedFence ??
+            (noEffect
+              ? await (dispatch ? dispatch.control('noEffectFence', noEffectFence) : noEffectFence())
+              : await (dispatch ? dispatch.control('eventFence', eventFence) : eventFence()));
           if (row.length === 0) {
             if (dispatch || singleAttempt.getStore()) throw new CommandUnavailableError('contention', partition);
             receiptOwners.delete(tx);
@@ -1182,7 +1429,7 @@ async function executeCommand<T>(
             throw new CommandUnavailableError('deadline', partition);
           }
           receiptOwners.delete(tx);
-          if (options.receipt && receipt)
+          if (options.receipt && receipt && !install)
             await recordCommandHistory(tx, {
               principal: options.receipt.principal,
               kind: options.receipt.kind,
@@ -1205,7 +1452,21 @@ async function executeCommand<T>(
             publisher.assertLive();
           }
           // The remaining Source and History checks can still roll back until COMMIT is sent.
-          if (coordinatesBirth && !noEffect) await client.query('SET CONSTRAINTS ALL IMMEDIATE');
+          if (coordinatesBirth && !noEffect && !install) await client.query('SET CONSTRAINTS ALL IMMEDIATE');
+          if (projection && !projection.reservation)
+            projection.attempted = Object.freeze({
+              transactionId,
+              epoch: row[0]!.epoch,
+              position: BigInt(row[0]!.position),
+            });
+          else if (projection?.confirms)
+            projection.settlement = Object.freeze({
+              kind: 'settlement',
+              partition,
+              transactionId,
+              epoch: row[0]!.epoch,
+              through: BigInt(row[0]!.position),
+            });
           await measureCommandPhase('commit', () =>
             dispatch ? dispatch.control('commit', () => client.query('COMMIT')) : commit(!noEffect || receipt !== null),
           );
@@ -1277,6 +1538,10 @@ async function executeCommand<T>(
       if (time) times.delete(time);
       if (preparationFailed) throw error;
       if (confirmedEffect) throw new AppliedCommandResponseError(error);
+      if (directSubject && error instanceof IndirectSubjectBirth) {
+        directSubject = false;
+        continue;
+      }
       if (dispatch) {
         // Preserve native single-attempt classifications without retrying or
         // dropping the original failure/uncertain COMMIT evidence.

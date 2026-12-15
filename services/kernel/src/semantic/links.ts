@@ -8,11 +8,20 @@ import {
   mayHaveMinimizedRelationPublication,
   relationRelayFootprint,
 } from './link-projection-inputs.ts';
+import {
+  initialLink,
+  initialLinkPage,
+  receiveInitialHolder,
+  type InitialHolderCommit,
+  type InitialTarget,
+} from './initial-link-page.ts';
+import { createRelationDestinations, type RelationDestinations } from './relation-destinations.ts';
+import { applySubjectPageDependencyPage, type ReceivedDependency } from './subject-page-publication-store.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import { statementAudience } from './statement-disclosure.ts';
 import currentRelations from './current-relations-read.sql';
 import { candidateSources, fencedIds, fenceKey, sourceTuple, readAnchoredFences } from './fences.ts';
-import { runSemanticCopyCommand } from './erasure-producer.ts';
+import { runSemanticCopyCommand, type SemanticCopyRole } from './erasure-producer.ts';
 import {
   inPublicStatementScope,
   privateLinks,
@@ -27,7 +36,7 @@ import { releaseDigest, type Release } from '@rezics/definitions';
 import { linkPageBinding } from './link-page-binding.ts';
 import { activeRelease, readBaseReleases, readRelease, verifiedBaseReleaseBody } from './definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
-import { readItemTypes, readLinkTargetNames } from './public-subject-facts.ts';
+import { readItemTypes, readLinkTargetNames, readSubjectPageStates } from './public-subject-facts.ts';
 import { loadRelatedIdentities } from './related-subject-read.ts';
 import { languageRanges } from './language.ts';
 import { holderFacts, holderKeys, labelOrderKey, readHolderKeys } from './link-keys.ts';
@@ -126,6 +135,7 @@ import {
   completeOrdinaryLinkDelivery,
   ordinaryLinkPageClaim,
   ordinaryLinkPages,
+  ordinaryReceiverReady,
   readOrdinaryLinkDeliveries,
   wantsOrdinaryLinkPage,
   type OrdinaryLinkPages,
@@ -385,6 +395,7 @@ async function applyChangesAtHome(
   changes: StoredChange[],
   publication?: RelationProjectionClaim,
   ordinary?: OrdinaryLinkPages,
+  direct?: InitialTarget & { dependencies: ReceivedDependency[] },
 ): Promise<void> {
   const newest = new Map<string, StoredChange>();
   for (const change of changes) {
@@ -443,10 +454,22 @@ async function applyChangesAtHome(
       const forwarded: StoredChange[] = [];
       const local: StoredChange[] = [];
       const subjects = [...new Set(page.map((change) => change.subjectId))];
-      const heads = await readLinkRedirects.run(tx, {
-        routes: subjects.map((id) => routeOf(id)!),
-        subjects,
-      });
+      if (direct) {
+        if (!(await ordinaryReceiverReady(tx, partition, subjects)))
+          throw new RelationPublicationSourceUnavailableError();
+        const current = (await readLinkTargetNames(tx, [direct.id])).get(direct.id);
+        if (
+          !current ||
+          ('order' in direct && (current.type !== direct.type || labelOrderKey(current.labels) !== direct.order))
+        )
+          throw new RelationPublicationSourceUnavailableError();
+      }
+      const heads = direct
+        ? []
+        : await readLinkRedirects.run(tx, {
+            routes: subjects.map((id) => routeOf(id)!),
+            subjects,
+          });
       const redirects = new Map(heads.map((row) => [row.subject_id, row.target]));
       for (const change of page) {
         const redirect = redirects.get(change.subjectId);
@@ -492,6 +515,13 @@ async function applyChangesAtHome(
               filter_value: change.filterValue,
             })),
         });
+      const dependencies = direct && ('claim' in direct ? await direct.claim(tx, transactionId) : direct.dependencies);
+      if (dependencies?.length) {
+        // Never close a copy command as a role-free Page command. A changed
+        // owner keeps its independent repair and original-time evidence.
+        const result = await applySubjectPageDependencyPage(tx, dependencies, { unchangedOwnersOnly: true });
+        if (result.outbox.length) throw new RelationPublicationSourceUnavailableError();
+      }
       return {
         value: forwarded,
         events: local.length
@@ -513,8 +543,12 @@ async function applyOutboundChanges(
   pool: Pool,
   changes: StoredOutboundChange[],
   publication?: RelationProjectionClaim,
-  ordinary?: OrdinaryLinkPages,
+  delivery?: OrdinaryLinkPages | { reconcile: SparseRelationDispatch },
+  initial?: ReturnType<typeof initialLink>,
+  join?: (holder: Promise<InitialHolderCommit>) => Promise<void>,
 ): Promise<void> {
+  const ordinary = delivery && 'pages' in delivery ? delivery : undefined;
+  const reconcile = delivery && 'reconcile' in delivery ? delivery.reconcile : undefined;
   const routes = new Map<number, StoredOutboundChange[]>();
   for (const change of changes) {
     const group = routes.get(change.route) ?? [];
@@ -569,7 +603,19 @@ async function applyOutboundChanges(
           ),
         }),
       };
-      await runSemanticCopyCommand(pool, options, async (tx, transactionId, roles) => {
+      const install = async (tx: CommandTransaction, transactionId: string, roles: SemanticCopyRole[][]) => {
+        // A sparse key repair has no second membership receipt. Require
+        // the same live scan and direct receiver as its physical page.
+        if (
+          reconcile &&
+          (!(await reconcile.authorize(tx)) ||
+            !(await ordinaryReceiverReady(
+              tx,
+              partition,
+              page.map(({ subjectId }) => subjectId),
+            )))
+        )
+          throw new RelationPublicationSourceUnavailableError();
         if (publication)
           await requireCurrentRelationReceiver(
             tx,
@@ -582,7 +628,13 @@ async function applyOutboundChanges(
             publication,
             page.map(({ statementId }) => statementId),
           );
-        await upsertOutboundLinks.run(tx, {
+        // The common one-edge write has a stable input shape. Keep larger
+        // pages independent of this connection's plan history.
+        const writer =
+          page.length === 1
+            ? preparedStatementClient(tx, upsertOutboundLinks['~standard'].query.text, 'semantic_link_one_outbound_v1')
+            : tx;
+        await upsertOutboundLinks.run(writer, {
           route,
           transaction_id: transactionId,
           changes: page.map((change) => {
@@ -632,7 +684,12 @@ async function applyOutboundChanges(
           value: null,
           events: [{ type: LINKS_PROJECTED, data: { subjects: [...new Set(page.map((change) => change.subjectId))] } }],
         };
-      });
+      };
+      const receive = () => runSemanticCopyCommand(pool, options, install);
+      const target = initial && namedTargets.get(initial.target);
+      const writing = initial && target ? receiveInitialHolder(pool, initial, target, receive) : receive();
+      if (join) await join(writing);
+      else await writing;
       ordinary?.pages.add(pageKey);
     }
   }
@@ -1310,8 +1367,64 @@ async function applyLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promi
   }
 }
 
+// A target key change can run before the inverse exists and therefore miss
+// this holder. Ordered recovery checks after the inverse commits, when any
+// later rename can find the edge. Refresh cannot recreate a withdrawn edge.
+async function reconcileInitialTarget(pool: Pool, envelope: Envelope, sparse?: SparseRelationDispatch) {
+  const link = initialLink([envelope]);
+  if (!link) return;
+  const [row] = (await readOutboundForTargetReemit.run(pool, {
+    route: link.route,
+    links: [
+      {
+        subject_id: link.subject,
+        context_id: GLOBAL_CONTEXT,
+        property: link.edge.property,
+        statement_id: link.edge.statement,
+        filter_value: NIL_UUID,
+      },
+    ],
+  })) as OutboundProjectionRow[];
+  if (
+    !row ||
+    row.target !== link.target ||
+    row.outbound_order !== 'name' ||
+    row.source_revision !== 1 ||
+    Number(row.source_security_revision) !== 0
+  )
+    return;
+  const current = await withReadTransaction(pool, async (client) => {
+    const target = (await readLinkTargetNames(client, [link.target])).get(link.target);
+    if (!target || (row.target_type === target.type && row.order_key === labelOrderKey(target.labels))) return;
+    const [state] = await readSubjectPageStates(client, partitionOf(routeOf(link.target)!), [link.target]);
+    if (state?.visibility === 'visible' && !state.redirect && state.revision > row.target_revision)
+      return { type: target.type, order: labelOrderKey(target.labels), revision: state.revision };
+  });
+  if (!current) return;
+  await applyOutboundChanges(
+    pool,
+    [
+      {
+        ...outboundProjectionRow(row),
+        refreshKeys: 'target',
+        targetRevision: current.revision,
+        targetOrderKey: current.order,
+        targetType: current.type,
+      },
+    ],
+    undefined,
+    sparse && { reconcile: sparse },
+  );
+}
+
 /** Preserve ordinary prefix coalescing between independently delivered envelopes. */
-async function applyOrderedLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promise<number> {
+async function applyOrderedLinkBatch(
+  pool: Pool,
+  envelopes: readonly Envelope[],
+  destinations: RelationDestinations,
+  initial?: ReturnType<typeof initialLinkPage>,
+  invitation?: string,
+): Promise<number> {
   if (
     !envelopes.some(
       (envelope) =>
@@ -1322,6 +1435,35 @@ async function applyOrderedLinkBatch(pool: Pool, envelopes: readonly Envelope[])
     return envelopes.length;
   }
   const delivered = await readOrdinaryLinkDeliveries(pool, envelopes[0]!, envelopes.at(-1)!);
+  if (initial && !delivered.size) {
+    const link = initialLink(envelopes);
+    if (link && partitionOf(routeOf(link.target)!) !== link.origin.partition) {
+      const outbound = newestOutboundChanges([link.origin]).get(link.origin.partition);
+      if (outbound?.length === 1) {
+        const invited = link.eventId === invitation;
+        // A pre-commit refusal can race an earlier receiver or checkpoint.
+        // Keep its ordinary fallback behind the same page claim.
+        const pages = { ...ordinaryLinkPages(link.origin), requireDirect: invited };
+        const joined: { status?: 'joined' | 'solo' | 'retry'; private?: boolean } = {};
+        try {
+          await applyOutboundChanges(pool, outbound, undefined, pages, link, async (holder) => {
+            joined.status = await initial.join(link, holder, invited);
+            joined.private = 'through' in (await holder);
+          });
+          if (joined.status === 'joined') return envelopes.length;
+          // Only an existing discovery invitation can split this grant.
+          if (invited) return 0;
+          await destinations.run(partitionOf(routeOf(link.target)!), () =>
+            applyChanges(pool, newestChanges([link.origin])),
+          );
+          if (joined.status === 'retry' || joined.private) await reconcileInitialTarget(pool, link.origin);
+          return envelopes.length;
+        } catch (error) {
+          if (!invited || !(error instanceof RelationPublicationSourceUnavailableError)) throw error;
+        }
+      }
+    }
+  }
   let start = 0;
   for (let index = 0; index < envelopes.length; index++) {
     const envelope = envelopes[index]!;
@@ -1331,7 +1473,20 @@ async function applyOrderedLinkBatch(pool: Pool, envelopes: readonly Envelope[])
     const already = ordinaryLinkPages(envelope, receipt);
     if (!already.pages.has('complete')) {
       if (!relationRelayFootprint(envelope)?.ordinary) return index;
-      await applyRelationProjection(pool, [envelope], undefined, already);
+      const link = initial && index === 0 && initialLink(envelopes);
+      if (
+        link &&
+        link.origin === envelope &&
+        already.pages.size === 1 &&
+        already.pages.has(`in:${partitionOf(routeOf(link.target)!)}:0`)
+      ) {
+        // Inverse-first discovery installed just the other home. Recover
+        // the sole outstanding holder under this source's own grant.
+        const outbound = newestOutboundChanges([envelope]).get(envelope.partition);
+        if (outbound?.length !== 1) throw new RelationPublicationSourceUnavailableError();
+        await applyOutboundChanges(pool, outbound, undefined, already, link);
+      } else await applyRelationProjection(pool, [envelope], undefined, already);
+      await reconcileInitialTarget(pool, envelope);
     }
     start = index + 1;
   }
@@ -1344,6 +1499,9 @@ async function applySparseOrdinaryLinkBatch(pool: Pool, envelope: Envelope, disp
   const pages = ordinaryLinkPages(envelope, delivered.get(String(envelope.position)), dispatch);
   try {
     await applyRelationProjection(pool, [envelope], undefined, pages);
+    // A later birth can already hold its old target name while an earlier
+    // publication is parked. No ordered replay revisits a complete page.
+    if (pages.expected.every((page) => pages.pages.has(page))) await reconcileInitialTarget(pool, envelope, dispatch);
     await completeOrdinaryLinkDelivery(pool, pages);
   } catch (error) {
     if (!(error instanceof RelationPublicationSourceUnavailableError)) throw error;
@@ -1354,11 +1512,48 @@ async function applySparseOrdinaryLinkBatch(pool: Pool, envelope: Envelope, disp
 export function linkProjection(
   pool: Pool,
   repair?: RepairProjectedRelation,
-  { repairSteps = 1 }: { repairSteps?: number } = {},
+  {
+    repairSteps = 1,
+    receivePageDependencies = false,
+    destinations = createRelationDestinations(),
+  }: { repairSteps?: number; receivePageDependencies?: boolean; destinations?: RelationDestinations } = {},
 ): Relay {
+  const unaffected = (envelopes: readonly Envelope[]) =>
+    linksUnaffected(envelopes) && !envelopes.some(mayHaveMinimizedRelationPublication);
+  const initial = initialLinkPage(
+    pool,
+    async (target, origins, dependencies) => {
+      const partition = partitionOf(routeOf(target.id)!);
+      const inbound = newestChanges(origins);
+      if (inbound.length !== origins.length || inbound.some((change) => change.subjectId !== target.id)) return false;
+      try {
+        await destinations.run(partition, () =>
+          applyChangesAtHome(pool, partition, inbound, undefined, undefined, {
+            ...target,
+            dependencies: receivePageDependencies ? dependencies : [],
+          }),
+        );
+        return true;
+      } catch (error) {
+        if (!(error instanceof RelationPublicationSourceUnavailableError)) throw error;
+        return false;
+      }
+    },
+    receivePageDependencies,
+  );
   return {
     consumer: LINKS_CONSUMER,
-    scanPriority: (client) => scanLinkReadDemand.run(client, { consumer: LINKS_CONSUMER }),
+    projectionPage: { unaffected, receive: initial.receive },
+    async scanPriority(client) {
+      try {
+        const demand = await scanLinkReadDemand.run(client, { consumer: LINKS_CONSUMER });
+        initial.priority(demand.length > 0);
+        return demand;
+      } catch (error) {
+        initial.priority(true);
+        throw error;
+      }
+    },
     async blockedHomes(client, homes) {
       const waits = await readRelationWaits(client, LINKS_CONSUMER, homes);
       return new Set(
@@ -1376,12 +1571,19 @@ export function linkProjection(
       projectBatch(pool, {
         consumer: LINKS_CONSUMER,
         partition,
-        noEffects: (envelopes) => linksUnaffected(envelopes) && !envelopes.some(mayHaveMinimizedRelationPublication),
+        noEffects: unaffected,
         apply: async (envelopes) => {
+          const invitation = initial.take(partition);
           const next = await relationPublicationIndex(pool, envelopes);
           if (next !== 0)
             return {
-              appliedEnvelopes: await applyOrderedLinkBatch(pool, next === -1 ? envelopes : envelopes.slice(0, next)),
+              appliedEnvelopes: await applyOrderedLinkBatch(
+                pool,
+                next === -1 ? envelopes : envelopes.slice(0, next),
+                destinations,
+                next === -1 ? initial : undefined,
+                invitation,
+              ),
             };
           if (!repair) throw new Error('Context relation projection requires a repair worker');
           const origin = envelopes[0]!;

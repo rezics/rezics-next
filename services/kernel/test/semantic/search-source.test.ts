@@ -216,6 +216,7 @@ test("the source reads a subject's terms and adopted Global statements in one sn
   const snapshot = await source.read(partition, [work.id, absent]);
   expect(snapshot).toEqual({
     partition,
+    epoch: 1,
     position: await position(partition),
     subjects: [
       {

@@ -64,8 +64,15 @@ async function sourceSet(subject: string, revision: number) {
   expect(snapshot).toEqual({ locator, digest: rows[0].digest, members: rows[0].members });
   const members = (
     await f.db.admin.query(
-      `SELECT kind,subject_id::text,candidate_id::text,source_revision,document_id::text,field,language
-     FROM semantic.record_source_set_member WHERE partition_no=$1 AND transaction_id=$2 ORDER BY source_key`,
+      `SELECT kind,subject_id::text,candidate_id::text,source_revision,document_id::text,field,language FROM (
+        SELECT kind,subject_id,candidate_id,source_revision,document_id,field,language,source_key
+         FROM semantic.record_source_set_member WHERE partition_no=$1 AND transaction_id=$2
+        UNION ALL
+        SELECT CASE WHEN m.candidate_id IS NULL THEN 'terms' ELSE 'contribution' END,
+          m.subject_id,m.candidate_id,1,NULL::uuid,m.field,m.language,m.source_key COLLATE "C"
+        FROM semantic.record_source_set s CROSS JOIN LATERAL unnest(s.initial_sources) m
+        WHERE s.partition_no=$1 AND s.transaction_id=$2
+      ) combined ORDER BY source_key`,
       [locator.partition, locator.transactionId],
     )
   ).rows;
@@ -400,6 +407,24 @@ test('Content append-returned document IDs and copied originals belong to the sa
     }),
   ).rejects.toThrow('omitted or invented a native document');
   expect(created.snapshot.members).toBe(3); // One contribution, its actual document reference, and one label.
+  // A point reference claims only its own document in the named original version.
+  const point = async (documentId: string, revision: number) => {
+    let locator!: SemanticRecordSourceSetLocator;
+    await command(created.snapshot.locator.partition, async (tx) => {
+      const set = await beginSemanticRecordSourceSet(tx);
+      locator = semanticRecordSourceSetLocator(tx, set);
+      await appendSemanticRecordSourceSet(tx, set, {
+        sources: [{ kind: 'contribution', subjectId: subject, candidateId: original.id, revision, documentId }],
+        terms: [],
+      });
+      await sealSemanticRecordSourceSet(tx, set);
+    });
+    return readSemanticRecordSourceSet({ pool: f.db.pool }, locator, { deadline: deadline() });
+  };
+  const documentOnly = await point(doc, 1);
+  expect(documentOnly?.members).toBe(1);
+  await expect(point(original.id, 1)).rejects.toThrow('omitted or invented a native document');
+  await expect(point(doc, 2)).rejects.toThrow('Unknown native Semantic contribution source');
   const proposal = await native.call('POST', `/v1/subjects/${subject}/candidates`, 'owner', {
     statement: statement('Simmer for thirty minutes.'),
   });
@@ -420,5 +445,5 @@ test('Content append-returned document IDs and copied originals belong to the sa
     { kind: 'contribution', subjectId: subject, candidateId: original.id, revision: 1, documentId: doc },
     { frontier: null, limit: 100, deadline: deadline() },
   );
-  expect(lookup.sets).toEqual(expect.arrayContaining([created.snapshot, copied.snapshot]));
+  expect(lookup.sets).toEqual(expect.arrayContaining([created.snapshot, documentOnly, copied.snapshot]));
 });

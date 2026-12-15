@@ -36,9 +36,15 @@ async function caughtUp(pool: Pool, consumer: string) {
 }
 
 // Generic Discovery can return 200 before the named Book cut can certify a reader.
-async function waitForBookView(databaseUrl: string, pool: Pool, search: OpenSearch, prefix: string) {
+export async function waitForBookView(
+  databaseUrl: string,
+  pool: Pool,
+  search: OpenSearch,
+  prefix: string,
+  timeoutMs = 360000,
+) {
   const started = Date.now();
-  const deadline = started + 360000;
+  const deadline = started + timeoutMs;
   let previousStall: number | undefined;
   let attempted = false;
   let reportAt = started;
@@ -57,7 +63,10 @@ async function waitForBookView(databaseUrl: string, pool: Pool, search: OpenSear
       job?.phase === 'active' &&
       !job.fenced &&
       (await caughtUp(pool, subjectConsumer(prefix, job.generation)));
-    if (state.status === 'ready' && settled) {
+    // A ranked page also reads the independently checkpointed Link view.
+    // Check the actual relay instead of accepting a prepared index alone.
+    const links = await caughtUp(pool, 'semantic_links');
+    if (state.status === 'ready' && settled && links) {
       console.info('Product Book ready', { generation: state.generation, elapsedMs });
       return;
     }
@@ -69,11 +78,15 @@ async function waitForBookView(databaseUrl: string, pool: Pool, search: OpenSear
       const result = await recoverRestoredBook(databaseUrl, pool, search, prefix, recoveryDeadline);
       console.info(
         'Product Book recovery',
-        JSON.stringify({ elapsedMs: Date.now() - started, result: result.status === 'ready' ? 'ready' : result.reason }),
+        JSON.stringify({
+          elapsedMs: Date.now() - started,
+          result: result.status === 'ready' ? 'ready' : result.reason,
+        }),
       );
       continue;
     }
     previousStall = stall;
+    const reason = state.status !== 'ready' ? state.reason : !settled ? 'subject' : 'semantic_links';
     if (Date.now() >= reportAt) {
       const { rows } = await pool.query(
         'SELECT after_home FROM search.public_filter_coverage_preparation ORDER BY after_home',
@@ -83,14 +96,15 @@ async function waitForBookView(databaseUrl: string, pool: Pool, search: OpenSear
         JSON.stringify({
           elapsedMs,
           subject: job?.phase,
-          reason: state.status === 'ready' ? 'subject' : state.reason,
+          reason,
+          links,
           homes: rows.map((row) => row.after_home),
         }),
       );
       reportAt = Date.now() + 30000;
     }
     if (Date.now() + 500 >= deadline)
-      throw new Error('Publisher preparation failed: ' + (state.status === 'ready' ? 'subject' : state.reason));
+      throw new Error('Publisher preparation failed: ' + reason + (links ? '' : ' (Links behind)'));
     await Bun.sleep(500);
   }
 }

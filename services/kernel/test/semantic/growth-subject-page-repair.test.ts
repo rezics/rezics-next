@@ -1,16 +1,22 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createKernel } from '../../src/http/kernel.ts';
 import type { Access } from '../../src/request/access.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
-import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase } from '../support/growth.ts';
-import { seedSubjectPageAnchor, subjectPageAxes, subjectPagePopulation } from './support/subject-page-population.ts';
+import { linkProjection } from '../../src/semantic/links.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import {
+  assertPublicationHistory,
+  seedSubjectPageAnchor,
+  subjectPageAxes,
+  seedSubjectPagePopulation,
+} from './support/subject-page-population.ts';
 import { createRealAccess } from './real-access.ts';
 import type { PublicationStore, PublicationRunner } from './subject-page-local-publication.test.ts';
 
-let db: GrowthDatabase;
+let mounted: GrowthDatabase | undefined;
 let app: ReturnType<typeof createKernel>;
 let real: Awaited<ReturnType<typeof createRealAccess<{ editor: string }>>>;
 let access: Access;
@@ -22,8 +28,10 @@ let anchor: string;
 let editor: string;
 const routeKey = new Uint8Array(32).fill(85);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(86)]]) };
-afterAll(async () => {
-  if (db) await db.close();
+afterEach(async () => {
+  const active = mounted;
+  mounted = undefined;
+  await active?.close();
 });
 async function post(path: string, body: unknown) {
   const key = randomUUID();
@@ -56,11 +64,12 @@ async function post(path: string, body: unknown) {
   expect([path, response.status, response.status === 200 ? null : value]).toEqual([path, 200, null]);
 }
 async function setup() {
-  db = await openGrowthDatabase();
+  const db = await openGrowthDatabase();
+  mounted = db;
   anchor = newId(0);
   editor = newId(0x185);
   await bootstrapRelease(db.pool, bundledRelease);
-  const actions = ['subject:read', 'moderation:hide'];
+  const actions = ['subject:read', 'moderation:hide', 'moderation:takedown'];
   real = await createRealAccess(db.admin, { editor }, actions, { clock });
   for (const action of actions) await real.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', action);
   await db.admin.query("UPDATE access.account SET rate_tier='trusted' WHERE route=$1 AND account_id=$2", [
@@ -79,7 +88,17 @@ async function setup() {
     },
   });
   await seedSubjectPageAnchor(db, anchor);
-  // Resolve the same real Access through an existing native reader, independently of the absent feed.
+  // The native Detail read needs coverage of the anchor's actual home,
+  // including the Access setup commands committed before this preexisting Book.
+  const links = linkProjection(db.pool);
+  const home = partitionOf(routeOf(anchor)!);
+  for (let page = 0; ; page++) {
+    if (page === 200) throw new Error('Semantic links did not reach the publication repair fixture');
+    const applied = await links.run(home);
+    if (applied.status === 'stopped') throw new Error(`Semantic links stopped: ${applied.reason}`);
+    if (applied.status === 'busy') await Bun.sleep(5);
+    else if (applied.envelopes === 0) break;
+  }
   const read = () => app.handle(new Request(`http://kernel.test/v1/subjects/${anchor}`));
   let response = await read();
   let value = (await response.json()) as Record<string, any>;
@@ -92,6 +111,7 @@ async function setup() {
     value = (await response.json()) as Record<string, any>;
   }
   expect([response.status, response.status === 200 ? null : value]).toEqual([200, null]);
+  return db;
 }
 
 async function drain(runner: PublicationRunner) {
@@ -111,9 +131,10 @@ async function drain(runner: PublicationRunner) {
   throw new Error('Finite focused growth repair did not settle');
 }
 
-test('repair store and current witness reads remain bounded as unrelated state grows', async () => {
-  for (const mode of ['local', 'current', 'repair'] as const) {
-    await setup();
+// Each mode owns a fresh database and drains every seeded home before closing.
+for (const mode of ['local', 'current', 'repair'] as const) {
+  test(`repair store and current witness reads remain bounded as unrelated state grows (${mode})`, async () => {
+    const db = await setup();
     const storePath = '../../src/semantic/subject-page-publication-store.ts';
     const stores = await import(storePath).catch(() => ({}));
     expect(
@@ -154,11 +175,18 @@ test('repair store and current witness reads remain bounded as unrelated state g
       const report = await checkGrowth(db, {
         name: `subject page publication ${mode}: ${axis}`,
         scales,
+        captureMode: 'cost-folded',
         warmups: 1,
         repetitions: 3,
         bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
         grow: async (database, scale, previous) => {
-          await seed(database, subjectPagePopulation(axis, anchor), { from: previous * units, to: scale * units });
+          await seedSubjectPagePopulation(
+            database,
+            axis,
+            { route: 0, id: anchor },
+            { from: previous * units, to: scale * units },
+            mode === 'local' ? { editor, post } : undefined,
+          );
         },
         operation: async () => {
           if (mode === 'local') {
@@ -185,6 +213,7 @@ test('repair store and current witness reads remain bounded as unrelated state g
         },
       });
       expect(report.samples.map(({ scale }) => scale)).toEqual([...scales]);
+      if (mode === 'local') assertPublicationHistory(report);
       for (const sample of report.samples) {
         expect(sample.repetitions).toHaveLength(3);
         const relations = sample.cost.relations;
@@ -207,8 +236,5 @@ test('repair store and current witness reads remain bounded as unrelated state g
         expect(await runner.step({ limit: 32 })).toEqual({ processed: 0, next: null, done: true });
       }
     }
-    await db.close();
-    // Avoid a second close if setup of the next owned database fails.
-    db = undefined as unknown as GrowthDatabase;
-  }
-}, 240_000);
+  }, 240_000);
+}

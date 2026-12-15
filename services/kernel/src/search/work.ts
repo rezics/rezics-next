@@ -2,6 +2,7 @@ import { knowledgeDiscoveryEffect } from './knowledge-discovery-native.ts';
 import { collectionPublicationScopeRuntimes } from './scope-runtime.ts';
 import { startServingPitRetirement } from './public-filter-custody.ts';
 import { configuredBookRankLifetime, readBookRankReceiverKeys, readSearchConfig } from './config.ts';
+import type { SubjectExecutor } from './subject-placement.ts';
 import { createBookRankReceiver } from './book-rank-receiver.ts';
 import { retireBookRankGrant } from './book-rank-grant-custody.ts';
 import { createBookRankPublisher } from './book-rank-publication.ts';
@@ -155,6 +156,7 @@ export function createSearchWorkModule(
   composeCreditSearch: CreditSearchSourceComposer | undefined,
   composeNativePorts: SearchNativePortsComposer,
   composeNativeAccess: SearchNativeAccessComposer,
+  subjectExecutor?: (search: { url: string; prefix: string }) => SubjectExecutor,
 ): WorkModule {
   return {
     name: 'search',
@@ -574,6 +576,7 @@ export function createSearchWorkModule(
               },
               publicPreparation: preparation,
               maxSubjectTransportHomes: 'concurrency',
+              ...(subjectExecutor && { subjectExecutor: subjectExecutor(searchConfig) }),
               ...(searchConfig.discoveryShardCheckpoint && { discoveryShardCheckpoint: true }),
             });
         } catch (error) {

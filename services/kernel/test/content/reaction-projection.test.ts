@@ -88,7 +88,13 @@ test('reaction count effects feed the kernel registerEffects contract', () => {
 });
 
 test('reaction count SQL is partition bound', async () => {
-  for (const name of ['reaction-count-upsert', 'reaction-count-read']) {
+  for (const name of [
+    'reaction-count-upsert',
+    'reaction-count-read',
+    'reaction-contribution-upsert',
+    'reaction-subject-reactor-upsert',
+    'reaction-subject-reactor-delete',
+  ]) {
     const { default: query } = await import(`../../src/content/${name}.sql`);
     expect(await checkStatement(db.admin, query)).toEqual({ bound: true, parameter: 'route' });
   }

@@ -42,7 +42,7 @@ import { outcomeClockInstant, outcomeWorkerProcessEnvironment, startOutcomeWorke
 import { searchProxy } from './outcome-supervisor.ts';
 import { searchWorkerOwnership, type SearchWorkerKind } from './runner-slot.ts';
 import type { SearchNativePorts } from '../../../src/search/composition.ts';
-import { readConfig, startServer } from '../../../src/server.ts';
+import { readConfig, startServer, type ServerConfig } from '../../../src/server.ts';
 import type { DiscoveryServingObservation } from '../../../src/search/default-discovery.ts';
 import { createDiscoveryProducerEntry } from '../../../src/composition/discovery.ts';
 import { requestDiscoveryRebuild } from '../../../src/search/discovery-rebuild.ts';
@@ -84,10 +84,10 @@ export interface ReleasedDiscoveryRuntime extends ReleasedNativeConsumers {
   converge(subjects: readonly CreatedSubject[], coldPublicationDeadline?: number): Promise<void>;
   rebuild(): Promise<{ generation: number; previous: number | null }>;
   rebuildFromCommand(): Promise<RebuiltGeneration & { discovery: RebuiltGeneration }>;
-  /** Run the ordinary HTTP composition against this fixture's worker and Search transport. */
+  /** Up to two independent listeners against the same native worker, keys and Search transport. */
   startDefaultSearchServer(
     observeServing: (observation: DiscoveryServingObservation) => void,
-    limits?: { httpPermits: number; normalQueueLimit?: number },
+    limits?: { httpPermits: number; normalQueueLimit?: number } & Pick<ServerConfig, 'observeHttp'>,
   ): Promise<URL>;
   /** Allocate through the canonical rebuild command, leaving execution to the running worker. */
   requestDiscoveryRebuild(): Promise<{ generation: number; previous: number | null }>;
@@ -150,7 +150,7 @@ export function releasedDiscoveryRuntime(
   let env: Record<string, string | undefined> | undefined;
   let config: Parameters<typeof createKernel>[0] | undefined;
   let kernelAccess: Access | undefined;
-  let defaultServer: Promise<Awaited<ReturnType<typeof startServer>>> | undefined;
+  const defaultServers: ReturnType<typeof startServer>[] = [];
   let nativePorts: SearchNativePorts | undefined;
   let publicFilters: DefaultPublicFilterRuntime | undefined;
   let preparationClient: Promise<WorkClient> | undefined;
@@ -385,13 +385,14 @@ export function releasedDiscoveryRuntime(
       }),
     startDefaultSearchServer: (observeDiscoveryServing, limits) =>
       operation(async () => {
-        if (!env || defaultServer) throw new Error('Default Search server is unavailable or already started');
-        defaultServer = startServer({
+        if (!env || defaultServers.length >= 2) throw new Error('Default Search server is unavailable');
+        const server = startServer({
           ...readConfig({ ...env, KERNEL_PORT: '0' }),
           observeDiscoveryServing,
           ...limits,
         });
-        return (await defaultServer).url;
+        defaultServers.push(server);
+        return (await server).url;
       }),
     requestDiscoveryRebuild: () =>
       operation(async () => {
@@ -535,7 +536,7 @@ export function releasedDiscoveryRuntime(
           }
         };
         await attempt(() => clockPending);
-        await attempt(async () => (await defaultServer?.catch(() => undefined))?.stop());
+        for (const server of defaultServers) await attempt(async () => (await server.catch(() => undefined))?.stop());
         await attempt(async () => worker?.close());
         await attempt(async () => instrumentedWorker?.close());
         // A failed drain must never permit deleting the running worker's index.

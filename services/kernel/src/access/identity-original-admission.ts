@@ -30,6 +30,7 @@ export {
   HISTORY_ORIGINAL_TRANSFER_CONTROL,
   HISTORY_ORIGINAL_VALIDATION,
   HISTORY_SELECTED_LOCAL_CONTROL,
+  HISTORY_SELECTION_ATTEMPTS,
   ORIGINAL_NATIVE_CONTROL,
   originalControlWork,
   originalWorkVector,
@@ -220,6 +221,12 @@ function native<T>(pool: Pool, partition: number, deadline: number, body: (tx: C
   );
 }
 
+async function deferSelectedJob(tx: CommandTransaction, jobId: string) {
+  await tx.query("UPDATE core.preference_history_job SET next_run=now()+interval '10 seconds' WHERE job_id=$1", [
+    jobId,
+  ]);
+}
+
 /** The trusted worker is the only producer. Selection is bounded before checkout; native
  * command identity and position commit before the capability can escape to its callback. */
 export async function withSelectedHistoryOriginal<T>(
@@ -311,7 +318,12 @@ export async function withSelectedHistoryOriginal<T>(
       )
     ).rows[0];
     if (previous && canonicalize(previous.binding) === canonicalize(binding)) {
-      // Never write the proposed new deadline, allowance or a new native identity on replay.
+      // A spent position cannot dispatch again. Yield its place in the due index
+      // while holding the same validated job, without changing the original.
+      if (previous.dispatched && !previous.advanced) {
+        await deferSelectedJob(tx, job.job_id);
+        return 'already-dispatched' as const;
+      }
       throw new IdentityOriginalUnavailable(
         previous.dispatched
           ? 'identity-history-original-already-dispatched'
@@ -341,11 +353,12 @@ export async function withSelectedHistoryOriginal<T>(
         allowed,
       ],
     );
-    await tx.query("UPDATE core.preference_history_job SET next_run=now()+interval '10 seconds' WHERE job_id=$1", [
-      job.job_id,
-    ]);
+    await deferSelectedJob(tx, job.job_id);
     return { originalId: command.transactionId, binding, deadline };
   });
+  // Commit the scheduling change before reporting the same admission refusal.
+  if (admitted === 'already-dispatched')
+    throw new IdentityOriginalUnavailable('identity-history-original-already-dispatched');
   if (!admitted) return null;
   const token = Object.freeze({}) as IdentityOriginalTransfer;
   const frame: Frame = {

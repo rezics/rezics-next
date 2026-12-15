@@ -6,6 +6,43 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { drainErasedFigureTargets } from './public-figure.ts';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
 
+/** The same zero-key proof as a fresh rebuild, under the original's updated
+ * population row. Rank insertion and canonical copy require its SHARE lock.
+ * Only a seed can create state. A later empty generation requires the prior
+ * complete proof and advances both rebuild revisions without opening a cursor.
+ * Keep point predicates on the physical home even for a prepared plan.
+ */
+export const emptyBirthRankCertificate = `unscored AS MATERIALIZED (
+    SELECT * FROM owned WHERE NOT EXISTS (SELECT FROM rating.realm_rank WHERE partition_no=$1)
+  ), seeded AS (
+    INSERT INTO rating.realm_rank_canonical_state(partition_no,canonical_generation,revision)
+    SELECT partition_no,canonical_generation,3 FROM unscored WHERE previous=0
+    ON CONFLICT (partition_no) DO NOTHING
+    RETURNING partition_no,canonical_generation,revision,building_generation IS NULL AND after_question IS NULL AS complete
+  ), advanced AS (
+    UPDATE rating.realm_rank_canonical_state state
+       SET canonical_generation=u.canonical_generation,revision=state.revision+2
+      FROM unscored u
+     WHERE state.partition_no=$1 AND state.partition_no=u.partition_no AND u.previous>0
+       AND state.canonical_generation=u.previous AND state.building_generation IS NULL
+       AND state.after_question IS NULL AND state.revision<=9223372036854775805
+    RETURNING state.partition_no,state.canonical_generation,state.revision,
+              state.building_generation IS NULL AND state.after_question IS NULL AS complete
+  ), certified AS (
+    SELECT * FROM seeded UNION ALL SELECT * FROM advanced
+  )`;
+
+/** Called under the announcing command's population lock. New and updated
+ * scores must take a conflicting lock before copying any canonical key.
+ * A nonempty home keeps its independent, resumable rebuild. */
+export async function coverEmptyRealmRankCanonicalOrder(tx: CommandTransaction, { partition }: { partition: number }) {
+  const current = await tx.query('SELECT 1 FROM rating.realm_rank WHERE partition_no=$1 LIMIT 1', [partition]);
+  if (current.rows.length) return;
+  const page = await rebuildRealmRankCanonicalOrder(tx, { partition, limit: 1 });
+  if (page.consumed !== 0 || !page.complete) throw new Error('Realm rank population changed during empty coverage');
+  return page;
+}
+
 /** One background page inside the existing command for this Subject home.
  * The command owns receipt/replay and durable resumption until complete. A committed Semantic
  * canonical-generation change starts a new pass; request readers never perform this repair.

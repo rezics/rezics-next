@@ -1,7 +1,142 @@
 import { expect, test } from 'bun:test';
-import { Admission } from '../src/http/admission.ts';
+import { Admission, type JobContext } from '../src/http/admission.ts';
+import { runSubjectCreation, shareSubjectWriterHomes } from '../src/semantic/http/create-admission.ts';
 
 const later = () => ({ deadline: Date.now() + 5000 });
+
+test('Book writers see other listeners without blocking a neighbor or letting it starve', async () => {
+  const shared = new SharedArrayBuffer(2 * Int32Array.BYTES_PER_ELEMENT);
+  const left = new Admission({ permits: 1, reserved: 1, queue: 14 });
+  const right = new Admission({ permits: 1, reserved: 1, queue: 14 });
+  for (const listener of [left, right]) shareSubjectWriterHomes(listener, shared);
+  const hold = gate();
+  const opening = gate();
+  const started = gate();
+  const order: number[] = [];
+  const birth = (listener: Admission, home: number, work?: () => Promise<void>) =>
+    runSubjectCreation(
+      listener,
+      later(),
+      'schema:Book',
+      1,
+      async () => {
+        order.push(home);
+        if (order.length === 2) started.open();
+        await work?.();
+        return { replayed: false };
+      },
+      home,
+    );
+  const active = birth(left, 0, () => hold.opened);
+  try {
+    const first = birth(right, 12, () => opening.opened);
+    const turns = [1, 2, 2048, 3072, 4095].map((home) => birth(right, home));
+    await started.opened;
+    expect(order).toEqual([0, 12]);
+    expect(right.waitingNormal).toBe(5);
+    opening.open();
+    await Promise.all([first, ...turns]);
+    // Both adjacent jobs have been passed twice, even the one that was
+    // second in line. Neither waits for a matching remote home to leave.
+    expect(order).toEqual([0, 12, 2048, 3072, 1, 2, 4095]);
+    expect(right.waitingNormal).toBe(0);
+    await expect(
+      birth(right, 0, async () => {
+        throw new Error('denied');
+      }),
+    ).rejects.toThrow('denied');
+    expect([...new Int32Array(shared)].sort()).toEqual([0, 1]);
+  } finally {
+    opening.open();
+    hold.open();
+    await active;
+  }
+  expect([...new Int32Array(shared)]).toEqual([0, 0]);
+});
+
+test('conflicted Book writers wait before checkout, release aborted slots and grow again after clean commits', async () => {
+  const admission = new Admission({ permits: 8, reserved: 1, queue: 12 });
+  const birth = (work: (conflict: () => void) => Promise<void>, context: JobContext = later()) =>
+    runSubjectCreation(admission, context, 'schema:Book', undefined, async (_, conflict) => {
+      await work(conflict);
+      return { replayed: false };
+    });
+  await birth(async (conflict) => {
+    for (let i = 0; i < 8; i++) conflict();
+  });
+  const first = gate(),
+    final = gate();
+  const started: number[] = [];
+  const hold = birth(async () => {
+    started.push(0);
+    await first.opened;
+  });
+  const abort = new AbortController();
+  const cancelled = birth(
+    async () => {
+      throw new Error('cancelled job entered');
+    },
+    { ...later(), signal: abort.signal },
+  );
+  abort.abort();
+  await expect(cancelled).rejects.toMatchObject({ name: 'AbortError' });
+  const expired = birth(
+    async () => {
+      throw new Error('expired job entered');
+    },
+    { deadline: Date.now() + 20 },
+  );
+  await expect(expired).rejects.toMatchObject({ code: 'overloaded' });
+  const waiting = Array.from({ length: 6 }, (_, i) =>
+    birth(async () => {
+      started.push(i + 1);
+    }),
+  );
+  await expect(birth(async () => {})).rejects.toMatchObject({ code: 'overloaded' });
+  expect(admission.waitingNormal).toBe(6);
+  expect(admission.running.normal).toBe(1);
+  await runSubjectCreation(admission, later(), 'schema:Person', undefined, async () => ({ replayed: false }));
+  await admission.run('normal', later(), () => expect(started).toEqual([0]));
+  first.open();
+  await Promise.all([hold, ...waiting]);
+  expect(started).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  await birth(async () => {});
+  const peers = [birth(() => final.opened), birth(() => final.opened)];
+  expect(admission.running.normal).toBe(2);
+  final.open();
+  await Promise.all(peers);
+  expect(admission.waiting).toBe(0);
+  expect(admission.running.normal).toBe(0);
+});
+test('clean Book commits never move a dedicated pool backlog into normal permits', async () => {
+  const admission = new Admission({ permits: 8, reserved: 1, queue: 16 });
+  const first = gate();
+  const start = (wait: Promise<void>) =>
+    runSubjectCreation(admission, later(), 'schema:Book', 2, async () => {
+      await wait;
+      return { replayed: false };
+    });
+  // Eight clean commits with demand waiting would otherwise widen to three.
+  const ready = Array.from({ length: 8 }, () => start(first.opened));
+  expect(admission.running.normal).toBe(2);
+  expect(admission.waitingNormal).toBe(6);
+  first.open();
+  await Promise.all(ready);
+  const next = gate();
+  const requests = Array.from({ length: 4 }, () => start(next.opened));
+  try {
+    await admission.run('normal', later(), () => {
+      expect(admission.running.normal).toBe(3);
+      expect(admission.waitingNormal).toBe(2);
+    });
+  } finally {
+    next.open();
+    await Promise.all(requests);
+  }
+  expect(admission.waiting).toBe(0);
+  expect(admission.running.normal).toBe(0);
+});
+
 function gate() {
   let open!: () => void;
   const opened = new Promise<void>((resolve) => (open = resolve));

@@ -1,7 +1,10 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection } from '../database/pool.ts';
+import { preparedStatementClient } from '../database/native-source-query.ts';
+import advanceReady from './advance-ready-checkpoint.sql';
 import advance from './advance-scheduled-checkpoints.sql';
+import { isScheduledRelay } from './relay-context.ts';
+export { isScheduledRelay, withScheduledRelay } from './relay-context.ts';
 
 type Home = { partition: number; consumer: string };
 type Checkpoint = Home & {
@@ -10,11 +13,23 @@ type Checkpoint = Home & {
   maintenance?: { event: string; limit: number };
 };
 
-const scheduler = new AsyncLocalStorage<Pool>();
 const key = (partition: number, consumer: string) => `${partition}:${consumer}`;
 
 function compareCheckpoints(client: PoolClient, inputs: readonly Checkpoint[]) {
-  return advance.run(client, {
+  const only = inputs.length === 1 ? inputs[0] : undefined;
+  if (only && !only.maintenance) {
+    const writer = preparedStatementClient(client, advanceReady['~standard'].query.text, 'events_ready_checkpoint_v1');
+    return advanceReady.run(writer, {
+      partition_no: only.partition,
+      consumer: only.consumer,
+      expected_epoch: only.previous.epoch ?? -1,
+      expected_position: only.previous.position,
+      next_epoch: only.next.epoch,
+      next_position: only.next.position,
+    });
+  }
+  const writer = preparedStatementClient(client, advance['~standard'].query.text, 'events_scheduled_checkpoint_v2');
+  return advance.run(writer, {
     partitions: inputs.map((item) => item.partition),
     consumers: inputs.map((item) => item.consumer),
     expected_epochs: inputs.map((item) => item.previous.epoch ?? -1),
@@ -31,17 +46,9 @@ export async function tryAdvanceCheckpoint(client: PoolClient, input: Checkpoint
   return (await compareCheckpoints(client, [input])).length > 0;
 }
 
-export function withScheduledRelay<T>(pool: Pool, run: () => Promise<T>): Promise<T> {
-  return scheduler.run(pool, run);
-}
-
-export function isScheduledRelay(pool: Pool): boolean {
-  return scheduler.getStore() === pool;
-}
-
 /** Consumer checkpoints on one partition share a freshness row. Keeping each
  * transaction on that partition prevents reverse-order locks on other homes. */
-function scheduledRelayBatch<Input extends Home, Result>(
+function scheduledRelayBatch<Input extends Checkpoint, Result>(
   maximum: number,
   run: (pool: Pool, inputs: readonly Input[]) => Promise<readonly Result[]>,
 ) {
@@ -72,7 +79,7 @@ function scheduledRelayBatch<Input extends Home, Result>(
   }
 
   return (pool: Pool, input: Input): Promise<Result> | undefined => {
-    if (scheduler.getStore() !== pool) return undefined;
+    if (!isScheduledRelay(pool)) return undefined;
     let homes = pending.get(pool);
     if (!homes) {
       homes = new Map();
@@ -95,7 +102,12 @@ function scheduledRelayBatch<Input extends Home, Result>(
     const result = new Promise<Result>((resolve, reject) => target.set(consumer, { input, resolve, reject }));
     if (!home.active) {
       if (home.batches.length > 1 || target.size === maximum) void drain(pool, partition, home);
-      else home.timer ??= setTimeout(() => void drain(pool, partition, home), 1);
+      else if (target.size === 1) {
+        // Applied writers already waited for the external effect. Share this turn
+        // with ready peers, then release the grant as soon as the native CAS returns.
+        if (input.maintenance) queueMicrotask(() => void drain(pool, partition, home));
+        else home.timer = setTimeout(() => void drain(pool, partition, home), 1);
+      }
     }
     return result;
   };

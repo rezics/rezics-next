@@ -49,18 +49,17 @@ export async function readCatalogueTextCandidate(pool: Pool, id: string): Promis
       client,
       readTerms,
       { partition_no: partition, subject_id: id, route },
-      { name: 'semantic_catalogue_terms_one_v2' },
+      { name: 'semantic_catalogue_terms_one_v3' },
     ),
   );
   if (!row || row.home === 'moved') return null;
-  const position = BigInt(row.position);
-  if (row.type === null) return { partition, position, subjects: [] };
+  const cut = { partition, position: BigInt(row.position), ...(row.home === 'active' && { epoch: row.epoch }) };
+  if (row.type === null) return { ...cut, subjects: [] };
   const raw = (row.facts ?? []) as TermTuple[];
   if (!row.ready || row.selected || raw.length > 64) return null;
   const facts = raw.map(([kind, language, operation, body]) => ({ kind, language, operation, body }));
   return {
-    partition,
-    position,
+    ...cut,
     subjects: [
       {
         id,

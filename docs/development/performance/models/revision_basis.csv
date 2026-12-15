@@ -1,0 +1,4 @@
+series,arm,rate,seconds,total_cpu_ms,postgres_cpu_ms,statements,detail_calls,detail_plan_ms,detail_execute_ms,rank_calls,rank_plan_ms,rank_execute_ms,inputs_calls,inputs_plan_ms,inputs_execute_ms,mapping_calls,mapping_plan_ms,mapping_execute_ms,directory_calls,directory_plan_ms,directory_execute_ms,selected_calls,selected_plan_ms,selected_execute_ms,links_calls,links_plan_ms,links_execute_ms
+paidHandoffA2,2,360,60,363176.386,198803.031,complete,18084,120.474,7927.583,6064,1984.408,28667.863,81,203.139,98.539,6441,2013.258,264.49,6441,1982.645,216.764,4798,1.644,498.976,2669,3617.111,2860.38
+paidHandoffA2,3,600,60,497277.806,290555.442,complete,22413,125.062,13094.559,7657,3105.243,47096.936,116,310.062,192.591,8232,3267.134,421.398,8232,3359.204,363.539,8585,1.814,1227.53,4361,7083.443,5368.056
+paidHandoffA2,4,1000,60,525745.131,289714.334,evicted,,,,,,,,,,,,,,,,,,,,,

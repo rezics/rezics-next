@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
@@ -92,23 +93,34 @@ export async function recoverBookReadiness(
   const selected = await withBoundedReadConnection(pool, deadline, (db) => readPublishedBook(db, prefix));
   if (!selected) return { status: 'waiting', reason: 'missing-view' } as const;
 
-  let result: Awaited<ReturnType<typeof publishBookViewAtCheckpoint>>;
-  try {
-    result = await publishBookViewAtCheckpoint(pool, search, selected, selected, deadline, selected);
-  } catch (error) {
-    if (
-      error instanceof SearchUnavailableError ||
-      error instanceof OpenSearchError ||
-      (error instanceof ProblemError && error.code === 'deadline_exceeded')
-    )
-      return { status: 'waiting', reason: 'current-proof' } as const;
-    throw error;
+  // A live publisher may own the generation when the selected original
+  // first becomes visible. Never hold a connection across backoff, requeue
+  // an admitted repair or transfer the restore to a different original.
+  for (const waitMs of [0, 250, 500, 1000]) {
+    if (Date.now() + waitMs >= deadline) break;
+    if (waitMs) {
+      await delay(waitMs);
+      if (Date.now() >= deadline) break;
+      const current = await withBoundedReadConnection(pool, deadline, (db) => readPublishedBook(db, prefix));
+      if (!isDeepStrictEqual(current, selected)) return { status: 'waiting', reason: 'view-changed' } as const;
+    }
+    let result: Awaited<ReturnType<typeof publishBookViewAtCheckpoint>>;
+    try {
+      result = await publishBookViewAtCheckpoint(pool, search, selected, selected, deadline, {
+        ...selected,
+        restoreReceiverReceipt: selected.receiverReceipt,
+      });
+    } catch (error) {
+      if (error instanceof SearchUnavailableError || error instanceof OpenSearchError) continue;
+      if (error instanceof ProblemError && error.code === 'deadline_exceeded') break;
+      throw error;
+    }
+    if (result.repair) {
+      await enqueueRepair(result.repair);
+      return { status: 'waiting', reason: 'repair-queued' } as const;
+    }
+    if (result.published) return readBookReadiness(pool, search, prefix, deadline);
+    if (result.superseded) return { status: 'waiting', reason: 'view-changed' } as const;
   }
-
-  if (result.repair) {
-    await enqueueRepair(result.repair);
-    return { status: 'waiting', reason: 'repair-queued' } as const;
-  }
-  if (!result.published) return { status: 'waiting', reason: 'current-proof' } as const;
-  return readBookReadiness(pool, search, prefix, deadline);
+  return { status: 'waiting', reason: 'current-proof' } as const;
 }

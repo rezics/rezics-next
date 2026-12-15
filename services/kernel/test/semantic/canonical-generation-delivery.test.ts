@@ -3,20 +3,16 @@ import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { runCommand } from '../../src/command/command.ts';
 import { withQueryAccounting } from '../../src/database/pool.ts';
-import { DBOS } from '@dbos-inc/dbos-sdk';
-import {
-  launchWork,
-  registerEffects,
-  relayEffects,
-  shutdownWork,
-  type Effect,
-  type NativeEffect,
-} from '../../src/events/effects.ts';
+import { type Effect, type NativeEffect } from '../../src/events/effects.ts';
 import { projectBatch, type CloudEvent } from '../../src/events/log.ts';
-import { rebuildRealmRankCanonicalOrder } from '../../src/rating/realm-rank-convergence.ts';
+import {
+  coverEmptyRealmRankCanonicalOrder,
+  rebuildRealmRankCanonicalOrder,
+} from '../../src/rating/realm-rank-convergence.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
   CANONICAL_GENERATION_PAGE_SIZE,
+  createCanonicalGenerationSource,
   createCanonicalGenerationWakeEffect,
   deliverCanonicalGenerationEvent,
   readCanonicalGenerationDeliveryPage,
@@ -47,7 +43,7 @@ async function insertSubjects(pool: Pool, partitions: number[]) {
 }
 
 test('canonical delivery recovery yields after 32 native homes even with a retained wide request', async () => {
-  const f = await fixture();
+  const f = await fixture({ isolated: true });
   try {
     const pool = f.db.openPool({ max: 5 });
     const blank = { after: null, limit: CANONICAL_GENERATION_PAGE_SIZE };
@@ -89,10 +85,10 @@ test('canonical delivery recovery yields after 32 native homes even with a retai
   } finally {
     await f.close();
   }
-});
+}, 60_000);
 
 test('overlapping canonical wakes announce a home once and startup can recover an undelivered generation', async () => {
-  const f = await fixture();
+  const f = await fixture({ isolated: true });
   try {
     const home = 4095;
     await insertSubjects(f.db.admin, [home]);
@@ -117,48 +113,28 @@ test('overlapping canonical wakes announce a home once and startup can recover a
   } finally {
     await f.close();
   }
-});
+}, 60_000);
 
-test('a Book wake arriving after an inventory snapshot gets a new scan and can retry a failed scan', async () => {
+test('a Book committed behind the scanned frontier survives a lost inventory result and a restart', async () => {
   const f = await fixture({ isolated: true });
   const firstRead = Promise.withResolvers<void>();
   const releaseRead = Promise.withResolvers<void>();
   try {
     const pool = f.db.openPool({ max: 6 });
-    const effect = createCanonicalGenerationWakeEffect(pool);
-    const wake = effect.coordinateInput!;
-    expect(wake.types).not.toContain(CANONICAL_GENERATION_CONTINUATION);
-    const runWake = ({ source, sequence, type }: CloudEvent) => {
-      expect(wake.types).toContain(type);
-      return wake.run({ source, sequence, type });
-    };
+    const source = createCanonicalGenerationSource(pool);
+    expect(createCanonicalGenerationWakeEffect(pool).types).toEqual([CANONICAL_GENERATION_CONTINUATION]);
     const bookKey = (partition: number) => {
       let key = randomUUID();
       while (partitionOf(subjectTarget(f.config.routeKey, f.accounts.editor, key).route) !== partition)
         key = randomUUID();
       return key;
     };
-    const createWake = async (partition: number, key: string) => {
-      const subject = await f.create('schema:Book', {}, key);
-      const events: CloudEvent[] = [];
-      const result = await projectBatch(pool, {
-        consumer: 'canonical_book_wake_test',
-        partition,
-        apply: async (envelopes) => {
-          events.push(...envelopes.flatMap((envelope) => envelope.events));
-        },
-      });
-      expect(result.status).toBe('read');
-      const event = events.find((entry) => entry.subject === subject && entry.type === 'com.rezics.subject.created.v1');
-      if (!event) throw new Error('Missing native Book creation event');
-      return event;
-    };
-    // Announce both initial homes. Only a new Book can return either one to the inventory.
     await resumeCanonicalGenerationDelivery(pool, { after: null, limit: 2, unannouncedOnly: true });
-    const first = await createWake(0, bookKey(0));
+    expect(await source.advance()).toBe(0);
+    await f.create('schema:Book', {}, bookKey(0));
     const laterKey = bookKey(1);
     let scans = 0;
-    const watch = (run: () => Promise<void>) =>
+    const watch = (run: () => Promise<number>) =>
       withQueryAccounting(
         {
           connection: (dispatch) => dispatch(),
@@ -177,71 +153,79 @@ test('a Book wake arriving after an inventory snapshot gets a new scan and can r
         },
         run,
       );
-    const original = watch(() => runWake(first));
+    const original = watch(source.advance);
     await Promise.race([
       firstRead.promise,
       original.then(() => {
         throw new Error('Inventory was not observed');
       }),
     ]);
-    const later = await createWake(1, laterKey);
-    const queued = watch(() => runWake(later));
-    const replay = watch(() => runWake(later));
-    const results = Promise.allSettled([original, queued, replay]);
+    await f.create('schema:Book', {}, laterKey);
     releaseRead.resolve();
-    expect(await results).toEqual([
-      { status: 'fulfilled', value: undefined },
-      { status: 'rejected', reason: new Error('Inventory result unavailable') },
-      { status: 'rejected', reason: new Error('Inventory result unavailable') },
-    ]);
-    expect(scans).toBe(2);
-    const home = () =>
-      readCanonicalGenerationDeliveryPage(pool, { after: 0, limit: 1, unannouncedOnly: true }, readContext());
-    expect((await home()).homes[0]?.partition).toBe(1);
-    await watch(() => runWake(later));
+    expect(await original).toBe(1);
+    await expect(watch(source.advance)).rejects.toThrow('Inventory result unavailable');
+    const pending = { after: null, limit: 2, unannouncedOnly: true } as const;
+    const page = () => readCanonicalGenerationDeliveryPage(pool, pending, readContext());
+    expect((await page()).homes.map(({ partition }) => partition)).toEqual([1]);
+    const restarted = createCanonicalGenerationSource(pool);
+    expect(await watch(restarted.advance)).toBe(1);
+    expect(await restarted.advance()).toBe(0);
     expect(scans).toBe(3);
-    expect((await home()).homes[0]?.partition).not.toBe(1);
+    expect((await page()).homes).toEqual([]);
     const announced = await f.db.admin.query(
       `SELECT count(*)::int AS n FROM core.outbox o JOIN semantic.partition_subjects s USING(partition_no)
        WHERE o.partition_no=1 AND o.type=$1 AND o.data->>'generation'=s.canonical_generation::text`,
       [CANONICAL_GENERATION_COMMITTED],
     );
     expect(announced.rows[0]?.n).toBe(1);
-
-    const registered = registerEffects([effect], pool);
-    await launchWork({ databaseUrl: f.db.url, systemDatabasePool: pool });
-    try {
-      expect((await relayEffects(pool, registered, 1)).status).toBe('read');
-      const { rows } = await pool.query<{ workflow_id: string; inputs: string }>(
-        `SELECT r.workflow_id,w.inputs FROM core.outbox o
-         JOIN core.history_event_consumer r USING (partition_no,position,event_seq)
-         JOIN dbos.workflow_input w ON w.workflow_uuid=r.workflow_id
-         WHERE o.partition_no=1 AND o.id=$1 AND r.consumer=$2`,
-        [later.id, effect.name],
-      );
-      expect(rows).toHaveLength(1);
-      const { workflow_id, inputs } = rows[0]!;
-      await DBOS.retrieveWorkflow(workflow_id).getResult();
-      const payload = JSON.parse(inputs);
-      expect(payload.json).toEqual([effect.name, { source: later.source, sequence: later.sequence, type: later.type }]);
-      const previous = JSON.stringify({ ...payload, json: [effect.name, later] });
-      expect(Buffer.byteLength(inputs)).toBeLessThan(Buffer.byteLength(previous));
-      const receipt = await pool.query(
-        'SELECT state,coordinate_only FROM core.history_event_consumer WHERE workflow_id=$1',
-        [workflow_id],
-      );
-      expect(receipt.rows).toEqual([{ state: 'completed', coordinate_only: true }]);
-    } finally {
-      await shutdownWork();
-    }
   } finally {
     releaseRead.resolve();
     await f.close();
   }
-}, 30_000);
+}, 60_000);
+
+test('a failed native announcement leaves its own generation pending without starving later homes', async () => {
+  const f = await fixture({ isolated: true });
+  try {
+    // Keep this fault deterministic. The surrounding recovery case exercises
+    // parallel delivery, where SSI can leave additional generations pending.
+    const pool = f.db.openPool({ max: 2 });
+    await insertSubjects(
+      f.db.admin,
+      Array.from({ length: 33 }, (_, i) => i + 64),
+    );
+    const source = createCanonicalGenerationSource(pool, async (_tx, { partition }) => {
+      if (partition === 64) throw new Error('Interrupted during delivery');
+      return undefined;
+    });
+    await expect(source.advance()).rejects.toThrow('Interrupted during delivery');
+    const pending = async () =>
+      (
+        await readCanonicalGenerationDeliveryPage(
+          pool,
+          { after: null, limit: 40, unannouncedOnly: true },
+          readContext(),
+        )
+      ).homes.map(({ partition }) => partition);
+    expect(await pending()).toEqual([64, 96]);
+    await insertSubjects(f.db.admin, [65]);
+    expect(await source.advance()).toBe(1);
+    expect(await pending()).toEqual([64, 65]);
+    const clean = createCanonicalGenerationSource(pool);
+    expect(await clean.advance()).toBe(2);
+    expect(await pending()).toEqual([]);
+    const notices = await f.db.admin.query(
+      'SELECT type,count(*)::int AS n FROM core.outbox WHERE type IN ($1,$2) GROUP BY type',
+      [CANONICAL_GENERATION_COMMITTED, CANONICAL_GENERATION_CONTINUATION],
+    );
+    expect(notices.rows).toEqual([{ type: CANONICAL_GENERATION_COMMITTED, n: 34 }]);
+  } finally {
+    await f.close();
+  }
+}, 60_000);
 
 test('default Content dispatch requires a complete native rebuild before acknowledging a canonical generation', async () => {
-  const f = await fixture();
+  const f = await fixture({ isolated: true });
   try {
     const subject = await f.create();
     const route = routeOf(subject)!;
@@ -430,7 +414,8 @@ test('default Content dispatch requires a complete native rebuild before acknowl
     expect((await counter(partition)).delivered).toBe(initial.generation);
     expect((await notifications(partition)).filter((e) => e.type === CANONICAL_GENERATION_DELIVERED)).toHaveLength(1);
     expect((await pending(partition)).homes[0]).toEqual({ partition, generation: later.generation });
-    await resumeCanonicalGenerationDelivery(pool, request(partition));
+    // Even one retained score must go through the resumable Content receiver.
+    await resumeCanonicalGenerationDelivery(pool, request(partition), coverEmptyRealmRankCanonicalOrder);
     const newer = committed(await notifications(partition));
     expect(newer.data).toEqual({ partition, generation: later.generation });
     await receiver.run(newer);
@@ -467,7 +452,34 @@ test('default Content dispatch requires a complete native rebuild before acknowl
     expect(await coverage(emptyHome)).toEqual({ complete: empty.generation });
     expect((await notifications(emptyHome)).filter((e) => e.type === CANONICAL_GENERATION_DELIVERED)).toHaveLength(1);
     expect((await pending(emptyHome)).homes.some((home) => home.partition === emptyHome)).toBe(false);
+
+    // A new Subject in an unscored home needs a current Rating witness even on the first wake.
+    await insertSubjects(f.db.admin, [emptyHome]);
+    const fresh = await counter(emptyHome);
+    const wake = { ...request(emptyHome), unannouncedOnly: true } as const;
+    await expect(
+      resumeCanonicalGenerationDelivery(pool, wake, async (tx, home) => {
+        const page = await coverEmptyRealmRankCanonicalOrder(tx, home);
+        if (!page) throw new Error('Expected an empty rank population');
+        return { ...page, canonicalGeneration: empty.generation };
+      }),
+    ).rejects.toThrow('Invalid empty canonical generation witness');
+    expect(await counter(emptyHome)).toEqual(fresh);
+    expect(await coverage(emptyHome)).toEqual({ complete: empty.generation });
+    expect((await readCanonicalGenerationDeliveryPage(pool, wake, readContext())).homes).toEqual([
+      { partition: emptyHome, generation: fresh.generation },
+    ]);
+    await resumeCanonicalGenerationDelivery(pool, wake, coverEmptyRealmRankCanonicalOrder);
+    await resumeCanonicalGenerationDelivery(pool, wake, coverEmptyRealmRankCanonicalOrder);
+    expect(await coverage(emptyHome)).toEqual({ complete: fresh.generation });
+    expect((await counter(emptyHome)).delivered).toBe(fresh.generation);
+    const delivered = (await notifications(emptyHome)).filter(
+      (e) => e.type === CANONICAL_GENERATION_DELIVERED || e.type === CANONICAL_GENERATION_COMMITTED,
+    );
+    expect(delivered.map((e) => [e.type, e.data])).toEqual([
+      [CANONICAL_GENERATION_DELIVERED, { partition: emptyHome, generation: fresh.generation }],
+    ]);
   } finally {
     await f.close();
   }
-});
+}, 60_000);

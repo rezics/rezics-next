@@ -120,6 +120,45 @@ describe('bounded credited-name projection consumer', () => {
   });
 });
 
+test('only pre-read Subject and Discovery writers can share one input on the same pool and Source', async () => {
+  const pool = {} as Pool;
+  let reads = 0;
+  const start = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const source: SubjectSource = {
+    async read(partition) {
+      const position = BigInt(++reads);
+      if (position === 1n) {
+        start.resolve();
+        await finish.promise;
+      }
+      return { partition, position, subjects: [], creditSearch: new Map() };
+    },
+    async count() {
+      throw new Error('Unexpected count');
+    },
+    async readBookIndexCohort() {
+      throw new Error('A single key must use the native single-key reader');
+    },
+  };
+  const subject = createBookIndexSourceAdmission(source, pool, 'subject');
+  const discovery = createBookIndexSourceAdmission(source, pool, 'discovery');
+  const left = subject(1, 'A').read(1n);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  const right = discovery(1, 'A').read(0n);
+  await start.promise;
+  const afterCut = subject(1, 'A').read(2n);
+  finish.resolve();
+  const [a, b, c] = await Promise.all([left, right, afterCut]);
+  expect([a.position, b.position, c.position]).toEqual([1n, 1n, 2n]);
+  expect(a.creditSearch).not.toBe(b.creditSearch);
+  const [ready, behind] = await Promise.all([subject(1, 'A').read(3n), discovery(1, 'A').read(4n)]);
+  expect([ready.position, behind.position]).toEqual([3n, 4n]);
+  const foreign = createBookIndexSourceAdmission(source, {} as Pool, 'subject');
+  await Promise.all([foreign(1, 'A').read(0n), discovery(1, 'A').read(0n)]);
+  expect(reads).toBe(6);
+});
+
 test('waiting Book Source peers return their grants and check their own floor after resuming', async () => {
   const pool = {} as Pool;
   const owner = new AsyncLocalStorage<number>();
@@ -129,6 +168,9 @@ test('waiting Book Source peers return their grants and check their own floor af
   const followerWaitingToResume = Promise.withResolvers<void>();
   const parked: number[] = [];
   const stock: number[] = [];
+  const leaderReady = Promise.withResolvers<void>();
+  const leaderResume = Promise.withResolvers<void>();
+  let reads = 0;
   const source: Pick<SubjectSource, 'read' | 'count' | 'readBookIndexCohort'> = {
     async read(partition) {
       stock.push(partition);
@@ -138,6 +180,7 @@ test('waiting Book Source peers return their grants and check their own floor af
       throw new Error('Unexpected Subject count');
     },
     async readBookIndexCohort(ids) {
+      reads++;
       expect(owner.getStore()).toBe(1);
       dispatched.resolve(ids);
       return complete.promise;
@@ -151,8 +194,13 @@ test('waiting Book Source peers return their grants and check their own floor af
   const first = owner.run(1, () =>
     withRelayTransportParking(
       pool,
-      async () => {
-        throw new Error('The Book Source reader parked its own grant');
+      async (wait, phase) => {
+        expect(phase).toBeUndefined();
+        parked.push(1);
+        const result = await wait();
+        leaderReady.resolve();
+        await leaderResume.promise;
+        return result;
       },
       () => leader.read(8n),
     ),
@@ -171,8 +219,12 @@ test('waiting Book Source peers return their grants and check their own floor af
       () => follower.read(5n),
     ),
   );
+  await Promise.race([leaderReady.promise, dispatched.promise]);
+  expect(reads).toBe(0);
+  expect(parked).toEqual([1, 2]);
+  leaderResume.resolve();
   expect(await dispatched.promise).toEqual(['two', 'one']);
-  expect(parked).toEqual([2]);
+  expect(reads).toBe(1);
   expect(await slow.read(4n)).toMatchObject({ partition: 3, position: 99n });
   expect(stock).toEqual([3]);
   complete.resolve(

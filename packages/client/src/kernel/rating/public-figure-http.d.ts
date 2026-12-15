@@ -20,6 +20,12 @@ type PublicFigureViews = ReadonlyMap<string, Readonly<{
     figure: PublicFigureView;
     revision: string;
 }>>;
+/** Keep every input to a published figure, including pending and missing states,
+ * in a caller's bounded observation. The question and population are fixed here. */
+export declare function publicFigureObservation(subjectIds: readonly string[]): {
+    text: string;
+    values: readonly import("reylo").StandardQueryV1.RawValue<"postgres">[];
+};
 /** Read the standard scale and Global figures in the caller's snapshot. */
 export declare function readPublicFigureViews(client: Queryable, subjectIds: readonly string[]): Promise<PublicFigureViews | null>;
 /** Read one independent figure observation. The single native statement owns its snapshot. */

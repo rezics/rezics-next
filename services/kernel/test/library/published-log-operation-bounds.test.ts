@@ -11,6 +11,7 @@ import {
 import {
   PUBLISHED_LOG_RETENTION_PAGE_BOUND,
   PUBLISHED_LOG_RETENTION_SEGMENT_BOUND,
+  publishedLogDuePlan,
   publishedLogPageReadOperationPlan,
   publishedLogPointReadOperationPlan,
   publishedLogPublishOperationPlan,
@@ -128,6 +129,21 @@ test('Published Log command, read and retention operations compose their full lo
     nativeRows: 202,
     emptySeeks: 2,
   });
+
+  const span = { partition_no: 3996, width: 100, cutoff, after_time: null, after_route: null, after_id: null };
+  expect(publishedLogDuePlan(span).total).toMatchObject({
+    candidateKeys: 200,
+    nativeRows: 200,
+    nativePoints: 200,
+    emptySeeks: 200,
+    statements: 1,
+    witnessKeys: 0,
+    engineRequests: 0,
+  });
+  for (const width of [0, 1.5, 101]) {
+    expect(() => publishedLogDuePlan({ ...span, partition_no: 0, width })).toThrow(RangeError);
+  }
+  expect(() => publishedLogDuePlan({ ...span, partition_no: 3997 })).toThrow(RangeError);
 
   const retentionPage = operations[6]!;
   expect(retentionPage.controls).toMatchObject({

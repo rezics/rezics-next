@@ -207,7 +207,7 @@ test('a failed foreign batch keeps the origin pending and replay uses only the n
   }
 });
 
-test('Discovery checkpoints an identity-writer notification without applying a projection', async () => {
+test('Discovery checkpoints writer, inverse and Page receipts without reapplying their source', async () => {
   const partition = 763;
   const consumer = `discovery_writer_notice_${crypto.randomUUID().replaceAll('-', '')}`;
   const release = 'sha256:' + 'b'.repeat(64);
@@ -236,14 +236,22 @@ test('Discovery checkpoints an identity-writer notification without applying a p
   };
   const trace: ProjectionTrace[] = [];
   try {
-    const idle = await append(searchIdentityWriterChanged());
+    await append(searchIdentityWriterChanged());
+    await append([{ type: 'com.rezics.semantic.links.projected.v1', data: { subjects: [newId(partition * 16)] } }]);
+    const idle = await append([
+      { type: 'com.rezics.semantic.subject_page.work_committed.v1', data: { partition, kind: 'delivery' } },
+    ]);
     expect(await relay.run(partition, (edge) => trace.push(edge))).toMatchObject({ status: 'read', position: idle });
     expect(trace.map(({ phase }) => phase)).toEqual(['read', 'read_complete']);
     expect(trace[1]).toMatchObject({ fastCheckpointCommitted: true });
     expect(projected).toEqual([]);
 
     const effect = { type: 'com.rezics.definitions.activated.v1', data: { digest: release, head: 1 } };
-    const mixed = await append([...searchIdentityWriterChanged(), effect]);
+    const mixed = await append([
+      ...searchIdentityWriterChanged(),
+      { type: 'com.rezics.semantic.subject_page.work_committed.v1', data: { partition, kind: 'delivery' } },
+      effect,
+    ]);
     let covered: bigint | undefined;
     let nextEffect: bigint | undefined;
     appendAfterCapture = async () => {

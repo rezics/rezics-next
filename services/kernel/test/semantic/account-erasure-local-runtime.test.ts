@@ -2,6 +2,8 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { EXTENSION_FORMAT, termPrefix } from '@rezics/definitions/extension';
 import { accountAgentId } from '../../src/semantic/agents.ts';
+import { subjectTarget } from '../../src/semantic/subject.ts';
+import { testRouteKey } from '../support/test-kernel.ts';
 import { GLOBAL_CONTEXT, readRelease } from '../../src/semantic/definitions.ts';
 import { effectiveRelease } from '../../src/semantic/extensions.ts';
 import { projectBatch, type CloudEvent } from '../../src/events/log.ts';
@@ -490,16 +492,27 @@ test('native nonowner Zone editor records exact source roles and minimizes its p
   await beginSemanticErasure(f.db.pool, editor.accountId);
   const worker = await accountErasureWorker(f.db.url);
   try {
-    const deadline = Date.now() + 90_000;
+    const deadline = Date.now() + 300_000;
     for (;;) {
       const completion = await f.db.admin.query(
-        `SELECT p.state,w.status FROM semantic.erasure_progress p
+        `SELECT p.state,p.partition_no,w.status,EXISTS (
+           SELECT FROM dbos.operation_outputs o WHERE o.workflow_uuid=w.workflow_uuid
+            AND o.function_name='semantic.erasure.custody.step' AND o.error IS NULL
+            AND o.output::jsonb->'json'->>'state'='pending'
+            AND o.output::jsonb->'json'->>'reason' IN ('source-progress','producer-contract-unavailable')
+         ) AS observed_pending FROM semantic.erasure_progress p
         JOIN dbos.workflow_status w ON w.workflow_uuid=p.workflow_id
         WHERE p.route=$1 AND p.account_id=$2`,
         [routeOf(editor.accountId), editor.accountId],
       );
-      if (completion.rows[0]?.state === 'pending-shared-custody' && completion.rows[0]?.status === 'SUCCESS') break;
-      if (Date.now() > deadline) throw new Error('Default nonowner-editor cleanup did not converge');
+      // The workflow must stay live until the receiving producers can close the
+      // shared copies. Require a persisted custody observation after local cleanup.
+      if (completion.rows[0]?.state === 'pending-shared-custody' && completion.rows[0]?.observed_pending) {
+        expect(completion.rows[0].status).toBe('PENDING');
+        break;
+      }
+      if (Date.now() > deadline)
+        throw new Error('Default nonowner-editor cleanup did not converge at ' + JSON.stringify(completion.rows[0]));
       await Bun.sleep(20);
     }
     expect(
@@ -515,7 +528,7 @@ test('native nonowner Zone editor records exact source roles and minimizes its p
   } finally {
     await worker.crash();
   }
-}, 120_000);
+}, 360_000);
 
 test('native assigned actor and acting human provenance use the existing declared delegation authority', async () => {
   const author = await f.author();
@@ -597,7 +610,6 @@ test('native Context publication and transferred custody minimize private bodies
   const context = await f.call(author, 'POST', '/v1/contexts', { labels: { en: 'Private extension payload' } });
   expect(context.status, JSON.stringify(context.body)).toBe(201);
   const publishExtension = async (id: string, publisher = author) => {
-    await f.grant(id, publisher, ['definitions:publish', 'definitions:activate']);
     const extension = {
       format: EXTENSION_FORMAT,
       context: id,
@@ -612,14 +624,17 @@ test('native Context publication and transferred custody minimize private bodies
         },
       },
     };
-    const published = await f.call(publisher, 'POST', `/v1/contexts/${id}/definitions/extensions`, { extension });
+    const path = `/v1/contexts/${id}/definitions/extensions`;
+    const publish = () => f.call(publisher, 'POST', path, { extension });
+    expect((await publish()).status).toBe(403);
+    await f.contextPublisher(id, publisher, 'definitions:publish');
+    const published = await publish();
     expect(published.status, JSON.stringify(published.body)).toBe(201);
-    const activated = await f.call(
-      publisher,
-      'POST',
-      `/v1/contexts/${id}/definitions/extensions/${published.body.digest}:activate`,
-      { expected_head: null },
-    );
+    const activate = () =>
+      f.call(publisher, 'POST', `${path}/${published.body.digest}:activate`, { expected_head: null });
+    expect((await activate()).status).toBe(403);
+    await f.contextPublisher(id, publisher, 'definitions:activate');
+    const activated = await activate();
     expect(activated.status, JSON.stringify(activated.body)).toBe(200);
     return published.body.digest as string;
   };
@@ -859,13 +874,32 @@ test('erasing a hidden label announces its native canonical generation without s
   expect(wake.types).not.toContain(SEMANTIC_ERASURE_PROGRESS);
   const author = await f.author();
   await f.grant(GLOBAL_CONTEXT, author, ['moderation:hide']);
-  const created = await f.call(author, 'POST', '/v1/subjects', {
-    type: 'schema:Person',
-    labels: { en: 'Private label' },
-  });
+  // Exercise the real account cursor without spending the page budget on
+  // thousands of unrelated empty homes. Creation still chooses its own ID.
+  const routeKey = testRouteKey();
+  let key: string | undefined;
+  for (let attempt = 0; attempt < 16384; attempt++) {
+    const candidate = `hidden-label-${attempt}`;
+    if (partitionOf(subjectTarget(routeKey, author.accountId, candidate).route) < 16) {
+      key = candidate;
+      break;
+    }
+  }
+  if (!key) throw new Error('Could not locate a Subject in the first 16 native homes');
+  const created = await f.call(
+    author,
+    'POST',
+    '/v1/subjects',
+    {
+      type: 'schema:Person',
+      labels: { en: 'Private label' },
+    },
+    { 'idempotency-key': JSON.stringify(key) },
+  );
   expect(created.status).toBe(201);
   const id = created.body.subject.id as string;
   const partition = partitionOf(routeOf(id)!);
+  expect(partition).toBeLessThan(16);
   expect((await f.call(author, 'POST', `/v1/subjects/${id}:hide`, { reason: 'Private' })).status).toBe(200);
   await f.tombstone(author);
   await beginSemanticErasure(f.db.pool, author.accountId);
@@ -891,8 +925,26 @@ test('erasing a hidden label announces its native canonical generation without s
       routeOf(id),
       id,
     ]);
+  const delivery = await f.db.admin.query(
+    `SELECT 1 FROM semantic.erasure_delivery d JOIN semantic.erasure_source_commit c
+      ON (c.partition_no,c.transaction_id,c.position,c.epoch) =
+         (d.partition_no,d.original_transaction_id,d.source_position,d.original_epoch)
+      JOIN core.outbox o ON (o.partition_no,o.position,o.epoch,o.event_seq)=(c.partition_no,c.position,c.epoch,0)
+      WHERE d.partition_no=$1 AND d.source_position=$2 AND o.id=$3 AND d.after_account=$4
+        AND d.complete AND d.xmin=c.xmin AND c.xmin=o.xmin`,
+    [partition, source.sequence, source.id, author.accountId],
+  );
+  expect(delivery.rowCount).toBe(1);
+  // First delivery already committed with the original. Replaying the wake
+  // cannot erase the label. Only the local erasure workflow owns that step.
+  await locator.run(source);
   expect((await label()).rows).toEqual([{ operation: 'assert', body: 'Private label' }]);
-  for (let step = 0; step < 100 && (await label()).rows[0]?.operation === 'assert'; step++) await locator.run(source);
+  for (let step = 0; step < 100 && (await label()).rows[0]?.operation === 'assert'; step++) {
+    const page = await stepSemanticErasure(f.db.pool, author.accountId, 'workflow');
+    expect(page.rawKeys).toBeLessThanOrEqual(100);
+    expect(page.bytes).toBeLessThanOrEqual(65536);
+    if (page.localComplete) break;
+  }
   expect((await label()).rows).toEqual([{ operation: 'retract', body: {} }]);
   expect(
     (

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import type { FilterDocument, FilterRelease } from '@rezics/filter';
 import type {
   PublicFilterQueriedObservation,
@@ -11,8 +12,8 @@ import type { IndexedSubject, SubjectSource } from '../../src/search/source.ts';
 import type { PublicFilterCoveragePage } from '../../src/search/public-filter-coverage-page.ts';
 
 const route = (partition: number) => (partition * 16).toString(16).padStart(4, '0');
-const subject = (n: number): IndexedSubject => ({
-  id: `018f0000-0000-7000-8000-${route(10)}${String(n).padStart(8, '0')}`,
+const subject = (n: number, home = 10): IndexedSubject => ({
+  id: `018f0000-0000-7000-8000-${route(home)}${String(n).padStart(8, '0')}`,
   type: 'schema:Book',
   visibility: 'visible',
   redirect: null,
@@ -188,4 +189,129 @@ test('the published prefix checks the original candidates after hydration before
     await expect(changed.run()).rejects.toMatchObject({ code: 'search_restart_required' });
     expect(changed.phases).toEqual(['summaries']);
   }
+});
+
+test('filtered prefix checks the whole native Book window twice without opening a rated Subject per home', async () => {
+  const tag = subject(99).id;
+  const deadline = Date.now() + 10_000;
+  const books = Array.from({ length: 17 }, (_, index) => {
+    const row = subject(index, 10 + index);
+    if (index === 0) row.visibility = 'hidden';
+    row.statements.push({
+      property: 'schema:wordCount',
+      value: '+100000',
+      facet: { kind: 'quantity', amount: '100000', indexedAmount: 100000, unit: '1' },
+    });
+    return row;
+  });
+  const ids = books.map(({ id }) => id);
+  const hits = books.map(({ id }, index) => ({
+    id,
+    index: 'subjects-g1',
+    partition: 10 + index,
+    securityRevision: 1,
+    matched: [],
+    sort: [1, id],
+  }));
+  const run = async (change?: 'tag' | 'unknown' | 'anchor' | 'epoch' | 'withdrawal' | 'scalar') => {
+    let closing = false;
+    let finished = false;
+    const calls: string[] = [];
+    const snapshots = () =>
+      new Map(
+        books.map((row, index) => [
+          10 + index,
+          {
+            partition: 10 + index,
+            epoch: 1,
+            position: 3n,
+            subjects: [closing && change === 'scalar' && index === 16 ? { ...row, statements: [] } : row],
+          },
+        ]),
+      );
+    const source: SubjectSource = {
+      async read() {
+        throw new Error('Unexpected per-home hydration');
+      },
+      async count() {
+        throw new Error('Unexpected population count');
+      },
+      async readBookFilterCandidates(keys, end) {
+        expect(keys).toEqual(ids);
+        expect(end).toBe(deadline);
+        calls.push('terms');
+        return snapshots();
+      },
+      async prepareBookKeywords(keys, values, end) {
+        expect(new Set(keys)).toEqual(new Set(ids.slice(1)));
+        expect(values).toEqual([tag]);
+        expect(end).toBe(deadline);
+        calls.push('keywords');
+        return {
+          matches: keys.map((id) => {
+            if (closing && id === ids[16]) {
+              if (change === 'tag') return false;
+              if (change === 'unknown') return 'not_proven';
+            }
+            return true;
+          }),
+          async revalidate() {
+            calls.push('revalidate');
+            return !closing || change !== 'withdrawal';
+          },
+        };
+      },
+      async readAnchors(keys, end) {
+        expect(keys).toEqual(ids);
+        expect(end).toBe(deadline);
+        calls.push('anchors');
+        const current = snapshots();
+        if (closing && change === 'anchor') current.get(26)!.position++;
+        if (closing && change === 'epoch') current.get(26)!.epoch++;
+        return current;
+      },
+    };
+    const page = await executeScopedSuggestions({
+      async readTerminal(receive) {
+        expect(await receive(hits, true)).toBe(0);
+        return {
+          async finish() {
+            finished = true;
+            return true;
+          },
+        };
+      },
+      async readRetained() {
+        throw new Error('Must not retry after examining a prefix');
+      },
+      deadline,
+      limit: 8,
+      generation: 1,
+      source,
+      release: bundledRelease,
+      filter: {
+        and: [
+          { type: { in: ['schema:Book'] } },
+          { statement: { property: 'schema:keywords', in: [tag] } },
+          { statement: { property: 'schema:wordCount', range: { gte: 100000, unit: '1' } } },
+        ],
+      },
+      currentText: async () => true,
+      readSource: (operation) => operation(),
+      project: ({ id, type, labels }) => ({ id, type, labels: { en: labels[0]!.value } }),
+      asOf: async () => '2026-11-03T00:00:00.000Z',
+      freshGeneration: async () => 1,
+      releaseIsCurrent: async () => true,
+      complete: async () => {
+        closing = true;
+      },
+    });
+    expect(finished).toBe(true);
+    const pass = ['terms', 'keywords', 'anchors', 'revalidate'];
+    expect(calls).toEqual([...pass, ...pass]);
+    return page.subjects.map(({ id }) => id);
+  };
+  expect(await run()).toEqual(ids.slice(1, 9));
+  for (const change of ['tag', 'unknown', 'anchor', 'epoch', 'withdrawal', 'scalar'] as const)
+    await expect(run(change)).rejects.toMatchObject({ code: 'index_not_ready' });
 });

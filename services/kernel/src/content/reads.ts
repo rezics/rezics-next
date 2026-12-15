@@ -3469,6 +3469,22 @@ export function threadPostsCursorBinding(threadId: string, actor: Actor): ListCu
 
 type PublishedPostChain = { thread: Row; posts: Row[]; revision: Row };
 
+async function discussionRows(client: AccessClient, threadId: string, selection: number | readonly string[]) {
+  const input = {
+    route: route(threadId),
+    thread_id: threadId,
+    first_limit: typeof selection === 'number' ? selection : 0,
+    post_ids: typeof selection === 'number' ? [] : selection,
+  };
+  const values = discussionHeads.params.map((name) => input[name as keyof typeof input]);
+  const { rows } = await client.query<Row & { raw_keys: Key[] | null }>({
+    name: 'content_reading_discussion_heads_v1',
+    text: discussionHeads.sql,
+    values,
+  });
+  return rows;
+}
+
 /**
  * Reading pages contain the opening and up to twenty replies. Follow each
  * distinct parent once per depth. Missing, protected or moderated paths retain
@@ -3478,21 +3494,12 @@ async function publishedPostChains(
   client: AccessClient,
   threadId: string,
   ids: readonly string[],
-  together = false,
+  together: boolean | readonly Row[] = false,
+  closedSet = false,
 ): Promise<Map<string, PublishedPostChain>> {
   const result = new Map<string, PublishedPostChain>();
   if (!ids.length || ids.length > publishedPageLimit) return result;
-  let window: Row[] | undefined;
-  if (together) {
-    const input = { route: route(threadId), thread_id: threadId, post_ids: ids };
-    const values = discussionHeads.params.map((name) => input[name as keyof typeof input]);
-    const { rows } = await client.query<Row>({
-      name: 'content_reading_discussion_heads_v1',
-      text: discussionHeads.sql,
-      values,
-    });
-    window = rows;
-  }
+  const window = together === true ? await discussionRows(client, threadId, ids) : together || undefined;
   const thread = window
     ? window.find((row) => row.kind === 'thread' && row.id === threadId)
     : (await batchRows(client, 'thread', [batchKey(threadId)]))[0];
@@ -3506,7 +3513,7 @@ async function publishedPostChains(
   const posts = new Map<string, Row>();
   let frontier = [...ids];
   for (let depth = 0; frontier.length && depth < 33; depth++) {
-    if (posts.size + frontier.length > 100) return result;
+    if ((closedSet && depth > 0) || posts.size + frontier.length > 100) return result;
     const rows =
       depth === 0 && window
         ? window.filter((row) => row.kind === 'post')
@@ -3567,6 +3574,47 @@ async function publishedPostChains(
     if (!parent) result.set(id, { thread, posts: path, revision });
   }
   return result;
+}
+
+/**
+ * The action reader holds its own snapshot and supplies only requested IDs and
+ * revisions. Reopen every current path there. Off-page ancestors, changes and
+ * incomplete sets retain the ordinary resource owner's independent traversal.
+ */
+export async function discussionActionWindow(
+  client: AccessClient,
+  threadId: string,
+  entries: readonly { id: string; sourceRevisionId?: string }[],
+) {
+  const ids = entries.map(({ id }) => id);
+  if (ids.length !== publishedPageLimit || ids.some((id) => id === threadId || routeOf(id) !== routeOf(threadId)))
+    return;
+  const chains = await publishedPostChains(client, threadId, ids, true, true);
+  const opening = chains.get(ids[0]!);
+  if (
+    !opening ||
+    opening.thread.first_post_id !== ids[0] ||
+    !opening.thread.publication_place_id ||
+    opening.posts.length !== 1 ||
+    chains.size !== ids.length ||
+    entries.some(({ id, sourceRevisionId }) => !sourceRevisionId || chains.get(id)?.revision.id !== sourceRevisionId)
+  )
+    return;
+  const place = opening.thread.publication_place_id;
+  return [threadId, ...ids].map((id) => ({
+    id,
+    publication_place_id: place,
+    thread_id: threadId,
+    thread_visibility: opening.thread.visibility,
+    state: null,
+    subject_id: null,
+    creator_id: null,
+    posts: (id === threadId ? opening : chains.get(id)!).posts.map((post, index) => ({
+      id: post.id,
+      public: post.visibility === 'published',
+      selected: index === 0,
+    })),
+  }));
 }
 
 /** A purchase can add a grant, but cannot override a denial. Every Post in
@@ -3943,6 +3991,24 @@ async function list(
     // Keep the seek and its exact initial heads on one Thread snapshot.
     // Preparation still releases this connection before any foreign work.
     const selected = await snapshot(dependencies, threadId, context, async (client) => {
+      if (capture && !after && openingEntry?.source && remaining >= 2 && remaining <= publishedPageLimit) {
+        const rows = await discussionRows(client, threadId, remaining);
+        const raw = rows.find((row) => row.kind === 'thread' && row.id === threadId)?.raw_keys;
+        if (raw) {
+          const candidates = raw.slice(0, remaining);
+          const nextKey = raw.length > remaining ? candidates.at(-1)! : null;
+          const chains =
+            candidates.length >= 2
+              ? await publishedPostChains(
+                  client,
+                  threadId,
+                  candidates.map(({ id }) => id),
+                  rows,
+                )
+              : undefined;
+          return { candidates, nextKey, chains };
+        }
+      }
       const page = await pagePostCandidates(client, { threadId, after, limit: remaining });
       const keys = page.candidates;
       const chains =

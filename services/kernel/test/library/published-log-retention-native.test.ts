@@ -5,10 +5,11 @@ import { compileSessionProfile, sessionScopes } from './support/session-profile-
 import { entryKey } from './support/profile-entry-fixture.ts';
 import {
   purgeExpiredPublishedLog,
+  readPublishedLogDuePrefix,
   PUBLISHED_LOG_RETENTION_SCHEDULE,
   PUBLISHED_LOG_RETENTION_SWEEP_WORKFLOW,
 } from '../../src/library/published-log-retention.ts';
-import { routeOf } from '../../src/route/route.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
 import { createLifecycleCommands } from '../../src/access/lifecycle.ts';
 import { deadlineFor } from '../../src/request/deadline.ts';
 import { purgeAccountFactsPage } from '../../src/library/account-fact-purge.ts';
@@ -49,6 +50,19 @@ test('default worker empty and post-drain sweeps complete with zero eligible pub
   const { client } = runtime!;
   const first = await client.triggerSchedule(PUBLISHED_LOG_RETENTION_SCHEDULE);
   await first.getResult({ pollingIntervalMs: 20 });
+  const pages = (await client.listWorkflowSteps(first.workflowID))!.filter(
+    (step) => step.name === 'library.publishedLogRetentionPage',
+  );
+  expect(pages).toHaveLength(41);
+  for (const [n, page] of pages.entries()) {
+    expect(page.output).toEqual({
+      cursor: { partition: Math.min(4096, (n + 1) * 100) },
+      probes: n === 40 ? 96 : 100,
+      pending: 0,
+      examined: 0,
+      purged: 0,
+    });
+  }
   const again = await client.triggerSchedule(PUBLISHED_LOG_RETENTION_SCHEDULE);
   await again.getResult({ pollingIntervalMs: 20 });
 }, 120000);
@@ -62,7 +76,7 @@ test('native exact expiry purge keeps only permitted public structural identity 
     'published_log:delete',
     'account:delete',
   ];
-  const owner = await f.identity(scopes);
+  const owner = await f.identity(scopes, 99);
   const other = await f.identity(scopes);
   const unscoped = await f.identity([...sessionScopes, 'published_log:read']);
   const subjectId = await f.createSubject('game', 'Retention book');
@@ -169,6 +183,46 @@ test('native exact expiry purge keeps only permitted public structural identity 
     revision: deletedRevision,
     restoreUntil: new Date(originalDeletion.restore_until).toISOString(),
   };
+  // One read-only turn reaches the last home of a page. A resumed tuple
+  // narrows its own home only, even when it sorts after the next home's key.
+  const cutoff = originalLocator.restoreUntil;
+  let checkouts = 0;
+  const acquired = () => {
+    checkouts++;
+  };
+  reader!.on('acquire', acquired);
+  try {
+    const prefix = await readPublishedLogDuePrefix(reader!, cutoff, { partition: 0 }, 100, deadlineFor(5000));
+    expect(checkouts).toBe(1);
+    expect(prefix).toMatchObject({ visited: 100, pending: 0, key: { logId: first.id, deletionId } });
+    const resumed = await readPublishedLogDuePrefix(
+      reader!,
+      cutoff,
+      { partition: 99, after: prefix.key! },
+      100,
+      deadlineFor(5000),
+    );
+    expect(checkouts).toBe(2);
+    expect(resumed).toEqual({ visited: 100, pending: 0, key: undefined });
+    const prior = {
+      ...originalLocator,
+      route: 98 * 16,
+      accountId: newId(98 * 16),
+      logId: newId(98 * 16),
+      deletionId: entryKey(),
+      restoreUntil: new Date(Date.parse(cutoff) + 1).toISOString(),
+    };
+    const next = await readPublishedLogDuePrefix(
+      reader!,
+      prior.restoreUntil,
+      { partition: 98, after: prior },
+      2,
+      deadlineFor(5000),
+    );
+    expect(next).toMatchObject({ visited: 2, pending: 0, key: { logId: first.id, deletionId } });
+  } finally {
+    reader!.off('acquire', acquired);
+  }
   const restoreBody = { deletionId, revision: deletedRevision };
   time = Date.parse(originalLocator.restoreUntil) - 1;
   const restored = await f.send(owner.bearer, 'POST', `/v1/publishedLogs/${first.id}:restore`, restoreBody, entryKey());

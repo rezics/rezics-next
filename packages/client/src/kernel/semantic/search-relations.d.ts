@@ -60,6 +60,16 @@ export type SearchSourceRelations = {
     completeBookKeywords?: true;
 };
 type RelationOwner = Pick<Partition, 'writeState' | 'movedTo' | 'epoch' | 'position'>;
+type RelationHeaderRows = {
+    owners: (Omit<Partition, 'position'> & {
+        position: string;
+    })[];
+    subjects: SourceSubject[];
+};
+export declare function readRelationHeadersOnSnapshot(tx: CommandTransaction, subjects: readonly {
+    id: string;
+    route: number;
+}[], homes: readonly number[], purpose: 'book-keyword' | 'source' | 'book-opening'): Promise<RelationHeaderRows | undefined>;
 export declare function ownsNativeBookKeywordReader(pool: Pool, routeKey: Uint8Array, reader: object): boolean;
 /** A raw key budget bounds rejects as well as published rows. No permission survives a call. */
 export declare function relationSource(pool: Pool, routeKey?: Uint8Array): {
@@ -72,7 +82,10 @@ export declare function relationSource(pool: Pool, routeKey?: Uint8Array): {
         subjects: Map<string, SourceSubject | null>;
         owners: Map<number, Partition>;
     }>;
-    prepare(client: PoolClient, subjects: readonly SourceSubject[], releases: ReadonlyMap<string, Release>, partition: number | null, noActiveStatements: boolean): Promise<Prepared>;
+    prepare(client: PoolClient, subjects: readonly SourceSubject[], releases: ReadonlyMap<string, Release>, partition: number | null, noActiveStatements: boolean, original?: {
+        runtime: NonNullable<Prepared['runtime']>;
+        selected: SelectedStatement[];
+    }): Promise<Prepared>;
     finish(prepared: Prepared): Promise<Map<string, SearchSourceRelations>>;
     readCompleteWorkLinks(partition: number, submittedIds: readonly string[], options?: Readonly<{
         reserve?: (reservation: CompleteWorkLinkReservation) => void;

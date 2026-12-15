@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { currentCommand, noEffect, runCommand, type CommandTransaction } from '../command/command.ts';
+import { preparedStatementClient } from '../database/native-source-query.ts';
 import type { Envelope } from '../events/log.ts';
 import { RELATION_PUBLICATION_PROGRESS } from './events.ts';
 import claimPage from './links-claim-ordinary-page.sql';
@@ -15,6 +16,7 @@ export type OrdinaryLinkPages = {
   pages: Set<string>;
   expected: string[];
   remaining: number;
+  requireDirect?: boolean;
   sparse?: SparseRelationDispatch;
 };
 
@@ -36,6 +38,7 @@ export async function readOrdinaryLinkDeliveries(client: Pick<PoolClient, 'query
   });
   const deliveries = new Map<string, Delivery>();
   for (const row of rows) {
+    if (!row.envelope_id) throw new RelationPublicationSourceUnavailableError();
     const existing = deliveries.get(row.origin_position!);
     if (existing) existing.pages.add(row.page_key);
     else deliveries.set(row.origin_position!, { envelopeId: row.envelope_id!, pages: new Set([row.page_key]) });
@@ -61,6 +64,14 @@ export function wantsOrdinaryLinkPage(delivery: OrdinaryLinkPages, page: string)
   return !delivery.pages.has(page) && delivery.remaining-- > 0;
 }
 
+export async function ordinaryReceiverReady(tx: CommandTransaction, receiver: number, subjects: string[]) {
+  const reader =
+    subjects.length === 1
+      ? preparedStatementClient(tx, receiverReady['~standard'].query.text, 'semantic_link_one_receiver_v1')
+      : tx;
+  return (await receiverReady.run(reader, { receiver, subjects }))?.ready;
+}
+
 export function ordinaryLinkPageClaim<T>(delivery: OrdinaryLinkPages, page: string, subjects: string[], replay: T) {
   return {
     replay,
@@ -68,14 +79,18 @@ export function ordinaryLinkPageClaim<T>(delivery: OrdinaryLinkPages, page: stri
       const { origin, sparse } = delivery;
       if (sparse) {
         if (!(await sparse.authorize(tx))) throw new RelationPublicationSourceUnavailableError();
-      } else if (!(await lockOrdered.run(tx, origin))) return false;
+      } else {
+        const lock = preparedStatementClient(tx, lockOrdered['~standard'].query.text, 'semantic_link_ordered_v1');
+        if (!(await lockOrdered.run(lock, origin))) return false;
+      }
       const receiver = currentCommand(tx).partition;
-      if (!(await receiverReady.run(tx, { receiver, subjects }))?.ready) {
-        if (sparse) throw new RelationPublicationSourceUnavailableError();
+      if (!(await ordinaryReceiverReady(tx, receiver, subjects))) {
+        if (sparse || delivery.requireDirect) throw new RelationPublicationSourceUnavailableError();
         // Ordered replay still owns redirect forwarding and its receiving effects.
         return true;
       }
-      if ((await claimPage.run(tx, { ...origin, page_key: page, receiver, transaction_id: transactionId })).length)
+      const writer = preparedStatementClient(tx, claimPage['~standard'].query.text, 'semantic_link_page_claim_v1');
+      if ((await claimPage.run(writer, { ...origin, page_key: page, receiver, transaction_id: transactionId })).length)
         return true;
       const receipts = await readDeliveries.run(tx, {
         partition: origin.partition,

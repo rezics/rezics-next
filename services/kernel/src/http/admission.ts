@@ -90,6 +90,15 @@ export class Admission {
     return this.queued;
   }
 
+  get normalConcurrency(): number {
+    return this.limits.permits;
+  }
+
+  /** A single producer class may reserve at most half the shared waiting room. */
+  get normalWaitShare(): number {
+    return Math.floor(Math.min(this.limits.queue, this.limits.normalQueue ?? this.limits.queue) / 2);
+  }
+
   get waitingNormal(): number {
     return this.queues.normal.size + this.continuations.size + this.normalFollowersWaiting;
   }
@@ -125,7 +134,7 @@ export class Admission {
     );
   }
 
-  /** Charge an original waiting on a queued shared read. It does not request a permit. */
+  /** Charge an original waiting before Normal admission. It does not request a permit. */
   reserveNormalFollower(context: JobContext): (() => void) | undefined {
     requireLiveJob(context);
     if (this.queueFull() || this.normalQueueFull()) return;

@@ -11,6 +11,22 @@ import { standingFixture } from '../access/standing-fixture.ts';
 import { observeSql } from './support/sql-observer.ts';
 
 const fixture = await standingFixture();
+async function withPendingInvalidation(partition: number, observe: () => Promise<void>) {
+  const workId = newId(partition * 16);
+  await fixture.reader.query(
+    "INSERT INTO content.review_discovery_work(route,id,origin,scopes) VALUES ($1,$2,jsonb_build_object('partition',$3::integer,'epoch',1,'position','1','eventIndex',0,'id',$2::uuid,'type','com.rezics.subject.revised.v1'),jsonb_build_array(jsonb_build_object('kind','subject','id',$2::uuid)))",
+    [partition * 16, workId, partition],
+  );
+  try {
+    await observe();
+  } finally {
+    await fixture.reader.query('DELETE FROM content.review_discovery_work WHERE route=$1 AND id=$2', [
+      partition * 16,
+      workId,
+    ]);
+  }
+}
+
 afterAll(() => fixture.close());
 const routeKey = new Uint8Array(32).fill(73);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(8)]]) };
@@ -84,6 +100,13 @@ test('a retained native census resumes, replaces restored lifecycles and keeps i
     await create(target);
   }
   const partition = partitionOf(routeOf(written.value.threadId)!);
+  expect(await pendingReviewCensusHomes(fixture.pool, [partition], Date.now() + 30_000)).toEqual([partition]);
+  await withPendingInvalidation(partition, async () => {
+    expect(await pendingReviewCensusHomes(fixture.pool, [partition - 1, partition], Date.now() + 30_000)).toEqual([
+      partition,
+    ]);
+    expect(await source.count(partition)).toMatchObject({ unavailable: true });
+  });
   expect(await source.censusCoverage(partition)).toMatchObject({ state: 'preparing', installed: false });
   expect(await source.count(partition)).toMatchObject({ unavailable: true });
   expect(await source.maintainCensus(partition)).toMatchObject({ state: 'progress', examined: 25 });
@@ -273,32 +296,34 @@ test('a retained native census resumes, replaces restored lifecycles and keeps i
 test('an empty census and a stale cut remain distinguishable from a complete zero total', async () => {
   const partition = 0xfed;
   const due = () => pendingReviewCensusHomes(fixture.pool, [partition], Date.now() + 30_000);
-  expect(await due()).toEqual([partition]);
+  expect(await due()).toEqual([]);
+  expect(await source.censusCoverage(partition)).toMatchObject({ state: 'preparing', installed: false });
+  expect(await source.count(partition)).toMatchObject({ unavailable: true });
+  // Missing authority remains due even if the local thread range is empty.
+  await fixture.reader.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [partition]);
+  try {
+    expect(await due()).toEqual([partition]);
+  } finally {
+    await fixture.reader.query("UPDATE core.partition SET write_state='active' WHERE partition_no=$1", [partition]);
+  }
+  // An explicit installation always takes the same fenced write path.
   expect(await source.maintainCensus(partition)).toMatchObject({ state: 'exhausted', examined: 0 });
   const before = await source.censusCoverage(partition);
   expect(await due()).toEqual([]);
   expect(before).toMatchObject({ state: 'preparing', installed: true, missing: 'empty-population' });
+  expect(await pendingReviewCensusHomes(fixture.pool, [partition, partition - 1], Date.now() + 30_000)).toEqual([]);
   expect(await source.count(partition)).toMatchObject({ unavailable: true });
   await fixture.reader.query(
     `UPDATE content.review_census_installation SET cut=jsonb_set(cut,'{homes}',
       (SELECT jsonb_agg(home-'projection') FROM jsonb_array_elements(cut->'homes') home)) WHERE route=$1`,
     [partition * 16],
   );
-  const workId = newId(partition * 16);
-  await fixture.reader.query(
-    "INSERT INTO content.review_discovery_work(route,id,origin,scopes) VALUES ($1,$2,jsonb_build_object('partition',$3::integer,'epoch',1,'position','1','eventIndex',0,'id',$2::uuid,'type','com.rezics.subject.revised.v1'),jsonb_build_array(jsonb_build_object('kind','subject','id',$2::uuid)))",
-    [partition * 16, workId, partition],
-  );
-  try {
+  await withPendingInvalidation(partition, async () => {
     const missing = partition - 1;
-    expect(await pendingReviewCensusHomes(fixture.pool, [partition, missing], Date.now() + 30_000)).toEqual([missing]);
+    expect(await pendingReviewCensusHomes(fixture.pool, [partition, missing], Date.now() + 30_000)).toEqual([]);
+    expect(await source.censusCoverage(missing)).toMatchObject({ state: 'preparing', installed: false });
     expect(await source.maintainCensus(partition)).toMatchObject({ state: 'preparing', examined: 0 });
-  } finally {
-    await fixture.reader.query('DELETE FROM content.review_discovery_work WHERE route=$1 AND id=$2', [
-      partition * 16,
-      workId,
-    ]);
-  }
+  });
   expect(await due()).toEqual([partition]);
   expect(await source.censusCoverage(partition)).toMatchObject({ installed: false, missing: 'population-cut' });
   expect(await source.maintainCensus(partition)).toMatchObject({ state: 'changed', examined: 0 });

@@ -7,7 +7,6 @@ import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { DEFAULT_REQUEST_DEADLINE_MS, runCommand } from '../command/command.ts';
 import { CommandUnavailableError } from '../access/unavailable.ts';
-import { withConnection } from '../database/pool.ts';
 import { lookupEventType } from '../events/catalogue.ts';
 import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
@@ -15,10 +14,7 @@ import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
 import type { WriteState } from '../partition/partition.ts';
 import { REALM_DISCOVERY_INVALIDATED, type RealmDiscoveryInvalidation } from './realm-discovery-events.ts';
 import type { CommunityAmbient } from './ambient.ts';
-import {
-  realmDiscoveryDependencyReadiness,
-  type RealmDiscoveryDependencyReadiness,
-} from './realm-discovery-dependencies.ts';
+import { nativeRealmDependencyReader, type RealmDiscoveryDependencyReadiness } from './realm-discovery-dependencies.ts';
 import {
   publishRealmDiscoveryTupleWitness,
   readRealmDiscoveryTupleWitnesses,
@@ -297,7 +293,7 @@ export function realmDiscoverySource(
     );
   }
   return {
-    dependencies: () => realmDiscoveryDependencyReadiness(deps.pool),
+    dependencies: nativeRealmDependencyReader(deps.pool),
     tupleWitnesses(partition, ids) {
       partitionKey(partition);
       const requested = keys(ids, partition);

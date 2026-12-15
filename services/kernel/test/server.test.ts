@@ -59,6 +59,12 @@ test('the server reads its configuration from the environment and names, never e
     port: 0,
   });
 
+  expect(config.httpPoolPolicy).toBe('shared');
+  refusal('KERNEL_HTTP_POOL_POLICY', 'invalid-policy');
+  const separate = { ...env, KERNEL_HTTP_POOL_POLICY: 'separate' };
+  expect(readConfig({ ...separate, KERNEL_HTTP_POOL_SIZE: '4' }).httpPoolPolicy).toBe('separate');
+  expect(() => readConfig({ ...separate, KERNEL_HTTP_POOL_SIZE: '3' })).toThrow('KERNEL_HTTP_POOL_SIZE');
+
   expect(config.normalQueueLimit).toBeUndefined();
   for (const limit of [0, 2, 32]) {
     expect(readConfig({ ...env, KERNEL_NORMAL_QUEUE_LIMIT: String(limit) }).normalQueueLimit).toBe(limit);
@@ -88,6 +94,9 @@ test('the server reads its configuration from the environment and names, never e
 test.skipIf(process.platform !== 'linux')('Search and ordinary budgets both cover every listener', () => {
   const workers = { KERNEL_HTTP_WORKERS: '2' };
   const totals = { permits: 7, connections: 8, reserved: 2, bearer: 4, searchPermits: 3 };
+  const separate = { ...workers, KERNEL_HTTP_POOL_POLICY: 'separate' };
+  expect(() => planHttpListeners(separate, { ...totals, connections: 7 })).toThrow('KERNEL_HTTP_POOL_SIZE');
+  expect(planHttpListeners(separate, totals).map(({ limits }) => limits.connections)).toEqual([4, 4]);
   const plan = planHttpListeners(workers, totals);
   expect(plan.map(({ limits }) => [limits.permits, limits.searchPermits])).toEqual([
     [4, 2],
@@ -135,8 +144,43 @@ test('a started server answers health and the subject routes over HTTP, then sto
 });
 
 test.skipIf(process.platform !== 'linux')(
-  'four CLI listeners share one port and the configured database budget',
+  'the CLI refuses a listener-only configuration error before announcing the group',
   async () => {
+    const invalid = key(31);
+    const child = Bun.spawn({
+      cmd: [process.execPath, new URL('../src/server.ts', import.meta.url).pathname],
+      cwd: new URL('..', import.meta.url).pathname,
+      env: { ...process.env, ...env, KERNEL_PORT: '0', KERNEL_HTTP_WORKERS: '2', KERNEL_ROUTE_KEY: invalid },
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+    const timeout = setTimeout(() => child.kill('SIGTERM'), 65_000);
+    try {
+      const [code, stdout, stderr] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ]);
+      expect(code).toBe(1);
+      expect(stdout).not.toContain('http://');
+      expect(stderr).toContain('KERNEL_ROUTE_KEY');
+      expect(stderr).not.toContain(invalid);
+    } finally {
+      clearTimeout(timeout);
+      if (child.exitCode === null) child.kill('SIGTERM');
+      await child.exited;
+    }
+  },
+  90_000,
+);
+
+test.skipIf(process.platform !== 'linux').each([
+  ['shared', 11, 'shared'],
+  ['separate', 17, 'shared'],
+  ['shared', 16, 'subjects'],
+] as const)(
+  'four CLI workers share one port and the configured database budget with %s pool of %i and %s placement',
+  async (policy, sessions, placement) => {
     const observer = new Pool({ connectionString: databaseUrl, max: 1 });
     const connections = async () => {
       const { rows } = await observer.query<{ count: number }>(`
@@ -151,15 +195,22 @@ test.skipIf(process.platform !== 'linux')(
     try {
       const before = await connections();
       const running = Bun.spawn({
-        cmd: [process.execPath, new URL('../src/server.ts', import.meta.url).pathname],
+        cmd: [
+          process.execPath,
+          '--preload',
+          new URL('./support/http-supervisor.ts', import.meta.url).pathname,
+          new URL('../src/server.ts', import.meta.url).pathname,
+        ],
         cwd: new URL('..', import.meta.url).pathname,
         env: {
           ...process.env,
           ...env,
           KERNEL_PORT: '0',
           KERNEL_HTTP_WORKERS: '4',
+          KERNEL_HTTP_PLACEMENT: placement,
           KERNEL_HTTP_PERMITS: '13',
-          KERNEL_HTTP_POOL_SIZE: '11',
+          KERNEL_HTTP_POOL_SIZE: String(sessions),
+          KERNEL_HTTP_POOL_POLICY: policy,
           KERNEL_HTTP_HEALTH_PERMITS: '5',
           KERNEL_HTTP_BEARER_PERMITS: '4',
         },
@@ -195,12 +246,32 @@ test.skipIf(process.platform !== 'linux')(
         reader.releaseLock();
       }
       clearTimeout(timeout);
-      expect(await connections()).toBe(before + 11 + 5);
+      expect(await connections()).toBe(before + sessions + 5);
       const health = await fetch(new URL('/health', origin));
       expect([health.status, await health.json()]).toEqual([200, { status: 'ok' }]);
       const missing = await fetch(new URL(`/v1/subjects/${newId(0x0042)}`, origin));
       expect(missing.status).toBe(404);
       await missing.body?.cancel();
+      // All three public POSTs must reach the original parser even when
+      // this socket is attached to a different executor.
+      for (const action of ['', ':facets', ':search']) {
+        const invalid = await fetch(new URL('/v1/subjects' + action, origin), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: '{',
+          signal: AbortSignal.timeout(5000),
+        });
+        expect(invalid.status).toBe(400);
+        expect(await invalid.json()).toMatchObject({ code: 'invalid_request' });
+      }
+      const unauthenticated = await fetch(new URL('/v1/subjects', origin), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(crypto.randomUUID()) },
+        body: JSON.stringify({ type: 'schema:Book', labels: { en: 'Private executor' }, statements: {} }),
+        signal: AbortSignal.timeout(5000),
+      });
+      expect(unauthenticated.status).toBe(401);
+      await unauthenticated.body?.cancel();
       running.kill('SIGTERM');
       expect(await running.exited).toBe(0);
       expect(await connections()).toBe(before);

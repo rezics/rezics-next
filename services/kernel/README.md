@@ -293,13 +293,43 @@ and 24 respectively. Each side has one funded return. Health retains all its ded
 The mounted operation selects the scheduler before authentication. The opening gate, Access preparation,
 rank group, continuation and retries all stay with it. A linked Book Detail uses ordinary admission with its
 existing single-use scheduling credit. A full scheduler refuses excess work with `503 overloaded` even if
-the other side is idle. Both sides share ingress bytes, CPU and the foreground database pool. Compare
+the other side is idle. Both sides share ingress bytes, CPU and, by default, the foreground pool. Compare
 ordinary reading tails and complete Search journeys during a burst and after drain at fixed total budgets.
 The [earlier queue rotation](../../docs/development/performance/neon-qualification.md#search-and-create-under-shared-native-admission)
 lost timely results. This split still needs a matched measurement before selecting a default.
 
+`KERNEL_HTTP_POOL_POLICY` defaults to `shared`. Set it to `separate` to isolate PostgreSQL checkout
+queues independently of admission. Each listener needs at least four foreground sessions. It dedicates
+one quarter of its local sessions, rounded down, to the mounted Search operations above and the same
+number to other methods besides GET, HEAD and OPTIONS. Ordinary reads keep the remainder. For example,
+a ten-session listener assigns two sessions each to Search and writes and six to ordinary reads.
+The mounted operation selects its queue before bearer verification. Each queue observes the existing
+checkout timeout even when another queue has idle sessions. [The logical pool](src/database/http-pool.ts)
+warms all sessions and reports aggregate counts. Health stays separate.
+
+In separate mode the [Book writer queue](src/semantic/http/create-admission.ts)
+limits active originals to the number of dedicated write sessions on this listener.
+Clean commits still allow recovery after a burst of conflicts. Additional writers
+wait in the existing bounded queue before taking a Normal permit. The limit creates
+no claim on a particular connection. Other operations keep their own deadlines
+and can still need the same write pool.
+
+When a Book writer finishes, its listener considers at most four waiting
+originals in order. Prefer the one furthest from the nearest active home,
+counting distances of 256 partitions or more equally. A tie favors the
+earlier arrival and no original can be passed more than twice. Dispatch
+immediately even if every home is close. Listeners share only a bounded
+array of active home numbers, one cell per configured Normal permit.
+Stale and missing hints can affect order only. A retry retains its writer
+position. New arrivals, denials, aborts, replay and retry still use the
+original queue budget, deadline, route, authority and transaction.
+See the [physical overlap measurements](../../docs/development/performance/parallel-diagnosis.md).
+
 On Linux, set `KERNEL_HTTP_WORKERS` to 2 through 8 to run direct HTTP listeners on one address in separate Bun
-worker isolates. The default is one listener. The configured native permits, foreground sessions, health sessions,
+worker isolates. The default is one listener. In a group the [CLI](src/server.ts) reads only the listener
+address and budgets. Each serving isolate validates the full configuration and loads the [HTTP host](src/server-host.ts)
+with its native SQL before binding. A programmatic import still exposes the same synchronous host functions.
+The configured native permits, foreground sessions, health sessions,
 bearer permits, waiting slots and reserved return positions are totals for this launch. Each listener needs at
 least one permit or connection from each configured running budget. For example, four listeners on an isolated
 host can use `KERNEL_HTTP_WORKERS=4 KERNEL_HTTP_PERMITS=32 KERNEL_HTTP_POOL_SIZE=40 KERNEL_HTTP_HEALTH_PERMITS=4`,
@@ -308,6 +338,28 @@ queue limits and the largest mounted body limit. The standard parser, Content re
 charge at their existing read boundary. Each listener uses its own socket peer for rate attribution.
 The launcher announces the address once every listener has opened its pools and drains the whole group on a
 shutdown signal or a listener failure. The publication worker remains a separate service.
+
+`KERNEL_HTTP_PLACEMENT` defaults to `shared`. The experimental `subjects` setting
+requires four workers, shared local pools and no separate Search permit setting.
+Two listeners bind the public address. For ordinary JSON POSTs they pass Subject
+Search and facets to one private executor and Subject creation to another.
+All other routes remain local. Both entries compile every public route.
+Each [private executor](src/http/subject-kernel.ts)
+compiles its native route group. During startup the first entry sends its complete
+action and viewer binding catalogues over separate setup ports. Each executor
+builds Access and viewer readers locally and checks the mounted POST schemas,
+admission, exposure and rates against the entry before reporting readiness.
+A disagreement fails startup for the group.
+
+The [dispatcher](src/http/subject-dispatch.ts) passes the raw bytes,
+original deadline, headers and peer. The receiving app still
+checks the body, rate, authority, disclosure and admission. No bearer decision
+or grant crosses this boundary. The bounded transfer holds its body reservation
+until the executor replies or disconnects. A lost creation reply can follow a
+commit and yields an unknown effect. The listener never resubmits the command.
+With 32 permits and 32 waiting places the [plan](src/http/listeners.ts) gives
+the four workers 6/6/16/4 permits and 4/4/14/10 waiting places, with both
+reserved returns on Search. Test this split against the actual route mix.
 
 Commerce settings are optional and all or nothing: `STRIPE_SECRET_KEY`, `STRIPE_MANAGED_PAYMENTS`,
 `CHECKOUT_SUCCESS_URL` and `CHECKOUT_CANCEL_URL` are required when enabled; the API also requires
@@ -446,7 +498,38 @@ Run `bun run worker` for the kernel's single durable-work process. It requires `
 identity. `KERNEL_WORKER_POOL_SIZE` defaults to 10 and must be between 3 and 100. The SDK retains one connection
 for notifications and another for its background-job lock; the jobs need a third checkout to run. The module pool, enqueue client and SDK
 share this bounded pool. SIGINT and SIGTERM stop dispatch and drain in-flight workflows before closing it.
-Migrations, not the worker, create and upgrade the `dbos` schema.
+Migrations create and upgrade the `dbos` schema.
+
+By default, inverse links, Page dependencies and provider review share a scheduler.
+`KERNEL_WORKER_RELATION_SESSIONS` may reserve part of the total worker pool for a
+separate thread running the first two consumers together. Set it to zero for shared
+execution or to an integer from 2 through `KERNEL_WORKER_POOL_SIZE - 3`. For example,
+18 total and 7 reserved give the parent 11 sessions and the relation thread 7.
+Both run under the same process supervisor. The parent starts DBOS once and retains
+review, effects and bootstrap. Unexpected exit fails the parent. Closing waits for admitted work
+and connection release. A drain-only process starts no projection thread. Custom
+clocks, pool factories and module lists require shared execution.
+
+`KERNEL_WORKER_SUBJECT_PLACEMENT` defaults to `main`. To run Subject indexing on the
+existing relation thread, set it to `relations` with `KERNEL_WORKER_POOL_SIZE=18`,
+`KERNEL_WORKER_RELATION_SESSIONS=10` and configured Search. Active workers require
+the native process environment. A different active budget or missing Search fails
+startup. The placement has no effect on `drain-originals`.
+
+The main pool retains eight sessions and shares seven active relay grants across
+Discovery and its other consumers. The relation pool shares nine active grants
+across Subject, inverse links and Page dependencies. Once a relay releases its
+checkout, a transport or visibility wait can still occupy a home. Subject admits
+14 ordinary homes plus 22 extra visibility waits. Discovery admits 15 plus 11.
+This keeps 16 active grants and 62 waiting or active Search homes across both pools.
+
+The parent still selects generations, runs public preparation and controls the
+catalogue. The child prepares each replacement before the previous owner drains.
+Activation carries pause intent and the original deadline. The native Subject guard,
+recovery enrollment, visibility verification and checkpoint stay together. Only
+lifecycle commands, catalogue wakes by generation and their acknowledgements pass
+between executors after startup. The parent acknowledges each wake even while an
+admitted batch is draining. Shutdown requires a drained child and a clean exit.
 
 The worker registers the queues in `src/work/core/queues.ts` once, calls every module registration in order, then
 launches DBOS once. Governance and publication classification have separate concurrency. Import work supplies its

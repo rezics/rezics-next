@@ -12,11 +12,12 @@ import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import type { Relay } from '../events/relays.ts';
 import { isScheduledRelay } from '../events/scheduled-checkpoints.ts';
 import type { BookBirthAdmission } from './discovery-book-dispatch.ts';
-import { awaitRelayTransport } from '../events/relay-transport.ts';
+import { settleRelayInputs } from '../events/relay-transport.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { documentActions, validateIndexObservation } from './document.ts';
 import { SEARCH_IDENTITY_WRITER_CHUNK } from './writer-limits.ts';
-import { type SearchWriterGuard } from './writer-guard.ts';
+import type { SearchWriterGuard } from './writer-guard.ts';
+import type { SubjectBirthObservation } from './subject-birth-custody.ts';
 import type { OpenSearch } from './opensearch.ts';
 import { subjectPartition, type SubjectListingSource, type SubjectSource } from './source.ts';
 import { writeIndexActions } from './write-actions.ts';
@@ -28,6 +29,12 @@ import {
   CANONICAL_GENERATION_REBUILD_CONTINUED,
 } from '../semantic/canonical-generation-events.ts';
 import { SEMANTIC_LOCATOR_ADVANCED } from '../semantic/erasure-locator-receipt.ts';
+import {
+  LINKS_CHANGED,
+  LINKS_PROJECTED,
+  SUBJECT_PAGE_DEPENDENCIES_CHANGED,
+  SUBJECT_PAGE_WORK_COMMITTED,
+} from '../semantic/events.ts';
 import { SEARCH_IDENTITY_WRITER_CHANGED } from './identity-epoch-participant-events.ts';
 
 export { IndexWriteError } from './write-actions.ts';
@@ -60,6 +67,29 @@ function subjectChanged(event: Envelope['events'][number]): boolean {
   );
 }
 
+// Only this parsed batch can offer custody to its own scheduled writer.
+// A copied observation, adapter or direct invocation retains positioned admission.
+// PostgreSQL independently confirms the exact pending slots in both transactions.
+const issuedBirths = new WeakMap<
+  SubjectBirthObservation,
+  { writer: SearchWriterGuard; partition: number; id: string; obligation: bigint }
+>();
+
+export function claimSubjectBirth(
+  writer: SearchWriterGuard,
+  partition: number,
+  id: string,
+  obligation: bigint,
+  observation?: SubjectBirthObservation,
+) {
+  if (!observation) return undefined;
+  const grant = issuedBirths.get(observation);
+  if (grant?.writer !== writer || grant.partition !== partition || grant.id !== id || grant.obligation !== obligation)
+    return undefined;
+  issuedBirths.delete(observation);
+  return observation;
+}
+
 function subjectBirth(event: Envelope['events'][number]): boolean {
   return (
     event.type === 'com.rezics.subject.created.v1' &&
@@ -67,6 +97,50 @@ function subjectBirth(event: Envelope['events'][number]): boolean {
     record(event.data) &&
     event.data.id === event.subject
   );
+}
+
+function birthReceipt({ events }: Envelope): boolean {
+  if (events.length !== 1) return false;
+  const { type } = events[0]!;
+  return type === SEARCH_IDENTITY_WRITER_CHANGED || type === LINKS_PROJECTED || type === SUBJECT_PAGE_WORK_COMMITTED;
+}
+
+// A backlog can combine independent originals into a bulk repair. Isolate
+// them only when the *entire* read is distinct births and known inert work.
+// Keep every edit, erasure, mixed owner and repeated key on the full path.
+function birthPrefix(envelopes: readonly Envelope[], owner: 'subject' | 'discovery'): number {
+  const ids = new Set<string>();
+  let first = -1;
+  let second = -1;
+  for (const [index, envelope] of envelopes.entries()) {
+    const [birth, ...rest] = envelope.events;
+    if (!birth) return envelopes.length;
+    if (birthReceipt(envelope)) continue;
+    const id = birth.subject;
+    if (
+      !id ||
+      !subjectBirth(birth) ||
+      ids.has(id) ||
+      routeOf(id) === null ||
+      subjectPartition(id) !== envelope.partition ||
+      rest.length > 15 ||
+      rest.some(
+        (event) =>
+          event.subject !== id || (event.type !== LINKS_CHANGED && event.type !== SUBJECT_PAGE_DEPENDENCIES_CHANGED),
+      )
+    )
+      return envelopes.length;
+    ids.add(id);
+    if (first < 0) first = index;
+    else if (second < 0) second = index;
+  }
+  if (first < 0) return envelopes.length;
+  // Subject's native reservation checks checkpoint = origin - 1. A
+  // maintenance prefix must commit before the birth may even be nominated.
+  if (owner === 'subject' && first > 0) return first;
+  // Keep trailing receipts with their original. Recovery needs the full
+  // captured floor and its normal maintenance look-ahead after applying.
+  return second < 0 ? envelopes.length : second;
 }
 
 function subjectIndexKeys(partition: number, envelopes: readonly Envelope[]): string[] {
@@ -117,19 +191,33 @@ export function createSubjectIndexer(options: {
   aroundApply?: SubjectApplyGuard;
   /** Trusted native runner composition; independent of aroundApply/privacy repair. */
   writer?: SearchWriterGuard;
-  wakeCatalogue?: (index: string) => void;
+  wakeCatalogue?: (index: string) => void | Promise<void>;
   envelopes?: number;
 }): Relay {
   const intake =
     options.writer && !options.aroundApply ? createProjectionIntake(options.pool, options.consumer) : undefined;
   return {
     consumer: options.consumer,
+    ...(intake &&
+      options.envelopes === undefined && {
+        projectionPage: {
+          intake,
+          unaffected: (envelopes: readonly Envelope[]) =>
+            subjectIndexKeys(envelopes[0]!.partition, envelopes).length === 0,
+        },
+      }),
     run(partition, trace) {
       let selected: string[] | undefined;
       return projectBatch(options.pool, {
         consumer: options.consumer,
         partition,
         ...(intake && { intake }),
+        ...(intake &&
+          options.writer?.writeBornSubject &&
+          options.envelopes === undefined &&
+          isScheduledRelay(options.pool) && {
+            prefixLength: (input: readonly Envelope[]) => birthPrefix(input, 'subject'),
+          }),
         ...(trace ? { trace } : {}),
         ...(options.envelopes === undefined ? {} : { envelopes: options.envelopes }),
         ...(options.writer && !options.aroundApply && { checkpointMaintenanceEvent: SEARCH_IDENTITY_WRITER_CHANGED }),
@@ -157,8 +245,37 @@ export function createSubjectIndexer(options: {
               id &&
               isScheduledRelay(options.pool) &&
               envelopes.some(({ events }) => events.some((event) => event.subject === id && subjectBirth(event)))
-            )
-              return options.writer.writeBornSubject(partition, id, obligation);
+            ) {
+              const first = envelopes[0]!;
+              const [birth] = first.events;
+              // Custody observes one birth. The Source must still cover
+              // the last receipt, including an interrupted writer's marker.
+              const singleton =
+                envelopes.every((entry, n) => !n || birthReceipt(entry)) &&
+                first.partition === partition &&
+                first.events.length <= 16 &&
+                birth?.subject === id &&
+                subjectBirth(birth) &&
+                first.events.every(
+                  (event, n) =>
+                    n === 0 ||
+                    (event.type !== 'com.rezics.subject.created.v1' &&
+                      event.type !== 'com.rezics.history.minimized.v1'),
+                );
+              if (!singleton) return options.writer.writeBornSubject(partition, id, obligation);
+              const observation = Object.freeze({
+                epoch: first.epoch,
+                position: String(first.position),
+                ids: Object.freeze(first.events.map((event) => event.id)),
+              });
+              issuedBirths.set(observation, { writer: options.writer, partition, id, obligation });
+              try {
+                await options.writer.writeBornSubject(partition, id, obligation, observation);
+              } finally {
+                issuedBirths.delete(observation);
+              }
+              return;
+            }
             for (let offset = 0; offset < ids.length; offset += 1000)
               await applySubjectKeys(options, partition, ids.slice(offset, offset + 1000), obligation);
           };
@@ -175,8 +292,10 @@ export function createSubjectIndexer(options: {
                   (data.visibility === 'hidden' || data.visibility === 'taken_down'),
               ),
             )
-          )
-            options.wakeCatalogue(options.index);
+          ) {
+            const notice = options.wakeCatalogue(options.index);
+            if (notice) await notice;
+          }
         },
       });
     },
@@ -184,6 +303,10 @@ export function createSubjectIndexer(options: {
 }
 
 const discoveryMaintenanceEvents: ReadonlySet<string> = new Set([
+  // These confirm receipt by other projections. Discovery invalidations
+  // arrive from the changed original, never from this derived bookkeeping.
+  LINKS_PROJECTED,
+  SUBJECT_PAGE_WORK_COMMITTED,
   CANONICAL_GENERATION_COMMITTED,
   CANONICAL_GENERATION_CONTINUATION,
   CANONICAL_GENERATION_DELIVERED,
@@ -204,12 +327,13 @@ async function readDiscoverySubjectKeys(
       pool,
       async (client) =>
         (
-          await client.query<{ id: string; route: number; kind: string }>(
-            `SELECT subject_id::text AS id,route,type AS kind FROM semantic.subject WHERE route >= $1 AND route < $2 AND subject_id=ANY($3::uuid[])
+          await client.query<{ id: string; route: number; kind: string }>({
+            ...(ids.length === 1 && { name: 'search_discovery_single_subject_keys_v1' }),
+            text: `SELECT subject_id::text AS id,route,type AS kind FROM semantic.subject WHERE route >= $1 AND route < $2 AND subject_id=ANY($3::uuid[])
              UNION SELECT source_id::text,route,kind FROM search.discovery_copy WHERE prefix=$4 AND generation=$5
              AND route >= $1 AND route < $2 AND source_id=ANY($3::uuid[]) AND kind <> 'account'`,
-            [partition * 16, (partition + 1) * 16, ids.slice(offset, offset + 256), prefix, generation],
-          )
+            values: [partition * 16, (partition + 1) * 16, ids.slice(offset, offset + 256), prefix, generation],
+          })
         ).rows,
     );
     keys.push(...rows.map((row): DiscoveryKey => ({ owner: 'semantic', ...row })));
@@ -220,19 +344,24 @@ async function readDiscoverySubjectKeys(
 /** The shared relay captures both owners in one 64-envelope checkpoint obligation. */
 export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjection, consumer: string): Relay {
   const intake = createProjectionIntake(pool, consumer);
+  const unaffected = (envelopes: readonly Envelope[]) =>
+    envelopes.every(({ events }) => events.every(({ type }) => discoveryMaintenanceEvents.has(type)));
   let admitBirth: ReturnType<DiscoveryProjection['createBookBirthAdmission']> | undefined;
   return {
     consumer,
+    projectionPage: { unaffected, intake },
     run(partition, trace) {
       let admission: BookBirthAdmission | undefined;
       return projectBatch(pool, {
         consumer,
         partition,
         intake,
+        ...(isScheduledRelay(pool) && {
+          prefixLength: (input: readonly Envelope[]) => birthPrefix(input, 'discovery'),
+        }),
         ...(trace ? { trace } : {}),
         checkpointMaintenanceEvent: SEARCH_IDENTITY_WRITER_CHANGED,
-        noEffects: (envelopes) =>
-          envelopes.every(({ events }) => events.every(({ type }) => discoveryMaintenanceEvents.has(type))),
+        noEffects: unaffected,
         apply: async (envelopes) => {
           const subjects = new Set<string>(),
             births = new Set<string>(),
@@ -325,14 +454,11 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             // Both readers use the captured IDs. The native kind and old copy keys are only
             // needed when assembling the writes. Keep the grant until their SQL has released.
             const readReverse = Promise.resolve().then(() => projection.creditDependents({ creators: ids }));
-            let completedReverse: PromiseSettledResult<CreditDependents> | undefined;
-            const reverse = Promise.allSettled([readReverse]).then(([result]) => (completedReverse = result));
-            const [local] = await Promise.allSettled([
+            const [local, remote] = await settleRelayInputs(
+              pool,
               readDiscoverySubjectKeys(pool, projection.target, partition, ids),
-            ]);
-            // A pending reverse lookup can yield after the native lookup releases its connection.
-            // A home still parked at its group's preparation cutoff continues on its ordinary path.
-            const remote = completedReverse ?? (await awaitRelayTransport(pool, () => reverse));
+              [readReverse],
+            );
             if (local.status === 'rejected') throw local.reason;
             if (remote.status === 'rejected') throw remote.reason;
             keys.push(...local.value);

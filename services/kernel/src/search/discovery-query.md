@@ -106,8 +106,25 @@ Only an exhaustive rank of at most 32 raw candidates qualifies. A Book published
 the first page can join a new search. It cannot move, remove or add a row in that sequence. Recheck all
 originals, the current request, reader, view and disclosure on every page. Refuse an unproved page without
 returning results or a successor. A changed original can force a restart even if the reader already passed
-it. First-page readers, including readers sharing an opening, and non-exhaustive cursors keep their
-existing publication rules. [Retained rank checks](README.md#complete-book-continuations)
+it. [Retained rank checks](README.md#complete-book-continuations)
+
+An anonymous public Book search can publish a complete two-page relevance result for at most
+five seconds from the start of its original HTTP read. The first request, both closing checks
+and any time waiting for a visitor to continue all count against that interval. Reuse never
+extends it. The order and `as_of` describe that original observation. A disjoint publication
+may change corpus statistics. For this interval the order uses the original OpenSearch BM25
+statistics and exact tie breaks. The response offers no live relevance score.
+
+Every independent first page must prove the complete predicate still has exactly those members
+on the same reader identity, even after pending or completed writes. Every page checks current
+rights, readiness, release, current copies and disclosure for every original, including passed
+rows. A changed holder or tag, a possible new winner, an uncertain exclusion or a lost proof
+prevents sharing an opening. The ordinary path handles that request. A continuation issued from
+the publication remains bound to the original authenticated rank and expiry. Other queries,
+including non-exhaustive results, keep their ordinary scoring and publication rules.
+If a visitor changes listeners, the signed continuation still names the original rank
+and carries its `as_of` and freshness. Replaying it checks current disclosure again.
+[Public Book rank publication](README.md#public-book-rank-publication)
 
 Kind counts are never inferred from a producer census, engine bucket, index row count or page length. The initial
 page may show only a certified positive lower bound from current returned witnesses; otherwise the count is

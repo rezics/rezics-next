@@ -255,6 +255,54 @@ export function createReviewDiscoveryEffect(pool: Pool): Effect {
   return {
     name: 'content_review_discovery_source',
     types: [...REVIEW_DISCOVERY_SOURCE_TYPES],
+    emptyOriginals: {
+      types: ['com.rezics.subject.created.v1'],
+      async confirm(client, slots) {
+        // Review identities, including removed ones, stay in this directory.
+        // Each later identity has its own durable thread original. The empty
+        // proof is valid only at this exact, post-commit intake.
+        const input = slots.flatMap(({ envelope, eventSeq, workflowId }) => {
+          const event = envelope.events[eventSeq];
+          if (
+            !event ||
+            event.type !== 'com.rezics.subject.created.v1' ||
+            !event.subject ||
+            (event.data as { id: string }).id !== event.subject
+          )
+            return [];
+          const route = routeOf(event.subject);
+          if (route === null || partitionOf(route) !== envelope.partition) return [];
+          return [
+            {
+              home: envelope.partition,
+              epoch: envelope.epoch,
+              position: String(envelope.position),
+              slot: eventSeq,
+              id: event.id,
+              subject: event.subject,
+              data: event.data,
+              workflow: workflowId,
+            },
+          ];
+        });
+        if (!input.length) return [];
+        const { rows } = await client.query<{ workflow: string }>({
+          name: 'content_empty_subject_review_gate_v1',
+          text: `SELECT i.workflow
+            FROM jsonb_to_recordset($1::jsonb)
+              AS i(home integer,epoch integer,position bigint,slot integer,id uuid,subject text,data jsonb,workflow text)
+            JOIN core.outbox o ON (o.partition_no,o.epoch,o.position,o.event_seq,o.id)
+                                =(i.home,i.epoch,i.position,i.slot,i.id)
+            WHERE o.type='com.rezics.subject.created.v1' AND o.payload_state='present'
+              AND o.subject=i.subject AND o.data=i.data
+              AND NOT EXISTS (SELECT FROM content.review_discovery_work w WHERE (w.route,w.id)=(i.home*16,i.id))
+              AND NOT EXISTS (SELECT FROM content.review_discovery_dependency d
+                                WHERE d.gate_kind='subject' AND d.gate_key=i.subject::uuid)`,
+          values: [JSON.stringify(input)],
+        });
+        return rows.map(({ workflow }) => workflow);
+      },
+    },
     async run(event) {
       await openReviewDiscoveryWork(pool, event);
     },

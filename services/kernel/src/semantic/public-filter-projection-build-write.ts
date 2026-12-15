@@ -16,6 +16,15 @@ const currentSource = `SELECT 1 FROM core.partition p
                WHERE (a.route,a.subject_id) BETWEEN ($2,$3) AND ($2,$3)
                ORDER BY a.route,a.subject_id LIMIT 1),false)=$13`;
 
+// A complete original has neither a continuation nor a mutable head set to
+// replace. Check the same native source and identity gate in the final
+// authorized snapshot even if another reader has no build for this subject.
+export const checkOriginalProjectionSql = `SELECT EXISTS (
+   SELECT 1 FROM semantic.identity_epoch_mapping m JOIN semantic.identity_epoch_group g
+     ON (g.partition_no,g.terminal)=(m.control_partition,m.control_group)
+   WHERE (m.route,m.original)=($2,$3) AND g.pending_job IS NOT NULL
+ ) AS identity_pending FROM (${currentSource}) witnessed`;
+
 const lockedSourceBuild = `source AS MATERIALIZED (${currentSource}), prior AS MATERIALIZED (
    SELECT b.*, EXISTS (
      SELECT 1 FROM semantic.identity_epoch_mapping m JOIN semantic.identity_epoch_group g
@@ -130,11 +139,12 @@ export const retainCurrentProjectionHeadsSql = `WITH source AS MATERIALIZED (${c
  )
  SELECT (SELECT count(*)::integer FROM heads) AS retained FROM build`;
 
+// Keep the leading primary-key equality explicit. Two row inequalities
+// can turn the last selected page into a full scan and sort of every head.
 export const readCurrentProjectionHeadPageSql = `WITH retained AS MATERIALIZED (
  SELECT partition_no,owner_epoch,position FROM semantic.public_filter_projection_head
- WHERE (build_id,partition_no)>($1::uuid,$2::integer)
-   AND (build_id,partition_no)<=($1::uuid,4095)
- ORDER BY build_id,partition_no LIMIT $3
+ WHERE build_id=$1::uuid AND partition_no>$2::integer AND partition_no<=4095
+ ORDER BY partition_no LIMIT $3
  )
  SELECT r.partition_no,r.owner_epoch,r.position::text,
    COALESCE(p.write_state='active' AND p.epoch=r.owner_epoch

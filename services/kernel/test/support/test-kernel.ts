@@ -137,6 +137,7 @@ export function testApp(options: TestAppOptions): ReturnType<typeof createApp> {
 
 export type TestKernelOptions = TestRuntimeOptions & {
   pool: Pool;
+  admission?: KernelDependencies['admission'];
   viewerActionResources?: KernelDependencies['viewerActionResources'];
   requestDeadlineMs?: number;
   workClient?: WorkClient;
@@ -182,6 +183,7 @@ export function testKernel(options: TestKernelOptions): TestKernel {
   });
   const kernel = createKernel({
     requestDeadlineMs: options.requestDeadlineMs ?? TEST_REQUEST_DEADLINE_MS,
+    ...(options.admission && { admission: options.admission }),
     pool: options.pool,
     routeKey,
     subjectReading: defaults.subjectReading,

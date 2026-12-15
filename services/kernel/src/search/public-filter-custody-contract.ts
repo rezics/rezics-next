@@ -141,6 +141,8 @@ export type RetainedRepairPage = Readonly<{
   frontier: string | null;
   complete: boolean;
   repairs: readonly RetainedSourceRepair[];
+  /** Hash of the one existing physical winner and all verified original locators. */
+  comparedBook?: string;
   /** The independently verified creation-range writer obligation. */
   subject?: Pick<PublicSourceRepair['source'], 'subject' | 'partition' | 'epoch' | 'position'>;
   /** Independent native Account input, never a Subject projection or privacy cause. */
@@ -224,6 +226,7 @@ export interface PublicFilterCustody {
       discoveryReader?: true;
       retained(queried: PublicFilterQueriedObservation, fixedDiscoveryPit?: true): string;
       rankedOpen?(): Promise<CustodyRankedPitGrant | undefined>;
+      observeRank?: import('./public-filter-coverage-page.ts').ObserveBookRank;
       /** Adopt the named original and reserve its first window before acknowledging retention. */
       firstWindow?: Readonly<{
         adoption: BookPitAdoptionBinding;

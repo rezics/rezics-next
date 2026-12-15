@@ -7,6 +7,7 @@ export { problemSchema } from './problem-schema.ts';
  * read retains its ordinary problem code without claiming the write rolled back.
  */
 export declare function withAppliedCommandEffect<T>(read: () => Promise<T>): Promise<T>;
+export declare function lostCommandReply(): Response;
 export declare function logInternalError(options: {
     requestId: string;
     method: string;

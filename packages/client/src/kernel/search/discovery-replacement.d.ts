@@ -11,6 +11,7 @@ type BookViewRenewal = {
 };
 type BookViewPublicationPin = BookViewRenewal & {
     settledRegistration?: string;
+    restoreReceiverReceipt?: string;
 };
 type BookViewWrite = 'waiting' | 'rank-writer-busy' | 'superseded' | 'current' | 'changed';
 type BookViewPublishedProof = NonNullable<Awaited<ReturnType<typeof readDiscoveryCandidateCoverage>>>;

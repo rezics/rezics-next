@@ -2,6 +2,7 @@ import type { Partition } from '../partition/partition.ts';
 /** Public visible-subject type and label reads for Access identity presentation. */
 import type { Pool, PoolClient } from 'pg';
 import { chooseLabel, languageRanges } from '@rezics/definitions';
+import { preparedStatementClient } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import readLabelsStatement from './read-labels.sql';
 import readLinkTargetNamesStatement from './read-link-target-names.sql';
@@ -100,8 +101,16 @@ export async function readLinkTargetNames(client: Queryable, ids: readonly strin
   await Promise.all(
     [...groupsOf(ids)].map(async ([partition, group]) => {
       type Row = LinkTargetName & { id: string };
+      const reader =
+        group.length === 1
+          ? preparedStatementClient(
+              client,
+              readLinkTargetNamesStatement['~standard'].query.text,
+              'semantic_link_one_name_v1',
+            )
+          : client;
       const rows = listed(
-        (await readLinkTargetNamesStatement.run(client, {
+        (await readLinkTargetNamesStatement.run(reader, {
           partition_no: partition,
           routes: group.map((id) => routeOf(id)!),
           subject_ids: group,

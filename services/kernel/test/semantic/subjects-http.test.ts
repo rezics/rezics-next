@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { createAccess } from '../../src/access/index.ts';
-import { createPool } from '../../src/database/pool.ts';
+import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
+import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { beginIdentityBirthTransaction } from '../../src/command/gate.ts';
 import { composeSubjectReadingApplication } from '../../src/composition/semantic.ts';
 import { startRelays } from '../../src/events/relays.ts';
@@ -20,13 +21,16 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { activeRelease } from '../../src/semantic/definition-release-read.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
-import { subjectDetailHolderBatchSql } from '../../src/semantic/subject-detail-primary-batch.ts';
+import {
+  subjectDetailHolderBatchSql,
+  subjectDetailSingleHolderSql,
+} from '../../src/semantic/subject-detail-primary-batch.ts';
 
 import { observeSql } from '../content/support/sql-observer.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import anonymousPermission from '../../src/access/permission-check-anonymous.sql';
 import permissionTime from '../../src/access/permission-time.sql';
-import { subjectDetailEligibilityClockSql } from '../../src/semantic/eligibility.ts';
+import { subjectDetailEligibilityBatchSql, subjectDetailEligibilityClockSql } from '../../src/semantic/eligibility.ts';
 import globalReleaseHeads from '../../src/semantic/definitions-global-heads.sql';
 import releaseExists from '../../src/semantic/definitions-exists.sql';
 import activeReleasePointer from '../../src/semantic/definitions-active.sql';
@@ -148,6 +152,104 @@ test('a Book create replays the same acknowledgement bytes for a quantity statem
   expect(replay.response.status).toBe(201);
   expect(replay.bytes).toBe(original.bytes);
 });
+
+test('signed Book creation keeps a single lease through current Global authorization and rechecks it before replay', async () => {
+  const isolated = createPool(databaseUrl!, { max: 1, pipeline: true });
+  const writer = newId(0x6012);
+  const signed = await createRealAccess(admin, { writer }, ['subject:create']);
+  const parent = { route: 0, id: GLOBAL_CONTEXT };
+  await signed.grant(parent, 'writer', 'subject:create');
+  const app = createKernel({
+    pool: isolated,
+    access: (config) => createAccess({ ...config, auth: signed.auth }),
+    writeRate: signed.writeRate,
+    tokens,
+    receiptKeys,
+    routeKey,
+  });
+  const key = JSON.stringify(randomUUID());
+  const property = 'schema:wordCount';
+  const body = JSON.stringify({
+    type: 'schema:Book',
+    labels: { en: 'One signed writer' },
+    statements: {
+      [property]: [{ property: { id: property }, value: { type: 'value', content: { amount: '+257', unit: '1' } } }],
+    },
+  });
+  const post = () =>
+    app.handle(
+      new Request('http://kernel.test/v1/subjects', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${signed.bearer('writer')}`,
+          'content-type': 'application/json',
+          'idempotency-key': key,
+        },
+        body,
+      }),
+    );
+  const observer = observeSql(isolated, true);
+  const entries: number[] = [];
+  isolated.on('acquire', () => entries.push(observer.records.length));
+  try {
+    const initial = await post();
+    expect(initial.status, await initial.clone().text()).toBe(201);
+    const bytes = await initial.text();
+    const records = observer.records;
+    const at = records.findLastIndex(({ statement }) => statement.startsWith('SET TRANSACTION READ ONLY;'));
+    const decision = records.findLastIndex(({ preparedName }) => preparedName === 'access_subject_creation_point_v1');
+    const begin = records.findLastIndex(({ statement }) => statement === 'BEGIN ISOLATION LEVEL SERIALIZABLE');
+    const commit = records.findLastIndex(({ statement }) => statement === 'COMMIT');
+    expect(at).toBeGreaterThan(-1);
+    expect(decision).toBeGreaterThan(at);
+    expect(begin).toBeGreaterThan(decision);
+    expect(commit).toBeGreaterThan(begin);
+    expect(entries.filter((index) => index >= at && index <= commit)).toEqual([at]);
+
+    // Change authority after account observation but before the actual grant query.
+    const barrier = observer.hold({ statement: records[decision]!.statement }, 'before');
+    const replay = post();
+    try {
+      await Promise.race([
+        barrier.entered,
+        replay.then(() => {
+          throw new Error('Replay missed the grant check');
+        }),
+      ]);
+      await signed.revoke(parent, 'writer', 'subject:create');
+    } finally {
+      barrier.release();
+    }
+    expect((await replay).status).toBe(403);
+    expect(records.slice(commit + 1).some(({ statement }) => statement.startsWith('BEGIN ISOLATION'))).toBe(false);
+    await signed.grant(parent, 'writer', 'subject:create');
+    const restored = await post();
+    expect(restored.status).toBe(201);
+    expect(await restored.text()).toBe(bytes);
+
+    // A candidate group requires the released preparation on the same one-slot pool.
+    await admin.query(
+      `INSERT INTO access.membership_inverse(route,account_id,kind,group_id,reservation_id,transaction_id)
+       VALUES ($1,$2,'organization',$3,$4,$4)`,
+      [routeOf(writer), writer, newId(0x6333), randomUUID()],
+    );
+    const start = records.length;
+    const expanded = await post();
+    expect(expanded.status).toBe(201);
+    expect(await expanded.text()).toBe(bytes);
+    const fallback = records.slice(start).map(({ preparedName }) => preparedName);
+    expect(fallback).toContain('access_permission_formula_v1');
+    expect(fallback).not.toContain('access_subject_creation_point_v1');
+    await admin.query('UPDATE access.account SET membership_inverse_complete=false WHERE route=$1 AND account_id=$2', [
+      routeOf(writer),
+      writer,
+    ]);
+    expect((await post()).status).toBe(403);
+  } finally {
+    await observer.close();
+    await isolated.end();
+  }
+}, 30_000);
 
 test('a create is 201 with its location and session token, and its key replays it', async () => {
   const key = `"${randomUUID()}"`;
@@ -275,11 +377,29 @@ test('a committed Book create replays after its property leaves the current rele
   }
 }, 60_000);
 
-for (const outcome of ['lost reply', 'native rollback'] as const) {
-  test(`ordinary Subject POST reports a ${outcome} at COMMIT and recovers with the original key`, async () => {
+for (const [outcome, withStatements] of [
+  ['lost reply', false],
+  ['native rollback', false],
+  ['lost reply', true],
+] as const) {
+  const profile = withStatements ? 'Book with a keyword and quantity' : 'ordinary Subject';
+  test(`${profile} POST reports a ${outcome} at COMMIT and recovers with the original key`, async () => {
     const key = randomUUID();
     const { route } = subjectTarget(routeKey, accounts.writer, key);
-    const post = () => create({ labels: { en: key } }, JSON.stringify(key));
+    const tag = withStatements
+      ? (await createReadFixture({ type: 'skos:Concept', labels: { en: 'Retried Book keyword' } })).body.subject.id
+      : undefined;
+    const statement = (id: string, content: unknown) => ({ property: { id }, value: { type: 'value', content } });
+    const input = {
+      labels: { en: key },
+      ...(withStatements && {
+        statements: {
+          'schema:keywords': [statement('schema:keywords', tag)],
+          'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
+        },
+      }),
+    };
+    const post = () => create(input, JSON.stringify(key));
     const original = () =>
       admin.query(
         `SELECT s.subject_id, r.transaction_id FROM semantic.subject s
@@ -338,7 +458,16 @@ for (const outcome of ['lost reply', 'native rollback'] as const) {
       const rows = (await original()).rows;
       expect(rows).toEqual([{ subject_id: id, transaction_id: expect.any(String) }]);
       if (recorded.length) expect(rows).toEqual(recorded);
-      expect((await post()).body.subject.id).toBe(id);
+      if (withStatements) {
+        expect(recovered.body.subject.statements['schema:keywords'][0].value.content).toBe(tag);
+        expect(recovered.body.subject.statements['schema:wordCount'][0].value.content).toEqual({
+          amount: '+100002',
+          unit: '1',
+        });
+      }
+      const repeated = await post();
+      expect(repeated.body.subject.id).toBe(id);
+      expect(repeated.bytes).toBe(recovered.bytes);
       expect((await original()).rows).toEqual(rows);
       expect(first.body).toMatchObject({
         code: 'internal_error',
@@ -632,23 +761,22 @@ test('public Detail shares one normal permit and one current permission observat
     routeKey,
     admission,
   });
-  const trace = observeSql(pool);
-  let signedTrace: { start: number; end: number } | undefined;
+  const trace = observeSql(pool, true);
+  const signedTraces: { start: number; end: number }[] = [];
   try {
     const singletonPath = `http://kernel.test/v1/subjects/${singleton.body.subject.id}`;
     const exact = await app.handle(new Request(singletonPath));
     expect(exact.status).toBe(200);
     const exactBody = await exact.text();
     expect(JSON.parse(exactBody).related[writerId]).toMatchObject({ labels: { en: 'Public author' }, cover: null });
-    const packets = trace.records.filter(({ statement }) => statement.includes('FROM semantic.fact image'));
-    expect(packets).toHaveLength(1);
-    const rootSummary = trace.records.findIndex(
-      ({ statement }) =>
-        [readSummaries['~standard'].query.text, readLanguageSummaries['~standard'].query.text].includes(statement) ||
-        statement.includes('c.publication_release='),
+    const packets = trace.records.filter(
+      ({ preparedName }) => preparedName === 'semantic_book_detail_display_points_v1',
     );
-    expect(rootSummary).toBeGreaterThanOrEqual(0);
-    expect(rootSummary).toBeLessThan(trace.records.indexOf(packets[0]!));
+    expect(packets).toHaveLength(2);
+    expect(
+      packets.map(({ parameters }) => JSON.parse(String(parameters[0])).map((key: { id: string }) => key.id)),
+    ).toEqual([[singleton.body.subject.id], [writerId]]);
+    expect(packets[0]!.statement).toBe(packets[1]!.statement);
     expect(
       trace.records.filter(({ statement }) => statement.startsWith('WITH identity_rows AS MATERIALIZED')),
     ).toHaveLength(0);
@@ -661,7 +789,7 @@ test('public Detail shares one normal permit and one current permission observat
       decodeSession(tokens, 'anonymous', session),
     );
 
-    const beforeReference = trace.hold({ statement: packets[0]!.statement }, 'before');
+    const beforeReference = trace.hold({ statement: packets[1]!.statement, occurrence: 2 }, 'before');
     const inFlightSingleton = app.handle(new Request(singletonPath));
     try {
       await Promise.race([
@@ -706,9 +834,16 @@ test('public Detail shares one normal permit and one current permission observat
       expect(run.mock.calls.slice(first).filter(([lane]) => lane === 'normal')).toHaveLength(1);
       expect(decodeSession(tokens, 'anonymous', result.headers.get(SESSION_HEADER)!)).toHaveLength(1);
       const statements = trace.records.slice(firstStatement);
+      expect(statements.filter(({ statement }) => statement === subjectDetailSingleHolderSql)).toHaveLength(1);
       expect(
         statements.filter(({ statement }) => statement === readSubjectIdentity['~standard'].query.text),
-      ).toHaveLength(1);
+      ).toHaveLength(0);
+      expect(
+        statements.filter(
+          ({ statement, parameters }) =>
+            statement === anonymousPermission['~standard'].query.text && JSON.stringify(parameters).includes(id),
+        ),
+      ).toHaveLength(0);
       expect(
         statements.filter(({ statement }) => statement === readLinkCheckpoint['~standard'].query.text),
       ).toHaveLength(0);
@@ -772,7 +907,7 @@ test('public Detail shares one normal permit and one current permission observat
           }),
         );
         const signedBody = await signed.text();
-        signedTrace = { start: signedSqlStart, end: trace.records.length };
+        signedTraces.push({ start: signedSqlStart, end: trace.records.length });
         expect(signed.status, signedBody).toBe(200);
         expect(JSON.parse(signedBody)).toMatchObject({ subject: { id }, related });
         expect(JSON.parse(signedBody).related[writerId]).toEqual(body.related[writerId]);
@@ -789,7 +924,7 @@ test('public Detail shares one normal permit and one current permission observat
         expect(signedBody).not.toContain(hiddenId);
         expect(run.mock.calls.slice(signedStart).filter(([lane]) => lane === 'normal')).toHaveLength(1);
         const beforeWithdrawal = trace.records.length;
-        const afterHolder = trace.hold({ statement: subjectDetailHolderBatchSql }, 'after');
+        const afterHolder = trace.hold({ statement: subjectDetailSingleHolderSql }, 'after');
         const inFlight = app.handle(new Request(`http://kernel.test${path}`));
         try {
           await Promise.race([
@@ -799,9 +934,7 @@ test('public Detail shares one normal permit and one current permission observat
             }),
           ]);
           expect(
-            trace.records
-              .slice(beforeWithdrawal)
-              .some(({ statement }) => statement === readSubjectIdentity['~standard'].query.text),
+            trace.records.slice(beforeWithdrawal).some(({ statement }) => statement === subjectDetailSingleHolderSql),
           ).toBe(true);
           const result = await admin.query(
             "UPDATE semantic.subject SET visibility='hidden',security_revision=security_revision+1 WHERE (route,subject_id)=($1,$2)",
@@ -812,14 +945,35 @@ test('public Detail shares one normal permit and one current permission observat
           const withdrawn = await inFlight;
           expect(withdrawn.status).toBe(200);
           expect(await withdrawn.text()).not.toContain(writerId);
+          const start = trace.records.length;
+          const signedLater = await app.handle(
+            new Request(`http://kernel.test${path}`, {
+              headers: { authorization: `Bearer ${realAccess.bearer('reader')}` },
+            }),
+          );
+          signedTraces.push({ start, end: trace.records.length });
+          expect(signedLater.status).toBe(200);
+          expect(await signedLater.text()).not.toContain(writerId);
         } finally {
           afterHolder.release();
           await inFlight.catch(() => {});
         }
       }
     }
-    const anonymousStatements = trace.records.filter(
-      (_, index) => !signedTrace || index < signedTrace.start || index >= signedTrace.end,
+    for (const { start, end } of signedTraces) {
+      expect(
+        trace.records
+          .slice(start, end)
+          .filter(
+            ({ statement, preparedName }) =>
+              statement === subjectDetailEligibilityBatchSql ||
+              statement === subjectDetailEligibilityClockSql() ||
+              preparedName === 'semantic_book_detail_display_points_v1',
+          ),
+      ).toHaveLength(0);
+    }
+    const anonymousStatements = trace.records.filter((_, index) =>
+      signedTraces.every(({ start, end }) => index < start || index >= end),
     );
     expect(
       anonymousStatements.filter(({ statement }) =>
@@ -857,7 +1011,7 @@ test('distinct ready Details share holder reads and independently disclose their
       })
     ).body.subject.id;
   } while (partitionOf(routeOf(book)!) === partitionOf(routeOf(peer)!));
-  for (const id of [book, peer]) await catchUpLinks(id);
+  for (const id of [book, peer, writer]) await catchUpLinks(id);
   const policyTime = '2030-01-01T12:00:00.000Z';
   const app = createKernel({
     pool,
@@ -886,14 +1040,15 @@ test('distinct ready Details share holder reads and independently disclose their
   );
   expect(await response(causal)).toEqual(expectedBook);
   const expectedPeer = await response(await read(peer));
+  const expectedAuthor = await response(await read(writer));
   const trace = observeSql(pool);
   try {
     async function pair(ids: string[], afterHolder?: () => Promise<void>) {
       const start = trace.records.length;
-      const time = subjectDetailEligibilityClockSql();
-      const first = trace.hold({ statement: time }, 'after');
-      const second = trace.hold({ statement: time, occurrence: 2 }, 'after');
-      const holderRead = afterHolder && trace.hold({ statement: subjectDetailHolderBatchSql }, 'after');
+      const compact = !ids.includes(writer);
+      const opening = trace.hold({ statement: subjectDetailEligibilityBatchSql }, 'after');
+      const holderSql = compact ? subjectDetailSingleHolderSql : subjectDetailHolderBatchSql;
+      const holderRead = afterHolder && trace.hold({ statement: holderSql }, 'after');
       const replies = ids.map(read);
       async function reach(gate: Promise<unknown>, failure: string) {
         await Promise.race([
@@ -904,9 +1059,8 @@ test('distinct ready Details share holder reads and independently disclose their
         ]);
       }
       try {
-        await reach(Promise.all([first.entered, second.entered]), 'Detail completed before both originals were ready');
-        first.release();
-        second.release();
+        await reach(opening.entered, 'Detail completed before both originals were ready');
+        opening.release();
         if (holderRead) {
           await reach(holderRead.entered, 'Detail completed before the shared holder query');
           await afterHolder!();
@@ -925,14 +1079,17 @@ test('distinct ready Details share holder reads and independently disclose their
                 parameters.includes(policyTime) &&
                 JSON.stringify(parameters).includes(id),
             ),
-          ).toBe(true);
+          ).toBe(!compact);
         }
+        const prepared = executed.filter(({ statement }) => statement === subjectDetailEligibilityBatchSql);
+        expect(prepared).toHaveLength(1);
+        expect(executed.filter(({ statement }) => statement === subjectDetailEligibilityClockSql())).toHaveLength(0);
         const identity = executed.filter(({ statement }) => statement.startsWith('SELECT request.ordinal,identity.'));
-        const holder = executed.filter(({ statement }) => statement.startsWith('SELECT request.ordinal,holder.'));
-        expect(identity).toHaveLength(1);
+        const holder = executed.filter(({ statement }) => statement === holderSql);
+        expect(identity).toHaveLength(compact ? 0 : 1);
         expect(holder).toHaveLength(1);
-        expect(holder[0]!.connectionId).toBe(identity[0]!.connectionId);
-        for (const query of [identity[0]!, holder[0]!]) {
+        if (!compact) expect(holder[0]!.connectionId).toBe(identity[0]!.connectionId);
+        for (const query of [...prepared, ...identity, ...holder]) {
           const keys = JSON.parse(String(query.parameters[0])) as { ordinal: number; subject_id: string }[];
           expect(keys.map(({ subject_id }) => subject_id).sort()).toEqual([...ids].sort());
           expect(keys.map(({ ordinal }) => ordinal)).toEqual([0, 1]);
@@ -948,12 +1105,24 @@ test('distinct ready Details share holder reads and independently disclose their
         }
         return values;
       } finally {
-        first.release();
-        second.release();
+        opening.release();
         holderRead?.release();
         await Promise.allSettled(replies);
       }
     }
+    // The meter owns each dispatch. It must never fund a peer's preparation.
+    const metered = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query: (_sql, _parameters, dispatch) => dispatch(),
+      },
+      () => Promise.all([book, peer].map(async (id) => response(await read(id)))),
+    );
+    expect(metered).toEqual([expectedBook, expectedPeer]);
+    expect(trace.records.filter(({ statement }) => statement === subjectDetailEligibilityClockSql())).toHaveLength(2);
+    expect(trace.records.filter(({ statement }) => statement === subjectDetailEligibilityBatchSql)).toHaveLength(0);
+    // A non-Book still requires the prior full holder snapshot and its independent ACL reads.
+    expect(await pair([writer, peer])).toEqual([expectedAuthor, expectedPeer]);
     expect(await pair([book, peer])).toEqual([expectedBook, expectedPeer]);
     const [other, withdrawn] = await pair([peer, book], async () => {
       const result = await admin.query(
@@ -966,10 +1135,67 @@ test('distinct ready Details share holder reads and independently disclose their
     expect(withdrawn?.status).toBe(200);
     expect(withdrawn?.body).not.toContain(writer);
     expect(withdrawn).toEqual(await response(await read(book)));
+
+    // The first phase issued two clocks. Changing only one Subject before
+    // revalidation must leave the other request's authority and bytes intact.
+    const prepared = trace.hold({ statement: subjectDetailEligibilityBatchSql }, 'after');
+    const pending = [book, peer].map(read);
+    try {
+      await Promise.race([
+        prepared.entered,
+        Promise.race(pending).then(() => {
+          throw new Error('Missing paired eligibility observation');
+        }),
+      ]);
+      const changed = await admin.query(
+        'UPDATE semantic.subject SET security_revision=security_revision+1 WHERE (route,subject_id)=($1,$2)',
+        [routeOf(book), book],
+      );
+      expect(changed.rowCount).toBe(1);
+      prepared.release();
+      const [revoked, other] = await Promise.all(pending);
+      expect(revoked!.status).toBe(404);
+      expect(await revoked!.text()).not.toContain('Batch Book');
+      expect(await response(other!)).toEqual(expectedPeer);
+      expect(await response(await read(book))).toEqual(withdrawn!);
+    } finally {
+      prepared.release();
+      await Promise.allSettled(pending);
+    }
   } finally {
     await trace.close();
   }
 }, 60_000);
+
+test('expired public holder evidence reports unavailability without concealing an existing Book as absent', async () => {
+  const book = await createReadFixture({ labels: { en: 'Expired observation' } });
+  const id = book.body.subject.id as string;
+  await catchUpLinks(id);
+  const app = createKernel({ pool, access: realAccess.access, tokens, receiptKeys, routeKey });
+  const read = () => app.handle(new Request(`http://kernel.test/v1/subjects/${id}`));
+  expect((await read()).status).toBe(200);
+  const trace = observeSql(pool);
+  const held = trace.hold({ statement: subjectDetailSingleHolderSql }, 'after');
+  const response = read();
+  try {
+    await Promise.race([
+      held.entered,
+      response.then(() => {
+        throw new Error('Expected the public holder statement');
+      }),
+    ]);
+    await Bun.sleep(ACCESS_EVIDENCE_TTL_MS + 50);
+    held.release();
+    const expired = await response;
+    expect(expired.status).toBe(503);
+    expect(await expired.json()).toMatchObject({ code: 'deadline_exceeded' });
+    expect((await read()).status).toBe(200);
+  } finally {
+    held.release();
+    await response;
+    await trace.close();
+  }
+}, 30_000);
 
 test('queued anonymous Detail shares one read while later arrivals observe a committed hide', async () => {
   const book = await createReadFixture({ labels: { en: 'Read before withdrawal' } });
@@ -987,7 +1213,7 @@ test('queued anonymous Detail shares one read while later arrivals observe a com
   });
   const trace = observeSql(pool);
   const identity = readSubjectIdentity['~standard'].query.text;
-  const afterIdentity = trace.hold({ statement: identity }, 'after');
+  const afterIdentity = trace.hold({ statement: subjectDetailSingleHolderSql }, 'after');
   const blocker = Promise.withResolvers<void>();
   const held = admission.run('normal', { deadline: Date.now() + 12_000 }, () => blocker.promise);
   const requests: Promise<Response>[] = [];
@@ -1016,14 +1242,20 @@ test('queued anonymous Detail shares one read while later arrivals observe a com
       ),
     ).not.toContain(id);
     expect(trace.records.filter(({ statement }) => statement === identity)).toHaveLength(0);
+    expect(trace.records.filter(({ statement }) => statement === subjectDetailSingleHolderSql)).toHaveLength(0);
     const waiting = request();
     await waitForQueue(2);
     expect((await request()).status).toBe(503);
 
     blocker.resolve();
-    await afterIdentity.entered;
+    await Promise.race([
+      afterIdentity.entered,
+      first.then(() => {
+        throw new Error('Detail completed before its authorized holder');
+      }),
+    ]);
     expect(admission.waitingNormal).toBe(0);
-    expect(trace.records.filter(({ statement }) => statement === identity)).toHaveLength(1);
+    expect(trace.records.filter(({ statement }) => statement === subjectDetailSingleHolderSql)).toHaveLength(1);
     const hidden = await admin.query(
       "UPDATE semantic.subject SET visibility='hidden', security_revision=security_revision+1 WHERE (route,subject_id)=($1,$2)",
       [routeOf(id), id],
@@ -1038,13 +1270,50 @@ test('queued anonymous Detail shares one read while later arrivals observe a com
     expect(await joined.text()).toBe(await original.text());
     for (const header of ['etag', 'cache-control', 'content-type', SESSION_HEADER])
       expect(joined.headers.get(header)).toBe(original.headers.get(header));
-    expect(trace.records.filter(({ statement }) => statement === identity)).toHaveLength(2);
+    expect(trace.records.filter(({ statement }) => statement === subjectDetailSingleHolderSql)).toHaveLength(1);
+    expect(trace.records.filter(({ statement }) => statement === identity)).toHaveLength(1);
     expect(admission.waiting).toBe(0);
     expect(admission.running.normal).toBe(0);
   } finally {
     blocker.resolve();
     afterIdentity.release();
     await Promise.allSettled([held, ...requests]);
+    await trace.close();
+  }
+});
+
+test('a visible Book cannot reuse a prepared public floor across a security revision', async () => {
+  const book = await createReadFixture({ labels: { en: 'Changed public eligibility' } });
+  const id = book.body.subject.id as string;
+  await catchUpLinks(id);
+  const trace = observeSql(pool);
+  const prepared = trace.hold({ statement: subjectDetailEligibilityClockSql() }, 'after');
+  const read = () => call('GET', `/v1/subjects/${id}`);
+  const initial = read();
+  try {
+    await Promise.race([
+      prepared.entered,
+      initial.then(() => {
+        throw new Error('Detail skipped public eligibility preparation');
+      }),
+    ]);
+    const changed = await admin.query(
+      'UPDATE semantic.subject SET security_revision=security_revision+1 WHERE (route,subject_id)=($1,$2)',
+      [routeOf(id), id],
+    );
+    expect(changed.rowCount).toBe(1);
+    prepared.release();
+    const stale = await initial;
+    expect(stale.response.status).toBe(404);
+    expect(stale.bytes).not.toContain('Changed public eligibility');
+    expect(trace.records.filter(({ statement }) => statement === subjectDetailSingleHolderSql)).toHaveLength(1);
+    const current = await read();
+    expect(current.response.status).toBe(200);
+    expect(current.body.subject.labels.en).toBe('Changed public eligibility');
+    expect(trace.records.filter(({ statement }) => statement === subjectDetailSingleHolderSql)).toHaveLength(1);
+  } finally {
+    prepared.release();
+    await initial.catch(() => {});
     await trace.close();
   }
 });

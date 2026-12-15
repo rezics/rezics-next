@@ -4,9 +4,13 @@ import { createDiscoveryIndex, discoveryIndexName, discoveryIndexUuid } from '..
 import { createSubjectFixture } from '../coverage-fixture.ts';
 
 /** Allocate the actual physical target before installing the transport interruption under test. */
-export async function createDiscoveryFixture(prefix: string, state: 'populating' | 'active') {
+export async function createDiscoveryFixture(
+  prefix: string,
+  state: 'populating' | 'active',
+  open = createSubjectFixture,
+) {
   const index = discoveryIndexName(prefix, 1);
-  const f = await createSubjectFixture();
+  const f = await open();
   let allocated = false;
   async function close() {
     try {

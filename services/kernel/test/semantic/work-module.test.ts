@@ -3,9 +3,15 @@ import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { installNativeHistory } from '../../src/composition/history.ts';
+import { observeSemanticLinkOutboxReadiness } from '../../src/history/adapters/semantic-link-consumer.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import {
+  CANONICAL_GENERATION_DELIVERED,
+  LINKS_CHANGED,
+  SUBJECT_PAGE_DEPENDENCIES_CHANGED,
+} from '../../src/semantic/events.ts';
 import { createSemanticWorkModule } from '../../src/semantic/work-module.ts';
 import { createWorkerAuthorization } from '../../src/work/authorization.ts';
 import { composeSemanticIdentityParticipants } from '../../src/composition/semantic.ts';
@@ -279,7 +285,9 @@ test('default semantic WorkModule registers and starts the existing native seman
   expect(KERNEL_WORK_MODULES.filter(({ name }) => name === 'semantic')).toHaveLength(1);
   const child = runtime(true);
   try {
-    await child.until('semantic-failure-cleaned');
+    // This starts the full worker and waits for every started service to unwind.
+    // The relay convergence budget below only starts after its ready marker.
+    await child.until('semantic-failure-cleaned', 60_000);
     await child.finish();
     const { rows } = await admin.query('SELECT pid FROM pg_stat_activity WHERE application_name = $1', [
       child.application,
@@ -288,7 +296,7 @@ test('default semantic WorkModule registers and starts the existing native seman
   } finally {
     await child.dispose();
   }
-}, 30_000);
+}, 75_000);
 
 test('actual native subject relation events converge through registered Semantic work without a manually started projector', async () => {
   const access = await createRealAccess(admin, accounts, [
@@ -351,6 +359,101 @@ test('actual native subject relation events converge through registered Semantic
   const gate = Math.floor(Math.random() * 2 ** 30);
   try {
     await child.until('semantic-ready', 30_000);
+    // Observe the installed DBOS queue. A transferred companion needs the
+    // original source's durable delivery, without a second workflow or barrier.
+    await until(async () => {
+      const { rows } = await admin.query(
+        `SELECT ev.event_seq,ev.position::text,ev.type,h.workflow_id,h.state,w.state AS barrier,j.status,d.complete,
+                d.original_epoch=birth.epoch AS direct,h.coordinate_only
+           FROM core.outbox birth
+           JOIN core.outbox ev USING (partition_no,position)
+           JOIN core.history_event_consumer h ON (h.partition_no,h.position,h.event_seq) =
+             (ev.partition_no,ev.position,ev.event_seq) AND h.consumer='semantic_erasure_locator'
+           LEFT JOIN access.erasure_locator_work w ON w.workflow_id=h.workflow_id
+           LEFT JOIN dbos.workflow_status j ON j.workflow_uuid=h.workflow_id
+           LEFT JOIN semantic.erasure_delivery d ON (d.partition_no,d.source_position) =
+             (birth.partition_no,birth.position)
+          WHERE birth.partition_no=$1 AND birth.subject=$2 AND birth.event_seq=0
+            AND birth.type='com.rezics.subject.created.v1'
+            AND (ev.event_seq=0 OR ev.type IN ($3,$4)) ORDER BY ev.event_seq`,
+        [sourcePartition, edition.id, LINKS_CHANGED, SUBJECT_PAGE_DEPENDENCIES_CHANGED],
+      );
+      if (!rows[0]?.complete || (!rows[0].direct && rows[0].status !== 'SUCCESS')) return false;
+      if (rows[0].direct)
+        expect(rows[0]).toMatchObject({
+          event_seq: 0,
+          state: 'completed',
+          coordinate_only: true,
+          barrier: null,
+          status: null,
+        });
+      else expect(rows[0]).toMatchObject({ event_seq: 0, state: 'completed', barrier: 'done' });
+      expect(rows.slice(1).map(({ type }) => type)).toContain(LINKS_CHANGED);
+      for (const row of rows.slice(1)) {
+        expect(row).toMatchObject({ state: 'transferred', barrier: null, status: null });
+      }
+      const link = rows.find((row) => row.type === LINKS_CHANGED)!;
+      const address = {
+        artifactType: 'outbox-event/v1' as const,
+        partitionNo: sourcePartition,
+        position: BigInt(link.position),
+        eventSeq: link.event_seq,
+      };
+      const readiness = await observeSemanticLinkOutboxReadiness(admin, address);
+      if (!readiness.ready) return false;
+      const client = await admin.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          rows[0].direct
+            ? 'UPDATE core.history_event_consumer SET coordinate_only=false WHERE workflow_id=$1'
+            : "UPDATE access.erasure_locator_work SET state='open' WHERE workflow_id=$1",
+          [rows[0].workflow_id],
+        );
+        expect(await observeSemanticLinkOutboxReadiness(client, address)).toEqual({
+          ready: false,
+          gap: 'semantic-link-effect-receipts-pending',
+        });
+      } finally {
+        await client.query('ROLLBACK');
+        client.release();
+      }
+      return true;
+    });
+    // A new home after startup is picked up from its counter alone. Check the
+    // receiving owner's real watermark, without a workflow per mutation slot.
+    const live = await create('Created after startup');
+    await until(async () => {
+      const { rows } = await admin.query(
+        `SELECT p.canonical_delivered_generation=p.canonical_generation AS covered,
+           (SELECT h.state='completed' AND h.coordinate_only AND j.workflow_uuid IS NULL AND w.workflow_id IS NULL
+              FROM core.history_event_consumer h
+              JOIN semantic.erasure_delivery d ON (d.partition_no,d.original_epoch,d.source_position)=
+                (b.partition_no,b.epoch,b.position) AND d.complete AND d.original_transaction_id IS NOT NULL
+              LEFT JOIN access.erasure_locator_work w ON w.workflow_id=h.workflow_id
+              LEFT JOIN dbos.workflow_status j ON j.workflow_uuid=h.workflow_id
+              WHERE (h.partition_no,h.position,h.event_seq,h.consumer)=
+                (b.partition_no,b.position,0,'semantic_erasure_locator')) AS local,
+           (SELECT h.state='completed' AND h.coordinate_only AND j.workflow_uuid IS NULL AND w.workflow_id IS NULL
+              FROM core.outbox a JOIN core.history_event_consumer h USING (partition_no,position,event_seq)
+              LEFT JOIN dbos.workflow_status j ON j.workflow_uuid=h.workflow_id
+              LEFT JOIN access.erasure_locator_work w ON w.workflow_id=h.workflow_id
+              WHERE a.partition_no=b.partition_no AND a.position>b.position AND a.type=$3
+                AND a.data->>'generation'=p.canonical_generation::text AND h.consumer='semantic_erasure_locator'
+              ORDER BY a.position LIMIT 1) AS empty,
+           EXISTS (SELECT FROM core.history_event_consumer r
+              WHERE (r.partition_no,r.position)=(b.partition_no,b.position)
+                AND r.consumer='semantic_canonical_generation') AS duplicated
+         FROM core.outbox b JOIN semantic.partition_subjects p USING(partition_no)
+         WHERE b.partition_no=$1 AND b.type='com.rezics.subject.created.v1' AND b.subject=$2`,
+        [partitionOf(routeOf(live.id)!), live.id, CANONICAL_GENERATION_DELIVERED],
+      );
+      if (!rows[0]?.covered || rows[0].empty === null) return false;
+      expect(rows[0].local).toBe(true);
+      expect(rows[0].empty).toBe(true);
+      expect(rows[0].duplicated).toBe(false);
+      return true;
+    });
     await until(async () => {
       const result = await admin.query(
         'SELECT 1 FROM semantic.inbound_link WHERE subject_id = $1 AND source_subject_id = $2 AND present',
@@ -552,7 +655,9 @@ test('default Semantic composition registers its real locator and bounded local 
   const locator = effects.find((effect) => effect.name === 'semantic_erasure_locator');
   const local = effects.find((effect) => effect.name === 'semantic_erasure_local');
   const canonical = effects.find((effect) => effect.name === 'semantic_canonical_generation');
-  expect(canonical?.types).toContain('com.rezics.semantic.erasure.progress.v1');
+  // The durable home index owns live work. Only restart pagination uses DBOS.
+  expect(canonical?.types).toEqual(['com.rezics.semantic.canonical-generation.continuation.v1']);
+  expect(canonical?.types).not.toContain('com.rezics.semantic.erasure.progress.v1');
   expect(canonical?.types).not.toContain('com.rezics.semantic.erasure.locator-admitted.v1');
   expect(locator?.types).not.toContain('com.rezics.semantic.erasure.locator-admitted.v1');
   expect(locator?.types).toContain('com.rezics.zone.configured.v1');
@@ -570,4 +675,15 @@ test('default Semantic composition registers its real locator and bounded local 
   const bootstrap = effects.find((effect) => effect.name === 'identity_epoch_bootstrap');
   expect(bootstrap?.types).toContain('com.rezics.semantic.identity-epoch.bootstrap.v1');
   expect(bootstrap?.types).toContain('com.rezics.semantic.identity-epoch.bootstrap-scheduled.v1');
+  const observer = await pool.connect();
+  try {
+    await observer.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const expected = await observer.query(`SELECT semantic.identity_epoch_bootstrap_remaining()=0
+      AND NOT EXISTS(SELECT 1 FROM semantic.identity_epoch_bootstrap_home WHERE needs_work)
+      AND NOT EXISTS(SELECT 1 FROM semantic.identity_epoch_dirty WHERE pending) AS idle`);
+    expect(await bootstrap!.coordinateInput!.idleAtAdmission!(observer)).toBe(expected.rows[0].idle);
+  } finally {
+    await observer.query('ROLLBACK');
+    observer.release();
+  }
 });

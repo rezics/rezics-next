@@ -7,6 +7,7 @@ import platform from '../../packages/composition/profiles/platform.json' with { 
 import classics from '../../fixtures/literature/classics.json' with { type: 'json' };
 import { characterOverviews } from './character-journey.mjs';
 import { captureBookJourneyFixture } from './book-journey-fixture.mjs';
+import { capacitySteps, prepareCapacityReference } from './native-capacity.mjs';
 import {
   bookJourneyCreateStatements,
   bookJourneyEvidenceText,
@@ -29,6 +30,38 @@ const bookCase = {
   evidenceSha256: { [first]: 'b'.repeat(64), [second]: 'c'.repeat(64) },
 };
 const fixture = { cases: [bookCase] };
+
+test('a refused arrival cannot hide another creation that remains open across interval boundaries', () => {
+  const log = (status, start, finish) =>
+    JSON.stringify({
+      msg:
+        'Mixed Scheduled Outcome ' +
+        JSON.stringify({
+          steps: [
+            {
+              step: 'create',
+              status,
+              correct: status === 201,
+              startedAtMs: start,
+              finishedAtMs: finish,
+            },
+          ],
+        }),
+    });
+  const report = capacitySteps([log(503, 1110, 1110), log(201, 1090, 1300)].join('\n'), 1000);
+  assert.deepEqual(report['create/503//false'].intervals100ms, { 1: { started: 1, finished: 1, busyMs: 0 } });
+  assert.deepEqual(report['create/201//true'], {
+    count: 1,
+    totalMs: 210,
+    worstMs: 210,
+    intervals100ms: {
+      0: { started: 1, finished: 0, busyMs: 10 },
+      1: { started: 0, finished: 0, busyMs: 100 },
+      2: { started: 0, finished: 0, busyMs: 100 },
+      3: { started: 0, finished: 1, busyMs: 0 },
+    },
+  });
+});
 
 test('Book journey fixture freezes two exact ranked pages and the complete Detail', () => {
   assert.equal(validateBookJourneyFixture(fixture), fixture);
@@ -169,6 +202,57 @@ test('reference capture follows the exact cursor and freezes the independent Det
   assert(!JSON.stringify(frozen).includes('exact-next'));
 });
 
+test('cold reference expiry is charged and only a full new oracle can start the offer', async () => {
+  const attempts = [];
+  const cursors = [];
+  const replies = [
+    Response.json({ bookDisclosureChecked: true, hits: [hit(first)], next: 'cold' }),
+    new Response(null, { status: 503 }),
+    Response.json({ bookDisclosureChecked: true, hits: [hit(first)], next: 'fresh' }),
+    Response.json({ bookDisclosureChecked: true, hits: [hit(second)], next: null }),
+    Response.json({
+      subject: { id: second, type: 'schema:Book', labels: { en: 'A readable book' } },
+      summary: null,
+      related: {},
+    }),
+  ];
+  const reference = await prepareCapacityReference(
+    'http://reference.test',
+    expected,
+    (key, rows) => attempts.push([key, rows.map(({ status }) => status)]),
+    async (_, options) => {
+      if (options.body) cursors.push(JSON.parse(options.body).cursor);
+      return replies.shift();
+    },
+  );
+  assert.deepEqual(cursors, [undefined, 'cold', undefined, 'fresh']);
+  assert.deepEqual(attempts, [
+    ['reference', [503]],
+    ['reference', [503, 200]],
+  ]);
+  assert(!reference.includes('cold'));
+  for (const [status, limit] of [
+    [503, 2],
+    [500, 1],
+  ]) {
+    let calls = 0;
+    await assert.rejects(
+      () =>
+        prepareCapacityReference(
+          'http://reference.test',
+          expected,
+          () => {},
+          async () => {
+            if (++calls > limit) throw new Error('extra attempt');
+            return new Response(null, { status });
+          },
+        ),
+      /returned HTTP/,
+    );
+    assert.equal(calls, limit);
+  }
+});
+
 test('reference capture cannot bless a different order or a partial Detail representation', async () => {
   let sent = 0;
   await assert.rejects(
@@ -218,6 +302,45 @@ test('product refusals distinguish changed pages without copying arbitrary probl
   assert.equal(productHttpFailure(409, changed), 'HTTP 409');
   // The independent guest publication probe reads text, the scheduled client reads bytes.
   assert.equal(productHttpFailure(503, problem('index_not_ready', 'private').toString()), 'HTTP 503 index_not_ready');
+});
+
+test('a forum visit grades its own private opening vote across out-of-order and lost replies', async () => {
+  const { openingVoteWindows, scoreProductBlock } = await import('./product-journeys.mjs');
+  const votes = openingVoteWindows();
+  votes.read(0)(null);
+  assert.throws(() => votes.read(0)('upvote'), /thread private choice/);
+  const before = votes.read(0);
+  const first = votes.dispatch(0);
+  const during = votes.read(0);
+  const second = votes.dispatch(1);
+  second();
+  votes.read(1)('upvote');
+  // A response carrying the other viewer's still-empty private slot must fail
+  // both the complete visit and the 150 ms milestone, even if it was fast.
+  let error;
+  try {
+    votes.read(1)(null);
+  } catch (failure) {
+    error = failure.message;
+  }
+  assert.equal(error, 'thread private choice');
+  const row = { name: 'forum', dueMs: 0, dispatchedMs: 1, completedMs: 20, budgetMs: 5000, error };
+  const result = scoreProductBlock([row], [{}]);
+  for (const group of [result.complete, result.milestones]) {
+    assert.equal(group.forum.failed, 1);
+    assert.equal(group.forum.timely, 0);
+  }
+  const unaffected = votes.read(2);
+  first();
+  assert.throws(() => unaffected('upvote'), /thread private choice/);
+  before('upvote');
+  during(null);
+  assert.throws(() => votes.read(0)(null), /thread private choice/);
+  votes.dispatch(2); // A lost acknowledgement leaves both outcomes possible.
+  votes.read(2)(null);
+  votes.read(2)('upvote');
+  assert.throws(() => votes.read(2)(undefined), /thread private choice/);
+  votes.read(10)('upvote'); // No initial choice supplied for an extra reader.
 });
 
 test('a fast first page cannot hide a failed second page or a lost arrival in the product mix', async () => {

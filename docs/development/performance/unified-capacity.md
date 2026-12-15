@@ -5,6 +5,9 @@ The first prices actual visits around a shared Subject. The second asks what a f
 would cost on A. An admissible budget is a candidate for engineering. Only a measured run can establish
 [acceptance](../../goals/performance.md#acceptance).
 
+Use [parallel work on shared knowledge](parallel-creation.md) to distinguish
+the critical path, physical conflicts and the held capacity of each stage.
+
 ## From product actions to work
 
 A person may open a Character before any Realm exists, follow a credit, read a discussion or return to
@@ -752,10 +755,12 @@ writer. A timer cannot justify the new visibility risk.
 
 The current births share the facet and word-count filter with the named search but
 their generated labels differ. Price first admission and continuation separately.
-Even an unmatched label can change corpus-level BM25 statistics. Keep fresh scoring
-for each new search. A continuation needs the original score order, exact cursor,
-and a current proof of membership, visibility and withdrawal for every relevant
-change. An unknown copy keeps the existing refusal.
+Even an unmatched label can change corpus-level BM25 statistics. The
+[published window](../../goals/performance.md#consistency-inside-a-published-window)
+permits sharing a sealed engine order for up to five seconds only for a complete public
+window with exact current membership. All other openings keep fresh scoring. A continuation
+needs the original score order, exact cursor, and a current proof of visibility and
+withdrawal. An unknown copy keeps the existing refusal.
 
 #### Can an unrelated new title explain the mixed-offer shortfall?
 
@@ -1077,6 +1082,205 @@ fields already require 208.04. At 1B, preserving the single-label inventory and 
 other primary keys leaves at most 663.39 bytes per Book erasure pair. The measured
 sample cost 958.03. Price the active inventory, history, two search projections and peak
 rebuild together. The 1B replacement still needs physical evidence.
+
+### Can reads, acknowledged originals and both indexes keep up together?
+
+Charge the same unit at all cuts. Let D be timely standalone Details, S complete visits
+with two correctly ordered pages and a matching linked Detail, C durable first acknowledgements
+in the offer, and N all committed new Books seen by the observer. Let V count originals
+visible in **both** physical projections within 15 seconds. Confirm each native receipt,
+address, physical version and checkpoint. Do not count the linked Detail twice.
+
+For an offer lasting T seconds, the HTTP capacity at the specified proportions is
+`min(D / 0.75, S / 0.15, C / 0.10) / T`. For the joined result replace C with the
+intersection of timely receipts and V. Early captures retained just the two margins.
+Their intersection is in `[max(0, C + V − N), min(C, V)]`. A committed probe,
+unknown response or late reply can add real publication cost without earning HTTP credit.
+New captures match the home and original directly. A high proportional rate still fails
+qualification on a missing original, stale result, unstable queue or required deadline miss.
+
+[Window observations](models/window_service.csv) and [worker observations](models/publication_work.csv)
+use the [durable issuer](../../../scripts/performance/README.md) with 24 Books, two Concepts
+and 100 writers. Each row is a separate 20-second offer. The controls precede mixed traffic
+on the same installation. C has two listeners and 32 MiB shared buffers. B uses one listener,
+256 MiB and statement and lease observation. The clocks, workloads and CPU quotas differ.
+These runs carry no single-A acceptance credit.
+
+| Series and source revision | First change under observation | HTTP actions/s at 1,000 | D / S / C per second | Both by 15 s / N | Joined actions/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| cutsC `c8334e56e76de` | Shared ranked cut and guarded birth custody | 340.85 | 278.65 / 41.35 / 20.85 | 77 / 451 | 21.5–38.5 |
+| pagesC `53f21b5f12987` | Preserve scheduler turns and the original observation across listeners | 309.95 | 249.30 / 38.70 / 21.95 | 133 / 453 | 59.5–66.5 |
+| widthC `25bdd4ef00a26` | Price failed birth attempts before allocating service | 689.45 | 569.70 / 104.75 / 15.00 | 320 / 320 | 150 |
+| pairedC `61c9e7aeba119` | Share ready sources and combine inverse deliveries | 731.65 | 605.25 / 110.40 / 16.00 | 323 / 323 | 160 |
+| chargeB `c8863bdcd461a` | Observe retries and background work | 321.95 | 269.65 / 38.40 / 13.90 | 299 / 299 | 139 |
+
+At 300/s on pairedC, 546 timely receipts and 452 dual publications among 551 originals
+leave 447–452 in common, or 223.5–226 actions/s. The last upper bound was 16.505 s.
+At 1,000/s, 312 arrivals were missed, 4,981 failed and 74 finished late. All 323 births
+published within 9.676 s. Throttling admissions can improve apparent freshness while
+reducing useful throughput. The 900/s read control reached 881.4, while the 105/s
+write control acknowledged 21.8/s. A faster page alone cannot cover the gap.
+
+The worker sampler charges completed calls from the nearest preceding or following clock
+points through the last observation. Keep the signed endpoint errors and observed span.
+On pairedC the worker recorded 64,934 SQL calls, 240 serialization failures and 11.80 CPU
+seconds in 34.012 s at the 1,000 offer. The read control recorded 47,675 calls in 23.002 s
+with no births. Assigning the entire mixed cost to 323 Books would include time-driven
+maintenance. Subtracting the idle rate would produce a negative estimate. Use actual
+owner counts and price the fixed work separately. Elapsed database and transport calls
+overlap. Table activity counters can lag. Neither measure is server CPU.
+
+#### Where a cold writer pays for planning
+
+On B at `fafc1c622d90d`, populate 3,500 signed Books and analyze once. Clone that
+database four times. Compare the old and new bodies of
+[original role capture](../../../services/kernel/db/semantic/migrations/20261214195215_address_original_role_witnesses.sql)
+in old / new / new / old order with identical ten-connection ordered writer pools.
+Retain the actor, label, keyword, word count, access denial, original receipt, sealed
+source, replay and conflicting-input checks. After 36 warmups, schedule 200 creates
+one per 10 ms, 200 in pairs every 20 ms and 80 sequentially. Include the two timed
+waves per clone in the response counts. Charge 503s on the first response and recover
+them separately with the same key. All four clones verified 480 originals each.
+
+| Trigger | First 201 / 800 | Within 52 ms of intended arrival | Rollbacks | Driver + database CPU ms / offer | Nested planning ms across both clones |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ten-relation join | 731 | 468 | 96 | 30.49 | 5,298.07 |
+| Commit and addressed witnesses | 796 | 640 | 69 | 23.07 | 72.70 |
+
+The planning totals include the terminal statement counters after warmup, replay and
+sequential probes. Add all three new witness statements. Do not add the enclosing
+constraint execution a second time. The 72.9-fold reduction is in planning time.
+The timed writer CPU reduction was 24%. This test lacked concurrent public readers
+and ordinary publisher competition. Reprice the integrated service independently.
+
+#### Price the whole check
+
+Reconcile each timely Create with its own physical proofs before applying the mix.
+The rows below use the same 20 s offer of 1,000 originals/s. The bracketed quantity
+is the count of durable HTTP acknowledgements belonging to the timely dual set.
+
+| Capture | Listener count | On time/s | D / S / C per second | Both in 15 s / all [joined] | Proportional/s |
+| --- | ---: | ---: | --- | ---: | ---: |
+| settleC `fafc1c622d90d` | 2 | 629.65 | 517.60 / 94.25 / 17.80 | 372 / 372 [356] | 178 |
+| ledgerB `a58b684eaef3f` | 1 | 535.60 | 446.75 / 72.65 / 16.20 | 339 / 339 [324] | 162 |
+| activeA `a58b684eaef3f` | 2 | 419.80 | 353.90 / 56.60 / 9.30 | 205 / 205 [186] | 93 |
+| pricedC `a58b684eaef3f` | 2 | 645.30 | 529.75 / 96.95 / 18.60 | 395 / 395 [372] | 186 |
+| directA `ad6180b5ffc88` with addressed rank proof | 2 | 524.55 | 441.75 / 72.65 / 10.15 | 218 / 218 [203] | 101.5 |
+| demandB `43754a554b968` | 1 | 474.60 | 404.80 / 62.95 / 6.85 | 151 / 151 [137] | 68.5 |
+| budgetA `606cf232b8b0f` | 2 | 640.90 | 525.60 / 96.80 / 18.50 | 390 / 390 [370] | 185 |
+| groupedA `cde03e89eec0a` | 2 | 783.55 | 641.20 / 122.90 / 19.45 | 411 / 411 [389] | 194.5 |
+| cohortB `cde03e89eec0a` | 1 | 232.10 | 206.55 / 23.80 / 1.75 | 42 / 42 [35] | 17.5 |
+
+Neither a fast writer nor a short publication tail alone is enough. The 105/s write
+control on pricedC completed 53.65/s in the interval. Only 426 of 1,091 committed
+originals reached both indexes in 15 s. On directA all 572 originals met that clock,
+but only 554 acknowledgements arrived in the interval. Mixed traffic on directA
+had 9,400 failed arrivals. No row qualifies.
+
+[CPU observations](models/capacity_service.csv) use cumulative microseconds in the
+check's own resource group. Charge the parent once. Separate the application scope
+(listener, workers, driver and issuer), PostgreSQL, and the remainder including the
+search engine. Measure the offer and the longer interval ending at the last drain
+sample. Retain boundary errors. DirectA used an external collector at roughly 500 ms.
+DemandB used [the same counters in the observer](../../../scripts/performance/native-capacity.mjs)
+at roughly one second, with statement and lease diagnostics enabled. B can share
+the host with other checks. Never combine its observed prices with A's quota to claim
+capacity.
+
+| Control | Open cores | Unit count through drain | CPU-ms/unit | Application / PostgreSQL / remaining |
+| --- | ---: | ---: | ---: | --- |
+| directA Create 105/s | 6.45 | 572 | 239.52 | 74.31 / 119.08 / 46.13 |
+| demandB Detail 750/s | 2.23 | 15,000 | 3.11 | 1.72 / 1.31 / 0.09 |
+| demandB ranked visit 150/s | 4.59 | 2,824 | 33.53 | 11.89 / 20.14 / 1.50 |
+| demandB Create 15/s | 3.18 | 300 | 220.84 | 63.12 / 99.53 / 58.19 |
+
+The controls charge completed reads, including late ones, and every committed Book.
+The numerator includes retries, refusals, periodic work and confirmation of quiescence.
+A ranked visit includes its linked Detail. Do not add its price a second time.
+At directA's observed price 100 Creates/s alone would consume 23.95 cores.
+This is a screening calculation. It is sensitive to fixed maintenance and to changes
+in contention and physical grouping. Compare the same custody and serving work at
+more than one write rate before assigning marginal prices.
+
+DemandB's 300 successful write visits included 198 serialization retries. Its ranking
+control lost 176 of 3,000 originals to overload. On directA each new Book accounted
+for 7.15 first-slot positions through drain, including three Subject writer transitions.
+Check the amount of work per original at each native receiver. Raising the number of
+listeners cannot eliminate any mandatory transition.
+
+Reproduce with `python3 -B capacity_service.py demandB=/path/to/returned-directory`
+in [models](models/capacity_service.py). The historical external collector writes
+`usage.ndjson` beside the returned directory. Never interpolate a missing counter
+from a sibling check. Keep the complete weighted journey in every acceptance offer.
+
+#### Test whether the writer fits
+
+Repeat the two-listener A control with 256 MiB shared buffers, the real publisher and
+the same 20 s offers. Between budgetA and groupedA, isolated Detail went from
+726.6 to 727.4/s and ranking from 133.7 to 146.65/s. In the mixed arm, groupedA
+lost 4,268 arrivals to 503 and 61 to the deadline. Its p95 in ms was 62 for Detail,
+353 for ranking and 1,773.8 for Create. The last of 411 confirmed dual publications
+took 3,081 ms. Only 389 of the original acknowledgements were on time. On cohortB,
+one listener with statement accounting lost 15,294 arrivals to 503. That is a
+separate failure control. TraceB ran a shorter 15 s CPU profile. FourA exceeded
+the 8 GiB limit with four listeners after 341.9 reads/s and 26.05 creates/s in
+its isolated arms. There is no mixed score for that placement.
+
+Use both 15 and 105 original creates/s and count the real commits through drain.
+For each arm let `x = 1000 × commits / elapsed_ms` and `c = CPU_ms / elapsed_ms`.
+The slope `1000 × (c₂ − c₁) / (x₂ − x₁)` is a conditional marginal CPU cost in ms.
+Include failures, retries, issuer, both projections and maintenance. Keep the
+fixed term and the residual even when they contradict extrapolation. Reproduce
+with `python3 -B capacity_service.py --writes budgetA groupedA cohortB` in
+[models](models/capacity_service.py).
+
+| Run | x low / high | Application / PostgreSQL / remaining ms | Total ms | Intercept in cores | Linear estimate for 100/s in cores |
+| --- | --- | --- | ---: | ---: | ---: |
+| budgetA | 13.39 / 40.04 | 31.63 / 73.43 / 0.62 | 105.69 | 1.72 | 12.29 |
+| groupedA | 13.14 / 31.70 | 26.95 / 61.37 / −10.01 | 78.30 | 2.91 | 10.74 |
+| cohortB | 13.20 / 20.02 | 51.72 / 88.08 / −16.12 | 123.69 | 1.59 | 13.96 |
+
+The first A line exceeds the entire 11-core check before public reads. The second
+would leave 0.26 cores for those reads even if its negative residual slope held.
+The B line projects negative residual CPU at 100/s, which is impossible. Grouping,
+idle work and contention change across rates. These pairs reject an assumption of
+spare capacity. They cannot predict a new placement or establish a speedup. Price
+the whole write and publication path again after removing repeated owner work.
+
+#### Can the same process keep serving?
+
+Keep both listeners, 40 data sessions, 32 Normal permits, 256 MiB shared buffers
+and all publishers alive between five 20 s offers. Run A with the original cold
+population. Only the second sequence includes the worker observer. Each action
+still needs its own original, response, correct result and publication evidence.
+Use [the complete windows](models/window_service.csv) to inspect the short lane.
+
+| Offer / s | stepsA on time / s | pressureA on time / s | pressureA in proportion / s | PostgreSQL peak anonymous MiB | Application major faults | Memory / I/O some, % |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 759.05 | 854.55 | 149 | 1,821 | 0 | 0 / 1.20 |
+| 240 | 239.30 | 239.65 | 238.67 | 2,484 | 1,002 | 0.26 / 1.64 |
+| 360 | 310.30 | 336.65 | 324 | 2,817 | 26,494 | 1.81 / 5.69 |
+| 600 | 381.05 | 359.75 | 201.50 | 2,899 | 200,348 | 8.59 / 25.09 |
+| 1,000 | 400.15 | 646.40 | 220 | 2,795 | 80,251 | 3.56 / 10.71 |
+
+All pressureA originals reached both indexes in time. The first 1,000/s had
+only 298 timely durable acknowledgements against 317 commits. The repeat had
+440 of 461, but lost 1,904 scheduled arrivals. The higher proportional score
+can coexist with worse service because the two reads also have separate targets.
+At 600/s, 4,491,622 file refaults were charged to the application group (including
+issuer and worker) and 297 to PostgreSQL. These are page counts. PostgreSQL
+recorded zero major faults in that offer. It can consume memory while the
+application incurs the I/O. This observation cannot identify a single process
+or prove that the session count causes the loss.
+
+Run `python3 -B capacity_service.py --pressure pressureA=/path/to/returned-directory`
+in [models](models/capacity_service.py) to reproduce [the samples](models/capacity_pressure.csv).
+Use the same nearest endpoints as CPU, separately through offer close and through
+drain. Each memory peak is sampled independently. Counters must be present and
+monotone inside the observed interval. Report pressure as the fraction of time
+at least one or all runnable tasks stalled on the corresponding resource.
+Repeat with a smaller aggregate session count before attributing a win to
+backend residency. Charge any extra pool queueing, timeouts and remaining work.
 
 ## Decisions to verify
 

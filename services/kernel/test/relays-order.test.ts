@@ -1,13 +1,16 @@
 import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { createPool, withoutQueryAccounting, withQueryAccounting } from '../src/database/pool.ts';
+import advance from '../src/events/advance-scheduled-checkpoints.sql';
+import { settleChangePage } from '../src/events/change-page.ts';
 import { createRelayDiscovery } from '../src/events/relay-discovery.ts';
-import { projectBatch, type ProjectionTrace } from '../src/events/log.ts';
-import { withScheduledRelay } from '../src/events/scheduled-checkpoints.ts';
+import { createProjectionIntake, projectBatch, type ProjectionTrace, type RelayIntake } from '../src/events/log.ts';
+import { advanceProjectedCheckpoint, withScheduledRelay } from '../src/events/scheduled-checkpoints.ts';
 import { SEARCH_IDENTITY_WRITER_CHANGED } from '../src/search/identity-epoch-participant-events.ts';
 import { createBookBirthAdmission, type BookBirthWrite } from '../src/search/discovery-book-dispatch.ts';
 import { awaitRelayTransport } from '../src/events/relay-transport.ts';
 import { startRelays, type Relay, type RelayScheduleObservation } from '../src/events/relays.ts';
+import { costOfPlanEvidence } from './support/growth-cost.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -74,6 +77,273 @@ async function checkpoint(consumer: string, partition: number): Promise<string |
   return rows[0]?.position;
 }
 
+test('one change page shares 32 actual originals between independent consumers without certifying gaps or visible work', async () => {
+  const a = await consumerAtHead();
+  // A new source home has no consumer row. Enroll zero on the same intake,
+  // including affected or malformed homes which must remain exactly there.
+  const b = freshConsumer();
+  const homes: { partition_no: number; position: bigint }[] = [];
+  for (let partition = 3400; partition < 3432; partition++) {
+    if (partition === 3401) await append(partition, null);
+    if (partition === 3403) await append(partition, 'com.rezics.unknown.v1');
+    homes.push({ partition_no: partition, position: await append(partition) });
+  }
+  const statements: string[] = [];
+  const settled = await withQueryAccounting(
+    {
+      connection: (dispatch) => dispatch(),
+      query(sql, _, dispatch) {
+        statements.push(sql);
+        return dispatch();
+      },
+    },
+    () =>
+      settleChangePage(pool, [
+        {
+          consumer: a,
+          homes,
+          projection: { unaffected: (envelopes) => envelopes.every((e) => e.partition !== 3402) },
+        },
+        {
+          consumer: b,
+          homes,
+          projection: {
+            unaffected: () => true,
+            async pending() {
+              return new Set([3404]);
+            },
+          },
+        },
+      ]),
+  );
+  expect(statements).toHaveLength(2);
+  for (const consumer of [a, b]) {
+    expect(settled.get(consumer)?.size).toBe(29);
+    const { rows } = await admin.query<{ partition_no: number; position: string }>(
+      `SELECT partition_no,position::text
+      FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no BETWEEN 3400 AND 3431 ORDER BY partition_no`,
+      [consumer],
+    );
+    expect(rows).toHaveLength(32);
+    for (const row of rows) {
+      const refused = [3401, 3403, consumer === a ? 3402 : 3404].includes(row.partition_no);
+      const head = homes[row.partition_no - 3400]!;
+      expect(settled.get(consumer)?.has(row.partition_no)).toBe(!refused);
+      expect(BigInt(row.position)).toBe(
+        head.position - (refused ? (row.partition_no === 3401 || row.partition_no === 3403 ? 2n : 1n) : 0n),
+      );
+    }
+  }
+}, 30_000);
+
+test('page intake skips locked and raced checkpoints and never advances beyond its observed cut', async () => {
+  const consumer = await consumerAtHead();
+  const homes: { partition_no: number; position: bigint }[] = [];
+  for (let partition = 3432; partition < 3436; partition++)
+    homes.push({ partition_no: partition, position: await append(partition) });
+  const held = await admin.connect();
+  try {
+    await held.query('BEGIN');
+    const lock = async (partition: number) =>
+      held.query('SELECT FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2 FOR UPDATE', [
+        consumer,
+        partition,
+      ]);
+    await lock(3432);
+    const done = await settleChangePage(pool, [
+      {
+        consumer,
+        homes,
+        projection: {
+          unaffected: () => true,
+          async pending() {
+            await lock(3433);
+            await append(3435);
+            await admin.query(
+              `UPDATE core.consumer_checkpoint c SET epoch=p.epoch,position=p.position
+          FROM core.partition p WHERE c.consumer=$1 AND c.partition_no=p.partition_no AND p.partition_no=3434`,
+              [consumer],
+            );
+            return new Set<number>();
+          },
+        },
+      },
+    ]);
+    expect([...(done.get(consumer) ?? [])]).toEqual([3435]);
+    expect(await checkpoint(consumer, 3435)).toBe(String(homes[3]!.position));
+    expect(await checkpoint(consumer, 3432)).toBe(String(homes[0]!.position - 1n));
+    expect(await checkpoint(consumer, 3433)).toBe(String(homes[1]!.position - 1n));
+  } finally {
+    await held.query('ROLLBACK');
+    held.release();
+  }
+});
+
+test('receiver loss preserves the source cut and partial replay advances only accepted homes', async () => {
+  const consumer = await consumerAtHead();
+  const homes: { partition_no: number; position: bigint }[] = [];
+  for (let home = 3420; home < 3424; home++) homes.push({ partition_no: home, position: await append(home) });
+  const projection = {
+    unaffected: () => false,
+    async receive(sources: ReadonlyMap<number, unknown>) {
+      expect([...sources.keys()]).toEqual(homes.map((h) => h.partition_no));
+      if (lost) throw new Error('receiver acknowledgement lost');
+      return new Set([3420, 3422, 4095]);
+    },
+  };
+  let lost = true;
+  const deliver = () => settleChangePage(pool, [{ consumer, homes, projection }]);
+  await expect(deliver()).rejects.toThrow('receiver acknowledgement lost');
+  for (const home of homes) expect(await checkpoint(consumer, home.partition_no)).toEqual(String(home.position - 1n));
+  lost = false;
+  expect((await deliver()).get(consumer)).toEqual(new Set([3420, 3422]));
+  for (const home of homes)
+    expect(await checkpoint(consumer, home.partition_no)).toEqual(
+      String(home.position - BigInt(home.partition_no % 2)),
+    );
+});
+
+test('the scheduled change page dispatches only the affected origins and retains actual recovery positions', async () => {
+  const consumer = await consumerAtHead();
+  // A fully affected first page, followed by a control-only tail longer
+  // than one scheduler pass. The final original must also get its turn.
+  const homes = Array.from({ length: 320 }, (_, i) => 3440 + i);
+  const changed = [...homes.slice(0, 32), homes.at(-1)!];
+  const through = new Map<number, bigint>();
+  for (const home of homes)
+    through.set(home, await append(home, changed.includes(home) ? CREATED : SEARCH_IDENTITY_WRITER_CHANGED));
+  const requests: number[] = [];
+  const applied: number[] = [];
+  const runner = startRelays(
+    pool,
+    [
+      {
+        consumer,
+        projectionPage: {
+          unaffected: (envelopes) =>
+            envelopes.every((e) => e.events.every((event) => event.type === SEARCH_IDENTITY_WRITER_CHANGED)),
+        },
+        run(partition) {
+          requests.push(partition);
+          return projectBatch(pool, {
+            consumer,
+            partition,
+            async apply() {
+              applied.push(partition);
+            },
+          });
+        },
+      },
+    ],
+    { intervalMs: 15 },
+  );
+  try {
+    await until(async () => (await checkpoint(consumer, homes.at(-1)!)) === String(through.get(homes.at(-1)!)));
+    await runner.pause();
+    for (const home of homes) expect(await checkpoint(consumer, home)).toBe(String(through.get(home)));
+    expect(requests.sort((a, b) => a - b)).toEqual(changed);
+    expect(applied.sort((a, b) => a - b)).toEqual(changed);
+  } finally {
+    await runner.stop();
+  }
+}, 15_000);
+
+test('only the immediate grant consumes the shared read and queued grants observe later changes', async () => {
+  const consumer = await consumerAtHead();
+  const homes = [3270, 3271, 3272, 3273];
+  const initial = new Map<number, bigint>();
+  for (const home of homes) initial.set(home, await append(home));
+  const reread: number[] = [];
+  const received = new Map<number, bigint[]>();
+  const normal = createProjectionIntake(pool, consumer);
+  const intake: RelayIntake = (home, limit) => {
+    reread.push(home);
+    return normal(home, limit);
+  };
+  const runner = startRelays(
+    pool,
+    [
+      {
+        consumer,
+        projectionPage: { intake, unaffected: () => false },
+        run(partition) {
+          return projectBatch(pool, {
+            consumer,
+            partition,
+            intake,
+            async apply(envelopes) {
+              if (!received.size) await append(homes[1]!);
+              received.set(
+                partition,
+                envelopes.map(({ position }) => position),
+              );
+            },
+          });
+        },
+      },
+    ],
+    { concurrency: 1, intervalMs: 1000 },
+  );
+  try {
+    await until(() => received.size === homes.length);
+    await runner.pause();
+    expect(reread).toEqual(homes.slice(1));
+    for (const home of homes) {
+      const start = initial.get(home)!;
+      const expected = home === homes[1] ? [start, start + 1n] : [start];
+      expect(received.get(home)).toEqual(expected);
+      expect(await checkpoint(consumer, home)).toBe(String(expected.at(-1)));
+    }
+  } finally {
+    await runner.stop();
+  }
+});
+
+test('an awaited entry, another intake and a smaller batch each require an independent read', async () => {
+  const consumer = await consumerAtHead();
+  const homes = [3280, 3281, 3282, 3283];
+  for (const home of homes) {
+    await append(home);
+    if (home === homes[2]) await append(home);
+  }
+  const reread = new Set<number>();
+  const received = new Map<number, number>();
+  const normal = createProjectionIntake(pool, consumer);
+  const intake: RelayIntake = (home, limit) => {
+    reread.add(home);
+    return normal(home, limit);
+  };
+  const runner = startRelays(
+    pool,
+    [
+      {
+        consumer,
+        projectionPage: { intake, unaffected: () => false },
+        async run(partition) {
+          if (partition === homes[0]) await Promise.resolve();
+          return projectBatch(pool, {
+            consumer,
+            partition,
+            envelopes: 1,
+            intake: partition === homes[1] ? (home, limit) => intake(home, limit) : intake,
+            async apply(envelopes) {
+              received.set(partition, (received.get(partition) ?? 0) + envelopes.length);
+            },
+          });
+        },
+      },
+    ],
+    { concurrency: 4, intervalMs: 1000 },
+  );
+  try {
+    await until(() => received.size === 4 && received.get(homes[2]!) === 2);
+    await runner.pause();
+    expect(reread).toEqual(new Set(homes.slice(0, 3)));
+  } finally {
+    await runner.stop();
+  }
+});
+
 test('projectBatch reads an affected suffix without a transaction wrapper', async () => {
   const partition = 977;
   const consumer = await consumerAtHead();
@@ -132,6 +402,126 @@ test('the projection checkpoint covers only the applied prefix before paused wor
       },
     }),
   ).toEqual({ status: 'read', envelopes: 2, position: third });
+});
+
+test('ready writer checkpoints share the same turn without holding their grants for another timer', async () => {
+  const partition = 969;
+  const consumers = [freshConsumer(), freshConsumer()];
+  const applied = await append(partition);
+  const through = await append(partition, SEARCH_IDENTITY_WRITER_CHANGED);
+  await admin.query(
+    `INSERT INTO core.consumer_checkpoint(partition_no,consumer,position)
+     SELECT $1,consumer,0 FROM unnest($2::text[]) consumer`,
+    [partition, consumers],
+  );
+  let checkouts = 0;
+  const statements: string[] = [];
+  const pending = withQueryAccounting(
+    {
+      connection(dispatch) {
+        checkouts++;
+        return dispatch();
+      },
+      query(sql, _, dispatch) {
+        statements.push(sql);
+        return dispatch();
+      },
+    },
+    () =>
+      withScheduledRelay(pool, () =>
+        Promise.all(
+          consumers.map((consumer) =>
+            advanceProjectedCheckpoint(pool, {
+              partition,
+              consumer,
+              previous: { epoch: null, position: 0n },
+              next: { epoch: 1, position: applied },
+              maintenance: { event: SEARCH_IDENTITY_WRITER_CHANGED, limit: 4 },
+            }),
+          ),
+        ),
+      ),
+  );
+  // Check dispatch order, never elapsed wall time. No checkout while collecting peers.
+  expect(checkouts).toBe(0);
+  await Promise.resolve();
+  const opened = checkouts;
+  expect(await pending).toEqual([through, through]);
+  expect(opened).toBe(1);
+  expect(statements.filter((text) => text.includes('FOR NO KEY UPDATE OF checkpoint SKIP LOCKED'))).toHaveLength(1);
+  for (const consumer of consumers) expect(await checkpoint(consumer, partition)).toBe(String(through));
+});
+
+test('a four-marker checkpoint tail stays a point probe on a crowded home', async () => {
+  const client = await admin.connect();
+  const home = 968;
+  const marker = SEARCH_IDENTITY_WRITER_CHANGED;
+  const owners = [freshConsumer(), freshConsumer()];
+  try {
+    await client.query('BEGIN');
+    // Seed one busy home without refreshing statistics. A promoted plan
+    // must not scan every marker twice to prove four positions per consumer.
+    const total = 4096;
+    await client.query(
+      `WITH head AS (
+         UPDATE core.partition SET position=$1 WHERE partition_no=$2 RETURNING partition_no,epoch
+       )
+       INSERT INTO core.outbox(partition_no,position,event_seq,event_count,epoch,id,type,subject,data)
+       SELECT partition_no,n,0,1,epoch,gen_random_uuid(),$3,NULL,'{}'::jsonb
+       FROM head CROSS JOIN generate_series(1::bigint,$1::bigint) n`,
+      [total, home, marker],
+    );
+    await client.query(
+      `INSERT INTO core.consumer_checkpoint(partition_no,consumer)
+       SELECT $1,consumer FROM unnest($2::text[]) consumer`,
+      [home, owners],
+    );
+    const statement = advance['~standard'].query;
+    const params = statement.encode({
+      partitions: [home, home],
+      consumers: owners,
+      expected_epochs: [-1, -1],
+      expected_positions: [0n, 0n],
+      next_epochs: [1, 1],
+      next_positions: owners.map(() => BigInt(total - 4)),
+      maintenance_events: [marker, marker],
+      maintenance_limits: [4, 4],
+    });
+    const literals = [...params].map((value) => client.escapeLiteral(String(value))).join(', ');
+    await client.query(`PREPARE tail_probe AS ${statement.text}`);
+    for (const mode of ['auto', 'force_custom_plan', 'force_generic_plan']) {
+      await client.query(`SET LOCAL plan_cache_mode = ${mode}`);
+      for (let i = 0; i < (mode === 'auto' ? 7 : 1); i++) {
+        await client.query('SAVEPOINT trial');
+        const result = await client.query(
+          `EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON) EXECUTE tail_probe(${literals})`,
+        );
+        const { relationCosts } = costOfPlanEvidence(result.rows[0]['QUERY PLAN'][0].Plan, 'checkpoint tail');
+        const outbox = relationCosts.find(({ identity }) => identity?.name === 'outbox');
+        expect(outbox?.sequentialScans).toBe(0);
+        expect(outbox!.rows).toBe(8);
+        const { rows } = await client.query(
+          'SELECT position::int AS at FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=ANY($2)',
+          [home, owners],
+        );
+        expect(rows).toEqual([{ at: total }, { at: total }]);
+        await client.query('ROLLBACK TO trial');
+      }
+    }
+    // A corrupt extra slot after an apparently complete singleton
+    // must leave that position and all later markers pending.
+    await client.query(
+      `INSERT INTO core.outbox(partition_no,position,event_seq,event_count,epoch,id,type,data)
+       VALUES ($1,$2,1,2,1,gen_random_uuid(),$3,'{}'::jsonb)`,
+      [home, total - 2, marker],
+    );
+    const partial = await client.query(`EXECUTE tail_probe(${literals})`);
+    expect(partial.rows.map(({ position }) => Number(position))).toEqual([total - 3, total - 3]);
+    await client.query('DEALLOCATE tail_probe');
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
 });
 
 test('the applied relay checkpoint includes only a contiguous bounded tail of its writer markers', async () => {
@@ -233,6 +623,51 @@ function recording(consumer: string, watched: ReadonlySet<number>, order: number
       }),
   };
 }
+
+test('one warm poll preserves different scheduler cuts and does not lend an idle result to a pending consumer', async () => {
+  const left = await consumerAtHead();
+  const right = await consumerAtHead();
+  const a = createRelayDiscovery(pool, 100);
+  const b = createRelayDiscovery(pool, 100);
+  await a([left]);
+  const first = 972,
+    second = 973;
+  await append(first);
+  await admin.query(
+    `UPDATE core.consumer_checkpoint c SET position=p.position, epoch=p.epoch
+     FROM core.partition p WHERE p.partition_no=$2 AND c.partition_no=p.partition_no AND c.consumer=$1`,
+    [right, first],
+  );
+  await b([right]);
+  const poll = async () => {
+    const statements: string[] = [];
+    const [l, r] = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _, dispatch) {
+          statements.push(sql);
+          return dispatch();
+        },
+      },
+      () => Promise.all([a([left]), b([right])]),
+    );
+    expect([...l.keys()]).toEqual([left]);
+    expect([...r.keys()]).toEqual([right]);
+    expect(statements.filter((sql) => sql.includes('pg_snapshot_xmax'))).toHaveLength(1);
+    return {
+      left: l.get(left)!.map((row) => row.partition_no),
+      right: r.get(right)!.map((row) => row.partition_no),
+      statements: statements.length,
+    };
+  };
+  expect(await poll()).toEqual({ left: [first], right: [], statements: 2 });
+  expect(await poll()).toEqual({ left: [first], right: [], statements: 1 });
+  await append(second);
+  expect(await poll()).toEqual({ left: [first, second], right: [second], statements: 2 });
+  // The old snapshot can no longer prove the right home covered.
+  await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2', [right, first]);
+  expect((await poll()).right).toEqual([first, second]);
+});
 
 test('discovery rechecks pending homes and recovers a covered checkpoint after rewind or deletion', async () => {
   const home = 975;
@@ -563,3 +998,394 @@ test.each(['ordinary transport', 'visibility fallback'] as const)(
     }
   },
 );
+
+test('a full local scheduler alternates a prepared receiver with scalar work and retries only refused homes', async () => {
+  const [scalar, receiver] = await Promise.all([consumerAtHead(), consumerAtHead()]);
+  const heads = new Map<number, bigint>();
+  for (let home = 3260; home < 3296; home++) heads.set(home, await append(home));
+  const first = Promise.withResolvers<void>();
+  const second = Promise.withResolvers<void>();
+  let checked = 0,
+    visits = 0;
+  const order: string[] = [];
+  const refused = new Set<number>();
+  const applied: number[] = [];
+  const scheduler = startRelays(
+    pool,
+    [
+      {
+        consumer: scalar!,
+        async run() {
+          order.push('scalar');
+          if (++visits === 1) await first.promise;
+          else if (visits === 2) await second.promise;
+          return { status: 'busy' };
+        },
+      },
+      {
+        ...recording(receiver!, new Set(heads.keys()), applied),
+        // Present the affected scan only after a scalar owns the sole seat
+        // and its other 35 homes are waiting.
+        async blockedHomes(_, homes) {
+          return new Set(visits ? [] : homes);
+        },
+        projectionPage: {
+          unaffected() {
+            checked++;
+            return false;
+          },
+          async receive(sources) {
+            order.push(`page ${sources.size}`);
+            if (sources.size === 32) return new Set(sources.keys());
+            for (const home of sources.keys()) refused.add(home);
+            return new Set<number>();
+          },
+        },
+      },
+    ],
+    { concurrency: 1, intervalMs: 5 },
+  );
+  try {
+    await until(() => checked >= 32);
+    first.resolve();
+    await until(() => checked >= 36 && visits >= 2);
+    second.resolve();
+    await until(() => applied.length >= 4);
+    expect(order.slice(0, 4)).toEqual(['scalar', 'page 32', 'scalar', 'page 4']);
+    expect(refused.size).toBe(4);
+    expect(new Set(applied)).toEqual(refused);
+    await scheduler.pause();
+    for (const [home, through] of heads) {
+      expect(await checkpoint(receiver!, home)).toBe(String(through));
+      expect(await checkpoint(scalar!, home)).toBe(String(through - 1n));
+    }
+  } finally {
+    first.resolve();
+    second.resolve();
+    await scheduler.stop();
+    await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=ANY($1::text[])', [[scalar, receiver]]);
+  }
+}, 15_000);
+
+test.each(['pause', 'stop', 'priority'] as const)(
+  'a stalled local receiving turn yields to %s without claiming a checkpoint',
+  async (mode) => {
+    const [scalar, receiver] = await Promise.all([consumerAtHead(), consumerAtHead()]);
+    const urgent = 3303;
+    for (let home = urgent - 3; home < urgent; home++) await append(home);
+    const position = await append(urgent);
+    let held = false,
+      checked = 0,
+      pages = 0,
+      requests = 0;
+    const runs: number[] = [];
+    const release = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<void>();
+    const scheduler = startRelays(
+      pool,
+      [
+        {
+          consumer: scalar!,
+          async run() {
+            held = true;
+            await release.promise;
+            return { status: 'busy' };
+          },
+        },
+        {
+          consumer: receiver!,
+          async blockedHomes(_, homes) {
+            return new Set(held ? [] : homes);
+          },
+          async scanPriority() {
+            if (mode !== 'priority' || checked < 4) return [];
+            requests++;
+            return [{ partition_no: urgent, position }];
+          },
+          projectionPage: {
+            unaffected() {
+              checked++;
+              return false;
+            },
+            async receive(sources) {
+              pages++;
+              return new Set(sources.keys());
+            },
+          },
+          async run(home) {
+            runs.push(home);
+            await finish.promise;
+            return { status: 'busy' };
+          },
+        },
+      ],
+      { concurrency: 1, intervalMs: 5 },
+    );
+    try {
+      await until(() => checked >= 4);
+      if (mode === 'priority') {
+        // The next priority scan must happen even with the sole seat held.
+        await until(() => requests >= 2, 3000);
+        release.resolve();
+        await until(() => runs.length > 0);
+      }
+      const idle = mode === 'pause' ? scheduler.pause() : scheduler.stop();
+      release.resolve();
+      finish.resolve();
+      await idle;
+      expect(runs).toEqual(mode === 'priority' ? [urgent] : []);
+      expect(pages).toBe(0);
+      expect(await checkpoint(receiver!, urgent)).toBe(String(position - 1n));
+    } finally {
+      release.resolve();
+      finish.resolve();
+      await scheduler.stop();
+      await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=ANY($1::text[])', [[scalar, receiver]]);
+    }
+  },
+  15_000,
+);
+
+test('continuous urgent demand on one receiver leaves the other consumer ordinary scalar turns', async () => {
+  const [ordinary, urgent] = await Promise.all([consumerAtHead(), consumerAtHead()]);
+  const demand: { partition_no: number; position: bigint }[] = [];
+  for (let home = 3320; home < 3328; home++) demand.push({ partition_no: home, position: await append(home) });
+  const gate = Promise.withResolvers<void>();
+  const order: string[] = [];
+  const applied: number[] = [];
+  const scalar = recording(ordinary!, new Set(demand.map(({ partition_no }) => partition_no)), applied);
+  let scans = 0,
+    pages = 0;
+  const scheduler = startRelays(
+    pool,
+    [
+      {
+        consumer: ordinary!,
+        async run(home) {
+          order.push('ordinary');
+          return scalar.run(home);
+        },
+      },
+      {
+        consumer: urgent!,
+        async scanPriority() {
+          scans++;
+          return demand;
+        },
+        projectionPage: {
+          unaffected: () => false,
+          async receive(sources) {
+            pages++;
+            return new Set(sources.keys());
+          },
+        },
+        async run() {
+          order.push('urgent');
+          await gate.promise;
+          return { status: 'busy' };
+        },
+      },
+    ],
+    { concurrency: 1, intervalMs: 5 },
+  );
+  try {
+    await until(() => scans >= 3);
+    gate.resolve();
+    await until(() => applied.length === demand.length);
+    await scheduler.pause();
+    expect(order.slice(0, 2)).toEqual(['urgent', 'ordinary']);
+    // Two ordinary turns in rotation, each preceded by at most one urgent turn.
+    expect(order.slice(0, 4 * demand.length).filter((owner) => owner === 'ordinary').length).toBeGreaterThanOrEqual(
+      demand.length,
+    );
+    expect(pages).toBe(0);
+    for (const { partition_no, position } of demand) {
+      expect(await checkpoint(ordinary!, partition_no)).toBe(String(position));
+      expect(await checkpoint(urgent!, partition_no)).toBe(String(position - 1n));
+    }
+  } finally {
+    gate.resolve();
+    await scheduler.stop();
+    await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=ANY($1::text[])', [[ordinary, urgent]]);
+  }
+}, 15_000);
+
+test('a busy shared slot retains one receiving grant and a paused waiter gives it back', async () => {
+  const consumers = await Promise.all([consumerAtHead(), consumerAtHead()]);
+  const home = 3250;
+  const through = await append(home);
+  const shared = createPool(databaseUrl!, { max: 2 });
+  const held = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const occupied = startRelays(
+    shared,
+    [
+      {
+        consumer: consumers[0]!,
+        async run() {
+          held.resolve();
+          await resume.promise;
+          return { status: 'busy' };
+        },
+      },
+    ],
+    { concurrency: 1, intervalMs: 5 },
+  );
+  let checks = 0,
+    pages = 0,
+    singles = 0;
+  let waiting: ReturnType<typeof startRelays> | undefined;
+  try {
+    await held.promise;
+    for (let k = 1; k < 6; k++) await append(home + k);
+    waiting = startRelays(
+      shared,
+      [
+        {
+          consumer: consumers[1]!,
+          projectionPage: {
+            unaffected() {
+              checks++;
+              return false;
+            },
+            async receive(sources) {
+              pages++;
+              return new Set(sources.keys());
+            },
+          },
+          async run() {
+            singles++;
+            return { status: 'busy' };
+          },
+        },
+      ],
+      { concurrency: 1, intervalMs: 5 },
+    );
+    await until(() => checks >= 6);
+    await waiting.pause();
+    expect(pages).toBe(0);
+    expect(await checkpoint(consumers[1]!, home)).toBe(String(through - 1n));
+    waiting.resume();
+    await until(() => checks >= 12);
+    const stop = occupied.stop();
+    resume.resolve();
+    await stop;
+    await until(async () => (await checkpoint(consumers[1]!, home)) === String(through));
+    expect([pages, singles]).toEqual([1, 0]);
+  } finally {
+    resume.resolve();
+    await occupied.stop();
+    await waiting?.stop();
+    await shared.end();
+  }
+}, 30_000);
+
+test('an unrelated scheduler can close a complete suffix while a receiver holds the only grant', async () => {
+  const slow = await consumerAtHead();
+  const fast = await consumerAtHead();
+  const heads = new Map<number, bigint>();
+  for (let home = 3240; home < 3246; home++) heads.set(home, await append(home));
+  const shared = createPool(databaseUrl!, { max: 2 });
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let singles = 0;
+  const start = (consumer: string, projectionPage: NonNullable<Relay['projectionPage']>) =>
+    startRelays(
+      shared,
+      [
+        {
+          consumer,
+          projectionPage,
+          async run() {
+            singles++;
+            return { status: 'busy' };
+          },
+        },
+      ],
+      { concurrency: 1, intervalMs: 10 },
+    );
+  const receiving = start(slow, {
+    unaffected: () => false,
+    async receive(sources) {
+      entered.resolve();
+      await release.promise;
+      return new Set(sources.keys());
+    },
+  });
+  let sibling: ReturnType<typeof start> | undefined;
+  try {
+    await entered.promise;
+    sibling = start(fast, { unaffected: () => true });
+    await until(async () => (await checkpoint(fast, 3245)) === String(heads.get(3245)), 5000);
+    await sibling.pause();
+    for (const [home, position] of heads) {
+      expect(await checkpoint(slow, home)).toBe(String(position - 1n));
+      expect(await checkpoint(fast, home)).toBe(String(position));
+    }
+    const stopping = receiving.stop();
+    release.resolve();
+    await stopping;
+    for (const [home, position] of heads) expect(await checkpoint(slow, home)).toBe(String(position));
+    expect(singles).toBe(0);
+  } finally {
+    release.resolve();
+    await receiving.stop();
+    await sibling?.stop();
+    await shared.end();
+  }
+}, 15_000);
+
+test('a receiver waits for read demand and its last active priority grant', async () => {
+  const consumer = await consumerAtHead();
+  const urgent = 3180;
+  const position = await append(urgent);
+  for (let home = urgent + 1; home <= urgent + 5; home++) await append(home);
+  let requested = true;
+  let held = true;
+  let visits = 0;
+  const start = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const seen: boolean[] = [];
+  const relay = startRelays(
+    pool,
+    [
+      {
+        consumer,
+        async scanPriority() {
+          visits++;
+          return requested ? [{ partition_no: urgent, position }] : [];
+        },
+        projectionPage: {
+          unaffected: () => false,
+          async receive(sources) {
+            seen.push(requested || held);
+            return new Set(sources.keys());
+          },
+        },
+        async run(home) {
+          if (home === urgent && held) {
+            start.resolve();
+            await resume.promise;
+          }
+          return { status: 'busy' };
+        },
+      },
+    ],
+    { intervalMs: 5, concurrency: 2 },
+  );
+  try {
+    await start.promise;
+    await until(() => visits >= 2);
+    requested = false;
+    const firstIdle = visits;
+    await until(() => visits >= firstIdle + 2);
+    expect(seen).toEqual([]);
+    held = false;
+    resume.resolve();
+    await until(() => seen.length > 0);
+    expect(seen).toEqual([false]);
+  } finally {
+    resume.resolve();
+    await relay.stop();
+  }
+}, 30_000);

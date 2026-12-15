@@ -35,6 +35,39 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+export const BOOK_RANK_ANALYSIS_FIELDS =
+  '*.settings.index.analysis,*.mappings.properties.**.copy_to,*.mappings.properties.search_text';
+
+export function hasBookRankAnalysis(settings: Record<string, unknown>, input: unknown) {
+  if (!isDeepStrictEqual(settings.analysis, discovery.settings.analysis)) return false;
+  const analyzer = discovery.mappings.properties.search_text.analyzer;
+  const copied = (field: unknown) =>
+    record(field) &&
+    (field.copy_to === 'search_text' ||
+      (Array.isArray(field.copy_to) && field.copy_to.length === 1 && field.copy_to[0] === 'search_text'));
+  if (!record(input) || !record(input.properties)) return false;
+  const { names, descriptions, search_text } = input.properties;
+  if (!copied(names) || !copied(descriptions)) return false;
+  if (
+    !record(search_text) ||
+    search_text.type !== 'text' ||
+    search_text.analyzer !== analyzer ||
+    (search_text.search_analyzer ?? analyzer) !== analyzer
+  )
+    return false;
+  // No other field (including a multi-field or nested field) can supply a missing token.
+  function complete(value: unknown): boolean {
+    if (!record(value)) return true;
+    if (value !== names && value !== descriptions && 'copy_to' in value) {
+      const copy = value.copy_to;
+      if (!(Array.isArray(copy) ? copy : [copy]).every((to) => typeof to === 'string' && to !== 'search_text'))
+        return false;
+    }
+    return Object.values(value).every(complete);
+  }
+  return complete(input.properties);
+}
+
 let definition: SubjectIndexDefinition | undefined;
 
 function validatePrefix(prefix: string): void {
@@ -213,6 +246,7 @@ async function readPhysicalSearchIdentity(
     strictAlias?: true;
     servingCopies?: true;
     bookRankBirth?: true;
+    bookRankAnalysis?: true;
   },
 ): Promise<DiscoveryPhysicalIdentity | null> {
   let response: { status: number; body: unknown };
@@ -232,6 +266,7 @@ async function readPhysicalSearchIdentity(
       (options?.servingCopies
         ? ',*.settings.index.number_of_shards,*.settings.index.number_of_replicas,*.settings.index.auto_expand_replicas'
         : '') +
+      (options?.bookRankAnalysis ? ',' + BOOK_RANK_ANALYSIS_FIELDS : '') +
       (options?.bookRankBirth ? ',*.mappings._meta.book_rank_birth' : '');
     response = await search.request<unknown>('GET', `/${alias ?? index}`, undefined, {
       query: {
@@ -263,6 +298,7 @@ async function readPhysicalSearchIdentity(
   if (!record(settings) || typeof settings.uuid !== 'string' || !settings.uuid)
     throw new SearchUnavailableError('Discovery physical identity is malformed');
   if (options?.requireDiscoveryFormat && !hasDiscoveryDocumentFormat(entry.mappings)) return null;
+  if (options?.bookRankAnalysis && !hasBookRankAnalysis(settings, entry.mappings)) return null;
   const properties = record(entry.mappings) ? entry.mappings.properties : undefined;
   return {
     ...(options?.lexical && { searchTextMapping: record(properties) ? properties.search_text : undefined }),
@@ -369,6 +405,7 @@ export function observeBookPhysicalTarget(
     let bytes = 0;
     const physical = await readPhysicalSearchIdentity(search, index, undefined, {
       ...(mode === 'canonical' && { requireDiscoveryFormat: true }),
+      ...(search.bookRankTerms && { bookRankAnalysis: true }),
       timeoutMs,
       observeResponse: (body) => {
         bytes = treeByteLength(body, 'value');

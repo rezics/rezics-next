@@ -63,6 +63,25 @@ outbox event as Semantic's owner test, and the sealed copies keep `command-recei
 
 Decision: `installNativeHistory` binds Semantic's typed record-source-set producer before installing the History capability. Test preloads and worker startup use that same explicit composition path.
 
+## Consumer receipt advancement
+
+- Touches: `core.history_event_consumer` keeps its per-row identity enrollment before any mutation, including
+  an attempted insert that conflicts. After insertion, the actual inserted rows supply the exact outbox
+  coordinates. Each affected account receives one family invalidation carrying its full count of new
+  associations. Conflicts add zero. Updates and deletes use the actual row pair so a moved consumer cannot
+  borrow a different receipt's prior state. A state change wakes pending preference work before invalidating
+  coverage. A coordinate-only update or deletion still invalidates coverage.
+- Bound: one reverse lookup per distinct inserted event, one per update or deletion. A lookup examines up
+  to 65 ordered roles and wakes at most 64. A fresh empty `access.erasure` observation excludes both effects
+  because every preference job references its account barrier and only erased accounts have History coverage.
+  The check never exempts identity enrollment. With barriers present the reverse lookup is planned against
+  current directory size, including on a connection first used with an empty directory. The Effects owner
+  keeps its 128-receipt admission limit and independent fresh and replay proofs.
+- Growth check: `test/history/growth-consumer-advancement.test.ts` covers empty and live barriers, repeated
+  consumers of the same event, multiple roles, conflict replay, address changes, rollback and unrelated
+  outbox history at 256, 1,024 and 4,096 keys in the same partition. A separate same-session check grows
+  the heap by 500 receipt locators after planning on three outbox roles and before statistics refresh.
+
 ## Zone receipts, outbox events and current closure boundary
 
 The delivered Zone producer cut is the native command receipts `zone.create`, `zone.configure`,
@@ -164,6 +183,17 @@ claim transactions. Context provenance seeks the next pending home in its native
 the first pending home when it reaches the end. An unresolved page stays durable while that home waits two
 seconds before redrive. Record purges and selected History originals retain their native admission checks.
 
+A family cursor that reaches a nonempty page at the account home releases its ordinary transaction before
+admission to a native command there. That command must reread the barrier, inventory, fence and current page
+before it can inspect receiving custody or install a watch. If another worker moved the cursor to a different
+home, the next ordinary step handles it. An ordinary foreign receipt still lacks local custody and cannot
+complete family coverage. Fencing or reactivating a home invalidates the previous coverage proof.
+The receiving checkpoint commits at a new partition position with one
+`com.rezics.history.family-coverage-advanced.v1` marker, including when recording a pending gap. It carries
+empty data, no subject or account basis, and creates no receiving locator or consumer. Replaying a completed
+cursor or verifying its proof leaves the head unchanged. The separate physical minimization marker never
+serves as a family checkpoint or acknowledgement.
+
 The independent History/Work entry is `history/work.ts:advanceSelectedHistoryOriginal` from
 `access/shared-history-work.ts`. It admits the actual selected `core.preference_history_job` phase and scan/verify
 cursors through a released native command. The command's real transaction identity, immutable account barrier,
@@ -189,6 +219,14 @@ A due relation unit uses its own local allowance and one bounded transaction to 
 erasure barrier, retire the outbox payload and insert the exact receiving proof. A gap rolls
 back effects to the copy savepoint and reschedules the same indexed key. A remaining key
 blocks the home proof. Source and Library allocations are independent of this native work.
+
+For a Link slot, History requires exactly the registered Semantic locator receipt. A direct
+delivery must complete from coordinates. A birth companion can transfer only to slot zero
+of the same home, epoch and position. Its own workflow barrier must be absent and the birth
+locator must have completed with a closed barrier. In both cases the original delivery must
+have a completed native cursor. Extra consumers, an unfinished relation publication or a
+lagging Links or Effects checkpoint still prevent minimization. Canonical announcements
+consume the native population counter and receive no Link payload.
 
 In `durable.ts`, the eight-table physical inspection's complete 148/8/12/11888 bound (including its controls and
 rollback slot) is reserved before checkout whenever it runs inside a Source frame. The mapping-only reservation is

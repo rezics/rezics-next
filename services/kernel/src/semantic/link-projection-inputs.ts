@@ -1,7 +1,15 @@
 import type { Envelope } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { LINKS_CHANGED, LINK_KEYS_CHANGED, LINKS_VISIBILITY_CHANGED, SUBJECT_MERGED, LINKS_MOVING } from './events.ts';
+import {
+  LINKS_CHANGED,
+  LINK_KEYS_CHANGED,
+  LINKS_VISIBILITY_CHANGED,
+  SUBJECT_MERGED,
+  LINKS_MOVING,
+  SUBJECT_PAGE_DEPENDENCIES_CHANGED,
+} from './events.ts';
 import type { RelationSourceEvent } from './relation-publication.ts';
+import { subjectBirthOriginal } from './subject-birth-original.ts';
 
 const linkProjectionInputs: ReadonlySet<string> = new Set([
   LINKS_CHANGED,
@@ -14,6 +22,24 @@ const linkProjectionInputs: ReadonlySet<string> = new Set([
 /** Shared by the projection worker and its current local read witness. */
 export function linksUnaffected(envelopes: readonly Envelope[]): boolean {
   return envelopes.every(({ events }) => events.every(({ type }) => !linkProjectionInputs.has(type)));
+}
+
+/** A public Detail reads the holder's own outgoing edges. A different
+ * original can share a home and a target without changing that holder.
+ * The caller proves a complete native suffix and rechecks disclosure.
+ * This proof cannot advance a checkpoint or cover a session component. */
+export function detailLinksUnaffected(subject: string, envelopes: readonly Envelope[]): boolean {
+  return envelopes.every((envelope) => {
+    if (linksUnaffected([envelope])) return true;
+    const original = subjectBirthOriginal(envelope);
+    if (!original || original.subject === subject || envelope.events.length !== 3) return false;
+    const [, links, dependencies] = envelope.events;
+    if (links?.type !== LINKS_CHANGED || dependencies?.type !== SUBJECT_PAGE_DEPENDENCIES_CHANGED) return false;
+    const data = links.data as RelationSourceEvent;
+    if (data.subject !== original.subject || data.revision !== 1 || data.security_revision !== 0) return false;
+    const footprint = relationRelayFootprint(envelope);
+    return footprint?.ordinary === true && !footprint.subjects.has(subject);
+  });
 }
 
 export function mayHaveMinimizedRelationPublication(envelope: Envelope): boolean {

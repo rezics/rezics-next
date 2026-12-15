@@ -3,6 +3,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg, { type PoolClient } from 'pg';
 import {
   EFFECTS_CONSUMER,
+  effectsRelay,
   effectWorkflowId,
   launchWork,
   registerEffects,
@@ -12,6 +13,7 @@ import {
   type NativeEffect,
 } from '../../src/events/effects.ts';
 import type { CloudEvent, Envelope } from '../../src/events/log.ts';
+import { settleChangePage } from '../../src/events/change-page.ts';
 import { withConnection, withQueryAccounting } from '../../src/database/pool.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -26,6 +28,8 @@ const CONTEXT_CREATED = 'com.rezics.semantic.context.created.v1';
 
 const UNOBSERVED = 'com.rezics.economy.market.repair_accepted.v1';
 const PUBLISHED = 'com.rezics.definitions.published.v1';
+const WAKE = 'com.rezics.semantic.identity-epoch.bootstrap-scheduled.v1';
+const ORIGINAL = 'com.rezics.semantic.canonical-generation.continuation.v1';
 
 type Draft = { type: string; id: string; data: { id: string } };
 type Appended = { epoch: number; position: bigint; eventIds: string[]; time: string };
@@ -94,7 +98,53 @@ const nativeEffect: NativeEffect = {
   delivery: 'native',
   admit: insertOwnerItem,
 };
-const subscribers = [ownerEffect, legacyEffect, rollbackEffect, nativeEffect];
+let idle: boolean | Error = false;
+let probes = 0;
+const coordinates: string[] = [];
+const inventoryEffect: Effect = {
+  name: 'inventory_wake',
+  types: [WAKE],
+  async run() {
+    throw new Error('Unexpected payload');
+  },
+  coordinateInput: {
+    types: [WAKE],
+    async idleAtAdmission(client) {
+      probes++;
+      // The only connection is held during admission. Read the actual uncommitted receipts.
+      const { rows } = await client.query(
+        "SELECT workflow_id FROM core.history_event_consumer WHERE consumer='inventory_wake' AND state='open'",
+      );
+      if (!rows.length) throw new Error('No admitted wake');
+      if (idle instanceof Error) throw idle;
+      return idle;
+    },
+    async run(event) {
+      coordinates.push(event.sequence);
+    },
+  },
+};
+const emptyIds = new Set<string>();
+const inspected: string[] = [];
+const received: string[] = [];
+const originalEffect: Effect = {
+  name: 'empty_original',
+  types: [ORIGINAL],
+  emptyOriginals: {
+    types: [ORIGINAL],
+    async confirm(_, slots) {
+      return slots.flatMap(({ envelope, eventSeq, workflowId }) => {
+        const id = envelope.events[eventSeq]!.id;
+        inspected.push(id);
+        return emptyIds.has(id) ? [workflowId] : [];
+      });
+    },
+  },
+  async run(event) {
+    received.push(event.id);
+  },
+};
+const subscribers = [ownerEffect, legacyEffect, rollbackEffect, nativeEffect, inventoryEffect, originalEffect];
 const effects = registerEffects(subscribers);
 const enqueue = effects.enqueue.bind(effects);
 
@@ -141,11 +191,15 @@ async function append(partition: number, types: readonly string[]): Promise<Appe
           event.type,
           event.data.id,
           JSON.stringify(
-            event.type === UNOBSERVED
-              ? {}
-              : event.type === PUBLISHED
-                ? { digest: `sha256:${'1'.repeat(64)}` }
-                : event.data,
+            event.type === WAKE
+              ? { partition }
+              : event.type === ORIGINAL
+                ? { after: partition, limit: 1 }
+                : event.type === UNOBSERVED
+                  ? {}
+                  : event.type === PUBLISHED
+                    ? { digest: `sha256:${'1'.repeat(64)}` }
+                    : event.data,
           ),
           time,
         ],
@@ -197,6 +251,64 @@ function eventFor(id: string, time: string): CloudEvent {
 async function waitForWorkflow(id: string): Promise<void> {
   await DBOS.retrieveWorkflow(id).getResult();
 }
+
+test.serial(
+  'one receipt transaction closes independently proved homes across a lost reply without covering active work',
+  async () => {
+    const homes = [];
+    const ids: string[] = [];
+    for (let index = 0; index < 16; index++) {
+      const partition = freshPartition();
+      const item = await append(partition, [index === 15 ? PUBLISHED : ORIGINAL]);
+      homes.push({ partition_no: partition, position: item.position });
+      ids.push(item.eventIds[0]!);
+      if (index < 14) emptyIds.add(item.eventIds[0]!);
+    }
+    const relay = effectsRelay(relayPool, effects);
+    const work = [{ consumer: EFFECTS_CONSUMER, projection: relay.projectionPage!, homes }];
+    const calls: string[] = [];
+    const admit = (lose: boolean) =>
+      withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          async query(text, _, dispatch) {
+            calls.push(text);
+            const response = await dispatch();
+            if (text === 'COMMIT' && lose) throw new Error('Lost receipt commit response');
+            return response;
+          },
+        },
+        () => settleChangePage(relayPool, work),
+      );
+    try {
+      await expect(admit(true)).rejects.toThrow('Lost receipt commit response');
+      for (const { partition_no: home } of homes) expect(await checkpoint(home)).toBe('0');
+      expect(calls.filter((text) => text === 'COMMIT')).toHaveLength(1);
+      expect(inspected).toEqual(ids.slice(0, 15));
+      calls.length = 0;
+      emptyIds.clear();
+      const done = await admit(false);
+      expect(calls.filter((text) => text === 'COMMIT')).toHaveLength(1);
+      expect(done.get(EFFECTS_CONSUMER)?.size).toBe(14);
+      for (const [i, { partition_no: home, position }] of homes.entries())
+        expect(await checkpoint(home)).toBe(i < 14 ? String(position) : '0');
+      expect(inspected).toEqual(ids.slice(0, 15));
+      expect(await ownerItem(ids[15]!)).toBeUndefined();
+      const { rows } = await admin.query(
+        `SELECT state,coordinate_only,count(*)::int AS total
+      FROM core.history_event_consumer WHERE partition_no=ANY($1::integer[]) GROUP BY state,coordinate_only ORDER BY state`,
+        [homes.map((h) => h.partition_no)],
+      );
+      expect(rows).toEqual([
+        { state: 'completed', coordinate_only: true, total: 14 },
+        { state: 'open', coordinate_only: false, total: 1 },
+      ]);
+    } finally {
+      emptyIds.clear();
+      inspected.length = 0;
+    }
+  },
+);
 
 test.serial('a sealed subscription set skips empty admissions and still transfers native-only events', async () => {
   const partition = freshPartition();
@@ -554,5 +666,96 @@ test.serial(
     expect(() =>
       registerEffects([{ ...legacyEffect, coordinateInput: { types: [CREATED], async run() {} }, isNoop }]),
     ).toThrow('Invalid no-op declaration');
+    for (const invalid of [
+      { ...inventoryEffect, queue: 'governance' as const },
+      { ...inventoryEffect, admit: insertOwnerItem },
+      { ...inventoryEffect, name: 'semantic_erasure_locator' },
+    ])
+      expect(() => registerEffects([invalid])).toThrow('Invalid inventory wake');
+  },
+);
+
+test.serial('a History family checkpoint cannot create another consumer obligation', () => {
+  for (const effect of [legacyEffect, nativeEffect])
+    expect(() => registerEffects([{ ...effect, types: ['com.rezics.history.family-coverage-advanced.v1'] }])).toThrow(
+      'A History family checkpoint has no effect consumers',
+    );
+});
+
+test.serial('only a committed idle inventory can close this batch of coordinate wakes', async () => {
+  const partition = freshPartition();
+  const first = await append(partition, [WAKE, PUBLISHED, WAKE]);
+  const dispatch = () => relayEffects(relayPool, effects, partition);
+  const records = async () =>
+    (
+      await admin.query(
+        'SELECT state,coordinate_only FROM core.history_event_consumer WHERE partition_no=$1 ORDER BY position,event_seq',
+        [partition],
+      )
+    ).rows;
+  const id = (entry: Appended, seq: number) =>
+    effectWorkflowId(envelopeAt(partition, entry.epoch, entry.position), seq, inventoryEffect.name);
+  idle = new Error('Inventory unavailable');
+  await expect(dispatch()).rejects.toThrow('Inventory unavailable');
+  expect(await checkpoint(partition)).toBe('0');
+  expect(await records()).toEqual([]);
+  expect(await ownerItem(first.eventIds[1]!)).toBeUndefined();
+  idle = true;
+  expect((await dispatch()).status).toBe('read');
+  expect(probes).toBe(2);
+  for (const seq of [0, 2]) expect(await DBOS.getWorkflowStatus(id(first, seq))).toBeFalsy();
+  expect(await records()).toEqual([
+    { state: 'completed', coordinate_only: true },
+    { state: 'transferred', coordinate_only: false },
+    { state: 'completed', coordinate_only: true },
+  ]);
+  expect(await checkpoint(partition)).toBe(String(first.position));
+  const later = await append(partition, [WAKE]);
+  idle = false;
+  expect((await dispatch()).status).toBe('read');
+  await waitForWorkflow(id(later, 0));
+  expect(coordinates).toEqual([String(later.position).padStart(19, '0')]);
+  expect(probes).toBe(3);
+});
+
+test.serial(
+  'only fresh exact receipts can retire empty originals and a lost checkpoint preserves that decision',
+  async () => {
+    const partition = freshPartition();
+    const first = await append(partition, [ORIGINAL, ORIGINAL, ORIGINAL]);
+    const target = (slot: number) =>
+      effectWorkflowId(envelopeAt(partition, first.epoch, first.position), slot, originalEffect.name);
+    emptyIds.add(first.eventIds[0]!);
+    emptyIds.add(first.eventIds[2]!);
+    // Dispatch could already have started for this receipt, even if the gate is now empty.
+    await admin.query(
+      'INSERT INTO core.history_event_consumer(partition_no,position,event_seq,consumer,workflow_id) VALUES ($1,$2,2,$3,$4)',
+      [partition, String(first.position), originalEffect.name, target(2)],
+    );
+    const dispatch = () => relayEffects(relayPool, effects, partition);
+    expect((await dispatch()).status).toBe('read');
+    await waitForWorkflow(target(1));
+    await waitForWorkflow(target(2));
+    emptyIds.clear();
+    await admin.query(
+      'UPDATE core.consumer_checkpoint SET epoch=NULL,position=0 WHERE consumer=$1 AND partition_no=$2',
+      [EFFECTS_CONSUMER, partition],
+    );
+    expect((await dispatch()).status).toBe('read');
+    expect(await DBOS.getWorkflowStatus(target(0))).toBeFalsy();
+    expect(inspected).toEqual(first.eventIds.slice(0, 2));
+    expect(received.sort()).toEqual(first.eventIds.slice(1).sort());
+    expect(
+      (
+        await admin.query(
+          'SELECT state,coordinate_only FROM core.history_event_consumer WHERE partition_no=$1 AND consumer=$2 ORDER BY event_seq',
+          [partition, originalEffect.name],
+        )
+      ).rows,
+    ).toEqual([
+      { state: 'completed', coordinate_only: true },
+      { state: 'completed', coordinate_only: false },
+      { state: 'completed', coordinate_only: false },
+    ]);
   },
 );

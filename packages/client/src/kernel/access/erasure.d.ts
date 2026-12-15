@@ -90,7 +90,7 @@ export declare function advanceErasureCompletion(deps: {
 /** The terminal workflow survives retries and completion is independent of retained DBOS history. */
 export declare const erasureWorkModule: WorkModule;
 /** Commit the locator batch before the relay enqueues any workflow. */
-export declare function openLocatorWork(pool: Pool, rows: readonly {
+export declare function openLocatorWork(pool: Pick<Pool, 'query'>, rows: readonly {
     workflow_id: string;
     effect: string;
 }[]): Promise<void>;

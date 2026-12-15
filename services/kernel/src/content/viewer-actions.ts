@@ -4,6 +4,7 @@ import type { AccessClient, ReadDecisions } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import type { AuthoritativeTime } from '../command/command.ts';
+import { discussionActionWindow } from './reads.ts';
 import { manuscriptActionCandidates } from './manuscript-authority.ts';
 import sources from './viewer-actions.sql';
 import containers from './viewer-actions-containers.sql';
@@ -74,38 +75,94 @@ async function allowed(
   return result;
 }
 
-function resource(kind: Kind): ViewerActionResource {
+type Preparation = Parameters<NonNullable<ViewerActionResource['prepare']>>[0];
+type Discussion = {
+  threadId: string;
+  posts: readonly { id: string; sourceRevisionId?: string }[];
+  preparation?: { input: Preparation; decisions: ReadDecisions };
+  result?: {
+    client: AccessClient;
+    time: AuthoritativeTime;
+    at: string;
+    decisions: ReadDecisions;
+    posts: Record<string, boolean>;
+  };
+};
+
+function resource(kind: Kind, discussion?: Discussion): ViewerActionResource {
   const readAction = `${kind}:read`;
   return {
     readAction,
     async read() {
       throw new Error('Content viewer actions require native preparation');
     },
-    async prepare({ pool, access, actor, deadline }) {
-      // Foreign authority preparation finishes before the endpoint holds its RR client.
-      const decisions = await prepareReadDecisions(access, {
-        actor,
-        actions: new Set(['thread:read', 'post:read', 'realm:read', 'subject:read']),
-        context: { pool, deadline },
-      });
+    async prepare(input) {
+      const { pool, access, actor, deadline, ids } = input;
+      const page =
+        discussion &&
+        actor.kind === 'account' &&
+        actor.requestedBy === null &&
+        (kind === 'thread'
+          ? ids.length === 1 && ids[0] === discussion.threadId
+          : ids.length === discussion.posts.length && ids.every((id, i) => discussion.posts[i]!.id === id))
+          ? discussion
+          : undefined;
+      const previous = kind === 'post' && page?.preparation;
+      // A single native action invocation prepares the identical formula set
+      // before checkout. Only its two exact owners may share that preparation.
+      const decisions =
+        previous &&
+        previous.input.pool === pool &&
+        previous.input.access === access &&
+        previous.input.actor === actor &&
+        previous.input.deadline === deadline
+          ? previous.decisions
+          : await prepareReadDecisions(access, {
+              actor,
+              actions: new Set(['thread:read', 'post:read', 'realm:read', 'subject:read']),
+              context: { pool, deadline },
+            });
+      if (page && kind === 'thread') page.preparation = { input, decisions };
       return {
         readAction,
-        async read(client, ids, at, time) {
+        async read(client, ids, at, time, work) {
           if (!time) throw new Error('Content viewer actions require the shared read time');
           if (ids.length > CONTENT_VIEWER_REFERENCE_LIMIT) throw new RangeError('Too many Content references');
-          const input = {
+          const current =
+            !work && page && ids.length === input.ids.length && ids.every((id, i) => input.ids[i] === id)
+              ? page
+              : undefined;
+          if (current && kind === 'post') {
+            const saved = current.result;
+            delete current.result;
+            if (
+              saved &&
+              saved.client === client &&
+              saved.time === time &&
+              saved.at === at &&
+              saved.decisions === decisions
+            )
+              return saved.posts;
+          }
+          const window =
+            current && kind === 'thread'
+              ? await discussionActionWindow(client, current.threadId, current.posts)
+              : undefined;
+          const sourceInput = {
             keys: JSON.stringify(ids.map((id) => ({ route: routeOf(id)!, id }))),
             kind,
             max_posts: CONTENT_VIEWER_CHAIN_LIMIT,
             actor_id: actor.kind === 'account' ? actor.accountId : null,
           };
-          const rows = (
-            await client.query<Source>(
-              sources.sql,
-              sources.params.map((name) => input[name as keyof typeof input]),
-            )
-          ).rows;
-          const containerKeys = rows.map(({ id, publication_place_id: place }) => ({
+          const rows: Source[] =
+            window ??
+            (
+              await client.query<Source>(
+                sources.sql,
+                sources.params.map((name) => sourceInput[name as keyof typeof sourceInput]),
+              )
+            ).rows;
+          const containerKeys = (window ? [window[0]!] : rows).map(({ id, publication_place_id: place }) => ({
             id,
             place_route: routeOf(place)!,
             place_id: place,
@@ -184,20 +241,16 @@ function resource(kind: Kind): ViewerActionResource {
             }
           }
           const creators = new Set(editionEvidence.filter((row) => !row.public).map((row) => row.id));
-          return Object.fromEntries(
+          const permitted: Record<string, boolean> = Object.fromEntries(
             rows.flatMap((row) => {
-              const parent = parentMap.get(row.id);
+              const parent = parentMap.get(window ? row.thread_id : row.id);
               if (
                 !parent ||
                 !threadAccess.has(row.thread_id) ||
                 row.posts.some((post) => !(row.state === 'published' && post.selected) && !postAccess.has(post.id))
               )
                 return [];
-              if (
-                kind === 'edition' &&
-                (!creators.has(row.creator_id!) || !subjects.has(row.subject_id!))
-              )
-                return [];
+              if (kind === 'edition' && (!creators.has(row.creator_id!) || !subjects.has(row.subject_id!))) return [];
               // Editions have authenticated read authority; draft metadata is available
               // only to its creator under the ordinary source checks above.
               const floor =
@@ -208,6 +261,12 @@ function resource(kind: Kind): ViewerActionResource {
               return [[row.id, floor]];
             }),
           );
+          if (window && current) {
+            const { [current.threadId]: thread, ...posts } = permitted;
+            current.result = { client, time, at, decisions, posts };
+            return thread === undefined ? {} : { [current.threadId]: thread };
+          }
+          return permitted;
         },
       };
     },
@@ -251,3 +310,19 @@ export const contentViewerActionResources: ViewerActionResources = new Map<strin
   ...(['thread', 'post', 'edition'] as const).map((kind) => [`content.${kind}`, resource(kind)] as const),
   ['content.manuscript', manuscript],
 ]);
+
+/** One call of readViewerActions owns this map. Keep custom resource owners intact. */
+export function discussionActionResources(
+  resources: ViewerActionResources,
+  threadId: string,
+  posts: Discussion['posts'],
+): ViewerActionResources {
+  const owners = new Map(resources);
+  const discussion: Discussion = { threadId, posts };
+  for (const kind of ['thread', 'post'] as const) {
+    const name = 'content.' + kind;
+    if (resources.get(name) !== contentViewerActionResources.get(name)) return resources;
+    owners.set(name, resource(kind, discussion));
+  }
+  return owners;
+}

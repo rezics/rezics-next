@@ -1,10 +1,11 @@
 import type { Pool, PoolClient } from 'pg';
+import { takeBookDetailCheck } from '../access/subject-detail-permission-clock.ts';
 import { hasQueryAccounting } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { authorizeObservedSubjectIdentity, type SubjectDetailIdentity } from './eligibility.ts';
 import readIdentity from './read-subject-identity.sql';
 import { publicBookHolders } from './current-relations.ts';
-import { currentReadSnapshot, withReadTransaction } from './read.ts';
+import { currentReadSnapshot, withBookDetailObservation, withReadTransaction } from './read.ts';
 import { batchGlobalPropertySlotViews, type GlobalPropertySlotReader } from './slots.ts';
 import type { SubjectReadRow } from './subject-reading-application.ts';
 
@@ -22,12 +23,13 @@ function perRequest(query: { sql: string; params: readonly string[] }) {
 const identities = `SELECT request.ordinal,identity.*
 FROM ${requests} CROSS JOIN LATERAL (${perRequest(readIdentity)}) identity`;
 export const subjectDetailHolderBatchSql = publicBookHolders.sql;
+export const subjectDetailSingleHolderSql = publicBookHolders.singleSql;
 
 type Read<T> = (
   client: PoolClient,
   identity: SubjectDetailIdentity,
   rows: SubjectReadRow[],
-  readScalars: GlobalPropertySlotReader,
+  readScalars?: GlobalPropertySlotReader,
 ) => Promise<T>;
 
 type Member = {
@@ -52,6 +54,38 @@ async function completeAll<T>(operations: Promise<T>[]) {
   });
 }
 
+/** One live observation for already prepared Books. Each original must still consume
+ * its own permission check. Any further read reopens the ordinary snapshot. */
+async function observeBooks(pool: Pool, ready: Member[], deadline: number) {
+  const checks = ready.map((m) => takeBookDetailCheck(m.authorize, pool, m.subject));
+  if (checks.some((check) => !check)) return;
+  return withBookDetailObservation(
+    pool,
+    async (client) => {
+      const packets = await publicBookHolders.observe(client, ready);
+      if (!packets?.size) return;
+      // A checkout admits one live Access origin at a time. Close it before
+      // binding the next request. No member can issue a second SQL statement.
+      const deliveries: (() => void)[] = [];
+      for (const [ordinal, member] of ready.entries()) {
+        const packet = packets.get(ordinal);
+        if (!packet) {
+          deliveries.push(member.fallback);
+          continue;
+        }
+        const { identity, checkedAt, terms } = packet;
+        const allowed = await authorizeObservedSubjectIdentity(pool, client, member.subject, identity, () =>
+          checks[ordinal]!(client, checkedAt),
+        );
+        deliveries.push(allowed ? await member.finish(client, identity, terms) : member.missing);
+      }
+      return deliveries;
+    },
+    deadline,
+    async () => undefined,
+  );
+}
+
 async function dispatch(pool: Pool, members: Member[]) {
   if (waiting.get(pool) !== members) return;
   waiting.delete(pool);
@@ -62,58 +96,64 @@ async function dispatch(pool: Pool, members: Member[]) {
     return;
   }
   try {
-    const deliver = await withReadTransaction(
-      pool,
-      async (client) => {
-        const keys = ready.map(({ subject, linkConsumer }, ordinal) => {
-          const route = routeOf(subject)!;
-          return {
-            ordinal,
-            route,
-            subject_id: subject,
-            partition_no: partitionOf(route),
-            link_consumer: linkConsumer,
-            observe_global_heads: true,
-            probe_global_properties: true,
-            public_detail: true,
-            include_term_sources: true,
-          };
-        });
-        const observed = await client.query<SubjectDetailIdentity & { ordinal: number }>({
-          name: 'semantic_detail_primary_identities_v1',
-          text: identities,
-          values: [JSON.stringify(keys)],
-        });
-        const byOrdinal = new Map(observed.rows.map(({ ordinal, ...value }) => [ordinal, value]));
-        const authorized = await completeAll(
-          ready.map(async (member, ordinal): Promise<Prepared> => {
-            const identity = byOrdinal.get(ordinal);
-            if (!identity || identity.visibility !== 'visible') return { deliver: member.missing };
-            if (!identity.anchorLinksCovered || identity.redirect) return { deliver: member.fallback };
-            const allowed = await authorizeObservedSubjectIdentity(
-              pool,
-              client,
-              member.subject,
-              identity,
-              member.authorize,
-            );
-            return allowed ? { identity, ordinal, member } : { deliver: member.missing };
-          }),
-        );
-        const selected = authorized.flatMap((entry) => ('identity' in entry ? [entry] : []));
-        const terms = await publicBookHolders.load(client, selected.map(({ ordinal }) => keys[ordinal]!));
-        const readScalars = batchGlobalPropertySlotViews(client, selected.length);
-        return completeAll(
-          authorized.map((entry) =>
-            'identity' in entry
-              ? entry.member.finish(client, entry.identity, terms.get(entry.ordinal) ?? [], readScalars)
-              : Promise.resolve(entry.deliver),
-          ),
-        );
-      },
-      Math.min(...ready.map(({ deadline }) => deadline)),
-      { batchTransactionSetup: true },
-    );
+    const deadline = Math.min(...ready.map(({ deadline }) => deadline));
+    const deliver =
+      (await observeBooks(pool, ready, deadline)) ??
+      (await withReadTransaction(
+        pool,
+        async (client) => {
+          const keys = ready.map(({ subject, linkConsumer }, ordinal) => {
+            const route = routeOf(subject)!;
+            return {
+              ordinal,
+              route,
+              subject_id: subject,
+              partition_no: partitionOf(route),
+              link_consumer: linkConsumer,
+              observe_global_heads: true,
+              probe_global_properties: true,
+              public_detail: true,
+              include_term_sources: true,
+            };
+          });
+          const observed = await client.query<SubjectDetailIdentity & { ordinal: number }>({
+            name: 'semantic_detail_primary_identities_v1',
+            text: identities,
+            values: [JSON.stringify(keys)],
+          });
+          const byOrdinal = new Map(observed.rows.map(({ ordinal, ...value }) => [ordinal, value]));
+          const authorized = await completeAll(
+            ready.map(async (member, ordinal): Promise<Prepared> => {
+              const identity = byOrdinal.get(ordinal);
+              if (!identity || identity.visibility !== 'visible') return { deliver: member.missing };
+              if (!identity.anchorLinksCovered || identity.redirect) return { deliver: member.fallback };
+              const allowed = await authorizeObservedSubjectIdentity(
+                pool,
+                client,
+                member.subject,
+                identity,
+                member.authorize,
+              );
+              return allowed ? { identity, ordinal, member } : { deliver: member.missing };
+            }),
+          );
+          const selected = authorized.flatMap((entry) => ('identity' in entry ? [entry] : []));
+          const terms = await publicBookHolders.load(
+            client,
+            selected.map(({ ordinal }) => keys[ordinal]!),
+          );
+          const readScalars = batchGlobalPropertySlotViews(client, selected.length);
+          return completeAll(
+            authorized.map((entry) =>
+              'identity' in entry
+                ? entry.member.finish(client, entry.identity, terms.get(entry.ordinal) ?? [], readScalars)
+                : Promise.resolve(entry.deliver),
+            ),
+          );
+        },
+        deadline,
+        { batchTransactionSetup: true },
+      ));
     for (const settle of deliver) settle();
   } catch {
     // The shared work is read-only. The ordinary path keeps each original's failure and deadline.

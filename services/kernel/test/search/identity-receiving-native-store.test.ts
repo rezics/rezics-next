@@ -108,6 +108,9 @@ async function preparation(
   for (let i = 0; i < 128; i++) if ((await stepIdentityEpochAdmission(f.pool, job)).state === 'pending') break;
   for (let i = 0; i < 128; i++) if ((await stepIdentityEpochMapping(f.pool, job)).state === 'complete') break;
   const fence = await guard.fenceOriginal(job, original);
+  // This fixture calls the positioned writer. A reservation is not a
+  // committed enrollment receipt for native identity transfer.
+  if (fence.writer && 'through' in fence.writer) throw new Error('Expected positioned Search writer');
   const barrier = await guard.closeGeneration(subjectPartition(original));
   const locator = {
     kind: 'search-canonical-index' as const,

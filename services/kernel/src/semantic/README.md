@@ -162,7 +162,9 @@ commands. The `title_input_home_revision` clock is seeded for every home under w
 `20261114000100_title_inputs_revision.sql`; row triggers advance it in the same transaction as changes to Subject
 visibility, current term heads and facts, Subject revisions, redirects, original-language facts/adoption/candidates,
 candidate disclosure, retractions, lifecycle, and identity mappings, dirty state, control groups, original directory
-rows and only the native commit currently referenced by an original's closure registration. An identity mapping write advances both its source home and old/new control homes. This covers empty homes
+rows and only the native commit currently referenced by an original's closure registration. Row triggers read the
+typed route or partition directly without serializing the payload. A self mapping with one home touches it once.
+Moving a mapping advances all distinct old and new source and control homes in order. This covers empty homes
 without scanning subjects or history. The clock identifies changes between committed read snapshots.
 A writer can reuse its own home invalidation when both its full transaction ID and native tuple writer match.
 The first change from each independent writer advances the revision under the home row lock. Savepoint and transaction
@@ -219,6 +221,23 @@ Import boundary: the adapter and native reader use title contracts through `cont
 through `database/pool.ts`; Content's integrated receiver remains the acceptance owner for source-fence composition.
 
 ## Canonical identity boundary
+
+The population counter and its partial index own live canonical announcements. An uncovered change
+marks its home pending in the same transaction. The worker reads up to 32 pending keys, releases the
+scan connection and runs at most four independent home commands at once. It checks again immediately
+after a nonempty page, after 100 ms when idle and after 250 ms on failure. Its in-memory cursor only
+orders attempts. A failed command or a change behind the cursor stays in the index until a successful
+announcement. Replicas recheck the current counter under the same home lock.
+
+Restart also covers announced generations awaiting acknowledgement. Only this recovery path emits a
+continuation for another page. A mutation has no second canonical workflow. Content still receives a
+committed generation and resumes a nonempty Rating rebuild. An empty receiver can close only the
+exact generation with its own zero-key witness. [Ordered Book births](canonical-birth-coverage.ts)
+can obtain that [Rating certificate](../rating/cost-realm-order.md#scored-canonical-call-and-update-protocol)
+inside the original after all generation changes. The generation increment must account for exactly
+the Subject, self mapping and labels after the empty installation seed or a fully delivered generation.
+Only an atomic certificate and both watermarks remove this work from the pending index. This leaves
+the author's events intact. Delivered notices describe independent service commands.
 
 Subject IDs are permanent and never reused. Global subject:create creates revision 1 with its self mapping in the source transaction; import also needs batch authority. Creation is independent of Search, and compact facts do not create another revision target. subject:merge asserts duplicate identity only, with the optional atomic [reviewed Person evidence](identity-epoch-contract.md#reviewed-person-identity-precondition) precondition. Editions, translations and formats remain distinct subjects linked by relations. Durable completion requires mapping and both fixed participants.
 
@@ -667,6 +686,13 @@ disclosure and retraction changes. An anonymous Global Book can supply its one c
 native authored envelope under the bounds below. The existing bounded wait keeps its request deadline and admission yield.
 If that proof remains unfinished, the read returns retryable HTTP 503 `semantic_not_ready` with `Retry-After: 1`.
 A successful response admits its bounded relation preview from a caught-up projection or that exact birth witness.
+For an anonymous Global Detail at the unedited original, the holder's outgoing links can already be current
+while the partition checkpoint lags. Prove the complete bounded interval on the display snapshot. In addition
+to neutral events, allow another Subject's validated creation with one ordinary relation event followed by its
+Page dependencies only when the displayed Subject is neither the source nor any target. Two Books can share
+one keyword. Recheck disclosure, pending merges and current reference labels. An edit, missing position,
+ambiguous change or overlap still requires the usual proof. This result cannot cover a supplied session,
+advance a consumer or authorize a standalone relation page.
 Missing, concealed and denied
 subjects are resolved before the projection wait. Standalone relation and inverse windows expose eventual freshness explicitly.
 When an authorized full read finds a checkpoint behind, it can flag its pending causal homes and Subject home in
@@ -1951,6 +1977,24 @@ active definition release. The profile revision records the publisher's attempt.
 cannot fit or close its live owners, the publisher can retain the existing three profiles under the same
 byte, authority and account-custody checks.
 
+After independent Summary and List admission, a page of original Books with scalar facts and no related
+label or item mappings can [close three List reads](book-list-scalar-close.ts) on the same final snapshot. Each
+current header, home revision, mapping guard and ordered scalar input must match. For each Book, the
+links checkpoint must cover its write and the complete present Global range must end within eight
+rows with no requested unfiltered relation. A ninth row, an uncovered write or another uncertain
+input returns to the ordinary readers. The statement still checks selected historical authors,
+consent, retraction and active account homes. The reader compares every account's state, fence and
+minimum epoch with the published observation. The page remains bounded to 100 Books, 512 relation
+requests, 256 selected revisions, 100 accounts and 64 KiB of arguments. Source dependencies,
+independent publication and metered reads keep their own checks.
+
+B diagnostic `mxnhf12c-0a6505e8` observed one statement in place of three on mounted First and Next.
+The [native card case](../../test/semantic/book-card-publication-store.test.ts) fenced the author after
+preparation and rejected the card. For one tagged Book with a word count, four balanced pairs of 16 fresh
+preparations and closes after warmup reduced mean elapsed time from 12.86 to 8.63 ms and process CPU
+from 5.77 to 4.70 ms per close. Elapsed time improved in all four pairs and CPU in three. These timings
+cover Summary and List in a one-connection fixture and exclude Search ranking and HTTP.
+
 Publication compares the event's source position within its epoch and current restore lineage. A later
 publication or retirement takes precedence over an earlier delivery. The worker rechecks the packet on
 the receiving transaction before it replaces the payload and its indexed account ownership in one commit.
@@ -1992,12 +2036,28 @@ historic rows are not backfilled. The Global formula remains the create/propose 
 custody records the declared revision UUID while imported summary and cover custody retains the actual Global
 anchor. `MAX_CREATION_RESOURCES` remains 16.
 
-For a directly authored Book with public statements and at most 256 facts, creation can count the Book,
-open its Page and seal the exact Source members in one submission after Fact writes. The same statement
-checks every relation target's current visibility and redirect and probes every candidate for a Page Source
-owner. A missing or redirected target or a retained Source requires ordinary disclosure on the same transaction.
-Existing Page changes and dependencies still use their retained positions. Scoped History verifies the seal
-against the actual receipt and ordered events before the separate durable commit.
+A single-original capture locks its exact route and UUID. For an ordinary declared Book birth the insert verifies
+the original's account-agent restriction. Referenced items still require their own target and disclosure checks.
+The initial Subject and self mapping keep the home lock and defer their canonical counters until the first label
+batch verifies the same transaction's Subject, creation revision, Source fence and exact canonical name. A mismatch
+settles the counters before refreshing the name. An unfinished deferral blocks commit. Each bounded Source append
+inserts the ordered members together, verifies every exact key and enforces the 512-unit and two-version limits.
+
+For a directly authored Book with public statements and at most 256 facts, one native call appends the Source
+members, inserts the facts, counts the Book, opens its Page and seals the set. A verified single-label close
+counts visibility in the canonical home write. Other labels keep the separate increment. Documents keep their
+original provenance checks and separate Fact write. Each command uses its own transaction and receipt.
+The Page checks every relation target's current visibility and redirect and probes every candidate for a Source
+owner after all Fact triggers. A missing or redirected target or a retained Source requires ordinary disclosure
+on the same transaction. Existing Page changes and dependencies still use their retained positions. Scoped History
+verifies the seal against the actual receipt and ordered events before the separate durable commit.
+
+[Original nomination](subject-birth-original.ts) consumes a complete envelope validated by Events.
+It keeps the Subject and all ordered IDs at one home, epoch and position, for creation followed by
+at most 15 same-Subject Links and Page dependency events. [Initial Links](initial-link-page.ts)
+still requires its exact three slots. A Page change ID only proposes a transaction address. Each
+receiver checks the committed source, active placement, predecessor, current dependencies and
+authority independently. A missing nomination leaves ordinary processing in force.
 
 The exact candidate lifecycle GET uses the command's original contribution locator in its Subject partition,
 not candidate cursor traversal. It returns only identity, visible lifecycle, independently bounded Global selected
@@ -2050,6 +2110,12 @@ versions and binds the receipt and every emitted event to that Semantic Source s
 support transaction still governs public label disclosure. The communal revision carries no author grant.
 `terms.ts:correctTerms` initializes the actual new `terms` revision after insertion in its native transaction.
 Its current terms, field/language explanation, receipt and canonical publication commit together. There is no backfill.
+When the normalized default name changes, the same transaction emits one holder
+and one target key change at the new revision and current security revision.
+Each existing relay walk pages the corresponding projection by 100 rows.
+The write never enumerates links. Alias and description edits, unchanged sort
+keys, no-ops and receipt replays add no key work. The [term correction test](../../test/semantic/ordinary-term-correction.test.ts)
+checks both name orders and the independent credit position.
 
 | Operation                       | Touches                                                                                                                                                                                                                                     | Bound                                                                                                                                                                                                                                                                                                                                                                                                    | Growth check                                                                                                                                                                                                                                  |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2215,6 +2281,23 @@ native revisions and computes the canonical digest in PostgreSQL; the executor c
 commit constraint reject an unsealed, mismatched or incomplete native writer attempt. That callback is
 registered work, so a command that begins a set emits a domain event rather than `noEffect`. Committed
 heads and members are immutable. Rollback exposes no set.
+
+Append groups by the full unit key for the 512-unit and two-version limits. Only the full Source key
+needs a stored hash, for collision-checked membership and inverse lookup. Seal reads this command’s
+members once and groups them by original version. For each contribution the exact candidate precedes
+the asserted compact Fact at that revision. Every supplied document must belong to that body, including
+qualifiers and reference parts. A whole contribution must also contain every such document. A point
+alone claims only the referenced document. Term versions require a native Fact from the matching
+field, language and revision. The digest still covers every stored Source key in byte order. The deferred
+Fact and candidate checks independently reject omitted sources.
+
+On the native rollback comparison `mxnzh0ua-0c8d72f3`, both orders reduced median append WAL for a
+three-member Book from 22 records to 19 (2,934 to 2,475 bytes). The compact512 shape used 3,133–3,136
+records versus 3,661–3,662, and seal used 4,027 shared-buffer hits versus 5,547–5,549. The ordered
+comparisons reused the same persisted native versions and checked the exact digest and membership after
+each seal. The three-member Book’s combined append and seal times changed direction on reversal. These
+measurements cover SQL work inside a transaction. They establish no reduction in request latency or
+serialization retries.
 
 Accounts owns the mutually exclusive `declareCommandRecordSourceSet(tx,set)` declaration and its
 association with each real generated HistoryLocator. The Source producer provides the transaction-local
@@ -2473,7 +2556,25 @@ append, with no additional SQL. The API round trips are covered by
 
 - Touches: at most 101 present source rows through the ordered projection indexes, at most 100 changed mirror rows with fixed qualifier/filter fanout and fixed partitions, fixed identity/key point reads, and one continuation command. The holder query seeks each next cursor tuple and carries its payload in that probe; it does not hydrate the page with additional source-row probes. The target query reads one indexed range. The five-part keyset cursor advances through the exact last examined row, including all filter rows, NIL targets and Contexts.
 - Bound: rows and statements per step are independent of total degree and relation history; blocks are logarithmic in involved indexes. Mirror lookups probe the full stable identity, and inactive outbound rows use the exact tuple found by that probe. Total eventual catch-up is O(degree) over separate bounded steps, never one request or one relay snapshot.
-- Growth check: `test/semantic/growth-key-reemit.test.ts`: `holder key re-emission processes a bounded page as its out-degree grows`; `test/semantic/growth-key-reemit.test.ts`: `target key re-emission processes a bounded page as its in-degree grows`.
+- Growth check: `test/semantic/growth-key-reemit.test.ts` — `holder and target key re-emission independently bound each page as degree grows`. At degree 64, 512 and 4096 both edits use the same hot route and separate mirror homes. Each sees 500 unrelated Book origins per degree pointing at one other Person on that route. The first grow loads and charges the shared subjects, revisions, facts, both link projections and counts once. It also loads both two-filter neighborhoods. The second grow drains the holder continuation before staging the target. Each profile keeps its own index, page, continuation, eventual catch-up and full measured growth checks.
+
+A fixed outbox alone leaves the receiving ledgers nearly empty. The first grow also charges
+1,024 independent deliveries through the real Links receiver, the same setup as the inverse
+projection check. The two inspections keep first-attempt costs and all deferred trigger work.
+The separate unforced preparation plan only diagnoses top-level statements.
+
+The tiny-ledger control examined 5,640 then 19,308 holder rows at degrees 64 and 512.
+The current-basis and provenance checks accounted for 4,625 then 18,293 of those rows
+through 202 and 200 sequential scans per page. The source range stayed at 101 rows.
+On ledgers of 12, 19 and 46 rows, even ordered, correlated exact-key proofs read both
+tiny tables. At 1,024 and 4,096 rows the tested shapes each addressed one row per ledger.
+Keep the same holds, provenance and source checks at startup. This is a planner crossover,
+so the degree series starts from real receiving history and reports the nested scans
+independently at every scale. The funded control at 64 and 512 held 1,419 holder rows and
+zero sequential ledger scans. Before the empty-role change, target outbound work still rose
+from 1,250 to 1,398 relation rows. A separate full load on the earlier revision installed
+2,048,000 unrelated origins, then hit the check host I/O limit after measuring the 4,096
+holder page. Neither control qualifies the full two-direction series.
 
 ### Batch label fill
 
@@ -2641,14 +2742,111 @@ scalar and item-relation decisions, revisions 1/2/3 and unchanged authorized rec
 - Bound: Rows, blocks and statements constant in M. In-process work uses the type's relation properties, descriptive facts and bounded preview. A cold release read is linear in release bytes, once per digest per process.
 - Growth check: `test/semantic/expansion.test.ts`: `subject commands and reads stay within budget at 10 and at 100 vertical manifests`, scales `[1, 10, 100]`.
 
-For ordinary anonymous Global Book Detail, the later Summary snapshot reads the selected published packet
-and the exact live inputs for its edition, release and homes in one exchange. A changed home revision
-can come from another Subject. Recheck the changed Book or edition selections in that same repeatable
-read, including the current language, representative and image. Discard the packet on a changed selection,
-lineage, home epoch or release. Current Access, media and
-source fences still close the packet. The related-presentation snapshot treats labels as provisional
-until one native Access batch decides both requested originals and Summary targets. A redirect requires
-the decisions for its original and target. Newly selected editions get their own decisions on that snapshot.
+Anonymous Global Detail first prepares current visibility and security revisions. Up to four
+unmetered same-pool requests ready together can share one [point query](eligibility.ts).
+Each original keeps its own eligibility binding, database clock, deadline and Access check.
+Use the shortest checkout deadline. A lone request, meter or private reader keeps its own
+preparation. [Growth coverage](../../test/semantic/growth-subject-reference.test.ts) requires
+constant rows and statements and logarithmic blocks as unrelated Subjects grow on that route.
+
+A later snapshot can group up to four revision-one Books at security revision zero. Check
+current identity, Link coverage, up to eight Facts and eight present Global links. Access
+verifies the original eligibility, native policy and database deadline on that observation.
+A changed security revision, private reader or wider holder takes the full path.
+The [item reader](item.ts) may retain deterministic slot UUIDs for 256 Subjects per
+application, with up to 64 property names of at most 256 characters per Subject. It still
+reads current slots and checks collisions against the complete holder.
+
+Summary and related labels use later independent snapshots. For a native one-label Book,
+[each observation](book-detail-display.ts) may group up to four ready requests. Reopen live
+visibility, revision one, security zero, active home, release, label and absence of redirect,
+merge, image and representative link. Require at most eight Facts. Every caller supplies its
+own database deadline and Access decision. Only after Summary closes can its one related
+noncreative Subject enter a separate group. Keep the ordinary readers for all other cases.
+
+An ordinary anonymous Global visit with no session can publish the complete, validated
+[Detail body](book-detail-publication.ts) for its exact Subject and ordered languages.
+Require a visible revision-one native Book, one label, no omitted Fact, no Source, media,
+personal attribution or linked account, only simple quantities or dates and at most one
+direct Concept. Accept inline public HTTPS citations with no credentials, query or fragment.
+Bind evidence at the original holder and the actual Summary and reference
+observations. A later probe alone could attach new evidence to old labels. Retain only
+public bytes and input identities, for at most 60 seconds from opening, 1,024 entries,
+64 KiB each and 8 MiB total including keys and proof. Never retain a decision or session.
+Retain the bytes only after the mounted response codec finishes. The invocation that
+observed the proof must return public JSON with the same ETag. Discard ambiguous,
+private, aborted, oversized or failed captures. A cache miss uses the ordinary
+response codec once, including all nested field normalization.
+
+Group provisional hits within a listener, Access instance and admission stage. The
+first visit requests Normal admission. Every waiting peer pays its own queue position.
+An overlapping group can use at most six milliseconds from intake for enrollment,
+including time in the queue. An idle listener yields one turn. Seal at 16 or before
+any current observation. A departed caller releases its charge, even when it arrived
+first. Reopen each candidate and prepare each caller's own permission under the
+one active permit. A miss or changed proof returns the permit before the full reader
+enters admission again. A selected Detail cannot spend its continuation twice.
+The [native check](../../test/semantic/book-card-publication-store.test.ts) queues
+17 visits behind one permit, refuses the next, cancels the first and observes two
+queries for the remaining callers.
+
+A fresh [statement](book-detail-proof.ts) observes at most 16 ready visits, 32 distinct
+Subject points. Require matching store and restore lineage, active release and home,
+title-input revision, unmerged visible original at security zero, no redirect or account
+and the exact complete present Global link inputs. A ninth link disqualifies the point.
+Materialize the two bounded input arrays together before expanding them. A connection
+that warms on ordinary two-point visits must reuse a plan with indexed probes for
+single, paired, missing, hidden, rejected and full 32-point rosters. The
+[reference growth check](../../test/semantic/growth-subject-reference.test.ts)
+tests those visits against a dense rejected prefix and a large outgoing set.
+Check root Link coverage at the **new** anchor and consume a fresh native Access decision
+for each visit. A changed input, including an unrelated title input on either home, takes
+the full reader. An unavailable dependency fails closed. Deliver the entire body with
+that visit's session and the original ETag. The root revision alone cannot validate
+related labels. Signed, metered, private and session reads retain their normal paths.
+
+A delayed Links checkpoint need not evict otherwise current public bytes.
+Only an otherwise identical Book missing Link coverage can trigger a
+[second statement](book-detail-publication.ts). Release the first checkout
+and reopen every still-equivalent participant together before any Access
+decision. Keep the original permission deadlines. Use only the final
+observation for disclosure and session anchors.
+
+Check at most one delayed Book per roster with the same [Events interval](../events/log.ts)
+and [Links classifier](link-projection-inputs.ts) as the ordinary reader.
+A lone cold original with one label can do the same in the holder query.
+In both cases the comparison is relative to the original being disclosed.
+Two Books can share a home and a keyword. A complete ordinary birth of
+the second can leave the first Book's outgoing Links unchanged. Require
+the exact birth shape and exclude the first Book from the affected set.
+This proof says nothing about the shared keyword's incoming list.
+Require a positive checkpoint in the active home epoch. Check every position
+through this observation, at most 64 events plus one overflow probe.
+Never retain the interval, advance a checkpoint or infer permission from it.
+A gap, changed link key, omitted payload or pending merge prevents this
+shortcut. The ordinary reader still owns the wait and refusal.
+
+B listener diagnostic `mxnh2xhq-bf66364a` served 24 published Books over HTTP with
+eight concurrent clients, one listener, 32 Normal permits and 40 database sessions.
+Each variant ran eight balanced rounds of 384 timed calls, plus 96 separately traced
+calls per round. Compare every response byte against independent live reads, count one
+Normal permit per call, then withdraw the keyword and Book. All controls passed.
+
+| Cumulative change | Listener CPU ms/call | Normal hold ms/call | Statements / 768 |
+| --- | ---: | ---: | ---: |
+| `f915af398f44b` | 1.762 | 16.218 | 2,245 |
+| Four-point eligibility | 1.723 | 16.741 | 1,546 |
+| Bounded slot reuse and single property pass | 1.414 | 13.413 | 1,436 |
+| Lazy per-handle policy variant, withdrawn | 1.499 | 13.519 | 1,453 |
+
+The retained combination reduced both costs in seven of eight rounds. Eligibility alone
+increased mean hold time. Slot reuse alone was unmeasured. This closed-loop diagnostic
+missed both 0.65 ms CPU and 9 ms hold and supplies no scheduled mixed capacity result.
+
+A cold Summary or advanced home can prove the selected label when language and cover are
+unambiguous. Published packets require current lineage, release, home epochs, selected values,
+Access, media and source fences. A second statement restarts that observation under repeatable
+read with the original deadline. Redirects and newly selected editions require fresh decisions.
 
 ### Candidate listing across manifests
 
@@ -2794,6 +2992,147 @@ The observation stays inside the serializable command and is repeated on retries
 forwarding to another home. Each statement and filter retains its own source revision, suppression,
 authorization and erasure roles. A replay must preserve the receiving transactions already recorded.
 
+For ordinary delivery each connection may prepare the fixed lock and page
+claim and the single-subject receiver check. A single target name and a
+one-edge outbound page have their own statements. Wider name, receiver
+and outbound inputs keep independent planning. Only the exact compiled
+SQL receives each name. A query-only command forwards all current inputs
+in the same config as the name, including through a deadline wrapper.
+Every probe still runs in its own caller's snapshot. Preparation carries
+no prior result, transaction, grant or page membership to another request.
+
+The [initial Links receiver](initial-link-page.ts) can combine 2–32 births
+with one direct target. Each source has one new Global, named relation and no
+other Links duty. Under the shared Links and Page lifecycle, an ordered discovery
+grant can write the inverse set before the holders. Its [native claims](links-claim-initial-inverse.sql)
+require the immediate next position at each active home, all three original
+event payloads, current compact assertions, direct identities, original commits
+and every newly installed inverse with the target transaction ID. A missing
+proof rolls back the set. Only the target commits. Each ordinary `in:` receipt
+survives restart until its own Links checkpoint passes the original.
+
+Discovery acknowledges zero such sources. Each still owes its holder transaction
+and the check for a concurrent target rename. Ordered delivery recognizes the
+inverse receipt even when the Page checkpoint has already advanced. A withdrawn
+source or a newer version retains its existing copy gate and tombstone order.
+No projection result substitutes for current read authorization or disclosure.
+
+When holders run first, the first committed holder closes the set of started
+copies. Each already owns a grant, has released its source read and has a
+bounded deadline. No grant waits for a future arrival. A failed holder cannot
+lend its proof. An isolated birth without a prepared holder still pays
+separate holder and target commits.
+
+The [signed Book opening](subject-birth-opening.ts) can prepare one compact
+named Global holder and its first count on the original writer. The existing
+visible target probe reads at most nine labels, accepting one through eight
+within 8 KiB from the sole foreign target. Only a receipt miss can allocate.
+After the ordinary fence, History and deferred checks, the
+[holder proof](../../db/semantic/migrations/20261215081458_prepare_named_link_at_birth.sql)
+requires this transaction's authenticated terminal original, exact three
+events, compact fact, direct identity and open copy gate. A missing proof or
+busy gate leaves the ordinary receiver responsible.
+
+The original keeps its actor, operator and write basis. A separate copy ID
+and outbound receipt identify only this physical row. Commit checks its
+coordinates, original, system seal and absence of personal roles, locator
+and basis. A mismatched proof aborts the whole creation. This creates no
+extra position and advances no consumer. After restart the ordinary receiver
+must still verify the committed receipt, ordered cut, current target and
+inverse. [Signed coverage](../../test/semantic/book-create-home.test.ts)
+includes replay, an unpaired restart, a forged original and a late role.
+
+The [private initial holder](../../db/semantic/migrations/20261215050020_receive_private_initial_holder.sql)
+can install one new named Global edge and its first counter under the closed
+[reservation executor](../command/projection.ts). The ordered grant must be
+immediately before the three exact original events. Require the terminal
+original's native transaction, current direct identity and visible first
+revision, a matching compact assertion, no candidate and the usual copy gate.
+Read target labels and type from their owner. The unchanged copy triggers,
+system actor seal and deferred absence of a personal role, locator or basis
+protect this separate receiving transaction. Other shapes and a definite
+pre-commit refusal keep the ordinary command and its own provenance.
+
+The private outbound receipt binds the original, observed active cut,
+receiving transaction and copy key until the Links checkpoint advances.
+Its receiver position is null. It creates no feed slot or author rights.
+An uncertain commit stops the grant. Restart reopens the receipt against the
+original native commit and active placement. A renamed or withdrawn copy
+cannot lend a prior key to a new inverse group. See the [lost reply,
+late role and grouped recovery tests](../../test/semantic/links.test.ts).
+
+The receiver [reopens each holder](links-initial-holders.sql) at its active source
+epoch and ordered checkpoint, with the exact outbound transaction, native commit
+and present source events. Discovery may still invite four or more ready homes to
+record their outbound pages independently. An interrupted or unpaired invitation
+keeps that receipt behind the unadvanced checkpoint for the next scan. Priority,
+minimized, deferred and multiple-change work keeps ordinary delivery.
+
+One target command checks current direct identity, type and order before applying
+the per-statement copy gates, erasure roles, revisions and counts. Ordered recovery
+checks for renames that missed the inverse, refreshing only a newer target key on a
+still-present holder. Each Links checkpoint retires only its own pages.
+When earlier work is parked, the [sparse scan](relation-publication-scan.ts)
+also checks the current name after both physical pages and before recording
+completion. A correction requires a live scan and direct receiver in its
+writer. On interruption the two physical receipts survive independently.
+See [sparse restart](../../test/semantic/context-default-current-reading.test.ts)
+and [signed rename and operator erasure](../../test/semantic/book-create-erasure.test.ts).
+
+When both relays share lifecycle, the same target command can install the
+[matching Page dependency](subject-pages-slices.md#partition-local-dependency-delivery).
+For N eligible origins this costs one target commit plus a separate holder
+commit per origin that did not already prepare its copy at creation.
+A lone private holder without an invitation can use that same target command
+when the Page checkpoint immediately precedes its sole dependency. Reopen
+the copy against the committed private transaction and compare its exact
+type and order in the inverse writer. On a changed target roll back the
+direct attempt, use ordinary receiving and reconcile the current key. A
+missing Page cut retains the ordinary path. This adds one holder lookup on
+an eligible solo grant. An unchanged, paired installation avoids the later
+key reconciliation and a separate Page write.
+Target-first delivery also pays one bounded claim statement with point reads per
+source, one receipt per inverse, and ordinary holder recovery and key checks.
+Independent Page confirmation still runs. [Native coverage](../../test/semantic/links.test.ts)
+includes an altered payload, a lost result before eight holders, a rename
+after a private holder check, separate Page cuts and partial acknowledgement.
+
+#### Cost of preparing a named holder on the original home
+
+On 2026-12-15, a managed C diagnostic used the signed pipeline at
+`4c602c8a96af2`. Each batch submitted eight simultaneous authorized Book
+creations on eight previously unused homes. Each Book had one English
+label, a word count and the same foreign keyword. The control passed
+a null name-probe route at opening and used inverse-first discovery
+followed by ordinary scalar grants. The candidate used the visible
+target probe and prepared its own local holder. Both arms ran the same
+Links discovery with no independent Page checkpoint seeded.
+
+After one warm-up per arm, eight interleaved batches per arm verified
+128 pairs of outbound and inverse links. Each source head and Links
+checkpoint remained at the original position of one. Each candidate
+batch took one inverse command and no scalar grants. The table reports
+client query calls and elapsed batch
+time divided by eight, including failed attempts. Verification and
+fixture setup were outside the timed windows.
+
+| Mean per creation    | Control | Prepared at creation |
+| -------------------- | ------: | -------------------: |
+| Origin query calls   |  34.203 |               38.141 |
+| Links query calls    |  16.734 |                1.625 |
+| Combined query calls |  50.938 |               39.766 |
+| Origin wall ms       |  15.750 |               16.783 |
+| Links wall ms        |   5.640 |                1.552 |
+| Combined wall ms     |  21.390 |               18.335 |
+
+The 64 successful creations per arm needed 95 and 102 opening attempts
+respectively, with 31 and 38 rollback calls. The candidate added one
+local statement per attempt and increased measured creation time by
+6.6%. The 10.3-fold decrease in Links calls reduced combined wall time
+by 14.3%. These are isolated, closed-loop measurements on a fresh
+database. They do not measure request latency, mixed capacity, sustained
+throughput or the cost of many unrelated targets.
+
 ### Adopted contribution evidence
 
 The private Achievement receiver resolves one exact Global adoption revision. It compares the
@@ -2903,6 +3242,10 @@ on the same client; Global has no personal owner. Creator, adopter, provenance a
   fixed 4096-home routing discovery plus work proportional to this account's source records. Subject source pages
   compose mapping source/control collects and Source fence children, including hidden write_basis and outbox
   writes, before effects, and persist continuation so an affordable call finishes the native all-home walk.
+  A [retained original gate](account-erasure-source-gate.ts) needs a committed mapping effect and its exact
+  receipt at the published job's active control home. Before and after the hold, fund six local points
+  and four control points per claimed gate. The held Subject must still match the gate creator, transaction,
+  job and epoch. Changed evidence or an open source hold leaves the cursor pending.
   Empty sealed homes charge a page/seek read then one hold and one transfer command; the independent terminal
   proof is walked after the page cursor. Permanent applicability,
   per-home receipts and delivery cursors survive process loss and workflow replay. Native growth captures all SQL
@@ -2913,6 +3256,22 @@ on the same client; Global has no personal owner. Creator, adopter, provenance a
 - Growth check: `test/semantic/growth-account-erasure-local.test.ts` and
   `test/semantic/account-erasure-local-runtime.test.ts`; default composition is covered by `work-module.test.ts`.
   The owning contract retains historical-coverage, full shared-custody and final-ACK launch requirements.
+
+#### Locator receipt handoff
+
+- Touches: [admission](erasure-locator-admission.ts) checks each original against its present outbox event,
+  native delivery and Source commit. A companion transfers only to that same birth's terminal receipt or
+  durable work barrier. A singleton progress notice needs a current partition and neither a delivery nor
+  a locator at its exact position. An inline completion needs its paired present event and complete delivery.
+  Existing workflow custody, partial pages and scheduled continuations remain with their workflows.
+- Bound: at most 128 slots per Effects slice. After receipt insertion, at most three statements confirm
+  delivered births, open outstanding primary barriers and transfer eligible receipts. Each slot has a fixed
+  set of indexed probes by workflow or source coordinate, including the first locator at a delivery position.
+  Keep absence checks correlated inside the guarded update. Hashing unrelated history for each disjunction
+  makes a fixed slice grow with the whole queue. Replay repeats the proofs and rechecks mutable receipt state.
+- Growth check: `test/semantic/subject-page-publication-relay.test.ts` measures mixed admission and replay
+  against 256, 1,024 and 4,096 unrelated entries per table at one home. A separate serializable probe checks
+  for table-wide read predicates on dense history. The relay keeps its normal transaction isolation.
 
 ### Distinct origins in the erasure Source directory
 
@@ -3204,6 +3563,18 @@ integrations.
   `test/semantic/publication-native-hooks.test.ts`: `publication language admission and rank priority use only currently disclosed selections`.
 
 ### Durable publication store cost
+
+The first transition from zero visible Subjects checks for a complete original at the deferred source fence.
+Only the affected home is read. Seek at most two physical keys in bootstrap order, including hidden Subjects.
+A sole visible original must share the writer transaction with its create revision, erasure source commitment
+and a completed generation-one Page with known evidence and a positive change position. This adds three
+point probes and avoids a bootstrap command and the two fixed home-map reads around that command.
+Dependencies and holder deliveries keep their ordinary ordering and current checks. A second birth on a
+visible home never enters this trigger. Existing pending work and leases stay untouched.
+
+A hidden neighbour, an early check or incomplete evidence keeps the normal bootstrap. The
+[bootstrap checks](../../test/semantic/subject-page-bootstrap.test.ts) exercise the mounted Book writer twice
+on one home, its keyword dependency, legacy discovery, incomplete publication and serializable predicate locks.
 
 - Touches: one route-led publication/lease/checkpoint range and at most 32 supplied repair or owner fanout keys.
 - Bound: home-checked transactions, generation/version CAS and idempotent identities; no cross-home write or global

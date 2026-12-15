@@ -33,7 +33,7 @@ import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readFences } from '../content/source-fences.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import { currentReadSnapshot, withReadTransaction } from './read.ts';
+import { currentReadSnapshot, withReadTransaction, withSingleStatementObservation } from './read.ts';
 import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
 import {
   BOOK_KEYWORD_PREFIX_LIMIT,
@@ -271,11 +271,11 @@ function relationHeaderOperands(subjects: readonly { id: string; route: number }
   });
 }
 
-async function readRelationHeadersOnSnapshot(
+export async function readRelationHeadersOnSnapshot(
   tx: CommandTransaction,
   subjects: readonly { id: string; route: number }[],
   homes: readonly number[],
-  purpose: 'book-keyword' | 'source',
+  purpose: 'book-keyword' | 'source' | 'book-opening',
 ) {
   const operands = relationHeaderOperands(subjects);
   const {
@@ -284,8 +284,10 @@ async function readRelationHeadersOnSnapshot(
     name:
       purpose === 'book-keyword'
         ? 'semantic_search_book_keyword_closing_headers_v1'
-        : 'semantic_search_source_relation_headers_v1',
-    text: `/* semantic:${purpose}:closing-headers */\n${relationHeadersOnSnapshot(operands.length + 1)}`,
+        : purpose === 'book-opening'
+          ? 'semantic_search_book_opening_headers_v1'
+          : 'semantic_search_source_relation_headers_v1',
+    text: `/* semantic:${purpose}:${purpose === 'book-opening' ? 'headers' : 'closing-headers'} */\n${relationHeadersOnSnapshot(operands.length + 1)}`,
     values: [...operands, homes],
   });
   return observed;
@@ -564,7 +566,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           : undefined;
       const headers =
         batched && batched.length <= MAX_RELATION_FACET_PROBES
-          ? await inSearchSnapshot(pool, async (client) => {
+          ? await withSingleStatementObservation(pool, async (client) => {
               const observed = await readRelationHeadersOnSnapshot(client, batched, [...groups.keys()], 'source');
               return new Map(observed?.subjects.map((subject) => [subject.id, subject]));
             })
@@ -1759,9 +1761,10 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       releases: ReadonlyMap<string, Release>,
       partition: number | null,
       noActiveStatements: boolean,
+      original?: { runtime: NonNullable<Prepared['runtime']>; selected: SelectedStatement[] },
     ): Promise<Prepared> {
       const deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
-      const runtime = await activeRelease(client);
+      const runtime = original?.runtime ?? (await activeRelease(client));
       const keywordSamples = new Map<string, number>();
       const prepared: Prepared = {
         complete: true,
@@ -1772,7 +1775,8 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         subjects: [],
         keywordSamples,
       };
-      const requests: { route: number; subject_id: string; property: string }[] = [];
+      const requests: { route: number; subject_id: string; properties: string[] }[] = [];
+      let remaining = 1000;
       for (const subject of subjects) {
         const release = runtime?.release;
         const properties = release
@@ -1788,31 +1792,53 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           if (bookKeywords && properties.includes('schema:keywords')) keywordSamples.set(subject.id, 0);
           continue;
         }
-        // Combining homes must preserve each ordinary home's complete admitted window.
-        if (partition === null && properties.length * MAX_RELATION_FACET_VALUES > 1000)
-          return { ...prepared, complete: false };
-        for (const property of properties) {
-          if (partition !== null && requests.length >= 1000) break;
-          requests.push({ route: subject.route, subject_id: subject.id, property });
-          if (bookKeywords && property === 'schema:keywords') keywordSamples.set(subject.id, 0);
-        }
+        // A cohort has one original per home. Admit the actual selected keys
+        // under each home's limits even when the release names many facets.
+        const admitted = properties.slice(0, partition === null ? 1000 : remaining);
+        if (!admitted.length) continue;
+        if (partition !== null) remaining -= admitted.length;
+        requests.push({ route: subject.route, subject_id: subject.id, properties: admitted });
+        if (bookKeywords && admitted.includes('schema:keywords')) keywordSamples.set(subject.id, 0);
       }
       if (requests.length) {
         const inputLimit = partition === null ? subjects.length * 1000 : 1000;
-        prepared.rows = (await readBatch.run(
-          partition !== null && subjects.length === 1
-            ? preparedStatementClient(client, readBatch['~standard'].query.text, 'semantic_search_one_relations_v1')
-            : client,
-          {
-            partition_no: partition,
-            requests,
-            property_limit: MAX_RELATION_FACET_VALUES,
-            input_limit: inputLimit,
-          },
-        )) as SelectedStatement[];
+        // The compact original contains the entire active selection in
+        // native property/slot/candidate order, below every facet limit.
+        prepared.rows = original
+          ? original.selected.filter((row) =>
+              requests.some((key) => key.subject_id === row.subject_id && key.properties.includes(row.property)),
+            )
+          : ((await readBatch.run(
+              partition === null
+                ? preparedStatementClient(
+                    client,
+                    readBatch['~standard'].query.text,
+                    'semantic_book_cohort_relations_v1',
+                  )
+                : subjects.length === 1
+                  ? preparedStatementClient(
+                      client,
+                      readBatch['~standard'].query.text,
+                      'semantic_search_one_relations_v2',
+                    )
+                  : client,
+              {
+                partition_no: partition,
+                requests,
+                property_limit: MAX_RELATION_FACET_VALUES,
+                input_limit: inputLimit,
+              },
+            )) as SelectedStatement[]);
         // Limits apply to raw active keys before eligibility and disclosure. A full
         // window could have omitted rows from this property or another request.
-        if (prepared.rows.length >= inputLimit) keywordSamples.clear();
+        if (partition === null) {
+          const counts = new Map<string, number>();
+          for (const row of prepared.rows) {
+            const count = (counts.get(row.subject_id) ?? 0) + 1;
+            counts.set(row.subject_id, count);
+            if (count >= 1000) keywordSamples.delete(row.subject_id);
+          }
+        } else if (prepared.rows.length >= inputLimit) keywordSamples.clear();
         for (const row of prepared.rows) {
           if (!prepared.releases.has(row.release))
             prepared.releases.set(row.release, await readRelease(client, row.release));

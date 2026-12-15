@@ -76,6 +76,9 @@ import {
   type DeferBookOpeningCheck,
 } from './stock-book-rank-openings.ts';
 import type { StockBookRankOpening } from '../stock-book-rank-window.ts';
+import { createPublicBookIssuers, type BookIssue } from './public-book-issuers.ts';
+import { createPublicBookReads } from './public-book-reads.ts';
+import { PublicBookSessions } from '../public-book-session.ts';
 import type { GeoClusterPage } from '@rezics/geo-contract';
 import {
   geoClusterPageSchema,
@@ -248,6 +251,12 @@ export function searchRoutes<App>(
       ),
   );
   const bookRankContinuations = createBookRankContinuations();
+  const publicBooks = new PublicBookSessions(pool);
+  const publicBookIssuers = createPublicBookIssuers();
+  const publicBookReads = createPublicBookReads<
+    { needsAdvanced: boolean; check: AccessCheck },
+    DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage | undefined
+  >(pool, clock, bookSearchOpeningGroups);
 
   const trending = createTrendingSearchesService({ pool, clock });
   const mounted = knowledgeDiscoveryRoutes(app, {
@@ -477,6 +486,7 @@ export function searchRoutes<App>(
           return { ...page, facetPreview: result };
         }
         const geoClusters = body.geoClusters;
+        const openedAt = { wall: Date.now(), monotonic: performance.now() };
         const { emptyRecoveryActions: _emptyRecoveryActions, geoClusters: _geoClusters, ...nativeBody } = body;
         const openBookGroups = () => admitAnonymousGroups(pool, bookSearchOpeningGroups, clock(), job.deadline);
         async function admitOpening(groupsOpened?: true, openBook: () => Promise<void> = openBookGroups) {
@@ -632,7 +642,7 @@ export function searchRoutes<App>(
         }
         async function recoveryForPage(
           permit: AdmissionYield,
-          page: { count: number; next: string | null; as_of: string; cut?: RecoveryCut | undefined },
+          page: { count: number; next: string | null; as_of: string; cut?: RecoveryCut | null | undefined },
           scope: NonNullable<Parameters<SearchService['search']>[4]>['scope'],
           active?: Awaited<ReturnType<typeof activeRelease>>,
         ): Promise<Static<typeof EmptyRecoverySchema> | undefined> {
@@ -668,6 +678,7 @@ export function searchRoutes<App>(
               await search.suggest(prefix, limit, body.languages, {
                 ...(page.cut
                   ? {
+                      ...(page.cut.pair && { recoveryPair: page.cut.pair }),
                       recoveryCut: (current: RecoveryCut | undefined) => {
                         cut = current;
                       },
@@ -731,11 +742,19 @@ export function searchRoutes<App>(
           else await verify();
           return { needsAdvanced, check };
         }
+        function detailCredit(page: Pick<DiscoveryHttpPage, 'hits'>, cursor: string) {
+          const originals = page.hits.flatMap(({ key }) =>
+            key.owner === 'semantic' && key.kind === 'schema:Book' ? [key.id] : [],
+          );
+          const credit = issueBookDetailAdmission(admission, cursor, originals);
+          if (credit) set.headers[BOOK_DETAIL_ADMISSION_HEADER] = credit;
+        }
         async function readMixed(
           permit: AdmissionYield,
           { needsAdvanced, check }: Awaited<ReturnType<typeof prepareMixed>>,
           stock?: StockBookRankOpening,
           rankRequest?: string,
+          issue?: BookIssue,
         ): Promise<DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage> {
           if (body.kindPage?.metadataOnly) {
             if (!discoveryKinds) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
@@ -755,12 +774,16 @@ export function searchRoutes<App>(
           if (!discovery) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
           const ownerAccess: Access | undefined = routeAccess();
           if (!ownerAccess) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
+          const session =
+            rankRequest && canShareBookGlobalRead(check) && stock?.kind !== 'borrow'
+              ? publicBooks.capture(rankRequest, openedAt)
+              : undefined;
           const observeRelationRelease = createActiveRelationReleaseObserver(pool, job.deadline);
           const bookDisclosure: { state: 'pending' | 'checked' | 'confirmed' } = { state: 'pending' };
           let continuedRank: string | undefined;
-          const opening = stock?.kind === 'open' ? stock : undefined;
+          const opening = stock?.kind === 'borrow' ? undefined : stock;
           const waitForBookOwner: AdmissionYield = (work, options) =>
-            stock?.kind === 'borrow' || opening?.members.length
+            stock?.kind === 'borrow' || (opening?.kind === 'open' ? opening.members.length : opening?.share)
               ? (options?.ifUnfunded ?? work)()
               : permit(work, options);
           let authorized = new Set<string>();
@@ -787,6 +810,7 @@ export function searchRoutes<App>(
               }
               bookDisclosure.state = 'checked';
             });
+          let frontier: RecoveryCut | null | undefined;
           const { bookDisclosureChecked: _reportedByOwner, ...page } = discoveryHttpPage(
             await searchHttpExecute(nativeBody, () =>
               discovery(
@@ -796,6 +820,15 @@ export function searchRoutes<App>(
                   access: ownerAccess,
                   actor,
                   deadline: job.deadline,
+                  ...(recoveryPreference !== false &&
+                    body.text &&
+                    !body.cursor &&
+                    !body.kindCursor &&
+                    !body.population && {
+                      recoveryCut: (cut: RecoveryCut | null) => {
+                        frontier = cut;
+                      },
+                    }),
                   ...(needsAdvanced && actor.kind === 'anonymous'
                     ? {
                         bookOwnerAdmission: {
@@ -805,6 +838,7 @@ export function searchRoutes<App>(
                         },
                         ...(stock && { bookStockRank: stock }),
                         bookDisclosure: {
+                          ...(session && { session }),
                           check: (client: Parameters<AccessCheck>[0]) => checkBook(client),
                           ...((opening?.share || opening?.seal) && {
                             checkGroup: (client: Parameters<AccessCheck>[0]) => checkBook(client, true),
@@ -830,21 +864,23 @@ export function searchRoutes<App>(
           );
           const emptyRecovery = await recoveryForPage(
             permit,
-            { count: page.hits.length, next: page.next, as_of: page.as_of },
+            { count: page.hits.length, next: page.next, as_of: page.as_of, cut: frontier },
             ownerAccess ? { access: ownerAccess, actor, deadline: job.deadline, routeKey } : undefined,
           );
           if (emptyRecovery !== undefined && !emptyRecoveryCheck().Check(emptyRecovery))
             throw new ProblemError('index_not_ready');
           if (bookDisclosure.state === 'confirmed') opening?.share?.confirm(authorized);
+          const proposed = bookDisclosure.state === 'confirmed' && session?.finish(page) === 'proposed';
           if (rankRequest && continuedRank && page.next === continuedRank && bookDisclosure.state === 'confirmed')
-            bookRankContinuations.issue(admission, rankRequest, continuedRank);
-          if (rankRequest && body.cursor && bookDisclosure.state === 'confirmed' && 'hits' in page) {
-            const originals = page.hits.flatMap(({ key }) =>
-              key.owner === 'semantic' && key.kind === 'schema:Book' ? [key.id] : [],
+            bookRankContinuations.issue(
+              admission,
+              rankRequest,
+              continuedRank,
+              opening?.share?.group,
+              undefined,
+              proposed ? issue?.proposed() : undefined,
             );
-            const credit = issueBookDetailAdmission(admission, body.cursor, originals);
-            if (credit) set.headers[BOOK_DETAIL_ADMISSION_HEADER] = credit;
-          }
+          if (rankRequest && body.cursor && bookDisclosure.state === 'confirmed') detailCredit(page, body.cursor);
           return {
             ...page,
             ...(emptyRecovery ? { emptyRecovery } : {}),
@@ -854,6 +890,13 @@ export function searchRoutes<App>(
         function mixed(shareStockRank = false): Promise<DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage> {
           set.headers['cache-control'] = 'private, no-store';
           let rankRequest: string | undefined;
+          const individual = (credited: boolean) =>
+            admission.run(
+              'normal',
+              job,
+              async (permit) => readMixed(permit, await prepareMixed(permit), undefined, rankRequest),
+              credited ? 'continuation' : 'entry',
+            );
           if (
             shareStockRank &&
             discovery &&
@@ -867,31 +910,107 @@ export function searchRoutes<App>(
             isBookViewRequest({ ...nativeBody, representation: 'discovery-v1' })
           ) {
             rankRequest = canonicalize({ ...nativeBody, cursor: undefined });
-            if (rankRequest && body.cursor === undefined) {
-              const request = rankRequest;
-              return bookRankOpenings(request, admission, job, {
+            const cursor = body.cursor;
+            const credit =
+              rankRequest && cursor ? bookRankContinuations.claim(admission, rankRequest, cursor) : undefined;
+            const openRank = (request: string, options?: { issue?: BookIssue; reentry?: true }) => {
+              // Only locally issued siblings can propose the same retained rank.
+              // A visitor that already used its preference rejoins at ordinary
+              // priority, apart from fresh continuations and First requests.
+              const group = credit?.session
+                ? (options?.reentry ? 'recheck:' : 'continue:session:') + credit.session + ':' + request
+                : credit?.group
+                  ? 'continue:' + credit.group
+                  : request;
+              return bookRankOpenings(group, admission, job, {
+                ...(cursor && { cursor }),
+                ...(options?.reentry && { reentry: true }),
                 joinDuringCapture: true,
                 prepare: prepareMixed,
-                read: (permit, prepared, stock) => readMixed(permit, prepared, stock, request),
+                read: (permit, prepared, stock) => readMixed(permit, prepared, stock, request, options?.issue),
                 share: {
                   check: async ({ needsAdvanced, check }, client, time) => needsAdvanced && (await check(client, time)),
-                  reply(page, { next, kindsNext }) {
-                    if (!('hits' in page) || !page.bookDisclosureChecked || page.next === null) return;
-                    bookRankContinuations.issue(admission, request, next);
+                  reply(page, { next, kindsNext }, group) {
+                    if (!('hits' in page) || !page.bookDisclosureChecked || (page.next === null) !== (next === null))
+                      return;
+                    if (!cursor && next === null) return;
+                    if (next) bookRankContinuations.issue(admission, request, next, group);
+                    if (cursor) detailCredit(page, cursor);
                     return { ...page, next, kinds: { ...page.kinds, next: kindsNext } };
                   },
                 },
               });
+            };
+            // Re-select the First cut only after queueing. A Next credit selects its
+            // own candidate, and never replaces signature and exact-state checks.
+            const published = (request: string) => {
+              if (!includeEligibility || (cursor && !credit?.session)) return;
+              const key = publicBooks.group(request, credit?.session);
+              const access = key && routeAccess();
+              if (!access || !key) return;
+              return publicBookReads(admission, job, key, !!cursor, {
+                async select() {
+                  const session = publicBooks.lookup(
+                    request,
+                    cursor,
+                    credit?.session,
+                    access,
+                    actor,
+                    job.deadline,
+                    clock().getTime(),
+                  );
+                  return session && (await session.eligible()) ? session : undefined;
+                },
+                prepare: prepareMixed,
+                async reply(_permit, session, prepared) {
+                  if (session && prepared && canShareBookGlobalRead(prepared.check)) {
+                    const held = await session.reply();
+                    if (held) {
+                      if (held.next) bookRankContinuations.issue(admission, request, held.next, undefined, session.id);
+                      if (cursor) detailCredit(held, cursor);
+                      return held;
+                    }
+                  }
+                  // Leave this permit before any member re-enters at the
+                  // original deadline. A Next must reopen the signed rank.
+                },
+              });
+            };
+            if (!rankRequest) return individual(false);
+            const request = rankRequest;
+            if (cursor !== undefined) {
+              const finish = credit?.pending?.resume();
+              const retained = async () => {
+                const held = published(request);
+                if (held) {
+                  const page = await held;
+                  if (page) return page;
+                  return credit && credit.expires > Date.now()
+                    ? openRank(request, { reentry: true })
+                    : individual(false);
+                }
+                return credit?.group || credit?.session ? openRank(request) : individual(!!credit);
+              };
+              return finish ? retained().finally(finish) : retained();
             }
+            const cold = async () => {
+              if (!includeEligibility || bookRankOpenings.enrolling(admission, request)) return openRank(request);
+              const position = publicBookIssuers(admission, request, job);
+              if (!position) return openRank(request);
+              if ('wait' in position) {
+                await position.wait;
+                return (await published(request)) ?? openRank(request);
+              }
+              try {
+                return await openRank(request, { issue: position.issue });
+              } finally {
+                position.issue.finished();
+              }
+            };
+            const held = published(request);
+            return held ? held.then((page) => page ?? cold()) : cold();
           }
-          const credited =
-            rankRequest && body.cursor && bookRankContinuations.claim(admission, rankRequest, body.cursor);
-          return admission.run(
-            'normal',
-            job,
-            async (permit) => readMixed(permit, await prepareMixed(permit), undefined, rankRequest),
-            credited ? 'continuation' : 'entry',
-          );
+          return individual(false);
         }
         async function catalogue(): Promise<SearchHttpResponse> {
           return runBookCatalogueRead(admission, job, async (permit) => {

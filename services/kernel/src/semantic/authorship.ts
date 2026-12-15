@@ -1,3 +1,4 @@
+import { beginSubjectBirthInstall } from '../command/subject-birth.ts';
 import { currentCommand, type CommandTransaction } from '../command/command.ts';
 import { creationDeclares } from '../access/parent-creation.ts';
 import { initializeResourceGrants, initializeSubjectBirthGrants } from '../access/resource-initialization.ts';
@@ -45,7 +46,13 @@ export function matchesEnrolledSubjectBirth(
 
 export async function initializeRevisionAuthorship(
   tx: CommandTransaction,
-  input: Readonly<{ subject: string; revision: number; batchInitialGrants?: boolean }>,
+  input: Readonly<{
+    subject: string;
+    revision: number;
+    batchInitialGrants?: boolean;
+    directBook?: boolean;
+    birthReceipt?: string | undefined;
+  }>,
 ): Promise<void> {
   const route = routeOf(input.subject);
   if (route === null || !Number.isSafeInteger(input.revision) || input.revision < 1)
@@ -61,13 +68,16 @@ export async function initializeRevisionAuthorship(
   const declaredSubject = input.revision === 1 && creationDeclares(tx, subject);
   if (!declaredRevision) throw new TypeError('Revision authorship resource was not declared');
 
-  if (!(await enrollRevisionErasureSource(tx, route, input.subject, input.revision, declaredSubject)))
+  if (
+    !(await enrollRevisionErasureSource(tx, route, input.subject, input.revision, declaredSubject, input.birthReceipt))
+  )
     throw new TypeError('Original native revision is missing from the current command body');
   if (declaredSubject) {
     enrolledBirths.set(tx, { subject: input.subject, route, firstRevision: anchor.id });
   }
   try {
     if (declaredSubject && input.batchInitialGrants) {
+      if (input.directBook) beginSubjectBirthInstall(tx);
       await initializeSubjectBirthGrants(tx, { subject, revision: anchor, creator });
     } else {
       await initializeResourceGrants(tx, { resource: anchor, type: 'semantic.revision', creator });

@@ -11,7 +11,12 @@ import { itemFacts } from '../../src/semantic/item.ts';
 import { updateSubjectIdentity } from '../../src/semantic/subject.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
-import { checkGrowth, openGrowthDatabase, seed, type Population, type Row } from '../support/growth.ts';
+import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
+import {
+  assertPublicationHistory,
+  seedSubjectPagePopulation,
+  subjectPageAxes,
+} from './support/subject-page-population.ts';
 import { openSemanticTestDatabase } from './support/database.ts';
 
 // Shared interface declarations only: importing these types never registers this test elsewhere.
@@ -447,138 +452,7 @@ test('native publication transition and current proof cost excludes unrelated co
       clock,
       routeKey,
     });
-    for (const axis of ['population', 'noindex', 'history', 'degree'] as const) {
-      const population: Population = {
-        name: `native-publication-${axis}`,
-        hotPartition: route >> 4,
-        rows: ({ ordinal }) => {
-          const otherRoute = axis === 'population' ? route ^ 0xfff0 : route;
-          const id = newId(otherRoute);
-          const tx = randomUUID();
-          if (axis === 'history')
-            return {
-              'semantic.revision': [
-                {
-                  route,
-                  subject_id: subject.id,
-                  revision: ordinal + 2,
-                  kind: 'propose',
-                  release: bundledDigest,
-                  recorded_transaction_id: tx,
-                },
-              ],
-              'semantic.candidate': [
-                {
-                  route,
-                  subject_id: subject.id,
-                  candidate_id: newId(route),
-                  slot_id: newId(route),
-                  property: 'schema:inLanguage',
-                  rank: 'normal',
-                  statement: { value: { type: 'value', content: 'ja' }, qualifiers: [], references: [] },
-                  release: bundledDigest,
-                  revision: ordinal + 2,
-                  origin: 'proposal',
-                  view_order: 0,
-                },
-              ],
-            };
-          const rows: Record<string, Row[]> = {
-            'semantic.subject': [
-              {
-                route: otherRoute,
-                subject_id: id,
-                type: axis === 'degree' ? 'schema:Person' : 'schema:Book',
-                recorded_transaction_id: tx,
-                current_facts: 1,
-                current_release: bundledDigest,
-              },
-            ],
-            'semantic.revision': [
-              {
-                route: otherRoute,
-                subject_id: id,
-                revision: 1,
-                kind: 'create',
-                release: bundledDigest,
-                recorded_transaction_id: tx,
-              },
-            ],
-            'semantic.fact': itemFacts(id, { labels: { en: `Unrelated ${ordinal}` } }).map((f) => ({
-              ...f,
-              route: otherRoute,
-              subject_id: id,
-              recorded_transaction_id: tx,
-              release: null,
-              relation: false,
-            })),
-          };
-          if (axis === 'degree') {
-            const relation = itemFacts(
-              subject.id,
-              { statements: { 'schema:author': [statement('schema:author', id)] } },
-              'schema:Book',
-              bundledRelease,
-            )[0]!;
-            rows['semantic.fact']!.push({
-              ...relation,
-              route,
-              subject_id: subject.id,
-              recorded_transaction_id: tx,
-              release: bundledDigest,
-              relation: true,
-            });
-            rows['semantic.outbound_link'] = [
-              {
-                route,
-                subject_id: subject.id,
-                property: 'schema:author',
-                context_id: GLOBAL_CONTEXT,
-                filter_value: '00000000-0000-0000-0000-000000000000',
-                order_key: String(ordinal).padStart(8, '0'),
-                target_subject_id: id,
-                statement_id: relation.statement_id,
-                slot_id: relation.slot_id,
-                relation: true,
-                source_type: 'schema:Book',
-                source_revision: 1,
-                target_type: 'schema:Person',
-                value: 'value',
-                present: true,
-                recorded_transaction_id: tx,
-              },
-            ];
-            rows['semantic.inbound_link'] = [
-              {
-                route,
-                subject_id: id,
-                property: 'schema:author',
-                source_subject_id: subject.id,
-                statement_id: relation.statement_id,
-                source_revision: 1,
-                present: true,
-                recorded_transaction_id: tx,
-              },
-            ];
-          }
-          return rows;
-        },
-        finish: async (admin, range) => {
-          if (axis !== 'history')
-            await admin.query(
-              `INSERT INTO semantic.partition_subjects(partition_no,visible) VALUES ($1,$2)
-            ON CONFLICT(partition_no) DO UPDATE SET visible=semantic.partition_subjects.visible+EXCLUDED.visible`,
-              [(axis === 'population' ? route ^ 0xfff0 : route) >> 4, range.to - range.from],
-            );
-          if (axis === 'degree')
-            await admin.query(
-              `INSERT INTO semantic.outbound_link_count(route,subject_id,property,filter_value,value)
-            VALUES ($1,$2,'schema:author','00000000-0000-0000-0000-000000000000',$3)
-            ON CONFLICT(route,subject_id,property,filter_value) DO UPDATE SET value=EXCLUDED.value`,
-              [route, subject.id, range.to],
-            );
-        },
-      };
+    for (const axis of subjectPageAxes) {
       const report = await checkGrowth(db, {
         name: `native publication transition and current proof: ${axis}`,
         scales: [1, 8, 64],
@@ -586,10 +460,13 @@ test('native publication transition and current proof cost excludes unrelated co
         repetitions: 3,
         bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
         grow: async (database, scale, previous) => {
-          await seed({ pool: database.pool, admin: database.admin }, population, {
-            from: previous * 32,
-            to: scale * 32,
-          });
+          await seedSubjectPagePopulation(
+            database,
+            axis,
+            key,
+            { from: previous * 32, to: scale * 32 },
+            { editor: growthAccounts.editor, post: command },
+          );
         },
         operation: async () => {
           now = new Date(now.getTime() + 1000);
@@ -603,6 +480,7 @@ test('native publication transition and current proof cost excludes unrelated co
         },
       });
       expect(report.samples.map(({ scale }) => scale)).toEqual([1, 8, 64]);
+      assertPublicationHistory(report);
       for (const sample of report.samples) {
         expect(sample.repetitions).toHaveLength(3);
         const names = Object.keys(sample.cost.relations);

@@ -1,3 +1,5 @@
+import type { PoolClient } from 'pg';
+import { bookDetailLabelKeys, bookDetailLabelSql } from './book-detail-label.ts';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import {
   anonymousSubjectObservationSql,
@@ -32,7 +34,7 @@ import {
   type BookSummaryClosingRow,
   summaryKeys,
 } from './book-summary-publication-inputs.ts';
-import { withReadTransaction } from './read.ts';
+import { withBookDetailObservation, withReadTransaction } from './read.ts';
 import type { SubjectSummaryBatchAuthorizer } from './subject-reading-application.ts';
 
 const created = 'com.rezics.subject.created.v1';
@@ -95,17 +97,28 @@ CROSS JOIN LATERAL (${bookSummaryClosingInputsSql({
 
 // Observe Access's wall deadline after all live closing inputs are materialized.
 // Media and Source Fence dependencies use the regular Access formula.
-const currentSummaryWithAccess = `WITH closed AS MATERIALIZED (${currentSummary})
+const currentSummaryWithAccess = `WITH closed AS MATERIALIZED (${currentSummary}), selected AS MATERIALIZED (
 SELECT closed.*,
+  CASE WHEN variant#>'{summaryInputs,representatives}'='[]'::jsonb
+    AND EXISTS (
+      SELECT FROM jsonb_array_elements(variant#>'{summaryInputs,basis,homes}') old
+      JOIN jsonb_array_elements(closed.homes) live ON old->'partition'=live->'partition'
+      WHERE (old->>'partition')::integer=($1::integer[])[1]/16
+        AND (old->>'revision') IS DISTINCT FROM (live->>'revision')
+    ) THEN (${bookDetailLabelSql('($1::integer[])[1]', '($2::uuid[])[1]', '$5::uuid', '$6::uuid', '$7')})
+  END AS "currentLabels"
+FROM closed)
+SELECT selected.*,
   CASE WHEN variant#>'{summaryInputs,media}'='null'::jsonb AND variant#>'{summaryInputs,reference}'='null'::jsonb
     THEN ${anonymousSubjectObservationSql(
       "array_remove(ARRAY[(($2::uuid[])[1])::text,variant#>>'{summaryInputs,edition}'],NULL)",
       '$4',
     )}
   END AS "accessObservation"
-FROM closed`;
+FROM selected`;
 
 type SummaryRow = BookSummaryClosingRow & {
+  currentLabels?: Record<string, string> | null;
   variant: Omit<BookCardVariant, 'result'>;
   home_count: number;
   accessObservation?: AnonymousSubjectReadObservation | null;
@@ -123,46 +136,45 @@ export async function readPublishedBookSummary(
   if (route === null || !supportsLanguages(languages)) return;
   const prepared = await preparePublishedBookSummary(deps, original, languages, digest, prepareDecisions);
   if (!prepared) return;
-  const summary = await withReadTransaction(
-    deps.pool,
-    async (client) => {
-      const values = [[route], [original], languages.join(',')];
-      const close = (row: SummaryRow | undefined, decide?: AnonymousSubjectDecision) =>
-        row?.variant
-          ? prepared.confirm(
-              client,
-              { original, ...row.variant },
-              bookSummaryClosingObservation(row, row.home_count),
-              decide,
-            )
-          : Promise.resolve(undefined);
-      if (prepared.anonymousSubjectRead)
-        return prepared.anonymousSubjectRead.read(
-          client,
-          async (bounded, databaseDeadline) => {
-            const {
-              rows: [row],
-            } = await bounded.query<SummaryRow>({
-              name: 'semantic_book_card_summary_with_access_v1',
-              text: currentSummaryWithAccess,
-              values: [...values, databaseDeadline],
-            });
-            return { row, ...(row?.accessObservation && { observation: row.accessObservation }) };
-          },
-          close,
-        );
-      const {
-        rows: [row],
-      } = await client.query<SummaryRow>({
-        name: 'semantic_book_card_summary_with_inputs_v1',
-        text: currentSummary,
-        values,
-      });
-      return close(row);
-    },
-    deps.deadline,
-    { batchTransactionSetup: true },
-  );
+  const read = async (client: PoolClient) => {
+    const values = [[route], [original], languages.join(',')];
+    const close = (row: SummaryRow | undefined, decide?: AnonymousSubjectDecision) =>
+      row?.variant
+        ? prepared.confirm(
+            client,
+            { original, ...row.variant },
+            bookSummaryClosingObservation(row, row.home_count),
+            decide,
+            row.currentLabels,
+          )
+        : Promise.resolve(undefined);
+    if (prepared.anonymousSubjectRead)
+      return prepared.anonymousSubjectRead.read(
+        client,
+        async (bounded, databaseDeadline) => {
+          const {
+            rows: [row],
+          } = await bounded.query<SummaryRow>({
+            name: 'semantic_book_card_summary_with_access_v2',
+            text: currentSummaryWithAccess,
+            values: [...values, databaseDeadline, ...bookDetailLabelKeys(original, languages)],
+          });
+          return { row, ...(row?.accessObservation && { observation: row.accessObservation }) };
+        },
+        close,
+      );
+    const {
+      rows: [row],
+    } = await client.query<SummaryRow>({
+      name: 'semantic_book_card_summary_with_inputs_v1',
+      text: currentSummary,
+      values,
+    });
+    return close(row);
+  };
+  const summary = prepared.anonymousSubjectRead
+    ? await withBookDetailObservation(deps.pool, read, deps.deadline)
+    : await withReadTransaction(deps.pool, read, deps.deadline, { batchTransactionSetup: true });
   // The closure has validated the captured packet, and its backend has returned to the pool.
   return summary === undefined ? undefined : structuredClone(summary);
 }
@@ -481,6 +493,9 @@ export function createBookCardPublicationEffect(runtime: PublicationRuntime, evi
   return {
     name: 'semantic_book_card_publication',
     types: [created, SUBJECT_REVISED, SUBJECT_MERGED, visibilityChanged, statementVisibilityChanged],
+    // There is no prior rendition to invalidate at birth. The native warmer
+    // covers absent cards and a cold read resolves the authoritative sources.
+    isNoop: (event: Readonly<CloudEvent>) => event.type === created,
     async run(event: CloudEvent) {
       if (event.type === SUBJECT_REVISED) {
         const kind = (event.data as { kind?: string } | null)?.kind;

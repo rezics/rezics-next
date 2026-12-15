@@ -110,10 +110,10 @@ Implement these semantic-owned tables (names are the handoff, not existing DDL):
 | `semantic.subject_page_repair`           | PK `(route, subject_id)`; runnable index `(route, state, available_at, subject_id)` | generation, phase, source key, high-water/replay position, durable repair continuation and lease                                                                                  |
 | `semantic.subject_page_fanout`           | PK `(route, owner_kind, owner_key, change_id)`                                      | original effective time, last reverse-dependency key and durable completion state                                                                                                 |
 
-Witness slots contain at most eight component identities, not copied truth.
-Store component history and dependencies outside the constant-size publication
-row. A generation swap exposes a completed projection; every HTTP inclusion
-still needs current proof. Exact-key lookup indexes serve original gates,
+Witness slots contain at most eight component identities. The publication row can
+also hold one [bounded initial change window](#initial-change-window). Dependencies
+and all subsequent history live separately. A generation swap exposes a completed
+projection. Every HTTP inclusion still needs current proof. Exact-key lookup indexes serve original gates,
 component state and owner checks. Reverse fanout reads only the asynchronous owner-home
 `subject_page_owner_dependency` range, using ordered key windows, never all
 dependents in one transaction. Its `route`, and the fanout row's `route`, equal
@@ -122,6 +122,40 @@ local. Bootstrap checkpoints remain partition-led. Aggregate readiness checks
 bounded metadata at each of the fixed 4096 partition homes, with no global
 job-table scan or lease. The source candidate index remains the
 candidate primitive's authority; publication rows do not replace traversal.
+
+## Initial change window
+
+An [ordered original](subject-page-publication-initial-cut.sql) can install one
+immutable prefix of the Page ledger on its empty, ready, generation-one point in
+the same transaction. Every component must be distinct, previously absent and now
+shown. Retain one to eight ordered entries, at most 4 KiB of JSON text in total.
+Each entry carries its kind, ASCII identity of at most 96 bytes, SHA-256 digest,
+position and original change ID. The shared known effective time stays in a
+separate timestamp, independent of the evolving public time. This gives every
+entry source version one, the exact absence-to-shown transition, and the same
+non-label witnesses as a scalar install. Retain each forward dependency, its
+version and its delivery event in the usual way. A larger, hidden, partial or
+unsupported opening uses scalar storage throughout. Failure to prove a clean
+point or to install all dependencies aborts the ordered attempt.
+
+The point lock serializes edits. Replaying an original change ID adds nothing.
+The database rejects any new change reusing a retained position or ID. The first
+scalar edit of a retained component starts at version two and preserves the
+maximum effective time. Even a hidden or newer-generation component shadows the
+original identity. Generation-one witness selection merges at most eight indexed
+results with at most eight unshadowed initial candidates. Other generations use
+their own indexed results. [Replay](subject-page-publication-replay.sql) takes
+the remaining initial positions, then seeks only the unfilled part of the
+requested window in the change index. It expands evidence for at most 32 entries
+and uses one optional key as a sentinel.
+
+For `N` shown components including `W` non-label witnesses, this avoids `2N`
+scalar rows, `2N` change index entries, `N` component keys and `W` witness
+entries. A label, a Fact and a relation avoid six rows and eleven index
+entries. The existing point update now writes more bytes. Account for the
+larger row, possible out-of-line storage and later edit costs in measurements.
+The [signed original fixture](../../test/semantic/book-create-home.test.ts)
+covers the first withdrawal, replay across the boundary and an oversized opening.
 
 ## Local mutation and effective-time hooks
 
@@ -151,6 +185,22 @@ stays unknown until a proven new public change supplies an effective time;
 subsequent replay/rebuild preserves that established time.
 
 ## Foreign catch-up and production integration
+
+For a complete source suffix with one reverse dependency, the
+[relay](subject-page-publication-relay.ts) can group two to 32 distinct source
+homes addressed to one receiving partition. Each input keeps its own event ID,
+source version, component, effective time and evidence. One serializable command
+conditionally upserts each key and observes any existing owner change in the same
+snapshot. Each newer installed key already affected by an owner change emits its
+own repair. An entirely replayed page makes no change. A competing owner update
+must either observe the new dependency or cause the late delivery to repair it.
+The shared [checkpoint comparison](../events/README.md#shared-changes-at-discovery)
+applies to just the covered sources. Mixed or larger inputs keep individual delivery.
+
+The initial sweep can encounter a page already fully prepared in the original
+command. It leaves a ready generation one with nonzero change position and identical
+completed position intact. Missing, unready and later generations retain the normal
+bootstrap rules. Foreign owner repair has independent durable work.
 
 The approved shared time covers semantic facts the public subject page shows:
 adopted facts, public labels, selected cover and shown relations. Imported tuple

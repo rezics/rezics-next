@@ -84,6 +84,8 @@ import {
   assertDiscoveryCapabilityBinding,
 } from './generations.ts';
 import { discoveryIndexName } from './indices.ts';
+import { readDiscoveryRecoveryFreshness } from './recovery-freshness.ts';
+import { recoveryCut } from './recovery-cut.ts';
 import { createSearchDisclosureApplication } from './disclosure-application.ts';
 import { analyzeInstalledMany } from './engine-analysis.ts';
 import type { SearchDisclosureApplication } from './disclosure-application.ts';
@@ -104,6 +106,8 @@ import {
   openPublicFilterCoveragePage,
   type BookPageDisclosureCheck,
   type BookPagePresentationClose,
+  type BookRankEvent,
+  type ObserveBookRank,
   type PublicFilterCaptureWitness,
   type PublicFilterCoveragePage,
 } from './public-filter-coverage-page.ts';
@@ -118,7 +122,18 @@ export type DiscoveryServingObservation = Readonly<{
   homeCost?: ReturnType<ReturnType<typeof createHomeOrderBudget>['observedCost']>;
   remainingAtStartMs?: number;
   subjectHome?: SubjectHomePositionObservation;
-  stage: 'allocation' | 'capture' | 'query' | 'current' | 'presentation' | 'repair' | 'capability' | 'final';
+  rankRole?: 'first' | 'borrow' | 'next';
+  rankGroupSize?: number;
+  stage:
+    | 'allocation'
+    | 'capture'
+    | 'query'
+    | 'current'
+    | 'presentation'
+    | 'repair'
+    | 'capability'
+    | 'final'
+    | 'book_rank';
   result:
     | 'no_active_generation'
     | 'active'
@@ -132,11 +147,23 @@ export type DiscoveryServingObservation = Readonly<{
     | 'published_realm_reader_missing'
     | 'book_cards_opened'
     | 'book_cards_recovering'
+    | 'session_reused'
+    | 'session_changed'
+    | 'session_stock'
+    | 'session_parent'
+    | 'session_inputs'
+    | 'session_identity'
+    | 'session_scope'
+    | 'session_owner'
+    | 'session_lifetime'
+    | 'session_access'
+    | 'session_sealed'
     | 'list_facts_changed'
     | 'public_figures_changed'
     | 'finished'
     | ProblemError['code']
     | DiscoverySubjectRefusal
+    | BookRankEvent
     | BookRankDisclosureRefusal
     | PublicFilterConsumerUnavailable['reason'];
 }>;
@@ -164,8 +191,11 @@ export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
       waitForRank?: AdmissionYield;
       signal?: AbortSignal;
       resume?: BookRankWindowCursor;
+      stockUntil?: number;
       stockFirst?: StockBookRankBorrow;
+      publicSession?: import('./public-book-session.ts').BookSessionCapture;
       observeRefusal?(reason: BookRankDisclosureRefusal): void;
+      observeRank?: ObserveBookRank;
     }>,
   ): Promise<RankedBookWindow | undefined>;
   observeServing?(observation: DiscoveryServingObservation): void;
@@ -445,6 +475,7 @@ export function createDefaultDiscoverySearch(
   const pending = new Set<Promise<unknown>>();
   const retained = new Set<RetainedDiscoveryRead>();
   let closed = false;
+  const sessionOpen = () => !closed;
   let closing: Promise<void> | undefined;
   const open = (
     principal: Parameters<RetainedDiscoverySearch>[0],
@@ -461,6 +492,11 @@ export function createDefaultDiscoverySearch(
     const execute = async () => {
       let operations: PublicDiscoveryConsumerOperations | undefined;
       const bookRequest = isBookViewRequest(request);
+      // Seal returning visitors before selecting any current owner or release.
+      // A later visitor must make a new selection even for the same held rank.
+      const returning = context.bookStockRank?.kind === 'continue' ? context.bookStockRank : undefined;
+      if (returning) await returning.seal();
+      const returningPeers = returning?.share?.peers;
       const current = bookRequest
         ? await readBookDiscoveryScope(
             config.pool,
@@ -488,13 +524,15 @@ export function createDefaultDiscoverySearch(
       let bookCandidates: readonly BookPageDisclosureCheck[] = [];
       function closingBookPage(): BookPagePresentationClose | undefined {
         const presentation = bookPresentation;
-        if (!bookCandidates.length) return presentation;
+        if (!bookCandidates.length && !mountedBookDisclosure?.session) return presentation;
+        if (!bookCandidates.length && !presentation) return;
         const close: BookPagePresentationClose = async () => {
           const present = await presentation?.();
           return async (client, confirmOriginalAnchors, activation, identityClose) => {
             for (const current of bookCandidates)
               await current(client, confirmOriginalAnchors, activation, identityClose);
             await present?.(client, confirmOriginalAnchors, activation, identityClose);
+            if (present && activation) await mountedBookDisclosure?.session?.close(client, identityClose?.keyword);
           };
         };
         if (presentation?.recover) close.recover = presentation.recover;
@@ -524,6 +562,16 @@ export function createDefaultDiscoverySearch(
       if (enrollmentOnly && (request.cursor || request.kindPage?.cursor))
         throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
       const firstBook = book && !request.cursor && !request.kindPage?.cursor;
+      const observeRank: ObserveBookRank | undefined =
+        book && config.observeServing
+          ? (result) =>
+              config.observeServing?.({
+                generation,
+                stage: 'book_rank',
+                rankRole: !firstBook ? 'next' : context.bookStockRank?.kind === 'borrow' ? 'borrow' : 'first',
+                result,
+              })
+          : undefined;
       const ownerAdmission = actor.kind === 'anonymous' ? context.bookOwnerAdmission : undefined;
       const sharedOpening =
         ownerAdmission &&
@@ -563,6 +611,10 @@ export function createDefaultDiscoverySearch(
       // Reuse immutable dispatch metadata only after observing the current owners.
       const previous = registries.get(accountContext);
       const omittedKinds = 'omittedKinds' in ownerAdapters ? ownerAdapters.omittedKinds : undefined;
+      const publicSession = mountedBookDisclosure?.session;
+      if (book && publicSession && ownerAdmission && !closed) {
+        publicSession.bind(book, producers.metadataProducers, config.keys, config.observeServing, sessionOpen);
+      }
       let registry: Awaited<ReturnType<typeof nativeDiscoveryRegistry>>;
       if (
         previous?.release === current.release &&
@@ -602,7 +654,12 @@ export function createDefaultDiscoverySearch(
         );
       const confirmCapability = async () => {
         try {
-          await assertDiscoveryCapabilityBinding(config.pool, activeGeneration, ownerAdapters.metadataProducers);
+          await assertDiscoveryCapabilityBinding(
+            config.pool,
+            activeGeneration,
+            ownerAdapters.metadataProducers,
+            !!book,
+          );
         } catch (error) {
           if (error instanceof DiscoveryProducerCoverageError)
             observe(
@@ -643,7 +700,7 @@ export function createDefaultDiscoverySearch(
         const open = (queried?: Parameters<typeof runtime.openDiscovery>[4]) =>
           (page ??= (async () => {
             operations ??= await openOperations(nativeContext, queried);
-            opened = openPublicFilterCoveragePage(operations, nativeContext);
+            opened = openPublicFilterCoveragePage(operations, nativeContext, undefined, observeRank);
             return opened;
           })());
         const capture = async (
@@ -736,6 +793,7 @@ export function createDefaultDiscoverySearch(
       const readCurrentAsOf = async (
         physical: { physicalTarget: string; incarnation: string },
         checkCapability: boolean,
+        empty: boolean | undefined,
       ) => {
         if (
           physical.physicalTarget !== discoveryIndexName(config.prefix, generation) ||
@@ -743,6 +801,29 @@ export function createDefaultDiscoverySearch(
         )
           throw new ProblemError('search_restart_required');
         if (checkCapability) await confirmCapability();
+        // Take the optional proof at the original observation. A later sample
+        // must never promote an earlier pending cut to a caught-up one.
+        if (
+          empty &&
+          context.recoveryCut &&
+          activeGeneration.state === 'active' &&
+          !request.cursor &&
+          !request.kindPage?.cursor
+        ) {
+          const observed = await readDiscoveryRecoveryFreshness(
+            config.pool,
+            searchBeforeDeadline(config.search, { deadline }),
+            deadline,
+            {
+              discovery: { prefix: config.prefix, generation, uuid, incarnation: activeGeneration.incarnation },
+              book: !!book,
+              release: current.digest,
+              head: current.head,
+            },
+          ).catch(() => undefined);
+          if (!observed || !observed.behind) context.recoveryCut((observed && recoveryCut(observed)) ?? null);
+          if (observed) return searchObservation(observed);
+        }
         let reader = freshness.get(generation);
         if (!reader) reader = createFreshness(config.pool, discoveryConsumer(config.prefix, generation));
         // Keep the live and retained generations coalesced while requests overlap an alias change.
@@ -867,8 +948,8 @@ export function createDefaultDiscoverySearch(
         },
         // Book's provisional result stays behind the retained page finish, which
         // checks the live producer capability after all presentation reads.
-        asOf: (queried) => readCurrentAsOf(queried.consumer, !book),
-        terminalAsOf: (physical) => readCurrentAsOf(physical, !book),
+        asOf: (queried, empty) => readCurrentAsOf(queried.consumer, !book, empty),
+        terminalAsOf: (physical, empty) => readCurrentAsOf(physical, !book, empty),
         ...(config.homeOrderedView &&
           accountContext === 'verified-agent' &&
           principal === 'anonymous' &&
@@ -984,8 +1065,13 @@ export function createDefaultDiscoverySearch(
                     ...(ownerAdmission.job.signal && { signal: ownerAdmission.job.signal }),
                   }),
                 ...(resume && { resume }),
+                ...(publicSession && { publicSession }),
+                ...(returningPeers && {
+                  stockUntil: Math.max(deadline, ...returningPeers.map(({ member }) => member.deadline)),
+                }),
                 ...(context.bookStockRank?.kind === 'borrow' && { stockFirst: context.bookStockRank }),
                 ...(config.observeServing && { observeRefusal: (reason) => observe('final', reason) }),
+                ...(observeRank && { observeRank }),
               });
               if (!result) return;
               observe('query', 'queried');
@@ -997,7 +1083,10 @@ export function createDefaultDiscoverySearch(
                     const close = await presentation?.();
                     try {
                       await result.finish(async (client, confirmOriginalAnchors, activation, identityClose) => {
-                        await mountedBookDisclosure.check(client);
+                        if (returningPeers) {
+                          if (!mountedBookDisclosure.checkGroup) throw new ProblemError('index_not_ready');
+                          await mountedBookDisclosure.checkGroup(client);
+                        } else await mountedBookDisclosure.check(client);
                         await close?.(client, confirmOriginalAnchors, activation, identityClose);
                       });
                     } catch (error) {

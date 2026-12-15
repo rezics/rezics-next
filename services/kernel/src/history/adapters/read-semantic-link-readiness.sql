@@ -10,14 +10,41 @@ SELECT CASE
   ) THEN 'semantic-link-publication-pending'
   WHEN effects.partition_no IS NULL THEN 'outbox-effects-not-dispatched'
   WHEN (
-    SELECT count(*) = 2 AND bool_and(
-      receipt.consumer IN ('semantic_erasure_locator', 'semantic_canonical_generation')
-      AND receipt.state = 'completed' AND receipt.coordinate_only
+    -- Canonical generation discovery reads the home counter and never receives
+    -- a link event. Retire exactly the installed locator subscriber.
+    SELECT count(*) = 1 AND bool_and(
+      receipt.consumer = 'semantic_erasure_locator'
+      AND (
+        (receipt.state = 'completed' AND receipt.coordinate_only)
+        OR (receipt.state = 'transferred' AND event.event_seq > 0
+          AND NOT EXISTS (SELECT FROM access.erasure_locator_work w WHERE w.workflow_id=receipt.workflow_id)
+          AND EXISTS (
+            SELECT FROM core.outbox birth
+            JOIN core.history_event_consumer parent USING(partition_no,position,event_seq)
+            WHERE (birth.partition_no,birth.epoch,birth.position,birth.event_seq) =
+                  (event.partition_no,event.epoch,event.position,0)
+              AND birth.type='com.rezics.subject.created.v1' AND parent.consumer=receipt.consumer
+              AND parent.state='completed'
+              AND (EXISTS (SELECT FROM access.erasure_locator_work barrier
+                           WHERE barrier.workflow_id=parent.workflow_id
+                             AND barrier.effect=parent.consumer AND barrier.state='done' FOR SHARE)
+                OR (parent.coordinate_only
+                  AND NOT EXISTS (SELECT FROM access.erasure_locator_work w WHERE w.workflow_id=parent.workflow_id)
+                  AND EXISTS (
+                    SELECT FROM semantic.erasure_delivery d
+                    JOIN semantic.erasure_source_commit c ON (c.partition_no,c.transaction_id,c.position,c.epoch)=
+                      (d.partition_no,d.original_transaction_id,d.source_position,d.original_epoch)
+                    WHERE (d.partition_no,d.source_position,d.original_epoch)=(event.partition_no,event.position,event.epoch)
+                      AND d.complete FOR SHARE OF d,c
+                  )))
+            FOR SHARE OF parent
+          ))
+      )
     )
     FROM (
-      SELECT consumer, state, coordinate_only FROM core.history_event_consumer
+      SELECT consumer, state, coordinate_only, workflow_id FROM core.history_event_consumer
       WHERE (partition_no, position, event_seq) = (event.partition_no, event.position, event.event_seq)
-      ORDER BY consumer LIMIT 3 FOR SHARE
+      ORDER BY consumer LIMIT 2 FOR SHARE
     ) AS receipt
   ) IS NOT TRUE THEN 'semantic-link-effect-receipts-pending'
   WHEN NOT EXISTS (

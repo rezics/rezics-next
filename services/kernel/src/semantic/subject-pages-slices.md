@@ -268,6 +268,41 @@ checkpoint advancement replays safely. It does not atomically commit source and
 destination homes. `events/relays.ts:startRelays` supplies existing lifecycle,
 retry and shutdown; no new kernel mechanism is needed.
 
+The two consumers share a [destination queue](relation-destinations.ts)
+within that scheduler. Initial inverse commands and single-delta Page writes
+for one receiving home take turns before acquiring a connection. Different
+receiving homes and outbound holders can proceed independently. No original
+waits for a future arrival or another source grant. Adjacent waiting Page
+requests from the same receiver can share a command for up to 32 distinct
+source homes and events. Admission closes before the first attempt. A late
+arrival, duplicate or intervening inverse starts a new turn. On failure
+each participant keeps its own source obligation and releases the turn.
+Remote writers and replay still use the ordinary owner transaction.
+
+When Links and Page run under one scheduler, a direct inverse may
+install its single matching version-one dependency at the same owner, even
+before the holder commands for a grouped grant. A lone grant must first
+prove its committed private holder. An [inverse receipt](links-claim-initial-inverse.sql)
+only covers the Link copy. It never proves a Page obligation complete. The
+Page checkpoint must independently precede that exact birth. The Link receiver checks
+the source, relation and owner identities and passes the admitted event ID and
+original evidence. The store skips any previously changed owner. Page still
+checks each membership and advances its own checkpoint.
+An equal or newer version requires no new original. A prior owner change
+still requires independent repair. The combined transaction retains the full
+Links copy and erasure contract and cannot issue a role-free Page marker.
+
+Page may [confirm the installed memberships](subject-page-publication-owner-receipt.sql)
+for one unchanged Subject owner and at most 32 distinct foreign source homes.
+Require every full owner, subject and relation component key, present version
+one, original event ID and exact known time on a single snapshot under the
+active destination fence. Versions only increase and removals retain their
+tombstone. A complete match avoids opening a second command. A busy fence,
+changed owner, missing row or different evidence returns the whole group to
+the ordinary versioned write. Lost replies repeat the check from the Page
+checkpoint. [Native coverage](../../test/semantic/links.test.ts) checks both
+single and grouped grants after an interrupted inverse delivery.
+
 The native store slice owns the producer schemas in
 `semantic/events.ts:SEMANTIC_EVENTS`, already spread into
 `events/catalogue.ts:productEventTypes` before catalogue sealing:
@@ -287,7 +322,8 @@ silently skipped.
 The store exports `applySubjectPageDependencyDelta(tx, { owner, subject,
 component, sourceVersion: string, eventId: string, present: boolean,
 time: EvidenceTime, outbox: CommandEvent[] }): Promise<void>`. Its transaction belongs to the owner's
-partition. It is the sole writer of `subject_page_owner_dependency`; SQL
+partition. This port and its bounded set equivalent `applySubjectPageDependencyPage`
+are the only writers of `subject_page_owner_dependency`. Their SQL
 compares source versions per full membership key and retains removal tombstones
 and event identity, preventing replay/out-of-order resurrection. The row's
 `route` equals `owner.route`, not `source_route`. Forward rows are never queried
@@ -317,6 +353,10 @@ current reads always recheck positive proof during lag. Membership arrival itsel
 never supplies a new publication time, and missing owner evidence stays missing.
 
 ## Schema and sole writers
+
+Treat the [initial change window](subject-pages-design.md#initial-change-window)
+and scalar rows as one logical ledger. Component and change rows below describe
+the scalar portion. Store replay and generation witness reads own the merge.
 
 All tables are semantic-owned migrations under `db/semantic/migrations/`.
 Use the exact keys in the design, and these column spellings for checkpoints

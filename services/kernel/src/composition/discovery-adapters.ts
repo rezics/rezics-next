@@ -11,10 +11,12 @@ import {
 } from '../search/collection-discovery.ts';
 import { DiscoveryReviewFrontierError, DiscoveryReviewInvalidationPendingError } from '../search/operation-outcomes.ts';
 import { createReviewDiscoveryAdapter } from '../search/review-discovery.ts';
-import type { RealmDiscoveryAdapter } from '../search/realm-discovery.ts';
-import type { IndexedRealm, RealmDiscoverySummary } from '../community/index.ts';
+import { realmDependencyReader, type RealmDiscoveryAdapter } from '../search/realm-discovery.ts';
+import { companionRealmDependencyReader, type IndexedRealm, type RealmDiscoverySummary } from '../community/index.ts';
+import { bindBookOwnerReads } from '../search/book-owner-query.ts';
 import {
   REVIEW_DISCOVERY_PAGE_LIMIT,
+  prepareReviewDiscoveryAdmission,
   ReviewDiscoverySourceError,
   type IndexedReview,
   type NativeReviewDiscoverySource,
@@ -494,6 +496,16 @@ export function createDiscoveryOwnerAdapters(config: DiscoveryOwnerCompositionIn
     ),
     realm: createRealmPopulationProducer(realm),
   });
+  const dependencies = realmDependencyReader(realm.source);
+  const read = dependencies && companionRealmDependencyReader(config.pool, dependencies);
+  const sample =
+    config.reviewSource === undefined && reviewSource && prepareReviewDiscoveryAdmission(reviewSource, config.pool);
+  if (read && sample)
+    bindBookOwnerReads(config.pool, metadataProducers.realm, metadataProducers.review, {
+      realm: read,
+      sample,
+      current: () => realmDependencyReader(realm.source) === dependencies,
+    });
   return Object.freeze({
     collection: collection.registration,
     review: reviewSlot,

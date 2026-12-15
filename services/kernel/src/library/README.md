@@ -3619,7 +3619,11 @@ Cost: source/target work touches indexed original, support, total and exact rece
 account pages examine at most 100 immutable keys. Terminal work withdraws at most 100 exact locators or source rows
 per phase and retains source evidence until receiving commit. A count reads constant root metadata at both ends and
 one indexed total (or own counter), with O(log N) index depth independent of followers/history/group size. Health
-sampling probes indexed oldest work and reduces at most 16 children on each of three levels. Native all-outcome,
+sampling follows the [all-home idle and fallback rules](../../../../docs/private-follow-counts.md#kernel-maintenance-readiness).
+The ordinary sweep samples up to 32 homes together and reduces at most 16 children on each of three levels.
+Only groups with unfinished homes need a child. Each child rechecks
+up to eight homes. A failed sample keeps every group eligible and the sweep reports failure after sibling recovery.
+Native all-outcome,
 identity/custody and cost proof is pending; source typing does not certify these bounds or open the platform gate.
 
 ### Follow read

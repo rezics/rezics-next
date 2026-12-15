@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 import { newId } from '../../src/route/route.ts';
 import { decode, encode, encodeRetainedWindow, tree } from '../../src/search/public-filter-codec.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
+import { initialBookProgress, InitialDiscoveryPopulation } from '../../src/search/initial-discovery-population.ts';
+import { bookRankTermRunSql } from '../../src/search/stock-book-rank-window.ts';
 import {
   bookReservedWindowDispatch,
   closeExhaustedBookFirstWindow,
@@ -497,6 +499,158 @@ async function exerciseMixedCoverage(
         keys,
       );
     }
+    if (population === 'book' && isolation === 'READ COMMITTED') {
+      await q('SAVEPOINT first_population');
+      const first = { ...target, generation: 1, state: 'reconciling' };
+      const physical = first.prefix + 'discovery-g1';
+      const original = { ...consumer(namedId), physicalTarget: physical };
+      const job = { consumer: original, job: '0:bootstrap:' + encodeURIComponent(observation) };
+      const book = { registration, definition: namedId, consumer: encode(original) };
+      const childRegistration = (definition: string) => ({
+        registration: definition,
+        definition,
+        consumer: encode({ ...consumer(definition), physicalTarget: physical }),
+      });
+      const child = childRegistration(childId);
+      const key = JSON.stringify([physical, job.job]);
+      await q(
+        "INSERT INTO search.discovery_generation(prefix,generation,index_uuid,incarnation,state,kinds) VALUES($1,1,$2,$3,'reconciling',ARRAY['schema:Book'])",
+        first.prefix,
+        first.uuid,
+        first.incarnation,
+      );
+      await q(
+        'INSERT INTO search.public_filter_target(partition_no,physical_target,incarnation) VALUES(0,$1,$2)',
+        physical,
+        first.uuid,
+      );
+      await q(
+        `INSERT INTO search.public_filter_registration(partition_no,id,physical_target,consumer,definition,state,consumer_work,consumer_bootstrap)
+         VALUES(0,$1,$2,$3,'fixture','active','start',$4)`,
+        registration,
+        physical,
+        book.consumer,
+        observation,
+      );
+      await q(
+        `INSERT INTO search.public_preparation(partition_no,prefix,id,kind,locator,due_at,expires_at)
+         VALUES(0,$1,$2,'repair',$3,0,$4)`,
+        first.prefix,
+        uid(),
+        { kind: 'repair', job, key },
+        Date.now() + 120_000,
+      );
+      await q('SAVEPOINT capturing_bootstrap');
+      await q(
+        `INSERT INTO semantic.public_filter_bootstrap(partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,owner_epoch,source_position,state)
+         VALUES(0,$1,$2,'fixture',$3,'pit',pg_current_snapshot(),$4,0,'capturing')`,
+        parent,
+        namedId,
+        JSON.stringify(tree(original, 'value')),
+        epoch,
+      );
+      const hint = new InitialDiscoveryPopulation();
+      const wait = (at: number, scope = first) =>
+        hint.deferHome(
+          scope,
+          release,
+          (start) => initialBookProgress(client, scope, start, book, child),
+          () => at,
+        );
+      hint.remember(first, release, job);
+      assert.equal(await wait(0), true);
+      assert.equal(await wait(1, { ...first, generation: 2 }), false);
+      await q('UPDATE semantic.public_filter_bootstrap SET account_after=256 WHERE bootstrap=$1', parent);
+      assert.equal(await wait(30_000), true);
+      const unsupported = uid();
+      await q(
+        `INSERT INTO semantic.public_filter_read_definition
+         (partition_no,read_definition,source_id,configuration,release_digest,capture_digest,capture,dependency_keys,coverage_keys)
+         VALUES(0,$1,$2,$3,$4,$5,$6,$7,$8)`,
+        unsupported,
+        source,
+        configuration,
+        release,
+        'd'.repeat(64),
+        define('unsupported', false),
+        JSON.stringify([{ kind: 'type', extra: true }]),
+        keys,
+      );
+      const second = new InitialDiscoveryPopulation();
+      second.remember(first, release, job);
+      assert.equal(
+        await second.deferHome(first, release, (start) =>
+          initialBookProgress(client, first, start, book, childRegistration(unsupported)),
+        ),
+        false,
+      );
+      assert.equal(await wait(60_000), true);
+      hint.remember(first, release, job);
+      assert.equal(await wait(90_000), false);
+      hint.remember(first, release, job);
+      assert.equal(await wait(90_001), false);
+      // During final verification the retained query bytes no longer move.
+      // Real ordinal progress should defer the duplicate Home enrollment,
+      // while a reset and a replay of that same prefix must not defer it.
+      await q('ROLLBACK TO capturing_bootstrap');
+      await q(
+        "INSERT INTO search.public_filter_observation(partition_no,observation,registration,queried,covered,expires_at,state,consumer_bootstrap,consumer_work) VALUES(0,$1,$2,'fixture','fixture',9999999999999,'open',$1,$3)",
+        observation,
+        registration,
+        JSON.stringify(tree({ execution: 'settling' }, 'value')),
+      );
+      await q(
+        `INSERT INTO semantic.public_filter_bootstrap(partition_no,bootstrap,read_definition,request_key,consumer,
+          snapshot_kind,native_snapshot,owner_epoch,source_position,state,account_after,queried,
+          coverage_generation,coverage_after,coverage_root,coverage_sealed)
+          VALUES(0,$1,$2,'fixture',$3,'pit',pg_current_snapshot(),$4,0,'adopted',4096,$5,1,4096,$6,true)`,
+        parent,
+        namedId,
+        JSON.stringify(tree(original, 'value')),
+        epoch,
+        observation,
+        root,
+      );
+      for (const execution of ['settling', 'other']) {
+        await q(
+          "INSERT INTO search.public_filter_execution(partition_no,observation,id,execution) VALUES(0,$1,$2,'fixture')",
+          observation,
+          execution,
+        );
+        await q(
+          'INSERT INTO search.public_filter_repair_verification(partition_no,observation,execution,progress) VALUES(0,$1,$2,$3)',
+          observation,
+          execution,
+          encode({ linked: 31, after: -1 }),
+        );
+      }
+      const advanced = new InitialDiscoveryPopulation();
+      advanced.remember(first, release, job);
+      const verify = (at: number) =>
+        advanced.deferHome(
+          first,
+          release,
+          (start) => initialBookProgress(client, first, start, book, child),
+          () => at,
+        );
+      const move = (execution: string, linked: number) =>
+        q(
+          'UPDATE search.public_filter_repair_verification SET revision=revision+1,progress=$3 WHERE (partition_no,observation,execution)=(0,$1,$2)',
+          observation,
+          execution,
+          encode({ linked, after: -1 }),
+        );
+      assert.equal(await verify(0), true);
+      await move('settling', 63);
+      assert.equal(await verify(55_000), true);
+      await move('settling', 31);
+      assert.equal(await verify(80_000), true);
+      await move('settling', 63);
+      await move('other', 127);
+      assert.equal(await verify(114_999), true);
+      assert.equal(await verify(115_000), false);
+      await q('ROLLBACK TO first_population');
+    }
     await q(
       "INSERT INTO search.discovery_generation(prefix,generation,index_uuid,incarnation,state,kinds,capability) VALUES($1,2,$2,$3,'active',ARRAY['schema:Book'],$4)",
       target.prefix,
@@ -718,6 +872,34 @@ async function exerciseMixedCoverage(
       observation,
       changedHome,
     );
+    // The ACK reader limits the ordered keys before fetching full receipts.
+    // A settled home zero cannot conceal a later pending home.
+    const pendingHomes = async (limit: number) =>
+      (await q('SELECT * FROM semantic.public_filter_effective_homes($1,$2,NULL,$3)', registration, parent, limit))
+        .rows;
+    const currentHomes = async () =>
+      (
+        await q(
+          `SELECT * FROM search.public_filter_coverage_home
+        WHERE partition_no=0 AND registration=$1 AND behind ORDER BY source_home`,
+          registration,
+        )
+      ).rows;
+    const later = await currentHomes();
+    assert.equal(later.length, 1);
+    assert.deepEqual(await pendingHomes(1), later);
+    await q('SAVEPOINT two_pending_homes');
+    await q(
+      `UPDATE search.public_filter_coverage_home
+      SET behind=true,relevant_position=acknowledged_position+1 WHERE (partition_no,registration,source_home)=(0,$1,0)`,
+      registration,
+    );
+    const both = await currentHomes();
+    assert.equal(both.length, 2);
+    assert.deepEqual(await pendingHomes(1), both.slice(0, 1));
+    assert.deepEqual(await pendingHomes(2), both);
+    await q('ROLLBACK TO two_pending_homes');
+    await q('RELEASE two_pending_homes');
     if (population === 'home') {
       // A clean home zero can still locate a settled original after a different home advances.
       assert.deepEqual(await readMixedParent(null), originalParent);
@@ -818,7 +1000,7 @@ async function exerciseMixedCoverage(
         keys,
       );
     const closeParent = (
-      proof: { domain: string; predicate: string; parent: string },
+      proof: { domain: string; predicate: string; parent: string; source_stamp: string | null },
       raw: unknown[] = [],
       dependencies: readonly unknown[] = [],
     ) =>
@@ -832,6 +1014,7 @@ async function exerciseMixedCoverage(
         JSON.stringify(raw),
         releaseHead,
         proof.parent,
+        proof.source_stamp,
       );
     const replaceSettlement = (value: string) =>
       q(
@@ -857,6 +1040,26 @@ async function exerciseMixedCoverage(
     assert.equal((await replaceSettlement(compact)).rowCount, 1);
     assert.deepEqual((await openParent(visitorCapture)).rows, [legacyParent]);
     assert.deepEqual((await closeParent(legacyParent)).rows, [{ covered: true, examined: 0, read_only: false }]);
+    await q('SAVEPOINT book_parent_command_advance');
+    assert.equal(typeof legacyParent.source_stamp, 'string');
+    await q('UPDATE core.partition SET position=position+1 WHERE partition_no=0');
+    assert.deepEqual((await closeParent(legacyParent)).rows, [{ covered: true, examined: 0, read_only: false }]);
+    assert.deepEqual((await closeParent({ ...legacyParent, source_stamp: null })).rows, []);
+    assert.deepEqual(
+      (
+        await closeParent({
+          ...legacyParent,
+          parent: JSON.stringify({ ...JSON.parse(legacyParent.parent), job: uid() }),
+        })
+      ).rows,
+      [],
+    );
+    await q(
+      'UPDATE semantic.public_filter_privacy_head SET enrollment_generation=enrollment_generation+1 WHERE partition_no=0',
+    );
+    assert.deepEqual((await closeParent(legacyParent)).rows, []);
+    await q('ROLLBACK TO book_parent_command_advance');
+    await q('RELEASE book_parent_command_advance');
     assert.equal(
       (
         await replaceSettlement(
@@ -968,6 +1171,52 @@ async function exerciseMixedCoverage(
       0,
     );
     await q('SAVEPOINT before_visitor_pending_copy');
+    const expectedPredicate = { keywords: [unrelatedTag], wordCount: { unit: '1', gte: 100 } };
+    assert.deepEqual(
+      (
+        await q(
+          'SELECT book_rank_predicate FROM semantic.public_filter_bootstrap WHERE (partition_no,bootstrap)=(0,$1)',
+          requestAttempt,
+        )
+      ).rows,
+      [{ book_rank_predicate: expectedPredicate }],
+    );
+    await q('SAVEPOINT visitor_proof');
+    await assert.rejects(
+      q(
+        "UPDATE semantic.public_filter_bootstrap SET book_rank_predicate='{}' WHERE partition_no=0 AND bootstrap=$1",
+        requestAttempt,
+      ),
+      { code: '23514' },
+    );
+    await q('ROLLBACK TO visitor_proof');
+    assert.deepEqual(
+      (
+        await q(
+          `UPDATE semantic.public_filter_bootstrap SET state='aborted' WHERE partition_no=0 AND bootstrap=$1
+           RETURNING book_rank_predicate,book_request_capture`,
+          requestAttempt,
+        )
+      ).rows,
+      [{ book_rank_predicate: null, book_request_capture: null }],
+    );
+    await q('ROLLBACK TO visitor_proof');
+    const alternateAttempt = uid();
+    const alternateCapture = define('shore atlas', true, 1, [tagged]);
+    assert.equal(
+      (
+        await q(
+          'SELECT * FROM semantic.attach_discovery_book_request($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+          ...targetArgs,
+          alternateCapture,
+          '[]',
+          keys,
+          alternateAttempt,
+          requestDeadline,
+        )
+      ).rowCount,
+      1,
+    );
     await q(
       `INSERT INTO search.discovery_copy
         (route,source_id,prefix,generation,kind,position,revision,deleted,settled,book_rank_filter,book_rank_previous_filter)
@@ -989,9 +1238,9 @@ async function exerciseMixedCoverage(
       ).rows[0]?.cut.scope,
       true,
     );
-    const openShared = () =>
+    const openShared = (demand?: (number | string)[]) =>
       q(
-        'SELECT * FROM search.open_ranked_book_pit_claim($1,$2,$3,$4,$5,$6,$7,true)',
+        'SELECT * FROM search.open_ranked_book_pit_claim($1,$2,$3,$4,$5,$6,$7,true,$8)',
         registration,
         requestAttempt,
         clauses(namedId),
@@ -999,7 +1248,34 @@ async function exerciseMixedCoverage(
         clauses(namedId),
         target.uuid,
         'opening-shared',
+        demand ? JSON.stringify(demand) : null,
       );
+    const rankCut = async (capture: string, locator: string) =>
+      (
+        await q(
+          'SELECT search.discovery_book_rank_registered_cut($1,$2,$3,$4,NULL,$5) AS cut',
+          physicalTarget,
+          target.uuid,
+          clauses(namedId),
+          capture,
+          locator,
+        )
+      ).rows[0]?.cut;
+    // The same parent has concurrent visitors whose predicates disagree on
+    // this pending intent. A misplaced locator cannot substitute its predicate.
+    await q(
+      `INSERT INTO search.discovery_copy
+        (route,source_id,prefix,generation,kind,position,revision,deleted,settled,book_rank_filter,book_rank_previous_filter)
+       SELECT 0,id,$2,$3,'schema:Book',1,1,false,false,$4,$5 FROM unnest($1::uuid[]) AS more(id)`,
+      Array.from({ length: 32 }, () => newId(0)),
+      target.prefix,
+      target.generation,
+      { keywords: [unrelatedTag], wordCount: [150, 150] },
+      { keywords: [] },
+    );
+    assert.equal((await rankCut(alternateCapture, alternateAttempt)).scope, true);
+    assert.equal(await rankCut(visitorCapture, alternateAttempt), null);
+    assert.equal(await rankCut(visitorCapture, requestAttempt), null);
     assert.deepEqual((await openShared()).rows, [{ consumer: null, cut: null }]);
     await q('ROLLBACK TO before_visitor_pending_copy');
     await q(
@@ -1012,9 +1288,87 @@ async function exerciseMixedCoverage(
       { keywords: [tagged], wordCount: [150, 150] },
       { keywords: [] },
     );
+    await q('SAVEPOINT before_named_claim');
     const opened = (await openShared()).rows[0];
     assert.equal(opened?.consumer, clauses(namedId));
     assert.equal(opened.cut.scope, true);
+    assert.deepEqual(await rankCut(visitorCapture, requestAttempt), opened.cut);
+    // The ordinary four-entry history cannot certify a long disjoint run.
+    // The new proof must preserve earlier matching candidates even after they
+    // fall out of that history, including a previous matching image.
+    await q('SAVEPOINT long_book_interval');
+    const short = { keywords: [unrelatedTag], wordCount: [150, 150], terms: [1, 1] };
+    const long = { ...short, terms: [3, 1] };
+    const recordRank = (previous: object, planned: object, count = 1) =>
+      q(
+        'SELECT search.record_discovery_book_rank($1,0,$2,$3) FROM generate_series(1,$4::integer)',
+        physicalTarget,
+        previous,
+        planned,
+        count,
+      );
+    const withDemand = (cut: typeof opened.cut) => ({
+      ...cut,
+      demand: [2, 0, createHash('sha256').update(visitorCapture).digest('hex')],
+    });
+    await recordRank(short, short);
+    const intervalStart = withDemand(await rankCut(visitorCapture, requestAttempt));
+    const proveInterval = async (capture = visitorCapture) => {
+      const intervalEnd = withDemand(await rankCut(visitorCapture, requestAttempt));
+      const { rows } = await q(
+        `SELECT ${bookRankTermRunSql('$1', '$2', '$3::jsonb', '$4::jsonb')} AS accepted,
+          search.discovery_book_pit_open_excludes($1,$5,$3::jsonb,$4::jsonb,$2,$6) AS named`,
+        physicalTarget,
+        capture,
+        intervalStart,
+        intervalEnd,
+        clauses(namedId),
+        requestAttempt,
+      );
+      assert.equal(rows[0].named, rows[0].accepted);
+      return rows[0].accepted;
+    };
+    for (const change of ['none', 'winner', 'withdrawn', 'unknown', 'gap', 'lost', 'empty', 'stale'] as const) {
+      await q('SAVEPOINT competing_image');
+      if (change === 'winner') await recordRank(short, long);
+      if (change === 'withdrawn') await recordRank(long, short);
+      if (change === 'unknown') await recordRank(short, { keywords: [unrelatedTag] });
+      if (change === 'gap' || change === 'lost')
+        await q('SELECT search.advance_discovery_book_rank($1,0,$2)', physicalTarget, change === 'lost');
+      await recordRank(short, short, 12);
+      if (change === 'empty' || change === 'stale')
+        await q(
+          `UPDATE search.public_filter_repair_authority SET book_rank_term_frontier=
+            CASE WHEN $2 THEN '{}'::bigint[] ELSE ARRAY[book_rank_tip-1]||book_rank_term_frontier[2:7] END
+            WHERE (physical_target,lane)=($1,0)`,
+          physicalTarget,
+          change === 'empty',
+        );
+      assert.equal(await proveInterval(), change === 'none', change);
+      assert.equal(await proveInterval(define('other visitor', true)), false);
+      await q('ROLLBACK TO competing_image');
+      await q('RELEASE competing_image');
+    }
+    await q('ROLLBACK TO long_book_interval');
+    await q('RELEASE long_book_interval');
+    await q('SAVEPOINT changed_meaning');
+    const replacement = 'sha256:' + uid().replaceAll('-', '').repeat(2);
+    await q(
+      'INSERT INTO semantic.definition_release(route,digest,body,recorded_transaction_id) VALUES(0,$1,$2,$3)',
+      replacement,
+      releaseBody,
+      transaction,
+    );
+    await q(
+      'INSERT INTO semantic.definition_activation(route,head,digest,recorded_transaction_id) VALUES(0,$1,$2,$3)',
+      releaseHead + 1,
+      replacement,
+      transaction,
+    );
+    assert.deepEqual((await openParent(visitorCapture)).rows, []);
+    assert.deepEqual((await closeParent(legacyParent)).rows, []);
+    await q('ROLLBACK TO changed_meaning');
+    await q('RELEASE changed_meaning');
     if (isolation === 'READ COMMITTED') {
       const requestedObservation = '0:' + requestAttempt;
       const reference = uid();
@@ -1063,7 +1417,7 @@ async function exerciseMixedCoverage(
         request_capture: visitorCapture,
         adoption,
       };
-      const retain = (request: typeof item) =>
+      const retain = (request: typeof item & { allow_rank_history?: boolean }) =>
         q(
           'SELECT * FROM search.retain_serving_filter_pits($1,$2,$3)',
           physicalTarget,
@@ -1097,6 +1451,10 @@ async function exerciseMixedCoverage(
       await q('SAVEPOINT before_direct_adoption');
       assert.deepEqual((await retain({ ...item, previous_work: 'different' })).rows, []);
       assert.deepEqual((await retain({ ...item, request_capture: define('a different visitor', true) })).rows, []);
+      // A caller cannot strengthen the original claim while handing over the PIT,
+      // even with an exact digest of the visitor's canonical capture.
+      const demand = [2, 0, createHash('sha256').update(visitorCapture).digest('hex')];
+      assert.deepEqual((await retain({ ...item, book_rank_copy_cut: { ...opened.cut, demand } })).rows, []);
       assert.deepEqual((await retain({ ...item, adoption: { ...adoption, publication: uid() } })).rows, []);
       assert.deepEqual(await state(), opening);
       const laneRevision = async () =>
@@ -1125,6 +1483,21 @@ async function exerciseMixedCoverage(
       await q('ROLLBACK TO before_direct_adoption');
       assert.deepEqual(await state(), opening);
       assert.equal(await laneRevision(), before);
+      // Bind the demand on the original claim. Only funded retention can
+      // cross the interval, even when the exact same PIT remains available.
+      await q('ROLLBACK TO before_named_claim');
+      await recordRank(short, short);
+      const qualified = (await openShared(demand)).rows[0];
+      assert.deepEqual(qualified.cut.demand, demand);
+      await recordRank(short, short, 12);
+      const moved = { ...item, book_rank_copy_cut: qualified.cut, allow_rank_history: true };
+      assert.deepEqual((await retain({ ...moved, allow_rank_history: false })).rows, []);
+      assert.deepEqual(await state(), opening);
+      assert.deepEqual((await retain(moved)).rows, [
+        { id: requestedObservation, reference_token: reference, rank_scoped: true, rank_history_used: true },
+      ]);
+      assert.equal((await state()).claim, 'handed');
+      assert.equal(await laneRevision(), before + 1);
       return;
     }
     const page = await startPage(namedId, requestAttempt, define('book', false), 3, epoch, false, registration);
@@ -1165,6 +1538,7 @@ async function exerciseMixedCoverage(
       exhausted = false,
       prefix = target.prefix,
       statement = exhausted ? sealExhaustedBookFirstWindow : completeStableBookFirstWindow,
+      history = false,
     ) =>
       q(
         statement.text,
@@ -1191,6 +1565,7 @@ async function exerciseMixedCoverage(
         encode(page.queried),
         physicalTarget,
         true,
+        ...(statement === completeStableRetainedBookFirstWindow ? [history] : []),
       );
     const state = async () =>
       (
@@ -1319,7 +1694,8 @@ async function exerciseMixedCoverage(
     assert.equal((await finish(0)).rowCount, 0);
     assert.deepEqual(await state(), reservedFirstWindow);
     await q('ROLLBACK TO moved_pending_rank');
-    const finishRetained = () => finish(0, false, target.prefix, completeStableRetainedBookFirstWindow);
+    const finishRetained = (history = true) =>
+      finish(0, false, target.prefix, completeStableRetainedBookFirstWindow, history);
     await q('SAVEPOINT retained_observation_owned');
     await q(
       'UPDATE search.public_filter_observation SET stock_rank_execution=$2 WHERE observation=$1',
@@ -1349,6 +1725,56 @@ async function exerciseMixedCoverage(
         0,
       );
     };
+    // The visitor uses unrelatedTag, unlike its retained registration. Qualify
+    // a moved lane only from the complete interval on this visitor's capture.
+    for (const scenario of ['disjoint', 'candidate', 'overrun', 'unfunded']) {
+      await q('SAVEPOINT moved_window_interval');
+      for (let step = 0; step < (scenario === 'overrun' ? 5 : 3); step++) {
+        const keyword = scenario === 'candidate' && step === 1 ? unrelatedTag : tagged;
+        await q(`SELECT search.record_discovery_book_rank($1,0,'{"keywords":[]}', $2::jsonb)`, physicalTarget, {
+          keywords: [keyword],
+          wordCount: [150, 150],
+        });
+      }
+      const completed = (await finishRetained(scenario !== 'unfunded')).rows[0];
+      assert.equal(completed.saved, true);
+      assert.equal(completed.rank_seal_execution, execution);
+      assert.deepEqual(completed.rank_seal_cut, opened.cut);
+      assert.equal(completed.book_window_unsealed, scenario !== 'disjoint');
+      assert.equal(completed.book_rank_moved, scenario !== 'disjoint');
+      if (scenario === 'disjoint') {
+        assert.equal((await state()).state, 'sealed');
+        assert.equal((await completionState()).consumer_window, window);
+      } else await assertPaidOpenWindow();
+      await q('ROLLBACK TO moved_window_interval');
+      await q('RELEASE moved_window_interval');
+    }
+    // A paid complete First may seal past the four detailed transitions.
+    // Any intervening possible winner, or missing funding, leaves it unsealed.
+    for (const scenario of ['shortage', 'entrant', 'unfunded']) {
+      await q('SAVEPOINT moved_term_interval');
+      await recordRank(short, short);
+      const original = withDemand(await rankCut(visitorCapture, requestAttempt));
+      await q(
+        'UPDATE search.public_filter_observation SET book_rank_copy_cut=$2 WHERE observation=$1',
+        page.obs,
+        original,
+      );
+      if (scenario === 'entrant') await recordRank(short, long);
+      await recordRank(short, short, 12);
+      const completed = (await finishRetained(scenario !== 'unfunded')).rows[0];
+      assert.equal(completed.saved, true);
+      assert.equal(completed.rank_seal_execution, execution);
+      assert.deepEqual(completed.rank_seal_cut, original);
+      assert.equal(completed.book_window_unsealed, scenario !== 'shortage');
+      assert.equal(completed.book_rank_moved, scenario !== 'shortage');
+      if (scenario === 'shortage') {
+        assert.equal((await state()).state, 'sealed');
+        assert.equal((await completionState()).consumer_window, window);
+      } else await assertPaidOpenWindow();
+      await q('ROLLBACK TO moved_term_interval');
+      await q('RELEASE moved_term_interval');
+    }
     await q('SAVEPOINT forward_rank_change');
     await q('SELECT search.advance_discovery_book_rank($1,0,false)', physicalTarget);
     const advanced = (await finishRetained()).rows[0];

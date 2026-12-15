@@ -182,6 +182,27 @@ specific user-visible behaviour in that owner. No general stale-read allowance f
 | Reading progress | Local feedback immediately. Track remote acknowledgement and cross-device readback independently. Preserve edition, revision, position and conflict handling |
 | Deletion, withdrawal, privacy, access, draft, moderation, payment and asset changes | No grace period. Check the current owner before disclosure or exercise of a right. Withhold on uncertainty |
 
+### Consistency inside a published window
+
+Give each answer a stable ordered cut. A sequence of pages shares the cut and the original expiry.
+Insertions after that cut can appear in a new visit. They cannot cause a duplicate, a missing original
+or a different position on Next. If a withdrawal or a changed original makes the sequence unsafe,
+require a restart before disclosing that result. Personal actions remain immediately readable by their
+author. A public total can have a different observation time from the viewer's own choice.
+
+For an exhaustive anonymous [Book relevance window](../../services/kernel/src/search/discovery-query.md),
+admit a new visit to the same public order for up to five seconds measured from the **original**
+observation, including preparation. Preserve its public observation time. A hit cannot extend the cut.
+The search owner must prove current result membership, physical identity, reader and disclosure for
+every visit. A possible new winner requires another opening. During the short interval, disjoint corpus
+updates can change global relevance statistics without forcing a second engine ranking. Compare the
+returned order to that exact cut. Keep the original engine and publication checks for other requests.
+The interval adds no time to the 15-second publication deadline.
+
+Require separate evidence for a held Next across a new winner, a fresh First that sees the winner,
+withdrawal while a window is warm, expiry without renewal, and recovery after the process loses the
+window. Report refusals, fallbacks, backend work and oldest unpublished input alongside the visit rate.
+
 ### Workloads and scoring
 
 Do not use the mixed write stress workload as a product traffic forecast. In particular, 100 unique Book

@@ -168,6 +168,21 @@ test('a committed attempt statement-count change fails with the attempt and coun
   expect(() => validateAttemptSamples(attemptCheck, samples)).toThrow(/committed attempt.*statement counts differ/);
 });
 
+test('an authority read and its mutation each pay their own fixed budget including retries', () => {
+  const check = { ...attemptCheck, attempts: { commands: 2, serialStatements: [1, 9] } };
+  const measure =
+    (...ledger: AttemptRecord[]) =>
+    () =>
+      validateAttemptSamples(check, [reportSample(1, [ledger])]);
+  const read = attempt('committed', 1);
+  const write = attempt('committed', 9);
+  expect(measure(read, attempt('aborted:40001', 7), write)).not.toThrow();
+  expect(measure(attempt('aborted:40001', 2), read, write)).toThrow(/serial phase 0/);
+  expect(measure(read, attempt('committed', 8))).toThrow(/serial phase 1/);
+  expect(measure(read, { ...write, backend: 101 })).toThrow(/one backend/);
+  expect(measure(write, read)).toThrow(/serial phase 0/);
+});
+
 test('attempts per command growth stays visible as diagnostics instead of blocking the check', () => {
   const samples = [1, 4, 16].map((scale, index) =>
     reportSample(scale, [
@@ -334,6 +349,7 @@ test('capture ledger identifies backend attempts and SQLSTATE outcomes', () => {
     statements: ['BEGIN', 'BEGIN', 'SELECT 1', 'SELECT 1', 'COMMIT', 'ROLLBACK'],
     plans: [],
     statementBackends: [10, 20, 10, 20, 10, 20],
+    planBackends: [],
     statementErrors: [null, null, null, '40001', null, null],
   };
   expect(readAttemptLedger(capture)).toEqual([
@@ -423,6 +439,7 @@ test('attempt ledger: COMMIT failures and deadlocks are aborts; savepoint rollba
       'ROLLBACK',
     ],
     statementBackends: Array(9).fill(100),
+    planBackends: [],
     plans: [],
     statementErrors: [null, null, null, null, null, '40001', null, '40P01', null],
   });

@@ -1,6 +1,8 @@
 import type { SubjectDocument } from './document.ts';
+import type { BookTermCounts } from './book-rank-terms.ts';
 /** A missing dimension cannot prove exclusion. An empty dimension has no indexed values. */
 export type BookRankFilter = Readonly<{
+    terms?: BookTermCounts;
     keywords: readonly string[] | null;
     wordCount: readonly [number, number] | readonly [] | null;
 }>;

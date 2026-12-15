@@ -138,7 +138,7 @@ async function probe(origin, lane, write, { subjectId, expectedLabel: text }) {
 }
 
 // Restrict attribution to one released native registration per lane on both sides of the guest reads.
-async function targets(db, prefix, { subjectConsumer, discoveryConsumer }) {
+export async function targets(db, prefix, { subjectConsumer, discoveryConsumer }) {
   const { rows } = await db.query(sql('product-publication-targets'), [prefix]);
   const subjects = rows.filter((r) => r.lane === 'subject');
   const copies = rows.filter((r) => r.lane === 'discovery');
@@ -174,6 +174,32 @@ export function publisherEvidence(lane, before, after, row) {
   };
 }
 
+export async function publicationRows(db, prefix, { subject: s, discovery: d }, originals) {
+  check(originals.length >= 1 && originals.length <= 512, 'invalid publication page');
+  const { rows } = await db.query(sql('product-publication'), [
+    prefix,
+    JSON.stringify(
+      originals.map(({ partitionNo, epoch, position, subjectId, route, event, slot }) => ({
+        home: partitionNo,
+        epoch,
+        birth: position,
+        id: subjectId,
+        route,
+        origin: event,
+        slot,
+      })),
+    ),
+    s?.indexName,
+    s?.uuid,
+    s?.consumer,
+    d?.generation,
+    d?.uuid,
+    d?.allocation,
+    d?.consumer,
+  ]);
+  return rows;
+}
+
 async function observe(db, { origin, prefix, consumers }, write, request, native, receiptMs) {
   const start = await targets(db, prefix, consumers);
   const [subject, discovery, suggest] = await Promise.all(
@@ -184,21 +210,7 @@ async function observe(db, { origin, prefix, consumers }, write, request, native
   const end = await targets(db, prefix, consumers);
   const s = end.subject,
     d = end.discovery;
-  const { rows } = await db.query(sql('product-publication'), [
-    prefix,
-    native.partitionNo,
-    native.epoch,
-    native.position,
-    native.subjectId,
-    native.route,
-    s?.indexName,
-    s?.uuid,
-    s?.consumer,
-    d?.generation,
-    d?.uuid,
-    d?.allocation,
-    d?.consumer,
-  ]);
+  const rows = await publicationRows(db, prefix, end, [native]);
   await db.query('COMMIT');
   const to = Date.now();
   check(
@@ -261,7 +273,14 @@ export async function audit(db, before, report, { key, actorId, origin, prefix, 
     receipt: 'verified',
     receiptSha256: sha256(JSON.stringify(native)),
     subjectSha256: sha256(birth.subjectId),
-    ...(await observe(db, { origin, prefix, consumers }, write, request, native, receiptMs)),
+    ...(await observe(
+      db,
+      { origin, prefix, consumers },
+      write,
+      request,
+      { ...native, event: birth.eventId, slot: birth.eventSeq },
+      receiptMs,
+    )),
   };
 }
 

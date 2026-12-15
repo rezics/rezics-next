@@ -48,6 +48,10 @@ test('scheduled consumers share a commit only on one partition and skip locked o
     expect(
       await withScheduledRelay(pool, () => Promise.all(consumers.map((_, i) => advance(i, i === 3 ? 2n : 0n)!))),
     ).toEqual([true, true, false, false, true]);
+    // A single applied prefix uses a point update without maintenance lookahead.
+    // It must skip the same lock and reject a matching position with the old epoch.
+    expect(await withScheduledRelay(pool, async () => advance(2, 0n))).toBe(false);
+    expect(await withScheduledRelay(pool, async () => advance(0, 1n))).toBe(false);
     const committed = await admin.query<{ consumer: string; tx: string }>(
       'SELECT consumer, xmin::text AS tx FROM core.consumer_checkpoint WHERE consumer=ANY($1::text[]) AND position=1',
       [consumers],

@@ -388,6 +388,71 @@ test('zero repair effects require a retained complete Source window and native f
     const second = await n.read(query.queried, query.execution);
     expect(second.status).toBe('settled');
     if (second.status === 'settled') expect(second.settlement.id).toBe(settled.settlement.id);
+    // A live Source revision can move faster than the time needed to link
+    // a complete population. Retain only linkage under its own evidence.
+    const verificationKey = [
+      Number(query.queried.snapshot.observation.split(':')[0]),
+      query.queried.snapshot.observation,
+      query.execution,
+    ];
+    const proof = async () =>
+      (
+        await n.f.db.pool.query(
+          `SELECT revision::int,evidence_revision::int,progress
+           FROM search.public_filter_repair_verification WHERE (partition_no,observation,execution)=($1,$2,$3)`,
+          verificationKey,
+        )
+      ).rows[0]!;
+    const before = await proof();
+    expect(before.progress).not.toBeNull();
+    // A change in the highest physical writer lane must reopen the winner
+    // pass even when the candidate set is empty and Source is unchanged.
+    const physical = query.queried.consumer.physicalTarget;
+    const lanes = await n.f.db.pool.query(
+      'SELECT lane FROM search.public_filter_repair_authority WHERE physical_target=$1 ORDER BY lane',
+      [physical],
+    );
+    expect(lanes.rows.map(({ lane }) => lane)).toEqual(Array.from({ length: 16 }, (_, i) => i));
+    await n.f.db.pool.query('SELECT search.advance_public_filter_repair_authority($1,4095)', [physical]);
+    const reopened = await n.read(query.queried, query.execution);
+    expect(reopened.status).toBe('settled');
+    expect(reopened.cost.frontierWrites).toBeGreaterThan(second.cost.frontierWrites);
+    const changed = await proof();
+    expect(changed.revision).toBe(before.revision);
+    expect(changed.progress).not.toBe(before.progress);
+    await n.f.db.pool.query("SELECT search.advance_public_filter_repair_authority('@source',0)");
+    const moved = await n.read(query.queried, query.execution);
+    expect(moved.status).toBe('settled');
+    expect(moved.cost.engineRequests).toBeGreaterThan(0);
+    const after = await proof();
+    expect(after.revision).toBeGreaterThan(before.revision);
+    expect(after.evidence_revision).toBe(before.evidence_revision);
+    // Even a rewritten identical page must retire the entire linkage proof.
+    await n.f.db.pool.query(
+      `UPDATE search.public_filter_repair_page SET intent=intent
+         WHERE (partition_no,observation,execution,ordinal)=($1,$2,$3,0)`,
+      verificationKey,
+    );
+    const invalidated = await proof();
+    expect(invalidated.evidence_revision).toBeGreaterThan(after.evidence_revision);
+    expect(invalidated.progress).toBeNull();
+    // Custody meters its own connection. A full replay writes exactly
+    // one extra link frontier for each group of up to 32 retained pages.
+    const pages = (
+      await n.f.db.pool.query(
+        'SELECT count(*)::int AS n FROM search.public_filter_repair_page WHERE (partition_no,observation,execution)=($1,$2,$3)',
+        verificationKey,
+      )
+    ).rows[0]!.n;
+    expect(pages).toBeGreaterThan(0);
+    let writes = 0;
+    for (let turns = 0; turns < 128; turns++) {
+      const reread = await n.read(query.queried, query.execution);
+      writes += reread.cost.frontierWrites;
+      if (reread.status === 'settled') break;
+      if (turns === 127) throw new Error('Rewritten page did not recover');
+    }
+    expect(writes - moved.cost.frontierWrites).toBe(Math.ceil(pages / 32));
     // A genuinely newer capture cannot replace the old immutable bootstrap cut.
     const newer = await n.capture();
     expect(newer.queried.snapshot.observation).not.toBe(query.queried.snapshot.observation);

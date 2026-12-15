@@ -2,9 +2,11 @@ import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { stepLibraryIdentityEpoch } from '../../src/library/identity-epoch-participant.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { LibraryIdentityWorkAdvanced } from '../../src/semantic/contract/identity-errors.ts';
 import { createNativeIdentityCapabilities } from '../../src/semantic/identity-adapter-runtime.ts';
 import { createIdentityReaders } from '../../src/semantic/identity-adapters/identity-epoch-read.ts';
 import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { withIdentitySourceConsumerMaintenance } from '../../src/semantic/identity-source-consumer-maintenance.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { createIdentityMappingFixture } from './support/identity-epoch-mapping.ts';
@@ -32,7 +34,43 @@ test('native mapping drains actual admitted cross-home effects with real receipt
     const job = await f.readJob(input.job);
     expect(job!.mapping!.state).toBe('complete');
     expect(job!.participants['search-canonical-index']).toBeNull();
-    const library = await stepLibraryIdentityEpoch(f.pool, input.job);
+    // A mapping also enrolls the Follow stream, even with no Library members.
+    // Use the coordinator's real allowance per turn. Only committed progress
+    // can request another turn in this fixture without external work.
+    const advance = () =>
+      withIdentitySourceConsumerMaintenance(
+        { pool: f.pool, env: {}, independentLibraryReceiver: true },
+        { deadline: Date.now() + 30_000 },
+        async () => {
+          try {
+            return await stepLibraryIdentityEpoch(f.pool, input.job, 'select-ticket');
+          } catch (error) {
+            if (error instanceof LibraryIdentityWorkAdvanced) return null;
+            throw error;
+          }
+        },
+      );
+    let library = await advance();
+    expect(library).toBeNull();
+    for (let turn = 1; !library && turn < 32; turn++) library = await advance();
+    if (!library) throw new Error('Library did not finish the admitted Mapping Follow stream');
+    const cursor = await f.admin.query(
+      `SELECT f.exhausted, f.final_unit=m.unit AND m.follow_enrolled_through=m.unit AS covered,
+              f.completion_transaction_id=m.transaction_id AS original,
+              n.xmin=f.xmin AND n.position<$4::bigint AS committed
+       FROM library.identity_epoch_mapping_follow_cursor f
+       JOIN semantic.identity_epoch_mapping_head m USING (partition_no,job_id)
+       JOIN semantic.identity_epoch_native_commit n ON (n.partition_no,n.transaction_id)=(f.partition_no,f.transaction_id)
+       WHERE (f.partition_no,f.job_id,f.job_epoch)=($1,$2,$3)
+         AND n.purpose='library-private-follow-counts'`,
+      [
+        library.receipt.native.partition,
+        input.job.jobId,
+        input.job.epoch.toString(),
+        library.receipt.native.position.toString(),
+      ],
+    );
+    expect(cursor.rows).toEqual([{ exhausted: true, covered: true, original: true, committed: true }]);
     expect(library.state).toBe('complete');
     expect(library.receipt.step).toBe('library-private-follow-counts');
     const libraryAck = await identityEpochStore().reconcileStepReceipt(f.pool, library.receipt);
@@ -64,19 +102,23 @@ test('multi-home mapping batches exact keys into two physical snapshots and dete
     let reads = 0;
     let admit = false;
     let job: Awaited<ReturnType<typeof f.admit>> | undefined;
+    // The native co-located reader can release a single statement or an
+    // entire physical snapshot. Admit only after its first checkout ends.
+    const observed = async () => {
+      if (++reads === 1 && admit) job = await f.admit({ kind: 'merge', redirected, survivor, release: release.digest });
+    };
     const reader = createIdentityReaders({
       ...caps,
       read: {
         ...caps.read,
         async withReadStatement(pool, read, deadline) {
           const result = await withReadStatement!(pool, read, deadline);
-          reads++;
+          await observed();
           return result;
         },
         async withPhysicalReadSnapshot(pool, read, deadline) {
           const result = await withPhysicalReadSnapshot!(pool, read, deadline);
-          if (++reads === 1 && admit)
-            job = await f.admit({ kind: 'merge', redirected, survivor, release: release.digest });
+          await observed();
           return result;
         },
       },
@@ -95,9 +137,9 @@ test('multi-home mapping batches exact keys into two physical snapshots and dete
     reads = 0;
     admit = true;
     const changed = await reader.readIdentityMappings(f.pool, keys, physical);
+    expect(job).toBeDefined();
     expect(changed.every(({ state }) => state === 'unavailable')).toBe(true);
     expect(reads).toBe(2);
-    expect(job).toBeDefined();
     admit = false;
     await f.drainMapping(job!, 512);
     expect(await f.nativeDirectRedirect(redirected)).toBe(survivor);

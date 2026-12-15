@@ -1,11 +1,15 @@
 import type { Pool, PoolClient } from 'pg';
+import { type ProjectionPage } from './change-page.ts';
 import type { BatchResult, ProjectionTrace } from './log.ts';
+import { type RelayTransportPhase } from './relay-transport.ts';
 type RelayHome = {
     partition_no: number;
     position: string | bigint;
 };
 export type Relay = {
     consumer: string;
+    /** A sealed owner proof may retire unchanged slices at discovery. */
+    projectionPage?: ProjectionPage;
     run(partition: number, trace?: (progress: ProjectionTrace) => void): Promise<BatchResult>;
     scanPriority?(client: PoolClient): Promise<readonly RelayHome[]>;
     /** Defer dispatch while the consumer can prove a durable dependency at the checkpoint. */
@@ -16,6 +20,7 @@ type RelayResume = {
     resumed: true;
     parkedGrantSequence: number;
     transportSettledAtMs: number;
+    transportPhase?: RelayTransportPhase;
 };
 type RelayScheduleEdge = {
     consumer: string;

@@ -1,3 +1,6 @@
+import type { Pool } from 'pg';
+import { settleRelayInputs } from '../events/relay-transport.ts';
+import type { BookBirthAnalysis } from './book-birth-analysis.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { documentActions, type IndexAction } from './document.ts';
 import type { OpenSearch } from './opensearch.ts';
@@ -10,10 +13,11 @@ export async function prepareSubjectRelayActions(
   snapshot: SubjectSnapshot,
   ids: readonly string[],
   readCounts: () => Promise<ReadonlyMap<string, number> | undefined>,
+  birth?: BookBirthAnalysis,
+  pool?: Pool,
 ): Promise<IndexAction[]> {
-  const [listing, prepared] = await Promise.allSettled([
-    Promise.resolve().then(readCounts),
-    Promise.resolve().then(() => prepareBoundedSortKeys(search, index, documentActions(snapshot, ids))),
+  const [listing, prepared] = await settleRelayInputs(pool, Promise.resolve().then(readCounts), [
+    Promise.resolve().then(() => prepareBoundedSortKeys(search, index, documentActions(snapshot, ids), birth)),
   ]);
   // Drain both reads before returning and preserve the serial path's listing-first failure.
   if (listing.status === 'rejected') throw listing.reason;

@@ -18,10 +18,20 @@ type Identity = {
     id: string;
 };
 export declare function subjectDetailEligibilityClockSql(): string;
+export declare const subjectDetailEligibilityBatchSql = "WITH observed AS MATERIALIZED (\n  SELECT key.ordinal,s.subject_id::text AS id,s.visibility,s.security_revision::text AS security_revision,\n         s.type='schema:Book' AS book\n  FROM jsonb_to_recordset($1::jsonb) key(ordinal integer, route integer, subject_id uuid)\n  CROSS JOIN LATERAL (\n    SELECT subject_id,visibility,security_revision,type FROM semantic.subject\n    WHERE route=key.route AND subject_id BETWEEN key.subject_id AND key.subject_id\n    ORDER BY subject_id LIMIT 1\n  ) s\n) SELECT observed.*,clock_timestamp()::text AS \"databaseAt\" FROM observed";
 export type GlobalReadAction = 'subject:read' | 'definitions:read' | 'presentation:read';
 export declare function globalReadEligibility(action: GlobalReadAction): ResourceEligibility;
+/** The Global reader owns its query, parameters and verdict. A public
+ * projection may append its own static SELECT on the same closing cut.
+ * No decision returned by that projection can supply an Access fact. */
+type PublicBookStatement = {
+    text: string;
+    values: readonly unknown[];
+    name?: string;
+};
+export type BookGlobalCompanion = (client: AccessClient, dispatch: <Row extends Record<string, unknown>>(statement: PublicBookStatement) => Promise<Row>) => Promise<void>;
 /** Observe the native opening inputs once for the anonymous requests already waiting. */
-export declare function observeAnonymousBookSearchOpening(context: AccessContext, groups: readonly ['search', 'search_advanced'], at: Date): Promise<(actor: Actor, request: AccessContext) => ResourceEligibility>;
+export declare function observeAnonymousBookSearchOpening(context: AccessContext, groups: readonly ['search', 'search_advanced'], at: Date, companion?: BookGlobalCompanion, disclosureClock?: () => Date, peers?: boolean): Promise<(actor: Actor, request: AccessContext) => ResourceEligibility>;
 /** Related-read floor for a bounded summary page: visibility alone, one exact subject point each. */
 export declare function relatedReadVisibility(client: ResourceEligibilityVerifyContext<unknown>['client'], ids: readonly string[]): Promise<Readonly<Record<string, boolean>>>;
 /** One ReadDecisions eligibility handle: the same points as related-read verify, declared once for the page. */

@@ -25,7 +25,7 @@ export type RealmDisclosureScope = {
     associationCheck?: Promise<boolean>;
     accessCheck?: Promise<boolean>;
 };
-/** Scope the mounted, unmetered reader. Only the wire plan can survive a checkout. */
+/** The prepared statements belong to the connection. Document references belong to one request. */
 export declare function withReadingPagePlans<T>(pool: Pool, run: () => Promise<T>): Promise<T>;
 /** Server-owned work between initial and final disclosure, without changing the published reader port. */
 export declare function withThreadReadAdmission<T>(beforeFinal: () => Promise<void>, read: () => Promise<T>): Promise<T>;
@@ -409,6 +409,28 @@ export declare function prepareDiscussionAnswerChange(dependencies: Pick<Content
 }>;
 export declare function encodeThreadPostsCursor(dependencies: Pick<ContentReadDependencies, 'tokens' | 'clock'>, binding: ListCursorBinding, epoch: number, key: Key): Promise<string>;
 export declare function threadPostsCursorBinding(threadId: string, actor: Actor): ListCursorBinding;
+/**
+ * The action reader holds its own snapshot and supplies only requested IDs and
+ * revisions. Reopen every current path there. Off-page ancestors, changes and
+ * incomplete sets retain the ordinary resource owner's independent traversal.
+ */
+export declare function discussionActionWindow(client: AccessClient, threadId: string, entries: readonly {
+    id: string;
+    sourceRevisionId?: string;
+}[]): Promise<{
+    id: string;
+    publication_place_id: string;
+    thread_id: string;
+    thread_visibility: Visibility;
+    state: null;
+    subject_id: null;
+    creator_id: null;
+    posts: {
+        id: string;
+        public: boolean;
+        selected: boolean;
+    }[];
+}[] | undefined>;
 type PostPageEnrichment = (entries: readonly PostEntry[]) => Promise<void>;
 /** The enclosing reading page and its exact raw interval can use one
  * authorized root. Only a closure bound to this actor, thread and cursor

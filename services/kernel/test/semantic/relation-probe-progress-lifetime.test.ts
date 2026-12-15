@@ -121,6 +121,8 @@ test('retained relation progress expires on its original budget and resumes an u
   t.mock.module('@rezics/definitions', { namedExports: { releaseDigest: () => digest } });
   t.mock.module('@rezics/filter', {
     namedExports: {
+      canonicalQuantityDecimal: () => assert.fail('No quantity was requested'),
+      compareDecimals: () => assert.fail('No quantity was requested'),
       createFilterConstruction: () => ({ admitFilter() {} }),
       facetProperties: () => [property],
       FilterError: class extends Error {},
@@ -132,7 +134,10 @@ test('retained relation progress expires on its original budget and resumes an u
   });
   t.mock.module('../../src/command/command.ts', { namedExports: { DEFAULT_REQUEST_DEADLINE_MS: budget } });
   t.mock.module('../../src/partition/partition.ts', {
-    namedExports: { readPartition: async () => ({ writeState: 'active' }) },
+    namedExports: {
+      readPartition: async () => ({ writeState: 'active' }),
+      readPartitions: () => assert.fail('The retained probe has a single owner'),
+    },
   });
   t.mock.module('../../src/route/route.ts', { namedExports: { routeOf: () => 1, partitionOf: () => 0 } });
   t.mock.module('../../src/content/source-fences.ts', {
@@ -143,10 +148,17 @@ test('retained relation progress expires on its original budget and resumes an u
   });
   t.mock.module('../../src/semantic/definition-release-read.ts', {
     namedExports: {
+      ownsActiveRelationReleaseObserver: () => assert.fail('No Book keyword close was requested'),
       activeRelease: async () => runtime,
       readRelease: async () => release,
       readBaseReleases: async (_client: unknown, ids: readonly string[]) =>
         new Map(ids.filter((id) => id === digest).map((id) => [id, release])),
+    },
+  });
+  t.mock.module('../../src/semantic/identity-subject-scope.ts', {
+    namedExports: {
+      prepareDirectIdentitySubjectScope: () => assert.fail('No singleton keyword was requested'),
+      readIdentitySubjectScope: () => assert.fail('No singleton keyword was requested'),
     },
   });
   t.mock.module('../../src/search/current-leaf.ts', {
@@ -194,6 +206,9 @@ test('retained relation progress expires on its original budget and resumes an u
     },
   });
   for (const name of [
+    'read-statement-timeout',
+    'restore-statement-timeout',
+    'search-candidate-content',
     'search-source-concepts',
     'search-source-concept-observation',
     'search-source-concept-children',

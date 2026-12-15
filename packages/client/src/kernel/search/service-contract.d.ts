@@ -192,6 +192,7 @@ export type SearchServiceContract = Readonly<{
         deadline: number;
         filter?: unknown;
         scope?: LeafOptions;
+        recoveryPair?: RecoveryCut['pair'];
         recoveryCut?: (cut: RecoveryCut | undefined) => void;
         suggestionWorkContext?: SuggestionWorkContextReader;
         complete(page: {

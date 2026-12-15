@@ -443,15 +443,16 @@ export async function layeredRelease(
   return layer;
 }
 
+function readGlobalHeads(db: Db) {
+  return globalHeads.run(
+    preparedStatementClient(db, globalHeads['~standard'].query.text, 'semantic_global_release_heads_v1'),
+    { route: 0, context_id: GLOBAL_CONTEXT },
+  );
+}
+
 /** Observe both mutable Global heads together. Previously verified bodies remain immutable. */
 async function readGlobalParts(db: Db, loadMissing: boolean, observed?: SubjectGlobalReleaseHeads | null) {
-  const heads =
-    observed === undefined
-      ? await globalHeads.run(
-          preparedStatementClient(db, globalHeads['~standard'].query.text, 'semantic_global_release_heads_v1'),
-          { route: 0, context_id: GLOBAL_CONTEXT },
-        )
-      : observed;
+  const heads = observed === undefined ? await readGlobalHeads(db) : observed;
   if (!heads) return null;
   const body = releases.get(heads.digest) ?? (loadMissing ? await readRelease(db, heads.digest) : undefined);
   if (!body) {
@@ -547,8 +548,25 @@ export function readSubjectRevisionReleases(
 
 /** The base release and its Global interpretation share the same observed pointers. */
 export async function activeGlobalRelease(db: Db, persist = false, deadline?: number) {
-  let parts =
-    db instanceof Pool ? await withReadStatement(db, (client) => readGlobalParts(client, false), deadline) : undefined;
+  let parts;
+  if (db instanceof Pool && db.options?.pipeline && persist) {
+    const heads = await withStaticReadStatement(
+      db,
+      memoizedValue(readGlobalHeads, () =>
+        globalHeads.sql.replace(/\$(\d+)\b/g, (_, index: string) => {
+          const name = globalHeads.params[Number(index) - 1];
+          if (name === 'route') return '0';
+          if (name === 'context_id') return `'${GLOBAL_CONTEXT}'`;
+          throw new TypeError('Unknown Global release operand');
+        }),
+      ),
+      (rows) => globalHeads['~standard'].query.decode(rows),
+      readGlobalHeads,
+      deadline,
+    );
+    parts = await readGlobalParts(db, false, heads);
+  } else if (db instanceof Pool)
+    parts = await withReadStatement(db, (client) => readGlobalParts(client, false), deadline);
   if (parts === undefined) parts = await definitionRead(db, (client) => readGlobalParts(client, true), deadline);
   if (!parts) return null;
   const { active, extension } = parts;

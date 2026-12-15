@@ -24,6 +24,35 @@ CREATE SCHEMA semantic;
 
 
 --
+-- Name: initial_source_member; Type: TYPE; Schema: semantic; Owner: -
+--
+
+CREATE TYPE semantic.initial_source_member AS (
+	unit_key text,
+	source_key text,
+	subject_id uuid,
+	candidate_id uuid,
+	field text,
+	language text,
+	erasure_key bigint
+);
+
+
+--
+-- Name: original_role_image; Type: TYPE; Schema: semantic; Owner: -
+--
+
+CREATE TYPE semantic.original_role_image AS (
+	store text,
+	record_key bigint,
+	slot_id uuid,
+	candidate_id uuid,
+	property text,
+	release text
+);
+
+
+--
 -- Name: accept_subject_receiver_page_v1(uuid); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -367,7 +396,7 @@ END $$;
 CREATE FUNCTION semantic.append_record_source_set(p_home integer, p_tx uuid, p_revision integer, p_input jsonb) RETURNS void
     LANGUAGE plpgsql
     AS $$
-DECLARE owner semantic.record_source_set; entry jsonb; n integer; revisions integer;
+DECLARE owner semantic.record_source_set; n integer; revisions integer;
 BEGIN
  SELECT * INTO STRICT owner FROM semantic.record_source_set
  WHERE partition_no=p_home AND transaction_id=p_tx AND revision=p_revision FOR UPDATE;
@@ -375,25 +404,29 @@ BEGIN
   RAISE EXCEPTION 'Semantic record source set is not building';
  END IF;
  IF jsonb_array_length(p_input)>512 THEN RAISE EXCEPTION 'Semantic source append exceeds 512 inputs'; END IF;
- FOR entry IN SELECT value FROM jsonb_array_elements(p_input) LOOP
-  INSERT INTO semantic.record_source_set_member(partition_no,transaction_id,unit_key,source_key,kind,
-    subject_id,candidate_id,source_revision,document_id,field,language)
-  VALUES(p_home,p_tx,entry->>'unit',entry->>'key',entry->>'kind',(entry->>'subject')::uuid,
-    (entry->>'candidate')::uuid,(entry->>'revision')::integer,(entry->>'document')::uuid,
-    entry->>'field',entry->>'language') ON CONFLICT DO NOTHING;
-  IF NOT EXISTS(SELECT 1 FROM semantic.record_source_set_member WHERE partition_no=p_home AND transaction_id=p_tx
-   AND source_hash=sha256(convert_to(entry->>'key','UTF8')) AND source_key=entry->>'key') THEN
-   RAISE EXCEPTION 'Semantic source key collision';
-  END IF;
- END LOOP;
- SELECT count(DISTINCT unit_key) INTO n FROM semantic.record_source_set_member
- WHERE partition_no=p_home AND transaction_id=p_tx;
- IF n>512 THEN RAISE EXCEPTION 'Semantic command exceeds the existing 512 source-member bound'; END IF;
- -- One old/current pair per actual contribution/document reference or term field/language unit.
- SELECT max(versions) INTO revisions FROM (
+ -- Preserve first insertion order and deduplication. The next command sees
+ -- every accepted member, including entries already present on this set.
+ INSERT INTO semantic.record_source_set_member(partition_no,transaction_id,unit_key,source_key,kind,
+   subject_id,candidate_id,source_revision,document_id,field,language)
+ SELECT p_home,p_tx,entry->>'unit',entry->>'key',entry->>'kind',(entry->>'subject')::uuid,
+   (entry->>'candidate')::uuid,(entry->>'revision')::integer,(entry->>'document')::uuid,
+   entry->>'field',entry->>'language'
+ FROM jsonb_array_elements(p_input) WITH ORDINALITY AS input(entry,ordinal)
+ ORDER BY ordinal ON CONFLICT DO NOTHING;
+ IF EXISTS (
+   SELECT FROM jsonb_array_elements(p_input) AS input(entry)
+   WHERE NOT EXISTS (
+     SELECT FROM semantic.record_source_set_member m
+     WHERE m.partition_no=p_home AND m.transaction_id=p_tx
+       AND m.source_hash=sha256(convert_to(entry->>'key','UTF8')) AND m.source_key=entry->>'key'
+   )
+ ) THEN RAISE EXCEPTION 'Semantic source key collision'; END IF;
+ -- Count the same units and their distinct prior/current versions together.
+ SELECT count(*),max(versions) INTO n,revisions FROM (
   SELECT count(DISTINCT source_revision) versions FROM semantic.record_source_set_member
   WHERE partition_no=p_home AND transaction_id=p_tx GROUP BY unit_key
  ) counted;
+ IF n>512 THEN RAISE EXCEPTION 'Semantic command exceeds the existing 512 source-member bound'; END IF;
  IF revisions>2 THEN RAISE EXCEPTION 'Semantic source unit exceeds an old/current pair'; END IF;
 END; $$;
 
@@ -686,6 +719,117 @@ END $$;
 
 
 --
+-- Name: birth_holder_origin(integer, uuid); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.birth_holder_origin(home_no integer, native_id uuid) RETURNS TABLE(source_route integer, holder uuid, epoch integer, original_position bigint, event_id uuid, prop text, statement_key uuid, slot uuid, target uuid, source_order text)
+    LANGUAGE sql STABLE STRICT
+    AS $$
+  WITH original AS MATERIALIZED (
+    SELECT o.subject_id AS subject, o.position, d.original_epoch AS epoch, o.images || o.continuation AS images,
+           get_byte(uuid_send(o.subject_id),10)*256+get_byte(uuid_send(o.subject_id),11) AS route
+    FROM semantic.erasure_original o
+    JOIN semantic.erasure_delivery d ON (d.partition_no,d.source_position)=(o.partition_no,o.position)
+    WHERE (o.partition_no,o.transaction_id)=(home_no,native_id)
+      AND o.xmin=pg_current_xact_id()::xid AND d.xmin=o.xmin AND d.complete
+      AND d.original_transaction_id=o.transaction_id AND o.terminal=o.subject_id
+      AND EXISTS (SELECT FROM core.partition p
+        WHERE (p.partition_no,p.epoch,p.position)=(home_no,d.original_epoch,o.position)
+          AND p.write_state='active' AND p.moved_to IS NULL AND p.xmin=o.xmin)
+  ), expected AS MATERIALIZED (
+    SELECT o.*, b.id AS birth, e.data->'changes'->0 AS edge, p.data->'deltas'->0 AS delta
+    FROM original o
+    JOIN core.outbox b ON (b.partition_no,b.position,b.event_seq)=(home_no,o.position,0)
+    JOIN core.outbox e ON (e.partition_no,e.position,e.event_seq)=(home_no,o.position,1)
+    JOIN core.outbox p ON (p.partition_no,p.position,p.event_seq)=(home_no,o.position,2)
+    WHERE (b.epoch,e.epoch,p.epoch)=(o.epoch,o.epoch,o.epoch)
+      AND (b.event_count,e.event_count,p.event_count)=(3,3,3)
+      AND (b.payload_state,e.payload_state,p.payload_state)=('present','present','present')
+      AND b.xmin=pg_current_xact_id()::xid AND e.xmin=b.xmin AND p.xmin=b.xmin
+      AND (b.subject,e.subject,p.subject)=(o.subject::text,o.subject::text,o.subject::text)
+      AND b.type='com.rezics.subject.created.v1' AND b.data->>'id'=b.subject
+      AND e.type='com.rezics.semantic.links.changed.v1' AND e.data->>'subject'=b.subject
+      AND e.data @> '{"revision":1,"security_revision":0}' AND NOT e.data ? 'context_repair'
+      AND jsonb_array_length(e.data->'changes')=1
+      AND p.type='com.rezics.semantic.subject_page.dependencies_changed.v1'
+      AND jsonb_array_length(p.data->'deltas')=1
+  )
+  SELECT o.route, o.subject, o.epoch, o.position, o.birth, f.property,
+         f.statement_id, f.slot_id, (o.edge->>'target')::uuid, o.edge->>'order_key'
+  FROM expected o
+  JOIN semantic.subject s ON (s.route,s.subject_id)=(o.route,o.subject)
+  JOIN semantic.fact f ON (f.route,f.subject_id,f.slot_id,f.log_seq)=(o.route,o.subject,(o.edge->>'slot_id')::uuid,1)
+  WHERE o.route/16=home_no AND s.type='schema:Book' AND s.visibility='visible'
+    AND s.security_revision=0 AND NOT s.projection_pending
+    AND s.recorded_transaction_id=native_id AND f.recorded_transaction_id=native_id
+    AND f.operation='assert' AND f.relation AND f.release IS NOT NULL
+    AND f.statement_id::text=o.edge->>'statement' AND f.property=o.edge->>'property'
+    AND f.body#>>'{value,content}'=o.edge->>'target'
+    AND (get_byte(uuid_send((o.edge->>'target')::uuid),10)*256+
+         get_byte(uuid_send((o.edge->>'target')::uuid),11))/16<>home_no
+    AND EXISTS (SELECT FROM unnest(o.images) i WHERE (i.store,i.record_key,i.candidate_id)=('fact',f.erasure_key,f.statement_id))
+    AND o.edge @> '{"present":true,"project_outbound":true,"relation":true,"value":"value","external":null,"outbound_order":"name","source_type":"schema:Book","filter_value":"00000000-0000-0000-0000-000000000000"}'
+    AND NOT o.edge ? 'context_id' AND NOT coalesce((o.edge->>'suppressed')::boolean,false)
+    AND coalesce(o.edge->>'source_key_revision','1')='1' AND o.edge->>'order_key' IS NOT NULL
+    AND o.delta @> '{"present":true,"sourceVersion":"1","component":{"kind":"relation"},"owner":{"kind":"subject"},"time":{"evidence":"known"}}'
+    AND o.delta->>'changeId'=native_id::text AND o.delta#>>'{subject,id}'=o.subject::text
+    AND o.delta#>>'{component,key}'=f.statement_id::text AND o.delta#>>'{owner,key}'=o.edge->>'target'
+    AND o.delta#>>'{time,effectiveAt}' IS NOT NULL
+    AND NOT EXISTS (SELECT FROM semantic.candidate c WHERE (c.route,c.subject_id,c.candidate_id)=(o.route,o.subject,f.statement_id))
+    AND EXISTS (SELECT FROM semantic.identity_epoch_group g
+                LEFT JOIN semantic.identity_epoch_prearm_bridge b
+                  ON (b.partition_no,b.generation)=(g.partition_no,g.generation)
+                WHERE (g.partition_no,g.terminal)=(home_no,o.subject)
+                  AND g.ready AND g.pending_job IS NULL AND b.job_id IS NULL)
+$$;
+
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: ordinary_link_delivery; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.ordinary_link_delivery (
+    partition_no integer NOT NULL,
+    origin_epoch integer NOT NULL,
+    origin_position bigint NOT NULL,
+    envelope_id uuid NOT NULL,
+    page_key text NOT NULL,
+    receiver_partition integer NOT NULL,
+    receiver_epoch integer NOT NULL,
+    receiver_position bigint,
+    receiver_transaction_id uuid NOT NULL,
+    holder_original_v1 uuid,
+    holder_through bigint,
+    holder_key bigint,
+    CONSTRAINT ordinary_link_delivery_kind CHECK ((((receiver_position IS NOT NULL) AND (holder_original_v1 IS NULL) AND (holder_through IS NULL) AND (holder_key IS NULL)) OR ((receiver_position IS NULL) AND (holder_original_v1 IS NOT NULL) AND (holder_through IS NOT NULL) AND (holder_key IS NOT NULL) AND (receiver_partition = partition_no) AND (receiver_epoch = origin_epoch) AND (holder_through >= origin_position) AND (receiver_transaction_id <> holder_original_v1) AND (page_key ~ '^out:[0-9]+:0$'::text)))),
+    CONSTRAINT ordinary_link_delivery_origin_epoch_check CHECK ((origin_epoch > 0)),
+    CONSTRAINT ordinary_link_delivery_origin_position_check CHECK ((origin_position > 0)),
+    CONSTRAINT ordinary_link_delivery_page_key_check CHECK (((page_key = 'complete'::text) OR (page_key ~ '^(in|out):[0-9]+:[0-9]+$'::text))),
+    CONSTRAINT ordinary_link_delivery_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT ordinary_link_delivery_receiver_epoch_check CHECK ((receiver_epoch > 0)),
+    CONSTRAINT ordinary_link_delivery_receiver_partition_check CHECK (((receiver_partition >= 0) AND (receiver_partition <= 4095))),
+    CONSTRAINT ordinary_link_delivery_receiver_position_check CHECK ((receiver_position > 0))
+);
+
+
+--
+-- Name: birth_link_receipt(tid); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.birth_link_receipt(receipt_row tid) RETURNS SETOF semantic.ordinary_link_delivery
+    LANGUAGE sql STABLE STRICT ROWS 1
+    SET enable_seqscan TO 'off'
+    AS $$
+  SELECT d.* FROM semantic.ordinary_link_delivery d
+  WHERE d.ctid=receipt_row AND d.xmin=pg_current_xact_id()::xid
+$$;
+
+
+--
 -- Name: bump_search_canonical_generation(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -756,12 +900,18 @@ DECLARE
   home integer;
 BEGIN
   IF TG_OP <> 'INSERT' THEN
-    old_source := (to_jsonb(OLD)->>'route')::integer / 16;
-    old_control := (to_jsonb(OLD)->>'control_partition')::integer;
+    old_source := OLD.route / 16;
+    old_control := OLD.control_partition;
   END IF;
   IF TG_OP <> 'DELETE' THEN
-    new_source := (to_jsonb(NEW)->>'route')::integer / 16;
-    new_control := (to_jsonb(NEW)->>'control_partition')::integer;
+    new_source := NEW.route / 16;
+    new_control := NEW.control_partition;
+  END IF;
+  -- A native self mapping inserts one home. Moves still visit every
+  -- distinct old/new source and control in the same lock order.
+  IF TG_OP = 'INSERT' AND new_source = new_control THEN
+    PERFORM semantic.bump_title_input_home_revision(new_source);
+    RETURN NEW;
   END IF;
   FOR home IN
     SELECT DISTINCT affected.home
@@ -827,6 +977,11 @@ DECLARE
   old_home integer;
   new_home integer;
 BEGIN
+  -- The deployed trigger names this typed column. Do not turn the entire
+  -- Subject, Fact or identity row into JSON just to locate its home.
+  IF TG_ARGV[0] IS DISTINCT FROM 'partition_no' THEN
+    RAISE EXCEPTION 'Unexpected Semantic title input key' USING ERRCODE='23514';
+  END IF;
   IF TG_TABLE_NAME = 'identity_epoch_original' AND TG_OP = 'DELETE' THEN
     -- The generation switch already changed the live title input.
     IF EXISTS (
@@ -836,11 +991,11 @@ BEGIN
     ) THEN RETURN OLD; END IF;
   END IF;
   IF TG_OP <> 'INSERT' THEN
-    old_home := (to_jsonb(OLD)->>TG_ARGV[0])::integer;
+    old_home := OLD.partition_no;
     PERFORM semantic.bump_title_input_home_revision(old_home);
   END IF;
   IF TG_OP <> 'DELETE' THEN
-    new_home := (to_jsonb(NEW)->>TG_ARGV[0])::integer;
+    new_home := NEW.partition_no;
     IF new_home IS DISTINCT FROM old_home THEN
       PERFORM semantic.bump_title_input_home_revision(new_home);
     END IF;
@@ -862,12 +1017,17 @@ DECLARE
   old_home integer;
   new_home integer;
 BEGIN
+  -- The deployed trigger names this typed column. Do not turn the entire
+  -- Subject, Fact or identity row into JSON just to locate its home.
+  IF TG_ARGV[0] IS DISTINCT FROM 'route' THEN
+    RAISE EXCEPTION 'Unexpected Semantic title input key' USING ERRCODE='23514';
+  END IF;
   IF TG_OP <> 'INSERT' THEN
-    old_home := (to_jsonb(OLD)->>TG_ARGV[0])::integer / 16;
+    old_home := OLD.route / 16;
     PERFORM semantic.bump_title_input_home_revision(old_home);
   END IF;
   IF TG_OP <> 'DELETE' THEN
-    new_home := (to_jsonb(NEW)->>TG_ARGV[0])::integer / 16;
+    new_home := NEW.route / 16;
     IF new_home IS DISTINCT FROM old_home THEN
       PERFORM semantic.bump_title_input_home_revision(new_home);
     END IF;
@@ -1098,13 +1258,13 @@ BEGIN
     GROUP BY route,subject_id ORDER BY route,subject_id
   LOOP
     initial_label:=current_setting('semantic.initial_label_subject',true)=owner.subject_id::text;
-    deferred_home:=initial_label AND current_setting('semantic.book_birth_home',true)=
+    deferred_home:=current_setting('semantic.book_birth_home',true)=
       owner.subject_id::text||':'||current_setting('semantic.erasure_native_transaction',true)||':mapping';
     seeded_name:=TG_TABLE_NAME='term_head' AND TG_OP='INSERT'
       AND current_setting('semantic.canonical_book_birth',true)=owner.subject_id::text
       AND semantic.close_seeded_book_canonical_name(owner.route,owner.subject_id);
     count_visible:=seeded_name AND initial_label AND owner.changes=1;
-    IF deferred_home AND count_visible IS NOT TRUE THEN
+    IF deferred_home AND seeded_name IS NOT TRUE THEN
       -- A refresh updates the Subject and requires its own population to be present.
       UPDATE semantic.partition_subjects SET canonical_count=canonical_count+1, canonical_generation=canonical_generation+2
         WHERE partition_no=owner.route/16;
@@ -1127,14 +1287,16 @@ BEGIN
       RETURNING revision INTO STRICT writer_revision;
     UPDATE semantic.identity_public_dirty SET revision=writer_revision
       WHERE partition_no=owner.route/16 AND original=owner.subject_id;
-    IF count_visible THEN
+    IF deferred_home OR count_visible THEN
+      -- The multi-fact path counts visibility when opening its Page. Only
+      -- the native label body delegates that increment to this transition.
       UPDATE semantic.partition_subjects
         SET canonical_count=canonical_count+CASE WHEN deferred_home THEN 1 ELSE 0 END,
             canonical_generation=canonical_generation+2*extra+CASE WHEN deferred_home THEN 2 ELSE 0 END,
-            visible=visible+1
+            visible=visible+CASE WHEN count_visible THEN 1 ELSE 0 END
         WHERE partition_no=owner.route/16;
       IF FOUND THEN
-        PERFORM set_config('semantic.initial_label_subject','',true);
+        IF count_visible THEN PERFORM set_config('semantic.initial_label_subject','',true); END IF;
         IF deferred_home THEN PERFORM set_config('semantic.book_birth_home','',true); END IF;
       END IF;
     ELSE
@@ -1335,6 +1497,10 @@ CREATE FUNCTION semantic.capture_copy_erasure() RETURNS trigger
 DECLARE r record; existing_key bigint;
 BEGIN
  IF current_setting('semantic.erasure_cleanup',true)='on' THEN RETURN NEW; END IF;
+ -- The candidate key is used only to attach incoming roles. Each native
+ -- ON CONFLICT keeps the stored key, and deferred capture still runs for
+ -- both the native basis and any later inherited roles.
+ IF NEW.erasure_roles='[]'::jsonb THEN RETURN NEW; END IF;
  -- BEFORE INSERT also runs for ON CONFLICT. Use the exact receiving native key, never the discarded sequence value.
  IF TG_OP='INSERT' THEN
   IF TG_TABLE_NAME='inbound_link' THEN
@@ -1372,6 +1538,19 @@ BEGIN
   IF p_tx IS NULL OR p_store IN ('write_basis', 'outbound_link', 'inbound_link')
      OR nullif(current_setting('semantic.erasure_native_transaction', true), '')::uuid IS DISTINCT FROM p_tx THEN
     RETURN false;
+  END IF;
+
+  -- An executor may offer an original only by its authenticated receipt.
+  -- Unrecognized keys and copies retain independent scalar capture.
+  IF nullif(current_setting('semantic.birth_receipt',true),'') IS NOT NULL THEN
+    IF p_store IN ('subject','record_source_set') AND NOT EXISTS (
+        SELECT FROM semantic.erasure_provenance p WHERE p.partition_no=p_home AND p.transaction_id=p_tx
+      ) THEN
+      INSERT INTO semantic.erasure_original(partition_no,transaction_id) VALUES (p_home,p_tx);
+    END IF;
+    IF EXISTS (SELECT FROM semantic.erasure_original o CROSS JOIN LATERAL unnest(o.images || o.continuation) f
+               WHERE o.partition_no=p_home AND o.transaction_id=p_tx AND o.xmin::text=pg_current_xact_id()::text
+                 AND f.store=p_store AND f.record_key=p_key) THEN RETURN true; END IF;
   END IF;
 
   SELECT b.principal_id, p.position INTO actor, native_position
@@ -1674,16 +1853,21 @@ CREATE FUNCTION semantic.capture_erasure_roles_unfunded(p_home integer, p_store 
     LANGUAGE plpgsql
     AS $_$
 DECLARE b editorial.write_basis; provenance_key bigint; r record; native_position bigint; acting_human uuid;
+ native_tx uuid:=nullif(current_setting('semantic.erasure_native_transaction',true),'')::uuid;
 BEGIN
  IF semantic.capture_current_erasure_roles(p_home,p_store,p_key,p_tx) THEN RETURN; END IF;
+ -- A later delivery must retain the original transaction's outbox address.
+ -- Only the current command can use the native position directly.
  SELECT position INTO native_position FROM core.partition WHERE partition_no=p_home;
  FOR r IN SELECT account_id,role FROM semantic.erasure_copy_role
    WHERE partition_no=p_home AND store=p_store AND record_key=p_key AND transaction_id=p_tx LOOP
-  PERFORM semantic.record_erasure_locator(p_home,r.account_id,r.role,p_store,p_key,p_tx,native_position);
+  PERFORM semantic.record_erasure_locator(p_home,r.account_id,r.role,p_store,p_key,p_tx,
+    CASE WHEN p_tx=native_tx THEN native_position ELSE semantic.erasure_original_role_position(p_home,p_tx) END);
  END LOOP;
  FOR r IN SELECT transaction_id,account_id,role FROM semantic.erasure_source_role
    WHERE partition_no=p_home AND transaction_id IN (p_tx,nullif(current_setting('semantic.erasure_native_transaction',true),'')::uuid) LOOP
-  PERFORM semantic.record_erasure_locator(p_home,r.account_id,r.role,p_store,p_key,r.transaction_id,native_position);
+  PERFORM semantic.record_erasure_locator(p_home,r.account_id,r.role,p_store,p_key,r.transaction_id,
+    CASE WHEN r.transaction_id=native_tx THEN native_position ELSE semantic.erasure_original_role_position(p_home,r.transaction_id) END);
  END LOOP;
  SELECT * INTO b FROM editorial.write_basis WHERE partition_no=p_home AND transaction_id=p_tx;
  IF NOT FOUND THEN RETURN; END IF;
@@ -1777,7 +1961,15 @@ BEGIN
  WHEN 'identity_epoch_prearm_claim' THEN SELECT true INTO v_present FROM semantic.identity_epoch_prearm_claim WHERE partition_no=NEW.partition_no AND erasure_key=NEW.record_key;
  WHEN 'identity_epoch_prearm_decision' THEN SELECT true INTO v_present FROM semantic.identity_epoch_prearm_decision WHERE partition_no=NEW.partition_no AND erasure_key=NEW.record_key;
  WHEN 'record_source_set' THEN SELECT true INTO v_present FROM semantic.record_source_set WHERE route=NEW.partition_no*16 AND erasure_key=NEW.record_key;
- WHEN 'record_source_set_member' THEN SELECT true,subject_id,candidate_id INTO v_present,v_original,v_candidate FROM semantic.record_source_set_member WHERE route=NEW.partition_no*16 AND erasure_key=NEW.record_key;
+ WHEN 'record_source_set_member' THEN
+  SELECT true,subject_id,candidate_id INTO v_present,v_original,v_candidate FROM semantic.record_source_set_member
+    WHERE route=NEW.partition_no*16 AND erasure_key=NEW.record_key;
+  IF NOT FOUND THEN
+   SELECT true,m.subject_id,m.candidate_id INTO v_present,v_original,v_candidate
+    FROM semantic.record_source_set s CROSS JOIN LATERAL unnest(s.initial_sources) m
+    WHERE s.partition_no=NEW.partition_no AND s.transaction_id=NEW.source_transaction_id
+      AND m.erasure_key=NEW.record_key;
+  END IF;
  ELSE v_present:=false;
  END CASE;
  IF v_candidate IS NOT NULL AND v_original IS NOT NULL AND
@@ -2434,6 +2626,150 @@ END; $$;
 
 
 --
+-- Name: capture_original_roles(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.capture_original_roles() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  p_home integer:=NEW.partition_no;
+  p_tx uuid:=NEW.transaction_id;
+  xid_now text := pg_current_xact_id()::text;
+  origin record;
+  home_route integer;
+  head record;
+  items semantic.original_role_image[];
+  basis_key bigint;
+  installed_key bigint;
+  part semantic.erasure_original;
+BEGIN
+  IF NEW.continuation IS NOT NULL THEN
+    RAISE EXCEPTION 'A Semantic original continuation must be derived at capture' USING ERRCODE='23514';
+  END IF;
+  -- The native transaction fixes the only possible Subject address. Keep
+  -- each witness on its primary key, including when the planner first
+  -- encounters a newly populated home.
+  SELECT c.position,c.epoch,
+         (SELECT b.principal_id FROM editorial.write_basis b
+          WHERE (b.partition_no,b.transaction_id)=(p_home,p_tx)
+            AND (b.epoch,b.position)=(c.epoch,c.position)
+            AND b.principal_kind='account' AND b.requested_by IS NULL
+            AND b.principal_id NOT IN ('00000000-0000-0000-0000-000000000000','00000000-0000-8000-8000-000000000001')
+            AND b.xmin::text=xid_now) AS actor,
+         (SELECT ss.erasure_key FROM semantic.record_source_set ss
+          WHERE (ss.partition_no,ss.transaction_id)=(p_home,p_tx)
+            AND ss.sealed AND ss.native_xid=xid_now AND ss.members<=6) AS set_key,
+         (SELECT o.subject::uuid FROM core.outbox o
+          WHERE (o.partition_no,o.position,o.event_seq)=(p_home,c.position,0)
+            AND (o.epoch,o.type,o.payload_state)=(c.epoch,'com.rezics.subject.created.v1','present')
+            AND o.xmin::text=xid_now) AS item
+    INTO origin
+    FROM semantic.erasure_source_commit c
+   WHERE (c.partition_no,c.transaction_id)=(p_home,p_tx) AND c.xmin::text=xid_now
+     AND EXISTS (SELECT FROM core.partition h WHERE (h.partition_no,h.epoch,h.position)=(p_home,c.epoch,c.position)
+                   AND h.write_state='active' AND h.xmin::text=xid_now);
+  IF NOT FOUND OR origin.actor IS NULL OR origin.set_key IS NULL OR origin.item IS NULL
+    THEN RETURN NULL; END IF;
+  home_route:=get_byte(uuid_send(origin.item),10)*256+get_byte(uuid_send(origin.item),11);
+  IF home_route/16<>p_home
+     OR NOT EXISTS (SELECT FROM core.receipt r
+                    WHERE (r.partition_no,r.principal_kind,r.principal_id,r.command_kind,r.idempotency_key)=
+                      (p_home,'account',origin.actor,'subject.create',current_setting('semantic.birth_receipt',true))
+                      AND (r.transaction_id,r.epoch,r.position,r.payload_state)=(p_tx,origin.epoch,origin.position,'present')
+                      AND r.xmin::text=xid_now)
+     OR EXISTS (SELECT FROM semantic.erasure_source_seal WHERE partition_no=p_home AND account_id=origin.actor)
+     OR EXISTS (SELECT FROM semantic.erasure_home WHERE partition_no=p_home AND account_id=origin.actor)
+    THEN RETURN NULL; END IF;
+  SELECT origin.actor, origin.item, home_route AS route, origin.position, origin.set_key,
+         r.erasure_key AS revision_key, r.release,
+         (SELECT s.erasure_key FROM semantic.subject s
+          WHERE (s.route,s.subject_id)=(home_route,origin.item) AND s.recorded_transaction_id=p_tx
+            AND s.xmin::text=xid_now) AS subject_key,
+         m.terminal,m.epoch AS identity_epoch,m.erasure_key AS mapping_key,
+         (SELECT g.erasure_key FROM semantic.identity_epoch_home_gate g
+          WHERE (g.route,g.destination,g.original)=(home_route,origin.item,origin.item)
+            AND g.recorded_transaction_id=p_tx AND g.xmin::text=xid_now
+            AND g.terminal=origin.item AND m.epoch=g.epoch) AS gate_key
+    INTO head
+    FROM semantic.revision r, semantic.identity_epoch_mapping m
+   WHERE (r.route,r.subject_id,r.revision)=(home_route,origin.item,1)
+     AND r.recorded_transaction_id=p_tx AND r.kind='create' AND r.xmin::text=xid_now
+     AND (m.route,m.original)=(home_route,origin.item)
+     AND m.recorded_transaction_id=p_tx AND m.terminal=origin.item AND m.xmin::text=xid_now;
+  IF NOT FOUND OR head.subject_key IS NULL OR head.gate_key IS NULL THEN RETURN NULL; END IF;
+  IF NOT EXISTS (SELECT FROM semantic.erasure_source_role
+      WHERE (partition_no,transaction_id,account_id,role)=(p_home,p_tx,head.actor,'operator') AND xmin::text=xid_now)
+     OR EXISTS (SELECT FROM semantic.erasure_source_role WHERE partition_no=p_home AND transaction_id=p_tx
+                AND (account_id,role)<>(head.actor,'operator')) THEN RETURN NULL; END IF;
+
+  -- The immutable Source image uses the candidate's coordinates when one
+  -- exists. On an original with no candidate, an asserted statement keeps
+  -- just its statement id. This is the native capture's SELECT INTO miss.
+  WITH artifacts AS (
+    SELECT * FROM (VALUES
+      ('subject',head.subject_key,NULL::uuid,NULL::uuid,NULL::text),
+      ('revision',head.revision_key,NULL,NULL,head.release),
+      ('identity_epoch_mapping',head.mapping_key,NULL,NULL,NULL),
+      ('identity_epoch_home_gate',head.gate_key,NULL,NULL,NULL),
+      ('record_source_set',head.set_key,NULL,NULL,NULL)
+    ) AS fixed(store,record_key,slot_id,candidate_id,release)
+    UNION ALL
+    SELECT 'fact',f.erasure_key,CASE WHEN f.statement_id IS NULL THEN f.slot_id END,
+           f.statement_id,CASE WHEN f.statement_id IS NULL THEN f.release END
+      FROM semantic.fact f WHERE (f.route,f.subject_id)=(head.route,head.item)
+        AND f.recorded_transaction_id=p_tx AND f.xmin::text=xid_now
+    UNION ALL
+    SELECT 'record_source_set_member',a.erasure_key,NULL,a.candidate_id,NULL
+      FROM semantic.record_source_set_member a WHERE (a.partition_no,a.transaction_id)=(p_home,p_tx)
+        AND a.subject_id=head.item AND a.source_revision=1 AND a.xmin::text=xid_now
+    UNION ALL
+    SELECT 'record_source_set_member',a.erasure_key,NULL,a.candidate_id,NULL
+      FROM semantic.record_source_set s CROSS JOIN LATERAL unnest(s.initial_sources) a
+      WHERE (s.partition_no,s.transaction_id)=(p_home,p_tx)
+        AND s.erasure_key=head.set_key AND s.native_xid=xid_now AND s.sealed AND a.subject_id=head.item
+    LIMIT 18
+  )
+  SELECT array_agg(ROW(a.store,a.record_key,a.slot_id,a.candidate_id,NULL,a.release)::semantic.original_role_image)
+    INTO items FROM artifacts a;
+  IF cardinality(items)>17
+     OR EXISTS (SELECT FROM semantic.candidate c WHERE (c.route,c.subject_id)=(head.route,head.item))
+     OR EXISTS (SELECT FROM unnest(items) f JOIN semantic.erasure_copy_role r
+                ON (r.partition_no,r.store,r.record_key,r.transaction_id)=(p_home,f.store,f.record_key,p_tx))
+     THEN RETURN NULL; END IF;
+
+  -- Leave room for the sole basis in the primary twelve. The eighteenth
+  -- non-basis image above is an overflow sentinel, never an omitted role.
+  IF cardinality(items)>11 THEN
+    NEW.continuation:=items[12:cardinality(items)];
+    items:=items[1:11];
+  END IF;
+  basis_key:=nextval('semantic.erasure_record_key');
+  NEW.account_id:=head.actor;
+  NEW.position:=head.position;
+  NEW.subject_id:=head.item;
+  NEW.terminal:=head.terminal;
+  NEW.identity_epoch:=head.identity_epoch;
+  NEW.images:=array_append(items,ROW('write_basis',basis_key,NULL,NULL,NULL,NULL)::semantic.original_role_image);
+  IF NEW.continuation IS NOT NULL THEN
+    -- A refusal must leave the ordinary scalar path free to claim the basis.
+    part:=NEW;
+    part.continuation:=NULL;
+    IF NOT EXISTS (SELECT FROM semantic.original_expansion_cost(NEW,part)) THEN RETURN NULL; END IF;
+    part.images:=NEW.continuation;
+    IF NOT EXISTS (SELECT FROM semantic.original_expansion_cost(NEW,part)) THEN RETURN NULL; END IF;
+  END IF;
+  INSERT INTO semantic.erasure_provenance(partition_no,transaction_id,record_key) VALUES (p_home,p_tx,basis_key)
+    ON CONFLICT DO NOTHING RETURNING record_key INTO installed_key;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  IF installed_key IS DISTINCT FROM basis_key THEN
+    RAISE EXCEPTION 'Native Semantic original basis changed during capture' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END; $$;
+
+
+--
 -- Name: capture_outbound_link_erasure(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -2443,9 +2779,33 @@ CREATE FUNCTION semantic.capture_outbound_link_erasure() RETURNS trigger
 DECLARE native_tx uuid;
 BEGIN
  IF current_setting('semantic.erasure_cleanup',true)='on' THEN RETURN NEW; END IF;
+ -- Only a physical row of this exact authenticated birth can take the
+ -- existing system-actor disposition. Its separate copy receipt still
+ -- has to pass the deferred no-role, no-basis and system seal checks.
+ IF TG_OP='INSERT' AND NEW.relation AND NEW.present AND NOT NEW.suppressed
+    AND NEW.context_id='00000000-0000-8000-8000-000000000000'
+    AND NEW.filter_value='00000000-0000-0000-0000-000000000000'
+    AND NEW.source_type='schema:Book' AND NEW.outbound_order='name'
+    AND (NEW.source_revision,NEW.source_security_revision,NEW.source_key_revision,NEW.target_revision)=(1,0,1,0)
+    AND NEW.value='value' AND NEW.external IS NULL
+    AND NEW.recorded_transaction_id<>nullif(current_setting('semantic.erasure_native_transaction',true),'')::uuid
+    AND EXISTS (
+      SELECT FROM semantic.birth_holder_origin(NEW.route/16,
+          nullif(current_setting('semantic.erasure_native_transaction',true),'')::uuid) o
+      JOIN semantic.birth_link_receipt(nullif(current_setting('semantic.birth_receipt_row',true),'')::tid) d
+        ON (d.partition_no,d.origin_epoch,d.origin_position,d.page_key)=
+        (NEW.route/16,o.epoch,o.original_position,'out:'||NEW.route||':0')
+      WHERE (o.source_route,o.holder,o.prop,o.statement_key,o.slot,o.target,o.source_order)=
+        (NEW.route,NEW.subject_id,NEW.property,NEW.statement_id,NEW.slot_id,NEW.target_subject_id,NEW.source_order_key)
+        AND d.receiver_position IS NULL
+        AND (d.receiver_transaction_id,d.envelope_id,d.holder_through,d.holder_key)=
+            (NEW.recorded_transaction_id,o.event_id,o.original_position,NEW.erasure_key)
+        AND d.holder_original_v1::text=current_setting('semantic.erasure_native_transaction',true)
+    ) AND semantic.relation_source_copy_allowed(NEW.subject_id,NEW.statement_id)
+ THEN RETURN NEW; END IF;
  native_tx:=NEW.recorded_transaction_id;
  PERFORM semantic.capture_erasure_roles(NEW.route/16,'outbound_link',NEW.erasure_key,native_tx);
- 
+
  RETURN NEW;
 END; $$;
 
@@ -2542,14 +2902,22 @@ CREATE FUNCTION semantic.capture_record_source_set_erasure() RETURNS trigger
     AS $$
 DECLARE source_row record; role_row record; native_route integer;
 BEGIN
+ IF TG_OP='UPDATE' THEN
+  -- These are first-version Facts of a new Subject. Candidate sources,
+  -- earlier versions and inherited attribution use the scalar path below.
+  FOR source_row IN SELECT * FROM unnest(NEW.initial_sources) LOOP
+   PERFORM semantic.capture_erasure_roles(NEW.partition_no,'record_source_set_member',source_row.erasure_key,NEW.transaction_id);
+  END LOOP;
+  RETURN NULL;
+ END IF;
  PERFORM semantic.capture_erasure_roles(NEW.partition_no,TG_TABLE_NAME,NEW.erasure_key,NEW.transaction_id);
  IF TG_TABLE_NAME='record_source_set_member' THEN
   native_route:=(get_byte(uuid_send(NEW.subject_id),10)*256+get_byte(uuid_send(NEW.subject_id),11));
   FOR source_row IN
-   SELECT 'candidate' store,c.erasure_key FROM semantic.candidate c WHERE c.route=native_route
+   SELECT 'candidate' store,c.erasure_key,NULL::uuid AS original_tx FROM semantic.candidate c WHERE c.route=native_route
     AND c.subject_id=NEW.subject_id AND c.candidate_id=NEW.candidate_id AND c.revision=NEW.source_revision
    UNION ALL
-   SELECT 'fact',f.erasure_key FROM semantic.fact f JOIN semantic.revision r
+   SELECT 'fact',f.erasure_key,f.recorded_transaction_id FROM semantic.fact f JOIN semantic.revision r
     ON r.route=f.route AND r.subject_id=f.subject_id AND r.recorded_transaction_id=f.recorded_transaction_id
    WHERE f.route=native_route AND f.subject_id=NEW.subject_id AND r.revision=NEW.source_revision
     AND ((NEW.kind='contribution' AND f.statement_id=NEW.candidate_id) OR
@@ -2557,7 +2925,13 @@ BEGIN
         WHEN 'labels' THEN 'label' WHEN 'descriptions' THEN 'description' ELSE 'alias' END))
   LOOP
    FOR role_row IN SELECT account_id,role FROM semantic.erasure_locator WHERE partition_no=NEW.partition_no
-    AND store=source_row.store AND record_key=source_row.erasure_key LOOP
+    AND store=source_row.store AND record_key=source_row.erasure_key
+    UNION
+    SELECT r.account_id,r.role FROM semantic.erasure_original p
+       CROSS JOIN LATERAL semantic.original_role_records(p) r
+     WHERE source_row.original_tx<>NEW.transaction_id AND p.partition_no=NEW.partition_no
+       AND p.transaction_id=source_row.original_tx AND r.store='fact' AND r.record_key=source_row.erasure_key
+    LOOP
     PERFORM semantic.record_erasure_locator(NEW.partition_no,role_row.account_id,role_row.role,
       TG_TABLE_NAME,NEW.erasure_key,NEW.transaction_id,NULL);
    END LOOP;
@@ -2982,6 +3356,46 @@ END; $$;
 
 
 --
+-- Name: confirm_initial_holder(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.confirm_initial_holder() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  home_no integer := NEW.partition_no;
+  attempt_id uuid := NEW.receiver_transaction_id;
+BEGIN
+  IF NOT EXISTS (
+      SELECT FROM core.outbox e
+      JOIN semantic.outbound_link l ON l.route=split_part(NEW.page_key,':',2)::integer AND l.subject_id::text=e.subject
+      WHERE (e.partition_no,e.epoch,e.position,e.event_seq,e.id) =
+            (home_no,NEW.origin_epoch,NEW.origin_position,0,NEW.envelope_id)
+        AND l.route/16=home_no AND l.recorded_transaction_id=attempt_id AND l.erasure_key=NEW.holder_key
+        AND l.present AND l.relation AND l.source_revision=1 AND l.source_security_revision=0
+        AND l.xmin=pg_current_xact_id()::xid
+    ) OR (nullif(current_setting('semantic.erasure_native_transaction',true),'') IS NOT NULL AND (
+      NEW.holder_original_v1::text IS DISTINCT FROM current_setting('semantic.erasure_native_transaction',true)
+      OR NEW.ctid IS DISTINCT FROM nullif(current_setting('semantic.birth_receipt_row',true),'')::tid
+      OR NEW.holder_through<>NEW.origin_position
+      OR NOT EXISTS (SELECT FROM semantic.erasure_original o
+        WHERE (o.partition_no,o.transaction_id,o.position)=(home_no,NEW.holder_original_v1,NEW.origin_position)
+          AND o.xmin=pg_current_xact_id()::xid)
+    ))
+    OR EXISTS (SELECT FROM semantic.erasure_source_commit WHERE (partition_no,transaction_id)=(home_no,attempt_id))
+    OR EXISTS (SELECT FROM editorial.write_basis WHERE (partition_no,transaction_id)=(home_no,attempt_id))
+    OR EXISTS (SELECT FROM semantic.erasure_source_role WHERE (partition_no,transaction_id)=(home_no,attempt_id))
+    OR EXISTS (SELECT FROM semantic.erasure_copy_role WHERE (partition_no,store,record_key)=(home_no,'outbound_link',NEW.holder_key))
+    OR EXISTS (SELECT FROM semantic.erasure_locator WHERE (partition_no,store,record_key)=(home_no,'outbound_link',NEW.holder_key))
+  THEN RAISE EXCEPTION 'Unproven private holder' USING ERRCODE='23514'; END IF;
+  -- Keep the same system actor seal as the ordinary holder. It creates no locator.
+  PERFORM semantic.record_erasure_locator(home_no,'00000000-0000-8000-8000-000000000001',
+    'actor','outbound_link',NEW.holder_key,attempt_id,NULL);
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: context_directory_dirty(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -3071,7 +3485,9 @@ BEGIN
     END IF;
     INSERT INTO semantic.record_source_set(partition_no,transaction_id)
       VALUES(p_source_home,p_tx) RETURNING revision::double precision INTO source_revision;
-    IF p_type='schema:Book' AND p_facts=1 AND p_actor IS NOT NULL AND jsonb_array_length(p_labels)=1
+    -- Only a declared native birth with a complete label batch can
+    -- settle its Subject and self-mapping counters at the label transition.
+    IF p_type='schema:Book' AND p_actor IS NOT NULL AND jsonb_array_length(p_labels)>0
       AND coalesce(current_setting('semantic.book_birth_home',true),'')='' THEN
       home_offer:=p_subject::text||':'||p_tx::text||':offer';
       PERFORM set_config('semantic.book_birth_home',home_offer,true);
@@ -3895,6 +4311,45 @@ END; $$;
 
 
 --
+-- Name: enroll_original_delivery(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.enroll_original_delivery() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  xid_now text := pg_current_xact_id()::text;
+  terminal record;
+BEGIN
+  -- The packet was assembled from these actual native keys and receipt
+  -- in this transaction. A mixed delivery must use ordinary admission.
+  SELECT p.position,p.account_id,p.transaction_id,p.partition_no,p.images || p.continuation AS images INTO terminal
+    FROM semantic.erasure_original p JOIN semantic.erasure_source_commit c USING(partition_no,transaction_id)
+    WHERE p.partition_no=NEW.partition_no AND p.transaction_id=NEW.original_transaction_id
+      AND c.epoch=NEW.original_epoch AND p.position=NEW.source_position AND p.xmin::text=xid_now;
+  IF FOUND THEN
+    IF EXISTS (SELECT FROM semantic.erasure_source_role s WHERE s.partition_no=NEW.partition_no
+               AND s.transaction_id=NEW.original_transaction_id AND (s.account_id,s.role)<>(terminal.account_id,'operator'))
+       OR EXISTS (SELECT FROM unnest(terminal.images) f JOIN semantic.erasure_copy_role r
+           ON (r.partition_no,r.store,r.record_key,r.transaction_id)=
+              (NEW.partition_no,f.store,f.record_key,NEW.original_transaction_id))
+       THEN RAISE EXCEPTION 'Native Semantic original roles changed during capture' USING ERRCODE='23514'; END IF;
+    IF EXISTS (SELECT FROM semantic.erasure_locator l
+        WHERE l.partition_no=NEW.partition_no AND l.delivery_position=NEW.source_position)
+       OR EXISTS (SELECT FROM semantic.erasure_home h
+        WHERE h.partition_no=NEW.partition_no AND h.account_id=terminal.account_id) THEN RETURN NULL; END IF;
+    SELECT f.store,f.record_key INTO NEW.after_store,NEW.after_key
+      FROM unnest(terminal.images) f ORDER BY f.store DESC,f.record_key DESC LIMIT 1;
+    NEW.after_role:=CASE WHEN NEW.after_store='write_basis' THEN 'actor' ELSE 'operator' END;
+    NEW.after_account:=terminal.account_id;
+    RETURN NEW;
+  END IF;
+
+  RETURN NULL;
+END; $$;
+
+
+--
 -- Name: enroll_public_output_consumer(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -3974,6 +4429,50 @@ CREATE FUNCTION semantic.erasure_retained_role_position(p_home integer, p_tx uui
  ) AS position)
  SELECT position FROM original WHERE position=p_recorded OR (p_recorded=p_delivery AND position<p_delivery);
 $$;
+
+
+--
+-- Name: expand_original_roles(integer, uuid, uuid); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.expand_original_roles(p_home integer, p_tx uuid, p_actor uuid) RETURNS TABLE(roles integer, bytes integer)
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  packet semantic.erasure_original;
+  part semantic.erasure_original;
+BEGIN
+  SELECT * INTO packet FROM semantic.erasure_original
+  WHERE partition_no=p_home AND transaction_id=p_tx AND account_id=p_actor FOR UPDATE;
+  IF NOT FOUND THEN RETURN; END IF;
+  part:=packet;
+  IF packet.continuation IS NOT NULL THEN
+    part.images:=packet.continuation;
+    part.continuation:=NULL;
+  END IF;
+  SELECT c.roles,c.bytes INTO roles,bytes FROM semantic.original_expansion_cost(packet,part) c;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Semantic original expansion exceeds native bounds' USING ERRCODE='23514';
+  END IF;
+  INSERT INTO semantic.erasure_source_record(partition_no,account_id,role,store,record_key,delivery_position,
+    source_transaction_id,source_position,native_present,original,previous_terminal,identity_epoch,
+    slot_id,candidate_id,property,release)
+    SELECT * FROM semantic.original_role_records(part) ON CONFLICT DO NOTHING;
+  INSERT INTO semantic.erasure_locator(partition_no,account_id,role,store,record_key,
+    source_transaction_id,source_position,delivery_position)
+    SELECT partition_no,account_id,role,store,record_key,source_transaction_id,source_position,delivery_position
+      FROM semantic.original_role_records(part)
+    ON CONFLICT (partition_no,store,record_key,account_id,role) DO NOTHING;
+  IF packet.continuation IS NOT NULL THEN
+    UPDATE semantic.erasure_original SET continuation=NULL WHERE partition_no=p_home AND transaction_id=p_tx;
+  ELSE
+    DELETE FROM semantic.erasure_original WHERE partition_no=p_home AND transaction_id=p_tx;
+  END IF;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Semantic original retirement failed' USING ERRCODE='23514';
+  END IF;
+  RETURN NEXT;
+END; $$;
 
 
 --
@@ -4392,6 +4891,46 @@ END; $$;
 
 
 --
+-- Name: guard_original_delivery(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.guard_original_delivery() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF EXISTS (SELECT FROM semantic.erasure_delivery WHERE partition_no=NEW.partition_no
+        AND source_position=NEW.delivery_position AND original_transaction_id IS NOT NULL) THEN
+    -- Promotion materializes only a role already retained on that exact
+    -- immutable original. No new role or newer position can use this path.
+    IF EXISTS (SELECT FROM semantic.erasure_original p
+          CROSS JOIN LATERAL semantic.original_role_records(p) r
+          WHERE p.partition_no=NEW.partition_no AND p.transaction_id=NEW.source_transaction_id
+            AND (r.store,r.record_key,r.account_id,r.role,r.source_position,r.delivery_position)=
+                (NEW.store,NEW.record_key,NEW.account_id,NEW.role,NEW.source_position,NEW.delivery_position)) THEN
+      RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'Cannot extend an enrolled Semantic original' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END; $$;
+
+
+--
+-- Name: guard_pending_originals(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.guard_pending_originals() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF EXISTS (SELECT FROM semantic.erasure_original p
+             WHERE p.partition_no=NEW.partition_no AND p.account_id=NEW.account_id)
+    THEN RAISE EXCEPTION 'Semantic Source has pending originals' USING ERRCODE='23514'; END IF;
+  RETURN NEW;
+END; $$;
+
+
+--
 -- Name: guard_public_output_fresh_write(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -4488,27 +5027,131 @@ END $$;
 
 CREATE FUNCTION semantic.guard_record_source_set() RETURNS trigger
     LANGUAGE plpgsql
-    AS $$
-DECLARE owner semantic.record_source_set;
+    SET plan_cache_mode TO 'force_generic_plan'
+    AS $_$
+DECLARE owner semantic.record_source_set; first_id uuid; initial semantic.initial_source_member[];
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Immutable Semantic record source set'; END IF;
  IF TG_TABLE_NAME='record_source_set' THEN
-  IF TG_OP='UPDATE' AND (OLD.sealed OR OLD.native_xid<>pg_current_xact_id()::text
+  IF TG_OP='INSERT' THEN
+   IF NEW.initial_sources IS NOT NULL THEN
+    RAISE EXCEPTION 'An initial Source must belong to the current original' USING ERRCODE='23514';
+   END IF;
+   RETURN NEW;
+  END IF;
+  IF OLD.sealed OR OLD.native_xid<>pg_current_xact_id()::text
     OR (NEW.partition_no,NEW.transaction_id,NEW.revision,NEW.native_xid,NEW.erasure_key)
-      IS DISTINCT FROM (OLD.partition_no,OLD.transaction_id,OLD.revision,OLD.native_xid,OLD.erasure_key)) THEN
+      IS DISTINCT FROM (OLD.partition_no,OLD.transaction_id,OLD.revision,OLD.native_xid,OLD.erasure_key) THEN
    RAISE EXCEPTION 'Immutable Semantic record source set';
+  END IF;
+  IF NEW.initial_sources IS DISTINCT FROM OLD.initial_sources THEN
+   first_id:=(NEW.initial_sources[1]).subject_id;
+   IF OLD.initial_sources IS NOT NULL OR NEW.sealed OR cardinality(NEW.initial_sources) NOT BETWEEN 1 AND 6
+       OR array_ndims(NEW.initial_sources)<>1 OR array_lower(NEW.initial_sources,1)<>1
+       OR first_id IS NULL OR pg_column_size(NEW.initial_sources)>4096
+       OR NOT EXISTS (
+         SELECT FROM semantic.revision r WHERE r.route=get_byte(uuid_send(first_id),10)*256+get_byte(uuid_send(first_id),11)
+           AND r.route/16=NEW.partition_no AND r.subject_id=first_id AND r.revision=1 AND r.kind='create'
+           AND r.recorded_transaction_id=NEW.transaction_id AND r.xmin::text=pg_current_xact_id()::text)
+       OR EXISTS (SELECT FROM semantic.record_source_set_member m
+           WHERE (m.partition_no,m.transaction_id)=(NEW.partition_no,NEW.transaction_id)) THEN
+    RAISE EXCEPTION 'Invalid initial Semantic Source owner' USING ERRCODE='23514';
+   END IF;
+   -- Each reverse key names this exact version. A role has a separate,
+   -- database-allocated address even when it occupies the same physical row.
+   SELECT array_agg(ROW(u.unit_key,u.source_key,u.subject_id,u.candidate_id,u.field,u.language,
+                        nextval('semantic.erasure_record_key'))::semantic.initial_source_member ORDER BY u.ordinality)
+     INTO initial FROM unnest(NEW.initial_sources) WITH ORDINALITY u
+    WHERE u.erasure_key IS NULL AND u.subject_id=first_id AND (
+     (u.candidate_id IS NULL AND u.field IN ('labels','descriptions','aliases')
+      AND u.language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$'
+      AND u.unit_key=format('["terms","%s","%s",%s]',first_id,u.field,to_json(u.language))
+      AND u.source_key=format('["terms","%s",1,"%s",%s]',first_id,u.field,to_json(u.language))) OR
+     (u.candidate_id IS NOT NULL AND u.field IS NULL AND u.language IS NULL
+      AND u.unit_key=format('["contribution","%s","%s",null]',first_id,u.candidate_id)
+      AND u.source_key=format('["contribution","%s","%s",1,null]',first_id,u.candidate_id)
+      AND NOT EXISTS (SELECT FROM semantic.candidate c WHERE c.route=NEW.partition_no*16+
+          (get_byte(uuid_send(first_id),11)%16) AND c.subject_id=first_id AND c.candidate_id=u.candidate_id AND c.revision=1)))
+   HAVING count(*)=cardinality(NEW.initial_sources) AND count(DISTINCT u.unit_key)=count(*);
+   IF initial IS NULL THEN RAISE EXCEPTION 'Invalid initial Semantic Source membership' USING ERRCODE='23514'; END IF;
+   NEW.initial_sources:=initial;
   END IF;
  ELSE
   SELECT * INTO STRICT owner FROM semantic.record_source_set
     WHERE partition_no=NEW.partition_no AND transaction_id=NEW.transaction_id;
-  IF TG_OP<>'INSERT' OR owner.sealed OR owner.native_xid<>pg_current_xact_id()::text THEN
+  IF TG_OP<>'INSERT' OR owner.sealed OR owner.initial_sources IS NOT NULL OR owner.native_xid<>pg_current_xact_id()::text THEN
    RAISE EXCEPTION 'Immutable Semantic record source set membership';
   END IF;
   NEW.source_hash:=sha256(convert_to(NEW.source_key,'UTF8'));
-  NEW.unit_hash:=sha256(convert_to(NEW.unit_key,'UTF8'));
  END IF;
  RETURN NEW;
-END; $$;
+END; $_$;
+
+
+--
+-- Name: guard_subject_page_change(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.guard_subject_page_change() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF EXISTS (SELECT FROM semantic.subject_page_initial_changes(NEW.route,NEW.subject_id) c
+             WHERE c.position=NEW.position OR c.change_id=NEW.change_id) THEN
+    RAISE EXCEPTION 'Conflicting initial Subject Page change' USING ERRCODE='23505';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: guard_subject_page_initial(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.guard_subject_page_initial() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $_$
+DECLARE valid boolean;
+BEGIN
+  IF TG_OP <> 'INSERT' AND OLD.initial_changes IS NOT NULL THEN
+    IF TG_OP='DELETE' OR (NEW.route,NEW.subject_id,NEW.initial_changes,NEW.initial_effective_at)
+      IS DISTINCT FROM (OLD.route,OLD.subject_id,OLD.initial_changes,OLD.initial_effective_at) THEN
+      RAISE EXCEPTION 'Immutable initial Subject Page changes' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  IF NEW.initial_changes IS NULL THEN RETURN NEW; END IF;
+  IF TG_OP='INSERT' OR OLD.xmin<>pg_current_xact_id()::xid
+    OR OLD.change_position<>0 OR OLD.completed_position<>0 OR OLD.generation<>1
+    OR OLD.readiness<>'ready' OR OLD.evidence<>'missing' OR OLD.witnesses<>'[]'::jsonb
+    OR (OLD.route,OLD.subject_id)<>(NEW.route,NEW.subject_id)
+    OR NEW.generation<>1 OR NEW.readiness<>'ready' OR NEW.evidence<>'known'
+    OR NEW.initial_effective_at IS DISTINCT FROM NEW.public_effective_at
+    OR jsonb_typeof(NEW.initial_changes)<>'array' OR octet_length(NEW.initial_changes::text)>4096
+    OR jsonb_array_length(NEW.initial_changes) NOT BETWEEN 1 AND 8
+    OR NEW.change_position<>jsonb_array_length(NEW.initial_changes)
+    OR NEW.completed_position<>NEW.change_position THEN
+    RAISE EXCEPTION 'Invalid initial Subject Page point' USING ERRCODE='23514';
+  END IF;
+  SELECT count(DISTINCT (item->>'kind',item->>'key'))=count(*)
+    AND count(DISTINCT (item->>'change_id'))=count(*)
+    AND NEW.witnesses=coalesce(jsonb_agg(jsonb_build_object('kind',item->>'kind','key',item->>'key')
+      ORDER BY ordinal) FILTER (WHERE item->>'kind'<>'label'),'[]'::jsonb)
+    AND bool_and((
+      item->>'kind' IN ('label','fact','cover','relation')
+      AND item->>'key' ~ '^[A-Za-z0-9._:-]{1,96}$' AND item->>'digest' ~ '^[0-9a-f]{64}$'
+      AND item=jsonb_build_object('kind',item->>'kind','key',item->>'key','shown',true,
+        'digest',item->>'digest','position',ordinal,
+        'change_id',nullif(current_setting('semantic.erasure_native_transaction',true),'')::uuid::text
+          ||':'||(item->>'kind')||':'||(item->>'key'))
+    ) IS TRUE)
+  INTO valid FROM jsonb_array_elements(NEW.initial_changes) WITH ORDINALITY AS items(item,ordinal);
+  IF valid IS NOT TRUE THEN RAISE EXCEPTION 'Invalid initial Subject Page changes' USING ERRCODE='23514'; END IF;
+  RETURN NEW;
+END;
+$_$;
 
 
 --
@@ -4646,10 +5289,6 @@ BEGIN
 END $$;
 
 
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
-
 --
 -- Name: identity_epoch_group; Type: TABLE; Schema: semantic; Owner: -
 --
@@ -4689,28 +5328,37 @@ CREATE FUNCTION semantic.identity_basis_birth(g semantic.identity_epoch_group) R
     AND g.closure_state='open' AND g.closure_claim IS NULL AND g.closure_after IS NULL
     AND g.closure_close_transaction IS NULL AND g.closure_seal_transaction IS NULL AND NOT g.closure_cleanup_complete
     AND EXISTS (
+      -- One Subject supplies the physical birth xid and the recorded command.
+      -- Each scalar proof has a complete primary key. No missing row can pass.
       SELECT 1 FROM semantic.subject s
-      JOIN semantic.revision r ON (r.route,r.subject_id,r.revision)=(s.route,s.subject_id,1)
-      JOIN semantic.identity_epoch_mapping m ON (m.route,m.original)=(s.route,s.subject_id)
-      JOIN semantic.identity_epoch_home_gate h ON (h.route,h.destination,h.original)=(s.route,s.subject_id,s.subject_id)
-      JOIN semantic.identity_epoch_original o ON (o.partition_no,o.generation,o.original)=(g.partition_no,g.generation,s.subject_id)
-      JOIN core.partition p ON p.partition_no=g.partition_no
       WHERE s.route=get_byte(uuid_send(g.terminal),10)*256+get_byte(uuid_send(g.terminal),11)
         AND s.subject_id=g.terminal AND s.route/16=g.partition_no
-        AND p.write_state='active' AND p.epoch=g.owner_epoch AND m.owner_epoch=p.epoch
-        AND s.xmin=pg_current_xact_id()::xid AND r.xmin=s.xmin AND m.xmin=s.xmin AND h.xmin=s.xmin AND o.xmin=s.xmin
-        AND r.kind='create' AND r.recorded_transaction_id=s.recorded_transaction_id
-        AND m.recorded_transaction_id=r.recorded_transaction_id AND h.recorded_transaction_id=r.recorded_transaction_id
-        AND m.origin='creation' AND m.terminal=g.terminal AND m.control_group=g.terminal AND m.control_partition=p.partition_no
-        AND m.epoch=g.published_epoch AND h.terminal=g.terminal AND h.epoch=m.epoch
-        AND h.pending_job IS NULL AND h.pending_epoch IS NULL
-        AND o.present AND o.terminal=g.terminal AND o.source_partition=p.partition_no AND o.source_generation=0
-        AND o.closure_state='legacy' AND m.closure_state='legacy'
-        AND NOT EXISTS (SELECT 1 FROM semantic.identity_epoch_original peer
-          WHERE peer.partition_no=g.partition_no AND peer.generation=g.generation AND peer.original<>g.terminal)
-        AND NOT EXISTS (SELECT 1 FROM semantic.revision later
-          WHERE later.route=s.route AND later.subject_id=s.subject_id AND later.revision>1)
-        AND NOT EXISTS (SELECT 1 FROM semantic.redirect d WHERE (d.route,d.subject_id)=(s.route,s.subject_id))
+        AND s.xmin=pg_current_xact_id()::xid
+        AND (SELECT p.write_state='active' AND p.epoch=g.owner_epoch
+             FROM core.partition p WHERE p.partition_no=g.partition_no)
+        AND (SELECT r.xmin=s.xmin AND r.kind='create' AND r.recorded_transaction_id=s.recorded_transaction_id
+             FROM semantic.revision r WHERE (r.route,r.subject_id,r.revision)=(s.route,s.subject_id,1))
+        AND (SELECT m.xmin=s.xmin AND m.recorded_transaction_id=s.recorded_transaction_id
+               AND m.owner_epoch=g.owner_epoch AND m.epoch=g.published_epoch AND m.origin='creation'
+               AND m.terminal=g.terminal AND m.control_group=g.terminal AND m.control_partition=g.partition_no
+               AND m.closure_state='legacy'
+             FROM semantic.identity_epoch_mapping m WHERE (m.route,m.original)=(s.route,s.subject_id))
+        AND (SELECT h.xmin=s.xmin AND h.recorded_transaction_id=s.recorded_transaction_id
+               AND h.terminal=g.terminal AND h.epoch=g.published_epoch
+               AND h.pending_job IS NULL AND h.pending_epoch IS NULL
+             FROM semantic.identity_epoch_home_gate h
+             WHERE (h.route,h.destination,h.original)=(s.route,s.subject_id,s.subject_id))
+        AND (SELECT o.xmin=s.xmin AND o.present AND o.terminal=g.terminal
+               AND o.source_partition=g.partition_no AND o.source_generation=0 AND o.closure_state='legacy'
+             FROM semantic.identity_epoch_original o
+             WHERE (o.partition_no,o.generation,o.original)=(g.partition_no,g.generation,s.subject_id))
+        -- The first competing row invalidates the singleton in this same snapshot.
+        AND (SELECT 1 FROM semantic.identity_epoch_original peer
+             WHERE peer.partition_no=g.partition_no AND peer.generation=g.generation
+               AND peer.original<>g.terminal LIMIT 1) IS NULL
+        AND (SELECT 1 FROM semantic.revision later
+             WHERE later.route=s.route AND later.subject_id=s.subject_id AND later.revision>1 LIMIT 1) IS NULL
+        AND (SELECT 1 FROM semantic.redirect d WHERE (d.route,d.subject_id)=(s.route,s.subject_id) LIMIT 1) IS NULL
     );
 $$;
 
@@ -5095,6 +5743,132 @@ END $$;
 
 
 --
+-- Name: install_initial_holder(integer, integer, bigint, uuid, jsonb); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.install_initial_holder(home_no integer, home_epoch integer, through_at bigint, attempt_id uuid, payload jsonb) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  at_position bigint := (payload->>'position')::bigint;
+  events jsonb := payload->'events';
+  birth uuid := (events#>>'{0,id}')::uuid;
+  holder uuid := (events#>>'{0,data,id}')::uuid;
+  holder_route integer := get_byte(uuid_send(holder),10)*256+get_byte(uuid_send(holder),11);
+  changes jsonb := events#>'{1,data}';
+  edge jsonb := changes#>'{changes,0}';
+  target_key uuid := (edge->>'target')::uuid;
+  slot uuid := (edge->>'slot_id')::uuid;
+  statement_key uuid := (edge->>'statement')::uuid;
+  prop text := edge->>'property';
+  delta jsonb := events#>'{2,data,deltas,0}';
+  native_birth uuid := (delta->>'changeId')::uuid;
+  nil uuid := '00000000-0000-0000-0000-000000000000';
+  installed bigint;
+BEGIN
+  IF ((payload->>'epoch')::integer=home_epoch AND at_position<=through_at AND holder_route/16=home_no
+      AND jsonb_array_length(events)=3 AND events#>>'{0,type}'='com.rezics.subject.created.v1'
+      AND events#>>'{1,type}'='com.rezics.semantic.links.changed.v1'
+      AND events#>>'{2,type}'='com.rezics.semantic.subject_page.dependencies_changed.v1'
+      AND changes->>'subject'=holder::text AND changes->>'revision'='1' AND changes->>'security_revision'='0'
+      AND jsonb_array_length(changes->'changes')=1 AND NOT changes ? 'context_repair'
+      AND edge @> '{"present":true,"project_outbound":true,"relation":true,"value":"value","external":null,"outbound_order":"name"}'
+      AND NOT edge ? 'context_id' AND NOT coalesce((edge->>'suppressed')::boolean,false)
+      AND coalesce(edge->>'source_key_revision','1')='1' AND edge->>'filter_value'=nil::text
+      AND (get_byte(uuid_send(target_key),10)*256+get_byte(uuid_send(target_key),11))/16<>home_no
+      AND get_byte(uuid_send(slot),10)*256+get_byte(uuid_send(slot),11)=holder_route
+      AND get_byte(uuid_send(statement_key),10)*256+get_byte(uuid_send(statement_key),11)=holder_route
+      AND edge->>'source_type'<>'schema:Quotation' AND edge->>'order_key' IS NOT NULL
+      AND jsonb_array_length(events#>'{2,data,deltas}')=1
+      AND delta @> '{"present":true,"sourceVersion":"1","component":{"kind":"relation"},"owner":{"kind":"subject"},"time":{"evidence":"known"}}'
+      AND delta#>>'{subject,id}'=holder::text AND delta#>>'{component,key}'=statement_key::text
+      AND delta#>>'{owner,key}'=target_key::text AND delta#>>'{time,effectiveAt}' IS NOT NULL
+      AND payload->>'order' IS NOT NULL AND payload->>'type' IS NOT NULL
+      AND native_birth<>attempt_id) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Not an initial named holder' USING ERRCODE='PBR01';
+  END IF;
+
+  PERFORM 1 FROM core.consumer_checkpoint c
+  WHERE (c.partition_no,c.consumer,c.position)=(home_no,'semantic_links',at_position-1)
+    AND (c.epoch=home_epoch OR (c.epoch IS NULL AND at_position=1 AND home_epoch=1))
+  FOR SHARE OF c NOWAIT;
+  IF NOT FOUND OR 3<>(SELECT count(*) FROM (
+      SELECT 1 FROM core.outbox e
+      WHERE (e.partition_no,e.epoch,e.position)=(home_no,home_epoch,at_position)
+        AND e.event_count=3 AND e.payload_state='present' AND e.subject=holder::text
+        AND e.id=(events->e.event_seq->>'id')::uuid AND e.type=events->e.event_seq->>'type'
+        AND e.data=events->e.event_seq->'data'
+      FOR SHARE OF e NOWAIT
+    ) slots) THEN
+    RAISE EXCEPTION 'Initial holder no longer at original cut' USING ERRCODE='PBR01';
+  END IF;
+
+  -- Only an actual compact assertion without a candidate can have this
+  -- empty role vector. The terminal original alone cannot establish it.
+  PERFORM 1 FROM semantic.subject s
+  WHERE (s.route,s.subject_id,s.recorded_transaction_id)=(holder_route,holder,native_birth)
+    AND s.visibility='visible' AND NOT s.projection_pending AND s.security_revision=0 AND s.type=edge->>'source_type'
+    AND (SELECT (r.revision,r.kind,r.recorded_transaction_id)=(1,'create',native_birth)
+         FROM semantic.revision r WHERE (r.route,r.subject_id)=(holder_route,holder)
+         ORDER BY r.revision DESC LIMIT 1)
+    AND (SELECT f.operation='assert' AND f.relation AND f.log_seq=1 AND f.release IS NOT NULL
+              AND (f.statement_id,f.property,f.recorded_transaction_id)=(statement_key,prop,native_birth)
+              AND f.body#>>'{value,content}'=target_key::text
+         FROM semantic.fact f WHERE (f.route,f.subject_id,f.slot_id)=(holder_route,holder,slot)
+         ORDER BY f.log_seq DESC LIMIT 1)
+    AND (SELECT (c.epoch,c.position)=(home_epoch,at_position) FROM semantic.erasure_source_commit c
+         WHERE (c.partition_no,c.transaction_id)=(home_no,native_birth))
+    AND (SELECT d.complete AND (d.original_epoch,d.original_transaction_id)=(home_epoch,native_birth)
+         FROM semantic.erasure_delivery d WHERE (d.partition_no,d.source_position)=(home_no,at_position))
+    AND (SELECT m.terminal=holder AND m.origin='creation' AND m.recorded_transaction_id=native_birth
+              AND m.owner_epoch=home_epoch FROM semantic.identity_epoch_mapping m
+         WHERE (m.route,m.original)=(holder_route,holder))
+    AND (SELECT g.ready AND g.pending_job IS NULL AND bridge.job_id IS NULL
+         FROM semantic.identity_epoch_group g LEFT JOIN semantic.identity_epoch_prearm_bridge bridge
+           ON (bridge.partition_no,bridge.generation)=(g.partition_no,g.generation)
+         WHERE (g.partition_no,g.terminal)=(home_no,holder))
+    AND NOT EXISTS (SELECT FROM semantic.redirect r WHERE (r.route,r.subject_id)=(holder_route,holder))
+    AND NOT EXISTS (SELECT FROM semantic.candidate c
+                    WHERE (c.route,c.subject_id,c.candidate_id)=(holder_route,holder,statement_key))
+    AND NOT EXISTS (SELECT FROM semantic.outbound_link l
+                    WHERE (l.route,l.subject_id,l.context_id,l.property,l.filter_value,l.statement_id)
+                        = (holder_route,holder,nil,prop,nil,statement_key))
+  FOR UPDATE OF s NOWAIT;
+  IF NOT FOUND OR NOT semantic.relation_source_copy_allowed(holder,statement_key) THEN
+    RAISE EXCEPTION 'Initial holder requires ordinary receiving' USING ERRCODE='PBR01';
+  END IF;
+
+  -- No replacement, revival or change of key can take this path.
+  INSERT INTO semantic.outbound_link (
+    route,subject_id,property,filter_value,order_key,target_subject_id,statement_id,slot_id,
+    relation,source_type,source_order_key,outbound_order,source_revision,source_key_revision,
+    target_type,value,present,recorded_transaction_id
+  ) VALUES (
+    holder_route,holder,prop,nil,payload->>'order',target_key,statement_key,slot,
+    true,edge->>'source_type',edge->>'order_key','name',1,1,payload->>'type','value',true,attempt_id
+  ) ON CONFLICT DO NOTHING RETURNING erasure_key INTO installed;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Initial holder already installed' USING ERRCODE='PBR01';
+  END IF;
+  INSERT INTO semantic.outbound_link_count(route,subject_id,property,filter_value,value)
+    VALUES (holder_route,holder,prop,nil,1) ON CONFLICT DO NOTHING;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Initial holder counter already installed' USING ERRCODE='PBR01';
+  END IF;
+  INSERT INTO semantic.ordinary_link_delivery (
+    partition_no,origin_epoch,origin_position,envelope_id,page_key,receiver_partition,receiver_epoch,
+    receiver_transaction_id,holder_original_v1,holder_through,holder_key
+  ) VALUES (
+    home_no,home_epoch,at_position,birth,'out:'||holder_route||':0',home_no,home_epoch,
+    attempt_id,native_birth,through_at,installed
+  ) ON CONFLICT DO NOTHING;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Initial holder already claimed' USING ERRCODE='PBR01';
+  END IF;
+END $$;
+
+
+--
 -- Name: invalidate_identity_home_birth_inventory(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -5371,6 +6145,59 @@ $$;
 
 
 --
+-- Name: erasure_original; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.erasure_original (
+    partition_no integer NOT NULL,
+    transaction_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    "position" bigint NOT NULL,
+    subject_id uuid NOT NULL,
+    terminal uuid NOT NULL,
+    identity_epoch bigint NOT NULL,
+    images semantic.original_role_image[] NOT NULL,
+    continuation semantic.original_role_image[],
+    CONSTRAINT erasure_original_continuation_check CHECK (((continuation IS NULL) OR ((cardinality(images) = 12) AND (cardinality(continuation) >= 1) AND (cardinality(continuation) <= 6)))),
+    CONSTRAINT erasure_original_images_check CHECK (((cardinality(images) >= 6) AND (cardinality(images) <= 12))),
+    CONSTRAINT erasure_original_position_check CHECK (("position" > 0))
+);
+
+
+--
+-- Name: original_expansion_cost(semantic.erasure_original, semantic.erasure_original); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.original_expansion_cost(packet semantic.erasure_original, part semantic.erasure_original) RETURNS TABLE(roles integer, bytes integer)
+    LANGUAGE sql STABLE STRICT
+    AS $$
+  -- The immutable Source and live locator and their retirement proofs
+  -- cost four keys per role. Charge the entire locked packet on each turn.
+  SELECT count(*)::integer,pg_column_size(packet)+4*sum(pg_column_size(r))::integer
+    FROM semantic.original_role_records(part) r
+  HAVING count(*)>0 AND 4*count(*)+4<=100
+     AND pg_column_size(packet)+4*sum(pg_column_size(r))<=65536
+$$;
+
+
+--
+-- Name: original_role_records(semantic.erasure_original); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.original_role_records(p semantic.erasure_original) RETURNS TABLE(partition_no integer, account_id uuid, role text, store text, record_key bigint, delivery_position bigint, source_transaction_id uuid, source_position bigint, native_present boolean, original uuid, previous_terminal uuid, identity_epoch bigint, slot_id uuid, candidate_id uuid, property text, release text)
+    LANGUAGE sql IMMUTABLE STRICT
+    AS $$
+  SELECT p.partition_no,p.account_id,r.role,f.store,f.record_key,p.position,p.transaction_id,p.position,
+    true, CASE WHEN f.store NOT IN ('record_source_set','write_basis') THEN p.subject_id END,
+    CASE WHEN f.store NOT IN ('record_source_set','write_basis') THEN p.terminal END,
+    CASE WHEN f.store NOT IN ('record_source_set','write_basis') THEN p.identity_epoch END,
+    f.slot_id,f.candidate_id,f.property,f.release
+  FROM unnest(p.images || p.continuation) f CROSS JOIN (VALUES ('actor'),('operator')) r(role)
+  WHERE f.store<>'write_basis' OR r.role='actor'
+$$;
+
+
+--
 -- Name: personal_agent_id(uuid); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -5387,6 +6214,58 @@ CREATE FUNCTION semantic.personal_agent_id(account uuid) RETURNS uuid
     10, get_byte(uuid_send(account),10)),
     11, get_byte(uuid_send(account),11)), 'hex')::uuid FROM seed
 $$;
+
+
+--
+-- Name: prepare_birth_holder(integer, uuid, uuid, uuid, text, text); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.prepare_birth_holder(home_no integer, native_id uuid, wanted uuid, target_id uuid, target_order text, target_kind text) RETURNS boolean
+    LANGUAGE plpgsql STRICT
+    AS $$
+DECLARE
+  item record;
+  attempt uuid:=gen_random_uuid();
+  nil uuid:='00000000-0000-0000-0000-000000000000';
+  installed bigint;
+  receipt_row tid;
+BEGIN
+  IF native_id::text IS DISTINCT FROM current_setting('semantic.erasure_native_transaction',true)
+    OR EXISTS (SELECT FROM semantic.erasure_source_seal
+               WHERE partition_no=home_no AND account_id='00000000-0000-8000-8000-000000000001')
+    THEN RETURN false; END IF;
+  SELECT * INTO item FROM semantic.birth_holder_origin(home_no,native_id);
+  IF NOT FOUND OR item.holder<>wanted OR item.target<>target_id THEN RETURN false; END IF;
+  BEGIN
+    IF NOT semantic.relation_source_copy_allowed(wanted,item.statement_key) THEN RETURN false; END IF;
+  EXCEPTION WHEN lock_not_available THEN RETURN false;
+  END;
+
+  -- Native constraints have already run. Keep both copy checks live
+  -- through COMMIT, including a late inherited role or a newly closed seal.
+  SET CONSTRAINTS semantic.outbound_link_erasure_capture, semantic.confirm_initial_holder DEFERRED;
+  INSERT INTO semantic.outbound_link (
+    route,subject_id,property,filter_value,order_key,target_subject_id,statement_id,slot_id,
+    relation,source_type,source_order_key,outbound_order,source_revision,source_key_revision,
+    target_type,value,present,recorded_transaction_id
+  ) VALUES (
+    item.source_route,item.holder,item.prop,nil,target_order,item.target,item.statement_key,item.slot,
+    true,'schema:Book',item.source_order,'name',1,1,target_kind,'value',true,attempt
+  ) RETURNING erasure_key INTO installed;
+  INSERT INTO semantic.outbound_link_count(route,subject_id,property,filter_value,value)
+    VALUES (item.source_route,item.holder,item.prop,nil,1);
+  INSERT INTO semantic.ordinary_link_delivery (
+    partition_no,origin_epoch,origin_position,envelope_id,page_key,receiver_partition,receiver_epoch,
+    receiver_transaction_id,holder_original_v1,holder_through,holder_key
+  ) VALUES (
+    home_no,item.epoch,item.original_position,item.event_id,'out:'||item.source_route||':0',
+    home_no,item.epoch,attempt,native_id,item.original_position,installed
+  ) RETURNING ctid INTO STRICT receipt_row;
+  -- One original and one outbound page in this transaction. The receipt
+  -- cannot be updated. Keep the address only until the deferred checks.
+  PERFORM set_config('semantic.birth_receipt_row',receipt_row::text,true);
+  RETURN true;
+END $$;
 
 
 --
@@ -6010,9 +6889,21 @@ BEGIN
     WHERE (c.partition_no,c.registration,c.bootstrap)=(0,registration_id,original);
   IF protocol=0 THEN
     IF point IS NULL THEN
-      RETURN QUERY SELECT raw.* FROM search.public_filter_coverage_home raw
+      -- Select only the ordered keys from public_filter_coverage_behind.
+      -- Asking for the full payload up front can instead walk all 4096
+      -- primary keys and fetch every heap tuple on a settled registration.
+      RETURN QUERY WITH wanted AS MATERIALIZED (
+        SELECT raw.source_home FROM search.public_filter_coverage_home raw
         WHERE (raw.partition_no,raw.registration)=(0,registration_id) AND raw.behind
-        ORDER BY raw.source_home LIMIT home_limit;
+        ORDER BY raw.source_home LIMIT home_limit
+      )
+      SELECT receipt.* FROM wanted w
+      CROSS JOIN LATERAL (
+        SELECT raw.* FROM search.public_filter_coverage_home raw
+        WHERE (raw.partition_no,raw.registration,raw.source_home)=(0,registration_id,w.source_home)
+        OFFSET 0
+      ) receipt
+      ORDER BY w.source_home;
     ELSE
       RETURN QUERY SELECT raw.* FROM search.public_filter_coverage_home raw
         WHERE (raw.partition_no,raw.registration,raw.source_home)=(0,registration_id,point);
@@ -6522,6 +7413,9 @@ BEGIN
   END IF;
   RAISE EXCEPTION 'Semantic erased Source role admission is sealed' USING ERRCODE='23514';
  END IF;
+ -- A sealed role must still fail above. A nonpersonal actor has no locator
+ -- and needs no observation of a future Source commit or projected link.
+ IF p_account IS NULL OR p_account='00000000-0000-0000-0000-000000000000' OR p_account='00000000-0000-8000-8000-000000000001' THEN RETURN; END IF;
  -- A command-body Source enrollment has a deferred native fence, never a setting as proof.
  SELECT coalesce((SELECT c.position FROM semantic.erasure_source_commit c
    WHERE c.partition_no=p_home AND c.epoch=p.epoch AND c.position=p.position+1
@@ -6530,7 +7424,6 @@ BEGIN
  IF p_position IS NULL THEN SELECT position INTO p_position FROM core.partition WHERE partition_no=p_home; END IF;
  IF p_store='outbound_link' THEN SELECT context_id='00000000-0000-8000-8000-000000000000' INTO is_global FROM semantic.outbound_link WHERE route BETWEEN p_home*16 AND p_home*16+15 AND erasure_key=p_key;
  ELSIF p_store='inbound_link' THEN SELECT context_id='00000000-0000-8000-8000-000000000000' INTO is_global FROM semantic.inbound_link WHERE route BETWEEN p_home*16 AND p_home*16+15 AND erasure_key=p_key; END IF;
- IF p_account IS NULL OR p_account='00000000-0000-0000-0000-000000000000' OR p_account='00000000-0000-8000-8000-000000000001' THEN RETURN; END IF;
  INSERT INTO semantic.erasure_locator(partition_no,account_id,role,store,record_key,source_transaction_id,source_position,delivery_position,projection_global)
  VALUES(p_home,p_account,p_role,p_store,p_key,p_tx,p_position,delivery,coalesce(is_global,false))
  ON CONFLICT(partition_no,account_id,role,store,record_key) DO UPDATE
@@ -6976,6 +7869,42 @@ $$;
 
 
 --
+-- Name: require_expanded_original(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.require_expanded_original() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE part semantic.erasure_original;
+BEGIN
+  part:=OLD;
+  IF TG_OP='UPDATE' THEN
+    -- Clearing the proved continuation is the only permitted mutation.
+    part.continuation:=NULL;
+    IF OLD.continuation IS NULL OR NEW IS DISTINCT FROM part THEN
+      RAISE EXCEPTION 'Invalid Semantic original transition' USING ERRCODE='23514';
+    END IF;
+    part.images:=OLD.continuation;
+  ELSIF OLD.continuation IS NOT NULL THEN
+    RAISE EXCEPTION 'Semantic original has an unretired continuation' USING ERRCODE='23514';
+  END IF;
+  IF EXISTS (
+    SELECT FROM semantic.original_role_records(part) r
+    LEFT JOIN semantic.erasure_locator l USING(partition_no,account_id,store,record_key,role)
+    LEFT JOIN semantic.erasure_source_record d
+      ON (d.partition_no,d.account_id,d.store,d.record_key,d.role,d.delivery_position,d.origin_key)=
+        (r.partition_no,r.account_id,r.store,r.record_key,r.role,r.delivery_position,
+          r.source_transaction_id::text||'/'||r.source_position::text)
+    WHERE (l.delivery_position>=r.delivery_position) IS NOT TRUE OR d.native_present IS NOT TRUE
+       OR (d.original,d.previous_terminal,d.identity_epoch,d.slot_id,d.candidate_id,d.property,d.release)
+          IS DISTINCT FROM (r.original,r.previous_terminal,r.identity_epoch,r.slot_id,r.candidate_id,r.property,r.release)
+  ) THEN RAISE EXCEPTION 'Incomplete original Semantic role expansion' USING ERRCODE='23514'; END IF;
+  IF TG_OP='UPDATE' THEN RETURN NEW; END IF;
+  RETURN OLD;
+END; $$;
+
+
+--
 -- Name: require_record_source_member(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -6996,6 +7925,18 @@ BEGIN
   v_candidate:=NEW.statement_id; v_language:=NEW.language;
   v_kind:=CASE WHEN NEW.kind='statement' THEN 'contribution' ELSE 'terms' END;
   v_field:=CASE NEW.kind WHEN 'label' THEN 'labels' WHEN 'description' THEN 'descriptions' WHEN 'alias' THEN 'aliases' END;
+ END IF;
+ IF owner.initial_sources IS NOT NULL THEN
+  IF TG_TABLE_NAME<>'fact' THEN
+   RAISE EXCEPTION 'An initial Semantic Source cannot admit a later candidate' USING ERRCODE='23514';
+  ELSIF v_revision=1 AND NEW.recorded_transaction_id=owner.transaction_id AND EXISTS(
+    SELECT FROM unnest(owner.initial_sources) m
+      WHERE m.subject_id=NEW.subject_id AND m.candidate_id IS NOT DISTINCT FROM v_candidate
+        AND ((v_kind='contribution' AND m.candidate_id IS NOT NULL)
+          OR (v_kind='terms' AND m.field=v_field AND m.language=v_language))) THEN
+   RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'Semantic record source set omitted an actual native source unit' USING ERRCODE='23514';
  END IF;
  IF NOT EXISTS(SELECT 1 FROM semantic.record_source_set_member m WHERE m.partition_no=owner.partition_no
   AND m.transaction_id=owner.transaction_id AND m.kind=v_kind AND m.subject_id=NEW.subject_id
@@ -7292,13 +8233,26 @@ CREATE FUNCTION semantic.retain_public_filter_publication_coverage() RETURNS tri
     LANGUAGE plpgsql
     AS $$
 BEGIN
-  IF NEW.coverage_publication IS DISTINCT FROM OLD.coverage_publication
+  IF TG_OP='INSERT' THEN
+    IF NEW.book_rank_predicate IS NOT NULL THEN
+      RAISE EXCEPTION 'Book rank predicates must be derived on attachment' USING ERRCODE='23514';
+    END IF;
+    IF NEW.book_request_capture IS NOT NULL AND octet_length(NEW.book_request_capture)<=1048576 THEN
+      SELECT shape.rank_predicate INTO NEW.book_rank_predicate
+      FROM semantic.discovery_book_view_shape(NEW.book_request_capture,true) shape
+      WHERE pg_column_size(shape.rank_predicate)<=4096;
+    END IF;
+  ELSIF NEW.coverage_publication IS DISTINCT FROM OLD.coverage_publication
+    OR NEW.book_rank_predicate IS DISTINCT FROM OLD.book_rank_predicate
     OR NEW.book_withdrawals IS DISTINCT FROM OLD.book_withdrawals
     OR NEW.book_request_capture IS DISTINCT FROM OLD.book_request_capture THEN
     RAISE EXCEPTION 'Original publication coverage binding is immutable' USING ERRCODE='23514';
   END IF;
   -- A closed attempt keeps its terminal marker without retaining visitor literals.
-  IF NEW.state='aborted' THEN NEW.book_request_capture := NULL; END IF;
+  IF NEW.state='aborted' THEN
+    NEW.book_request_capture := NULL;
+    NEW.book_rank_predicate := NULL;
+  END IF;
   RETURN NEW;
 END $$;
 
@@ -7419,57 +8373,73 @@ END $$;
 
 CREATE FUNCTION semantic.seal_record_source_set(p_home integer, p_tx uuid, p_revision integer) RETURNS void
     LANGUAGE plpgsql
+    SET plan_cache_mode TO 'force_generic_plan'
     AS $_$
-DECLARE owner semantic.record_source_set; member semantic.record_source_set_member; native_route integer;
- native_body jsonb; n integer; calculated text;
+DECLARE owner semantic.record_source_set; n integer; calculated text; failure text;
 BEGIN
  SELECT * INTO STRICT owner FROM semantic.record_source_set
  WHERE partition_no=p_home AND transaction_id=p_tx AND revision=p_revision FOR UPDATE;
  IF owner.sealed OR owner.native_xid<>pg_current_xact_id()::text THEN
   RAISE EXCEPTION 'Semantic record source set is not building';
  END IF;
- -- Resolve each actual version once. A point reference to an original document does not
- -- assert that its entire containing snapshot was copied by this command.
- FOR member IN SELECT DISTINCT ON(subject_id,candidate_id,source_revision,field,language) *
+
+ -- Resolve each distinct original version once. A whole contribution must
+ -- include every document. A point reference covers only its own document.
+ WITH members AS MATERIALIZED (
+  SELECT unit_key,source_key,kind,subject_id,candidate_id,source_revision,field,language,document_id
   FROM semantic.record_source_set_member WHERE partition_no=p_home AND transaction_id=p_tx
-  ORDER BY subject_id,candidate_id,source_revision,field,language,document_id NULLS FIRST LOOP
-  native_route:=(get_byte(uuid_send(member.subject_id),10)*256+get_byte(uuid_send(member.subject_id),11));
-  IF native_route/16<>p_home THEN RAISE EXCEPTION 'Semantic source is outside native command home'; END IF;
-  IF member.kind='contribution' THEN
-   SELECT c.statement INTO native_body FROM semantic.candidate c WHERE c.route=native_route
-    AND c.subject_id=member.subject_id AND c.candidate_id=member.candidate_id AND c.revision=member.source_revision;
-   IF NOT FOUND THEN
-    SELECT f.body INTO native_body FROM semantic.fact f JOIN semantic.revision r
+  UNION ALL
+  SELECT m.unit_key COLLATE "C",m.source_key COLLATE "C",
+    CASE WHEN m.candidate_id IS NULL THEN 'terms' ELSE 'contribution' END,m.subject_id,m.candidate_id,
+    1,m.field,m.language,NULL::uuid
+  FROM unnest(owner.initial_sources) m
+ ), versions AS (
+  SELECT kind,subject_id,candidate_id,source_revision,field,language,
+   get_byte(uuid_send(subject_id),10)*256+get_byte(uuid_send(subject_id),11) AS native_route,
+   bool_or(document_id IS NULL) AS whole,
+   coalesce(array_agg(document_id::text) FILTER(WHERE document_id IS NOT NULL),'{}') AS documents
+  FROM members GROUP BY kind,subject_id,candidate_id,source_revision,field,language
+ ), resolved AS MATERIALIZED (
+  SELECT v.*,
+   CASE WHEN native_route/16<>p_home THEN NULL
+    WHEN v.kind='terms' THEN (
+     SELECT '{}'::text[] FROM semantic.fact f JOIN semantic.revision r
       ON r.route=f.route AND r.subject_id=f.subject_id AND r.recorded_transaction_id=f.recorded_transaction_id
-    WHERE f.route=native_route AND f.subject_id=member.subject_id AND f.statement_id=member.candidate_id
-      AND f.kind='statement' AND f.operation='assert' AND r.revision=member.source_revision LIMIT 1;
-    IF NOT FOUND THEN RAISE EXCEPTION 'Unknown native Semantic contribution source'; END IF;
-   END IF;
-   IF EXISTS(
-    WITH expected AS MATERIALIZED (
-     SELECT value #>> '{}' AS id FROM jsonb_path_query(native_body,'$.value.content.document') AS document(value)
-     UNION SELECT value #>> '{}' FROM jsonb_path_query(native_body,'$.qualifiers[*].value.content.document') AS document(value)
-     UNION SELECT value #>> '{}' FROM jsonb_path_query(native_body,'$.references[*].parts[*].value.content.document') AS document(value)
-    ), collected AS MATERIALIZED (
-     SELECT document_id::text AS id FROM semantic.record_source_set_member m
-     WHERE m.partition_no=p_home AND m.transaction_id=p_tx AND m.kind='contribution'
-      AND m.subject_id=member.subject_id AND m.candidate_id=member.candidate_id
-      AND m.source_revision=member.source_revision AND m.document_id IS NOT NULL
+     WHERE f.route=v.native_route AND f.subject_id=v.subject_id AND r.revision=v.source_revision
+       AND f.kind=CASE v.field WHEN 'labels' THEN 'label' WHEN 'descriptions' THEN 'description' ELSE 'alias' END
+       AND f.language=v.language LIMIT 1
     )
-    SELECT 1 FROM (
-     (SELECT id FROM expected WHERE member.document_id IS NULL EXCEPT SELECT id FROM collected)
-     UNION ALL (SELECT id FROM collected EXCEPT SELECT id FROM expected)) mismatch
-   ) THEN RAISE EXCEPTION 'Semantic contribution source omitted or invented a native document'; END IF;
-  ELSE
-   IF NOT EXISTS(SELECT 1 FROM semantic.fact f JOIN semantic.revision r
-    ON r.route=f.route AND r.subject_id=f.subject_id AND r.recorded_transaction_id=f.recorded_transaction_id
-    WHERE f.route=native_route AND f.subject_id=member.subject_id AND r.revision=member.source_revision
-      AND f.kind=CASE member.field WHEN 'labels' THEN 'label' WHEN 'descriptions' THEN 'description' ELSE 'alias' END
-      AND f.language=member.language) THEN RAISE EXCEPTION 'Unknown native Semantic term source'; END IF;
-  END IF;
- END LOOP;
- SELECT count(DISTINCT unit_key),encode(sha256(convert_to(coalesce(string_agg(source_key,E'\n' ORDER BY source_key),''),'UTF8')),'hex')
- INTO n,calculated FROM semantic.record_source_set_member WHERE partition_no=p_home AND transaction_id=p_tx;
+    ELSE (
+     -- Only a missing candidate permits compact fallback. Both native
+     -- bodies are non-null. Keep the payload local to this version.
+     WITH origin AS MATERIALIZED (
+      SELECT coalesce(
+       (SELECT c.statement FROM semantic.candidate c
+        WHERE c.route=v.native_route AND c.subject_id=v.subject_id AND c.candidate_id=v.candidate_id
+          AND c.revision=v.source_revision),
+       (SELECT f.body FROM semantic.fact f JOIN semantic.revision r
+          ON r.route=f.route AND r.subject_id=f.subject_id AND r.recorded_transaction_id=f.recorded_transaction_id
+        WHERE f.route=v.native_route AND f.subject_id=v.subject_id AND f.statement_id=v.candidate_id
+          AND f.kind='statement' AND f.operation='assert' AND r.revision=v.source_revision LIMIT 1)
+      ) AS body
+     )
+     SELECT ARRAY(
+      SELECT value #>> '{}' FROM jsonb_path_query(body,'$.value.content.document') AS document(value)
+      UNION ALL SELECT value #>> '{}' FROM jsonb_path_query(body,'$.qualifiers[*].value.content.document') AS document(value)
+      UNION ALL SELECT value #>> '{}' FROM jsonb_path_query(body,'$.references[*].parts[*].value.content.document') AS document(value)
+     ) FROM origin WHERE body IS NOT NULL
+    ) END AS expected
+  FROM versions v
+ )
+ SELECT count(DISTINCT unit_key),encode(sha256(convert_to(coalesce(string_agg(source_key,E'\n' ORDER BY source_key),''),'UTF8')),'hex'),
+  (SELECT CASE WHEN native_route/16<>p_home THEN 'Semantic source is outside native command home'
+      WHEN expected IS NULL AND kind='terms' THEN 'Unknown native Semantic term source'
+      WHEN expected IS NULL THEN 'Unknown native Semantic contribution source'
+      ELSE 'Semantic contribution source omitted or invented a native document' END
+   FROM resolved WHERE expected IS NULL OR NOT (documents <@ expected AND (NOT whole OR expected <@ documents))
+   ORDER BY subject_id,candidate_id,source_revision,field,language LIMIT 1)
+ INTO n,calculated,failure FROM members;
+ IF failure IS NOT NULL THEN RAISE EXCEPTION '%',failure; END IF;
  UPDATE semantic.record_source_set SET sealed=true,members=n,digest=calculated
  WHERE partition_no=p_home AND transaction_id=p_tx;
 END; $_$;
@@ -8168,15 +9138,59 @@ $$;
 
 CREATE FUNCTION semantic.subject_page_bootstrap_population() RETURNS trigger
     LANGUAGE plpgsql
+    SET enable_seqscan TO 'off'
     AS $$
+DECLARE
+  original record;
+  birth_xid xid;
 BEGIN
-  IF NEW.visible>0 AND (TG_OP='INSERT' OR OLD.visible=0) THEN
-    UPDATE semantic.subject_page_bootstrap
-    SET version=version+1, source_key=NULL, state='pending', available_at=now(), worker=NULL, lease_until=NULL
-    WHERE partition_no=NEW.partition_no AND state='done';
+  -- The first visible row need not be the first physical row. Inspect the
+  -- same unfiltered source order as the bootstrap, stopping at a second key.
+  IF TG_OP='UPDATE' AND NEW.visible=1 AND NEW.canonical_count=1
+     AND nullif(current_setting('semantic.erasure_native_transaction',true),'') IS NOT NULL THEN
+    birth_xid:=pg_current_xact_id()::xid;
+    SELECT candidate.*,count(*) OVER () AS physical INTO original
+    FROM (
+      SELECT s.route,s.subject_id,s.recorded_transaction_id,s.visibility,s.xmin AS native_xid
+      FROM semantic.subject s
+      WHERE s.route>=NEW.partition_no*16 AND s.route<(NEW.partition_no+1)*16
+      ORDER BY s.route,s.subject_id LIMIT 2
+    ) candidate
+    LIMIT 1;
+    IF FOUND AND original.physical=1 AND original.native_xid=birth_xid AND original.visibility='visible'
+       AND original.recorded_transaction_id::text=current_setting('semantic.erasure_native_transaction',true) THEN
+      -- An initial Page is complete only after its components have been
+      -- installed. Never rely on the empty ready point or a retained Page.
+      PERFORM 1 FROM semantic.revision r, semantic.erasure_source_commit c, semantic.subject_page_publication p
+      WHERE (r.route,r.subject_id,r.revision)=(original.route,original.subject_id,1)
+        AND r.xmin=birth_xid AND r.kind='create' AND r.recorded_transaction_id=original.recorded_transaction_id
+        AND (c.partition_no,c.transaction_id)=(NEW.partition_no,original.recorded_transaction_id)
+        AND c.xmin=birth_xid
+        AND (p.route,p.subject_id)=(original.route,original.subject_id) AND p.xmin=birth_xid
+        AND p.generation=1 AND p.readiness='ready' AND p.change_position>0
+        AND p.completed_position=p.change_position AND p.evidence='known';
+      IF FOUND THEN RETURN NEW; END IF;
+    END IF;
   END IF;
+  UPDATE semantic.subject_page_bootstrap
+  SET version=version+1, source_key=NULL, state='pending', available_at=now(), worker=NULL, lease_until=NULL
+  WHERE partition_no=NEW.partition_no AND state='done';
   RETURN NEW;
 END $$;
+
+
+--
+-- Name: subject_page_initial_changes(integer, uuid); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.subject_page_initial_changes(r integer, id uuid) RETURNS TABLE("position" bigint, change_id text, component_kind text, component_key text, digest text, effective_at timestamp with time zone)
+    LANGUAGE sql STABLE STRICT ROWS 8
+    AS $$
+  SELECT ordinal,item->>'change_id',item->>'kind',item->>'key',item->>'digest',p.initial_effective_at
+  FROM semantic.subject_page_publication p
+  CROSS JOIN LATERAL jsonb_array_elements(p.initial_changes) WITH ORDINALITY AS items(item,ordinal)
+  WHERE (p.route,p.subject_id)=(r,id)
+$$;
 
 
 --
@@ -8384,6 +9398,41 @@ BEGIN
   RETURN NULL;
 END;
 $$;
+
+
+--
+-- Name: try_original_delivery(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.try_original_delivery() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE packet record;
+BEGIN
+  IF nullif(current_setting('semantic.birth_receipt',true),'') IS NOT NULL THEN
+    INSERT INTO semantic.erasure_delivery(partition_no,source_position,complete,original_transaction_id,original_epoch)
+      SELECT partition_no,position,true,transaction_id,epoch FROM semantic.erasure_source_commit
+      WHERE partition_no=NEW.partition_no AND transaction_id=NEW.transaction_id
+      ON CONFLICT (partition_no,source_position) DO NOTHING;
+    IF NOT FOUND THEN
+      -- Refused enrollment is still the producer's obligation. Publish all
+      -- ordinary scalar roles before commit, including a possible continuation.
+      SELECT p.account_id,p.continuation IS NOT NULL AS extra INTO packet
+        FROM semantic.erasure_original p WHERE p.partition_no=NEW.partition_no AND p.transaction_id=NEW.transaction_id;
+      IF FOUND THEN
+        IF packet.extra THEN
+          PERFORM semantic.expand_original_roles(NEW.partition_no,NEW.transaction_id,packet.account_id);
+        END IF;
+        PERFORM semantic.expand_original_roles(NEW.partition_no,NEW.transaction_id,packet.account_id);
+        IF NOT FOUND OR EXISTS (SELECT FROM semantic.erasure_original
+            WHERE partition_no=NEW.partition_no AND transaction_id=NEW.transaction_id) THEN
+          RAISE EXCEPTION 'Incomplete Semantic original fallback' USING ERRCODE='23514';
+        END IF;
+      END IF;
+    END IF;
+  END IF;
+  RETURN NEW;
+END; $$;
 
 
 --
@@ -8828,6 +9877,118 @@ $$;
 
 
 --
+-- Name: write_initial_book_body(integer, integer, uuid, uuid, integer, jsonb, jsonb, integer[], uuid[], integer[], uuid[]); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.write_initial_book_body(p_home integer, p_route integer, p_subject uuid, p_tx uuid, p_revision integer, p_members jsonb, p_facts jsonb, p_routes integer[], p_targets uuid[], p_homes integer[], p_candidates uuid[]) RETURNS TABLE(generation text, readiness text, change_position text, completed_position text, public_effective_at text, evidence text, witnesses jsonb, direct boolean)
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  previous_subject text;
+  counted boolean := false;
+  page semantic.subject_page_publication;
+  initial semantic.initial_source_member[];
+BEGIN
+  IF p_home IS DISTINCT FROM p_route / 16 OR (p_members IS NULL) <> (p_facts IS NULL)
+    OR cardinality(p_targets)>256 OR cardinality(p_candidates)>512
+    OR cardinality(p_routes)<>cardinality(p_targets) OR cardinality(p_homes)<>cardinality(p_targets) THEN
+    RAISE EXCEPTION 'Invalid initial Book Page inputs' USING ERRCODE='23514';
+  END IF;
+
+  -- Documents and non-native writers have already appended their members and facts.
+  IF p_facts IS NOT NULL THEN
+    IF jsonb_array_length(p_facts) NOT BETWEEN 1 AND 256 THEN
+      RAISE EXCEPTION 'Invalid initial Book Fact count' USING ERRCODE='23514';
+    END IF;
+    IF jsonb_array_length(p_members) BETWEEN 1 AND 6
+       AND jsonb_array_length(p_members)=jsonb_array_length(p_facts)
+       AND octet_length(p_members::text)<=4096 THEN
+      SELECT array_agg(ROW(entry->>'unit',entry->>'key',p_subject,(entry->>'candidate')::uuid,
+                           entry->>'field',entry->>'language',NULL)::semantic.initial_source_member
+                       ORDER BY ordinal)
+      INTO initial
+      FROM jsonb_array_elements(p_members) WITH ORDINALITY AS input(entry,ordinal)
+      WHERE entry->>'subject'=p_subject::text AND entry->>'revision'='1'
+        AND entry->>'document' IS NULL AND
+        ((entry->>'kind'='terms' AND entry->>'candidate' IS NULL AND entry->>'language' IS NOT NULL
+          AND entry->>'field' IN ('labels','aliases','descriptions')) OR
+         (entry->>'kind'='contribution' AND entry->>'candidate' IS NOT NULL
+          AND entry->>'field' IS NULL AND entry->>'language' IS NULL))
+      HAVING count(*)=jsonb_array_length(p_members) AND count(DISTINCT entry->>'unit')=count(*)
+         AND count(DISTINCT entry->>'key')=count(*);
+    END IF;
+    IF initial IS NOT NULL THEN
+      UPDATE semantic.record_source_set s SET initial_sources=initial
+        WHERE (s.partition_no,s.transaction_id,s.revision)=(p_home,p_tx,p_revision)
+          AND s.initial_sources IS NULL AND NOT s.sealed AND s.native_xid=pg_current_xact_id()::text
+          AND NOT EXISTS(SELECT FROM semantic.record_source_set_member m
+                         WHERE (m.partition_no,m.transaction_id)=(p_home,p_tx));
+      IF NOT FOUND THEN initial:=NULL; END IF;
+    END IF;
+    IF initial IS NULL THEN
+      PERFORM semantic.append_record_source_set(p_home,p_tx,p_revision,p_members);
+    END IF;
+    previous_subject := current_setting('semantic.initial_label_subject',true);
+    PERFORM set_config('semantic.initial_label_subject',p_subject::text,true);
+    INSERT INTO semantic.fact (
+      route,subject_id,slot_id,log_seq,operation,kind,language,property,statement_id,body,
+      recorded_transaction_id,release,relation
+    )
+    SELECT p_route,p_subject,f.slot_id,f.log_seq,f.operation,f.kind,f.language,f.property,f.statement_id,
+           f.body,p_tx,f.release,coalesce(f.relation,false)
+    FROM jsonb_to_recordset(p_facts) AS f(
+      slot_id uuid, log_seq integer, operation text, kind text, language text,
+      property text, statement_id uuid, body jsonb, release text, relation boolean
+    );
+    -- Only the verified canonical close consumes the visibility increment.
+    counted := current_setting('semantic.initial_label_subject',true)='';
+    PERFORM set_config('semantic.initial_label_subject',coalesce(previous_subject,''),true);
+  END IF;
+
+  IF NOT counted THEN
+    UPDATE semantic.partition_subjects SET visible=visible+1 WHERE partition_no=p_home;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Missing initial Book home'; END IF;
+  END IF;
+  INSERT INTO semantic.subject_page_publication (route,subject_id,readiness)
+    VALUES (p_route,p_subject,'ready')
+    ON CONFLICT (route,subject_id) DO UPDATE SET readiness='ready'
+    RETURNING * INTO STRICT page;
+  PERFORM semantic.seal_record_source_set(p_home,p_tx,p_revision);
+
+  -- Read after the Fact triggers, including any newly attached Page Source.
+  -- Keep direct visibility and redirect checks for every target.
+  RETURN QUERY
+  SELECT page.generation::text,page.readiness,page.change_position::text,page.completed_position::text,
+         page.public_effective_at::text,page.evidence,page.witnesses,
+         NOT EXISTS (
+           SELECT FROM unnest(p_routes,p_targets,p_homes) AS target(route,id,home)
+           LEFT JOIN LATERAL (
+             SELECT s.subject_id FROM semantic.subject s
+             WHERE (s.route,s.subject_id)=(target.route,target.id)
+               AND s.route>=target.home*16 AND s.route<(target.home+1)*16 AND s.visibility='visible'
+             LIMIT 1
+           ) visible ON true
+           LEFT JOIN LATERAL (
+             SELECT r.target FROM semantic.redirect r
+             WHERE (r.route,r.subject_id)=(target.route,target.id)
+               AND r.route>=target.home*16 AND r.route<(target.home+1)*16
+             ORDER BY r.sequence DESC LIMIT 1
+           ) redirect ON true
+           WHERE visible.subject_id IS NULL OR redirect.target IS NOT NULL
+         ) AND NOT EXISTS (
+           SELECT FROM unnest(p_candidates) AS candidate(id)
+           CROSS JOIN LATERAL (
+             SELECT FROM semantic.subject_page_source s
+             WHERE (s.route,s.subject_id,s.candidate_id)=(p_route,p_subject,candidate.id)
+               AND s.route>=p_home*16 AND s.route<(p_home+1)*16
+             LIMIT 1
+           ) owner
+         );
+END;
+$$;
+
+
+--
 -- Name: write_initial_subject_label_body(integer, uuid, uuid, integer, jsonb, uuid, integer, text, jsonb, text, timestamp with time zone); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -8909,6 +10070,7 @@ CREATE TABLE semantic.public_filter_bootstrap (
     book_withdrawals jsonb,
     subscription_protocol smallint DEFAULT 0 NOT NULL,
     book_request_capture text,
+    book_rank_predicate jsonb,
     CONSTRAINT public_filter_book_request_capture_check CHECK (((book_request_capture IS NULL) OR ((partition_no = 0) AND (snapshot_kind = 'pit'::text) AND (coverage_publication IS NOT NULL) AND (publication_job IS NULL) AND (book_withdrawals IS NULL) AND (octet_length(book_request_capture) <= 1048576)))),
     CONSTRAINT public_filter_book_withdrawals_check CHECK (((book_withdrawals IS NULL) OR ((coverage_publication IS NOT NULL) AND (snapshot_kind = 'pit'::text) AND (jsonb_typeof(book_withdrawals) = 'array'::text) AND ((jsonb_array_length(book_withdrawals) >= 1) AND (jsonb_array_length(book_withdrawals) <= 8))))),
     CONSTRAINT public_filter_bootstrap_account_after_check CHECK (((account_after >= 0) AND (account_after <= 4096))),
@@ -9933,7 +11095,10 @@ CREATE TABLE semantic.erasure_delivery (
     after_key bigint DEFAULT 0 NOT NULL,
     after_account uuid DEFAULT '00000000-0000-0000-0000-000000000000'::uuid NOT NULL,
     after_role text DEFAULT ''::text NOT NULL,
-    complete boolean DEFAULT false NOT NULL
+    complete boolean DEFAULT false NOT NULL,
+    original_transaction_id uuid,
+    original_epoch integer,
+    CONSTRAINT erasure_delivery_original CHECK ((((original_transaction_id IS NULL) AND (original_epoch IS NULL)) OR ((original_transaction_id IS NOT NULL) AND (original_epoch IS NOT NULL) AND (original_epoch > 0) AND complete)))
 );
 
 
@@ -12553,30 +13718,6 @@ CREATE TABLE semantic.moderation (
 
 
 --
--- Name: ordinary_link_delivery; Type: TABLE; Schema: semantic; Owner: -
---
-
-CREATE TABLE semantic.ordinary_link_delivery (
-    partition_no integer NOT NULL,
-    origin_epoch integer NOT NULL,
-    origin_position bigint NOT NULL,
-    envelope_id uuid NOT NULL,
-    page_key text NOT NULL,
-    receiver_partition integer NOT NULL,
-    receiver_epoch integer NOT NULL,
-    receiver_position bigint NOT NULL,
-    receiver_transaction_id uuid NOT NULL,
-    CONSTRAINT ordinary_link_delivery_origin_epoch_check CHECK ((origin_epoch > 0)),
-    CONSTRAINT ordinary_link_delivery_origin_position_check CHECK ((origin_position > 0)),
-    CONSTRAINT ordinary_link_delivery_page_key_check CHECK (((page_key = 'complete'::text) OR (page_key ~ '^(in|out):[0-9]+:[0-9]+$'::text))),
-    CONSTRAINT ordinary_link_delivery_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
-    CONSTRAINT ordinary_link_delivery_receiver_epoch_check CHECK ((receiver_epoch > 0)),
-    CONSTRAINT ordinary_link_delivery_receiver_partition_check CHECK (((receiver_partition >= 0) AND (receiver_partition <= 4095))),
-    CONSTRAINT ordinary_link_delivery_receiver_position_check CHECK ((receiver_position > 0))
-);
-
-
---
 -- Name: outbound_link; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -13352,6 +14493,7 @@ CREATE TABLE semantic.record_source_set (
     digest text,
     members integer DEFAULT 0 NOT NULL,
     erasure_key bigint DEFAULT nextval('semantic.erasure_record_key'::regclass) NOT NULL,
+    initial_sources semantic.initial_source_member[],
     CONSTRAINT record_source_set_check CHECK (((sealed AND (digest ~ '^[0-9a-f]{64}$'::text)) OR ((NOT sealed) AND (digest IS NULL)))),
     CONSTRAINT record_source_set_members_check CHECK (((members >= 0) AND (members <= 512))),
     CONSTRAINT record_source_set_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
@@ -13369,7 +14511,6 @@ CREATE TABLE semantic.record_source_set_member (
     unit_key text NOT NULL COLLATE pg_catalog."C",
     source_key text NOT NULL COLLATE pg_catalog."C",
     source_hash bytea NOT NULL,
-    unit_hash bytea NOT NULL,
     kind text NOT NULL,
     subject_id uuid NOT NULL,
     candidate_id uuid,
@@ -14102,6 +15243,9 @@ CREATE TABLE semantic.subject_page_publication (
     public_effective_at timestamp with time zone,
     evidence text DEFAULT 'missing'::text NOT NULL,
     witnesses jsonb DEFAULT '[]'::jsonb NOT NULL,
+    initial_changes jsonb,
+    initial_effective_at timestamp with time zone,
+    CONSTRAINT subject_page_initial_clock CHECK ((((initial_changes IS NULL) = (initial_effective_at IS NULL)) AND ((initial_changes IS NULL) OR (change_position >= jsonb_array_length(initial_changes))))),
     CONSTRAINT subject_page_publication_check CHECK (((evidence = 'known'::text) = (public_effective_at IS NOT NULL))),
     CONSTRAINT subject_page_publication_evidence_check CHECK ((evidence = ANY (ARRAY['known'::text, 'missing'::text]))),
     CONSTRAINT subject_page_publication_generation_check CHECK ((generation > 0)),
@@ -14715,6 +15859,14 @@ ALTER TABLE ONLY semantic.erasure_inbox
 
 ALTER TABLE ONLY semantic.erasure_locator
     ADD CONSTRAINT erasure_locator_pkey PRIMARY KEY (partition_no, store, record_key, account_id, role);
+
+
+--
+-- Name: erasure_original erasure_original_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.erasure_original
+    ADD CONSTRAINT erasure_original_pkey PRIMARY KEY (partition_no, transaction_id);
 
 
 --
@@ -17019,6 +18171,13 @@ CREATE INDEX erasure_locator_work ON semantic.erasure_locator USING btree (parti
 
 
 --
+-- Name: erasure_original_actor; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX erasure_original_actor ON semantic.erasure_original USING btree (partition_no, account_id, "position");
+
+
+--
 -- Name: erasure_source_commit_native_position; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -18146,13 +19305,6 @@ CREATE INDEX record_source_set_member_lookup ON semantic.record_source_set_membe
 
 
 --
--- Name: record_source_set_member_unit; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX record_source_set_member_unit ON semantic.record_source_set_member USING btree (partition_no, transaction_id, unit_hash, source_revision);
-
-
---
 -- Name: record_source_set_member_version; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -18559,6 +19711,13 @@ CREATE TRIGGER candidate_record_purge_gate BEFORE DELETE OR UPDATE ON semantic.c
 
 
 --
+-- Name: erasure_original capture_original_roles; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER capture_original_roles BEFORE INSERT ON semantic.erasure_original FOR EACH ROW EXECUTE FUNCTION semantic.capture_original_roles();
+
+
+--
 -- Name: redirect catalogue_alias; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
@@ -18625,6 +19784,13 @@ CREATE TRIGGER catalogue_target_history BEFORE DELETE OR UPDATE ON semantic.cata
 --
 
 CREATE TRIGGER catalogue_target_reset BEFORE TRUNCATE ON semantic.catalogue_target FOR EACH STATEMENT EXECUTE FUNCTION semantic.prevent_revision_mutation();
+
+
+--
+-- Name: ordinary_link_delivery confirm_initial_holder; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER confirm_initial_holder AFTER INSERT ON semantic.ordinary_link_delivery DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.receiver_position IS NULL)) EXECUTE FUNCTION semantic.confirm_initial_holder();
 
 
 --
@@ -18847,6 +20013,62 @@ CREATE TRIGGER discovery_replacement_privacy_head AFTER INSERT OR DELETE OR UPDA
 --
 
 CREATE TRIGGER discovery_replacement_privacy_pending AFTER INSERT OR DELETE OR UPDATE OF partition_no, input_key, owner_epoch, through_position, enqueue_revision, native_revision, native_claim_revision, live ON semantic.public_filter_privacy_pending FOR EACH ROW EXECUTE FUNCTION search.advance_discovery_privacy_revision();
+
+
+--
+-- Name: record_source_set erasure_delivery_on_original; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER erasure_delivery_on_original AFTER UPDATE OF sealed ON semantic.record_source_set DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.sealed AND (NOT old.sealed))) EXECUTE FUNCTION semantic.try_original_delivery();
+
+
+--
+-- Name: erasure_delivery erasure_delivery_original_immutable; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER erasure_delivery_original_immutable BEFORE UPDATE ON semantic.erasure_delivery FOR EACH ROW WHEN (((old.original_transaction_id IS NOT NULL) OR (new.original_transaction_id IS NOT NULL))) EXECUTE FUNCTION semantic.prevent_revision_mutation();
+
+
+--
+-- Name: erasure_delivery erasure_delivery_original_permanent; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER erasure_delivery_original_permanent BEFORE DELETE ON semantic.erasure_delivery FOR EACH ROW WHEN ((old.original_transaction_id IS NOT NULL)) EXECUTE FUNCTION semantic.prevent_revision_mutation();
+
+
+--
+-- Name: erasure_delivery erasure_delivery_original_proof; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER erasure_delivery_original_proof BEFORE INSERT ON semantic.erasure_delivery FOR EACH ROW WHEN ((new.original_transaction_id IS NOT NULL)) EXECUTE FUNCTION semantic.enroll_original_delivery();
+
+
+--
+-- Name: erasure_locator erasure_locator_original_closed; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER erasure_locator_original_closed AFTER INSERT OR UPDATE OF source_transaction_id, source_position, delivery_position ON semantic.erasure_locator FOR EACH ROW EXECUTE FUNCTION semantic.guard_original_delivery();
+
+
+--
+-- Name: erasure_original erasure_original_expanded; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER erasure_original_expanded BEFORE DELETE ON semantic.erasure_original FOR EACH ROW EXECUTE FUNCTION semantic.require_expanded_original();
+
+
+--
+-- Name: erasure_original erasure_original_immutable; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER erasure_original_immutable BEFORE UPDATE ON semantic.erasure_original FOR EACH ROW EXECUTE FUNCTION semantic.require_expanded_original();
+
+
+--
+-- Name: erasure_source_seal erasure_seal_requires_expansion; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER erasure_seal_requires_expansion BEFORE INSERT ON semantic.erasure_source_seal FOR EACH ROW EXECUTE FUNCTION semantic.guard_pending_originals();
 
 
 --
@@ -20582,6 +21804,13 @@ CREATE TRIGGER moderation_immutable_truncate BEFORE TRUNCATE ON semantic.moderat
 
 
 --
+-- Name: ordinary_link_delivery ordinary_link_delivery_private_immutable; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER ordinary_link_delivery_private_immutable BEFORE UPDATE ON semantic.ordinary_link_delivery FOR EACH ROW WHEN (((old.receiver_position IS NULL) OR (new.receiver_position IS NULL))) EXECUTE FUNCTION semantic.prevent_revision_mutation();
+
+
+--
 -- Name: outbound_link outbound_copy_erasure; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
@@ -20641,7 +21870,7 @@ CREATE TRIGGER public_filter_bootstrap_baseline_seal BEFORE UPDATE ON semantic.p
 -- Name: public_filter_bootstrap public_filter_bootstrap_publication_coverage_immutable; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE TRIGGER public_filter_bootstrap_publication_coverage_immutable BEFORE UPDATE ON semantic.public_filter_bootstrap FOR EACH ROW EXECUTE FUNCTION semantic.retain_public_filter_publication_coverage();
+CREATE TRIGGER public_filter_bootstrap_publication_coverage_immutable BEFORE INSERT OR UPDATE ON semantic.public_filter_bootstrap FOR EACH ROW EXECUTE FUNCTION semantic.retain_public_filter_publication_coverage();
 
 
 --
@@ -20830,7 +22059,14 @@ CREATE CONSTRAINT TRIGGER record_source_set_erasure AFTER INSERT ON semantic.rec
 -- Name: record_source_set record_source_set_immutable; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE TRIGGER record_source_set_immutable BEFORE DELETE OR UPDATE ON semantic.record_source_set FOR EACH ROW EXECUTE FUNCTION semantic.guard_record_source_set();
+CREATE TRIGGER record_source_set_immutable BEFORE INSERT OR DELETE OR UPDATE ON semantic.record_source_set FOR EACH ROW EXECUTE FUNCTION semantic.guard_record_source_set();
+
+
+--
+-- Name: record_source_set record_source_set_initial_erasure; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER record_source_set_initial_erasure AFTER UPDATE OF initial_sources ON semantic.record_source_set DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((old.initial_sources IS NULL) AND (new.initial_sources IS NOT NULL))) EXECUTE FUNCTION semantic.capture_record_source_set_erasure();
 
 
 --
@@ -21150,7 +22386,14 @@ CREATE CONSTRAINT TRIGGER subject_erasure_capture AFTER INSERT OR UPDATE ON sema
 -- Name: partition_subjects subject_page_bootstrap_population; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE TRIGGER subject_page_bootstrap_population AFTER INSERT OR UPDATE OF visible ON semantic.partition_subjects FOR EACH ROW EXECUTE FUNCTION semantic.subject_page_bootstrap_population();
+CREATE TRIGGER subject_page_bootstrap_population AFTER INSERT ON semantic.partition_subjects FOR EACH ROW WHEN ((new.visible > 0)) EXECUTE FUNCTION semantic.subject_page_bootstrap_population();
+
+
+--
+-- Name: partition_subjects subject_page_bootstrap_transition; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER subject_page_bootstrap_transition AFTER UPDATE OF visible ON semantic.partition_subjects DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((old.visible = 0) AND (new.visible > 0))) EXECUTE FUNCTION semantic.subject_page_bootstrap_population();
 
 
 --
@@ -21158,6 +22401,13 @@ CREATE TRIGGER subject_page_bootstrap_population AFTER INSERT OR UPDATE OF visib
 --
 
 CREATE TRIGGER subject_page_bootstrap_work_home AFTER INSERT OR UPDATE OF state ON semantic.subject_page_bootstrap FOR EACH ROW EXECUTE FUNCTION semantic.subject_page_work_home_changed();
+
+
+--
+-- Name: subject_page_change subject_page_change_guard; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER subject_page_change_guard BEFORE INSERT ON semantic.subject_page_change FOR EACH ROW EXECUTE FUNCTION semantic.guard_subject_page_change();
 
 
 --
@@ -21172,6 +22422,13 @@ CREATE TRIGGER subject_page_change_immutable BEFORE DELETE OR UPDATE ON semantic
 --
 
 CREATE TRIGGER subject_page_fanout_work_home AFTER INSERT OR UPDATE OF state ON semantic.subject_page_fanout FOR EACH ROW EXECUTE FUNCTION semantic.subject_page_work_home_changed();
+
+
+--
+-- Name: subject_page_publication subject_page_initial_guard; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER subject_page_initial_guard BEFORE INSERT OR DELETE OR UPDATE OF route, subject_id, initial_changes, initial_effective_at ON semantic.subject_page_publication FOR EACH ROW EXECUTE FUNCTION semantic.guard_subject_page_initial();
 
 
 --
@@ -21831,6 +23088,14 @@ ALTER TABLE ONLY semantic.definition_catalogue_task
 
 ALTER TABLE ONLY semantic.definition_catalogue_ticket
     ADD CONSTRAINT definition_catalogue_ticket_route_original_key_fkey FOREIGN KEY (route, original_key) REFERENCES semantic.definition_catalogue_original(route, original_key);
+
+
+--
+-- Name: erasure_original erasure_original_partition_no_transaction_id_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.erasure_original
+    ADD CONSTRAINT erasure_original_partition_no_transaction_id_fkey FOREIGN KEY (partition_no, transaction_id) REFERENCES semantic.erasure_source_commit(partition_no, transaction_id);
 
 
 --

@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { runCommand } from '../../src/command/command.ts';
+import { newId } from '../../src/route/route.ts';
 import { insertAcceptance, slotId } from '../../src/semantic/slots.ts';
 import { startRelays } from '../../src/events/relays.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -54,6 +53,17 @@ async function startQueueWorker() {
   );
   client = await createWorkClient(db.url);
 }
+async function waitForPreparation(sourceName: string) {
+  const workflowName = 'semantic.provider-review.prepare';
+  const rows = await client.listWorkflows({
+    workflowName,
+    workflow_id_prefix: `${workflowName}:${sourceName}:`,
+    limit: 2,
+  });
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.queuePartitionKey).toMatch(/^provider-review:[0-9]+$/);
+  await client.retrieveWorkflow(rows[0]!.workflowID).getResult({ pollingIntervalMs: 10 });
+}
 afterAll(async () => {
   await worker?.stop();
   await client?.close();
@@ -67,13 +77,23 @@ test('explicit derived preparation builds a real native page; GET does no bootst
       .rowCount,
   ).toBe(0);
   await startQueueWorker();
-  status(await f.call('POST', '/v1/review-candidates:prepare', { source: provider, extra: true }), 422);
+  expect(
+    status(await f.call('POST', '/v1/review-candidates:prepare', { source: provider, extra: true }), 400),
+  ).toMatchObject({ code: 'invalid_request', errors: [{ pointer: '/extra' }] });
   expect(status(await f.call('POST', '/v1/review-candidates:prepare', { source: provider }), 202)).toEqual({
     preparing: true,
   });
-  const [work] = await client.listWorkflows({ workflowName: 'semantic.provider-review.prepare', limit: 1 });
-  expect(work).toBeDefined();
-  await client.retrieveWorkflow(work!.workflowID).getResult({ pollingIntervalMs: 10 });
+  await waitForPreparation(provider);
+  const {
+    rows: [coverage],
+  } = await db.admin.query(
+    `SELECT (SELECT count(*)::int FROM semantic.provider_review_queue_ready WHERE route=0 AND source=$1) ready,
+            (SELECT count(*)::int FROM semantic.provider_review_queue_bootstrap WHERE source=$1) scanned`,
+    [provider],
+  );
+  expect(coverage.ready).toBe(4096);
+  expect(coverage.scanned).toBeGreaterThan(0);
+  expect(coverage.scanned).toBeLessThanOrEqual(books.length);
   const page = status(await f.call('GET', endpoint), 200);
   expect(Object.keys(page).sort()).toEqual(['candidates', 'freshness', 'next']);
   expect(page.candidates).toHaveLength(3);
@@ -138,7 +158,9 @@ test('native scope-bound continuation rejects changed viewer/source/Context/stat
   status(await f.call('GET', `${endpoint}&cursor=${cursor}`, undefined, 'ordinary'), 400);
   status(await f.call('GET', `${endpoint}&cursor=invalid`), 400);
   status(await f.call('GET', `${endpoint}&context=${newId(32100)}`), 404);
-  status(await f.call('GET', '/v1/review-candidates?source=Bad%20Provider'), 422);
+  expect(status(await f.call('GET', '/v1/review-candidates?source=Bad%20Provider'), 400)).toMatchObject({
+    code: 'invalid_request',
+  });
   await f.real.revoke(global, 'ordinary', 'context:accept');
   status(await f.call('GET', endpoint, undefined, 'ordinary'), 403);
 });
@@ -156,9 +178,7 @@ test('contributor proposals preserve native decisions and pending abstentions', 
   expect(status(await f.call('POST', '/v1/review-candidates:prepare', { source: reviewSource }), 202)).toEqual({
     preparing: true,
   });
-  const [work] = await client.listWorkflows({ workflowName: 'semantic.provider-review.prepare', limit: 1 });
-  expect(work).toBeDefined();
-  await client.retrieveWorkflow(work!.workflowID).getResult({ pollingIntervalMs: 10 });
+  await waitForPreparation(reviewSource);
 
   const contributorPage = status(await f.call('GET', reviewEndpoint), 200);
   const reviewerPage = status(await f.call('GET', reviewEndpoint, undefined, 'editor'), 200);
@@ -190,15 +210,35 @@ test('contributor proposals preserve native decisions and pending abstentions', 
   expect(accepted.acceptance.decision).toBe('accept');
   expect(rejected.acceptance.decision).toBe('reject');
   const abstained = proposals[3]!;
-  await runCommand(db.pool, { partition: partitionOf(routeOf(abstained.id)!) }, async (tx) => {
+  // The public decision commands expose accept and reject only. Seed the existing
+  // native abstention atomically without inventing a public revision or event.
+  const tx = await db.pool.connect();
+  try {
+    await tx.query('BEGIN');
     const slot = slotId(abstained.id, 'schema:inLanguage');
     await insertAcceptance(tx, abstained.id, abstained.candidate, GLOBAL_CONTEXT, null, 'abstain', 2, slot);
-    return { value: null, events: [] };
-  });
+    await tx.query('COMMIT');
+  } catch (error) {
+    await tx.query('ROLLBACK');
+    throw error;
+  } finally {
+    tx.release();
+  }
   const native = status(await f.call('GET', `/v1/subjects/${abstained.id}/candidates?property=schema:inLanguage`), 200);
   expect(native.candidates[0]).toMatchObject({ id: abstained.candidate, decision: 'abstained', head: 1, rank: null });
-  const rejectedSubject = status(await f.call('GET', `/v1/subjects/${proposals[1]!.id}`), 200);
-  expect(rejectedSubject.statements['schema:inLanguage'][0].rank).toBe('deprecated');
+  // An unselected proposal has a native candidate decision, independent of
+  // whether the public Subject has an adopted statement for this slot.
+  const declined = proposals[1]!;
+  const rejectedCandidates = status(
+    await f.call('GET', `/v1/subjects/${declined.id}/candidates?property=schema:inLanguage`),
+    200,
+  );
+  expect(rejectedCandidates.candidates[0]).toMatchObject({
+    id: declined.candidate,
+    decision: 'rejected',
+    head: 1,
+    rank: 'deprecated',
+  });
 
   const acceptedPage = status(
     await f.call('GET', `${reviewEndpoint}&status=accepted_unselected`, undefined, 'editor'),

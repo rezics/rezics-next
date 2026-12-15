@@ -1,4 +1,5 @@
 import { type PublishedFactProof } from './book-list-fact-proof.ts';
+import { type ListAccount as Account } from './book-list-scalar-close.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import { type SourceFence, type SourceFenceTuple } from '../content/source-fences.ts';
 import { type AccessClient, type ReadDecisions } from '../request/access.ts';
@@ -44,12 +45,6 @@ type SubjectObservation = {
     basis: unknown[];
     withheld: string[];
     labels?: Record<string, string>;
-};
-type Account = {
-    id: string;
-    state: string;
-    fenced: boolean;
-    epoch: string;
 };
 declare function observeListMappings(deps: Dependencies, ids: readonly string[]): Promise<{
     basis: string;

@@ -151,8 +151,11 @@ clock for the decision instant. SQL checks the deadline. `permission-discussion-
 retains identity denial, direct and active-account grants, role keys, policy and binding
 checks for direct points without membership operands, delegation, own-account or Global
 reach. Only the exact Post and buyer at the retained instant can supply a benefit.
-Commands, explicit advice, page authority, compilation and classification standing keep
-their own decisions. No Post or preparation authorizes another.
+The [mounted Book opening](../command/README.md#ordinary-command-terminal-lifetime)
+also uses this direct formula on the seeded Global parent with a complete empty inverse at
+its own T. Its target is Global itself, with no reach, floor, buyer or principal branch.
+It uses the full-key `resource_grant_point_lookup` range. Explicit advice, page authority,
+compilation and classification standing keep their own decisions. No preparation authorizes another.
 
 An unmetered discussion viewer with one Thread and up to 21 Post references can request
 ordinary advice in one statement per resource type. Each statement follows that type's native
@@ -1818,6 +1821,16 @@ The evidence deadline guards elapsed time on the database clock only. That time 
 
 Permission preparation keeps its database-time observation. The final anonymous read with a configured clock uses the current ACL formula to check the database deadline. The formula's cost is covered by `test/access/growth-permission.test.ts`.
 
+For a single unmetered statement observing public Subject inputs, the native
+[anonymous reader](anonymous-subject-read.ts) can bind preparation and disclosure to the
+same database observation. The exact app must own the ordinary callbacks and a configured
+clock. Each visit takes its own short evidence budget before checkout, checks wall time
+and PostgreSQL elapsed time through materialization, then consumes its decision once.
+The public floor comes from the visited Subjects in that statement. Re-evaluate policy
+for every visit. Signed actors, commands, compiled plans and substituted callbacks cannot
+use that observation. [Interval coverage](../../test/access/subject-read-interval-currentness.test.ts)
+also exercises a hidden Subject with a live authenticated grant.
+
 ### Resource pages
 
 `resourceAuthorizationPage({access, actor, action, context, anchor})` authorizes one action for
@@ -2323,7 +2336,7 @@ must settle separately from serializable commands; every command has its own set
 actor observation before target or receipt work. Permission growth setup analyzes observed relations, including
 fixed or empty inverse/assignment relations, after committed setup; unknown planner statistics remain raw evidence.
 
-- Touches: `command-admission.ts`: each authenticated command attempt’s prepare adds exactly one independently anchored acting-account point read via `account_pkey(route,account_id)`, before resource connection checkout. The opaque observation is shared across all same-attempt action checks. Changed state, authentication fence, minimum authentication floor or operator identity denies, even when a changed floor remains below the token epoch; missing/mismatched identity also denies. Anonymous attempts add no actor read.
+- Touches: `command-admission.ts`: each authenticated command attempt’s prepare adds exactly one independently anchored acting-account point read via `account_pkey(route,account_id)`, before the resource snapshot. The opaque observation is shared across all same-attempt action checks. Changed state, authentication fence, minimum authentication floor or operator identity denies, even when a changed floor remains below the token epoch; missing/mismatched identity also denies. Anonymous attempts add no actor read.
 - Bound: Exactly 1 extra statement and 0–1 account rows per attempt, blocks `L(A)`; equivalently `O(log(N+U*t+M))` in total subjects/history, activity and media. Retries and receipt replays each pay the fresh read. Native 1/8/64 measurements assert one actor seek for generic and multi-action commands, with constant rows/statements and logarithmic blocks at fixed K=2, rather than one seek per action.
 - Growth check: `test/access/growth-command-admission.test.ts`: exact `checkGrowth` names `generic command admission` and `multi-action command admission`; test titles `generic command admission adds one account seek per attempt at all three growth scales` and `multi-action command admission adds one account seek per attempt at all three growth scales`.
 
@@ -2476,9 +2489,9 @@ no-candidate. No separate snapshot or mutable transaction-id surrogate is provid
 
 ### Generic / parent creation authorization
 
-- Touches: `resource-authorization.ts` prepares actor/principal inverses and matched group proofs, validates the trusted authority existence/revision, then runs one Access formula at attempt T on one authority connection, released before target checkout. Fresh proof on every retry; authorization precedes replay. `parent-creation.ts` additionally binds the exact child UUID/partition and unique INSERT provenance, single-use initialization and manifest guard. Reads are the P/Q keys plus exact owning-module validation keys; no writes during authorization.
+- Touches: `resource-authorization.ts` prepares actor/principal inverses and matched group proofs, validates the trusted authority existence/revision, then runs one Access formula at attempt T before the target transaction. The mounted direct Book can retain the physical session as described above. Fresh proof on every retry; authorization precedes replay. `parent-creation.ts` additionally binds the exact child UUID/partition and unique INSERT provenance, single-use initialization and manifest guard. Reads are the P/Q keys plus exact owning-module validation keys; no writes during authorization.
 - Typed parent: a parent anchor that declares its own `resourceType` (the Global platform root declares `semantic.context`) is authorized as that resource type through the page path. The child action's declared type never selects the parent's profile, so a direct Global grant for `space:create` or `realm:create` authorizes creation under the Global parent. Independently anchored extra checks on that parent wrap `preparePage` as well as `prepare` and retain the evidence deadline for authorize.
-- Bound: `P+Q` plus shared command admission and the authority validation seek per attempt: measured constant rows/statements and logarithmic blocks in S at fixed J/output, with permission work at most linear in capped J and V. Target changes add their own indexed writes; creation adds an exact provenance seek per declared child. No ACL/history enumeration or held connection across anchors.
+- Bound: `P+Q` plus shared command admission and the authority validation seek per attempt: measured constant rows/statements and logarithmic blocks in S at fixed J/output, with permission work at most linear in capped J and V. Target changes add their own indexed writes; creation adds an exact provenance seek per declared child. No ACL/history enumeration or open transaction across anchors.
 - Growth check: `test/access/growth-resource-authorization.test.ts`: composed stable tuple and creation commands at three scales
 
 ### Standing parent installation
@@ -3734,7 +3747,9 @@ ordinary record SourceSet/purge. The native key is `{route:number, occurrence:st
 canonical decimal PostgreSQL bigint. The producer records `resourceId`, `resourceType:'semantic.context'`,
 `originalCreator`, `accountId`, `grantRole`, `valid`, `side:'creator'|'new'|'former'`, `grantTransaction` and
 `sourceTransaction`. `contextKey` and `delivery` are receiving state. These fields are metadata, never permission.
-OLD before DELETE and NEW after INSERT are separate occurrences; current ownership cannot replace either.
+Context initialization records its creator independently of the first grant. OLD before DELETE and NEW
+after INSERT retain each holder. Both delivery and history seek and sort the native bigint. Only the
+returned cursor uses decimal text, so a change of digit count cannot reorder a page.
 
 The original deferred `resource_role_provenance_deliver` trigger calls
 `access.try_deliver_resource_role_provenance(route,occurrence)`. It locks and validates the genuine native row,
@@ -5309,7 +5324,16 @@ Current native validation surrounds released child work, with committed progress
 required before settlement. The locked job transaction records its exact successor and marks the original
 advanced in one commit. Settlement compares that recorded successor to the current job and releases the
 scheduling lease. A failed dispatch with no recorded successor still consumes its original allocation.
-Workflow completion does not establish physical custody.
+When that spent position becomes due again, the locked admission moves only its next check ten seconds
+forward before reporting the replay refusal. Other due accounts can run while the original keeps its
+identity, deadline, allocation and cursor. Workflow completion does not establish physical custody.
+
+The local History selection prepays up to three serializable attempts, including the progress
+write and rollback. Only a server-confirmed serialization failure or deadlock, followed by a
+completed rollback, can start another attempt. Each validates the locked position, registry,
+barrier and original deadline anew on the same checkout. One durable entry funds that loop.
+No new job selection, lease, debit, child callback, SDK operation or settlement can run inside
+the retry. An uncertain commit still requires native progress evidence.
 
 Access uses History's public application and contract entries for identity-unit admission, source inventory and
 receiving vocabulary. The native History adapter binds Access producer and receiver capabilities in
@@ -5408,8 +5432,9 @@ personal role has an inverse keyed by account then native home and exact item. D
 4096-home, raw100 selected-key, 1 KiB locator and 64 KiB page limits (101st-row lookahead is charged and refused when
 oversized). It first verifies the actual terminal account root and releases it. In the selected inventory home,
 all four bounded historical role frontiers (Library pairs/versions, creator rows, source work and source receipts)
-must be covered before its permanent account seal commits. Unknown coverage
-retains an exact blocked native phase while other independent phases advance; it does not certify table exhaustion.
+must be covered before its permanent account seal commits. Unknown coverage parks the exact phase and page
+as `live-copy-original-role-coverage` while independent phases advance. A retry checks the blocked page under
+the native progress lock before recording that reason. An older discovery cannot recreate or rewind a consumed page.
 Before returning that pending outcome, a raw100 known-key page (101st-row lookahead charged, the same locator/page
 byte refusal) can minimize already enrolled copies in that home using the genuine original native progress/root.
 Each selected key uses the same minimizer below. Inverse deletion is its durable progress; the discovery cursor,

@@ -11,6 +11,8 @@ import type { ActionGrantOperandFacts } from './action-grant-operands.ts';
 export declare function withCompiledPermissionChecks<T>(body: () => T, plan?: 'subject-detail'): T;
 /** The caller budgets the exact empty-inverse point and the ordinary nonempty fallback. */
 export declare function withExactReadInverse<T>(body: () => T): T;
+/** Select a query shape only. Each check still observes its own actor, clock and inverse. */
+export declare function withDiscussionReadPreparation<T>(body: () => T): T;
 /** Exact compiled dispatch literals for callers that include Access checks in an outer SQL work envelope.
  * Lazy properties retain the public object seam without evaluating SQL imports during module loading.
  * This exposes no prepared evidence, evaluator or authorization result.

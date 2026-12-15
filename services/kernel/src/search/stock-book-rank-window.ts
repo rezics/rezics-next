@@ -20,10 +20,12 @@ export const STOCK_BOOK_RANK_GROUP_LIMIT = 8;
 export type StockBookRankMember = Readonly<{ id: string; deadline: number }>;
 export type StockBookPagePeer = Readonly<{
   member: StockBookRankMember;
+  cursor?: string;
   check(client: AccessClient, time: AuthoritativeTime): Promise<boolean>;
 }>;
-export type StockBookPageCursors = Readonly<{ next: string; kindsNext: string | null }>;
+export type StockBookPageCursors = Readonly<{ next: string | null; kindsNext: string | null }>;
 export type StockBookPageShare = Readonly<{
+  group: string;
   peers: readonly StockBookPagePeer[];
   confirm(authorized: ReadonlySet<string>): void;
   retainCursors(create: () => Promise<StockBookPageCursors>): void;
@@ -40,6 +42,11 @@ export type StockBookRankBorrow = Readonly<{
 }>;
 
 export type StockBookRankOpening =
+  | Readonly<{
+      kind: 'continue';
+      seal(): Promise<readonly StockBookRankMember[]>;
+      share?: StockBookPageShare | undefined;
+    }>
   | Readonly<{
       kind: 'open';
       members: readonly StockBookRankMember[];
@@ -231,28 +238,64 @@ type StockRankRow = {
   currentCut: Readonly<Record<string, unknown>> | null;
 };
 
-const readRank = `WITH retained AS (
-  SELECT e.consumer_window AS payload,e.page_raw AS count,o.registration,
-    o.book_rank_copy_cut AS original,o.expires_at ${firstStockRank} AND o.stock_rank_execution::text=e.id
-    AND ($13::jsonb IS NULL OR EXISTS (
+function rankSelection(publicSession = false) {
+  const membership = publicSession
+    ? '$13::jsonb IS NULL'
+    : `($13::jsonb IS NULL OR EXISTS (
       SELECT FROM jsonb_array_elements(o.consumer_work::jsonb->1) AS fields(field)
       CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN field->>0='stockRankMembers'
         THEN field->1->1 ELSE '[]'::jsonb END) AS members(member)
-      WHERE member=$13::jsonb))
+      WHERE member=$13::jsonb))`;
+  const registered = `search.discovery_book_rank_registered_cut($4,$5,$6,$8,retained.original->'demand',retained.bootstrap)`;
+  const cut = publicSession
+    ? `retained.fresh_opening, CASE WHEN retained.fresh_opening THEN ${registered} END`
+    : `CASE WHEN $13::jsonb IS NULL THEN NULL
+      WHEN $12::boolean OR retained.original @> '{"scope":true}'::jsonb THEN ${registered}
+      ELSE search.discovery_book_rank_copy_cut($4,$5) END`;
+  // Only an authenticated continuation can supply the public rank. Bind
+  // the role to its single retained row before evaluating the opening cut.
+  return `WITH retained AS ${publicSession ? 'MATERIALIZED ' : ''}(
+  SELECT ${publicSession ? '$12::boolean AS fresh_opening,' : ''} e.consumer_window AS payload,e.page_raw AS count,o.registration,
+    o.book_rank_copy_cut AS original,b.bootstrap,o.expires_at ${firstStockRank} AND o.stock_rank_execution::text=e.id
+    AND ${membership}
 )
   SELECT retained.payload,retained.count,retained.registration,retained.expires_at::text AS "expiresAt",
-    retained.original AS "originalCut",
+    retained.original AS "originalCut",retained.bootstrap AS request_bootstrap,
     a.erasure_revision::text AS "erasureRevision",coalesce(w.revision::text,'0') AS "writerRevision",
-    CASE WHEN $13::jsonb IS NULL THEN NULL
-      WHEN $12::boolean OR retained.original @> '{"scope":true}'::jsonb
-      THEN search.discovery_book_rank_registered_cut($4,$5,$6,$8)
-      ELSE search.discovery_book_rank_copy_cut($4,$5) END AS "currentCut"
+    ${cut} AS "currentCut"
   FROM retained JOIN search.book_rank_admission a ON a.singleton
   LEFT JOIN search.generation_publication_lock w ON w.physical_target=$4
   WHERE EXISTS (SELECT FROM search.public_preparation c
     WHERE (c.partition_no,c.prefix,c.kind,c.locator->>'key')=(0,$10,'close',$11)
       AND c.locator->'stockWindow'=jsonb_build_object('registration',retained.registration,
         'incarnation',$5::text,'execution',$3::text,'expiresAt',retained.expires_at))`;
+}
+const readRank = rankSelection();
+
+// One continuous lane segment since a known cut. Each cell is the last
+// possible supplier of at least its indicated number of required terms.
+// Never apply this proof to a changed allocation or to an intervening gap.
+/** All parameters are developer-owned SQL expressions. */
+export function bookRankTermRunSql(target: string, capture: string, original: string, current: string) {
+  return `EXISTS (
+  SELECT FROM (SELECT ${original} AS opening,${current} AS closing) cuts
+  WHERE opening->'demand'=closing->'demand'
+    AND search.book_rank_term_demand_valid(opening->'demand',${capture})
+    AND opening->>'allocation'=closing->>'allocation' AND opening->>'lineage'=closing->>'lineage'
+    AND jsonb_array_length(opening->'lanes')=4 AND jsonb_array_length(closing->'lanes')=4
+    AND NOT EXISTS (
+      SELECT FROM generate_series(0,3) AS l(n)
+      LEFT JOIN search.public_filter_repair_authority a ON (a.physical_target,a.lane)=(${target},l.n)
+      CROSS JOIN LATERAL (SELECT (opening->'lanes'->>l.n)::bigint AS since,
+                                 (closing->'lanes'->>l.n)::bigint AS through) range
+      WHERE (since=through OR (
+        since<through AND since>=a.book_rank_floor AND a.book_rank_tip=through
+        AND search.book_rank_term_run_excludes(a.book_rank_term_frontier,since,through,opening->'demand')
+      )) IS NOT TRUE
+    )
+)`;
+}
+const continuousExclusion = bookRankTermRunSql('$4', '$8', 'stock."originalCut"', 'stock."currentCut"');
 
 export function prepareStockBookRankWindow(
   prefix: string,
@@ -325,7 +368,7 @@ export function stockBookRankWindowProof(
              ${retainedBookCopiesSql('stock')}
            WHEN stock."currentCut" IS NULL THEN false
            WHEN stock."currentCut"=$18::jsonb THEN true
-           ELSE search.discovery_book_pit_open_excludes($4,$6,$18::jsonb,stock."currentCut",$8)
+           ELSE search.discovery_book_pit_open_excludes($4,$6,$18::jsonb,stock."currentCut",$8,stock.request_bootstrap)
          END`,
     values: [
       ...values,
@@ -341,4 +384,44 @@ export function stockBookRankWindowProof(
       stock.copies,
     ],
   };
+}
+
+// Retained custody and fresh membership are distinct claims on one cut.
+// Only the server requests the current interval. A continuation must have
+// authenticated the original order before joining this observation.
+const publicStock = `WITH stock AS MATERIALIZED (${rankSelection(true)})
+  SELECT CASE WHEN stock.fresh_opening THEN stock."currentCut" IS NOT NULL AND (
+    stock."originalCut"=stock."currentCut"
+    OR ${continuousExclusion}
+    OR search.discovery_book_pit_open_excludes($4,$6,stock."originalCut",stock."currentCut",$8,stock.request_bootstrap)
+  ) ELSE false END AS fresh
+  FROM stock
+  WHERE encode(sha256(convert_to(stock.payload,'UTF8')),'hex')=$14 AND stock."erasureRevision"=$15
+    AND stock."writerRevision"=$16 AND stock."originalCut"=$17::jsonb AND $18::jsonb IS NULL
+    AND stock.fresh_opening IS NOT NULL
+    AND ${retainedBookCopiesSql('stock')}`;
+
+/** Same stock custody as an original continuation. Retain the hash of the
+ * immutable payload, never the whole possibly private raw Search response.
+ * An independent arrival must also re-establish the complete rank interval. */
+export function publicStockRankProof(
+  proof: NonNullable<ReturnType<typeof publicStockRankInputs>>,
+  first: boolean,
+  deadline: number,
+) {
+  const values = [...proof.values];
+  values[6] = Math.ceil(deadline);
+  if (values[12] !== null) throw new TypeError('Public sessions require a signed continuation');
+  values[11] = first;
+  return {
+    text: publicStock,
+    values,
+  };
+}
+
+export function publicStockRankInputs(proof: NonNullable<ReturnType<typeof stockBookRankWindowProof>>) {
+  const values = [...proof.values];
+  if (values[12] !== null || typeof values[13] !== 'string' || values[17] !== null) return;
+  values[13] = observationHash(values[13]);
+  return { values };
 }

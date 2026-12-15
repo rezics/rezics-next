@@ -1,3 +1,4 @@
+import { prepareSubjectBirth } from '../command/subject-birth.ts';
 import type { Pool } from 'pg';
 import {
   currentCommand,
@@ -41,6 +42,8 @@ export async function recordSemanticProducerRole(
   );
 }
 
+const openings = new WeakMap<CommandTransaction, { route: number; subject: string; receipt: string }>();
+
 /** Enroll the creator and fence of a revision that this command actually wrote. */
 export async function enrollRevisionErasureSource(
   tx: CommandTransaction,
@@ -48,15 +51,31 @@ export async function enrollRevisionErasureSource(
   subject: string,
   revision: number,
   requireSubjectBirth: boolean,
+  birthReceipt?: string,
+  opening = false,
 ): Promise<boolean> {
   const { partition, transactionId, basis } = currentCommand(tx);
+  const prior = openings.get(tx);
+  if (prior) {
+    openings.delete(tx);
+    if (
+      opening ||
+      prior.route !== route ||
+      prior.subject !== subject ||
+      revision !== 1 ||
+      !requireSubjectBirth ||
+      prior.receipt !== birthReceipt
+    )
+      throw new TypeError('Mismatched Subject allocation');
+    return true;
+  }
   if (!basis?.actorAccountId) throw new TypeError('Revision Source enrollment requires an account writer');
   // A declared Subject birth and its original revision must come from the
   // same command. Check both before enrolling the original Source.
   const {
     rows: [original],
-  } = await tx.query<{ birth_valid: boolean }>({
-    name: 'semantic_enroll_revision_source_v2',
+  } = await tx.query<{ birth_valid: boolean; epoch: number | null; position: string | null }>({
+    name: 'semantic_enroll_revision_source_v4',
     text: `WITH original AS MATERIALIZED (
       SELECT r.recorded_transaction_id,
         CASE WHEN $7::boolean THEN r.revision=1 AND r.kind='create' AND EXISTS (
@@ -66,20 +85,43 @@ export async function enrollRevisionErasureSource(
       FROM semantic.revision r
       WHERE (r.route,r.subject_id,r.revision,r.recorded_transaction_id)=($3::integer,$4::uuid,$5::integer,$2::uuid)
         AND r.kind IN ('create','propose','terms')
+        AND (NOT $9::boolean OR EXISTS (
+          SELECT FROM semantic.record_source_set s
+          WHERE s.partition_no=$1 AND s.transaction_id=$2 AND NOT s.sealed
+            AND s.native_xid=pg_current_xact_id_if_assigned()::text
+        ))
     ), origin AS MATERIALIZED (
-      SELECT set_config('semantic.erasure_native_transaction',recorded_transaction_id::text,true) FROM original
+      SELECT set_config('semantic.erasure_native_transaction',recorded_transaction_id::text,true),
+        -- A transaction-local address only. The deferred enrollment must match
+        -- the genuine receipt and its exact original after the executor fences.
+        CASE WHEN $7 AND $8::text IS NOT NULL THEN set_config('semantic.birth_receipt',$8,true) END
+      FROM original
       WHERE birth_valid
     ), producer AS (
       ${sourceRoleInsert}
       SELECT $1::integer,$2::uuid,$6::uuid,'operator' FROM origin ON CONFLICT DO NOTHING
     ), fence AS (
       ${sourceCommitInsert} AND EXISTS (SELECT FROM origin) ON CONFLICT DO NOTHING
+      RETURNING epoch,position
     )
-    SELECT birth_valid FROM original`,
-    values: [partition, transactionId, route, subject, revision, basis.actorAccountId, requireSubjectBirth],
+    SELECT birth_valid,fence.epoch,fence.position::text FROM original LEFT JOIN fence ON true`,
+    values: [
+      partition,
+      transactionId,
+      route,
+      subject,
+      revision,
+      basis.actorAccountId,
+      requireSubjectBirth,
+      birthReceipt ?? null,
+      opening,
+    ],
   });
   if (!original) return false;
   if (original.birth_valid !== true) throw new TypeError('Native subject creation basis is invalid');
+  if (opening && birthReceipt) openings.set(tx, { route, subject, receipt: birthReceipt });
+  if (birthReceipt && requireSubjectBirth && original.epoch !== null && original.position !== null)
+    prepareSubjectBirth(tx, original.epoch, BigInt(original.position));
   return true;
 }
 
@@ -223,16 +265,37 @@ export async function runSemanticCopyCommand<T>(
 }
 
 /** The owner's native row version, independent of both partition position and identity epoch. */
-async function sourceVersion(tx: CommandTransaction, store: string, key: string): Promise<string | null> {
+/** A first-version member shares its immutable owner's transaction, but
+ * has its own role address. Both are needed to prove native presence. */
+export async function readSourceMemberVersion(tx: CommandTransaction, key: string, owner: string | null) {
+  const { partition } = currentCommand(tx);
+  const present = await tx.query<{ version: string }>(
+    `SELECT xmin::text AS version FROM semantic.record_source_set_member
+      WHERE route=$1::integer*16 AND erasure_key=$2
+     UNION ALL
+     SELECT s.xmin::text FROM semantic.record_source_set s CROSS JOIN LATERAL unnest(s.initial_sources) m
+      WHERE s.partition_no=$1 AND s.transaction_id=$3 AND s.sealed AND m.erasure_key=$2`,
+    [partition, key, owner],
+  );
+  if (present.rows.length > 1) throw new Error('Conflicting Semantic source membership');
+  return present.rows[0]?.version ?? null;
+}
+
+async function sourceVersion(
+  tx: CommandTransaction,
+  store: string,
+  key: string,
+  owner: string | null,
+): Promise<string | null> {
   if (![...SEMANTIC_ERASURE_STORES, ...SEMANTIC_RECEIVING_ERASURE_STORES, 'zone', 'write_basis'].includes(store))
     throw new TypeError('Unknown Semantic Source store');
   const { partition } = currentCommand(tx);
+  if (store === 'record_source_set_member') return readSourceMemberVersion(tx, key, owner);
   const table =
     store === 'zone' ? 'zones.zone' : store === 'write_basis' ? 'semantic.erasure_provenance' : `semantic.${store}`;
   const keyColumn = store === 'write_basis' ? 'record_key' : 'erasure_key';
   const partitioned =
     store === 'write_basis' ||
-    store === 'record_source_set_member' ||
     (store.startsWith('identity_epoch_') && !['identity_epoch_mapping', 'identity_epoch_home_gate'].includes(store));
   const home = partitioned
     ? 'partition_no=$1'
@@ -251,13 +314,14 @@ export async function readSemanticSourceDisposition(
   tx: CommandTransaction,
   store: string,
   key: string,
+  owner: string | null = null,
 ): Promise<'removed' | 'retained-nonpersonal' | null> {
   // Native pending identity custody retains account/role locators. Its own existence or a
   // generic minimizer receipt must never be interpreted as terminal source closure.
   if (store === 'identity_epoch_source_consumer_custody' || store === 'identity_epoch_source_consumer_terminal')
     return null;
   const { partition } = currentCommand(tx);
-  const version = await sourceVersion(tx, store, key);
+  const version = await sourceVersion(tx, store, key, owner);
   const row = (
     await tx.query<{ disposition: 'removed' | 'retained-nonpersonal'; native_xmin: string | null }>(
       `SELECT d.disposition,d.native_xmin FROM semantic.erasure_source_disposition d
@@ -303,10 +367,11 @@ export function recordSemanticSourceDisposition(
   store: string,
   recordKey: string,
   disposition: 'removed' | 'retained-nonpersonal',
+  owner: string | null = null,
 ): void {
   const { partition } = currentCommand(tx);
   registerCommandCallback(tx, async (transactionId) => {
-    const version = await sourceVersion(tx, store, recordKey);
+    const version = await sourceVersion(tx, store, recordKey, owner);
     if ((disposition === 'removed') !== (version === null))
       throw new TypeError('Semantic Source disposition disagrees with its native payload');
     await recordSemanticSourceCommit(tx, transactionId);

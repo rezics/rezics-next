@@ -7,6 +7,8 @@ import { mergeVerifiedAgent, unmergeVerifiedAgent } from '../../src/access/agent
 import { noEffect, runCommand } from '../../src/command/command.ts';
 import { newId, PARTITIONS, routeOf } from '../../src/route/route.ts';
 import { ensureAccountAgent, verifyAccountAgent, unverifyAccountAgent } from '../../src/semantic/account-agents.ts';
+import { createSubjectPagePublicationStore } from '../../src/semantic/subject-page-publication-store.ts';
+import { createSubject } from '../../src/semantic/subject.ts';
 import { identityEpochStore, identityJobPartition } from '../../src/semantic/identity-epoch-store.ts';
 import {
   type AccountIdentityPublicationReceipt,
@@ -256,7 +258,7 @@ async function readPublishedAgentIdentity(
   ).value;
 }
 
-test('account-agent publication retains the original decision through verification and reversal', async () => {
+test('account-agent publication retains the decision and Page origin through verification and reversal', async () => {
   const f = await freshCutover();
   const publication = await startCutoverPublication(f);
   try {
@@ -266,6 +268,69 @@ test('account-agent publication retains the original decision through verificati
     const approved = await approvedVerification(f, catalogue, { registerActors: true });
     const { account, workflow } = approved;
     const agent = await ensureAccountAgent(f.pool, { account, kind: 'person', name: null });
+    const agentKey = { route: routeOf(agent.subject.id)!, id: agent.subject.id };
+    const pages = createSubjectPagePublicationStore({
+      pool: f.pool,
+      access: f.access,
+      clock: () => new Date(),
+      routeKey: Buffer.from(workerTestEnv().KERNEL_ROUTE_KEY!, 'base64url'),
+    });
+    const linked = { route: 0x5d70, id: newId(0x5d70) };
+    const key = crypto.randomUUID();
+    const authorBook = await createSubject(f.pool, {
+      actor: await f.actor(),
+      authorization: await f.authorization('subject:create'),
+      target: linked,
+      idempotencyKey: key,
+      digest: digest(key),
+      release,
+      item: {
+        type: 'schema:Book',
+        labels: { en: 'Moved relation' },
+        statements: {
+          'schema:author': [
+            {
+              property: { id: 'schema:author' },
+              value: { type: 'value', content: agentKey.id },
+              references: [
+                {
+                  parts: [
+                    {
+                      property: { id: 'schema:url' },
+                      value: { type: 'value', content: 'https://example.test/import' },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    await waitForOrdinaryWriter(f, publication.index, linked.id, authorBook.component.position);
+    const origin = async (kind: 'merge' | 'unverify', decision: string) => {
+      const result = await f.admin.query(
+        `SELECT p.change_id, p.effective_at
+           FROM semantic.subject_page_continuation p JOIN semantic.revision r
+             ON (r.route,r.subject_id,r.recorded_transaction_id)=(p.route,p.subject_id,p.change_id::uuid)
+          WHERE p.route=$1 AND p.subject_id=$2 AND p.kind=$3
+            AND (CASE WHEN p.kind='merge' THEN r.verification_receipt_id ELSE r.revocation_receipt_id END)=$4`,
+        [agentKey.route, agentKey.id, kind, decision],
+      );
+      expect(result.rows).toHaveLength(1);
+      return {
+        changeId: result.rows[0].change_id,
+        time: { effectiveAt: result.rows[0].effective_at.toISOString(), evidence: 'known' },
+      };
+    };
+    const deliveries = async (changeId: string) =>
+      (
+        await f.admin.query(
+          `SELECT event_id, effective_at FROM semantic.subject_page_delivery
+       WHERE route=$1 AND subject_id=$2 AND change_id=$3 ORDER BY event_id`,
+          [routeOf(catalogue), catalogue, changeId],
+        )
+      ).rows;
     const receipt = workflow.receiptId;
     const savedPending = await f.admin.query(
       'SELECT pending_agent_receipt_id, pending_agent_subject_id, agent_verified FROM access.account WHERE account_id=$1',
@@ -284,6 +349,21 @@ test('account-agent publication retains the original decision through verificati
     expect(Object.keys(verified).sort()).toEqual(['component', 'redirected', 'revision', 'subject', 'survivor']);
     expect(verified.subject.id).toBe(catalogue);
     expect(verified.redirected).toBe(agent.subject.id);
+    // The native mapping unit owns the move. A later replay of the approval
+    // must reuse that unit's time even after the worker has released the home.
+    const merged = await pages.read(agentKey);
+    expect(await pages.readCurrent(agentKey)).toBeNull();
+    expect(await pages.readCurrent(linked)).not.toBeNull();
+    const mergeOrigin = await origin('merge', receipt);
+    expect(mergeOrigin.time.effectiveAt).toBe(merged?.publicEffectiveAt);
+    const member = await f.admin.query(
+      'SELECT phase, publication_origin FROM semantic.merge_member WHERE route=$1 AND subject_id=$2 AND member_id=$3',
+      [routeOf(catalogue), catalogue, agentKey.id],
+    );
+    expect(member.rows).toEqual([{ phase: 'done', publication_origin: mergeOrigin }]);
+    const moved = await deliveries(mergeOrigin.changeId);
+    expect(moved.length).toBeGreaterThan(0);
+    expect(moved.every((row) => row.effective_at.toISOString() === merged!.publicEffectiveAt)).toBe(true);
     const verificationReceipt = { kind: 'account-agent.verify', account, receipt } as const;
     const verification = await readPublishedAgentIdentity(f, verificationReceipt);
     if (!verification) throw new Error('Missing published verification job');
@@ -293,6 +373,8 @@ test('account-agent publication retains the original decision through verificati
       expect(verification.participants[name]?.state).toBe('complete');
     const replay = await verifyAccountAgent(f.pool, { account, catalogue, receipt });
     expect(replay.subject.id).toBe(catalogue);
+    expect(await pages.read(agentKey)).toEqual(merged);
+    expect(await deliveries(mergeOrigin.changeId)).toEqual(moved);
     expect(await probeAccountIdentityPublication(f.pool, verificationReceipt)).toEqual(verification.ref);
     const backlink = await f.admin.query(
       'SELECT route, subject_id, agent_id, verified, receipt_id FROM semantic.account_agent_subject WHERE account_id=$1',
@@ -324,6 +406,12 @@ test('account-agent publication retains the original decision through verificati
     await publishAccountIdentity(f.pool, { kind: 'account-agent.unverify', account, receipt: reversalReceipt }, 15_000);
     const reversed = await unverifyAccountAgent(f.pool, { account, receipt: reversalReceipt });
     expect(reversed.subject.id).toBe(agent.subject.id);
+    const restoredPage = await pages.read(agentKey);
+    const reversalOrigin = await origin('unverify', reversalReceipt);
+    expect(reversalOrigin.time.effectiveAt).toBe(restoredPage?.publicEffectiveAt);
+    const removed = await deliveries(reversalOrigin.changeId);
+    expect(removed.length).toBeGreaterThan(0);
+    expect(removed.every((row) => row.effective_at.toISOString() === restoredPage!.publicEffectiveAt)).toBe(true);
     const restored = await f.admin.query(
       `SELECT a.subject_id, a.verified, a.receipt_id, r.verification_receipt_id, r.revoked_survivor_id
          FROM semantic.account_agent_subject a JOIN semantic.revision r USING (route,subject_id)
@@ -355,6 +443,8 @@ test('account-agent publication retains the original decision through verificati
     expect((await unverifyAccountAgent(f.pool, { account, receipt: reversalReceipt })).subject.id).toBe(
       agent.subject.id,
     );
+    expect(await pages.read(agentKey)).toEqual(restoredPage);
+    expect(await deliveries(reversalOrigin.changeId)).toEqual(removed);
     expect(await probeAccountIdentityPublication(f.pool, reversalSource)).toEqual(reversal.ref);
   } finally {
     await publication.stop();

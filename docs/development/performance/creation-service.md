@@ -1,0 +1,881 @@
+# Which work keeps a new original waiting?
+
+One durable creation produces one new authorized identity. It does not buy one
+turn per reader. Charge [all first-public operations](../../goals/performance.md#workloads-and-scoring),
+the private copies they actually use, and both physical Search results. A
+miss includes a refusal to start. An exhausted window, an unavailable exact
+result or a late commit cannot substitute for a successful visit.
+
+## Separating two constraints
+
+After [narrowing the receipt read](knowledge-change.md#keep-the-physical-address-inside-one-original),
+try two schedules on the real publishers. Keep 18 sessions, 16 active grants
+and 62 admitted Search homes. Price each serving thread independently.
+P gives Discovery and Subject thirteen active grants in the main worker.
+Links and Page share three in the second. S places Subject with Links and
+Page, allocating seven grants to the main thread and nine to the second.
+Both give Subject fourteen ordinary and twenty-two additional visibility homes,
+Discovery fifteen and eleven. The main worker owns catalogue, generation
+control and other jobs. Each projection retains its own guard, attempt,
+recovery, verification, receipt and checkpoint. Keep the parent's control
+requests live through an acknowledged child drain.
+
+Use e42a082fd6a62 with the receipt version changes recorded in 86d1968930f18.
+Both trials use disposable placement and observation code. Keep four HTTP
+listeners, sixteen HTTP sessions including four writers, shared policy, 240
+writers, 400 issuing users, one primary shard per index, 256 MiB shared buffers
+and durable PostgreSQL. Offer 105 writes/s followed by four 1,050/s mixed
+offers on the same growing database, sixty seconds each. The two hosts
+cannot establish a placement effect against each other.
+
+| Series | Detail / Search / Create per second | Failed / late | Both by 15 s / created | Last upper bound, s | Useful fixed mix/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| slotSplitA S1 | 756.82 / 143.15 / 70.05 | 4,770 / 29 | 4,218 / 4,218 | 3.100 | 700.50 |
+| S2 | 773.50 / 145.08 / 75.17 | 3,338 / 37 | 4,525 / 4,525 | 5.099 | 751.67 |
+| S3 | 779.02 / 148.48 / 73.78 | 2,838 / 85 | 4,443 / 4,443 | 4.115 | 737.83 |
+| S4 | 781.07 / 152.63 / 69.32 | 2,776 / 43 | 4,172 / 4,172 | 4.070 | 693.17 |
+| slotShiftB P1 | 775.93 / 149.20 / 96.10 | 1,707 / 19 | 5,772 / 5,774 | 15.269 | 960.67 |
+| P2 | 784.48 / 153.40 / 100.55 | 674 / 20 | 6,042 / 6,044 | 15.062 | 1,005.17 |
+| P3 | 785.40 / 155.02 / 96.98 | 724 / 32 | 5,833 / 5,834 | 15.054 | 969.67 |
+| P4 | 783.80 / 155.03 / 92.02 | 1,122 / 27 | 5,535 / 5,535 | 13.019 | 920.17 |
+
+Every [offer](models/window_service.csv) drained with zero wrong results and
+zero dropped arrivals. The warmups delivered 93.68/s on A and 58.70/s on B.
+P2 misses two publication deadlines even though its HTTP rates exceed all
+three floors. B cannot qualify A. S3 and S4 exceed 1,000 aggregate HTTP
+successes/s while lacking at least a quarter of the required creations.
+
+## Price the foreground first
+
+[Permit timing](models/writer_admission.csv) divides all held time by the
+new durable cohort. At four always busy writers, 100/s requires at most
+40 ms. Reaching all 105/s would require 38.10 ms before any operating
+margin. A clean command has zero contention retries.
+
+| A | Permit ms per birth | Unretried ms | Clean transaction body / commit ms | Cores | CPU / memory pressure, % |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Writes only | 35.78 | 28.74 | 19.51 / 2.89 | 6.4 | 17.9 / 0.0 |
+| S1 | 56.94 | 53.52 | 34.21 / 5.73 | 9.1 | 49.5 / 0.0 |
+| S2 | 52.94 | 49.96 | 31.96 / 6.14 | 8.9 | 46.5 / 0.1 |
+| S3 | 53.95 | 50.60 | 32.22 / 6.67 | 8.8 | 45.7 / 0.0 |
+| S4 | 56.82 | 53.79 | 33.61 / 7.85 | 8.7 | 44.4 / 0.2 |
+
+Inspect [command phases](models/writer_phases.csv) alongside
+[host CPU](models/capacity_service.csv) and [pressure](models/capacity_pressure.csv).
+Pressure is the fraction of time at least one job waited for that resource.
+It includes other jobs. Giving every writer all such time back would greatly
+overstate direct savings. S1 has only three application major faults. At the
+unrounded 0.0255% memory pressure, even overlapping that entire offer stall
+with all four writers buys at most 0.015 ms per original. In S4 the clean
+body and commit alone take 41.47 ms. Removing an authorization exchange
+or removing backoff cannot qualify that case in isolation.
+
+Use [session samples](models/session_states.csv) to localize the loss.
+The four writing sessions spent an estimated 19.72 ms per birth running
+or ready to run inside PostgreSQL in the write-only arm, 28.78 in S1.
+Open transactions waiting on the client rose from 4.24 to 8.68. These
+intervals partially explain the [same service](models/writer_phases.csv).
+Adding them to the measured permit cost would double count. Hold the
+arrival rate of creation constant, vary Detail and Search independently
+on the same host and compare clean body time, retries, runnable delay
+and total core demand. Carry every resulting original through delivery.
+
+## Why the next packet might be late
+
+For each original, [integrate](models/split_workers.py) each active and
+parked grant through the final observation. Divide each demand by the
+available places. A publisher thread also owes its own CPU time plus
+time runnable on that thread. The [joint screen](models/serving_limits.csv)
+takes the most restrictive rate at the observed prices, allowing visibility
+to spill into ordinary places. Overlapping grants or threads cannot be
+summed as serial service time. This is a sensitivity to unchanged work
+and waiting, with no guarantee about the next load.
+
+In P1–P4 Subject ordinary service alone consumes 154.78–161.83 ms per
+original against fourteen places. That prices 86.51–90.45/s, even with
+instant CPU scheduling. The worker has sixteen to seventeen queued or
+active Subject visibility and readmission homes per 100/s at the same prices
+(164.29–170.35 ms of such work per original). A free visibility place
+cannot launch an ordinary attempt. A higher foreground rate here can
+accumulate debt every second.
+
+[Worker interval observations](models/publication_windows.csv) identify
+a different opportunity from sharing another reader. The Subject owner
+spends 50.56–51.52 member ms per birth gathering the next group and
+116.67–121.42 in transport including the refresh wait. The latter costs
+only 11.19–11.74 ms per birth when timing each physical packet once.
+Those values measure the same operations. Discovery's later observation
+has its own refresh barrier. A completed Source read has no authority
+over a later selection, disclosure or release. A second owner cannot use
+a retained value as evidence of current visibility.
+
+Try sending ready, independently committed Subject entries before a
+previous visibility wait completes. Keep the first immediate, preserve
+early release on a reply, and compare the original 100 ms collection
+limit with a deadline 48 ms from the **previous launch**, two allocation
+ticks. Keep the alias, home, ID, size, bound of 32 and per-item receipt
+tests. Pay for additional packets, readmission, physical refresh and
+verification. A lower dwell time that only raises the send wait is
+insufficient. Check foreground service and demand on both Search owners.
+
+### Observation contract
+
+Use the [paired prices](models/publication_windows.py) with the
+[worker budgets](models/serving_limits.csv). At the two publisher samplers,
+record only the completed calls, members, members affected by failures,
+sum of elapsed ms, member-weighted elapsed ms and maximum by fixed stage.
+Worker intervals contain no payload or member identity. Count an original
+by its durable receipt, regardless of the number of sends. Issued physical
+groups alone can exclude scalar fallback, and a boundary can cut a group.
+Keep the differences. Count dwell from joining through dispatch. End
+transport at physical return, then measure the independent check and
+settlement. The worker samples are approximate. The joined native clocks
+in [window service](models/window_service.csv) own publication acceptance.
+
+```sh
+cd docs/development/performance/models
+python3 -B split_workers.py --placement slotSplitA="$E/slotSplitA/data"
+python3 -B publication_windows.py slotSplitA="$E/slotSplitA/data"
+python3 -B writer_admission.py --phases slotSplitA="$E/slotSplitA/data"
+python3 -B session_states.py slotSplitA="$E/slotSplitA/data"
+```
+
+## When to release the next Subject page
+
+The first member waiting behind an outstanding transport previously armed
+a 100 ms timer. A response, duplicate home, repeated document, full page
+or alias change could seal the page earlier. This makes the next transport
+likely to miss a refresh that the outstanding one will reach. Try two
+24 ms allocation intervals from the previous launch instead. An expired
+interval introduces no new timer. Preserve the early releases, original
+allocation checks, independent item receipts and post-reply verification.
+
+Repeat the [same offer](#separating-two-constraints) with a disposable
+clock switch on the two serving isolates. A uses P at `aa5cc0380ae83`
+and B uses S at `99796346e2ad7`. Both acknowledge the schedule before
+the offer. Warm up with the original timer, then reverse the order of
+the two clocks across hosts. Compare schedules **within** each series.
+The [transport samples](models/publication_windows.csv) straddle a
+one-second observation boundary. They are not the exact set used for
+[deadline scoring](models/window_service.csv).
+
+| Arm | Clock | Subject sends × members | Mean dwell / send, ms per member | Detail / Search / Create per second | Failed / late | Both by 15 s / born | Last upper bound, s |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| cadenceSB S1 | launch | 1,180 × 5.10 | 22.15 / 90.39 | 776.88 / 150.40 / 100.03 | 1,339 / 22 | 6,014 / 6,014 | 2.084 |
+| S2 | member | 594 × 10.19 | 52.63 / 118.37 | 782.48 / 150.53 / 100.75 | 952 / 22 | 6,057 / 6,057 | 14.033 |
+| S3 | member | 567 × 10.25 | 52.72 / 118.20 | 783.28 / 153.10 / 96.67 | 997 / 20 | 5,811 / 5,811 | 13.637 |
+| S4 | launch | 1,160 × 4.79 | 23.32 / 83.08 | 785.30 / 155.45 / 92.42 | 975 / 35 | 5,559 / 5,559 | 2.080 |
+| cadencePA P1 | member | 541 × 6.18 | 57.01 / 127.64 | 743.65 / 119.58 / 55.50 | 7,822 / 54 | 3,346 / 3,346 | 3.086 |
+| P2 | launch | 956 × 3.25 | 22.84 / 97.18 | 762.43 / 137.83 / 51.60 | 5,808 / 80 | 3,110 / 3,110 | 2.116 |
+| P3 | launch | 978 × 3.31 | 22.29 / 96.18 | 764.22 / 137.15 / 53.68 | 5,657 / 40 | 3,235 / 3,235 | 2.155 |
+| P4 | member | 522 × 6.14 | 55.11 / 124.68 | 767.13 / 136.78 / 53.17 | 5,503 / 72 | 3,206 / 3,206 | 2.176 |
+
+Keep the launch clock to protect publication slack. On B the observed
+[ordinary Subject occupancy](models/serving_limits.csv) drops from
+151–155 to 93–100 ms per original. Fourteen ordinary homes can support
+100/s at 140 ms each. The earlier release approximately doubles requests
+and increases total time with a transport outstanding, even while
+reducing the time each member spends waiting. This is a deliberate
+trade for earlier independent verification. Neither machine showed
+a consistent increase in creation rate. On A the main worker needed
+14.92–16.25 ms per original running or waiting to run through drain.
+A single thread cannot sustain 100/s at that price. P4 also confirms
+that a short deadline tail can occur with the previous timer at low input.
+
+Every offer drained with no dropped arrivals or wrong results. Both
+managed checks failed. Unretried foreground work on A alone cost
+66.6–72.0 ms at four permits. Even a free publisher at unchanged
+[foreground prices](models/writer_admission.csv) would be insufficient.
+
+## When disjoint originals interfere
+
+Different homes have independent writer gates. They can still read ranges
+that another writer inserts into. In [PostgreSQL serializable isolation](https://www.postgresql.org/docs/19/transaction-iso.html),
+a sequential scan takes a predicate lock on the relation. It can cost less
+than a keyed lookup on a small table. A planner costing one transaction
+does not include the work to retry another one.
+
+Use [writer observations](models/creation_predicates.csv). For each
+snapshot with multiple active writers, count one overlap if two writers
+held relation predicates on the same heap **and** that heap saw at least
+one insert, update or delete between the pre-offer and drained counters.
+Use every owner for the second test. One sample can cover several tables,
+many pairs or a writer from a previous sample. Exclude read-only tables
+and index pages. An overlap identifies exposure. Only a controlled change
+in the read scope can test causation.
+
+| Write-only start | Shared samples / multi-writer | Contentions / births | Both in 15 s | Timely receipts/s |
+| --- | ---: | ---: | ---: | ---: |
+| cadencePA | 121 / 165 | 1,757 / 1,860 | 1,860 | 30.87 |
+| slotSplitA | 16 / 355 | 1,206 / 5,624 | 5,624 | 93.68 |
+| cadenceSB | 86 / 192 | 2,283 / 2,741 | 2,741 | 45.57 |
+| loadAxesC | 103 / 167 | 1,910 / 2,201 | 2,201 | 36.58 |
+| axesReverseC | 0 / 400 | 1,334 / 4,319 | 2,143 | 71.87 |
+
+The first three are observations under the preceding schedules at
+105/s. On C run two fresh databases at 100/s, same 60 s, S placement
+with four writers, 16 HTTP sessions and statement counters. For the
+reverse run move to the launch clock and discourage sequential scans
+during the writer transaction at confirmed lock transfer. Keep the
+first probe, isolation, authorization, keys, constraints, durability and
+receipt unchanged. Both trials fail. Removing observed heap overlap
+coincides with nearly doubling timely receipts while **58 fewer**
+originals have evidence in both indexes by 15 s. The last confirmation
+bound rises from 2.039 to 30.627 s. The clocks, data, readiness and
+host load differ. Neither a causal throughput ratio nor a fix for the
+steady workload follows from this pair.
+
+### Change one source proof
+
+On B at `5e845c9424645`, use the
+[overlap fixture](../../../services/kernel/test/performance/creation-model.test.ts)
+with 3,500 existing Books and 96 two-writer rounds, homes separated
+by at least 1,536. In an isolated database vary only the plan for
+`semantic.erasure_source_commit` inside
+`semantic.close_seeded_book_canonical_name`. Preserve the actual key,
+original transaction ID, position, role, ownership, action and sealed
+state. Run 12 pairs each in the order below and its reverse, then restore
+the original function and compare the definition. The SQL variants are
+diagnostic only.
+
+| Variant | Simultaneous relation predicates | Pairs retried |
+| --- | ---: | ---: |
+| Natural lookup | 0 / 24 | 0 / 24 |
+| Same key with function-local index preference | 0 / 24 | 0 / 24 |
+| Compare the same key through an expression, allow early termination | 24 / 24 | 3 / 24 |
+| Count all witnesses before matching the key | 24 / 24 | 24 / 24 |
+
+All 192 requests settled. No failure stack named the closing function.
+The conflict can be detected later. In particular the string `identity`
+in nested SQL is insufficient to identify the cause. The full lookup
+establishes a mechanism. The partial lookup shows why counting relation
+predicates alone would have overpredicted retries. There is no evidence
+of an improvement over a healthy keyed plan on this populated fixture.
+
+The [writer gate](../../../services/kernel/src/command/gate.ts) requests
+the preference only for a body with a registered direct opening. Leave
+general writes and receipt-only probes alone. Test the pipelined and
+waiting transfers, restoration at commit and rollback and the next use
+of the same session. Cached plans, page conflicts and unrelated retries
+remain possible. Reproduce the overlap counts with the existing sampled
+session traces and table deltas.
+
+```sh
+python3 -B models/session_states.py --written cadencePA="$E/cadencePA/data" \
+  slotSplitA="$E/slotSplitA/data" cadenceSB="$E/cadenceSB/data" \
+  loadAxesC="$E/loadAxesC/data" axesReverseC="$E/axesReverseC/data"
+```
+
+### Hold arrivals fixed and reverse the read load
+
+On C, after the cold starts above, keep 100 new writers/s on the same
+growing database in each run. Vary Detail and complete Search separately.
+Use 60 s arms, 240 accounts, four listeners and the same two live publishers.
+`loadAxesC` uses `aa5cc0380ae83` and `axesReverseC` uses `e8da6cea8d9b2`
+with the respective temporary observations and interventions above.
+Each nonstandard mixture has a separate diagnostic profile. A counter
+rebased on successful HTTP responses would miss work on rejected requests.
+
+| Run and arm | Offered Detail / Search | Create/s | Writer running or runnable / commit WAL wait, ms per birth | Both by 15 s / born |
+| --- | ---: | ---: | ---: | ---: |
+| Forward 1 | 750 / 50 | 73.82 | 18.1 / 18.0 | 1,185 / 4,442 |
+| Forward 2 | 750 / 150 | 68.07 | 18.2 / 24.1 | 506 / 4,099 |
+| Forward 3 | 50 / 50 | 64.58 | 17.1 / 26.8 | 536 / 3,881 |
+| Forward 4 | 50 / 150 | 52.33 | 17.8 / 32.8 | 542 / 3,150 |
+| Reverse 1 | 50 / 150 | 73.62 | 17.5 / 22.1 | 733 / 4,427 |
+| Reverse 2 | 50 / 50 | 62.53 | 16.8 / 26.5 | 695 / 3,768 |
+| Reverse 3 | 750 / 150 | 49.68 | 19.7 / 32.1 | 699 / 2,998 |
+| Reverse 4 | 750 / 50 | 52.08 | 18.2 / 29.9 | 476 / 3,146 |
+
+Use the sampled session integral for all four writers divided by all
+durable births. Both last arms have about 52 timely creations/s with
+opposite read loads. The same read mix gives very different results
+early and late. In Reverse 3, non-commit I/O also costs 8.9 ms per birth.
+The arrival order, write population and host state prevent attributing
+a unique marginal cost to either read class here. Compare with A's
+1.9–3.2 ms of sampled WAL wait in cadencePA before transferring this result.
+
+In Forward 3, the writer counter classified 3,879 successful new commands
+for 3,881 durable births. In the four reverse arms the respective gaps
+were 2, 3, 4 and 3. Separate aggregate observations of unconfirmed commit
+outcomes matched the four gaps. This does not identify an individual
+receipt. In [the table](models/creation_predicates.csv) blank means no
+positive counter was reported. Preserve the issuer's actual results,
+exclude mismatched cohorts from permit prices and never treat an
+unconfirmed commit as permission to issue a new original.
+
+## How much of the first command must disappear?
+
+Use the same 105/s creation offer and four 1,050/s mixed offers on A.
+In txColdA, reserve six writer permits instead of four. Keep the total
+sixteen HTTP sessions and 32 active grants by taking one session and one
+grant from each Detail listener. Use the S placement above. On
+`5e845c9424645` include the narrowed Subject birth lookup, placement,
+stage clocks and predicate observation. After the local home gate,
+before opening a database connection or obtaining authoritative time,
+admit up to five or six concurrent attempts. Retain the original deadline,
+signal, full transaction, commit and recovery. A queued attempt owns no
+database session or proof. Keep its waiting time in the outer bill.
+
+| txColdA | Inner limit | Detail / Search / Create per second | Failed / late | Both by 15 s / created | Paid / clean ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Create only | 5 | — / — / 94.30 | 637 / 5 | 5,663 / 5,663 | 50.41 / 40.22 |
+| S1 | 6 | 742.92 / 130.57 / 68.87 | 6,410 / 49 | 4,149 / 4,149 | 86.74 / 76.10 |
+| S2 | 5 | 768.60 / 145.17 / 76.72 | 3,530 / 41 | 4,618 / 4,618 | 77.31 / 69.17 |
+| S3 | 5 | 773.57 / 149.10 / 73.55 | 3,191 / 36 | 4,428 / 4,428 | 80.88 / 72.51 |
+| S4 | 6 | 773.20 / 149.00 / 74.60 | 3,133 / 59 | 4,496 / 4,496 | 78.98 / 68.80 |
+
+The [narrowed lookup](models/creation_predicates.csv) removed the observed
+cold full-heap overlap in all 377 simultaneous samples. There were still
+1,511 conflict retries. The two five-attempt mixed intervals charged
+5.84 and 6.42 ms of inner waiting per original. The six-attempt intervals
+had no such queue. The [clean commands](models/writer_phases.csv) spent
+47.50, 39.40, 40.70 and 42.50 ms respectively in their transaction
+bodies alone. Every settled pair was observed within 3.154 s. Neither
+schedule buys 100 original commits per second. Keep the ordinary width.
+The older four-seat series has a different release and observation cost.
+Use it for an independent budget, without attributing the entire difference
+between the series to one parameter.
+
+Run `python3 -B creation_budget.py slotSplitA txColdA` in
+[models](models/creation_budget.py). Sum permit time over **all** attempts.
+Let N be physical originals, M be on-time successes, H be total paid
+milliseconds, B the sum of unretried transaction bodies, and C the number
+of writer permits. Holding the on-time share and all other costs fixed,
+100/s allows `10 × C × M / N` ms per original. If only unretried bodies
+change, their maximum retained fraction is `1 − (H − 10 × C × M) / B`.
+Weight by actual counts. The [waiting estimate](models/session_states.csv)
+separately gives back all sampled idle-in-transaction time including
+unsuccessful attempts. Those intervals overlap the measured bodies.
+
+| Four mixed windows pooled | Timely / physical | Paid / allowed ms | Clean body ms per physical | Maximum retained | Rate after removing every sampled client wait |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Four seats | 17,299 / 17,358 | 55.10 / 39.86 | 30.81 | 50.55% | 84.39/s |
+| Six seats | 17,624 / 17,691 | 80.84 / 59.77 | 36.98 | 43.03% | 86.42/s |
+
+Even a 100-fold reduction of the clean body alone gives a conditional
+[writer limit](models/creation_budget.csv) of 162.08/s at four seats,
+before CPU, other services or publication constrain delivery. A tenfold
+product gain needs work to disappear across several owners. Separate
+the cost of the representation from the cost of submitting it. Require
+every proposed first-state shortcut to pay for independent reverse lookup,
+change, erasure and later publication.
+
+## First revision versus one more submission
+
+On C, start from `d3c73cbbe24d8`. Use identical isolated copies of
+3,500 existing Books, 32 warmups and two opposite-order blocks of 128
+signed originals per shape. Include one label and two statements, then
+add a second language. Test one and four active writers separately.
+Commit the signed requests with native checks first. Replay the database
+calls with known operands in a fresh clone. For the alternative, keep
+one original with its first revision, addressable facts, separate private
+copies and real outbound link tables. Retain independent role addresses.
+Run this representation with separate allocation and install calls, then
+with one combined call in the same transaction.
+
+[These observations](models/first_state.csv) are a design experiment.
+Only the signed arm executes the whole application command. The two
+alternative arms substitute the original allocator after the authorized
+miss. Their direct transitions and precomputed operands cannot authorize
+production disclosure, edit, delivery or cleanup. The database controls
+measure the opportunity before full implementation. Neither external
+publication nor simultaneous reading is priced in these clones.
+
+| Four writers | Clean database body, native / split / combined ms | CPU per original, native / split / combined ms | Combined share with signed work | Remaining four-seat gap, ms |
+| --- | ---: | ---: | ---: | ---: |
+| One language | 10.93 / 4.97 / 4.64 | 17.70 / 8.59 / 8.96 | 56.36% | 1.79 |
+| Two languages | 15.51 / 4.17 / 3.88 | 22.43 / 7.74 / 6.89 | 38.25% | −3.79 |
+
+Run `python3 -B models/first_state.py`. Keep the positive difference
+between the signed and native clean gate-through-body times in both arms.
+Charge each arm for preparing its own inputs. Apply the resulting fraction
+to only the eligible body of the [earlier budget](models/creation_budget.csv).
+A negative gap gives conditional headroom in that budget. Keep the
+different workloads, command revisions and machines explicit.
+
+Changing the stored first revision saved 5.96 ms of one-language clean
+body. Removing another submission saved 0.33 ms. The combined variant
+actually took **8.84 ms per completion** versus **7.11** with two calls.
+Of 110 additional transaction attempts in the combined variant, 104
+failed at commit. One command needed 17 attempts. The retry and waiting
+costs survive a faster clean body. A test that times only winning
+transactions would prefer the wrong schedule here.
+
+Charge the difference in the first observation as well. Then charge the
+entire expansion, one extra physical edit and one copy change on top of
+an unchanged signed edit. At four writers the combined variant would
+retain 6.33 and 7.91 ms of CPU savings respectively. These later steps
+were measured at width one. Full native reverse lookup, erasure and
+recovery must still work before adopting any part of the representation.
+
+## A bounded proof of empty Review partitions
+
+Compare `launchA` at `a390e16cec2e9` with `emptyA` at `e6712fd7a45de`.
+Keep placement S with 16 HTTP and 18 worker sessions and four writers.
+Run one 60 s creation-only offer at 105/s, followed by four mixed offers
+at 1,050/s. Use the same durable database configuration and no statement
+instrumentation. The latter build also aggregates step overlap after the
+offer. Both builds require complete Review coverage before publication.
+
+| Build | Creation-only / mixed creation per second | Mixed failures / late | Mixed both by 15 s / births | Longest upper bound | Mixed CPU cores |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| launchA | 91.90 / 66.74 | 16,247 / 155 | 16,079 / 16,079 | 2.192 s | 8.78–9.09 |
+| emptyA | 97.92 / 79.69 | 10,520 / 125 | 19,180 / 19,180 | 2.176 s | 8.64–8.81 |
+
+The [positions per original](models/origin_work.csv) stay near 1.07
+and [all settled windows](models/window_service.csv) drain. At 97.92/s
+the entire write-only path through settlement costs 66.22 CPU ms per
+birth, including 36.31 in PostgreSQL and 18.79 in the application.
+The [costs](models/capacity_service.csv) include unsuccessfully offered
+work. A single ordered pair under different host pressure cannot identify
+the marginal saving. Keep the questions separate. Finishing physical
+delivery earlier and lowering service per new original can have different
+effects on the number of admitted commands.
+
+## Where does another language change the cost?
+
+Use the [real signed commands](models/signed_birth.csv) on C. Create
+3,500 unrelated originals and warm 32. Issue one, two, four and five
+labels on otherwise identical Books with two statements. Use 128 new
+homes per shape at one and four active writers, then reverse the order.
+There are 2,048 priced originals and 2,048 same-key replays per build.
+Exercise 128 locator deliveries per label count, a separate 128 first
+edits per count and all applicable expansions on another sample.
+Withdraw the authority of a warm writer and require a 403 on its replay.
+No replay can stand in for an original. Count retry work, including one
+external 503 on a two-label baseline request subsequently completed
+using its original key.
+
+At `d3c73cbbe24d8` a second language adds one Fact and one Source and
+takes an eligible direct original from 23 to 27 roles. It crosses the
+twelve-image limit. Every role now acquires individual live and frozen
+state. At `575386298e85b` retain the next two to six images in a
+separately bounded continuation on the same original. At
+`5f8a39940b5ae` add initial Source members and an ordered first Page.
+Read every independent actor and operator address back, confirm the
+locator event at its original position and, where needed, process its
+continuation. The separate expansion command materializes all retained
+roles. It does not perform full account cleanup.
+
+| Languages | CPU ms per birth, prior / continued / inline | Continued saving through locator | Also charge full expansion | Instead charge first edit |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 24.35 / 21.56 / 23.11 | 2.85 | 3.02 | −1.42 |
+| 2 | 29.47 / 22.48 / 23.81 | 26.69 | 18.08 | 16.44 |
+| 4 | 32.61 / 22.69 / 22.46 | 33.86 | 21.62 | 34.67 |
+| 5 | 30.69 / 28.55 / 31.17 | 4.74 | 4.74 | 5.83 |
+
+Use `python3 -B models/signed_birth.py`. The table uses four writers
+for creation and a single writer for later work. Savings compare prior
+with continued. Locator delivery is one receiver only. The one- and
+five-language commands keep their old physical role shapes across
+the continuation change. Both also got faster, so the between-run
+difference includes host and attempt mix. At two and four languages,
+512 of 512 originals per shape switched to the continued capture.
+Five languages require seven members, outside its bound.
+
+### Why fewer rows failed to predict a faster signed command
+
+At one language the inline build avoided three Source member rows
+and six Page component and change rows. It still required each native
+Fact, all authority checks and the same evidence. On the next measured
+build, [ownerC](models/birth_work.csv) at `cbd4a22aec56d`, count one
+set of top-level SQL statements per submission, nested statements on
+their own clock and procedural self time separately. Validate the
+statistics snapshot on the same database at each block boundary.
+Eviction, a reset or a lost interval disqualifies a comparison.
+
+One clean writer issued 25 client submissions for 31 top-level
+statements, 181 procedural calls and 308 index scans per original.
+The 8.98 ms of execution already includes 7.44 ms of procedural self
+time. PostgreSQL used 12.24 CPU ms and the application used 5.59.
+The largest [statement family](models/birth_owners.csv) was Fact
+installation at 2.58 ms, followed by close at 1.19 and opening at
+1.10. The 0.31 ms of top-level planning does not measure planning
+inside these procedures. Two nested plans in Source sealing and guarding
+cost about 0.64 and 0.16 ms respectively. Even the scalar five-language
+fallback passes through the changed seal. Compare plans under identical
+ownership and distinguish the cost of proving first membership from
+the cost of absorbing later changes.
+
+### Does a faster membership proof need a new resolver?
+
+Use one installation of `cbd4a22aec56d` on C. Run the signed fixture
+above twice in opposite arm and block orders. In each arm warm 32 fresh
+homes, then run eight blocks of 48 originals each. Cross one and four
+writers with one, two, four and five labels. Reverse the order on the
+second pass, repeat the actor sequence and allocate fresh identities.
+This controls a linear trend on one growing database. It does not hold
+the exact database state or the pressure at commit constant.
+
+Change two things independently. First, ask PostgreSQL to reuse a
+generic plan only within `seal_record_source_set` and
+`guard_record_source_set`. Second, for a bounded first Source only,
+try matching the at most six typed members directly to the first
+Facts. Stop at a seventh Fact, verify both cardinalities, prove the
+original transaction and preserve the digest, ordering, owner lock
+and deferred checks. Route ineligible sets to the ordinary proof.
+The direct arm is a cost experiment. The generic arm keeps the existing
+resolver for every shape.
+
+[Block observations](models/source_planning.csv) charge attempts to the
+48 completed originals. The two nested SQL times overlap procedure self
+time. The clean gate and commit clocks include only unretried results.
+For the compact rows below, average the six equal blocks per width
+and arm with one, two and four labels. Sum retries. The last column
+divides elapsed offer time by completions, including overlap.
+
+| Proof | One writer, seal and guard self ms | Nested planning / execution ms | Four writers, retries | Four writers, CPU ms | Four writers, elapsed ms per original |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ordinary | 1.287 | 0.818 / 0.128 | 37 | 20.514 | 9.155 |
+| Generic | 0.384 | 0 / 0.121 | 61 | 20.663 | 8.451 |
+| Direct | 0.504 | 0.162 / 0.085 | 39 | 22.491 | 11.359 |
+| Both | 0.337 | 0 / 0.085 | 52 | 20.951 | 14.349 |
+
+With one writer there were no retries. Reusing the original plans
+saved 0.901 and 0.905 self ms in the two orders. The five-label scalar
+control had only one of these two SQL calls but still paid 0.670 ms
+for planning in the ordinary arm. After plan reuse, the direct proof
+saved just 0.047 ms on average for compact originals. Keep the
+[function-local setting](../../../services/kernel/db/semantic/migrations/20261215131716_reuse_source_membership_plans.sql).
+Charge scalar sets at their own cardinalities in the native suite.
+The lower four-writer elapsed price includes different commit waits
+and retries. It cannot establish lower aggregate CPU at saturation.
+
+The 3,072 signed originals and 3,072 replays all completed. Repeat
+holder delivery and the first edit on separate samples of 768 each.
+Exercise 576 role expansions. One revoked replay per arm must fail
+authorization. The 256 warmups remain outside the measured blocks.
+These claims cover the native command and those transitions. The
+mixed service still owes both physical publications.
+
+## Which failure belongs to the creator?
+
+On A at `cbd4a22aec56d`, before changing the two plans, repeat the
+`emptyA` schedule with refusal reasons captured at the sending and
+receiving limits. Keep the first four seconds in the score. Across
+all four [mixed offers](models/window_service.csv), `joint2A`
+delivered 776.33 Detail, 148.26 Search and 76.01 timely Create per
+second. There were 11,745 failed and 111 late arrivals. All 18,299
+durable births reached both physical results within 2.158 seconds.
+There were no wrong results or dropped arrivals. The independent
+105/s opening delivered 95.65/s. This identifies a foreground
+shortfall even when the publication deadline holds. A shared
+machine can still charge the foreground for the delivery work.
+
+## How much of a mixed offer belongs to the first revision?
+
+For `pricedEdgeA` at `9d1a41dbe2748`, keep the four writers,
+16 HTTP sessions, four listeners, 18 worker sessions, two physical
+targets and ordinary S placement. Include refusal, opening and statement
+observation. Offer each [profile](models/window_service.csv) for 60 s in
+the order shown. This diagnostic has extra CPU cost. Compare its own
+profiles. Use a separate uninstrumented run for capacity.
+
+| Offer per second | Timely Detail / Search / Create per second | Failed / late | Both visible by 15 s / born |
+| --- | ---: | ---: | ---: |
+| 105 Create | — / — / 80.45 | 1,465 / 8 | 4,835 / 4,835 |
+| 750 Detail | 744.57 / — / — | 325 / 1 | — |
+| 150 Search | — / 148.23 / — | 98 / 8 | — |
+| 900 reads | 748.68 / 148.65 / — | 145 / 15 | — |
+| 1,050 mixed | 757.28 / 142.28 / 56.42 | 5,568 / 73 | 3,402 / 3,402 |
+
+Run `python3 -B models/creation_work.py pricedEdgeA=PATH` on the
+returned capacity directory. Difference each database user's top-level
+counters from before setup through drain, then group by recorded shape.
+Discard the first arm's SQL bill because PostgreSQL deallocated counters.
+The [statement times](models/creation_work.csv) include concurrent work
+and failed attempts. Sum planning and execution once. Never add nested
+queries, trigger times or these elapsed times to CPU service.
+
+The mixed interval charged 301.29 statement seconds across connections.
+Opening, identity, facts, Page and History Source together cost 60.65 s
+or 17.83 ms per durable original. Facts alone cost 7.10 ms per original.
+The grant, fence and initial holder shapes total 6.54 ms per original.
+All SET statements share a shape, so keep their 15.57 s separate.
+An improvement limited to installing the facts leaves the other four
+initial operations, delayed constraints and physical delivery in place.
+Measure one derivation of all five across representative originals,
+including independent controls for the cost of writing the result.
+
+There is a second effect. The final ranked check charged 30.11 s over
+5,841 calls with reads alone and 50.48 s over 4,012 calls with writes.
+That is 5.16 and 12.58 ms per call. The Detail proof shape rose from
+0.47 to 0.96 ms per call. Those are prices of actual invocations, which
+can cover several visitors. The populations and group sizes also changed.
+Use the measured cost of a writer permit under mixed traffic to decide
+whether the cheaper initial operation can pay for the missing creations.
+A speedup in an idle, single-writer database cannot establish this.
+
+## How much would three physical groups save?
+
+On C at `90334d36a2cbc`, keep the signed command as the only authority.
+After the holder submission, add one operation on the same checkout
+before COMMIT. Feed it the real operands. Derive consumes all 258 typed
+columns of the initial state without inserting them. Packed additionally
+inserts three groups of rows. Scatter instead inserts the corresponding
+final rows in 25 table shapes, including 83 checks and 13 outgoing
+foreign keys. Both layouts maintain 90 indexes. The extra copies run
+no native user triggers. The real command still runs all its controls.
+
+Use 3,500 background Books, 32 warmups per arm and two orders of 48
+originals per combination of arm, writer width and language count.
+Rotate the four arms for each block and reverse the whole schedule.
+Keep both statements and the foreign keyword. Five languages overflow
+the compact Source limit and pay no extra query. [Block observations](models/creation_scatter.csv)
+come from `python3 -B models/creation_scatter.py LOG` with durable
+PostgreSQL, statement planning and nested execution counters enabled.
+
+| One writer and one label | Clean gate ms | Added SQL ms | Added wait for reply ms | Application setup and checks ms | PostgreSQL CPU ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Native | 10.660 | 0 | 0 | 0 | 12.496 |
+| Derive | 11.348 | 0.766 | 0.865 | 0.110 | 13.325 |
+| Packed | 12.031 | 1.562 | 1.670 | 0.108 | 14.676 |
+| Scatter | 13.564 | 2.595 | 2.634 | 0.105 | 16.345 |
+
+Each row covers 96 originals without retries. Added SQL includes planning
+and execution. Reply time starts at the later of companion submission
+and the holder reply. Application work overlaps both clocks. Pooling one, two and four languages gives 288 originals per arm.
+Derive, Packed and Scatter took 0.842, 1.783 and 2.673 ms of additional SQL
+respectively. Packing saved 0.890 ms in that comparison.
+The difference includes plan and constraint effects. With four writers
+the same 288 successes per arm required 51, 100, 69 and 116 retries.
+Keep their cost separate from the single-writer comparison.
+
+Every original and replay completed. After replay each inserted layout
+matched 608 bases, 2,592 Facts and 2,432 artifacts across all columns,
+including the actual allocated keys and the original role packet order.
+The other 2,592 commands and warmups had no rows in that layout.
+The 768 first edits, 768 deliveries, 576 role expansions and four
+withdrawn replay denials exercised the native owners only. A production
+replacement would still need every guard, shared counter, incoming
+reference, physical publication and subsequent mutation. Keep the
+ordinary addresses and test whether the same owner can establish its
+first state once without repeating the initial proofs.
+
+## Does deriving the first revision once reduce the whole command?
+
+On C at `90334d36a2cbc`, compare the ordinary signed Book owner with
+three changes together. Prove inline Source role addresses against one
+same-transaction packet. Establish fresh statement selection in a batch.
+Count initial label visibility in the Fact transition. Keep two statements
+including a foreign keyword, all permissions, writes, indexes and
+deliveries. Use 3,500 background Books and 32 warmups before each arm.
+Reverse both arm and shape order after the first pass. Each
+[paid block](models/creation_owners.csv) has 96 originals in distinct
+homes. Reproduce with `python3 -B models/creation_owners.py LOG`.
+
+| One writer, one label, 192 originals per arm | Ordinary ms | Candidate ms |
+| --- | ---: | ---: |
+| Role procedure self time | 0.786 | 0.585 |
+| Selection procedure self time | 0.281 | 0.216 |
+| Label procedure self time | 0.392 | 0.402 |
+| Top-level execution | 8.173 | 7.912 |
+| Clean gate to COMMIT submission | 9.947 | 9.545 |
+| Clean commit | 8.183 | 17.238 |
+| Request elapsed | 21.800 | 30.338 |
+
+These clocks overlap. Across one, two and four labels the role group
+saved 0.278 and 0.282 ms per original in the two orders. Selection saved
+0.071 and 0.078 ms. Label time changed sign. Even the one-label gate
+saving reversed from 1.257 to −0.453 ms. At five labels the ordinary
+packet no longer fit. Ordinary role time rose to 5.132 ms there and
+the combined changes still cost 4.875 ms in that group.
+
+With four writers and one, two or four labels, 576 successes per arm
+needed 95 and 137 internal retries. Clean originals fell from 494 to
+486. The forward pass contributed eight extra retries and the reverse
+pass 34. Of those 34, two labels contributed 27 and four labels four.
+The same reverse candidate blocks averaged 54.059 and 32.311 ms for
+clean commit. Across both orders the clean gate fell from 13.426 to
+12.137 ms while clean commit rose from 13.180 to 22.821 ms. Mean
+request time rose from 35.016 to 47.549 ms. Open submissions rose from
+671 to 713 and COMMIT submissions from 617 to 661. The observer lacked
+first-error attribution. Submission counts cannot prove where a retry
+started or why commit slowed down.
+
+All 3,072 births and replays, 768 deliveries, 768 edits, 576 expansions
+and two withdrawn replay denials passed. All 6,400 fresh selections
+including warmups matched the source. One 27-submission original stays
+in the block totals but has no exact 25-site breakdown. Nested execution
+and planning counters ran throughout on durable PostgreSQL. These
+sequential arm comparisons do not establish a mixed-load capacity gain.
+Price the role proof separately before moving any production boundary.
+
+## What can one initial role proof actually replace?
+
+On C at `90334d36a2cbc`, use the preceding setup with 64 originals
+per block, one or four writers and 1, 4, 5, 6, 7 or 8 labels. Retain
+two statements including the foreign keyword. Change only the role
+owner as in `5148df60843d2`. The existing receipt nominates an original.
+Match the native store and record key there before entering scalar
+capture. Validate all inline member keys together. The second part has
+room for 24 roles under the existing 100-key proof. Both parts must fit
+the 64 KiB ceiling. Seven to nine members still use scalar Source rows.
+
+[Prices](models/creation_roles.csv) and [subsequent work](models/creation_role_steps.csv)
+come from `python3 -B creation_roles.py LOG` in the models directory.
+Keep PostgreSQL statement and planning counters throughout. Compare
+clean gates through COMMIT submission separately from all paid work per
+signed success. The tables use one-writer procedure and index counts.
+
+| Labels | Per arm per width | Procedures | Index scans | Clean gate ms | Four-writer CPU ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 128 | 181 → 156 | 303 → 302 | 10.712 → 9.924 | 19.884 → 18.690 |
+| 5–7 | 384 | 380 → 216 | 851 → 438 | 18.695 → 12.121 | 33.541 → 24.606 |
+| 8 | 128 | 439 → 439 | 989 → 989 | 20.440 → 20.014 | 33.523 → 32.009 |
+
+One label already used a single packet. Role procedure self time fell
+from 0.903 to 0.559 ms while mean request elapsed rose from 22.816 to
+23.227 ms. The large change affects the former boundary. For five to
+seven labels, charge a full locator delivery, complete expansion and
+first edit at their separately measured one-writer CPU prices. Adding
+those charges to the four-writer CPU above gives 77.444 → 62.025 ms.
+These are separate samples. Follow-up ran ordinary first without a
+reversal. Even the eight-label scalar control moved from 17.607 to
+49.987 ms of CPU for delivery with 40,081 → 378,617 block WAL bytes
+per original. Keep that variation when interpreting the charges.
+
+For four writers with five to seven labels, 62 → 60 originals needed
+at least one retry. Total retries rose 81 → 87. Serialization failures
+detected at deferred close fell 36 → 7. Those detected at COMMIT rose
+24 → 58. Each block reconciles one actual COMMIT result per original
+and one primary server failure per retry. Aborted followers are counted
+separately. The detection site need not be the conflicting owner.
+
+For four writers with one or four labels, 256 successes per arm required
+47 → 37 retries with exactly 21 COMMIT failures in each arm. Request
+elapsed still reversed, now 6.042 ms slower forward and 7.352 ms faster
+in reverse. Selection and label changes were absent. They are unnecessary
+for a reversal. The different block sizes, populations and missing
+two-label shape prevent attributing the previous retry increase to them.
+In the reverse five-label candidate, unchanged Subject insertion consumed
+15.227 ms and 50,886 WAL bytes per success versus 1.489 ms and 3,633 bytes
+forward. Both used generic plans and had zero shared reads. Deferred close
+stayed near 3.01 ms. This isolates the spike to a different statement
+without proving a checkpoint caused it.
+
+The two arms completed 3,072 original commands, 3,072 replays, 768
+deliveries, 768 edits, 448 expansions and two withdrawn replay denials.
+Both directions of the role comparison matched all 124,800 original
+addresses including warmups and 15,232 after expansion in each arm.
+All 6,400 fresh selections matched. This supports the bounded role owner.
+The mixed workload remains a separate acceptance test.
+
+## Do the same writes get more expensive as the service runs?
+
+On A in `joint2A`, compare [equal offers](models/creation_cycles.csv) in
+time order. The first write-only minute delivered 5,743 originals with
+894 MiB of cluster WAL. In the following four mixed minutes the engine
+wrote 1,522, 2,188, 2,621 and 2,661 MiB while completing 4,599, 4,758,
+4,518 and 4,424 originals. This means 339, 471, 594 and 616 KiB per
+original. Include the reads, background work and failed attempts that
+ran alongside them. These are ratios across the cluster, not bytes
+inserted by one transaction. Match each endpoint to the closest sample
+and keep both signed timing errors.
+
+The [C blocks](models/creation_owner_wal.csv) offer an independent
+cross-check. Aggregate insert position differences and the WAL attributed
+to top-level statements separately. The two first-revision experiments
+gave 563,042,320 versus 413,457,687 bytes, then 758,275,024 versus
+575,491,260 bytes. Failed statements, background work and counter scope
+can all contribute to the residual. Use `python3 -B creation_owner_wal.py
+FIRST_LOG ROLE_LOG` in the models directory.
+
+A [checkpoint](https://www.postgresql.org/docs/19/wal-configuration.html)
+can cause the next change to a page to log the whole image. The 256 MiB
+WAL target is a soft limit. Dividing the measured volume by that limit
+cannot count checkpoints. Use [engine counters](https://www.postgresql.org/docs/19/monitoring-stats.html)
+for completed and requested checkpoints, WAL full-page image bytes,
+other bytes, records, write and sync time, and log address advance.
+Run the same workload with the same durability, changing only the WAL
+target. Check for a reduction in both image bytes and paid time, then
+test timely responses, delivery to both targets, and recovery cost.
+`python3 -B creation_cycles.py NAME=DIRECTORY` leaves unobserved columns
+blank on earlier samples.
+
+## Which prices changed together?
+
+In `walBaseA` use `e00f651e2c201` with the same S placement and arrival
+schedule as [the first comparison](#separating-two-constraints). Include
+diagnostic counters for admission, writer phases, Search openings and
+checkpoints. Leave handoff disabled and statement counters off. Keep the
+256 MiB WAL target and full durability. Account for every original using
+the [physical census](models/window_service.csv). In the first mixed
+minute 2,167 Books existed, 2,164 successful replies reached the issuer
+and 2,152 were timely. The three counts answer different questions.
+
+| Minute | Timely Detail / Search / Create per second | Missed / failed / late | Both by 15 s / born | Completed checkpoints | Image share | Other KiB per birth |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Create only | — / — / 61.83 | 0 / 2,581 / 9 | 3,719 / 3,719 | 3 | 42.43% | 76.52 |
+| 1 | 695.73 / 28.68 / 35.87 | 52 / 17,252 / 79 | 2,167 / 2,167 | 4 | 68.01% | 76.73 |
+| 2 | 723.77 / 26.05 / 34.37 | 0 / 15,860 / 89 | 2,077 / 2,077 | 4 | 73.12% | 74.27 |
+| 3 | 708.17 / 36.88 / 32.55 | 0 / 16,301 / 43 | 1,968 / 1,968 | 6 | 82.02% | 73.54 |
+| 4 | 743.03 / 107.78 / 41.98 | 0 / 9,383 / 49 | 2,533 / 2,533 | 9 | 84.96% | 69.28 |
+
+Count [changes between the offer boundaries](models/creation_cycles.csv).
+Setup or drain can contain other checkpoints. The last mixed offer paid
+the highest image share and delivered the most timely ranked visits and
+creations. Holding the other permit costs fixed, [removing 99%](models/creation_budget.csv)
+of unretried bodies from these mixed offers would still allow only 76.35
+timely creations/s. Every published pair completed by 2.302 s. That leaves
+substantial delivery time at the observed creation rate.
+
+Use `python3 -B models/creation_coupling.py NAME=DIRECTORY` on a signed
+series that also captures [listener scheduling](https://docs.kernel.org/scheduler/sched-stats.html).
+Sample the create thread before setup and after the last request. Charge
+its CPU and runnable wait separately. During a wait, at most one interval
+per live writer can overlap it. For H paid permit ms, W runnable ms and a
+ceiling C, even giving all that time back to every writer leaves at least
+`max(0, H − CW)` ms at unchanged other prices. Compare the result with
+`10 × C × timely` ms. This bound excludes changes in contention and queueing.
+The [mixed residuals](models/creation_coupling.csv) were 65.83, 69.67,
+73.11 and 59.41 ms per birth at budgets below 40 ms.
+
+Use the two **create-only** offers to check for a common price change.
+In slotSplitA and walBaseA the database saw 4,419 and 4,315 buffer hits
+per birth. PostgreSQL CPU per thousand hits rose from 8.32 to 13.67 ms.
+The create listener used 6.34 and 10.91 CPU ms per birth. Its runnable
+wait rose from 1.04 to 1.69 ms. Neither check slice recorded a local
+throttle event. The samples include delivery, observation and unsuccessful
+work. Buffer hits are an activity count. The releases, diagnostics and
+execution times differ. Compare an identical workload with a fixed
+computation before attributing this change to a specific procedure,
+runtime, or host.
+
+## How much of the write limit is checkpoint traffic?
+
+Repeat the five offers in the same order on A, now with a 2 GiB WAL target.
+Keep the four writers and the memory and durability settings. Use
+`965897c26585b` and the same diagnostic overlay as `walBaseA` except for
+setting and checking the target. The earlier start on `7b4f0ea6ca73c` did
+not reach worker readiness in 30 seconds. It produced no offers. The
+[repeat](models/window_service.csv) counts refusals, late replies and
+every physical original separately.
+
+| Offer | Detail / Search / Create per second | Missed / failed / late | Both by 15 s / born | WAL KiB per birth | Image share |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Create only | — / — / 93.87 | 0 / 665 / 3 | 5,635 / 5,635 | 91.05 | 15.98% |
+| 1 | 762.83 / 134.83 / 70.58 | 0 / 4,858 / 47 | 4,249 / 4,249 | 71.76 | 0.27% |
+| 2 | 776.98 / 145.93 / 72.78 | 0 / 3,210 / 48 | 4,381 / 4,381 | 71.10 | 0.15% |
+| 3 | 775.65 / 144.98 / 71.35 | 0 / 3,443 / 38 | 4,295 / 4,295 | 136.01 | 47.13% |
+| 4 | 778.10 / 149.63 / 70.85 | 0 / 3,050 / 35 | 4,264 / 4,264 | 73.43 | 2.53% |
+
+[Images](models/creation_cycles.csv) fell sharply. Between mixed offers 2
+and 3 an additional 63.99 KiB of image data per birth corresponded to just
+0.53 ms more [held time](models/writer_admission.csv). The last offer
+had few image bytes and the highest permit cost. In the creation-only arm
+the [listener CPU](models/creation_coupling.csv) also fell to 6.76 ms per
+birth and PostgreSQL to 8.90 ms per thousand hits. These concurrent changes
+make the two series insufficient to attribute the higher throughput to
+checkpoint spacing. Keep the WAL setting experimental.
+
+The [mixed ledger](models/creation_budget.csv) has 17,189 originals and
+17,134 timely responses in 240 seconds. Each birth paid 55.60 permit ms
+against a budget of 39.87. If only the 31.10 ms of clean transaction
+bodies change, they must cost at most 49.42% of the observed time.
+Allowing every live writer to recover the entire runnable delay of the
+listener leaves 38.72, 38.67, 39.56 and 39.88 ms in the four offers.
+Even this optimistic relief leaves at most 1.20 ms of headroom per birth.
+Test possible work reductions against CPU for the whole offer, separately
+from the time that an individual transaction waits.

@@ -1,11 +1,16 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createKernel } from '../../src/http/kernel.ts';
+import { setupPresentation } from '../../src/presentation/setup.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
-import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase } from '../support/growth.ts';
-import { seedSubjectPageAnchor, subjectPageAxes, subjectPagePopulation } from './support/subject-page-population.ts';
+import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import {
+  seedSubjectPageAnchor,
+  subjectPageAxes,
+  seedSubjectPagePopulation,
+} from './support/subject-page-population.ts';
 
-let db: GrowthDatabase;
+let mounted: GrowthDatabase | undefined;
 let app: ReturnType<typeof createKernel>;
 const scales = [1, 8, 64] as const;
 const units = 32;
@@ -14,13 +19,18 @@ const anchor = '00000000-0000-7000-8000-000000000001';
 const routeKey = new Uint8Array(32).fill(76);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(77)]]) };
 
-beforeAll(async () => {
-  db = await openGrowthDatabase();
+async function setup() {
+  const db = await openGrowthDatabase();
+  mounted = db;
   await bootstrapRelease(db.pool, bundledRelease);
+  await setupPresentation(db.pool);
   app = createKernel({ pool: db.pool, routeKey, tokens });
-}, 60_000);
-afterAll(async () => {
-  if (db) await db.close();
+}
+beforeEach(setup, 60_000);
+afterEach(async () => {
+  const active = mounted;
+  mounted = undefined;
+  await active?.close();
 });
 
 type Publication = {
@@ -58,16 +68,11 @@ async function drain(runtime: Publication) {
 
 // Keep checkGrowth's catalog/background accounting, including any maintenance the GET itself starts.
 // Its row metric includes Rows Removed by Filter; an empty JSON result proves no bound by itself.
-test('subject page feed cost is bounded per candidate page as subjects and history grow', async () => {
-  await seedSubjectPageAnchor(db, anchor);
-  for (const mode of ['feed', 'repair'] as const) {
-    if (mode === 'repair') {
-      await db.close();
-      db = await openGrowthDatabase();
-      await bootstrapRelease(db.pool, bundledRelease);
-      app = createKernel({ pool: db.pool, routeKey, tokens });
-      await seedSubjectPageAnchor(db, anchor);
-    }
+// Each mode owns a fresh database and drains every seeded home before closing.
+for (const mode of ['feed', 'repair'] as const) {
+  test(`subject page feed cost is bounded per candidate page as subjects and history grow (${mode})`, async () => {
+    const db = mounted!;
+    await seedSubjectPageAnchor(db, anchor);
     const runtime = await publication();
     await runtime.requestRebuild({ route: 0, id: anchor });
     await drain(runtime);
@@ -75,11 +80,17 @@ test('subject page feed cost is bounded per candidate page as subjects and histo
       const report = await checkGrowth(db, {
         name: `subject page ${mode}: ${axis}`,
         scales,
+        captureMode: 'cost-folded',
         warmups: 1,
         repetitions: 3,
         bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
         grow: async (database, scale, previous) => {
-          await seed(database, subjectPagePopulation(axis, anchor), { from: previous * units, to: scale * units });
+          await seedSubjectPagePopulation(
+            database,
+            axis,
+            { route: 0, id: anchor },
+            { from: previous * units, to: scale * units },
+          );
         },
         operation: async () => {
           if (mode === 'feed') {
@@ -102,7 +113,7 @@ test('subject page feed cost is bounded per candidate page as subjects and histo
       for (const sample of report.samples) {
         expect(sample.repetitions).toHaveLength(3);
         // This prevents a route that returns constant empty output without enumerating candidates from passing.
-        const subject = sample.cost.relations.subject;
+        const subject = sample.cost.relations['semantic.subject'];
         expect(subject, 'candidate examinations must be captured').toBeDefined();
         expect(subject!.rows).toBeGreaterThan(0);
         const relations = Object.keys(sample.cost.relations);
@@ -130,5 +141,5 @@ test('subject page feed cost is bounded per candidate page as subjects and histo
         expect(((await again.json()) as { subjectPages: unknown[] }).subjectPages).toEqual(body.subjectPages);
       }
     }
-  }
-}, 180_000);
+  }, 180_000);
+}

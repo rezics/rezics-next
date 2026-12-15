@@ -21,6 +21,11 @@ export const EFFECTS_QUEUE = 'effects';
 export const EFFECTS_CONSUMER = 'effects';
 
 export type EffectCoordinates = Pick<CloudEvent, 'source' | 'sequence' | 'type'>;
+export type EffectSlot = {
+  envelope: Envelope;
+  eventSeq: number;
+  workflowId: string;
+};
 export type Effect = {
   name: string;
   types: string[];
@@ -30,9 +35,20 @@ export type Effect = {
   /** A pure, replay-stable proof that this delivery has no work. A true result
    * retains a completed consumer receipt and creates no workflow. */
   isNoop?: (event: Readonly<CloudEvent>) => boolean;
+  /** Same-position delivery receipts owned by the installed Semantic locator.
+   * Only new source slots can transfer. A previously opened job keeps its own ID. */
+  transferLocatorSources?: (client: PoolClient, slots: readonly EffectSlot[]) => Promise<readonly string[]>;
+  /** The owner may close a fresh receipt after proving its committed original
+   * has no dependents. Later dependents must supply their own durable wake. */
+  emptyOriginals?: {
+    types: readonly string[];
+    confirm(client: PoolClient, slots: readonly EffectSlot[]): Promise<readonly string[]>;
+  };
   coordinateInput?: {
     types: readonly string[];
     run(event: EffectCoordinates): Promise<void>;
+    /** For inventory wakes only. Later native work must have its own durable wake. */
+    idleAtAdmission?: (client: PoolClient) => Promise<boolean>;
   };
   admit?: (client: PoolClient, event: CloudEvent) => Promise<void>;
 };
@@ -46,9 +62,17 @@ export type NativeEffect = {
 };
 type RegisteredEffect = Effect | NativeEffect;
 
+// Only the committing relay can mint this handoff. A rollback, failed commit, or
+// independent enqueue gets no evidence, even when it reuses the same event objects.
+const committed = Symbol('committed effect receipts');
+type AdmittedReceipts = { [committed]: readonly Envelope[]; workflows: ReadonlySet<string> };
 type RegisteredEffects = {
-  enqueue(envelopes: readonly Envelope[]): Promise<void>;
-  admit?: (client: PoolClient, envelopes: readonly Envelope[]) => Promise<void>;
+  enqueue(envelopes: readonly Envelope[], closed?: AdmittedReceipts): Promise<void>;
+  admit?: (
+    client: PoolClient,
+    envelopes: readonly Envelope[],
+    close?: (workflows: ReadonlySet<string>) => void,
+  ) => Promise<void>;
   scanPriority?: NonNullable<Relay['scanPriority']>;
 };
 const hasAdmissionSubscribers = new WeakMap<
@@ -59,6 +83,8 @@ const identityOriginalPreparations = new WeakMap<
   RegisteredEffects,
   (envelopes: readonly Envelope[]) => Promise<void>
 >();
+type ReceiptPage = (pool: Pool, sources: ReadonlyMap<number, readonly Envelope[]>) => Promise<ReadonlySet<number>>;
+const receiptPages = new WeakMap<RegisteredEffects, ReceiptPage>();
 
 type WorkOptions = { databaseUrl: string; executorId?: string; systemDatabasePool?: Pool };
 
@@ -71,16 +97,20 @@ const maxReceiptBatch = 128;
 const insertConsumerReceipt =
   'INSERT INTO core.history_event_consumer(partition_no,position,event_seq,consumer,workflow_id)';
 
-async function insertConsumerReceipts(client: PoolClient, receipts: ConsumerReceipt[]): Promise<void> {
+async function insertConsumerReceipts(client: PoolClient, receipts: ConsumerReceipt[], trackNew = false) {
+  const returning = trackNew ? ' RETURNING workflow_id' : '';
   if (receipts.length === 1) {
-    await client.query(`${insertConsumerReceipt} VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`, receipts[0]);
+    return client.query<{ workflow_id: string }>(
+      `${insertConsumerReceipt} VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING${returning}`,
+      receipts[0],
+    );
   } else if (receipts.length > 1) {
-    await client.query(
+    return client.query<{ workflow_id: string }>(
       `${insertConsumerReceipt}
        SELECT partition_no,position,event_seq,consumer,workflow_id
        FROM unnest($1::integer[],$2::bigint[],$3::integer[],$4::text[],$5::text[])
        WITH ORDINALITY AS items(partition_no,position,event_seq,consumer,workflow_id,ordinal)
-       ORDER BY ordinal ON CONFLICT DO NOTHING`,
+       ORDER BY ordinal ON CONFLICT DO NOTHING${returning}`,
       [
         receipts.map(([partition]) => partition),
         receipts.map(([, position]) => position),
@@ -98,6 +128,12 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
   const byName = new Map<string, RegisteredEffect>();
   const subscribers = new Map<string, RegisteredEffect[]>();
   const noops = new Map<RegisteredEffect, NonNullable<Effect['isNoop']>>();
+  const originals = new Map<
+    RegisteredEffect,
+    { types: Set<string>; confirm: NonNullable<Effect['emptyOriginals']>['confirm'] }
+  >();
+  let locator: { effect: Effect; transfer: NonNullable<Effect['transferLocatorSources']> } | undefined;
+  const inventory = new Map<RegisteredEffect, { types: Set<string>; idle: (client: PoolClient) => Promise<boolean> }>();
   for (const effect of effects) {
     if (!/^[a-z][a-z0-9_]{0,62}$/.test(effect.name)) throw new RangeError(`Invalid effect name: ${effect.name}`);
     if (byName.has(effect.name)) throw new RangeError(`Duplicate effect name: ${effect.name}`);
@@ -110,6 +146,48 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
       throw new TypeError(`Invalid coordinate-only events for effect ${effect.name}`);
     if (effect.delivery === 'native' && 'isNoop' in effect)
       throw new TypeError(`Invalid no-op declaration for effect ${effect.name}`);
+    if (effect.delivery === 'native' && 'transferLocatorSources' in effect)
+      throw new TypeError(`Invalid native locator receiver for effect ${effect.name}`);
+    if ('emptyOriginals' in effect && effect.emptyOriginals !== undefined) {
+      const { types, confirm } = effect.emptyOriginals;
+      if (
+        effect.delivery === 'native' ||
+        !types.length ||
+        typeof confirm !== 'function' ||
+        effect.admit ||
+        effect.isNoop ||
+        effect.coordinateInput ||
+        effect.queue ||
+        effect.transferLocatorSources ||
+        ERASURE_LOCATOR_EFFECTS.has(effect.name) ||
+        types.some((type) => !effect.types.includes(type) || isIdentityOriginalEffect(effect, { type }))
+      )
+        throw new TypeError(`Invalid empty original declaration for effect ${effect.name}`);
+      originals.set(effect, { types: new Set(types), confirm });
+    }
+    if (effect.delivery !== 'native' && effect.transferLocatorSources !== undefined) {
+      if (
+        effect.name !== 'semantic_erasure_locator' ||
+        effect.admit ||
+        effect.queue ||
+        typeof effect.transferLocatorSources !== 'function'
+      )
+        throw new TypeError(`Invalid locator receiver for effect ${effect.name}`);
+      locator = { effect, transfer: effect.transferLocatorSources };
+    }
+    if ('coordinateInput' in effect && effect.coordinateInput?.idleAtAdmission !== undefined) {
+      const { types, idleAtAdmission } = effect.coordinateInput;
+      if (
+        typeof idleAtAdmission !== 'function' ||
+        !types.length ||
+        effect.admit ||
+        effect.queue ||
+        ERASURE_LOCATOR_EFFECTS.has(effect.name) ||
+        effect.types.some((type) => isIdentityOriginalEffect(effect, { type }))
+      )
+        throw new TypeError(`Invalid inventory wake for effect ${effect.name}`);
+      inventory.set(effect, { types: new Set(types), idle: idleAtAdmission });
+    }
     if (effect.delivery !== 'native' && effect.isNoop !== undefined) {
       if (
         typeof effect.isNoop !== 'function' ||
@@ -125,6 +203,8 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
     byName.set(effect.name, effect);
     for (const type of new Set(effect.types)) {
       if (type === 'com.rezics.history.minimized.v1') throw new TypeError('A minimized marker has no effect consumers');
+      if (type === 'com.rezics.history.family-coverage-advanced.v1')
+        throw new TypeError('A History family checkpoint has no effect consumers');
       if (!lookupEventType(type)) throw new RangeError(`Unknown event type for effect ${effect.name}: ${type}`);
       const registered = subscribers.get(type) ?? [];
       if (registered.length === 32) throw new TypeError('History effect fanout exceeds 32 consumers');
@@ -188,7 +268,7 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
     { name: 'effect' },
   );
 
-  const admit = async (client: PoolClient, envelopes: readonly Envelope[]) => {
+  const admit: NonNullable<RegisteredEffects['admit']> = async (client, envelopes, close) => {
     const orderedEnvelopes = envelopes
       .map((envelope, index) => ({ envelope, index }))
       .sort((left, right) => {
@@ -198,8 +278,13 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
       });
     const pending: ConsumerReceipt[] = [];
     const completed: string[] = [];
+    const wakes = new Map<RegisteredEffect, string[]>();
+    const locators: EffectSlot[] = [];
+    const candidates = new Map<RegisteredEffect, EffectSlot[]>();
+    const inserted = new Set<string>();
     const flush = async () => {
-      await insertConsumerReceipts(client, pending);
+      const result = await insertConsumerReceipts(client, pending, candidates.size > 0);
+      if (result) for (const row of result.rows) inserted.add(row.workflow_id);
       pending.length = 0;
       if (!completed.length) return;
       // Also closes an exact receipt left open by a crash before enqueue.
@@ -225,6 +310,17 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
           if (!effect.admit) {
             pending.push(receipt);
             if (isNoop(effect, event)) completed.push(receipt[4]);
+            if (close && effect === locator?.effect) locators.push({ envelope, eventSeq, workflowId: receipt[4] });
+            if (close && originals.get(effect)?.types.has(event.type)) {
+              const slots = candidates.get(effect) ?? [];
+              slots.push({ envelope, eventSeq, workflowId: receipt[4] });
+              candidates.set(effect, slots);
+            }
+            if (close && inventory.get(effect)?.types.has(event.type)) {
+              const ids = wakes.get(effect) ?? [];
+              ids.push(receipt[4]);
+              wakes.set(effect, ids);
+            }
             if (pending.length === maxReceiptBatch) await flush();
             continue;
           }
@@ -242,6 +338,56 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
       }
     }
     if (pending.length) await flush();
+    if (!wakes.size && !locators.length && !candidates.size) return;
+    // The source envelopes committed before this inventory snapshot. Run at most one
+    // indexed frontier check per subscriber, after all native admissions in the batch.
+    const closed = new Set<string>();
+    for (const [effect, candidatesForOwner] of candidates) {
+      for (let offset = 0; offset < candidatesForOwner.length; offset += maxReceiptBatch) {
+        const slots = candidatesForOwner.slice(offset, offset + maxReceiptBatch);
+        const fresh = slots.filter(({ workflowId }) => inserted.has(workflowId));
+        const empty = new Set(fresh.length ? await originals.get(effect)!.confirm(client, fresh) : []);
+        const settle = fresh.filter(({ workflowId }) => empty.has(workflowId)).map(({ workflowId }) => workflowId);
+        const replay = slots.filter(({ workflowId }) => !inserted.has(workflowId)).map(({ workflowId }) => workflowId);
+        if (!settle.length && !replay.length) continue;
+        // An earlier open receipt may already have a dispatched workflow. Only
+        // recover the permanent terminal disposition after an uncertain commit.
+        const { rows } = await client.query<{ workflow_id: string }>({
+          name: 'effect_confirm_empty_originals_v1',
+          text: `WITH settled AS (
+            UPDATE core.history_event_consumer SET state='completed',coordinate_only=true
+            WHERE consumer=$1 AND workflow_id=ANY($2::text[]) AND state='open'
+            RETURNING workflow_id
+          )
+          SELECT workflow_id FROM settled
+          UNION ALL
+          SELECT workflow_id FROM core.history_event_consumer
+          WHERE consumer=$1 AND workflow_id=ANY($3::text[]) AND state='completed' AND coordinate_only`,
+          values: [effect.name, settle, replay],
+        });
+        for (const row of rows) closed.add(row.workflow_id);
+      }
+    }
+    if (locator) {
+      for (let offset = 0; offset < locators.length; offset += maxReceiptBatch) {
+        const slots = locators.slice(offset, offset + maxReceiptBatch);
+        const admitted = new Set(await locator.transfer(client, slots));
+        for (const { workflowId } of slots) if (admitted.has(workflowId)) closed.add(workflowId);
+      }
+    }
+    for (const [effect, ids] of wakes) {
+      if ((await inventory.get(effect)!.idle(client)) !== true) continue;
+      for (let offset = 0; offset < ids.length; offset += maxReceiptBatch) {
+        const batch = ids.slice(offset, offset + maxReceiptBatch);
+        await client.query(
+          `UPDATE core.history_event_consumer SET state='completed',coordinate_only=true
+             WHERE workflow_id=ANY($1::text[]) AND consumer=$2 AND state='open'`,
+          [batch, effect.name],
+        );
+        for (const id of batch) closed.add(id);
+      }
+    }
+    if (closed.size) close?.(closed);
   };
 
   // Independent native source and receiving commands finish before the generic consumer
@@ -269,7 +415,7 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
       ?.some((effect) => effect.delivery !== 'native' && effect.queue === 'governance') && {
       scanPriority: (client: PoolClient) => scanIdentityAdmission.run(client, { consumer: EFFECTS_CONSUMER }),
     }),
-    async enqueue(envelopes) {
+    async enqueue(envelopes, closed) {
       // Direct enqueuers converge on the same durable original too.
       await prepareIdentityOriginals(envelopes);
       const partitions = new Map<
@@ -280,6 +426,14 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
         for (const [eventSeq, event] of envelope.events.entries()) {
           for (const effect of subscribers.get(event.type) ?? []) {
             if (effect.delivery !== 'native' && !isNoop(effect, event)) {
+              if (
+                closed?.[committed] === envelopes &&
+                (effect === locator?.effect ||
+                  inventory.get(effect)?.types.has(event.type) ||
+                  originals.get(effect)?.types.has(event.type)) &&
+                closed.workflows.has(effectWorkflowId(envelope, eventSeq, effect.name))
+              )
+                continue;
               const jobs = partitions.get(envelope.partition) ?? [];
               jobs.push({ envelope, eventSeq, event, effect });
               partitions.set(envelope.partition, jobs);
@@ -337,7 +491,78 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
     envelopes.some((envelope) => envelope.events.some((event) => subscribers.has(event.type))),
   );
   identityOriginalPreparations.set(registered, prepareIdentityOriginals);
+  const enqueue = registered.enqueue;
+  receiptPages.set(registered, async (pool, sources) => {
+    // Only the registry that owns the complete delivery contract can prove
+    // a page terminal. Receipt metadata is shared. Native owner callbacks,
+    // identity associations and actual workflow dispatch stay single-home.
+    const covered = new Set<number>();
+    if (registered.admit !== admit || registered.enqueue !== enqueue || sources.size > 32) return covered;
+    const selected: Envelope[] = [];
+    const needs = new Map<number, string[]>();
+    let budget = maxReceiptBatch;
+    next: for (const [home, slice] of sources) {
+      let count = 0;
+      const required: string[] = [];
+      for (const envelope of slice) {
+        if (envelope.partition !== home) continue next;
+        for (const [index, event] of envelope.events.entries()) {
+          for (const effect of subscribers.get(event.type) ?? []) {
+            if (
+              ++count > budget ||
+              effect.delivery === 'native' ||
+              effect.admit ||
+              isIdentityOriginalEffect(effect, event)
+            )
+              continue next;
+            if (isNoop(effect, event)) continue;
+            if (
+              effect !== locator?.effect &&
+              !inventory.get(effect)?.types.has(event.type) &&
+              !originals.get(effect)?.types.has(event.type)
+            )
+              continue next;
+            required.push(effectWorkflowId(envelope, index, effect.name));
+          }
+        }
+      }
+      if (!count) continue;
+      needs.set(home, required);
+      selected.push(...slice);
+      budget -= count;
+    }
+    if (needs.size < 2) return covered;
+    const closed = await admitReceipts(pool, registered, admit, selected);
+    for (const [home, ids] of needs) if (ids.every((id) => closed?.workflows.has(id))) covered.add(home);
+    return covered;
+  });
   return registered;
+}
+
+async function admitReceipts(
+  pool: Pool,
+  effects: RegisteredEffects,
+  admit: NonNullable<RegisteredEffects['admit']>,
+  envelopes: readonly Envelope[],
+): Promise<AdmittedReceipts | undefined> {
+  return withConnection(pool, async (client) => {
+    await client.query('BEGIN');
+    try {
+      let workflows: ReadonlySet<string> | undefined;
+      await admit.call(effects, client, envelopes, (ids) => {
+        workflows = ids;
+      });
+      await client.query('COMMIT');
+      if (workflows) return { [committed]: envelopes, workflows };
+    } catch (error) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        discardConnection(client, rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError)));
+      }
+      throw error;
+    }
+  });
 }
 
 let worker: { stop(): Promise<void> } | undefined;
@@ -407,28 +632,13 @@ export function relayEffects(
       observe?.({ stage: 'prepare' });
       await identityOriginalPreparations.get(effects)?.(envelopes);
       const admit = effects.admit;
+      let closed: AdmittedReceipts | undefined;
       if (admit && hasAdmissionSubscribers.get(admit)?.(envelopes) !== false) {
         observe?.({ stage: 'admit' });
-        await withConnection(pool, async (client) => {
-          await client.query('BEGIN');
-          try {
-            await admit.call(effects, client, envelopes);
-            await client.query('COMMIT');
-          } catch (error) {
-            try {
-              await client.query('ROLLBACK');
-            } catch (rollbackError) {
-              discardConnection(
-                client,
-                rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError)),
-              );
-            }
-            throw error;
-          }
-        });
+        closed = await admitReceipts(pool, effects, admit, envelopes);
       }
       observe?.({ stage: 'enqueue' });
-      await effects.enqueue(envelopes);
+      await effects.enqueue(envelopes, closed);
     },
   });
 }
@@ -447,8 +657,17 @@ export function effectsRelay(
         // Probe output cannot participate in delivery.
       }
     });
+  const subscribed = effects.admit && hasAdmissionSubscribers.get(effects.admit);
+  const receive = receiptPages.get(effects);
   return {
     consumer: EFFECTS_CONSUMER,
+    ...(subscribed &&
+      !probe && {
+        projectionPage: {
+          unaffected: (envelopes: readonly Envelope[]) => !subscribed(envelopes),
+          ...(receive && { receive: (sources: ReadonlyMap<number, readonly Envelope[]>) => receive(pool, sources) }),
+        },
+      }),
     ...(effects.scanPriority && { scanPriority: effects.scanPriority }),
     run(partition) {
       if (partition !== probe?.partition || !observe) return relayEffects(pool, effects, partition);

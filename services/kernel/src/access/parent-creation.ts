@@ -1,3 +1,4 @@
+import { bindSubjectAccount } from './subject-birth-admission.ts';
 import { accessEvidence } from './evidence.ts';
 import { requireAccessDeadline } from './unavailable.ts';
 import {
@@ -186,7 +187,7 @@ export async function creationCapability(
 
 /** Prepare independently anchored identity/org evidence before checking out the
  * parent. The sole resource formula then runs on the parent at the attempt's T;
- * the connection is released before runCommand checks out the child partition.
+ * the read settles before runCommand enters the child transaction.
  * Both preparation and proof minting repeat on every serialization/fence retry.
  */
 export function parentCreationAuthorization(input: {
@@ -233,7 +234,7 @@ export function parentCreationAuthorization(input: {
       attempt.partition === partitionOf(resource.route)
     );
   }
-  return Object.freeze<CommandAuthorization>({
+  const command = Object.freeze<CommandAuthorization>({
     action,
     resource: parent,
     denied,
@@ -320,4 +321,15 @@ export function parentCreationAuthorization(input: {
       creations.delete(tx);
     },
   });
+  if (
+    actor.kind === 'account' &&
+    actor.requestedBy === null &&
+    action === 'subject:create' &&
+    parent.route === 0 &&
+    parent.id === '00000000-0000-8000-8000-000000000000' &&
+    declared?.length === 2 &&
+    !input.context.work
+  )
+    bindSubjectAccount(command, actor, input.context.pool, deadline);
+  return command;
 }

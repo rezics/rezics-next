@@ -31,7 +31,7 @@ export type GrowthCheckConfiguration = {
   readonly indexProbes?: number;
   readonly counted?: CountedCheck;
   readonly captureMode?: 'raw' | 'cost-folded';
-  readonly attempts?: { readonly commands: number };
+  readonly attempts?: { readonly commands: number; readonly serialStatements?: readonly number[] };
   readonly repetitions?: number;
   readonly warmups?: number;
 };
@@ -46,7 +46,7 @@ export type AdmittedGrowthCheck = {
   readonly indexProbes?: number;
   readonly counted?: CountedCheck;
   readonly captureMode?: 'raw' | 'cost-folded';
-  readonly attempts?: { readonly commands: number };
+  readonly attempts?: { readonly commands: number; readonly serialStatements?: readonly number[] };
   readonly repetitions: number;
   readonly warmups: number;
 };
@@ -58,6 +58,21 @@ function freezeSlack(slack: Slack): Slack {
 function wrap(name: string, field: string, error: unknown): never {
   const message = error instanceof Error ? error.message : String(error);
   throw new TypeError(`${name}: ${field}: ${message}`);
+}
+
+export function assertGrowthSamplingWork(
+  name: string,
+  checks: readonly Pick<AdmittedGrowthCheck, 'scales' | 'warmups' | 'repetitions'>[],
+): void {
+  const samplingWork = checks.reduce(
+    (total, { scales, warmups, repetitions }) =>
+      total + scales.length * (1 + warmups + repetitions + COLD_BACKEND_DISCARD_LIMIT),
+    0,
+  );
+  if (samplingWork > MAX_GROWTH_SAMPLING_WORK)
+    throw new RangeError(
+      `${name}: sampling work (${samplingWork}) exceeds the aggregate limit of ${MAX_GROWTH_SAMPLING_WORK} units (scales × (1 grow + warmups + repetitions + ${COLD_BACKEND_DISCARD_LIMIT} cold-backend discards))`,
+    );
 }
 
 /** Snapshot a complete growth-check configuration before grow, warmup or operation. */
@@ -77,6 +92,9 @@ export function admitGrowthCheck(check: GrowthCheckConfiguration): AdmittedGrowt
   if (check.attempts) {
     if (!Number.isSafeInteger(check.attempts.commands) || check.attempts.commands <= 0)
       throw new TypeError(`${check.name}: attempts.commands must be a positive safe integer`);
+    const phases = check.attempts.serialStatements;
+    if (phases && (phases.length !== check.attempts.commands || phases.some((n) => !Number.isSafeInteger(n) || n < 1)))
+      throw new TypeError(`${check.name}: expected one positive statement count per serial phase`);
   }
   if (check.indexProbes !== undefined) {
     if (!Number.isSafeInteger(check.indexProbes) || check.indexProbes <= 0)
@@ -116,11 +134,7 @@ export function admitGrowthCheck(check: GrowthCheckConfiguration): AdmittedGrowt
     throw new RangeError(
       `${check.name}: warmups: Growth warmups must be a positive safe integer; use the warmup hook for consumable state`,
     );
-  const samplingWork = scales.length * (1 + warmups + repetitions + COLD_BACKEND_DISCARD_LIMIT);
-  if (samplingWork > MAX_GROWTH_SAMPLING_WORK)
-    throw new RangeError(
-      `${check.name}: sampling work (${samplingWork}) exceeds the aggregate limit of ${MAX_GROWTH_SAMPLING_WORK} units (scales × (1 grow + warmups + repetitions + ${COLD_BACKEND_DISCARD_LIMIT} cold-backend discards))`,
-    );
+  assertGrowthSamplingWork(check.name, [{ scales, warmups, repetitions }]);
 
   const bounds = {} as Record<Metric, Bound>;
   for (const metric of METRICS) {
@@ -198,7 +212,16 @@ export function admitGrowthCheck(check: GrowthCheckConfiguration): AdmittedGrowt
                 }),
           }),
         }),
-    ...(check.attempts === undefined ? {} : { attempts: Object.freeze({ commands: check.attempts.commands }) }),
+    ...(check.attempts === undefined
+      ? {}
+      : {
+          attempts: Object.freeze({
+            commands: check.attempts.commands,
+            ...(check.attempts.serialStatements && {
+              serialStatements: Object.freeze([...check.attempts.serialStatements]),
+            }),
+          }),
+        }),
     ...(check.captureMode === undefined ? {} : { captureMode: check.captureMode }),
   });
 }

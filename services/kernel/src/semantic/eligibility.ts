@@ -19,7 +19,7 @@ import { addAccessWork, EMPTY_ACCESS_WORK, type AccessWork, type AccessWorkProdu
 import { AccessUnavailableError, classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
-import { withBoundedReadConnection } from '../database/pool.ts';
+import { hasPretransactionReadSession, hasQueryAccounting, withBoundedReadConnection } from '../database/pool.ts';
 import {
   prepareReadDecisions,
   type Access,
@@ -33,6 +33,8 @@ import {
 import { partitionOf, routeOf } from '../route/route.ts';
 import contextPublicExists from './context-public-exists.sql';
 import {
+  bindBookDetailCheck,
+  bookDetailObservation,
   bindSubjectDetailPermissionClock,
   captureSubjectDetailPermissionClock,
   withSubjectDetailPermissionClock,
@@ -141,35 +143,98 @@ const publicStateBytes = bytes({ visibility: 'taken_down', security_revision: '9
 
 export function subjectDetailEligibilityClockSql() {
   return memoizedValue(subjectDetailEligibilityClockSql, () => {
-    const visibility = subjectPublicEvidence.sql.trim().replace(/;$/, '');
-    return `WITH observed AS MATERIALIZED (${visibility})
-      SELECT observed.*,clock_timestamp()::text AS "databaseAt" FROM observed`;
+    const route = subjectPublicEvidence.params.indexOf('route') + 1;
+    const id = subjectPublicEvidence.params.indexOf('subject_id') + 1;
+    return `WITH observed AS MATERIALIZED (
+      SELECT visibility,security_revision::text AS security_revision,type='schema:Book' AS book
+      FROM semantic.subject WHERE route=$${route}::integer AND subject_id=$${id}::uuid
+    ) SELECT observed.*,clock_timestamp()::text AS "databaseAt" FROM observed`;
   });
 }
 
-async function publicState(
-  client: ResourceEligibilityVerifyContext<unknown>['client'],
-  identity: Identity,
-  checkout: boolean,
-  captureClock?: (databaseAt: string, observedAt: number) => void,
-): Promise<{ value: PublicState; usage: AccessWork }> {
-  const input = { route: identity.route, subject_id: identity.id };
-  let row: PublicState;
-  if (captureClock) {
-    const observedAt = Date.now();
-    const {
-      rows: [observed],
-    } = await client.query<NonNullable<PublicState> & { databaseAt: string }>({
-      name: 'semantic_detail_eligibility_with_clock_v1',
-      text: subjectDetailEligibilityClockSql(),
-      values: [...subjectPublicEvidence['~standard'].query.encode(input)],
-    });
-    if (observed) {
-      const { databaseAt, ...state } = observed;
-      captureClock(databaseAt, observedAt);
-      row = state;
-    } else row = null;
-  } else row = await point(client, subjectPublicEvidence, input);
+// One indexed probe per requesting original. Preserve duplicate ids, empty
+// probes and separate database clocks. Neither a grant nor an authorization
+// result can enter this queue.
+export const subjectDetailEligibilityBatchSql = `WITH observed AS MATERIALIZED (
+  SELECT key.ordinal,s.subject_id::text AS id,s.visibility,s.security_revision::text AS security_revision,
+         s.type='schema:Book' AS book
+  FROM jsonb_to_recordset($1::jsonb) key(ordinal integer, route integer, subject_id uuid)
+  CROSS JOIN LATERAL (
+    SELECT subject_id,visibility,security_revision,type FROM semantic.subject
+    WHERE route=key.route AND subject_id BETWEEN key.subject_id AND key.subject_id
+    ORDER BY subject_id LIMIT 1
+  ) s
+) SELECT observed.*,clock_timestamp()::text AS "databaseAt" FROM observed`;
+
+type ClockedState = NonNullable<PublicState> & { databaseAt: string; book: boolean };
+type EligibilityPoint = {
+  identity: Identity;
+  deadline: number;
+  result: PromiseWithResolvers<{ row?: ClockedState; observedAt: number } | undefined>;
+};
+const waiting = new WeakMap<Pool, EligibilityPoint[]>();
+
+async function dispatchEligibility(pool: Pool, roster: EligibilityPoint[]) {
+  if (waiting.get(pool) !== roster) return;
+  waiting.delete(pool);
+  const now = Date.now();
+  const ready = roster.filter((point) => point.deadline > now);
+  for (const point of roster) if (point.deadline <= now) point.result.reject(new AccessUnavailableError('deadline'));
+  if (ready.length < 2) {
+    ready[0]?.result.resolve(undefined);
+    return;
+  }
+  const deadline = Math.min(...ready.map((point) => point.deadline));
+  try {
+    const keys = ready.map(({ identity }, ordinal) => ({ ordinal, route: identity.route, subject_id: identity.id }));
+    const { rows, observedAt } = await withBoundedReadConnection(
+      pool,
+      deadline,
+      async (client) => {
+        const observedAt = Date.now();
+        const { rows } = await client.query<ClockedState & { ordinal: number; id: string }>({
+          name: 'semantic_detail_eligibility_points_v1',
+          text: subjectDetailEligibilityBatchSql,
+          values: [JSON.stringify(keys)],
+        });
+        return { rows, observedAt };
+      },
+      eligibilityReadOptions(deadline),
+    );
+    const points = new Map<number, ClockedState>();
+    for (const { ordinal, id, ...row } of rows) {
+      if (keys[ordinal]?.subject_id !== id || points.has(ordinal)) throw new AccessUnavailableError('overloaded');
+      points.set(ordinal, row);
+    }
+    for (const [ordinal, point] of ready.entries()) {
+      const row = points.get(ordinal);
+      point.result.resolve({ observedAt, ...(row && { row }) });
+    }
+  } catch (error) {
+    for (const point of ready) {
+      // A shorter peer's timeout cannot extend this original's evidence
+      // lifetime. Its normal point read still uses the original deadline.
+      if (error instanceof AccessUnavailableError && error.reason === 'deadline' && point.deadline > Date.now())
+        point.result.resolve(undefined);
+      else point.result.reject(error);
+    }
+  }
+}
+
+function enrollEligibility(pool: Pool, identity: Identity, deadline: number) {
+  let roster = waiting.get(pool);
+  if (!roster) {
+    roster = [];
+    waiting.set(pool, roster);
+    setImmediate(dispatchEligibility, pool, roster);
+  }
+  const result: EligibilityPoint['result'] = Promise.withResolvers();
+  roster.push({ identity, deadline, result });
+  if (roster.length === 4) void dispatchEligibility(pool, roster);
+  return result.promise;
+}
+
+function measuredPoint(identity: Identity, checkout: boolean, row: PublicState) {
   return {
     value: row,
     usage: {
@@ -178,6 +243,39 @@ async function publicState(
       emptySeeks: row === null ? 1 : 0,
     },
   };
+}
+
+function clockedState(
+  identity: Identity,
+  capture: NonNullable<ReturnType<typeof captureSubjectDetailPermissionClock>>,
+  observed: ClockedState | undefined,
+  observedAt: number,
+) {
+  if (!observed) return measuredPoint(identity, true, null);
+  const { databaseAt, book, ...state } = observed;
+  capture.record(databaseAt, observedAt, book && state.visibility === 'visible' && state.security_revision === '0');
+  return measuredPoint(identity, true, state);
+}
+
+async function publicState(
+  client: ResourceEligibilityVerifyContext<unknown>['client'],
+  identity: Identity,
+  checkout: boolean,
+  capture?: ReturnType<typeof captureSubjectDetailPermissionClock>,
+): Promise<{ value: PublicState; usage: AccessWork }> {
+  const input = { route: identity.route, subject_id: identity.id };
+  if (capture) {
+    const observedAt = Date.now();
+    const {
+      rows: [observed],
+    } = await client.query<ClockedState>({
+      name: 'semantic_detail_eligibility_with_clock_v2',
+      text: subjectDetailEligibilityClockSql(),
+      values: [...subjectPublicEvidence['~standard'].query.encode(input)],
+    });
+    return clockedState(identity, capture, observed, observedAt);
+  }
+  return measuredPoint(identity, checkout, await point(client, subjectPublicEvidence, input));
 }
 
 export type GlobalReadAction = 'subject:read' | 'definitions:read' | 'presentation:read';
@@ -243,6 +341,62 @@ const bookSearchOpeningSql = `SELECT admission.open, context.kind, clock_timesta
 const bookGlobalReadSql = `SELECT EXISTS (${contextPublicExists.sql.trim().replace(/;$/, '')}) AS active,
   clock_timestamp() < $3::timestamptz AS live`;
 
+/** The Global reader owns its query, parameters and verdict. A public
+ * projection may append its own static SELECT on the same closing cut.
+ * No decision returned by that projection can supply an Access fact. */
+type PublicBookStatement = { text: string; values: readonly unknown[]; name?: string };
+export type BookGlobalCompanion = (
+  client: AccessClient,
+  dispatch: <Row extends Record<string, unknown>>(statement: PublicBookStatement) => Promise<Row>,
+) => Promise<void>;
+
+const publicAdmissionSql = openingAdmission.sql
+  .trim()
+  .replace(/;$/, '')
+  .replace(/\$1\b/g, '$4')
+  .replace(/\$2\b/g, '$5');
+
+async function closePublicBook(
+  client: AccessClient,
+  deadline: string,
+  groups: readonly string[],
+  clock: () => Date,
+  close: BookGlobalCompanion,
+) {
+  let decision: { active: boolean; live: boolean; atMs: number } | undefined;
+  let used = false;
+  await close(client, async <Row extends Record<string, unknown>>(projection: PublicBookStatement) => {
+    if (used) throw new Error('Book disclosure observation already used');
+    used = true;
+    const text = projection.text.replace(/\$(\d+)/g, (_match, index: string) => '$' + (Number(index) + 5));
+    const {
+      rows: [row],
+    } = await client.query<{ active: boolean; live: boolean; open: boolean; atMs: number; projection: Row }>({
+      ...(projection.name && { name: projection.name }),
+      text: `SELECT access.*, floor(extract(epoch FROM clock_timestamp()) * 1000)::float8 AS "atMs",
+                    admission.open AND EXISTS (
+                    SELECT FROM core.partition WHERE partition_no=0 AND write_state='active' AND moved_to IS NULL
+                  ) AS open, (SELECT row_to_json(checked) FROM (${text}) checked) AS projection
+                  FROM (${bookGlobalReadSql}) access CROSS JOIN (${publicAdmissionSql}) admission`,
+      values: [0, GLOBAL_CONTEXT, deadline, groups, clock().toISOString(), ...projection.values],
+    });
+    if (
+      !row ||
+      typeof row.active !== 'boolean' ||
+      !Number.isSafeInteger(row.atMs) ||
+      typeof row.live !== 'boolean' ||
+      typeof row.open !== 'boolean' ||
+      !row.projection
+    )
+      throw new Error('Book disclosure observation is invalid');
+    if (!row.open) throw new PlatformClosedError();
+    decision = { active: row.active, live: row.live, atMs: row.atMs };
+    return row.projection;
+  });
+  if (!decision) throw new Error('Missing Book disclosure observation');
+  return decision;
+}
+
 async function readBookGlobalContextDeadline(client: AccessClient, databaseDeadline: string) {
   const {
     rows: [observed],
@@ -278,6 +432,9 @@ export async function observeAnonymousBookSearchOpening(
   context: AccessContext,
   groups: readonly ['search', 'search_advanced'],
   at: Date,
+  companion?: BookGlobalCompanion,
+  disclosureClock?: () => Date,
+  peers = false,
 ) {
   const instant = at.toISOString();
   const { pool, deadline } = context;
@@ -294,11 +451,44 @@ export async function observeAnonymousBookSearchOpening(
   if (!row.open) throw new PlatformClosedError();
   const currentContext = row.kind === null ? null : { kind: row.kind };
   const clock = { at: instant, databaseAt: row.databaseAt, observedAt };
+  // Only checks on the same sealed peer client share this reader. Access
+  // compares the single native clock sample to each member's own deadline.
+  let pending = peers ? companion : undefined;
+  const group = pending && {
+    check: readBookGlobalContextDeadline,
+    async observe(client: AccessClient) {
+      if (!pending) throw new Error('Book peer observation already consumed');
+      const close = pending;
+      pending = undefined;
+      return closePublicBook(
+        client,
+        new Date(deadline).toISOString(),
+        groups,
+        disclosureClock ?? (() => new Date()),
+        close,
+      );
+    },
+  };
   return (actor: Actor, request: AccessContext) => {
     const eligibility = globalReadEligibility('subject:read');
     if (request.pool === pool && request.deadline <= deadline) {
       retainGlobalReadPreparation(actor, request, eligibility, currentContext, clock);
-      if (actor.kind === 'anonymous') installBookGlobalRead(eligibility, currentBookGlobalRead);
+      if (actor.kind === 'anonymous') {
+        if (group) installBookGlobalRead(eligibility, group);
+        else if (!companion) installBookGlobalRead(eligibility, currentBookGlobalRead);
+        else {
+          let read: BookGlobalCompanion | undefined = companion;
+          installBookGlobalRead(eligibility, {
+            ...currentBookGlobalRead,
+            async check(client, deadline) {
+              if (!read) return readBookGlobalContextDeadline(client, deadline);
+              const close = read;
+              read = undefined;
+              return closePublicBook(client, deadline, groups, disclosureClock ?? (() => new Date()), close);
+            },
+          });
+        }
+      }
     }
     return eligibility;
   };
@@ -437,7 +627,9 @@ export async function prepareSubjectDetailCheck(
 ): Promise<SubjectDetailCheck> {
   if (!planTerms) {
     const eligibility = subjectReadEligibility(resource, 'subject:read', undefined, clock);
-    return withSubjectDetailPermissionClock(clock, () => prepare({ ...resource, eligibility }));
+    const check = await withSubjectDetailPermissionClock(clock, () => prepare({ ...resource, eligibility }));
+    if (clock) bindBookDetailCheck(clock, check);
+    return check;
   }
   let termCandidate = false;
   const eligibility = subjectReadEligibility(resource, 'subject:read', (candidate) => {
@@ -472,16 +664,25 @@ export function subjectReadEligibility(
 ): ResourceEligibility {
   const prepare = measured<Prepare, PublicState>(
     ({ resource }) => pointWork(resource, publicStateBytes, true),
-    (context) => {
+    async (context) => {
       const { pool, resource, deadline, work } = context;
+      const capture =
+        !observeTermCandidate && clock ? captureSubjectDetailPermissionClock(clock, eligibility, context) : undefined;
+      if (
+        capture?.pool &&
+        !hasQueryAccounting(capture.pool) &&
+        !hasQueryAccounting(pool) &&
+        !hasPretransactionReadSession(capture.pool) &&
+        !currentReadSnapshot(capture.pool)
+      ) {
+        const grouped = await enrollEligibility(capture.pool, resource, deadline);
+        if (grouped) return clockedState(resource, capture, grouped.row, grouped.observedAt);
+      }
       return withBoundedReadConnection(
         pool,
         deadline,
         async (client) => {
-          if (!observeTermCandidate || work) {
-            const captureClock = clock && captureSubjectDetailPermissionClock(clock, eligibility, context);
-            return publicState(client, resource, true, captureClock);
-          }
+          if (!observeTermCandidate || work) return publicState(client, resource, true, capture);
           const row = await point(client, detailEligibility, { route: resource.route, subject_id: resource.id });
           observeTermCandidate(row?.no_statements === true);
           const pointUsage = pointWork(resource, bytes(row), true);
@@ -510,7 +711,8 @@ export function subjectReadEligibility(
       if (
         observed &&
         observed.subject === resource.id &&
-        currentReadSnapshot(observed.pool) === observed.client &&
+        (currentReadSnapshot(observed.pool) === observed.client ||
+          bookDetailObservation(client, eligibility) !== undefined) &&
         (observed.client === client || Object.prototype.isPrototypeOf.call(observed.client, client))
       ) {
         return { value: observed.revision === evidence.security_revision, usage: EMPTY_ACCESS_WORK };

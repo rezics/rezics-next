@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 import { PassThrough } from 'node:stream';
 import pg, { type PoolClient, type QueryConfig } from 'pg';
-import { nativeSourceQuery } from '../../src/database/native-source-query.ts';
+import { deadlineClient } from '../../src/access/deadline.ts';
+import { nativeSourceQuery, preparedStatementClient } from '../../src/database/native-source-query.ts';
+import readReceiver from '../../src/semantic/links-ordinary-receiver-ready.sql';
 import { nativeRouting } from '../../src/semantic/adapters/routing.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from '../../src/semantic/contract/subject-values.ts';
 import { statementSlotId } from '../../src/semantic/core/item-projection.ts';
@@ -18,6 +20,42 @@ test('summary plan names distinguish singleton, measured requested-language batc
     expect(summaryStatementName(count, true, false, true)).toBeUndefined();
   }
   expect(summaryStatementName(0, true, false, false)).toBeUndefined();
+});
+
+test('a query-only command names the declared receiver and binds each current input', async () => {
+  const observations: unknown[][] = [];
+  const client = {
+    async query(...args: unknown[]) {
+      observations.push(args);
+      return { rows: [{ ready: true }] };
+    },
+  } as unknown as Pick<PoolClient, 'query'>;
+  const statement = readReceiver['~standard'].query;
+  const name = 'semantic_link_one_receiver_v1';
+  const reader = preparedStatementClient(client, statement.text, name);
+  const bindings = (receiver: number) => ['{"' + GLOBAL_SUBJECT_CONTEXT + '"}', receiver];
+  for (const receiver of [1, 2]) {
+    const input = { receiver, subjects: [GLOBAL_SUBJECT_CONTEXT] };
+    expect((await readReceiver.run(reader, input))?.ready).toBe(true);
+    expect(observations.at(-1)).toEqual([{ name, text: statement.text, values: bindings(receiver) }]);
+  }
+  const bounded = preparedStatementClient(deadlineClient(client, Date.now() + 10_000), statement.text, name);
+  const point = { receiver: 3, subjects: [GLOBAL_SUBJECT_CONTEXT] };
+  await readReceiver.run(bounded, point);
+  expect(observations.at(-1)).toMatchObject([
+    {
+      name,
+      text: statement.text,
+      values: bindings(point.receiver),
+      query_timeout: expect.any(Number),
+    },
+  ]);
+  await reader.query('SELECT $1::integer', [1]);
+  expect(observations.at(-1)).toEqual(['SELECT $1::integer', [1]]);
+  const config = { text: statement.text, rowMode: 'array' as const, values: [3] };
+  await reader.query(config);
+  expect(observations.at(-1)).toEqual([{ ...config, name }]);
+  expect(config).not.toHaveProperty('name');
 });
 
 test('pg parses the named display batch once and binds the current request on each execution', async () => {

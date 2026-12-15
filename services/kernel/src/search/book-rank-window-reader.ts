@@ -32,6 +32,7 @@ import { assertCompleteSearch } from './complete-search.ts';
 import type { DefaultDiscoverySearchConfig } from './default-discovery.ts';
 import { hasLiteralBookRankKind, readDiscoveryBookRankDelta } from './discovery-book-rank-delta.ts';
 import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
+import { discoveryKindDirectory } from './discovery-registry.ts';
 import { readProjectedDiscoveryHits } from './discovery-query.ts';
 import type { BookRankGrantHint } from './discovery-owner-registry.ts';
 import type { BookRankWindowCursor } from './discovery-service.ts';
@@ -45,15 +46,37 @@ import type { BookSourcePosition } from './source.ts';
 import { createSearchSourceBindingAdapter } from './source-binding-adapter.ts';
 import {
   prepareStockBookRankWindow,
+  publicStockRankInputs,
   stockBookRankWindowProof,
   type StockBookRankMember,
 } from './stock-book-rank-window.ts';
 
-export const readBookRankParentSql = `WITH shape AS MATERIALIZED (
-  SELECT domain,rank_predicate FROM semantic.discovery_book_view_shape($7,true)
-  WHERE octet_length($7)<=1048576
-)
+const readBookShapeSql = `SELECT domain,rank_predicate FROM semantic.discovery_book_view_shape($7,true)
+  WHERE octet_length($7)<=1048576`;
+
+// The parent includes Core's current home-zero position, which also counts
+// projection commands. Pin the actual Source revision, enrollment and native
+// coverage separately. A missing revision row means no privacy transition
+// since the counter was installed. Its first insertion changes this stamp.
+const bookParentSourceStamp = `(SELECT jsonb_build_array(
+    h.owner_epoch,h.position,h.enrollment_generation,r.revision,
+    b.source_position,b.creation_position,b.native_enqueue_revision,b.native_revision,b.native_claim_revision,
+    c.relevant_position,c.acknowledged_position,c.native_enqueue_revision,c.native_revision,c.native_claim_revision,
+    c.acknowledged_native_enqueue,c.acknowledged_native_revision,c.acknowledged_native_claim_revision,
+    c.last_change_generation
+  )::text
+  FROM semantic.public_filter_privacy_head h
+  LEFT JOIN search.discovery_privacy_revision r ON r.home=h.partition_no
+  JOIN search.public_filter_coverage_baseline b
+    ON (b.partition_no,b.registration,b.bootstrap,b.source_home,b.source_epoch)=(0,p.registration,p.bootstrap,0,p.owner_epoch)
+  JOIN search.public_filter_coverage_home c
+    ON (c.partition_no,c.registration,c.source_home,c.source_epoch)=(0,p.registration,0,p.owner_epoch)
+  WHERE h.partition_no=0 AND h.owner_epoch=p.owner_epoch AND NOT h.population_fenced)`;
+
+function bookRankParentSql(shape: string) {
+  return `WITH shape AS MATERIALIZED (${shape})
 SELECT to_jsonb(p)::text AS parent,
+  ${bookParentSourceStamp} AS source_stamp,
   jsonb_build_array(p.job,p.bootstrap,p.registration,p.definition,p.consumer)::text AS identity,
   p.registration,p.definition::text,p.consumer,s.domain::text AS domain,p.rank_predicate::text AS predicate
 FROM shape s
@@ -65,13 +88,30 @@ WHERE (SELECT (a.digest,a.head)=($6::text,$10::integer)
   AND NOT EXISTS (SELECT FROM search.identity_writer_gate
     WHERE partition_no=0 AND physical_target=$1::text||'discovery-g'||$2::bigint::text
       AND publication_fence IS NOT NULL)`;
+}
 
-export const closeBookRankParentSql = `WITH parent AS MATERIALIZED (
+export const readBookRankParentSql = bookRankParentSql(readBookShapeSql);
+
+// Only the immutable decoding of this exact capture can be reused. PostgreSQL
+// must first accept both proposed JSON values, including the compiled kind set.
+// The retained child still compares the entire capture. Parent, activation,
+// identity and publication guards run for every opening, including a warm one.
+const stockBookRankParentSql = `SELECT p.*,
+    (p.domain::jsonb=$11::jsonb AND p.predicate::jsonb=$12::jsonb) AS shape_matches
+  FROM (${bookRankParentSql(`${readBookShapeSql} AND NOT $13::boolean
+    UNION ALL SELECT $11::jsonb,$12::jsonb WHERE $13::boolean AND octet_length($7)<=1048576`)}) p`;
+
+function closingBookRankEvidence(transaction: boolean) {
+  return `WITH parent AS MATERIALIZED (
   SELECT p.registration,p.bootstrap
   FROM semantic.discovery_book_bound_request_parent($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) p
   WHERE (SELECT (a.digest,a.head)=($6::text,$12::integer)
          FROM semantic.definition_activation a WHERE a.route=0 ORDER BY a.head DESC LIMIT 1)
-  AND to_jsonb(p)=$13::jsonb
+  AND (to_jsonb(p)=$13::jsonb OR (
+    $14::text IS NOT NULL AND ${bookParentSourceStamp}=$14::text
+    AND ($13::jsonb->>'source_position')::bigint BETWEEN 0 AND p.source_position-1
+    AND to_jsonb(p)=jsonb_set($13::jsonb,'{source_position}',to_jsonb(p.source_position),false)
+  ))
   AND NOT EXISTS (SELECT FROM search.identity_writer_gate
     WHERE partition_no=0 AND physical_target=$1::text||'discovery-g'||$2::bigint::text
       AND publication_fence IS NOT NULL)
@@ -84,13 +124,23 @@ export const closeBookRankParentSql = `WITH parent AS MATERIALIZED (
     base.source_epoch,base.source_position,h.owner_epoch,h.population_fenced,
     current.owner_epoch AS subject_epoch,current.position
   FROM input i CROSS JOIN parent p
-  LEFT JOIN search.public_filter_coverage_baseline base
-    ON (base.partition_no,base.registration,base.bootstrap,base.source_home)=(0,p.registration,p.bootstrap,i.home)
-  LEFT JOIN semantic.public_filter_privacy_head h ON h.partition_no=i.home
-  LEFT JOIN semantic.public_filter_privacy_subject current
-    ON (current.partition_no,current.subject_id,current.route)=(i.home,i.id,i.route)
+  -- All three keys are unique. Keep the nullable evidence in the result
+  -- even on a miss, and restrict every probe to this input and publication.
+  LEFT JOIN LATERAL (
+    SELECT b.source_epoch,b.source_position FROM search.public_filter_coverage_baseline b
+    WHERE (b.partition_no,b.registration,b.bootstrap,b.source_home)=(0,p.registration,p.bootstrap,i.home)
+    LIMIT 1
+  ) base ON true
+  LEFT JOIN LATERAL (
+    SELECT x.owner_epoch,x.population_fenced FROM semantic.public_filter_privacy_head x
+    WHERE x.partition_no=i.home LIMIT 1
+  ) h ON true
+  LEFT JOIN LATERAL (
+    SELECT s.owner_epoch,s.position FROM semantic.public_filter_privacy_subject s
+    WHERE (s.partition_no,s.subject_id,s.route)=(i.home,i.id,i.route) LIMIT 1
+  ) current ON true
 )
-SELECT current_setting('transaction_read_only')='on' AS read_only, (SELECT count(*)::integer FROM bound) AS examined,
+SELECT ${transaction ? "current_setting('transaction_read_only')='on' AS read_only," : ''} (SELECT count(*)::integer FROM bound) AS examined,
   jsonb_array_length($11::jsonb)=(SELECT count(DISTINCT id) FROM bound)
   AND NOT EXISTS (
     SELECT FROM bound r
@@ -99,6 +149,12 @@ SELECT current_setting('transaction_read_only')='on' AS read_only, (SELECT count
       OR r.subject_epoch IS DISTINCT FROM r.source_epoch OR r.position IS NULL OR r.position>r.source_position
   ) AS covered
 FROM parent`;
+}
+
+export const closeBookRankParentSql = closingBookRankEvidence(true);
+// The sealed publication checks the complete parent and sources in a single
+// static SELECT. Multi-statement callers must still prove a read-only transaction.
+export const singleStatementBookRankParentSql = closingBookRankEvidence(false);
 
 type BookRankCoverage = { covered: boolean | null; read_only: boolean | null; examined: number | null };
 
@@ -116,20 +172,26 @@ async function readStockBookOpening(
   rank: NonNullable<ReturnType<typeof prepareStockBookRankWindow>>,
   keyword: string,
   parentValues: readonly unknown[],
+  shape: { domain: string; predicate: string; validated: boolean },
 ) {
   const identity = prepareDirectIdentitySubjectScope(keyword);
   const values: unknown[] = [...rank.values];
   const identitySql = appendBookStatement(values, identity.text, identity.values);
-  const parentSql = appendBookStatement(values, readBookRankParentSql, parentValues);
+  const parentSql = appendBookStatement(values, stockBookRankParentSql, [
+    ...parentValues,
+    shape.domain,
+    shape.predicate,
+    shape.validated,
+  ]);
   const {
     rows: [row],
   } = await client.query<
     NonNullable<Parameters<typeof rank.decode>[0]> & {
-      binding: BookRankParent | null;
+      binding: (BookRankParent & { shape_matches: boolean }) | null;
       keyword: Parameters<typeof identity.decode>[0] | null;
     }
   >({
-    name: 'stock_book_rank_opening_v1',
+    name: 'stock_book_rank_opening_v2',
     text: `SELECT retained.*,
       (SELECT row_to_json(evidence) FROM (${identitySql}) evidence) AS keyword,
       (SELECT row_to_json(binding_row) FROM (${parentSql}) binding_row) AS binding
@@ -196,6 +258,7 @@ type PendingRankGroup = {
 };
 type BookRankParent = {
   parent: string;
+  source_stamp: string | null;
   identity: string;
   registration: string;
   definition: string;
@@ -217,6 +280,7 @@ const BOOK_RANK_REFUSAL_ENTRIES = 128;
 const BOOK_RANK_REFUSAL_MS = 5_000;
 const BOOK_RANK_PENDING_GROUPS = 32;
 const BOOK_RANK_GROUP_MEMBERS = 8;
+const BOOK_RANK_SHAPES = 128;
 
 async function waitForSharedRank<T>(result: Promise<T>, deadline: number, signal?: AbortSignal): Promise<T> {
   signal?.throwIfAborted();
@@ -249,6 +313,8 @@ export function createBookRankWindowReader(
   const routeDigest = createHash('sha256').update(routeKey).digest('hex');
   const derive = createSearchSourceBindingAdapter().deriveDependencyKeys;
   const refusals = new Map<string, number>();
+  // No query terms, subject ids, principal data or parent receipts survive here.
+  const validatedShapes = new Set<string>();
   const pendingRanks = new Map<string, PendingRankGroup>();
   const stockOpenings = new WeakMap<readonly StockBookRankMember[], { key: string; opening: StockRankOpening }>();
   function enroll(key: string) {
@@ -300,12 +366,16 @@ export function createBookRankWindowReader(
     waitForRank,
     signal,
     resume,
+    stockUntil,
     stockFirst,
+    publicSession,
     observeRefusal,
+    observeRank,
   }) => {
     if (resume && stockFirst) return;
     const retained = resume ?? stockFirst?.rank;
     const stockRead = stockFirst ?? (resume?.queried.snapshot.kind === 'pit' ? resume : undefined);
+    const stockDeadline = resume && stockUntil ? Math.max(deadline, stockUntil) : deadline;
     const index = discoveryIndexName(target.prefix, target.generation);
     const keyForReader = ({ boot, id, epoch, reader }: BookRankGrantHint) =>
       JSON.stringify([index, target.uuid, target.incarnation, boot, id, epoch, reader]);
@@ -350,6 +420,23 @@ export function createBookRankWindowReader(
     const projection = { digest: meaning.digest, release: meaning.release };
     const compiled = compileDiscoveryConsumerCapture(plan, projection, registry);
     const requestCapture = JSON.stringify(tree(compiled.capture, 'value'));
+    const shape = stockRead
+      ? {
+          domain: JSON.stringify({ kinds: discoveryKindDirectory(registry).map(({ kind }) => kind), complete: true }),
+          predicate: JSON.stringify({ keywords: [keyword], wordCount }),
+        }
+      : undefined;
+    const shapeKey =
+      shape &&
+      createHash('sha256')
+        .update(meaning.digest)
+        .update('\0')
+        .update(requestCapture)
+        .update('\0')
+        .update(shape.domain)
+        .update('\0')
+        .update(shape.predicate)
+        .digest('hex');
     const targetArgs = [target.prefix, target.generation, target.uuid, target.incarnation, routeDigest, meaning.digest];
     const size = BOOK_RANK_WINDOW_LIMIT + 1;
     const keywordBasis = async (
@@ -400,9 +487,9 @@ export function createBookRankWindowReader(
       !retained && rankGrantHint
         ? enroll(JSON.stringify([keyForReader(rankGrantHint), meaning.digest, meaning.head, requestCapture]))
         : undefined;
-    async function loadOpening(client: PoolClient) {
+    async function loadOpening(client: PoolClient, singleStatement = false) {
       const stockStatement = stockRead
-        ? prepareStockBookRankWindow(target.prefix, stockRead, requestCapture, deadline)
+        ? prepareStockBookRankWindow(target.prefix, stockRead, requestCapture, stockDeadline)
         : undefined;
       if (stockRead && !stockStatement) return;
       const dependencies = derive(projection, plan);
@@ -412,14 +499,23 @@ export function createBookRankWindowReader(
       ];
       const parentValues = [...targetArgs, requestCapture, ...coverageArgs, meaning.head];
       const packet =
-        stockStatement && (await readStockBookOpening(client, stockStatement, requestedKeyword, parentValues));
+        stockStatement && shape && shapeKey !== undefined
+          ? await readStockBookOpening(client, stockStatement, requestedKeyword, parentValues, {
+              ...shape,
+              validated: validatedShapes.has(shapeKey),
+            })
+          : undefined;
       const stock = packet?.stock;
+      if (singleStatement && packet && packet.scope?.state !== 'ready') return null;
       const saved =
         resume?.queried.snapshot.kind === 'prepared'
           ? await readCurrentBookRankWindow(client, resume, deadline)
           : undefined;
       const fresh = !retained && lifetime ? await readActiveBookRankGrant(client, target, lifetime) : undefined;
-      if (retained ? !saved && !stock : !fresh || fresh.expires <= deadline) return;
+      if (retained ? !saved && !stock : !fresh || fresh.expires <= deadline) {
+        if (retained) observeRank?.('opening_window_missing');
+        return;
+      }
       const readerKey = fresh ? keyForReader(fresh) : undefined;
       // A sealed grant or replaced scoring reader cannot serve another guarded query under this grant.
       if (readerKey && refused(readerKey)) return;
@@ -479,6 +575,7 @@ export function createBookRankWindowReader(
             })
           ).rows[0];
       if (!binding) {
+        if (retained) observeRank?.('opening_parent_missing');
         if (retained) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
         return;
       }
@@ -491,6 +588,10 @@ export function createBookRankWindowReader(
           (saved && bookRankParentDigest(binding.identity) !== saved.parentDigest)
         )
           return;
+        if (shapeKey && packet?.binding?.shape_matches === true && !validatedShapes.has(shapeKey)) {
+          if (validatedShapes.size === BOOK_RANK_SHAPES) validatedShapes.delete(validatedShapes.values().next().value!);
+          validatedShapes.add(shapeKey);
+        }
         const hits = resume && saved ? await readBookRankWindowHits(client, resume, saved) : stock!.hits;
         return { binding, coverageArgs, basis, saved, stock, hits };
       }
@@ -502,9 +603,20 @@ export function createBookRankWindowReader(
       signal?.throwIfAborted();
       if (deadline <= Date.now()) throw new ProblemError('deadline_exceeded');
     }
+    // Retained rank, direct identity and parent are one SELECT on one snapshot.
+    // Only a general identity lookup needs several statements. Reopen all its
+    // evidence under repeatable read, never splice two cuts together.
+    const direct =
+      !sharedOpening && stockRead
+        ? await withBoundedReadConnection(pool, deadline, (client) => loadOpening(client, true))
+        : null;
     const opened =
       sharedOpening ??
-      (await withBoundedReadOnlyTransaction(pool, deadline, loadOpening).finally(() => cohort?.leave()));
+      (direct === null
+        ? await withBoundedReadOnlyTransaction(pool, deadline, (client) => loadOpening(client)).finally(() =>
+            cohort?.leave(),
+          )
+        : direct);
     if (!opened) return;
     const { binding, coverageArgs, basis, fresh, rank, saved, stock } = opened;
     const consumer = decode<PublicFilterConsumer>(binding.consumer);
@@ -533,6 +645,7 @@ export function createBookRankWindowReader(
             meaning: projection,
             remainingInputs: 160,
             scoped: stock.row.originalCut.scope === true,
+            ...(observeRank && { observeRank }),
             reserve() {},
             read: (statement, values) =>
               withBoundedReadConnection(pool, deadline, (client) => client.query({ ...statement, values })),
@@ -546,6 +659,7 @@ export function createBookRankWindowReader(
             },
           })
         : undefined;
+    if (currentCut) observeRank?.(`delta_${currentCut.status}`);
     if (currentCut?.status === 'changed') throw new ProblemError('search_restart_required');
     if (currentCut?.status === 'unproven')
       throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
@@ -666,8 +780,10 @@ export function createBookRankWindowReader(
         bookTerms: true,
         bookKeyword: { value: keyword, wordCount },
       });
-      if (observed.status !== 'observed' || !observed.bookTerms || observed.rows.length !== ids.length)
+      if (observed.status !== 'observed' || !observed.bookTerms || observed.rows.length !== ids.length) {
+        observeRank?.('opening_originals_unavailable');
         throw new ProblemError('index_not_ready');
+      }
       const byId = new Map(observed.rows.map((row) => [row.subject, row]));
       for (const { key, revision } of hits) {
         const row = byId.get(key.id);
@@ -683,6 +799,7 @@ export function createBookRankWindowReader(
       bookTerms = observed.bookTerms;
     }
 
+    observeRank?.('opening_ready');
     let retainsRank = false;
     return {
       hits,
@@ -710,6 +827,7 @@ export function createBookRankWindowReader(
             JSON.stringify(raw),
             meaning.head,
             binding.parent,
+            binding.source_stamp,
           ];
           if (stockRead && stock) {
             const rank = stockBookRankWindowProof(
@@ -718,14 +836,25 @@ export function createBookRankWindowReader(
               requestCapture,
               stock,
               confirmedCut,
-              deadline,
+              stockDeadline,
             );
             const refusal = rank
               ? await closeStockBookRank(client, rank, requestedKeyword, basis, parentValues, ids.length)
               : 'book_rank_window_unproved';
             if (refusal) {
+              observeRank?.(
+                refusal === 'book_rank_window_unproved'
+                  ? 'disclosure_window_unproved'
+                  : refusal === 'book_rank_parent_unproved'
+                    ? 'disclosure_parent_unproved'
+                    : 'disclosure_keyword_changed',
+              );
               observeRefusal?.(refusal);
               throw new ProblemError('search_restart_required');
+            }
+            if (rank && resume && publicSession) {
+              const held = publicStockRankInputs(rank);
+              if (held) publicSession.resume(resume, hits, { held, parentValues, keyword: requestedKeyword, basis });
             }
           } else {
             const rankCurrent = resume
@@ -743,6 +872,7 @@ export function createBookRankWindowReader(
             if (!coveredBookRank(proof, ids.length)) throw new ProblemError('search_restart_required');
           }
 
+          observeRank?.('disclosure_ready');
           let anchorsConfirmed = false;
           let staleCard: BookCardPresentationStale | undefined;
           try {

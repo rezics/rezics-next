@@ -11,28 +11,21 @@ import type { AccountActor } from '../../src/request/access.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { projectReactionCounts } from '../../src/content/reaction-projection.ts';
-import { refreshBoardRankBatch } from '../../src/content/board-rank.ts';
+import { pendingBoardRankHomes, refreshBoardRankBatch } from '../../src/content/board-rank.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { capture, checkGrowth, openGrowthDatabase, settle, type GrowthDatabase } from '../support/growth.ts';
+import { capture, checkGrowth, openGrowthDatabase, settle } from '../support/growth.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
 import { productionActions } from '../support/production-actions.ts';
 import { installIdentityGrants } from '../support/trusted-grants.ts';
+import { boardRoute, growFreshRanks, seedRefreshPopulation, sourceRoute } from './support/board-rank-population.ts';
 import type { NativeDiscussionPlace } from './support/native-board-host.ts';
-import {
-  recordDiscussionPost,
-  replayDiscussionEvents,
-  seedDiscussionPlace,
-  seedDiscussionPlaces,
-} from './support/discussion-place-seed.ts';
+import { recordDiscussionPost, replayDiscussionEvents, seedDiscussionPlace } from './support/discussion-place-seed.ts';
 
 const db = await openGrowthDatabase();
 afterAll(() => db.close());
 
-const sourceRoute = 0x1234;
-const boardRoute = 0x5678;
 const changedType = 'com.rezics.content.reaction.changed.v1';
 const scales = [256, 1024, 4096] as const;
-const staleAt = '2000-01-01T00:00:00.000Z';
 
 type RankRow = {
   thread_id: string;
@@ -156,7 +149,8 @@ async function createTestRealm() {
   };
   await bootstrapRelease(db.pool, bundledRelease);
   let idempotencyKey = randomUUID();
-  const partitionFor = (key: string) => partitionOf(anchorRoute(routeKey, `${accountId}\ncommunity.realm.create\n${key}`));
+  const partitionFor = (key: string) =>
+    partitionOf(anchorRoute(routeKey, `${accountId}\ncommunity.realm.create\n${key}`));
   while (occupiedPartitions.has(partitionFor(idempotencyKey))) idempotencyKey = randomUUID();
   const realm = await createRealm(
     dependencies,
@@ -188,33 +182,6 @@ async function createTestRealm() {
 
 const dueCandidates = 500;
 
-async function seedRefreshPopulation(target: GrowthDatabase, baseAt: Date, count: number, due = 0) {
-  const createdAt = new Date(baseAt.getTime() - 2 * 60 * 60_000).toISOString();
-  const future = new Date(baseAt.getTime() + 60 * 60_000).toISOString();
-  const creator = newId(boardRoute);
-  // Give each candidate a distinct Realm, policy and reaction total. Retain only one chunk at a time.
-  for (let from = 0; from < count; from += 4096) {
-    const policies = Array.from({ length: Math.min(4096, count - from) }, () => newId(boardRoute));
-    await seedDiscussionPlaces(target.admin, creator, policies);
-    const inserted = await target.admin.query(
-      `WITH candidates AS (
-         INSERT INTO content.publication_policy_thread
-           (route,board_id,thread_id,created_at,last_activity_at,score,active_rank,hot_rank,rank_refreshed_at,
-            source_epoch,source_position)
-         SELECT $1,board_id,thread_id,$2,$2,0,1,1,
-                CASE WHEN $3::bigint + ordinal <= $4 THEN $5::timestamptz ELSE $6::timestamptz END,
-                1,$3::bigint + ordinal
-         FROM unnest($7::uuid[], $8::uuid[]) WITH ORDINALITY AS input(board_id,thread_id,ordinal)
-         RETURNING thread_id,source_position
-       )
-       INSERT INTO content.reaction_total(route,target_id,kind,count,source_epoch,source_position)
-       SELECT $9,thread_id,'upvote',2,1,source_position FROM candidates`,
-      [boardRoute, createdAt, from, due, staleAt, future, policies, policies.map(() => newId(sourceRoute)), sourceRoute],
-    );
-    expect(inserted.rowCount).toBe(policies.length);
-  }
-}
-
 test.serial(
   'the hot rank refresh batch sets no planner method settings and selects candidates through its due index',
   async () => {
@@ -237,13 +204,36 @@ test.serial(
         /Index (?:Only )?Scan/.test(String(node['Node Type'])),
     );
     expect(dueIndexScans.length).toBeGreaterThan(0);
+
+    // After refresh all 32,000 ranks are fresh on one route. One seek visits its
+    // oldest entry and one more proves the rest of the 128-home range empty.
+    const homes = Array.from({ length: 128 }, (_, i) => partitionOf(boardRoute) - 64 + i);
+    const hints = await capture(db, () => pendingBoardRankHomes(db.pool, baseAt, homes, Date.now() + 30_000));
+    expect(hints.value).toEqual([]);
+    const probes = planNodes(hints.capture.plans).filter(
+      (node) => node['Index Name'] === 'board_thread_rank_refresh_idx' && Number(node['Actual Loops']) > 0,
+    );
+    expect(probes).toHaveLength(1);
+    expect(Number(probes[0]!['Actual Loops'])).toBe(2);
+    expect(Number(probes[0]!['Actual Rows'])).toBeLessThanOrEqual(1);
+    expect(Number(probes[0]!['Rows Removed by Filter'] ?? 0)).toBe(0);
   },
   180_000,
 );
 
+// Only the unmeasured growth population may spend the extra fixture budget. Settling, preparing
+// fresh due rows, all warm-ups, retries, measurements and cleanup still share the original limit.
+const refreshBudgetMs = 180_000;
+const populationBudgetMs = 300_000;
 test.serial(
   'one refresh batch stays within its bound as candidates and reactions grow',
   async () => {
+    const started = performance.now();
+    let populationMs = 0;
+    function withinRefreshBudget() {
+      if (performance.now() - started - populationMs >= refreshBudgetMs)
+        throw new Error('Board rank refresh series exceeded its 180-second limit outside population setup');
+    }
     // Keep the large growth population out of the later behavioral fixtures.
     // The check runner keeps rezics as the migrated, connection-free template.
     const databaseName = `board_rank_growth_${randomUUID().replaceAll('-', '')}`;
@@ -254,10 +244,15 @@ test.serial(
     try {
       const baseAt = new Date(Date.now() + 20 * 60_000);
       // Every attempt commits its refresh, including runs discarded for using a cold backend.
-      const prepare = () => seedRefreshPopulation(growthDatabase, baseAt, dueCandidates, dueCandidates);
+      const prepare = () => {
+        withinRefreshBudget();
+        return seedRefreshPopulation(growthDatabase, baseAt, dueCandidates, dueCandidates);
+      };
       const refresh = async () => {
+        withinRefreshBudget();
         // A fixed clock keeps completed batches outside the due window.
         const refreshed = await refreshBoardRankBatch(growthDatabase.pool, baseAt, [partitionOf(boardRoute)]);
+        withinRefreshBudget();
         expect(refreshed).toBe(dueCandidates);
         return refreshed;
       };
@@ -271,7 +266,15 @@ test.serial(
           statements: 'constant',
         },
         repetitions: 1,
-        grow: (growthDb, scale, previous) => seedRefreshPopulation(growthDb, baseAt, (scale - previous) * dueCandidates),
+        async grow(growthDb, scale, previous) {
+          withinRefreshBudget();
+          const start = performance.now();
+          const deadline = start + populationBudgetMs - populationMs;
+          await growFreshRanks(growthDb, databaseName, baseAt, (scale - previous) * dueCandidates, deadline);
+          populationMs += performance.now() - start;
+          if (populationMs >= populationBudgetMs)
+            throw new Error('Board rank growth population exceeded its time limit');
+        },
         prepare,
         warmup: async () => {
           await prepare();
@@ -294,8 +297,9 @@ test.serial(
       await growthDatabase.close();
       await dropTestDatabase(db.admin, databaseName);
     }
+    withinRefreshBudget();
   },
-  180_000,
+  populationBudgetMs + refreshBudgetMs,
 );
 
 test.serial('a new board candidate starts with both ranks at score 0', async () => {

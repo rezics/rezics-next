@@ -1,13 +1,17 @@
 import { expect, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { Client } from 'pg';
+import { Client, type Pool } from 'pg';
 import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { partitionOf, routeOf } from '../../src/route/contract.ts';
+import { runCommand } from '../../src/command/command.ts';
+import { createPool } from '../../src/database/pool.ts';
+import { searchIdentityWriterChanged } from '../../src/search/identity-epoch-participant-events.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { bookPopulationGenericPlans } from '../../src/semantic/public-filter-coverage-population.ts';
 import contextPublicEvidence from '../../src/semantic/context-public-evidence.sql';
 import { BOOK_DETAIL_ADMISSION_HEADER } from '../../src/http/book-detail-admission.ts';
 import { discoveryConsumer } from '../../src/search/consumer-name.ts';
+import { PublicBookSessions } from '../../src/search/public-book-session.ts';
 import type { DiscoveryServingObservation } from '../../src/search/default-discovery.ts';
 import * as discoveryFilter from '../../src/search/discovery-filter.ts';
 import type { SubjectHttpHit } from '../../src/search/http/discovery/subject.ts';
@@ -78,10 +82,12 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   let finalCommitClient: Client | undefined;
   let lostFinalCommit = false;
   const retainedFinal = 'semantic_privacy_discovery_named_book_retained_final_v1';
-  const retainedWindowCompletion = 'search_page_completeStableRetainedBookFirstWindow_v2';
+  const retainedWindowCompletion = 'search_page_completeStableRetainedBookFirstWindow_v3';
   let pauseFinal: { reached: PromiseWithResolvers<void>; released: PromiseWithResolvers<void> } | undefined;
   let changedKeyword: string | undefined;
   let changedContentFingerprint = false;
+  let loseNextStampAt: number | undefined;
+  let loseFreshCutAt: number | undefined;
   let changedContentReads = 0;
   let keywordObservations = 0;
   const keywordPoint = 'semantic_identity_subject_scope_point_v1';
@@ -98,7 +104,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   const observedClient = (query: unknown) =>
     query !== null && typeof query === 'object' ? globalAccessClients.get(query) : undefined;
   let refuseBookGlobal: 'deadline' | 'context' | undefined;
-  let pauseOpening: { reached: PromiseWithResolvers<void>; released: PromiseWithResolvers<void> } | undefined;
+  let pauseOpening:
+    | { reached: PromiseWithResolvers<void>; released: PromiseWithResolvers<void>; statement?: string }
+    | undefined;
   sql.mockImplementation(function (this: Client, ...args: unknown[]) {
     const query = args[0] as { name?: string; text?: string; values?: unknown[] } | string;
     if (
@@ -120,7 +128,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       return pause.released.promise.then(() => Reflect.apply(queryNative, this, args));
     }
     const result = Reflect.apply(queryNative, this, args);
-    if (pauseOpening && typeof query === 'object' && query.name === sharedOpeningRead) {
+    if (pauseOpening && typeof query === 'object' && query.name === (pauseOpening.statement ?? sharedOpeningRead)) {
       const pause = pauseOpening;
       pauseOpening = undefined;
       return Promise.resolve(result).then(async (reply) => {
@@ -129,21 +137,48 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         return reply;
       });
     }
-    const openedKeywords = typeof query === 'object' && query.name === keywordDispatch ? query.values?.[10] : undefined;
-    if (changedKeyword && Array.isArray(openedKeywords) && openedKeywords[0] === changedKeyword) keywordObservations++;
-    const packetKeywords = typeof query === 'object' ? query.values?.at(-4) : undefined;
+    const openedKeyword = typeof query === 'object' && query.name === keywordDispatch ? query.values?.[10] : undefined;
+    if (changedKeyword && openedKeyword === changedKeyword) keywordObservations++;
+    const packetKeyword = typeof query === 'object' ? query.values?.at(-4) : undefined;
     if (
       changedKeyword &&
       typeof query === 'object' &&
       isKeywordClosing(query.name) &&
       query.values?.at(-1) === true &&
-      Array.isArray(packetKeywords) &&
-      packetKeywords[0] === changedKeyword
+      packetKeyword === changedKeyword
     ) {
       return Promise.resolve(result).then((reply) => {
         const group = reply.rows[0]?.identity?.direct_scope?.group;
         if (!group) throw new Error('Missing current keyword identity scope in the mounted proof');
         group.observed_count = '2';
+        return reply;
+      });
+    }
+    if (
+      loseFreshCutAt !== undefined &&
+      typeof query === 'object' &&
+      query.name === 'search_public_book_session_v3' &&
+      query.values?.[loseFreshCutAt] === true
+    ) {
+      loseFreshCutAt = undefined;
+      return Promise.resolve(result).then((reply) => {
+        const proof = reply.rows[0]?.projection?.companion;
+        if (proof?.fresh !== true || proof.stock !== true) throw new Error('Missing native opening proof');
+        proof.fresh = false;
+        return reply;
+      });
+    }
+    if (
+      loseNextStampAt !== undefined &&
+      typeof query === 'object' &&
+      query.name === 'search_public_book_session_v3' &&
+      query.values?.[loseNextStampAt] === false
+    ) {
+      loseNextStampAt = undefined;
+      return Promise.resolve(result).then((reply) => {
+        const proof = reply.rows[0]?.projection?.companion;
+        if (typeof proof?.stamp !== 'string') throw new Error('Missing native Next presentation witness');
+        proof.stamp = null;
         return reply;
       });
     }
@@ -356,17 +391,48 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       properties: ['schema:datePublished', 'schema:birthDate', 'schema:startDate'],
       emptyRecoveryActions: [{ kind: 'edit-query' }],
     };
-    async function send(limit: number, cursor?: string, form: 'facets' | 'editor' = 'facets') {
-      const submitted = form === 'editor' ? editorRequest : request;
+    function narrowed(range: { gte: number; lte?: number }) {
+      return {
+        ...request,
+        filter: {
+          and: [
+            ...request.filter.and.slice(0, 2),
+            { statement: { property: 'schema:wordCount', range: { ...range, unit: '1' } } },
+          ],
+        },
+      };
+    }
+    async function send(
+      limit: number,
+      cursor?: string,
+      form: 'facets' | 'editor' | 'distinct' | 'originals' = 'facets',
+      listener = origin,
+      signal?: AbortSignal,
+    ) {
+      const submitted =
+        form === 'editor'
+          ? editorRequest
+          : form === 'distinct'
+            ? narrowed({ gte: 100_001 })
+            : form === 'originals'
+              ? narrowed({ gte: 100_000, lte: 100_001 })
+              : request;
       const before = observations.length;
       const start = performance.now();
-      const response = await fetch(new URL('/v1/subjects:search', origin), {
+      const response = await fetch(new URL('/v1/subjects:search', listener), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ ...submitted, limit, ...(cursor ? { cursor } : {}) }),
+        ...(signal && { signal }),
       });
-      const body: { hits?: SubjectHttpHit[]; next?: string | null; code?: string; bookDisclosureChecked?: true } =
-        await response.json();
+      const body: {
+        hits?: SubjectHttpHit[];
+        next?: string | null;
+        code?: string;
+        bookDisclosureChecked?: true;
+        as_of?: string;
+        freshness?: { state: string };
+      } = await response.json();
       const ms = performance.now() - start;
       const timing = observations.slice(before);
       const serving = timing.map(({ observation }) => observation);
@@ -376,6 +442,18 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       }));
       const detail = JSON.stringify({ http: response.status, elapsedMs: ms, code: body.code, serving, stages });
       console.info('Published Book filter request', detail);
+      const moved = serving.find(({ result }) => result === 'subject_home_position_changed')?.subjectHome;
+      if (moved) {
+        // Report only command families for the refused interval. Never expose
+        // a payload, a subject or the signed continuation in diagnostics.
+        const suffix = await fixture.inspect(
+          `SELECT CASE WHEN payload_state='present' THEN type END AS type,subject IS NOT NULL AS has_subject
+           FROM core.outbox WHERE partition_no=$1 AND position>$2 AND position<=$3
+           ORDER BY position,event_seq LIMIT 33`,
+          [moved.partition, moved.openingPosition, moved.closing.position],
+        );
+        console.info('Book refusal interval', JSON.stringify(suffix.rows));
+      }
       return { response, body, serving, ms, detail };
     }
     function page({ response, body, serving, detail, ms }: Awaited<ReturnType<typeof send>>, generation: number) {
@@ -448,6 +526,15 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       expect(rows).toEqual([{ tracked: true }]);
     };
     const first = page(initial, predecessor.generation);
+    const opening = initial.serving.filter(({ stage }) => stage === 'book_rank');
+    for (const signal of opening) {
+      expect(signal.rankRole).toBe('first');
+      expect(Object.keys(signal).sort()).toEqual(['generation', 'rankRole', 'result', 'stage']);
+    }
+    const milestones = opening.map(({ result }) => result);
+    expect(milestones).toContain('pit_opened');
+    expect(milestones).toContain('retention_started');
+    expect(milestones.some((event) => event === 'retained_strict' || event === 'retained_scoped')).toBe(true);
     const openedAt = firstQueryNames.indexOf(sharedOpeningRead);
     const authorizedAt = firstQueryNames.indexOf(bookGlobalAccess);
     expect(openedAt).toBeGreaterThanOrEqual(0);
@@ -455,6 +542,11 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(firstQueryNames.slice(openedAt + 1, authorizedAt)).not.toContain('access_permission_time_v1');
     expect(firstQueries.slice(openedAt + 1, authorizedAt)).not.toContain(contextPublicEvidence.sql);
     expect(firstQueries.filter((query) => query === bookFinalSetup)).toHaveLength(1);
+    // Native empty Review admission shares the Realm read. Publication and
+    // closing checks stay separate even for that empty home.
+    const realmChecks = firstQueries.filter((query) => query?.includes('community.realm_discovery_tuple_producer'));
+    expect(realmChecks.filter((query) => query?.includes('content.review_discovery_frontier'))).toHaveLength(1);
+    expect(realmChecks.filter((query) => query?.includes('search.discovery_generation'))).toHaveLength(1);
     expect(firstQueries).not.toContain(bookPopulationGenericPlans);
     expect(firstQueryNames.filter((name) => name === keywordDispatch)).toHaveLength(1);
     expect(firstQueryNames).not.toContain(keywordPoint);
@@ -553,7 +645,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(preparation).not.toContain(contextPublicEvidence.sql);
     expect(preparation).not.toContain('access_permission_time_v1');
     // The paid opener commits a complete packet for all eight independently admitted originals.
-    expect(queries('stock_book_rank_opening_v1')).toHaveLength(0);
+    expect(queries('stock_book_rank_opening_v2')).toHaveLength(0);
     expect(queries('book_rank_first_parent_v2')).toHaveLength(0);
     expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(0);
     expect(
@@ -631,6 +723,33 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       ).rows;
     const paid = await retainedRank();
     expect(paid).toEqual([{ observation: expect.any(String), execution: expect.any(String), children: 1, members: 7 }]);
+    // Sibling tokens arriving during opening owe one new disclosure together.
+    // A grouped first page alone must not fund five independent rank reads.
+    const returning = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
+    pauseOpening = returning;
+    const siblings = [send(1, opened[3]!.body.next!)];
+    try {
+      await reach(returning.reached.promise, 'The returning reader did not start its opening', 2_000);
+      siblings.push(...opened.slice(4).map(({ body }) => send(1, body.next!)));
+      await Bun.sleep(75);
+    } finally {
+      returning.released.resolve();
+    }
+    const linkedCredits = new Set<string>();
+    for (const { response, detail, body } of await Promise.all(siblings)) {
+      expect(response.status, detail).toBe(200);
+      expect(body.bookDisclosureChecked).toBe(true);
+      expect(body.hits).toEqual(first.hits.slice(1));
+      expect(body.next).toBeNull();
+      const token = response.headers.get(BOOK_DETAIL_ADMISSION_HEADER);
+      expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      linkedCredits.add(token!);
+    }
+    expect(linkedCredits.size).toBe(5);
+    expect(queries('stock_book_rank_opening_v2')).toHaveLength(1);
+    expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(1);
+    const rankCheck = sql.mock.calls.indexOf(queries('stock_book_rank_disclosure_v1')[0]!);
+    expect(sql.mock.calls.slice(rankCheck).map(nameOf)).toContain(bookGlobalPeerAccess);
     const crowded = blockAtPit();
     const active = send(10);
     const ordinary: Promise<Awaited<ReturnType<typeof send>>>[] = [];
@@ -689,7 +808,12 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       );
       return rows[0]?.released ? true : undefined;
     });
-    const independentReplay = page(await send(1, peerSplit!.next!), predecessor.generation);
+    const replay = await send(1, peerSplit!.next!);
+    const independentReplay = page(replay, predecessor.generation);
+    expect(replay.serving.filter(({ stage }) => stage === 'book_rank')).toEqual([
+      { generation: predecessor.generation, stage: 'book_rank', rankRole: 'next', result: 'opening_ready' },
+      { generation: predecessor.generation, stage: 'book_rank', rankRole: 'next', result: 'disclosure_ready' },
+    ]);
     expect(independentReplay.hits).toEqual(ordinaryLast.body.hits!);
     expect(independentReplay.next).toBeNull();
     const fromAnotherReader = page(await send(1, ordinarySplit!.next!), predecessor.generation);
@@ -699,6 +823,15 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(fromLastReader.hits).toEqual(ordinaryLast.body.hits!);
     expect(fromLastReader.next).toBeNull();
     expect(queries('stock_book_rank_disclosure_v1').length).toBeGreaterThan(0);
+    expect(
+      queries('stock_book_rank_opening_v2')
+        .slice(-3)
+        .map(([query]: readonly unknown[]) =>
+          query && typeof query === 'object' && 'values' in query && Array.isArray(query.values)
+            ? query.values.at(-1)
+            : undefined,
+        ),
+    ).toEqual([true, true, true]);
     expect(await retainedRank()).toEqual(paid);
     sql.mockClear();
     const {
@@ -708,6 +841,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     writerUrl.pathname = '/' + database!.name;
     const rankWriter = new Client({ connectionString: writerUrl.href });
     await rankWriter.connect();
+    // Invalidate any shared page from the preceding visitors before placing
+    // this barrier inside a new, independent PIT owner.
+    await rankWriter.query('SELECT search.advance_discovery_book_rank($1,0,false)', [predecessor.index]);
     const closingBarrier = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
     pauseFinal = closingBarrier;
     const movingRank = send(1);
@@ -727,8 +863,28 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries(retainedWindowCompletion)).toHaveLength(1);
     expect(queries('search_page_completeFirstWindow_1_v1')).toHaveLength(0);
     expect(queries('search_page_sealStableBook_1_v9')).toHaveLength(0);
-    expect(queries('search_discovery_book_rank_delta_v6')).toHaveLength(1);
-    const movedRankNext = page(await send(1, movedRank.next!), predecessor.generation);
+    expect(queries('search_discovery_book_rank_delta_scoped_v3')).toHaveLength(1);
+    // A real maintenance command can advance the parent's native home
+    // between opening a held Next and proving those same candidates again.
+    const parentWriter = createPool(writerUrl.href, { max: 1 });
+    const parentBarrier = {
+      reached: Promise.withResolvers<void>(),
+      released: Promise.withResolvers<void>(),
+      statement: 'stock_book_rank_opening_v2',
+    };
+    pauseOpening = parentBarrier;
+    const movingNext = send(1, movedRank.next!);
+    try {
+      await reach(parentBarrier.reached.promise, 'Next did not observe its current Book parent', 2_000);
+      await runCommand(parentWriter, { partition: 0 }, async () => ({
+        value: null,
+        events: searchIdentityWriterChanged(),
+      }));
+    } finally {
+      parentBarrier.released.resolve();
+      await parentWriter.end();
+    }
+    const movedRankNext = page(await movingNext, predecessor.generation);
     expect(movedRankNext.hits).toEqual(first.hits.slice(1));
     expect(movedRankNext.next).toBeNull();
     loseFinalCommit = true;
@@ -845,9 +1001,273 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(restarted.body.code).toBe('search_restart_required');
     exactHits(page(await send(10), selected.generation).hits, ordered);
 
-    const beforeCreate = page(await send(1), selected.generation);
+    // One real birth has the same tag and enough words, but its entire multilingual
+    // text supplies too few distinct non-ASCII terms. The first PIT crosses intent,
+    // then a separate visitor opens while that same unrefreshed write is pending.
+    await fixture.renewCredential('editor', 60_000);
+    const earlierPit = native.barrier({
+      phase: 'request',
+      method: 'POST',
+      path: `/_rezics_book_pit/${selected.index}?index_uuid=${selected.uuid}&keep_alive_ms=300000`,
+    });
+    const pendingBulk = native.barrier({
+      phase: 'request',
+      method: 'POST',
+      path: '/_bulk?refresh=false&require_alias=true&wait_for_active_shards=all',
+    });
+    const crossing = send(1);
+    let disjointId: string;
+    try {
+      await reach(earlierPit.reached, 'The first visitor never reached its physical PIT', 2_000);
+      disjointId = (await writeBook('Tokyo harbour 東京', tag.id, 100_002)).id;
+      await reach(pendingBulk.reached, 'The Book birth never reached the ordinary bulk', 15_000);
+      const { rows } = await fixture.inspect(
+        `SELECT book_rank_filter->'terms'->1 AS non_ascii,
+            search.book_rank_filter_excludes(book_rank_previous_filter) AS no_prior
+          FROM search.discovery_copy
+          WHERE prefix=$1 AND generation=$2 AND kind='schema:Book' AND source_id=$3 AND NOT settled`,
+        [prefix, selected.generation, disjointId],
+      );
+      expect(rows).toEqual([{ non_ascii: 1, no_prior: true }]);
+      earlierPit.release();
+      const crossed = page(await crossing, selected.generation);
+      exactHits(crossed.hits, ordered.slice(0, 1));
+      expect(crossed.next).toEqual(expect.any(String));
+      const older = await send(1);
+      const prior = page(older, selected.generation);
+      exactHits(prior.hits, ordered.slice(0, 1));
+      expect(prior.next).toEqual(expect.any(String));
+      const pending = page(await send(1), selected.generation);
+      exactHits(pending.hits, ordered.slice(0, 1));
+      expect(pending.next).toEqual(expect.any(String));
+      const seal = await send(1, prior.next!);
+      exactHits(page(seal, selected.generation).hits, ordered.slice(1));
+      expect(
+        seal.serving.some(({ result }) => result === 'session_sealed'),
+        seal.detail,
+      ).toBe(true);
+      // This listener funds exactly one request at a time. Let the newer
+      // visitor seal a different complete cut between an older pair of pages.
+      const olderFirst = await send(1);
+      exactHits(page(olderFirst, selected.generation).hits, ordered.slice(0, 1));
+      expect(olderFirst.serving.filter(({ result }) => result === 'session_reused')).toEqual([
+        expect.objectContaining({ rankRole: 'first' }),
+      ]);
+      expect(olderFirst.body.as_of).toEqual(older.body.as_of);
+      expect(olderFirst.body.next).toEqual(expect.any(String));
+      const replacement = await send(1, pending.next!);
+      exactHits(page(replacement, selected.generation).hits, ordered.slice(1));
+      expect(
+        replacement.serving.some(({ result }) => result === 'session_sealed'),
+        replacement.detail,
+      ).toBe(true);
+      const olderNext = await send(1, olderFirst.body.next!);
+      exactHits(page(olderNext, selected.generation).hits, ordered.slice(1));
+      expect(
+        olderNext.serving.some(({ result }) => result === 'session_reused'),
+        olderNext.detail,
+      ).toBe(true);
+      expect(olderNext.body.as_of).toEqual(older.body.as_of);
+      const pendingVisit = await send(1);
+      expect(
+        pendingVisit.serving.some(({ result }) => result === 'session_reused'),
+        pendingVisit.detail,
+      ).toBe(true);
+      const stillPending = page(pendingVisit, selected.generation);
+      exactHits(stillPending.hits, ordered.slice(0, 1));
+      const returnVisit = await send(1, stillPending.next!);
+      expect(
+        returnVisit.serving.some(({ result }) => result === 'session_reused'),
+        returnVisit.detail,
+      ).toBe(true);
+      exactHits(page(returnVisit, selected.generation).hits, ordered.slice(1));
+    } finally {
+      earlierPit.release();
+      pendingBulk.release();
+      await crossing;
+    }
+    await until('Unrelated birth did not become visible', 30_000, async () =>
+      (await visibleOn(selected.index, [disjointId])) === 1 ? true : undefined,
+    );
+    const originalVisit = await send(1);
+    const beforeCreate = page(originalVisit, selected.generation);
     exactHits(beforeCreate.hits, ordered.slice(0, 1));
     expect(beforeCreate.next).toEqual(expect.any(String));
+    const beforeCreateNext = page(await send(1, beforeCreate.next!), selected.generation);
+    exactHits(beforeCreateNext.hits, ordered.slice(1));
+    sql.mockClear();
+    const laterFirst = await send(1);
+    const sharedFirst = page(laterFirst, selected.generation);
+    expect(
+      laterFirst.serving.some(({ result }) => result === 'session_reused'),
+      laterFirst.detail,
+    ).toBe(true);
+    expect(sharedFirst.next).toEqual(expect.any(String));
+    expect(sharedFirst.next).not.toEqual(beforeCreate.next);
+    exactHits(sharedFirst.hits, ordered.slice(0, 1));
+    const laterNext = await send(1, sharedFirst.next!);
+    expect(
+      laterNext.serving.some(({ result }) => result === 'session_reused'),
+      laterNext.detail,
+    ).toBe(true);
+    expect(laterFirst.body.as_of).toEqual(originalVisit.body.as_of);
+    expect(laterNext.body.as_of).toEqual(originalVisit.body.as_of);
+    const sharedLast = page(laterNext, selected.generation);
+    exactHits(sharedLast.hits, ordered.slice(1));
+    expect(sharedLast.next).toBeNull();
+    expect(laterNext.response.headers.get(BOOK_DETAIL_ADMISSION_HEADER)).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(plannedOpenings()).toHaveLength(0);
+    expect(queries('stock_book_rank_opening_v2')).toHaveLength(0);
+    expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(0);
+    expect(queries(sharedOpeningRead)).toHaveLength(2);
+    const sessionName = 'search_public_book_session_v3';
+    const checks = sql.mock.calls.flatMap(([query]: readonly unknown[]) => {
+      const plan = query as { text?: string; values?: unknown[] };
+      return plan?.text?.includes('search:public-book-session') && plan.values
+        ? [{ text: plan.text, values: plan.values }]
+        : [];
+    });
+    expect(checks).toHaveLength(2);
+    expect(queries(sessionName)).toHaveLength(2);
+    expect(checks[1]!.text).toBe(checks[0]!.text);
+    const role = checks[0]!.text.match(/\$(\d+)::boolean AS fresh_opening/);
+    expect(role).not.toBeNull();
+    const roleIndex = Number(role![1]) - 1;
+    expect(checks.map((check) => check.values[roleIndex])).toEqual([true, false]);
+    // Even the same two-hit window used to read all 4096 privacy heads on every visit.
+    // Exercise the real final checks with their original parameters on both pages.
+    const reader = new Client({ connectionString: writerUrl.href });
+    await reader.connect();
+    try {
+      await reader.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      for (const check of checks) {
+        type Plan = {
+          'Relation Name'?: string;
+          'Actual Rows': number;
+          'Rows Removed by Filter'?: number;
+          'Actual Loops': number;
+          Plans?: Plan[];
+        };
+        const { rows } = await reader.query<{ 'QUERY PLAN': [{ Plan: Plan }] }>(
+          'EXPLAIN (ANALYZE, TIMING OFF, FORMAT JSON) ' + check.text,
+          check.values,
+        );
+        const seen = new Set<string>();
+        const evidence = [
+          'public_filter_coverage_baseline',
+          'public_filter_privacy_head',
+          'public_filter_privacy_subject',
+        ];
+        function visit(node: Plan) {
+          const name = node['Relation Name'];
+          if (name && evidence.includes(name) && node['Actual Loops']) {
+            expect(node['Actual Rows'] + (node['Rows Removed by Filter'] ?? 0), name).toBeLessThanOrEqual(1);
+            seen.add(name);
+          }
+          node.Plans?.forEach(visit);
+        }
+        visit(rows[0]!['QUERY PLAN'][0].Plan);
+        expect(seen).toEqual(new Set(evidence));
+      }
+      // Exercise normal promotion on the pinned native fixture. A forced
+      // generic query also worked when the live plan stayed custom forever.
+      expect((await reader.query('SHOW plan_cache_mode')).rows[0]?.plan_cache_mode).toBe('auto');
+      const pair = async () => {
+        for (const check of checks) {
+          const { rows } = await reader.query({ ...check, name: sessionName });
+          expect(rows[0]?.projection?.companion).toMatchObject({
+            parent: true,
+            stock: true,
+            fresh: check.values[roleIndex],
+            stamp: expect.any(String),
+          });
+        }
+      };
+      const genericReads = async () => {
+        const { rows } = await reader.query<{ reads: number }>(
+          'SELECT generic_plans::integer AS reads FROM pg_prepared_statements WHERE name=$1',
+          [sessionName],
+        );
+        return rows[0]!.reads;
+      };
+      for (let i = 0; i < 3; i++) await pair();
+      const previous = await genericReads();
+      await pair();
+      expect(await genericReads()).toBe(previous + 2);
+      await reader.query('ROLLBACK');
+    } finally {
+      await reader.end();
+    }
+    // The first request owns the only permit and has already observed an
+    // opening. Later visitors cannot use that cut. Their paid roster shares
+    // one new opening and one closing SELECT for this exact page.
+    const gather = async (cursors?: string[]) => {
+      sql.mockClear();
+      const at = observations.length;
+      const opening = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
+      pauseOpening = opening;
+      const leader = send(1);
+      let waiting: Promise<Awaited<ReturnType<typeof send>>[]>;
+      try {
+        await reach(opening.reached.promise, 'Warm Book opening did not reach the native reader', 2_000);
+        waiting = Promise.all(Array.from({ length: 6 }, (_, i) => send(1, cursors?.[i])));
+        await Bun.sleep(75);
+      } finally {
+        opening.released.resolve();
+      }
+      const blocker = await leader;
+      const readers = await waiting;
+      // Concurrent send() calls overlap in the listener-wide observation
+      // stream. Check each HTTP reply and account for every final there once.
+      for (const read of [blocker, ...readers]) {
+        const { body: result } = read;
+        expect(read.response.status, read.detail).toBe(200);
+        expect(result.bookDisclosureChecked).toBeTrue();
+        expect(Array.isArray(result.hits)).toBeTrue();
+        const next = cursors && read !== blocker;
+        exactHits(result.hits!, next ? ordered.slice(1) : ordered.slice(0, 1));
+        expect(read.body.as_of).toEqual(originalVisit.body.as_of);
+        if (next) {
+          expect(result.next).toBeNull();
+          expect(read.response.headers.get(BOOK_DETAIL_ADMISSION_HEADER)).toMatch(/^[A-Za-z0-9_-]{43}$/);
+        } else expect(result.next).toEqual(expect.any(String));
+      }
+      for (const [stage, result] of [
+        ['allocation', 'book-view'],
+        ['final', 'finished'],
+      ] as const) {
+        const seen = observations.slice(at).filter(({ observation }) => observation.stage === stage);
+        expect(seen).toHaveLength(7);
+        for (const { observation } of seen)
+          expect(observation).toMatchObject({ result, generation: selected.generation });
+      }
+      expect(queries(sharedOpeningRead)).toHaveLength(2);
+      expect(
+        queries(sessionName).map(([query]: readonly unknown[]) => (query as { values: unknown[] }).values[roleIndex]),
+      ).toEqual([true, !cursors]);
+      expect(queries(bookGlobalPeerAccess)).toHaveLength(0);
+      expect(
+        observations
+          .slice(at)
+          .filter(
+            ({ observation }) =>
+              observation.result === 'session_reused' &&
+              observation.rankGroupSize === 6 &&
+              observation.rankRole === (cursors ? 'next' : 'first'),
+          ),
+      ).toHaveLength(6);
+      return readers;
+    };
+    const visitors = (await gather()).map(({ body }) => body.next!);
+    expect(new Set(visitors).size).toBe(6);
+    await gather(visitors);
+    const heldVisit = await send(1);
+    expect(
+      heldVisit.serving.some(({ result }) => result === 'session_reused'),
+      heldVisit.detail,
+    ).toBe(true);
+    const heldBeforeBirth = page(heldVisit, selected.generation);
+    expect(heldBeforeBirth.next).toEqual(expect.any(String));
     const createKey = discoveryKey();
     const createInput = {
       type: 'schema:Book',
@@ -917,6 +1337,48 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       JSON.stringify({ elapsedMs: performance.now() - acknowledged }),
     );
     // A new matching Book joins a fresh search, never an already ranked visit.
+    let receiverPool!: Pool;
+    let watching: PromiseWithResolvers<void> | undefined;
+    const receiver = await native.startDefaultSearchServer(
+      (observation) => observations.push({ observation, observedAt: performance.now() }),
+      {
+        httpPermits: 4,
+        normalQueueLimit: 8,
+        observeHttp(pool) {
+          receiverPool = pool;
+          return async (request, handle) => {
+            const abort = watching;
+            if (abort) request.signal.addEventListener('abort', () => abort.resolve(), { once: true });
+            return handle();
+          };
+        },
+      },
+    );
+    expect(receiver.origin).not.toBe(origin.origin);
+    // The receiving listener has never seen the First or its local credit.
+    // Replaying the identical token cannot move the rank or refresh its clock.
+    for (const listener of [receiver, origin, receiver]) {
+      const resumed = await send(1, heldBeforeBirth.next!, 'facets', listener);
+      const heldAfterBirth = page(resumed, selected.generation);
+      exactHits(heldAfterBirth.hits, ordered.slice(1));
+      expect(heldAfterBirth.next).toBeNull();
+      expect(resumed.body.as_of).toBe(heldVisit.body.as_of!);
+      expect(resumed.body.freshness).toEqual(heldVisit.body.freshness!);
+      if (listener === receiver) {
+        expect(resumed.serving.some(({ result }) => result === 'session_reused')).toBe(false);
+        expect(resumed.serving.some(({ result }) => result === 'opening_ready')).toBe(true);
+      }
+    }
+    const freshVisit = await send(1);
+    expect(
+      freshVisit.serving.some(({ result }) => result === 'session_reused'),
+      freshVisit.detail,
+    ).toBe(false);
+    const freshRank = page(freshVisit, selected.generation);
+    exactHits(freshRank.hits, withNewBook.slice(0, 1));
+    const freshSecond = page(await send(1, freshRank.next!), selected.generation);
+    exactHits(freshSecond.hits, withNewBook.slice(1, 2));
+    expect(freshSecond.next).toEqual(expect.any(String));
     sql.mockClear();
     const afterCreate = page(await send(1, beforeCreate.next!), selected.generation);
     exactHits(afterCreate.hits, ordered.slice(1));
@@ -924,6 +1386,319 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(1);
     expect(queries('search_discovery_book_rank_delta_v6')).toHaveLength(0);
     expect(queries('search_discovery_book_rank_delta_scoped_v3')).toHaveLength(0);
+    // The only stock roster has already sealed. These three later visitors
+    // cannot join its disclosure. Wait for its real Next on this listener,
+    // then prove each new First against that completed pair.
+    const firstClosing = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
+    pauseFinal = firstClosing;
+    const from = observations.length;
+    const issuing = send(1, undefined, 'distinct', receiver);
+    let arrivals: Promise<Awaited<ReturnType<typeof send>>[]>;
+    try {
+      await reach(firstClosing.reached.promise, 'No cold First closing read', 2_000);
+      arrivals = Promise.all(Array.from({ length: 3 }, () => send(1, undefined, 'distinct', receiver)));
+      await Bun.sleep(50);
+    } finally {
+      firstClosing.released.resolve();
+    }
+    const issued = await issuing;
+    const firstIssued = page(issued, selected.generation);
+    const published = await send(1, firstIssued.next!, 'distinct', receiver);
+    const lateReaders = await arrivals;
+    expect(published.response.status, published.detail).toBe(200);
+    expect(published.body.bookDisclosureChecked).toBeTrue();
+    expect(published.body.next).toBeNull();
+    exactHits(
+      [...firstIssued.hits, ...published.body.hits!],
+      withNewBook.filter((id) => id !== edge.id),
+    );
+    for (const lateReader of lateReaders) {
+      expect(lateReader.response.status, lateReader.detail).toBe(200);
+      expect(lateReader.body.bookDisclosureChecked).toBeTrue();
+      expect(lateReader.body.hits).toEqual(firstIssued.hits);
+      expect(lateReader.body.as_of).toBe(issued.body.as_of);
+      expect(lateReader.body.next).toEqual(expect.any(String));
+    }
+    expect(new Set([firstIssued.next, ...lateReaders.map(({ body }) => body.next)]).size).toBe(4);
+    const burst = observations.slice(from).map(({ observation }) => observation);
+    expect(burst.filter((o) => o.result === 'pit_opened')).toHaveLength(1);
+    expect(burst.filter((o) => o.result === 'session_sealed')).toHaveLength(1);
+    expect(burst.filter((o) => o.result === 'session_reused' && o.rankRole === 'first')).toHaveLength(3);
+    expect(burst.filter((o) => o.stage === 'final' && o.result === 'finished')).toHaveLength(5);
+    const lateNext = await send(1, lateReaders[0]!.body.next!, 'distinct', receiver);
+    expect(page(lateNext, selected.generation).hits).toEqual(published.body.hits!);
+    expect(lateNext.body.as_of).toBe(issued.body.as_of);
+    expect(lateNext.serving.some((o) => o.result === 'session_reused' && o.rankRole === 'next')).toBeTrue();
+    // Each arrival selects only after its own Normal roster has sealed.
+    // A busy backend used to turn all four grants into independent openings.
+    sql.mockClear();
+    const checking = observations.length;
+    const held = await Promise.all(Array.from({ length: receiverPool.totalCount }, () => receiverPool.connect()));
+    const lookup = spyOn(PublicBookSessions.prototype, 'lookup');
+    const cancel = new AbortController();
+    const aborted = Promise.withResolvers<void>();
+    watching = aborted;
+    const abandoned = send(1, undefined, 'distinct', receiver, cancel.signal).then(
+      () => false,
+      () => true,
+    );
+    const queuedReaders: ReturnType<typeof send>[] = [];
+    try {
+      for (let count = 1; count <= 4; count++) {
+        if (count > 1) queuedReaders.push(send(1, undefined, 'distinct', receiver));
+        const until = performance.now() + 120;
+        while (lookup.mock.calls.length < count && performance.now() < until) await Bun.sleep(1);
+        expect(lookup.mock.calls.length).toBe(count);
+      }
+      expect(receiverPool.waitingCount).toBe(1);
+      expect(queries(sharedOpeningRead)).toHaveLength(0);
+      cancel.abort();
+      await reach(aborted.promise, 'Listener did not receive the abandoned opening', 100);
+    } finally {
+      watching = undefined;
+      lookup.mockRestore();
+      for (const client of held) client.release();
+    }
+    expect(await abandoned).toBeTrue();
+    const joined = await Promise.all(queuedReaders);
+    for (const visit of joined) {
+      expect(visit.response.status, visit.detail).toBe(200);
+      expect(visit.body.bookDisclosureChecked).toBeTrue();
+      expect(visit.body.hits).toEqual(firstIssued.hits);
+      expect(visit.body.as_of).toBe(issued.body.as_of);
+      expect(visit.body.next).toEqual(expect.any(String));
+    }
+    expect(new Set(joined.map((visit) => visit.body.next)).size).toBe(3);
+    expect(queries(sharedOpeningRead)).toHaveLength(1);
+    expect(queries(sessionName)).toHaveLength(1);
+    expect(
+      observations
+        .slice(checking)
+        .filter(
+          ({ observation }) =>
+            observation.result === 'session_reused' &&
+            observation.rankRole === 'first' &&
+            observation.rankGroupSize === 3,
+        ),
+    ).toHaveLength(3);
+    // Hold one real closing read after the database has answered. There are
+    // spare backends. The next two grants can share only a new snapshot.
+    // They must make independent progress while the first remains blocked.
+    sql.mockClear();
+    const handoff = {
+      reached: Promise.withResolvers<void>(),
+      released: Promise.withResolvers<void>(),
+      statement: sessionName,
+    };
+    pauseOpening = handoff;
+    const priorRead = send(1, undefined, 'distinct', receiver);
+    try {
+      await reach(handoff.reached.promise, 'No prior disclosure in progress', 2_000);
+      const afterGrant = observations.length;
+      const [otherNext, otherFirst] = await Promise.all([
+        send(1, joined[2]!.body.next!, 'distinct', receiver),
+        send(1, undefined, 'distinct', receiver),
+      ]);
+      for (const visit of [otherNext, otherFirst]) {
+        expect(visit.response.status, visit.detail).toBe(200);
+        expect(visit.body.bookDisclosureChecked).toBeTrue();
+        expect(visit.body.as_of).toBe(issued.body.as_of);
+      }
+      expect(otherNext.body.hits).toEqual(published.body.hits!);
+      expect(otherNext.body.next).toBeNull();
+      expect(otherFirst.body.hits).toEqual(firstIssued.hits);
+      expect(otherFirst.body.next).toEqual(expect.any(String));
+      const reuse = observations
+        .slice(afterGrant)
+        .map(({ observation }) => observation)
+        .filter((o) => o.result === 'session_reused' && o.rankGroupSize === 2);
+      expect(reuse.map((o) => o.rankRole).sort()).toEqual(['first', 'next']);
+      expect(queries(sharedOpeningRead)).toHaveLength(2);
+      expect(queries(sessionName)).toHaveLength(2);
+    } finally {
+      handoff.released.resolve();
+    }
+    const earlier = await priorRead;
+    expect(earlier.response.status, earlier.detail).toBe(200);
+    expect(earlier.body.hits).toEqual(firstIssued.hits);
+    expect(earlier.body.bookDisclosureChecked).toBeTrue();
+    // A paid Next can reach the pool before an independent First. Share
+    // the opening only before dispatch. The Next cannot lend freshness.
+    for (const loseFresh of [false, true]) {
+      sql.mockClear();
+      const before = observations.length;
+      const leases = await Promise.all(Array.from({ length: receiverPool.totalCount }, () => receiverPool.connect()));
+      const selectedRole = spyOn(PublicBookSessions.prototype, 'lookup');
+      let resume: ReturnType<typeof send>;
+      let start: ReturnType<typeof send>;
+      try {
+        if (loseFresh) loseFreshCutAt = roleIndex;
+        resume = send(1, joined[Number(loseFresh)]!.body.next!, 'distinct', receiver);
+        const until = performance.now() + 500;
+        while (!receiverPool.waitingCount && performance.now() < until) await Bun.sleep(1);
+        expect(receiverPool.waitingCount).toBe(1);
+        start = send(1, undefined, 'distinct', receiver);
+        while (selectedRole.mock.calls.length < 2 && performance.now() < until) await Bun.sleep(1);
+        expect(selectedRole.mock.calls).toHaveLength(2);
+        expect(receiverPool.waitingCount).toBe(1);
+        expect(queries(sharedOpeningRead)).toHaveLength(0);
+      } finally {
+        selectedRole.mockRestore();
+        for (const lease of leases) lease.release();
+      }
+      const [next, first] = await Promise.all([resume, start]);
+      expect(loseFreshCutAt).toBeUndefined();
+      for (const visit of [first, next]) {
+        expect(visit.response.status, visit.detail).toBe(200);
+        expect(visit.body.bookDisclosureChecked).toBeTrue();
+      }
+      expect(next.body.hits).toEqual(published.body.hits!);
+      expect(next.body.next).toBeNull();
+      expect(next.body.as_of).toEqual(issued.body.as_of);
+      expect(first.body.hits).toEqual(firstIssued.hits);
+      if (!loseFresh) expect(first.body.as_of).toEqual(issued.body.as_of);
+      expect(first.body.next).toEqual(expect.any(String));
+      // One listener-wide observer records both simultaneous completions.
+      const visits = observations.slice(before).map(({ observation }) => observation);
+      expect(visits.filter((o) => o.stage === 'allocation')).toEqual([
+        { stage: 'allocation', result: 'book-view', generation: selected.generation },
+        { stage: 'allocation', result: 'book-view', generation: selected.generation },
+      ]);
+      expect(
+        visits.filter((o) => o.stage === 'final' && o.result === 'finished' && o.generation === selected.generation),
+      ).toHaveLength(2);
+      const reused = visits.filter((o) => o.result === 'session_reused' && o.rankGroupSize === 2);
+      expect(reused.map((o) => o.rankRole).sort()).toEqual(loseFresh ? ['next'] : ['first', 'next']);
+      expect(visits.some((o) => o.result === 'pit_opened')).toBe(loseFresh);
+      expect(queries(sessionName)).toHaveLength(1);
+      if (!loseFresh) expect(queries(sharedOpeningRead)).toHaveLength(1);
+    }
+    // Preserve the actual OpenSearch order across non-identical titles.
+    const distinctStarted = performance.now();
+    const distinctFirst = await send(1, undefined, 'distinct');
+    const firstTitle = page(distinctFirst, selected.generation);
+    const otherTitle = page(await send(1, firstTitle.next!, 'distinct'), selected.generation);
+    exactHits(
+      [...firstTitle.hits, ...otherTitle.hits],
+      withNewBook.filter((id) => id !== edge.id),
+    );
+    expect(otherTitle.next).toBeNull();
+    const repeatTitle = await send(1, undefined, 'distinct');
+    expect(
+      repeatTitle.serving.some(({ result }) => result === 'session_reused'),
+      repeatTitle.detail,
+    ).toBe(true);
+    expect(page(repeatTitle, selected.generation).hits).toEqual(firstTitle.hits);
+    const repeatEnd = await send(1, repeatTitle.body.next!, 'distinct');
+    expect(page(repeatEnd, selected.generation).hits).toEqual(otherTitle.hits);
+    expect(
+      repeatEnd.serving.some(({ result }) => result === 'session_reused'),
+      repeatEnd.detail,
+    ).toBe(true);
+    // One real First in the last second of a visited cut opens its own PIT.
+    // Until its signed Next succeeds, another First keeps using the old cut.
+    await Bun.sleep(Math.max(0, distinctStarted + 4_060 - performance.now()));
+    const renewal = await send(1, undefined, 'distinct');
+    const renewalFirst = page(renewal, selected.generation);
+    expect(renewalFirst.hits).toEqual(firstTitle.hits);
+    expect(
+      renewal.serving.some(({ result }) => result === 'pit_opened'),
+      renewal.detail,
+    ).toBeTrue();
+    const concurrent = await send(1, undefined, 'distinct');
+    expect(page(concurrent, selected.generation).hits).toEqual(firstTitle.hits);
+    expect(
+      concurrent.serving.some(({ result }) => result === 'session_reused'),
+      concurrent.detail,
+    ).toBeTrue();
+    expect(concurrent.body.as_of).toBe(distinctFirst.body.as_of);
+    // The queued First sees the old entry on arrival, then gets the
+    // only permit after this real continuation has published the new one.
+    const atRenewal = {
+      reached: Promise.withResolvers<void>(),
+      released: Promise.withResolvers<void>(),
+      statement: 'stock_book_rank_opening_v2',
+    };
+    pauseOpening = atRenewal;
+    const replacing = send(1, renewalFirst.next!, 'distinct');
+    let queuedFirst: ReturnType<typeof send>;
+    try {
+      await reach(atRenewal.reached.promise, 'Missing replacement Next opening', 2_000);
+      queuedFirst = send(1, undefined, 'distinct');
+      await Bun.sleep(35);
+    } finally {
+      atRenewal.released.resolve();
+    }
+    const renewed = await replacing;
+    expect(page(renewed, selected.generation).hits).toEqual(otherTitle.hits);
+    expect(
+      renewed.serving.some(({ result }) => result === 'session_sealed'),
+      renewed.detail,
+    ).toBeTrue();
+    const admitted = await queuedFirst;
+    expect(admitted.response.status, admitted.detail).toBe(200);
+    expect(admitted.body.bookDisclosureChecked).toBeTrue();
+    expect(admitted.body.hits).toEqual(firstTitle.hits);
+    expect(admitted.body.as_of).toBe(renewal.body.as_of);
+    expect(admitted.body.next).toEqual(expect.any(String));
+    expect(admitted.serving.some((o) => o.result === 'pit_opened')).toBeFalse();
+    expect(admitted.serving.some((o) => o.result === 'session_reused' && o.rankRole === 'first')).toBeTrue();
+    const latest = await send(1, undefined, 'distinct');
+    expect(page(latest, selected.generation).hits).toEqual(firstTitle.hits);
+    expect(
+      latest.serving.some(({ result }) => result === 'session_reused'),
+      latest.detail,
+    ).toBeTrue();
+    expect(latest.body.as_of).toBe(renewal.body.as_of);
+    const originalReturn = await send(1, concurrent.body.next!, 'distinct');
+    expect(page(originalReturn, selected.generation).hits).toEqual(otherTitle.hits);
+    expect(originalReturn.body.as_of).toBe(distinctFirst.body.as_of);
+    // Miss the exact public proof during a funded roster, then arrive after
+    // eviction with other original credits. Neither case may replay the cold
+    // reader once per cursor or start another PIT for the returning visitors.
+    const credits = [admitted.body.next!, latest.body.next!];
+    for (let i = 0; i < 4; i++) {
+      const sibling = await send(1, undefined, 'distinct');
+      expect(sibling.serving.some((o) => o.result === 'session_reused')).toBeTrue();
+      expect(page(sibling, selected.generation).hits).toEqual(firstTitle.hits);
+      credits.push(sibling.body.next!);
+    }
+    expect(new Set(credits).size).toBe(6);
+    for (const during of [true, false]) {
+      sql.mockClear();
+      const lock = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
+      pauseOpening = lock;
+      const busy = send(10);
+      let next: ReturnType<typeof send>[];
+      try {
+        await reach(lock.reached.promise, 'Missing single-permit holder for retained visits', 2_000);
+        if (during) loseNextStampAt = roleIndex;
+        next = credits.splice(0, 3).map((cursor) => send(1, cursor, 'distinct'));
+        await Bun.sleep(75);
+      } finally {
+        lock.released.resolve();
+      }
+      expect((await busy).response.status).toBe(200);
+      const detailCredits = new Set<string>();
+      for (const read of await Promise.all(next)) {
+        expect(read.response.status, read.detail).toBe(200);
+        expect(read.body.bookDisclosureChecked).toBeTrue();
+        expect(read.body.hits).toEqual(otherTitle.hits);
+        expect(read.body.as_of).toEqual(renewal.body.as_of);
+        expect(read.body.freshness).toEqual(renewal.body.freshness);
+        expect(read.body.next).toBeNull();
+        expect(read.serving.some((o) => o.result === 'session_reused')).toBeFalse();
+        const detailCredit = read.response.headers.get(BOOK_DETAIL_ADMISSION_HEADER);
+        expect(detailCredit).toMatch(/^[A-Za-z0-9_-]{43}$/);
+        detailCredits.add(detailCredit!);
+      }
+      expect(detailCredits.size).toBe(3);
+      expect(loseNextStampAt).toBeUndefined();
+      expect(queries(sessionName)).toHaveLength(during ? 1 : 0);
+      expect(queries('stock_book_rank_opening_v2')).toHaveLength(1);
+      expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(1);
+      expect(plannedOpenings()).toHaveLength(1); // only the permit holder
+    }
     const replayed = await create();
     expect(replayed.status, JSON.stringify(replayed.body)).toBe(201);
     expect(replayed.body).toEqual(created.body);
@@ -977,6 +1752,16 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     };
     const survivors = expanded.filter((id) => id !== edge.id);
     await fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
+    const openingPair = page(await send(1, undefined, 'originals'), selected.generation);
+    const endingPair = page(await send(1, openingPair.next!, 'originals'), selected.generation);
+    exactHits([...openingPair.hits, ...endingPair.hits], ordered);
+    expect(endingPair.next).toBeNull();
+    const retainedPair = await send(1, undefined, 'originals');
+    expect(
+      retainedPair.serving.some(({ result }) => result === 'session_reused'),
+      retainedPair.detail,
+    ).toBe(true);
+    exactHits(page(retainedPair, selected.generation).hits, ordered.slice(0, 1));
     // A worker shutdown closes its dependency gates. Restart through normal worker boot.
     await native.backgroundWork('paused');
     try {
@@ -993,6 +1778,16 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       const evidence = await withdrawalEvidence();
       expect(evidence.status).not.toBe('settled');
       expect(evidence.withdrawals).toEqual([]);
+      for (const listener of [receiver, origin]) {
+        const withdrawnPair = await send(1, retainedPair.body.next!, 'originals', listener);
+        expect(withdrawnPair.serving.some(({ result }) => result === 'session_reused')).toBe(false);
+        expect([
+          [409, 'search_restart_required'],
+          [503, 'index_not_ready'],
+        ]).toContainEqual([withdrawnPair.response.status, withdrawnPair.body.code ?? '']);
+        expect(withdrawnPair.body.hits).toBeUndefined();
+        expect(withdrawnPair.body.next).toBeUndefined();
+      }
       const current = await send(10);
       if (current.response.status === 200) {
         exactHits(page(current, selected.generation).hits, survivors);

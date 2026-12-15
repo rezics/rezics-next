@@ -8,7 +8,8 @@ import {
 } from '../../src/access/shared-history-context.ts';
 import { noEffect, runCommand, type CommandEvent } from '../../src/command/command.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { createWorkClient } from '../../src/work/client.ts';
+import { openErasureOperationalClient } from '../../src/access/erasure-operational-client.ts';
+import { createRealAccess } from '../semantic/real-access.ts';
 import { createDeletionFixture } from '../semantic/support/deletion-fixture.ts';
 import { HistoryRegistry } from '../../src/history/contract/registry.ts';
 import { admitSharedHistory } from '../../src/access/shared-history.ts';
@@ -25,11 +26,11 @@ import type { WorkClient } from '../../src/work/client.ts';
 
 // Reuse real Context creation and grant mutation; no alternate receiving/source harness.
 const f = await createDeletionFixture();
-let client: Awaited<ReturnType<typeof createWorkClient>>;
+let client: Awaited<ReturnType<typeof openErasureOperationalClient>>;
 const createdHomes = new Set<number>();
 beforeAll(async () => {
   await f.setup();
-  client = await createWorkClient(process.env.DATABASE_URL!, f.pool);
+  client = await openErasureOperationalClient(f.pool);
 });
 afterAll(async () => {
   await client?.close();
@@ -57,7 +58,7 @@ const deliver = (source: ContextRoleOccurrence) =>
     noEffect(await deliverContextRoleProvenance(tx, source)),
   );
 
-test('Actual selected native History original survives failed dispatch without a new identity or deadline and rejects foreign live handles', async () => {
+test('A failed native History dispatch rejects replay and foreign handles without blocking another due account', async () => {
   const account = f.accounts.stranger;
   const home = partitionOf(routeOf(account)!);
   const job = randomUUID();
@@ -129,14 +130,43 @@ test('Actual selected native History original survives failed dispatch without a
   expect(before[0]!.dispatched).toBe(true);
   expect(before[0]!.advanced).toBe(false);
   expect(() => identityOriginalRemainder(deps, ended!, job)).toThrow('handle-unavailable');
+
+  // Put an independent, due job behind this spent position. Both use the
+  // ordinary selector, including the replay's locked registry and barrier.
+  const other = newId(21016);
+  const otherJob = randomUUID();
+  await createRealAccess(f.admin, { other }, []);
+  await f.admin.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now())', [
+    routeOf(other),
+    other,
+  ]);
+  await runCommand(f.pool, { partition: partitionOf(routeOf(other)!) }, async (tx) =>
+    noEffect(await admitSharedHistory(tx, other, otherJob)),
+  );
+  await f.admin.query(
+    'UPDATE core.preference_history_job SET registry_digest=$2,registry_generation=$3 WHERE job_id=$1',
+    [otherJob, registry.digest(), generation],
+  );
   await f.admin.query("UPDATE core.preference_history_job SET next_run='-infinity' WHERE job_id=$1", [job]);
   await expect(
     withSelectedHistoryOriginal(deps, async () => {
       throw new Error('replay reached dispatch');
     }),
   ).rejects.toThrow('already-dispatched');
+  const { advanceSharedHistory } = await import('../../src/history/adapters/shared-history.ts');
+  const result = await withSelectedHistoryOriginal(deps, async (selected) => {
+    expect(selected).toBe(otherJob);
+    return advanceSharedHistory(deps, selected);
+  });
+  expect(result).toEqual({ state: 'more', gap: null });
+  expect(
+    (await f.admin.query('SELECT scan_partition FROM core.preference_history_job WHERE job_id=$1', [otherJob])).rows,
+  ).toEqual([{ scan_partition: 1 }]);
   expect(await snapshot()).toEqual(before);
-  await f.admin.query("UPDATE core.preference_history_job SET next_run='infinity' WHERE job_id=$1", [job]);
+  await f.admin.query("UPDATE core.preference_history_job SET next_run='infinity' WHERE job_id IN ($1,$2)", [
+    job,
+    otherJob,
+  ]);
 });
 
 test('Actual native Context OLD NEW creator occurrence delivery enrolls genuine Source historical party before delivered state and leaves missing receiver pending with bounded restart and no artifact authority invention', async () => {
@@ -205,7 +235,7 @@ test('Actual native Context OLD NEW creator occurrence delivery enrolls genuine 
     f.admin.query(
       `SELECT occurrence::text,context_key::text AS "contextKey",side,
        grant_transaction::text AS "grantTransaction",source_transaction::text AS "sourceTransaction"
-     FROM semantic.context_role_enrollment WHERE route=$1 AND context_key=$2 ORDER BY occurrence`,
+     FROM semantic.context_role_enrollment WHERE route=$1 AND context_key=$2 ORDER BY context_role_enrollment.occurrence`,
       [resource.route, contextKey],
     );
   const enrolled = (await enrollment()).rows;
@@ -228,9 +258,15 @@ test('Actual native Context OLD NEW creator occurrence delivery enrolls genuine 
       [partitionOf(resource.route), contextKey],
     );
   const historicalParties = (await locators()).rows;
-  expect(historicalParties).toHaveLength(3);
+  expect(historicalParties).toHaveLength(4);
   expect(historicalParties).toEqual(
     expect.arrayContaining([
+      {
+        account_id: f.accounts.owner,
+        role: 'actor',
+        record_key: contextKey,
+        source_transaction_id: original.sourceTransaction,
+      },
       {
         account_id: f.accounts.owner,
         role: 'author',
@@ -328,7 +364,7 @@ async function unresolvedContextRoles(route: number, count: number) {
   const before = (
     await f.admin.query<{ route: number; occurrence: string }>(
       `SELECT route,occurrence::text FROM access.resource_role_provenance
-     WHERE route=$1 AND resource_id=$2 ORDER BY occurrence`,
+     WHERE route=$1 AND resource_id=$2 ORDER BY resource_role_provenance.occurrence`,
       [route, resource.id],
     )
   ).rows;
@@ -340,6 +376,9 @@ test('native pending partial index redrive examines eight exact inputs, wraps af
   // in a different home from every Context created above, even on a routing collision.
   let route = 0x6d20;
   while (createdHomes.has(partitionOf(route))) route += 16;
+  // The two pages cross a decimal boundary beyond JavaScript's safe
+  // integer range. Sorting the text projection would skip or repeat rows.
+  await f.admin.query("SELECT setval('access.resource_role_provenance_occurrence_seq',9999999999999995,false)");
   const { resource, sourceTransaction, before } = await unresolvedContextRoles(route, 10);
   expect(before).toHaveLength(10);
   const holder = await f.admin.connect();
@@ -368,6 +407,9 @@ test('native pending partial index redrive examines eight exact inputs, wraps af
   });
   expect(firstPage).toHaveLength(8);
   expect(lastPage).toHaveLength(2);
+  expect([...firstPage, ...lastPage].map((row) => row.occurrence)).toEqual(
+    Array.from({ length: 10 }, (_, i) => (9999999999999995n + BigInt(i)).toString()),
+  );
   for (const row of [...firstPage, ...lastPage]) {
     expect(row.sourceTransaction).toBe(sourceTransaction);
     expect(row.grantTransaction).toBe(sourceTransaction);
@@ -409,7 +451,7 @@ test('source identity is immutable, unavailable delivery cannot be forged, and n
     ).rejects.toThrow('Invalid role occurrence');
 }, 30000);
 
-test('committed selected History progress survives losing the worker before lease settlement', async () => {
+test('selected History retries a local abort on one debit and retains progress across a lost settlement', async () => {
   const { advanceSharedHistory } = await import('../../src/history/adapters/shared-history.ts');
   const account = f.accounts.platform;
   const home = partitionOf(routeOf(account)!);
@@ -437,6 +479,20 @@ test('committed selected History progress survives losing the worker before leas
     [job, registry.digest(), generation],
   );
   const deps = { pool: f.pool, client, registry, env: {}, clock: f.clock };
+  // Sequences survive rollback. Fail after choosing the successor and before
+  // committing it so a fresh admission or a skipped retry would both be visible.
+  await f.admin.query(`
+    CREATE SEQUENCE core.history_progress_attempt;
+    CREATE FUNCTION core.abort_first_history_progress() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF nextval('core.history_progress_attempt')=1 THEN
+        RAISE EXCEPTION 'synthetic selection conflict' USING ERRCODE='40001';
+      END IF;
+      RETURN NEW;
+    END $$;
+    CREATE TRIGGER abort_first_history_progress BEFORE UPDATE OF advanced ON core.identity_history_original
+      FOR EACH ROW WHEN (NEW.advanced AND NOT OLD.advanced) EXECUTE FUNCTION core.abort_first_history_progress()
+  `);
   const started = Date.now();
   const interruption = new Error('Interrupted after the job transaction committed');
   await expect(
@@ -445,6 +501,15 @@ test('committed selected History progress survives losing the worker before leas
       throw interruption;
     }),
   ).rejects.toBe(interruption);
+  expect((await f.admin.query('SELECT last_value::int AS attempts FROM core.history_progress_attempt')).rows).toEqual([
+    { attempts: 2 },
+  ]);
+  expect((await f.admin.query('SELECT 1 FROM core.identity_history_original WHERE job_id=$1', [job])).rowCount).toBe(1);
+  await f.admin.query(`
+    DROP TRIGGER abort_first_history_progress ON core.identity_history_original;
+    DROP FUNCTION core.abort_first_history_progress();
+    DROP SEQUENCE core.history_progress_attempt
+  `);
   const first = (
     await f.admin.query(
       `SELECT original_id,dispatched,advanced,deadline::text

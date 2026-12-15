@@ -25,6 +25,8 @@ import {
 } from '../../src/semantic/account-erasure.ts';
 import { synchronizeAccountAgent } from '../../src/access/account-agent-effect.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { publishedOriginalGate, readOriginalGate } from '../../src/semantic/account-erasure-source-gate.ts';
+import { withReadTransaction } from '../../src/semantic/read.ts';
 import { accountAgentId } from '../../src/semantic/agents.ts';
 import { testRouteKey } from '../support/test-kernel.ts';
 import '../support/native-history-composition.ts';
@@ -136,6 +138,7 @@ async function complete(
     expect(accepted.value).toBe(true);
     records.push(...page.records);
     pages++;
+    lastReceiptAt = Date.now();
     if (page.status === 'complete') {
       const unheld = await f.db.admin.query(
         `SELECT d.partition_no,d.store,d.record_key::text,d.role,d.delivery_position::text,d.origin_key
@@ -207,6 +210,40 @@ async function mergeMapped(
   }
 }
 
+// Materialize the frozen images before cases that exercise the physical
+// locator API. No minimization or account-home progress is implied here.
+async function expandOriginal(id: string, accountId: string, interrupt?: Error) {
+  const route = routeOf(id)!;
+  const partition = partitionOf(route);
+  const result = await runCommand(
+    f.db.pool,
+    {
+      partition,
+      basis: {
+        actorAccountId: '00000000-0000-8000-8000-000000000001',
+        clientId: 'native-source-erasure-test',
+        requestedBy: null,
+      },
+    },
+    async (tx) => {
+      const { rows } = await tx.query<{ roles: number }>(
+        `
+      SELECT e.roles FROM semantic.subject s
+        CROSS JOIN LATERAL semantic.expand_original_roles($1,s.recorded_transaction_id,$2) e
+       WHERE (s.route,s.subject_id)=($3,$4)`,
+        [partition, accountId, route, id],
+      );
+      if (!rows.length) return noEffect(0);
+      if (interrupt) throw interrupt;
+      return {
+        value: rows[0]!.roles,
+        events: [{ type: SEMANTIC_ERASURE_PROGRESS, subject: accountId, data: { accountId } }],
+      };
+    },
+  );
+  return result.value;
+}
+
 test('a new Book and its replay retain each native record role and just one original write basis', async () => {
   const actor = await f.person();
   await f.grant(GLOBAL_CONTEXT, actor, ['subject:create']);
@@ -254,11 +291,29 @@ test('a new Book and its replay retain each native record role and just one orig
        WHERE s.route=$1 AND s.subject_id=$2 AND l.store=ANY($4) ORDER BY (l.store || '/' || l.role) COLLATE "C"`,
         [routeOf(id)!, id, actor.accountId, [...stores, 'write_basis']],
       );
-    const original = await inventory();
+    const compact = () =>
+      f.db.admin.query(
+        `SELECT r.store||'/'||r.role AS record,r.native_present AS inventory
+         FROM semantic.subject s JOIN semantic.erasure_original p
+           ON (p.partition_no,p.transaction_id,p.account_id)=(s.route/16,s.recorded_transaction_id,$3)
+         CROSS JOIN LATERAL semantic.original_role_records(p) r
+         WHERE (s.route,s.subject_id)=($1,$2) ORDER BY (r.store||'/'||r.role) COLLATE "C"`,
+        [routeOf(id)!, id, actor.accountId],
+      );
+    const original = await compact();
     expect(original.rows).toEqual(expected.map((record) => ({ record, inventory: true })));
+    expect((await inventory()).rows).toEqual([]);
     const replay = await f.call(actor, 'POST', '/v1/subjects', body, headers);
     expect(replay.status).toBe(201);
     expect(replay.body.subject).toEqual(created.body.subject);
+    expect((await compact()).rows).toEqual(original.rows);
+    const interrupted = new Error('Lose the expansion before its native commit');
+    await expect(expandOriginal(id, actor.accountId, interrupted)).rejects.toBe(interrupted);
+    expect((await inventory()).rows).toEqual([]);
+    expect((await compact()).rows).toEqual(original.rows);
+    expect(await expandOriginal(id, actor.accountId)).toBe(expected.length);
+    expect(await expandOriginal(id, actor.accountId)).toBe(0);
+    expect((await compact()).rows).toEqual([]);
     expect((await inventory()).rows).toEqual(original.rows);
 
     const route = routeOf(id)!;
@@ -291,6 +346,7 @@ test('a new Book and its replay retain each native record role and just one orig
 test('repeated native Source capture keeps one write-basis row and reopens a completed home for pending work', async () => {
   const actor = await f.author();
   const id = await subject(actor, 'Repeated actor source');
+  expect(await expandOriginal(id, actor.accountId)).toBe(15);
   const route = routeOf(id)!;
   const home = partitionOf(route);
   const client = await f.db.pool.connect();
@@ -548,6 +604,15 @@ test('Original funded Subject erasure pages account for every mapping and comman
   const left = await subject(author, 'Mapped original A');
   const right = await subject(author, 'Mapped original B');
   const { original } = await mergeMapped(moderator, left, right);
+  // Publication keeps the point fenced. A nearby commit in the same job cannot release this gate.
+  const gate = await withReadTransaction(f.db.pool, (tx) => readOriginalGate(tx, original));
+  if (!gate) throw new Error('Expected the retained native original gate');
+  await withReadTransaction(f.db.pool, async (tx) => {
+    expect(await publishedOriginalGate(tx, gate)).toBe(true);
+    const changed = { ...gate, native_position: (BigInt(gate.native_position) + 1n).toString() };
+    expect(await publishedOriginalGate(tx, changed)).toBe(false);
+    expect(await publishedOriginalGate(tx, { ...gate, transaction_id: randomUUID() })).toBe(false);
+  });
   await f.tombstone(author);
   const b = await barrier(author.accountId);
   await local(b);
@@ -818,16 +883,19 @@ test('equal-delivery original and native origins traverse into distinct held Sou
       )
     ).rows;
     expect(holds.map((row) => row.origin_key)).toEqual(expected);
+    // Three immutable delivery keys refer to two actual outbox events. The
+    // inherited key with a later delivery cannot mint a third obligation.
+    const custody = await f.db.admin.query(
+      `SELECT transaction_id::text,outbox_position::text AS position FROM semantic.erasure_shared_custody
+       WHERE partition_no=$1 AND account_id=$2 AND role='actor' AND transaction_id IN ($3,$4)
+       ORDER BY outbox_position`,
+      [partition, author.accountId, revision.transaction_id, captured.transactionId],
+    );
+    expect(custody.rows).toEqual([
+      { transaction_id: revision.transaction_id, position: revision.position },
+      { transaction_id: captured.transactionId, position: captured.position.toString() },
+    ]);
     for (const origin of captured.value) {
-      expect(
-        (
-          await f.db.admin.query(
-            `SELECT 1 FROM semantic.erasure_shared_custody WHERE partition_no=$1 AND account_id=$2
-          AND role='actor' AND transaction_id=$3 AND outbox_position=$4`,
-            [partition, author.accountId, origin.transaction_id, origin.position],
-          )
-        ).rowCount,
-      ).toBe(1);
       // Replay identifies the stored origin even when the physical queue most
       // recently carried the other transaction. No current actor/body is borrowed.
       const replay = await runCommand(
@@ -869,7 +937,7 @@ test('equal-delivery original and native origins traverse into distinct held Sou
               author.accountId,
               revision.key,
               origin.transaction_id,
-              (BigInt(origin.position) + 1n).toString(),
+              (BigInt(captured.position) + 1n).toString(),
             ]);
             return noEffect(true);
           },
@@ -958,7 +1026,7 @@ test('account agent Subject roles retain the source transaction position across 
 test('a retained inherited Subject resumes at its pre-upgrade key with the original transaction receipt', async () => {
   const author = await f.author();
   const captureMigration = await Bun.file(
-    new URL('../../db/semantic/migrations/20261120233000_erasure_original_role_position.sql', import.meta.url),
+    new URL('../../db/semantic/migrations/20261214172729_retain_inherited_role_positions.sql', import.meta.url),
   ).text();
   const [up, down] = captureMigration.split('-- migrate:down');
   await f.db.admin.query(down!);
@@ -998,8 +1066,8 @@ test('a retained inherited Subject resumes at its pre-upgrade key with the origi
     if (!records.some((r) => r.key === firstKey)) return;
     // The preceding delivery has been consumed. Neither a wrong nor a lost obligation may transfer the next one.
     for (const fault of [
-      `UPDATE semantic.erasure_shared_custody SET outbox_position=$4 WHERE ${exact}`,
       `DELETE FROM semantic.erasure_shared_custody WHERE ${exact}`,
+      `UPDATE semantic.erasure_shared_custody SET outbox_position=$4 WHERE ${exact}`,
     ]) {
       const args = fault.startsWith('UPDATE') ? [...identity, origin.delivery_position] : identity;
       expect((await f.db.admin.query(fault, args)).rowCount).toBe(1);
@@ -1010,10 +1078,16 @@ test('a retained inherited Subject resumes at its pre-upgrade key with the origi
         context: context(),
       });
       expect(pending.status).toBe('pending');
-      expect(
-        (await f.db.admin.query(`SELECT outbox_position FROM semantic.erasure_shared_custody WHERE ${exact}`, identity))
-          .rows,
-      ).toEqual([{ outbox_position: origin.position }]);
+      // Refresh restores only the required original. Another position
+      // cannot satisfy it, nor can refresh delete independent custody.
+      const held = await f.db.admin.query(
+        `SELECT outbox_position FROM semantic.erasure_shared_custody WHERE ${exact} ORDER BY outbox_position`,
+        identity,
+      );
+      expect(held.rows).toEqual([
+        { outbox_position: origin.position },
+        ...(fault.startsWith('UPDATE') ? [{ outbox_position: origin.delivery_position }] : []),
+      ]);
       expect(
         (
           await f.db.admin.query(

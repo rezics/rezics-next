@@ -17,6 +17,14 @@ WITH input AS NOT MATERIALIZED (
     CASE WHEN b.enabled THEN i.transaction_id END
   FROM input i LEFT JOIN initial_ballot b ON true
   RETURNING route,resource_id,ballot_role_key
+), context_creator AS (
+  -- Original creation and the first holder are independent occurrences.
+  -- The same deferred receiver binds each to the executor's actual basis.
+  INSERT INTO access.resource_role_provenance
+    (route,resource_id,resource_type,original_creator,account_id,grant_role,side,source_transaction)
+  SELECT n.route,n.resource_id,i.resource_type,i.creator_id,i.creator_id,'','creator',i.transaction_id
+  FROM initialized n JOIN input i ON (i.route,i.resource_id)=(n.route,n.resource_id)
+  WHERE i.resource_type='semantic.context'
 ), explicit_grants AS (
   INSERT INTO access.resource_role_grant
     (route, resource_id, subject_kind, subject_id, subject_role, grant_role, valid, transaction_id)

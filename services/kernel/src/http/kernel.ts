@@ -1,30 +1,7 @@
 import { checkInRoutes } from '../incentive/check-in-routes.ts';
 import { contributionProgressRoutes } from '../incentive/routes.ts';
 import type { FirstPostViewPorts } from '../incentive/receipt-view.ts';
-import { initializeEventTypes } from '../events/catalogue.ts';
-import {
-  ensureContentApplication,
-  createNativeContentRealmApplication,
-  readRealmSubjectIdentityMappings,
-  nativeRealmEvidenceHost,
-  bindContentRealmApplication,
-} from '../content/adapters/index.ts';
-import { createRealmScopeEvidence } from '../community/adapters/index.ts';
-import {
-  bindOrdinaryContentLifecycle,
-  nativeContentLifecycle,
-  nativeContextAccess,
-  createSubjectScopeEvidence,
-} from '../semantic/adapters/index.ts';
-import { bindContextAccess } from '../semantic/context-access-port.ts';
-import { createZoneResourceAccess } from '../zones/adapters/index.ts';
 import { zoneImageAccess } from '../zones/adapters/presentation-media.ts';
-import {
-  bindZoneResourceAccess,
-  bindZoneResourceApplication,
-  createZoneResourceApplication,
-} from '../zones/resource-application.ts';
-import { withRealmDisclosureWork } from '../search/adapters/index.ts';
 import {
   contentHttpDeclaration,
   mountContentHttp,
@@ -35,52 +12,26 @@ import { createModerationDirectoryReaders } from './moderation-directory-composi
 import { createOperationCatalogue } from '@rezics/operations';
 import { readCommerceMoneyPolicy, type CommerceMoneyPolicy } from '../commerce/money.ts';
 import type { CurrentConsentReader } from '../access/auth-consent.ts';
-import { inheritBookGlobalAuthorizer } from '../access/global-read-preparation.ts';
-import { createContentEditionBuyerFactReader } from '../commerce/content-edition-buyer-fact.ts';
-import { createContentPostBuyerFactReader } from '../commerce/content-post-buyer-fact.ts';
-import { MAX_CONSENTED_SCOPES } from '@rezics/auth-contract';
-import { ensureCommunityApplication } from '../community/adapters/index.ts';
-import { createCommunityHttpDeclaration, type CommunityHttpDeclaration } from '../community/http-declaration.ts';
-import {
-  assertReceiptKeyRing,
-  configuredReceiptKeys,
-  configureReceiptKeys,
-  readReceiptKeyRing,
-} from '../command/receipt-key.ts';
-import { randomBytes } from 'node:crypto';
+import { type CommunityHttpDeclaration } from '../community/http-declaration.ts';
 import { pickZoneName, zoneRoutes, requireZoneResourceRuntime } from '../zones/index.ts';
 import type { FavoritePageKey } from '../content/favorite-authority.ts';
 import { createCollectionReads } from '../library/collection-reads.ts';
 import { fullView as currentLibraryView } from '../library/views.ts';
 import { createRealmCategoryFollowTargetAdapter, createZoneFollowTargetAdapter } from '../library/domain.ts';
-import { zoneViewerActionResource } from '../zones/viewer-actions.ts';
 import type { Elysia } from 'elysia';
 import { ProblemError } from './problem.ts';
 import { parseExposure } from '../access/gates/declaration.ts';
-import { deadlineClient, within } from '../access/authenticate.ts';
-import { accessActionCatalogue, assertInternalActionDeclarations, createAccess } from '../access/factory.ts';
-import { deriveAccess } from '../access/derived-access.ts';
-import { assertDeclaredResourceTypes } from '../access/resource-roles.ts';
-import { installResourceRoleCatalogue, resourceRoleCatalogue } from '../access/resource-roles.ts';
 import {
   compileViewerActionBindings,
-  viewerActionBindingActions,
   viewerActionsRoutes,
   type ViewerActionResources,
   type ViewerActionResource,
   type ViewerActionBindings,
 } from '../access/viewer-actions.ts';
-import { contextViewerActionResource, subjectViewerActionResources } from '../semantic/viewer-actions.ts';
-import { accountViewerActionResource } from '../access/account-viewer-actions.ts';
-import { collectionViewerActionResource } from '../library/collection-reads.ts';
-import {
-  createCommunityDeclaration,
-  systemCommunityAmbient,
-  type CommunityDeclaration,
-} from '../community/declaration.ts';
+import { createCommunityDeclaration, type CommunityDeclaration } from '../community/declaration.ts';
 import { readFollowingRealmTargets } from '../community/following-realm-targets.ts';
 import { readRealmCategoryById } from '../community/realm-category-identity.ts';
-import { allowRealmRead, readRealm } from '../community/realm-read.ts';
+import { readRealm } from '../community/realm-read.ts';
 import { accessRoutes } from '../access/routes.ts';
 import { erasureStatusRoutes } from '../access/erasure-status-route.ts';
 import { exposureRoutes } from '../access/gates/routes.ts';
@@ -90,10 +41,6 @@ import { achievementRoutes } from '../achievement/routes.ts';
 import { messagingRoutes } from './messaging.ts';
 import { messagingDeliveryRoutes } from './messaging-delivery.ts';
 import { createNativeAchievementProfilePublicationReader } from '../achievement/post-observation-native.ts';
-import { createRealmMembership } from '../community/membership.ts';
-type RealmParticipationCheck = ReturnType<CommunityDeclaration['createParticipation']>;
-import { realmReadEligibility } from '../community/access-capabilities.ts';
-import { systemClock } from '../clock.ts';
 import { payoutRoutes } from '../commerce/payout-routes.ts';
 import { commerceRoutes, type CommerceDependencies } from '../commerce/routes.ts';
 import { buyerPaymentMethodRoutes, type BuyerPaymentMethodsRail } from '../commerce/buyer-payment-method-routes.ts';
@@ -128,8 +75,6 @@ import { readingInsightsRoutes } from '../library/reading-insights-routes.ts';
 import { yearlyCompletionGoalRoutes } from '../library/yearly-goal-routes.ts';
 import { diaryRoutes } from '../library/diary-routes.ts';
 import { hostedReadingRoutes } from '../library/hosted-reading-routes.ts';
-import { bindHostedReadingPort } from '../library/hosted-reading-bind.ts';
-import { createNativeHostedReadingPort } from '../content/adapters/hosted-reading.ts';
 import { createSessionCommands } from '../library/sessions.ts';
 import {
   createRatingModule,
@@ -138,8 +83,7 @@ import {
   type RatingHttpApp,
 } from '../rating/module.ts';
 import type { ContentBoardDependencies } from '../content/boards.ts';
-import { currentRealmDisclosureScope, type DisclosureBarrier, type PageDisclosureBarrier } from '../content/reads.ts';
-import { realmOfItem } from '../content/realm-of-item.ts';
+import { type DisclosureBarrier, type PageDisclosureBarrier } from '../content/reads.ts';
 import type { TurnstileVerifier } from '../content/turnstile.ts';
 import type { ContentRuntime } from '../content/runtime.ts';
 import { bangumiImportRoutes } from '../library/list-import-bangumi-routes.ts';
@@ -160,28 +104,23 @@ import { composeNativeContentShelfTitleInputs } from '../composition/content.ts'
 import type { ShelfTypeDigest } from '../library/shelf-type-keys.ts';
 import { createShelfMaintenanceOps } from '../library/shelf-maintenance-runtime.ts';
 import { readViewerPersonalActionsPage, type ViewerPersonalActionsReader } from '../library/viewer-personal-actions.ts';
-import { createNativePagePorts } from '../presentation/adapters/semantic-page.ts';
-import { bindPageApplication, createPageApplication } from '../presentation/page-application.ts';
 import { profileRoutes } from '../presentation/http/profiles.ts';
-import type { Access, AccessConfig, AccessFactory, AccessRealmRoleReader, Actor, Resource } from '../request/access.ts';
-import { withConnection } from '../database/pool.ts';
-import { routeOf } from '../route/route.ts';
+import type { Access, AccessConfig, AccessRealmRoleReader, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { Pool } from 'pg';
 import { createWorkClient, type WorkClient } from '../work/client.ts';
 import { bindExecutionContract } from '../command/execution-contract.ts';
 import { workExecutionPort } from '../work/selected-runtime.ts';
 import { profileContributionSearchRoutes } from '../search/profile-activity-http.ts';
 import { recentSearchRoutes } from '../search/recent-searches.ts';
-import { searchRoutes } from '../search/http/routes.ts';
+import type { searchRoutes } from '../search/http/routes.ts';
 import type { SearchService as SearchRuntime } from '../search/service-scope.ts';
-import { configureDefinitionCatalogue, createNativeDefinitionCatalogue } from '../semantic/definition-catalogue.ts';
+import { createNativeDefinitionCatalogue } from '../semantic/definition-catalogue.ts';
 import { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { DefinitionImportRoutes, SubjectReadingApplication } from '../semantic/index.ts';
 import { contextRoutes } from '../semantic/http/contexts.ts';
 import { bulkRoutes } from '../semantic/http/bulk.ts';
 import { sourceRecordRoutes } from '../semantic/http/source-records.ts';
-import { subjectRoutes } from '../semantic/http/subjects.ts';
+import type { subjectRoutes } from '../semantic/http/subjects.ts';
 import { providerReviewQueueRoutes } from '../semantic/http/provider-review-queue.ts';
 import { withdrawnProposalRoutes } from '../semantic/http/withdrawn-proposals.ts';
 import {
@@ -202,9 +141,14 @@ import { atlasExplorationRoutes } from '../application-data/atlas.ts';
 import { footprintRoutes } from '../footprint/routes.ts';
 import { privateFileRoutes } from '../private-files/routes.ts';
 import type { SteamPlaytimeLookup } from '../footprint/steam.ts';
-import { actionCatalogue, bindKernelActionCatalogue, type MountedRoute } from './request.ts';
+import { actionCatalogue, type MountedRoute } from './request.ts';
 import { declareKernelWriteRates } from './write-rate-routes.ts';
 import { historyExecutionPort } from '../history/application/index.ts';
+import { realmAwareContentAccess } from './kernel-access.ts';
+import { prepareKernel } from './kernel-context.ts';
+export { createKernelAccessResolver, KernelAccessCompositionError, realmAwareContentAccess } from './kernel-access.ts';
+
+type RealmParticipationCheck = ReturnType<CommunityDeclaration['createParticipation']>;
 
 function compileGuestSecurity(routes: readonly MountedRoute[]) {
   const result = new Map<string, 'anonymous' | 'authenticated' | 'unknown'>();
@@ -300,301 +244,22 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   realmRoleReader?: AccessRealmRoleReader;
 };
 
-type ContentReadAssociation = Readonly<{ realmId: string | null }>;
-type ContentReadProof = Readonly<{
-  actor: Actor;
-  action: string;
-  resource: Resource;
-  primary: unknown;
-  association: ContentReadAssociation;
-  realmResource?: Resource;
-  realmEvidence?: unknown;
-  valid: boolean;
-}>;
-const realmAwareAccesses = new WeakMap<Access, Access>();
-const realmAwareWraps = new WeakSet<Access>();
-
-/** A Realm's read grant gates every content item on its boards. Bind the
- * relationship before checkout, then recheck it with both read formulas at T.
- * Wrapping is identity-preserving: parent Content and worker authorization share
- * one wrap of the mounted Access.
- */
-export function realmAwareContentAccess(access: Access): Access {
-  if (realmAwareWraps.has(access)) return access;
-  const existing = realmAwareAccesses.get(access);
-  if (existing) return existing;
-  const proofs = new WeakMap<object, ContentReadProof>();
-  const wrapped = deriveAccess(access, {
-    async prepare(actor, action, resource, context) {
-      const primary = access.prepare ? await access.prepare(actor, action, resource, context) : undefined;
-      if (action !== 'thread:read' && action !== 'post:read') return primary;
-
-      const scope = currentRealmDisclosureScope();
-      const kind = action === 'thread:read' ? 'thread' : 'post';
-      const realmId =
-        scope?.realmId !== undefined
-          ? scope.realmId
-          : await withConnection(context.pool, (connection) =>
-              within(context.deadline, () =>
-                realmOfItem(deadlineClient(connection, context.deadline), kind, resource.route, resource.id),
-              ),
-            );
-      if (scope && scope.realmId === undefined && realmId !== undefined) scope.realmId = realmId;
-      const association: ContentReadAssociation = { realmId: realmId ?? null };
-      let realmResource: Resource | undefined;
-      let realmEvidence: unknown;
-      let valid = realmId !== undefined;
-      if (association.realmId !== null) {
-        const realmRoute = routeOf(association.realmId);
-        valid = realmRoute !== null;
-        if (realmRoute !== null) {
-          if (
-            scope?.realmResource?.route === realmRoute &&
-            scope.realmResource.id === association.realmId &&
-            scope.realmEvidencePrepared
-          ) {
-            realmResource = scope.realmResource;
-            realmEvidence = scope.realmEvidence;
-          } else {
-            const preparedResource: Resource = {
-              route: realmRoute,
-              id: association.realmId,
-              eligibility: realmReadEligibility({
-                route: realmRoute,
-                id: association.realmId,
-              }),
-            };
-            realmResource = preparedResource;
-            realmEvidence = access.prepare
-              ? await access.prepare(actor, 'realm:read', preparedResource, context)
-              : undefined;
-            if (scope) {
-              scope.realmResource = preparedResource;
-              scope.realmEvidence = realmEvidence;
-              scope.realmEvidencePrepared = true;
-            }
-          }
-        }
-      }
-      // Keep native permission evidence recognizable to durable restoration and
-      // deadline readers. The side table adds Realm checks without replacing it.
-      const proof = typeof primary === 'object' && primary !== null ? primary : Object.freeze({});
-      proofs.set(proof, {
-        actor,
-        action,
-        resource,
-        primary,
-        association,
-        ...(realmResource ? { realmResource } : {}),
-        ...(realmEvidence === undefined ? {} : { realmEvidence }),
-        valid,
-      });
-      return proof;
-    },
-    async authorize(client, actor, action, resource, evidence, time) {
-      const proof = typeof evidence === 'object' && evidence !== null ? proofs.get(evidence) : undefined;
-      if (!proof) return access.authorize(client, actor, action, resource, evidence, time);
-      if (
-        proof.actor !== actor ||
-        proof.action !== action ||
-        proof.resource.route !== resource.route ||
-        proof.resource.id !== resource.id ||
-        !proof.valid
-      )
-        return false;
-      const primaryAllowed = await access.authorize(client, actor, action, resource, proof.primary, time);
-      if (!primaryAllowed) return false;
-
-      const kind = action === 'thread:read' ? 'thread' : 'post';
-      const scope = currentRealmDisclosureScope();
-      if (scope?.realmId !== undefined && scope.realmId !== proof.association.realmId) return false;
-      if (scope?.associationCheck) {
-        if (!(await scope.associationCheck)) return false;
-      } else {
-        const associationCheck = realmOfItem(client, kind, resource.route, resource.id).then(
-          (realmId) => realmId === proof.association.realmId,
-        );
-        if (scope) scope.associationCheck = associationCheck;
-        if (!(await associationCheck)) return false;
-      }
-      if (proof.association.realmId === null) return true;
-      const { realmResource } = proof;
-      if (!realmResource) return false;
-      if (scope?.accessCheck) return scope.accessCheck;
-      // A withdrawn parent denies the candidate. The caller owns item concealment or list omission.
-      const accessCheck = allowRealmRead(
-        (db, at) => access.authorize(db, actor, 'realm:read', realmResource, proof.realmEvidence, at),
-        client,
-        time,
-      );
-      if (scope) scope.accessCheck = accessCheck;
-      return accessCheck;
-    },
-  });
-  // The recognized Book action delegates to the native authorizer. Realm
-  // association proofs are minted only for thread and post reads.
-  inheritBookGlobalAuthorizer(access.authorize, wrapped.authorize);
-  const catalogue = resourceRoleCatalogue(access);
-  if (catalogue) installResourceRoleCatalogue(wrapped, catalogue);
-  realmAwareAccesses.set(access, wrapped);
-  realmAwareWraps.add(wrapped);
-  return wrapped;
-}
-
-export class KernelAccessCompositionError extends Error {
-  constructor() {
-    super('Access was resolved before kernel composition finished');
-    this.name = 'KernelAccessCompositionError';
-  }
-}
-
-/** One Access per kernel, built on first use after composition from the complete
- * mounted catalogue; composition code receives Access lazily. Standalone test
- * compositions may supply their already-complete catalogue in resolveAccess.
- */
-export function createKernelAccessResolver(options: {
-  pool: Pool;
-  tokens: KeyRing;
-  clock: () => Date;
-  /** Real wall time for the Realm membership role reader's request deadlines. */
-  deadlineNow: () => number;
-  access?: Access | AccessFactory;
-  realmRoleReader?: AccessRealmRoleReader;
-  /** Undefined until the kernel has mounted its last route. */
-  composedActions?: () => AccessConfig['actions'] | undefined;
-}): {
-  resolveAccess: (config: AccessConfig) => Access;
-  realmRoleReader: AccessRealmRoleReader;
-} {
-  const factory = options.access ?? createAccess;
-  const contentEditionBuyerFactReader = createContentEditionBuyerFactReader({
-    pool: options.pool,
-    clock: options.clock,
-  });
-  const contentPostBuyerFactReader = createContentPostBuyerFactReader({
-    pool: options.pool,
-    clock: options.clock,
-  });
-  let access: Access | undefined;
-  let realmMembership: ReturnType<typeof createRealmMembership> | undefined;
-  function membershipReader() {
-    if (!realmMembership) {
-      if (!access) throw new Error('Realm membership role reader is not installed');
-      realmMembership = createRealmMembership({
-        pool: options.pool,
-        access,
-        referenceKeys: options.tokens,
-        clock: options.clock,
-        deadlineNow: options.deadlineNow,
-      });
-    }
-    return realmMembership.roleReader;
-  }
-  const realmRoleReader: AccessRealmRoleReader =
-    options.realmRoleReader ??
-    Object.assign(
-      (client: Parameters<AccessRealmRoleReader>[0], input: Parameters<AccessRealmRoleReader>[1]) =>
-        membershipReader()(client, input),
-      {
-        batch: ((client, input) => membershipReader().batch!(client, input)) as NonNullable<
-          AccessRealmRoleReader['batch']
-        >,
-      },
-    );
-  if (options.realmRoleReader === undefined) {
-    // Forward the native invocation receipts with the reader. A callable proxy
-    // alone loses the owner's work declaration and makes metered authority
-    // unavailable even when the current membership itself is readable.
-    Object.defineProperties(realmRoleReader, {
-      work: { get: () => membershipReader().work },
-      batchWork: { get: () => membershipReader().batchWork },
-    });
-  }
-  const resolveAccess = (config: AccessConfig): Access => {
-    if (typeof factory !== 'function') return (access = factory);
-    if (access) return access;
-    const actions = options.composedActions ? options.composedActions() : config.actions;
-    if (!actions) throw new KernelAccessCompositionError();
-    return (access = factory({
-      ...config,
-      actions,
-      realmRoleReader,
-      clock: options.clock,
-      contentEditionBuyerFactReader,
-      contentPostBuyerFactReader,
-    }));
-  };
-  return { resolveAccess, realmRoleReader };
-}
-
 /** Shared native mount for catalogue inspection and serving hosts. */
 function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readonly string[] = []): Kernel {
-  bindOrdinaryContentLifecycle(nativeContentLifecycle());
-  bindContextAccess(nativeContextAccess());
-  bindZoneResourceApplication(createZoneResourceApplication(bindZoneResourceAccess(createZoneResourceAccess())));
-  bindPageApplication(createPageApplication(createNativePagePorts()));
-  const declared = contentHttpDeclaration();
-  const contentRuntime = ensureContentApplication({
-    ...(dependencies.clock ? { clock: dependencies.clock } : {}),
-    ...(dependencies.content?.now ? { now: dependencies.content.now } : {}),
-    ...(dependencies.content?.id ? { id: dependencies.content.id } : {}),
-  });
-  bindContentRealmApplication(
-    createNativeContentRealmApplication(
-      {
-        parent: createRealmScopeEvidence(nativeRealmEvidenceHost).observe,
-        subject: createSubjectScopeEvidence(nativeRealmEvidenceHost).observe,
-        readIdentityMappings: readRealmSubjectIdentityMappings,
-        withWork: (reader, work, maximum, run) => withRealmDisclosureWork(reader, work, maximum, run),
-      },
-      contentRuntime.ambient.now,
-    ),
-  );
-  initializeEventTypes();
-  const operationCatalogue = createOperationCatalogue([...LIBRARY_OPERATION_DECLARATIONS, ...declared.operations]);
-  const sourceClock = dependencies.clock ?? systemClock;
-  const clock = () => {
-    const instant = sourceClock();
-    if (!(instant instanceof Date) || !Number.isFinite(instant.getTime())) throw new TypeError('Invalid command clock');
-    return instant;
-  };
-  const communityAmbient = {
-    deadlineNow: dependencies.deadlineNow ?? systemCommunityAmbient.deadlineNow,
-  };
-  // The owner composition root installs Community domain ports before entering this low-level mount.
-  // Bind the per-kernel deadline ambient without replacing those Content-owned schema bindings.
-  ensureCommunityApplication(communityAmbient);
-  const communityDeclaration = createCommunityDeclaration(communityAmbient);
-  const communityHttp = createCommunityHttpDeclaration(communityAmbient);
-  const tokens = dependencies.tokens ?? {
-    current: 1,
-    keys: new Map([[1, new Uint8Array(randomBytes(32))]]),
-  };
-  configureDefinitionCatalogue(dependencies.pool, tokens);
-  const receiptKeys = readReceiptKeyRing(
-    process.env,
-    dependencies.receiptKeys ?? configuredReceiptKeys(dependencies.pool),
-  );
-  assertReceiptKeyRing(receiptKeys, tokens);
-  configureReceiptKeys(dependencies.pool, receiptKeys);
-  let composedActions: AccessConfig['actions'] | undefined;
-  const accessFactory = typeof dependencies.access === 'function' ? dependencies.access : createAccess;
-  const { resolveAccess, realmRoleReader } = createKernelAccessResolver({
-    pool: dependencies.pool,
-    tokens,
+  const host = prepareKernel(dependencies);
+  const {
     clock,
-    deadlineNow: communityAmbient.deadlineNow,
-    composedActions: () => composedActions,
-    access:
-      typeof dependencies.access === 'object'
-        ? dependencies.access
-        : (config) =>
-            accessFactory({
-              ...config,
-              ...(dependencies.resourceRoles ? { resourceRoles: dependencies.resourceRoles } : {}),
-            }),
-    ...(dependencies.realmRoleReader === undefined ? {} : { realmRoleReader: dependencies.realmRoleReader }),
-  });
+    sourceClock,
+    tokens,
+    contentRuntime,
+    communityAmbient,
+    communityHttp,
+    resolveAccess,
+    realmRoleReader,
+  } = host;
+  const declared = contentHttpDeclaration();
+  const operationCatalogue = createOperationCatalogue([...LIBRARY_OPERATION_DECLARATIONS, ...declared.operations]);
+  const communityDeclaration = createCommunityDeclaration(communityAmbient);
   const bindKernelExecution = (client: WorkClient) =>
     bindExecutionContract(client, workExecutionPort(), historyExecutionPort);
   let opened: Promise<WorkClient> | undefined;
@@ -605,26 +270,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     opened ??= createWorkClient(url, dependencies.pool).then(bindKernelExecution);
     return opened;
   };
-  const subjects = subjectRoutes(
-    createApp({
-      ...dependencies,
-      prepareJsonBodies,
-      access: (config) => realmAwareContentAccess(resolveAccess(config)),
-      tokens,
-      clock,
-    }),
-    {
-      ...dependencies,
-      clock,
-      tokens,
-      access: () => resolveAccess({ actions: actionCatalogue(subjects), realmRoleReader }),
-      viewerActionBindings: () => {
-        if (!viewerBindings) throw new ProblemError('dependency_unavailable');
-        return viewerBindings;
-      },
-      ...(dependencies.subjectReading === undefined ? {} : { reading: dependencies.subjectReading }),
-    },
-  );
+  const subjects = host.subjects(prepareJsonBodies);
   let publication: SubjectPagePublication | undefined;
   let subjectPageFeed: SubjectPageFeed;
   function resolvePublication(): SubjectPagePublication {
@@ -944,13 +590,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
         realmRoleReader,
       }),
   });
-  let searched: ReturnType<typeof searchRoutes>;
-  searched = searchRoutes(contextual, {
-    ...dependencies,
-    tokens,
-    clock,
-    gateAccess: () => resolveAccess({ actions: actionCatalogue(searched), realmRoleReader }),
-  });
+  const searched = host.search(contextual);
   const anonymousVerifier = dependencies.reports?.anonymousVerifier ?? dependencies.content?.anonymousVerifier;
   const cursorNow = dependencies.content?.cursorNow ?? (() => clock().getTime());
   const contentAmbient = contentRuntime.ambient;
@@ -1059,22 +699,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
       return contentAccess;
     },
   };
-  bindHostedReadingPort(
-    createNativeHostedReadingPort({
-      pool: dependencies.pool,
-      tokens,
-      clock,
-      get access() {
-        return contentDependencies.access;
-      },
-      ...(dependencies.content?.disclosureBarrier === undefined
-        ? {}
-        : { disclosureBarrier: dependencies.content.disclosureBarrier }),
-      ...(dependencies.content?.pageDisclosureBarrier === undefined
-        ? {}
-        : { pageDisclosureBarrier: dependencies.content.pageDisclosureBarrier }),
-    }),
-  );
+  host.bindReading(() => contentDependencies.access);
   let hostedReading: ReturnType<typeof hostedReadingRoutes>;
   hostedReading = hostedReadingRoutes(commercial as unknown as ReturnType<typeof definitionRoutes>, {
     pool: dependencies.pool,
@@ -1159,10 +784,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     ? createContentShelfTitleSource(dependencies.content.shelfTitleInputs)
     : (dependencies.shelves?.titleSource ??
       createContentShelfTitleSource(
-        composeNativeContentShelfTitleInputs(dependencies.pool, dependencies.routeKey, () => {
-          if (!composedActions) throw new KernelAccessCompositionError();
-          return resolveAccess({ actions: composedActions, realmRoleReader });
-        }),
+        composeNativeContentShelfTitleInputs(dependencies.pool, dependencies.routeKey, host.composedAccess),
       ));
   const personal = personalLibraryRoutes(community as unknown as ReturnType<typeof definitionRoutes>, {
     ...(dependencies.typeSourceObserved ? { typeSourceObserved: dependencies.typeSourceObserved } : {}),
@@ -1362,19 +984,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     clock,
     access: () => resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
   });
-  const mountedViewerResources = new Map<string, ViewerActionResource>([
-    ...subjectViewerActionResources(),
-    ...declared.permissions,
-    ['semantic.context', contextViewerActionResource],
-    ['access.account', accountViewerActionResource],
-    ['library.collection', collectionViewerActionResource],
-    ...communityHttp.viewerResources,
-    ['semantic.zone', zoneViewerActionResource],
-  ]);
-  for (const [type, resource] of dependencies.viewerActionResources ?? []) {
-    if (mountedViewerResources.has(type)) throw new Error(`${type}: duplicate viewer actions registration`);
-    mountedViewerResources.set(type, resource);
-  }
+  const mountedViewerResources = host.viewerResources(declared.permissions);
   viewerResources = mountedViewerResources;
   launcherDistributionRoutes(zones as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
@@ -1453,14 +1063,6 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   const actions = actionCatalogue({ routes }, new Map([...communityHttp.actions, ...declared.actions]));
   viewerBindings = compileViewerActionBindings(routes, actions);
   viewerGuestSecurity = compileGuestSecurity(routes);
-  for (const [type, resource] of mountedViewerResources) {
-    const actions = new Set([
-      resource.readAction,
-      ...(viewerBindings.get(type) ?? []).flatMap(viewerActionBindingActions),
-    ]);
-    if (actions.size > 64)
-      throw new Error(`${type}: viewer actions exceed 64 candidate actions or 256 operation bindings`);
-  }
   const parameterNames = new Map<string, { name: string; method: string; path: string }>();
   for (const route of routes) {
     const segments = route.path.split('/');
@@ -1491,19 +1093,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
       throw new Error(`${route.method.toUpperCase()} ${route.path}: invalid x-exposure declaration`, { cause });
     }
   }
-  const consentedScopeCount = accessActionCatalogue(actions).size;
-  if (consentedScopeCount > MAX_CONSENTED_SCOPES)
-    throw new Error(
-      `Kernel action catalogue has ${consentedScopeCount} actions; consented scope bound is ${MAX_CONSENTED_SCOPES}`,
-    );
-  composedActions = actions;
-  bindKernelActionCatalogue(zones, actions);
-  assertInternalActionDeclarations(actions);
-  assertDeclaredResourceTypes(zones, dependencies.resourceRoles, actions);
-  dependencies.onAccessReady?.(resolveAccess({ actions, realmRoleReader }), {
-    resources: mountedViewerResources,
-    bindings: viewerBindings,
-  });
+  host.seal(zones, actions, mountedViewerResources, viewerBindings);
   mountSubjectPagePublication(zones, resolvePublication);
   return zones as Kernel;
 }

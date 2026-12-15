@@ -272,8 +272,126 @@ test('default mixed supervisor applies current reviews and recovers exact journa
   }
   const releases: (() => void)[] = [];
   const pending: Promise<unknown>[] = [];
+  async function positionScan(at: number, allocation = target) {
+    await fixture.reader.query(
+      `INSERT INTO search.review_discovery_receiving_scan(prefix,generation,index_uuid,incarnation,meaning,partition_no)
+       VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (prefix,generation,index_uuid,incarnation,meaning)
+       DO UPDATE SET partition_no=EXCLUDED.partition_no`,
+      [prefix, allocation.generation, allocation.uuid, allocation.incarnation, REVIEW_RECEIVING_MEANING, at],
+    );
+  }
   try {
-    const firstWake = await invalidate(opened, 'com.rezics.content.thread.created.v1');
+    // Without a first observation an absent receiver is preparing. No member of a rejected cut is ready.
+    const cold = home < 4064 ? 4064 : 0;
+    await positionScan(cold);
+    const probe = (applyReviews: typeof projection.applyReviews, pool = fixture.pool) =>
+      createReviewDiscoveryReceiving({
+        pool,
+        search,
+        projection: { ...projection, applyReviews },
+        source: nativeSource,
+      });
+    const moved = probe(async (actions, held) => {
+      await fixture.reader.query(
+        "UPDATE core.partition SET write_state='moved', moved_to='review-moved' WHERE partition_no=$1",
+        [cold + 31],
+      );
+      return projection.applyReviews(actions, held);
+    });
+    try {
+      await expect(moved.next()).rejects.toThrow('partition changed during empty observation');
+    } finally {
+      await fixture.reader.query(
+        "UPDATE core.partition SET write_state='active', moved_to=NULL WHERE partition_no=$1",
+        [cold + 31],
+      );
+    }
+    expect((await receiver().status(cold)).status).toBe('preparing');
+    expect((await receiver().status(cold + 31)).status).toBe('preparing');
+
+    // An acknowledgement lost after COMMIT keeps precisely one window, with no receiving rows or leases.
+    const lost = probe(async (actions, held) => {
+      expect(actions).toHaveLength(0);
+      await projection.applyReviews(actions, held);
+      throw new Error('Lost empty receipt response');
+    });
+    await expect(lost.next()).rejects.toThrow('Lost empty receipt response');
+    const zero = {
+      status: 'ready',
+      acknowledged: 0n,
+      requested: 0n,
+      through: null,
+      completedCut: 0n,
+      nativePosition: null,
+    };
+    expect(await receiver().status(cold)).toMatchObject(zero);
+    expect(await receiver().status(cold + 31)).toMatchObject(zero);
+    expect(
+      (
+        await fixture.reader.query(
+          `SELECT partition_no,bit_count(initial_empty)::integer AS covered,
+                (SELECT count(*)::integer FROM search.review_discovery_receiving WHERE prefix=$1) AS receivers
+         FROM search.review_discovery_receiving_scan WHERE prefix=$1`,
+          [prefix],
+        )
+      ).rows,
+    ).toEqual([{ partition_no: (cold + 32) % 4096, covered: 32, receivers: 0 }]);
+    const stale = createReviewDiscoveryReceiving({
+      pool: fixture.pool,
+      search,
+      source: nativeSource,
+      projection: { ...projection, target: { ...target, incarnation: crypto.randomUUID() } },
+    });
+    await expect(stale.next()).rejects.toThrow('no longer writable');
+    expect((await stale.status(cold)).status).toBe('preparing');
+    await positionScan(cold);
+    expect(await receiver().next()).toBeUndefined();
+    // Losing the proof makes the same untouched homes unknown again until they are observed afresh.
+    await fixture.reader.query(
+      'UPDATE search.review_discovery_receiving_scan SET initial_empty=NULL, partition_no=$2 WHERE prefix=$1',
+      [prefix, cold],
+    );
+    expect((await receiver().status(cold)).status).toBe('preparing');
+    expect(await receiver().next()).toMatchObject({ partition: cold, ...zero });
+
+    // A live claim must mask the older zero observation before the owner reads its page.
+    let claimed = false;
+    await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        async query(sql, _values, dispatch) {
+          const result = await dispatch();
+          if (sql.includes('SET claim=$7')) {
+            claimed = true;
+            expect((await readReviewDiscoveryReceiving(fixture.reader, target, cold)).status).toBe('preparing');
+          }
+          return result;
+        },
+      },
+      () => receiver().step(cold),
+    );
+    expect(claimed).toBe(true);
+
+    // A real journal append and wake between observation and settlement must survive the zero receipt.
+    await positionScan(home);
+    const observer = createPool(process.env.DATABASE_URL!, { max: 1 });
+    let firstWake: Awaited<ReturnType<typeof invalidate>>;
+    try {
+      const raced = probe(async (actions, held) => {
+        expect(actions).toHaveLength(0);
+        firstWake = await invalidate(opened, 'com.rezics.content.thread.created.v1');
+        return projection.applyReviews(actions, held);
+      }, observer);
+      const result = await raced.next();
+      expect(result).toMatchObject({
+        partition: home,
+        status: 'preparing',
+        requested: BigInt(firstWake.through),
+        acknowledged: 0n,
+      });
+    } finally {
+      await observer.end();
+    }
     await advance();
     // Drain the initial scheduled maintenance before faulting subsequent explicit refreshes.
     await advance();
@@ -541,6 +659,28 @@ test('default mixed supervisor applies current reviews and recovers exact journa
     );
     await expect(receiver().step(home)).rejects.toThrow('no longer writable');
     expect((await receiver().status(home)).acknowledged).toBe(restoredFrontier.acknowledged);
+    // A nonempty head with no delivered wake takes the ordinary current refresh and retains failure state.
+    await positionScan(home, replacement);
+    const replacementProjection = createDiscoveryProjection({
+      pool: fixture.pool,
+      search,
+      registry,
+      listing,
+      target: replacement,
+    });
+    const missed = createReviewDiscoveryReceiving({
+      pool: fixture.pool,
+      search,
+      projection: replacementProjection,
+      source: {
+        ...nativeSource,
+        async read() {
+          throw new Error('Missing current review proof');
+        },
+      },
+    });
+    await expect(missed.next()).rejects.toThrow('Missing current review proof');
+    expect(await missed.status(home)).toMatchObject({ status: 'unavailable', acknowledged: 0n, requested: 0n });
     await requestReviewDiscoveryReceiving(fixture.pool, prefix, returnedWake);
     await advance();
     const replacementFrontier = await readReviewDiscoveryReceiving(fixture.pool, replacement, home);
@@ -571,7 +711,7 @@ test('default mixed supervisor applies current reviews and recovers exact journa
     const idle = createReviewDiscoveryReceiving({
       pool: fixture.pool,
       search,
-      projection: { ...projection, target: replacement },
+      projection: replacementProjection,
       source: nativeSource,
     });
     const queries: string[] = [];

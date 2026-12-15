@@ -2,7 +2,9 @@ import { memoizedValue } from '../memoized.ts';
 import { Elysia, t, ValidationError } from 'elysia';
 import { classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
+import { withPublicBodyObservation } from './public-representation.ts';
 import { randomBytes } from 'node:crypto';
+import { channel } from 'node:diagnostics_channel';
 import type { Pool } from 'pg';
 import type { TSchema } from 'typebox';
 import { Compile } from 'typebox/compile';
@@ -10,6 +12,7 @@ import { deriveAccess } from '../access/derived-access.ts';
 import { createAccess } from '../access/factory.ts';
 import { admitExposure, PlatformClosedError } from '../access/gates/admission.ts';
 import { withConnection } from '../database/pool.ts';
+import { httpPoolRequests } from '../database/http-pool.ts';
 import {
   accessCheck,
   accessCommandAuthorization,
@@ -22,6 +25,7 @@ import {
 import { decodeSession, encodeSession, mergeSession, type SessionComponent } from '../tokens/session.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { Admission, ADMISSION_LIMITS, type AdmissionYield } from './admission.ts';
+import { AdmissionRefusal } from './problem-error.ts';
 import { customMethodPath, customMethodVerb } from './custom-method.ts';
 import { kernelTelemetryEnabled, noteKernelRoute, observeKernelRequest } from '../telemetry.ts';
 import { logInternalError, PROBLEM_TYPE_BASE, ProblemError, problemResponse } from './problem.ts';
@@ -53,6 +57,7 @@ import {
   IngressBodyBudget,
 } from './body.ts';
 
+const admissionRejections = channel('rezics.http.admission.rejection');
 const searchOperations = new Set([
   'subject.search',
   'subject.facets',
@@ -98,6 +103,7 @@ export function createApp({
 }) {
   if (!Number.isFinite(requestDeadlineMs) || requestDeadlineMs <= 0)
     throw new TypeError('Request deadline must be positive milliseconds');
+  const sessions = httpPoolRequests(pool);
   const requestClock = clock ?? (() => new Date());
   const sessionKeys = tokens ?? { current: 1, keys: new Map([[1, new Uint8Array(randomBytes(32))]]) };
   const rateStage = createWriteRateStage(writeRate, rateAttribution);
@@ -238,6 +244,12 @@ export function createApp({
       const detail = mounted?.hooks?.detail as { 'x-private-response'?: boolean } | undefined;
       if (new URL(request.url).pathname === '/v1/viewerActions' || detail?.['x-private-response'] === true)
         problem.headers.set('cache-control', 'private, no-store');
+      // Report only the terminal decision, in the rejected caller's context.
+      // A queue displacement can originate in an unrelated incoming request.
+      if (admissionRejections.hasSubscribers && cause instanceof AdmissionRefusal) {
+        const { lane, stage, reason } = cause.admission;
+        admissionRejections.publish({ lane, stage, reason });
+      }
       return problem;
     })
     .onTransform('global', (context) => {
@@ -268,7 +280,9 @@ export function createApp({
       const mounted = mountedFor(request, route);
       // Select before bearer verification. Grouped work can replace the job context, but keeps this scheduler.
       const operation = (mounted?.hooks?.detail as { operationId?: string } | undefined)?.operationId;
-      const admission = listener.search && operation && searchOperations.has(operation) ? listener.search : listener;
+      const search = !!operation && searchOperations.has(operation);
+      sessions?.select(request.method, search);
+      const admission = listener.search && search ? listener.search : listener;
       const job = { deadline: deadlineFor(requestDeadlineMs), signal: request.signal };
       const actor =
         request.headers.get('authorization') === null || invalidJsonBodies.has(request)
@@ -449,8 +463,8 @@ export function createApp({
         if (request.signal.aborted) releaseIngressBody(request);
       }
     }
-    const handleMountedRequest = (request: Request) =>
-      request.body === null ? handle(request) : handleBodyRequest(request);
+    const dispatch = (request: Request) => (request.body === null ? handle(request) : handleBodyRequest(request));
+    const handleMountedRequest = sessions ? (request: Request) => sessions.run(() => dispatch(request)) : dispatch;
     function handleTimedRequest(request: Request) {
       return withCommandTiming(() => {
         // The outer envelope is wall time. deadlineFor would inherit a leaked ALS
@@ -493,9 +507,8 @@ export function createApp({
     }
     return (request) =>
       observeKernelRequest(request, () => {
-        const pending = handleTimedRequest(request);
-        if (request.method !== 'GET') return pending;
-        return pending.then((response) => {
+        if (request.method !== 'GET') return handleTimedRequest(request);
+        return withPublicBodyObservation(request, () => handleTimedRequest(request)).then((response) => {
           // Elysia short-circuits aborted routes with an empty 200, even after
           // a read rejected. Preserve the failed attempt for in-process callers
           // and HTTP telemetry without reentering the route or changing writes.

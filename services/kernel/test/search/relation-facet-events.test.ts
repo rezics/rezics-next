@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { createPool } from '../../src/database/pool.ts';
+import { lookupEventType } from '../../src/events/catalogue.ts';
 import { createSubjectIndexer } from '../../src/search/indexer.ts';
 import { createSubjectIndex, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
@@ -116,7 +117,7 @@ function controlledSource(initial: IndexedSubject) {
     put(value: IndexedSubject) {
       current = value;
     },
-    replay(snapshot: SubjectSnapshot) {
+    replay(snapshot?: SubjectSnapshot) {
       replay = snapshot;
     },
   };
@@ -159,6 +160,21 @@ function observeEngine(index: string, consumer: string, partition: number) {
     },
   };
 }
+
+test('a facet generation notice conveys no witness, target or imported identity', () => {
+  const schema = lookupEventType(invalidation)!;
+  const published = { phase: 'published', generation: '12' };
+  expect(schema.Check(published)).toBe(true);
+  for (const mutation of [
+    { phase: 'publishing' },
+    { generation: '0' },
+    { generation: 12 },
+    { target: id(7, 1) },
+    { witness: id(7, 1) },
+    { external_id: 'identifier' },
+  ])
+    expect(schema.Check({ ...published, ...mutation })).toBe(false);
+});
 
 test('registered relation facet invalidations refresh only the anchor source and coalesce at sizes 1, 4 and 16', async () => {
   const { index, consumer } = await fixture();
@@ -270,12 +286,33 @@ test('registered relation facet invalidations retry failed writes and replay old
   const readsBefore = source.reads.length;
   const bulksBefore = writes.bulks.length;
   writes.expectCheckpoint('0', original.id);
-  expect(await relay.run(partition)).toMatchObject({ status: 'read', envelopes: 2, position: newestPosition });
+  // A stale read cannot satisfy both envelopes. No transport or checkpoint
+  // is allowed even though a newer physical winner happens to exist.
+  await expect(relay.run(partition)).rejects.toThrow('covering the captured batch');
   expect(source.reads.length - readsBefore).toBe(1);
+  expect(writes.bulks.length).toBe(bulksBefore);
+  expect(await checkpoint(consumer, partition)).toBe('0');
+  // A bounded replay of just the first envelope does cover its own floor,
+  // and must meet the newer physical winner in the real engine.
+  const bounded = createSubjectIndexer({
+    pool,
+    search: writes.engine,
+    source: source.source,
+    listing,
+    index,
+    consumer,
+    envelopes: 1,
+  });
+  expect(await bounded.run(partition)).toMatchObject({ status: 'read', envelopes: 1, position: first });
+  expect(await checkpoint(consumer, partition)).toBe(String(first));
+  expect(source.reads.length - readsBefore).toBe(2);
   expect(writes.bulks.length - bulksBefore).toBe(1);
   expect(writes.bulks.at(-1)!.result.items).toMatchObject([
     { index: { status: 409, error: { type: 'version_conflict_engine_exception' } } },
   ]);
   expect((await search.request('GET', `/${index}/_doc/${original.id}`)).body).toEqual(newest.body);
+  writes.expectCheckpoint(String(first), original.id);
+  source.replay();
+  expect(await relay.run(partition)).toMatchObject({ status: 'read', envelopes: 1, position: newestPosition });
   expect(await checkpoint(consumer, partition)).toBe(String(newestPosition));
 });

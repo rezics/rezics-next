@@ -1,5 +1,11 @@
 import { afterAll, expect, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import {
+  anonymousSubjectObservationSql,
+  anonymousSubjectRead,
+  preparePublicSubjectObservation,
+  type AnonymousSubjectReadObservation,
+} from '../../src/access/anonymous-subject-read.ts';
 import { mintReadTime } from '../../src/command/command.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { bindCommandHistoryEvidence } from '../../src/history/command-evidence.ts';
@@ -129,4 +135,82 @@ test('Subject read grant and denial boundaries change exact decisions without ad
   const denied = { allowed: false, explicit: false };
   expect(ids.map((id) => before.result[id])).toEqual([granted, granted, granted]);
   expect(ids.map((id) => after.result[id])).toEqual([denied, denied, granted]);
+
+  // A public-only observation must not decide the other floor. Even an
+  // existing authenticated grant cannot disclose a now hidden Subject.
+  const deadline = Date.now() + 10_000;
+  // A sealed public representation uses a fresh native observation. Copies
+  // of the app's callbacks, signed callers and an already used receipt cannot
+  // authorize the same bytes.
+  const native = admittedAccess({ actions: productionActions(), clock: () => new Date() });
+  const anonymous = { kind: 'anonymous' } as const;
+  expect(preparePublicSubjectObservation(native, actor, deadline)).toBeUndefined();
+  expect(preparePublicSubjectObservation({ ...native }, anonymous, deadline)).toBeUndefined();
+  const checkPage = async () => {
+    const fresh = preparePublicSubjectObservation(native, anonymous, Date.now() + 10_000);
+    expect(fresh).toBeDefined();
+    return withReadTransaction(
+      pool,
+      async (client) => {
+        const {
+          rows: [point],
+        } = await client.query<{ ids: string[]; at: string; checkedAt: string }>({
+          text: `WITH live AS MATERIALIZED (
+          SELECT k.subject_id::text AS id FROM unnest($1::integer[], $2::uuid[]) k(route,subject_id)
+          JOIN semantic.subject USING (route,subject_id) WHERE visibility='visible'
+        )
+        SELECT ARRAY(SELECT id FROM live) AS ids,transaction_timestamp()::text AS at,
+               clock_timestamp()::text AS "checkedAt"`,
+          values: [targets.map((t) => t.route), ids],
+        });
+        const visible = new Set(point!.ids);
+        const allowed = fresh!.close(client, ids, visible, point!);
+        expect(fresh!.close(client, ids, visible, point!)).toBe(false);
+        return allowed;
+      },
+      Date.now() + 10_000,
+    );
+  };
+  expect(await checkPage()).toBe(true);
+  const handle = anonymousSubjectRead(
+    await prepareReadDecisions(access, {
+      actor: { kind: 'anonymous' },
+      actions: new Set([action]),
+      context: { pool, deadline },
+    }),
+  );
+  expect(handle).toBeDefined();
+  const publicRead = () =>
+    withReadTransaction(
+      pool,
+      (client) =>
+        handle!.read(
+          client,
+          async (bounded, databaseDeadline) => {
+            const {
+              rows: [row],
+            } = await bounded.query<{ visible: string[]; observation: AnonymousSubjectReadObservation }>({
+              text: `WITH live AS MATERIALIZED (
+                SELECT subject_id::text AS id, visibility FROM unnest($1::integer[], $2::uuid[]) k(route,subject_id)
+                JOIN semantic.subject USING (route,subject_id)
+              ) SELECT ARRAY(SELECT id FROM live WHERE visibility='visible') AS visible,
+                  ${anonymousSubjectObservationSql('ARRAY(SELECT id FROM live)', '$3')} AS observation`,
+              values: [targets.map(({ route }) => route), ids, databaseDeadline],
+            });
+            return { row: row!.visible, observation: row!.observation };
+          },
+          async (visible, decide) => {
+            const decisions = decide!(ids, new Set(visible));
+            return ids.map((id) => decisions?.get(id));
+          },
+        ),
+      deadline,
+    );
+  expect(await publicRead()).toEqual([true, true, true]);
+  await pool.query(
+    "UPDATE semantic.subject SET visibility='hidden',security_revision=security_revision+1 WHERE (route,subject_id)=($1,$2)",
+    [stable.route, stable.id],
+  );
+  expect(await publicRead()).toEqual([true, true, false]);
+  expect(await checkPage()).toBe(false);
 });

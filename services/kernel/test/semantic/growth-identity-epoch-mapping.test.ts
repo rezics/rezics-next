@@ -9,7 +9,7 @@ import {
 } from '../../src/semantic/identity-epoch-admission.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { moveMergePage } from '../../src/semantic/merge-moves.ts';
-import { runCommand } from '../../src/command/command.ts';
+import { isUnconfirmedCommandCommit, runCommand } from '../../src/command/command.ts';
 import { armRelationReceiver, settleRelationReceiver } from '../../src/semantic/relation-receiver-coverage.ts';
 import { LINKS_PROJECTED } from '../../src/semantic/events.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -116,9 +116,13 @@ for (const boundary of [
     try {
       const input = await begin(f);
       await stepIdentityEpochMapping(f.pool, input.job);
-      await expect(
-        interrupted(f.pool, new RegExp(boundary), 'lost-commit', () => stepIdentityEpochMapping(f.pool, input.job)),
-      ).rejects.toThrow('mapping committed result lost');
+      const lost = await interrupted(f.pool, new RegExp(boundary), 'lost-commit', () =>
+        stepIdentityEpochMapping(f.pool, input.job),
+      ).catch((error: unknown) => error);
+      // The executor owns uncertainty once COMMIT was sent. Preserve the
+      // actual interrupted reply and recover from the stored effect below.
+      if (!isUnconfirmedCommandCommit(lost)) throw new Error('Missing native commit uncertainty', { cause: lost });
+      expect(lost.cause).toEqual(new Error('mapping committed result lost'));
       const complete = (await f.drainMapping(input.job, 512)).at(-1)!;
       const before = await f.snapshot([input.original, input.survivor]);
       expect(await stepIdentityEpochMapping(f.pool, input.job)).toEqual(complete);
@@ -217,7 +221,7 @@ test('cancelled preparation and stale epoch cannot start mapping', async () => {
   }
 }, 180_000);
 
-test('moved input owner cannot produce mapping work or a completion receipt', async () => {
+test('an admitted mapping holds the input owner before redirect or completion', async () => {
   const f = await createIdentityMappingFixture({ poolMax: 1 });
   try {
     const input = await begin(f);
@@ -225,16 +229,18 @@ test('moved input owner cannot produce mapping work or a completion receipt', as
     const before = (await f.admin.query('SELECT epoch FROM core.partition WHERE partition_no=$1', [partition])).rows[0]!
       .epoch;
     await stepIdentityEpochMapping(f.pool, input.job);
-    try {
-      await f.admin.query('UPDATE core.partition SET epoch=epoch+1 WHERE partition_no=$1', [partition]);
-      await expect(stepIdentityEpochMapping(f.pool, input.job)).rejects.toMatchObject({
-        code: 'identity_epoch_unavailable',
-      });
-      expect(await f.nativeDirectRedirect(input.original)).toBeNull();
-      expect((await f.readJob(input.job))!.mapping).toBeNull();
-    } finally {
-      await f.admin.query('UPDATE core.partition SET epoch=$2 WHERE partition_no=$1', [partition, before]);
-    }
+    // The pre-arm owner guard now rejects the move itself. The failed
+    // owner change must leave both the custody and the mapping intact.
+    await expect(
+      f.admin.query('UPDATE core.partition SET epoch=epoch+1 WHERE partition_no=$1', [partition]),
+    ).rejects.toMatchObject({ code: 'P0001', message: 'identity_epoch_unavailable' });
+    expect((await f.admin.query('SELECT epoch FROM core.partition WHERE partition_no=$1', [partition])).rows).toEqual([
+      { epoch: before },
+    ]);
+    expect(await f.nativeDirectRedirect(input.original)).toBeNull();
+    expect((await f.readJob(input.job))!.mapping).toBeNull();
+    await f.drainMapping(input.job, 512);
+    await assertCustody(f, input.job);
   } finally {
     await f.close();
   }
@@ -421,6 +427,39 @@ test('native repoint preserves unchanged originals and withdraws the old canonic
       expect(row.n).toBe(expected);
     }
     await assertCustody(f, job);
+  } finally {
+    await f.close();
+  }
+}, 180_000);
+
+test('an imported local original cannot rebind a subsequently rewritten self gate', async () => {
+  const f = await createIdentityMappingFixture({ poolMax: 1 });
+  try {
+    const group = await nativeGroup(f, 2);
+    const original = group.originals[1]!;
+    const terminal = (await f.create('New requested terminal', route)).subject.id;
+    route += 16;
+    // A later row version can repeat every field, including the claimed
+    // transaction ID. It no longer shares the creator of revision one.
+    const replacement = await f.admin.query(
+      `UPDATE semantic.identity_epoch_home_gate g SET recorded_transaction_id=g.recorded_transaction_id
+       FROM semantic.revision r
+       WHERE (g.route,g.destination,g.original,g.terminal)=($1,$2,$2,$2) AND g.pending_job IS NULL
+         AND (r.route,r.subject_id,r.revision)=(g.route,g.original,1)
+         AND r.xmin=g.xmin AND g.recorded_transaction_id=r.recorded_transaction_id
+       RETURNING g.xmin::text AS creator`,
+      [routeOf(original), original],
+    );
+    expect(replacement.rowCount).toBe(1);
+    const job = await f.admit({ kind: 'repoint', original, terminal, release: release.digest });
+    await expect(f.drainMapping(job, 512)).rejects.toMatchObject({ code: 'identity_effect_stale' });
+    expect(await f.nativeDirectRedirect(original)).toBe(group.root);
+    const current = await f.admin.query(
+      `SELECT xmin::text AS creator,pending_job FROM semantic.identity_epoch_home_gate
+       WHERE (route,destination,original)=($1,$2,$2)`,
+      [routeOf(original), original],
+    );
+    expect(current.rows).toEqual([{ creator: replacement.rows[0]!.creator, pending_job: null }]);
   } finally {
     await f.close();
   }
@@ -704,7 +743,9 @@ test('native mapping source function and local effects obey distinct-home RLS un
     client.query = (async (...args: unknown[]) => {
       const sql = typeof args[0] === 'string' ? args[0] : String((args[0] as { text?: string })?.text);
       if (/INSERT INTO semantic.identity_epoch_mapping_effect\(/.test(sql)) {
-        const partition = Number((args[1] as unknown[])[0]);
+        const parameters = typeof args[0] === 'string' ? args[1] : (args[0] as { values?: unknown[] }).values;
+        const partition = Number((parameters as unknown[])[0]);
+        expect(Number.isSafeInteger(partition)).toBe(true);
         homes.add(partition);
         await execute(`SET LOCAL ROLE ${role}`);
         await execute(`SELECT set_config('identity_test.home',$1,true)`, [String(partition)]);
@@ -720,10 +761,14 @@ test('native mapping source function and local effects obey distinct-home RLS un
   try {
     const input = await begin(f);
     await f.admin.query(`CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOBYPASSRLS`);
-    await f.admin.query(`GRANT USAGE ON SCHEMA semantic,core,editorial TO ${role}`);
+    await f.admin.query(`GRANT USAGE ON SCHEMA semantic,core,editorial,access,search TO ${role}`);
     await f.admin.query(`GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA semantic,core TO ${role}`);
     await f.admin.query(`GRANT USAGE ON ALL SEQUENCES IN SCHEMA semantic,core TO ${role}`);
     await f.admin.query(`GRANT SELECT,INSERT ON editorial.write_basis TO ${role}`);
+    // Native transaction triggers still verify the live domain and advance
+    // freshness on the actual command home under the restricted role.
+    await f.admin.query(`GRANT SELECT ON access.live_copy_domain TO ${role}`);
+    await f.admin.query(`GRANT SELECT,INSERT,UPDATE ON search.freshness_home,search.freshness_positions TO ${role}`);
     const tables = (
       await f.admin.query<{ table_name: string; key: string }>(`SELECT c.relname table_name,
       CASE WHEN EXISTS(SELECT 1 FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attname='partition_no')

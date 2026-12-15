@@ -64,6 +64,7 @@ import readBuild from './public-filter-projection-build-read.sql';
 import startBuild from './public-filter-projection-build-start.sql';
 import {
   advanceProjectionCleanupSql,
+  checkOriginalProjectionSql,
   checkProjectionCleanupSql,
   prepareProjectionBuildSql,
   readCurrentProjectionHeadPageSql,
@@ -1793,6 +1794,15 @@ export async function readPublicFilterProjectionPage(
   request: PublicFilterProjectionRequest,
   accessPort: PublicFilterAccessBindingPort,
 ): Promise<PublicFilterProjectionPage> {
+  return produceProjection(config, request, accessPort, false);
+}
+
+async function produceProjection(
+  config: Configuration,
+  request: PublicFilterProjectionRequest,
+  accessPort: PublicFilterAccessBindingPort,
+  retainOriginal: boolean,
+): Promise<PublicFilterProjectionPage> {
   const cost: MutableCost = { ...emptyCost() };
   const routed = routePartition(request.subject);
   if (
@@ -2187,7 +2197,7 @@ export async function readPublicFilterProjectionPage(
     if (metadataMissing) return unready('metadata_missing', cost);
 
     let identities: IdentityRead;
-    const write: { result?: OrdinaryWrite } = {};
+    const write: { result?: OrdinaryWrite; complete?: PublicFilterProjectionObservation } = {};
     if (config.access.prepareReadDecisions && !identitySourceSupportJob() && !supportRoot) {
       // Every selected row and redirect keeps its own dependency and public Access
       // decision. Group the exact native points on their shared physical database.
@@ -2204,6 +2214,28 @@ export async function readPublicFilterProjectionPage(
         const terminal = resolveIdentity(request.subject, observed.states).terminal;
         if (snapshot.build && snapshot.build.terminal_id !== terminal) return true;
         const at = sourceObservation(partition, home.epoch, snapshot.owner.position, snapshot.subject, terminal);
+        if (
+          retainOriginal &&
+          request.frontier === null &&
+          snapshot.rows.length < snapshot.selectionLimit &&
+          observed.heads.size < request.inputLimit
+        ) {
+          // This callback runs only with the complete identity roster, no
+          // external tuple reads and all decisions in the last snapshot.
+          // Exactly-full pages still need an indexed successor to prove EOF.
+          const witness = (
+            await client.query<{ identity_pending: boolean }>(
+              checkOriginalProjectionSql,
+              sourceWitness(partition, at.epoch, at.position, home.position, snapshot.subject),
+            )
+          ).rows[0];
+          if (!witness || witness.identity_pending) {
+            write.result = witness ? 'identity_pending' : null;
+            return false;
+          }
+          write.complete = at;
+          return true;
+        }
         let build: OrdinaryWrite;
         if (cleanup) {
           build = await resumeOrdinaryProjectionCleanupOn(
@@ -2245,6 +2277,7 @@ export async function readPublicFilterProjectionPage(
       for (;;) {
         const window = identityWindow([...targetIds], targetIds.size * 8);
         delete write.result;
+        delete write.complete;
         try {
           await readIdentityWindows(config, accessPort, [window], meaning, deadline, {
             time: snapshot.time,
@@ -2416,6 +2449,30 @@ export async function readPublicFilterProjectionPage(
       epoch: snapshot.owner.epoch,
       position: BigInt(snapshot.privacyPosition),
     });
+    if (write.complete) {
+      // Only readOriginalPublicFilterProjectionPage can consume this value.
+      // Its winning replay row holds the entire selection and all heads. The
+      // unique page identity cannot resume any reader's mutable build.
+      if (nextCursor.phase !== 'dependencies' || !heads.size || heads.size >= request.inputLimit)
+        throw new Error('Incomplete native projection cannot close an original');
+      const requiredHeads = [...heads.values()].sort((a, b) => a.partition - b.partition);
+      cost.inputKeys = Math.max(cost.inputKeys, requiredHeads.length);
+      cost.dependencyPoints += requiredHeads.length;
+      const build = randomUUID();
+      const continuation = cursorToken(config.routeKey, build, 1n, {
+        phase: 'dependencies',
+        partition: requiredHeads.at(-1)!.partition,
+      });
+      return {
+        status: 'complete',
+        source: write.complete,
+        records,
+        repairLocators,
+        frontier: { build, generation: 1n, continuation },
+        requiredHeads,
+        cost,
+      };
+    }
     let retained = snapshot.build;
     if (write.result !== undefined || !request.frontier || cleanup) {
       const stored =
@@ -2655,7 +2712,7 @@ export async function readOriginalPublicFilterProjectionPage(
   const retained = await lookup();
   if (retained) return addCost(retained, { inputKeys: 1 });
 
-  const produced = await readPublicFilterProjectionPage(config, request, accessPort);
+  const produced = await produceProjection(config, request, accessPort, true);
   if (produced.status !== 'progress' && produced.status !== 'complete') return addCost(produced, { inputKeys: 1 });
   const page = addCost(produced, { inputKeys: 1, frontierWrites: 1 });
   const pageData = encodeReplayValue(page);

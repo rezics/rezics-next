@@ -851,7 +851,18 @@ test('native Subject enrollment prepares disjoint ranges and rechecks the origin
   }
 }, 60_000);
 
-test('canonical retained observation execution joins preserve complete compiler keys', async () => {
+test(
+  'canonical retained observation execution joins preserve complete compiler keys',
+  () => canonicalObservation('segments'),
+  300000,
+);
+test(
+  'direct observations with the same original distinguish pinned recovery from ambiguity',
+  () => canonicalObservation('direct'),
+  300000,
+);
+
+async function canonicalObservation(storage: 'direct' | 'segments') {
   const { createPublicFilterCustody, readGenerationPublicationCustody } =
     await import('../../src/search/public-filter-custody.ts');
   const { createOpenSearch } = await import('../../src/search/opensearch.ts');
@@ -932,37 +943,49 @@ test('canonical retained observation execution joins preserve complete compiler 
       generation: 1n,
     };
     const after = ['Native public filter', book];
-    expect(
-      await custody.appendPreparationSegment(
-        {
-          ...build,
-          consumer: registered.consumer,
-          expected: { rawCount: 0, outputCount: 0, after: undefined },
-          entries: [
+    if (storage === 'segments')
+      expect(
+        await custody.appendPreparationSegment(
+          {
+            ...build,
+            consumer: registered.consumer,
+            expected: { rawCount: 0, outputCount: 0, after: undefined },
+            entries: [
+              {
+                rawOrdinal: 0,
+                outputOrdinal: 0,
+                payload: { hit: { id: book, sort: after }, owner: { original: book, terminal: book } },
+              },
+            ],
+            after,
+            rawExhausted: true,
+          },
+          readContext(),
+        ),
+      ).toMatchObject({ status: 'appended' });
+    const retained =
+      storage === 'direct'
+        ? await custody.retainPrepared(
             {
-              rawOrdinal: 0,
-              outputOrdinal: 0,
-              payload: { hit: { id: book, sort: after }, owner: { original: book, terminal: book } },
+              ...build,
+              covered: begun.bootstrap.covered,
+              rows: [{ original: book, terminal: book }],
+              expiresAt: Date.now() + 60000,
             },
-          ],
-          after,
-          rawExhausted: true,
-        },
-        readContext(),
-      ),
-    ).toMatchObject({ status: 'appended' });
-    const retained = await custody.retainPreparedSegments(
-      {
-        ...build,
-        covered: begun.bootstrap.covered,
-        build: begun.bootstrap.id,
-        generation: 1n,
-        rawCount: 1,
-        outputCount: 1,
-        expiresAt: Date.now() + 60000,
-      },
-      readContext(),
-    );
+            readContext(),
+          )
+        : await custody.retainPreparedSegments(
+            {
+              ...build,
+              covered: begun.bootstrap.covered,
+              build: begun.bootstrap.id,
+              generation: 1n,
+              rawCount: 1,
+              outputCount: 1,
+              expiresAt: Date.now() + 60000,
+            },
+            readContext(),
+          );
     expect(retained.status).toBe('retained');
     if (retained.status !== 'retained') throw new Error(retained.reason);
     const adopted = await binding.adopt({ bootstrap: begun.bootstrap.id, queried: retained.queried }, readContext());
@@ -1052,11 +1075,29 @@ test('canonical retained observation execution joins preserve complete compiler 
         ),
       ).toMatchObject({ reason: 'definition_missing' });
       const sibling = await retainDirect(begun.bootstrap.id, 1n);
-      if (sibling.status !== 'retained') throw new Error(sibling.reason);
-      extraRetained.push(sibling.queried);
-      expect(await readOriginal()).toMatchObject({ reason: 'definition_missing' });
-      expect(await readOriginal(retained.queried.snapshot.observation)).toMatchObject({ queried: retained.queried });
-      expect(await readOriginal(sibling.queried.snapshot.observation)).toMatchObject({ queried: sibling.queried });
+      if (storage === 'segments') {
+        // Segmented storage uses an empty direct-row placeholder, even for
+        // a nonempty result. Neither row set may borrow this generation.
+        expect(sibling).toMatchObject({ reason: 'binding_mismatch' });
+        expect(
+          await custody.retainPrepared(
+            {
+              ...build,
+              covered: begun.bootstrap.covered,
+              rows: [],
+              expiresAt: Date.now() + 60000,
+            },
+            readContext(),
+          ),
+        ).toMatchObject({ reason: 'binding_mismatch' });
+        expect(await readOriginal()).toMatchObject({ queried: retained.queried });
+      } else {
+        if (sibling.status !== 'retained') throw new Error(sibling.reason);
+        extraRetained.push(sibling.queried);
+        expect(await readOriginal()).toMatchObject({ reason: 'definition_missing' });
+        expect(await readOriginal(retained.queried.snapshot.observation)).toMatchObject({ queried: retained.queried });
+        expect(await readOriginal(sibling.queried.snapshot.observation)).toMatchObject({ queried: sibling.queried });
+      }
       // Closing Search custody invalidates this immutable observation without borrowing another cut.
       await custody.closeObservation(retained.queried, search, readContext());
       expect(await readOriginal(retained.queried.snapshot.observation)).toMatchObject({ queried: null });
@@ -1072,7 +1113,7 @@ test('canonical retained observation execution joins preserve complete compiler 
     if (created) await search.request('DELETE', `/${index}`);
     await f.close();
   }
-}, 300000);
+}
 
 test('adopted serving handoff preserves live work and releases only the exact interrupted registration', async () => {
   const { createPublicFilterCustody } = await import('../../src/search/public-filter-custody.ts');
@@ -1654,8 +1695,18 @@ test('native Source repair receipts revalidate original steps, replay, and curre
       }
       found = true;
       const stepInput = { ...original, predecessor: frontier };
-      // A second consumer replaces the mutable projection build before this
-      // execution verifies the exact Source page it already retained.
+      // A single complete original must not evict another reader's build or
+      // advance the shared Source clock in order to store its replay proof.
+      if (repair.projection.status !== 'complete') throw new Error('Expected a self-contained native projection');
+      const originalId = repair.projection.frontier.build;
+      const mutable = await f.db.pool.query(
+        `SELECT 1 FROM semantic.public_filter_projection_build WHERE build_id=$1
+         UNION ALL SELECT 1 FROM semantic.public_filter_projection_head WHERE build_id=$1`,
+        [originalId],
+      );
+      expect(mutable.rowCount).toBe(0);
+      // Another consumer now establishes a real, independently resumable
+      // build before this execution verifies the exact original.
       const competing = await publicFilterSource(f.config).readPublicFilterProjectionPage({
         subject: book,
         meaning: f.meaning,
@@ -1684,6 +1735,8 @@ test('native Source repair receipts revalidate original steps, replay, and curre
       const replay = await recovered.repairPage(request, readContext());
       expect(replay.status).toBe('progress');
       if (replay.status !== 'progress') throw new Error('Lost-response replay did not recover the native step');
+      const recoveredPage = replay.repairs.find((entry) => entry.source.subject === book)?.projection;
+      expect(recoveredPage).toMatchObject({ status: 'complete', frontier: { build: originalId } });
       expect(replay.frontier).toBe(page.frontier);
       expect(replay.repairs.map((entry) => entry.receipt.step)).toEqual(
         page.repairs.map((entry) => entry.receipt.step),
@@ -1752,8 +1805,30 @@ test('native Source repair receipts revalidate original steps, replay, and curre
 }, 300000);
 
 test('Native public Source repair step and complete original cut are durably revalidated before joining genuine Search dispatch settlement without current ACK or incomplete enumeration substitutes', async () => {
-  const { readPublicFilterConsumerCustody, readPublicFilterRepairSettlement } =
+  const { readPublicFilterConsumerCustody, readPublicFilterRepairSettlement, withPublicFilterRepairAllowance } =
     await import('../../src/search/public-filter-custody.ts');
+  // Like the actual publication worker, fund a fresh independent maintenance
+  // turn by its native inputs. The reader still charges every row and call.
+  const verify = <T>(read: () => Promise<T>) =>
+    withPublicFilterRepairAllowance(
+      {
+        statements: 0,
+        rows: 0,
+        bytes: 0,
+        engineRequests: 0,
+        inputKeys: 0,
+        candidates: 0,
+        accessPoints: 0,
+        dependencyPoints: 0,
+        engineSearches: 0,
+        engineIteratorSteps: 0,
+        outputSlots: 0,
+        resultWrites: 0,
+        frontierWrites: 0,
+      },
+      read,
+      true,
+    );
   const { publicFilterSource } = await nativeProducer();
   const f = await fixture({ isolated: true });
   let consumer: Awaited<ReturnType<typeof consumerFixture>> | undefined;
@@ -1869,14 +1944,16 @@ test('Native public Source repair step and complete original cut are durably rev
     // An existing live target acknowledgement cannot replace the original cut's unfinished Source frontier.
     expect(
       (
-        await readPublicFilterRepairSettlement(
-          f.db.pool,
-          { queried: query.queried, execution: query.execution },
-          readContext(),
+        await verify(() =>
+          readPublicFilterRepairSettlement(
+            f.db.pool,
+            { queried: query.queried, execution: query.execution },
+            readContext(),
+          ),
         )
       ).status,
     ).not.toBe('settled');
-    expect((await binding.settle(request, readContext())).status).not.toBe('joined');
+    expect((await verify(() => binding.settle(request, readContext()))).status).not.toBe('joined');
 
     let settled = false;
     for (let attempt = 0; attempt < 10_000; attempt++) {
@@ -1909,14 +1986,16 @@ test('Native public Source repair step and complete original cut are durably rev
     expect(complete.frontier).toBeNull();
     expect(complete.predecessor).toBe(predecessor);
 
-    const dispatch = await readPublicFilterRepairSettlement(
-      f.db.pool,
-      { queried: query.queried, execution: query.execution },
-      readContext(),
+    const dispatch = await verify(() =>
+      readPublicFilterRepairSettlement(
+        f.db.pool,
+        { queried: query.queried, execution: query.execution },
+        readContext(),
+      ),
     );
     expect(dispatch.status).toBe('settled');
     if (dispatch.status !== 'settled') throw new Error(`Native Search settlement ${dispatch.status}`);
-    const joined = await binding.settle(request, readContext());
+    const joined = await verify(() => binding.settle(request, readContext()));
     expect(joined.status).toBe('joined');
     if (joined.status !== 'joined') throw new Error(`Native Source settlement ${joined.status}`);
     expect(joined.queried).toEqual(query.queried);

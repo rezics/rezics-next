@@ -62,10 +62,10 @@ type DiscoveryConfiguration = {
     terminalAsOf?(physical: {
         physicalTarget: string;
         incarnation: string;
-    }): ReturnType<DiscoveryConfiguration['asOf']>;
+    }, empty?: boolean): ReturnType<DiscoveryConfiguration['asOf']>;
     now(): number;
     openHomeOrder?(plan: import('./discovery-api.ts').DiscoveryConsumerCaptureInput, cursor: string | undefined, binding: import('./cursor.ts').SearchCursorBinding, now: number): Promise<HomeOrderedRead | undefined>;
-    asOf(queried: PublicFilterQueriedObservation): Promise<string | import('./search-context.ts').SearchObservation>;
+    asOf(queried: PublicFilterQueriedObservation, empty?: boolean): Promise<string | import('./search-context.ts').SearchObservation>;
     prepareConceptFilter?(input: Readonly<{
         principal: string;
         request: unknown;

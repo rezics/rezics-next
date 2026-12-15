@@ -463,6 +463,25 @@ export function createClassificationBallotRelay(
 ): Relay {
   return {
     consumer: CONSUMER,
+    ...((!capabilities || capabilities.projectBatch === projectBatch) && {
+      projectionPage: {
+        unaffected(envelopes: readonly Envelope[]) {
+          for (const envelope of envelopes) {
+            validateEnvelope(envelope);
+            for (const event of envelope.events) {
+              validateEventAddress(event, envelope);
+              if (
+                ACTOR_LIFECYCLE.has(event.type) ||
+                event.type === CLASSIFICATION_BALLOT_CHANGED ||
+                event.type === CLASSIFICATION_BALLOT_CLEANUP
+              )
+                return false;
+            }
+          }
+          return true;
+        },
+      },
+    }),
     run(partition) {
       return (capabilities?.projectBatch ?? projectBatch)(pool, {
         consumer: CONSUMER,

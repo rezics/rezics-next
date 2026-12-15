@@ -54,6 +54,7 @@ test('a newly committed identity wake gets a bounded turn during effects backlog
   const releaseOldest = Promise.withResolvers<void>();
   const wakeDiscovered = Promise.withResolvers<void>();
   const replayDiscovered = Promise.withResolvers<void>();
+  let previousWake: typeof wakeDiscovered | undefined;
   const wakeAccepted = Promise.withResolvers<void>();
   const ordinaryHomesFinished = Promise.withResolvers<void>();
   const timeout = AbortSignal.timeout(12_000);
@@ -109,9 +110,13 @@ test('a newly committed identity wake gets a bounded turn during effects backlog
           async scanPriority(client) {
             const homes = await scanPriority(client);
             if (homes.some((home) => home.partition_no === partition && BigInt(home.position) === 151n)) {
-              wakeDiscovered.resolve();
-              if (firstReceipt) replayDiscovered.resolve();
-            }
+              // The scheduler installs the scan only after this hook returns.
+              // The next serial tick proves that the prior wake had its turn
+              // to enter the queue while the only grant was still occupied.
+              const wake = firstReceipt ? replayDiscovered : wakeDiscovered;
+              if (previousWake === wake) wake.resolve();
+              previousWake = wake;
+            } else previousWake = undefined;
             return homes;
           },
           async run(home) {

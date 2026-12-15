@@ -9,6 +9,7 @@ import {
   type JobContext,
 } from '../../http/admission.ts';
 import { ProblemError } from '../../http/problem-error.ts';
+import type { BookReturn } from './public-book-issuers.ts';
 import type { AccessClient } from '../../request/access.ts';
 import {
   STOCK_BOOK_RANK_GROUP_LIMIT,
@@ -23,33 +24,48 @@ type OpeningCheck = (client?: AccessClient) => Promise<void>;
 export type DeferBookOpeningCheck = (check: OpeningCheck) => void;
 
 type Opening<Prepared, Page, GroupOpening> = {
+  cursor?: string;
+  reentry?: true;
   joinDuringCapture?: boolean;
   prepare(permit: AdmissionYield, groupOpening?: GroupOpening, deferCheck?: DeferBookOpeningCheck): Promise<Prepared>;
   read(permit: AdmissionYield, prepared: Prepared, stock?: StockBookRankOpening): Promise<Page>;
   share?: Readonly<{
     check(prepared: Prepared, client: AccessClient, time: AuthoritativeTime): Promise<boolean>;
-    reply(page: Page, cursors: StockBookPageCursors): Page | undefined;
+    reply(page: Page, cursors: StockBookPageCursors, group: string): Page | undefined;
   }>;
 };
 
 /** A locally delivered rank can fund one immediate continuation's waiting preference. */
 export function createBookRankContinuations() {
-  type Credit = { request: string; expires: number };
+  type Credit = { request: string; expires: number; group?: string; session?: string; pending?: BookReturn };
   const listeners = new WeakMap<Admission, Map<string, Credit>>();
   return {
-    issue(admission: Admission, request: string, cursor: string) {
+    issue(
+      admission: Admission,
+      request: string,
+      cursor: string,
+      group?: string,
+      session?: string,
+      pending?: BookReturn,
+    ) {
       const credits = listeners.get(admission) ?? new Map<string, Credit>();
       listeners.set(admission, credits);
       credits.delete(cursor);
       if (credits.size >= ADMISSION_LIMITS.queue) credits.delete(credits.keys().next().value!);
-      credits.set(cursor, { request, expires: Date.now() + DEFAULT_REQUEST_DEADLINE_MS });
+      credits.set(cursor, {
+        request,
+        expires: Date.now() + DEFAULT_REQUEST_DEADLINE_MS,
+        ...(group && { group }),
+        ...(session && { session }),
+        ...(pending && { pending }),
+      });
     },
     claim(admission: Admission, request: string, cursor: string) {
       const credits = listeners.get(admission);
       const credit = credits?.get(cursor);
-      if (!credits || !credit || credit.request !== request) return false;
+      if (!credits || !credit || credit.request !== request) return;
       credits.delete(cursor);
-      return credit.expires > Date.now();
+      if (credit.expires > Date.now()) return credit;
     },
   };
 }
@@ -70,13 +86,15 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
   type Group = { members: Member[]; dispatched: boolean };
   const queues = new WeakMap<Admission, Map<string, Group>>();
 
+  const stage = ({ cursor, reentry }: Opening<Prepared, Page, GroupOpening>) =>
+    cursor && !reentry ? 'continuation' : 'entry';
   const individually = (admission: Admission, job: JobContext, opening: Opening<Prepared, Page, GroupOpening>) =>
-    admission.run('normal', job, async (permit) => opening.read(permit, await opening.prepare(permit)));
+    admission.run('normal', job, async (permit) => opening.read(permit, await opening.prepare(permit)), stage(opening));
 
   async function serve(admission: Admission, group: Group, close: () => void) {
     const fallback: Member[] = [];
     try {
-      await admission.run('normal', { deadline: group.members[0]!.job.deadline }, async (permit) => {
+      const dispatch = async (permit: AdmissionYield) => {
         group.dispatched = true;
         // This permit now owns the dispatched originals. A member that needs an
         // independent retry must acquire its own queue position again.
@@ -187,6 +205,7 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
             if (member.settled || !ready || !share) continue;
             peers.push({
               member: member.rankMember,
+              ...(member.cursor && { cursor: member.cursor }),
               async check(client, time) {
                 const current = () =>
                   !member.settled && !member.job.signal?.aborted && member.job.deadline > Date.now();
@@ -203,45 +222,55 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
         let authorized: ReadonlySet<string> | undefined;
         let createCursors: (() => Promise<StockBookPageCursors>) | undefined;
         let sealed = false;
-        const opening: StockBookRankOpening | undefined =
-          borrowers.length || joinDuringCapture
+        async function seal() {
+          if (sealed) return borrowers;
+          sealed = true;
+          close();
+          const late = group.members.slice(initialEnd).filter((member) => !member.settled && member.share);
+          if (late.length > 0) await admission.pauseNormalMember(permit, lead.job, async () => preparePeers(late));
+          for (const member of late) {
+            if (member.settled || !opened.has(member)) continue;
+            followers.push(member);
+            borrowers.push(member.rankMember);
+          }
+          return borrowers;
+        }
+        function pageShare() {
+          return peers.length
+            ? {
+                group: lead.rankMember.id,
+                peers,
+                confirm(members: ReadonlySet<string>) {
+                  authorized = members;
+                },
+                retainCursors(create: () => Promise<StockBookPageCursors>) {
+                  createCursors = create;
+                },
+              }
+            : undefined;
+        }
+        const opening: StockBookRankOpening | undefined = lead.cursor
+          ? {
+              kind: 'continue',
+              seal,
+              get share() {
+                return pageShare();
+              },
+            }
+          : borrowers.length || joinDuringCapture
             ? {
                 kind: 'open',
                 members: borrowers,
-                ...(joinDuringCapture && {
-                  async seal() {
-                    if (sealed) return borrowers;
-                    sealed = true;
-                    close();
-                    const late = group.members.slice(initialEnd).filter((member) => !member.settled && member.share);
-                    if (late.length > 0)
-                      await admission.pauseNormalMember(permit, lead.job, async () => preparePeers(late));
-                    for (const member of late) {
-                      if (member.settled || !opened.has(member)) continue;
-                      followers.push(member);
-                      borrowers.push(member.rankMember);
-                    }
-                    return borrowers;
-                  },
-                }),
+                ...(joinDuringCapture && { seal }),
                 retained(value) {
                   rank = value;
                 },
                 get share() {
-                  return peers.length
-                    ? {
-                        peers,
-                        confirm(members: ReadonlySet<string>) {
-                          authorized = members;
-                        },
-                        retainCursors(create: () => Promise<StockBookPageCursors>) {
-                          createCursors = create;
-                        },
-                      }
-                    : undefined;
+                  return pageShare();
                 },
               }
             : undefined;
+        let failure: unknown;
         try {
           const { member, prepared } = leader;
           const page = await admission.runNormalMember(permit, member.job, () =>
@@ -250,6 +279,7 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
           primary = { page };
           member.answer.resolve(page);
         } catch (error) {
+          failure = error;
           leader.member.answer.reject(error);
         } finally {
           if (joinDuringCapture) {
@@ -262,36 +292,41 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
 
         for (const member of followers) {
           if (member.settled) continue;
-          if (!rank) {
+          if (!rank && !lead.cursor) {
             fallback.push(member);
             continue;
           }
           let preparedToRead = false;
           try {
-            const borrowed: StockBookRankOpening = {
-              kind: 'borrow',
-              rank,
-              member: member.rankMember,
-              group: borrowers,
-            };
             member.answer.resolve(
               await admission.runNormalMember(permit, member.job, async () => {
                 if (primary && createCursors && authorized?.has(member.rankMember.id) && member.share) {
                   preparedToRead = true;
                   const cursors = await createCursors();
                   requireLiveJob(member.job);
-                  const reply = member.share.reply(primary.page, cursors);
+                  const reply = member.share.reply(primary.page, cursors, lead.rankMember.id);
                   if (reply !== undefined) return reply;
                 }
+                // A continuation spends its credit once. It can neither borrow
+                // an opening nor replay a failed disclosure as a new read.
+                if (lead.cursor && primary && authorized && !authorized.has(member.rankMember.id))
+                  throw new ProblemError('forbidden');
+                if (!rank) throw failure ?? new ProblemError('index_not_ready');
                 const prepared = opened.get(member) ?? {
                   prepared: await member.prepare(permit, member.beforeDispatch ? groupOpening : undefined),
                 };
                 preparedToRead = true;
-                return member.read(permit, prepared.prepared, borrowed);
+                return member.read(permit, prepared.prepared, {
+                  kind: 'borrow',
+                  rank,
+                  member: member.rankMember,
+                  group: borrowers,
+                });
               }),
             );
           } catch (error) {
             if (
+              !lead.cursor &&
               preparedToRead &&
               error instanceof ProblemError &&
               ['search_restart_required', 'index_not_ready'].includes(error.code)
@@ -300,7 +335,9 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
             else member.answer.reject(error);
           }
         }
-      });
+      };
+      const first = group.members[0]!;
+      await admission.run('normal', { deadline: first.job.deadline }, dispatch, stage(first));
     } catch (error) {
       for (const member of group.members) member.answer.reject(error);
     } finally {
@@ -311,12 +348,7 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
     }
   }
 
-  return function open(
-    key: string,
-    admission: Admission,
-    job: JobContext,
-    opening: Opening<Prepared, Page, GroupOpening>,
-  ) {
+  function open(key: string, admission: Admission, job: JobContext, opening: Opening<Prepared, Page, GroupOpening>) {
     requireLiveJob(job);
     const queue = queues.get(admission) ?? new Map<string, Group>();
     queues.set(admission, queue);
@@ -331,6 +363,8 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
       job,
       rankMember: { id: randomUUID(), deadline: job.deadline },
       answer,
+      ...(opening.cursor && { cursor: opening.cursor }),
+      ...(opening.reentry && { reentry: true }),
       prepare: AsyncLocalStorage.bind(opening.prepare),
       read: AsyncLocalStorage.bind(opening.read),
       ...(opening.share && {
@@ -364,5 +398,8 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
     }
     if (group.members.length === STOCK_BOOK_RANK_GROUP_LIMIT) close();
     return result;
-  };
+  }
+  return Object.assign(open, {
+    enrolling: (admission: Admission, key: string) => !!queues.get(admission)?.has(key),
+  });
 }

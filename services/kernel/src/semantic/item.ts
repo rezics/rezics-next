@@ -51,6 +51,31 @@ export function statementSlotId(subject: string, property: string): string {
   return items().statementSlotId(subject, property);
 }
 
+// Deterministic routing only. Keep no Fact, visibility, authorization or
+// selected candidate. A different item application has its own namespace.
+const detailSlots = new WeakMap<ReturnType<typeof items>, Map<string, Map<string, string>>>();
+
+export function detailSlotId(subject: string, property: string): string {
+  const application = items();
+  if (property.length > 256 || subject.length !== 36) return application.statementSlotId(subject, property);
+  let recent = detailSlots.get(application);
+  if (!recent) {
+    recent = new Map();
+    detailSlots.set(application, recent);
+  }
+  let slots = recent.get(subject);
+  if (!slots) {
+    if (recent.size >= 256) recent.delete(recent.keys().next().value!);
+    slots = new Map();
+    recent.set(subject, slots);
+  }
+  const held = slots.get(property);
+  if (held) return held;
+  const id = application.statementSlotId(subject, property);
+  if (slots.size < 64) slots.set(property, id);
+  return id;
+}
+
 export function relationSlotId(
   subject: string,
   property: string,

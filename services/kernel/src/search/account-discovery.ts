@@ -14,17 +14,19 @@ import {
 } from './discovery-copy-intent.ts';
 import {
   createBookBirthAdmission,
-  MAX_BOOK_BIRTH_ITEM_BYTES,
   type BookBirthAdmission,
   type BookBirthDisposition,
   type BookBirthWrite,
 } from './discovery-book-dispatch.ts';
-import { discoveryBookRankFilter } from './discovery-book-rank-filter.ts';
+import { discoveryBookRankFilter, type BookRankFilter } from './discovery-book-rank-filter.ts';
+import { bookBirthAnalysisFor } from './book-birth-analysis.ts';
+import { indexedBookTerms } from './book-rank-terms.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection, discardConnection } from '../database/pool.ts';
 import { isPostgresServerError, isPostgresTransactionAbort } from '../database/bounded-read-lifetime.ts';
-import { awaitRelayTransport } from '../events/relay-transport.ts';
+import { awaitRelayTransport, settleRelayInputs } from '../events/relay-transport.ts';
+import { isScheduledRelay } from '../events/scheduled-checkpoints.ts';
 import { createBookIndexSourceAdmission, readCreditIndexSnapshot } from './credit-index.ts';
 import { noEffect, runCommand } from '../command/command.ts';
 import { activeRelease } from '../semantic/definitions.ts';
@@ -59,7 +61,7 @@ import {
   matchDiscoveryPhysicalTarget,
   requireDiscoveryIndexFormat,
 } from './indices.ts';
-import { createDiscoveryBookRefresh } from './discovery-book-visibility.ts';
+import { createDiscoveryBookRefresh, DISCOVERY_BOOK_REFRESH_SPACING_MS } from './discovery-book-visibility.ts';
 import {
   writeDiscoveryActions,
   writeDiscoveryBookBirthItems,
@@ -809,16 +811,21 @@ export function createDiscoveryProjection(options: {
         pool,
         search,
         target,
-        async (client, index, oneServingCopy) => {
+        async (client, index, oneServingCopy, heldHomes) => {
           if (!oneServingCopy) return ordinary;
-          const results: PromiseSettledResult<BookBirthDisposition>[] = [];
+          // An unheld home receives no attempt, transport or result from this
+          // group. It must obtain its own custody through ordinary admission.
+          const held = new Set(heldHomes);
+          const admitted = writes.filter((write) => held.has(write.home));
+          if (!admitted.length) return ordinary;
+          const results: PromiseSettledResult<BookBirthDisposition>[] = [...ordinary];
           const pending: { write: BookBirthWrite; offset: number }[] = [];
           let freshAttempts: ReadonlyMap<string, string> | undefined;
           try {
             freshAttempts = await retainFreshDiscoveryBookBirths(
               client,
               target,
-              writes.map(({ intent }) => intent),
+              admitted.map(({ intent }) => intent),
             );
           } catch (error) {
             // These errors prove the single statement aborted before any external write.
@@ -830,6 +837,7 @@ export function createDiscoveryProjection(options: {
               throw error;
           }
           for (const [offset, write] of writes.entries()) {
+            if (!held.has(write.home)) continue;
             try {
               if (await write.retain(client, index, freshAttempts?.get(write.intent.key.id)))
                 pending.push({ write, offset });
@@ -857,7 +865,7 @@ export function createDiscoveryProjection(options: {
         },
         false,
         undefined,
-        { homes: writes.map(({ home }) => home) },
+        { homes: writes.map(({ home }) => home), allowPartial: true },
         true,
       );
     } catch (error) {
@@ -870,11 +878,15 @@ export function createDiscoveryProjection(options: {
   const metadataProducers = options.metadataProducers ?? {};
   let metadataPopulationOwners: Promise<ReadonlySet<string>> | undefined;
   let documentMapping: Promise<void> | undefined;
+  const preparedRank = new WeakMap<AnyDiscoveryIndexAction, BookRankFilter>();
   const accounts = registry.get('account');
   if (accounts.owner !== 'accounts') throw new TypeError('Account source is required');
   const subject = registry.entries.find((entry) => entry.owner === 'semantic');
+  const birthAnalysis = bookBirthAnalysisFor(search, discoveryIndexName(target.prefix, target.generation));
   const bookIndexSource =
-    subject?.owner === 'semantic' ? createBookIndexSourceAdmission(subject.source, pool) : undefined;
+    subject?.owner === 'semantic'
+      ? createBookIndexSourceAdmission(subject.source, pool, 'discovery', listing)
+      : undefined;
 
   function checkDocumentMapping() {
     // A transient mapping error must leave this installed projection retryable.
@@ -893,6 +905,7 @@ export function createDiscoveryProjection(options: {
     chunk: readonly DiscoveryKey[],
     atLeast: bigint,
     ordinaryBookBirth = false,
+    boundBirth = false,
   ): Promise<DiscoveryIndexAction[]> {
     await checkDocumentMapping();
     const index = discoveryIndexName(target.prefix, target.generation);
@@ -933,10 +946,10 @@ export function createDiscoveryProjection(options: {
       }
     } else {
       if (!subject || subject.owner !== 'semantic') throw new Error('Subject source is required');
-      const snapshot =
-        ordinaryBookBirth && ids.length === 1 && bookIndexSource
-          ? await bookIndexSource(partition, ids[0]!).read(atLeast)
-          : await readCreditIndexSnapshot(subject.source, partition, ids);
+      const birthSource = ordinaryBookBirth && ids.length === 1 ? bookIndexSource?.(partition, ids[0]!) : undefined;
+      const snapshot = birthSource
+        ? await birthSource.read(atLeast)
+        : await readCreditIndexSnapshot(subject.source, partition, ids);
       validateObservation(snapshot, partition, ids, atLeast, true);
       const kinds = new Map<string, Set<string>>();
       for (const key of chunk) {
@@ -951,11 +964,24 @@ export function createDiscoveryProjection(options: {
       const listingIds = keyedSnapshot.subjects
         .filter((row) => row.visibility === 'visible' && row.redirect === null)
         .map(({ id }) => id);
-      const [counts, prepared] = await Promise.allSettled([
+      const raw = discoveryDocumentActions(registry, { owner, snapshot: keyedSnapshot }, chunk, new Map());
+      const original = boundBirth && raw.length === 1 ? raw[0] : undefined;
+      const originalBook =
+        search.bookRankTerms &&
+        original?.op === 'index' &&
+        original.document.owner === 'semantic' &&
+        original.document.kind === 'schema:Book'
+          ? original.document
+          : undefined;
+      const analysis =
+        ordinaryBookBirth && original?.op === 'index' ? birthAnalysis(target.incarnation, target.uuid) : undefined;
+      const rank = originalBook && discoveryBookRankFilter(originalBook);
+      const [counts, prepared, terms] = await settleRelayInputs(
+        ordinaryBookBirth ? pool : undefined,
         Promise.resolve().then(async () => {
           const values = new Map<string, number>();
           if (listingIds.length === 0) return values;
-          const observed = await listing.read(partition, listingIds);
+          const observed = birthSource?.listing(snapshot) ?? (await listing.read(partition, listingIds));
           for (const id of listingIds) {
             const count = observed.get(id) ?? 0;
             if (!Number.isSafeInteger(count) || count < 0) throw new TypeError('Invalid Subject discovery document');
@@ -963,18 +989,21 @@ export function createDiscoveryProjection(options: {
           }
           return values;
         }),
-        Promise.resolve().then(() =>
-          prepareBoundedSortKeys(
-            search,
-            index,
-            discoveryDocumentActions(registry, { owner, snapshot: keyedSnapshot }, chunk, new Map()),
-          ),
-        ),
-      ]);
-      // Drain both independent reads before returning. Keep the count at its existing position
+        [
+          Promise.resolve().then(() => prepareBoundedSortKeys(search, index, raw, analysis)),
+          // A known empty dimension already proves exclusion for every such view.
+          originalBook && rank && rank.keywords?.length !== 0 && rank.wordCount?.length !== 0
+            ? indexedBookTerms(search, target, originalBook, analysis)
+            : undefined,
+        ],
+      );
+      // Drain all independent reads before returning. Keep the count at its existing position
       // in the serialized document so a replay prepares the same body and fingerprint.
       if (counts.status === 'rejected') throw counts.reason;
       if (prepared.status === 'rejected') throw prepared.reason;
+      if (terms.status === 'rejected') throw terms.reason;
+      if (rank && prepared.value.length === 1)
+        preparedRank.set(prepared.value[0]!, terms.value ? { ...rank, terms: terms.value } : rank);
       for (const action of prepared.value) {
         if (action.op === 'index' && action.document.owner === 'semantic')
           action.document.public_collection_count = counts.value.get(action.document.id) ?? 0;
@@ -1056,7 +1085,7 @@ export function createDiscoveryProjection(options: {
             action.document.owner === 'semantic' &&
             action.document.kind === key.kind &&
             action.document.id === key.id && {
-              bookRankFilter: discoveryBookRankFilter(action.document),
+              bookRankFilter: preparedRank.get(action) ?? discoveryBookRankFilter(action.document),
               ...(births?.has(key.id) && { bookBirth: true as const }),
             }),
         });
@@ -1186,22 +1215,21 @@ export function createDiscoveryProjection(options: {
         captureKey === null &&
         action?.op === 'index' &&
         action.document.owner === 'semantic' &&
-        custody.admission?.grouped()
+        custody.admission?.eligible(dispatchBookBirths, ordinaryHome)
       ) {
         const index = discoveryIndexName(target.prefix, target.generation);
         const key = parseDiscoveryDocumentKey(registry, action.id);
         const body = discoveryBulkBody(registry, index, [action], { writeAlias: `${index}-write` });
-        if (
-          key.owner === 'semantic' &&
-          key.kind === 'schema:Book' &&
-          key.id === action.document.id &&
-          Buffer.byteLength(body) <= MAX_BOOK_BIRTH_ITEM_BYTES
-        ) {
+        if (key.owner === 'semantic' && key.kind === 'schema:Book' && key.id === action.document.id) {
           let retained: Pending[] = [];
           const result = await custody.admission.dispatch({
             action,
             body,
-            intent: { key, position: action.version, rankFilter: discoveryBookRankFilter(action.document) },
+            intent: {
+              key,
+              position: action.version,
+              rankFilter: preparedRank.get(action) ?? discoveryBookRankFilter(action.document),
+            },
             async retain(client, index, freshAttempt) {
               retained = freshAttempt
                 ? [{ action, key, bookWriteAttempt: freshAttempt }]
@@ -1293,15 +1321,27 @@ export function createDiscoveryProjection(options: {
       }),
     );
     const keys = [...unique.values()];
-    if (keys.length !== 1 || keys[0]?.owner !== 'semantic' || keys[0].kind !== 'schema:Book') {
-      admission?.skip();
+    if (
+      admission &&
+      (repair ||
+        keys.length !== 1 ||
+        keys[0]?.owner !== 'semantic' ||
+        keys[0].kind !== 'schema:Book' ||
+        !births?.has(keys[0].id) ||
+        !isScheduledRelay(pool) ||
+        !admission.eligible(dispatchBookBirths, partition))
+    ) {
+      admission.skip();
       admission = undefined;
     }
     for (const owner of ['semantic', 'accounts'] as const) {
       const owned = keys.filter((key) => key.owner === owner);
       const limit = owner === 'accounts' ? 100 : SEMANTIC_PROJECTION_CHUNK;
       for (let offset = 0; offset < owned.length; offset += limit) {
-        const actions = await prepareChunk(partition, owner, owned.slice(offset, offset + limit), atLeast, !!admission);
+        const chunk = owned.slice(offset, offset + limit);
+        const boundBirth =
+          !repair && chunk.length === 1 && chunk[0]!.kind === 'schema:Book' && births?.has(chunk[0]!.id) === true;
+        const actions = await prepareChunk(partition, owner, chunk, atLeast, !!admission, boundBirth);
         if (!actions.length) admission?.skip();
         if (
           actions.some((action) => discoveryPartition(parseDiscoveryDocumentKey(registry, action.id).id) !== partition)
@@ -1643,7 +1683,11 @@ export function createDiscoveryProjection(options: {
   return {
     project,
     createBookBirthAdmission: () =>
-      createBookBirthAdmission(dispatchBookBirths, (result) => awaitRelayTransport(pool, () => result)),
+      createBookBirthAdmission(
+        dispatchBookBirths,
+        (result) => awaitRelayTransport(pool, () => result),
+        DISCOVERY_BOOK_REFRESH_SPACING_MS / 2,
+      ),
     creditDependents,
     prepareRepair,
     applyRepair,

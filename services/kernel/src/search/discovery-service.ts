@@ -193,7 +193,10 @@ type DiscoveryConfiguration = {
     resume?: BookRankWindowCursor,
     ownerReadsFinished?: () => boolean,
   ): Promise<(Omit<RankedBookWindow, 'finish'> & { finishBook(): Promise<void> }) | undefined>;
-  terminalAsOf?(physical: { physicalTarget: string; incarnation: string }): ReturnType<DiscoveryConfiguration['asOf']>;
+  terminalAsOf?(
+    physical: { physicalTarget: string; incarnation: string },
+    empty?: boolean,
+  ): ReturnType<DiscoveryConfiguration['asOf']>;
   now(): number;
   openHomeOrder?(
     plan: import('./discovery-api.ts').DiscoveryConsumerCaptureInput,
@@ -201,7 +204,10 @@ type DiscoveryConfiguration = {
     binding: import('./cursor.ts').SearchCursorBinding,
     now: number,
   ): Promise<HomeOrderedRead | undefined>;
-  asOf(queried: PublicFilterQueriedObservation): Promise<string | import('./search-context.ts').SearchObservation>;
+  asOf(
+    queried: PublicFilterQueriedObservation,
+    empty?: boolean,
+  ): Promise<string | import('./search-context.ts').SearchObservation>;
   prepareConceptFilter?(
     input: Readonly<{
       principal: string;
@@ -544,6 +550,7 @@ function executeDiscoverySearch(
       let refill: PublicFilterConsumerRefill | undefined;
       let repair: PublicFilterConsumerJob | undefined;
       let resumeBook: BookRankWindowCursor | undefined;
+      let bookPublication: import('./search-context.ts').SearchObservation | undefined;
       let kindAfter = '';
       let kindPhysical: string | undefined;
       let terminalDirectory: { generation: number; scope: string } | undefined;
@@ -571,6 +578,7 @@ function executeDiscoverySearch(
       }
       const hitCursor = request.cursor;
       const homeCursor = isHomeViewCursor(hitCursor) ? hitCursor : undefined;
+      const returning = context.bookStockRank?.kind === 'continue' ? context.bookStockRank.share : undefined;
       if (hitCursor && !homeCursor) {
         const token = await decodeCursor(binding.operation, (candidate) =>
           decodeDiscoveryCursor(config.keys, candidate, hitCursor, now),
@@ -591,6 +599,18 @@ function executeDiscoverySearch(
           const { execution, consumed, kind } = token.state.retained;
           if (kind === 'complete-book-window') {
             resumeBook = { queried, execution, consumed };
+            bookPublication = token.state.retained.publication;
+            if (returning) {
+              if (principal !== 'anonymous' || queried.snapshot.kind !== 'pit')
+                throw new ProblemError('search_restart_required');
+              // A local credit only schedules the visit. Authenticate the whole
+              // cursor, including its exact execution and page boundary, afresh.
+              for (const peer of returning.peers) {
+                const candidate = peer.cursor && (await decodeDiscoveryCursor(config.keys, binding, peer.cursor, now));
+                if (!candidate || !candidate.ok || !isDeepStrictEqual(candidate.state, token.state))
+                  throw new ProblemError('search_restart_required');
+              }
+            }
           } else {
             observationOpened = true;
             repair = token.state.repair;
@@ -606,6 +626,7 @@ function executeDiscoverySearch(
           }
         }
       }
+      if (returning && !resumeBook) throw new ProblemError('search_restart_required');
       const conceptFilter =
         admitted.filter === undefined || !config.prepareConceptFilter
           ? undefined
@@ -897,7 +918,8 @@ function executeDiscoverySearch(
         if (terminal) {
           // Freshness is presentation evidence for this physical window.
           // Current native disclosure still closes the projected page.
-          if (terminalBook) observeBookFreshness(terminalBook, () => config.terminalAsOf!(terminalBook));
+          if (terminalBook)
+            observeBookFreshness(terminalBook, () => config.terminalAsOf!(terminalBook, !terminalBook.hits.length));
           if (resumeBook)
             for (const { key } of terminal.hits.slice(0, resumeBook.consumed)) seen.add(predicateIdentity(key));
           const { selected, current } = await selectRows(terminal.hits, true, terminalBook?.bookTerms);
@@ -980,7 +1002,9 @@ function executeDiscoverySearch(
               // Presentation evidence can run during current owner work.
               // FINAL still authorizes the exact ranked window after projection.
               const ranked = queried;
-              observeBookFreshness(ranked.consumer, () => config.asOf(ranked));
+              observeBookFreshness(ranked.consumer, () =>
+                config.asOf(ranked, window.exhausted && !result.hits.length && !hits.length),
+              );
             }
             const inRealm = new Set<string>();
             if (realmPopulation) {
@@ -1250,9 +1274,15 @@ function executeDiscoverySearch(
               bookFreshness.incarnation !== physical?.incarnation)
           )
             throw new ProblemError('search_restart_required');
-          const observed = home
+          const empty = exhausted && !hits.length;
+          const currentObservation = home
             ? new Date(home.cutAt).toISOString()
-            : await (bookFreshness?.observed ?? (terminal ? config.terminalAsOf!(terminal) : config.asOf(queried)));
+            : await (bookFreshness?.observed ??
+                (terminal ? config.terminalAsOf!(terminal, empty) : config.asOf(queried, empty)));
+          // The receiving listener still needs its current native observation.
+          // A complete public pair can only finish the original signed cut.
+          if (bookPublication && (!terminalBook || !exhausted)) throw new ProblemError('search_restart_required');
+          const observed = bookPublication ?? currentObservation;
           const projected: DiscoveryPage = {
             hits: boundMatchEvidencePage(
               hits.map((hit) => ({
@@ -1278,23 +1308,19 @@ function executeDiscoverySearch(
               : config.stockBookRank && bookView && !request.cursor && execution
                 ? (stockRank = coverage.retainStockRank?.(execution.execution, consumed))
                 : undefined;
+          const bookState = (cursor: BookRankWindowCursor): import('./cursor.ts').DiscoveryCursorState => ({
+            release: digest,
+            registry: registryDigest(),
+            queried: cursor.queried,
+            after: [],
+            retained: {
+              kind: 'complete-book-window',
+              execution: cursor.execution,
+              consumed: cursor.consumed,
+            },
+          });
           const bookNext = (cursor: BookRankWindowCursor) =>
-            encodeDiscoveryCursor(
-              config.keys,
-              binding,
-              {
-                release: digest,
-                registry: registryDigest(),
-                queried: cursor.queried,
-                after: [],
-                retained: {
-                  kind: 'complete-book-window',
-                  execution: cursor.execution,
-                  consumed: cursor.consumed,
-                },
-              },
-              now,
-            );
+            encodeDiscoveryCursor(config.keys, binding, bookState(cursor), now);
           projected.next = exhausted
             ? null
             : home
@@ -1341,8 +1367,17 @@ function executeDiscoverySearch(
                   now,
                 );
           projected.kinds.next = await kindsNext();
+          if (returning && terminalBook) {
+            returning.retainCursors(async () => ({
+              next: bookCursor ? await bookNext(bookCursor) : null,
+              kindsNext: await kindsNext(),
+            }));
+          }
           if (stockRank && context.bookStockRank?.kind === 'open') {
             const rank = stockRank;
+            if (execution && execution.window.exhausted && execution.window.examined === execution.result.hits.length) {
+              context.bookDisclosure?.session?.start(rank, execution.result.hits, binding, bookState(rank), now);
+            }
             context.bookStockRank.share?.retainCursors(async () => ({
               next: await bookNext(rank),
               kindsNext: await kindsNext(),

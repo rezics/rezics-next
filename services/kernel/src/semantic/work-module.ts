@@ -4,13 +4,17 @@ import {
   populateContextDirectory,
   registerContextDirectoryWork,
 } from './context-application.ts';
-import { relayConcurrencyForPool, startRelays } from '../events/relays.ts';
-import type { WorkContext, WorkModule } from '../work/registry.ts';
+import { startRelays } from '../events/relays.ts';
+import type { WorkContext, WorkModule, WorkService } from '../work/registry.ts';
 import type { Pool } from 'pg';
 import type { IdentityEpochParticipantPorts } from './contract/identity-epoch-ports.ts';
 import type { NativeSemanticDomain } from './adapters/native-domain.ts';
 import { bindDefaultSemanticDomain, registerSemanticDomain } from './adapters/registry.ts';
-import { runIdentityEpochBootstrapBatch, identityBootstrapWake } from './identity-epoch-bootstrap.ts';
+import {
+  runIdentityEpochBootstrapBatch,
+  identityBootstrapIdle,
+  identityBootstrapWake,
+} from './identity-epoch-bootstrap.ts';
 import {
   IDENTITY_EPOCH_BOOTSTRAP,
   IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED,
@@ -29,13 +33,11 @@ import { createAccess } from '../access/factory.ts';
 import { readMembershipWorkConfig } from '../access/membership-work-config.ts';
 import roles from '../access/resource-roles.json';
 import { createSubjectPagePublication } from './subject-page-publication.ts';
-import { createSubjectPagePublicationRelay } from './subject-page-publication-relay.ts';
+import { startRelationRelays } from './relation-relays.ts';
 import { createBookCardPublicationEffect } from './book-card-publication-store.ts';
 import { registerBookCardPublicationWork } from './book-card-publication-work.ts';
 import { createSemanticCopyWorkEvidencePort } from '../search/composition.ts';
 import { registerSubjectPagePublicationWork } from './publication-work.ts';
-import { contextRelationRepair, linkProjection, LINKS_CONSUMER } from './links.ts';
-import { importCatalogueLinkRelayObservers } from './import-catalogue-link-trace.ts';
 import { installIdentityEpochBootstrap } from './identity-epoch-bootstrap-install.ts';
 import { synchronizeAccountAgent } from '../access/account-agent-effect.ts';
 import type { SearchNativePorts } from '../search/composition.ts';
@@ -47,8 +49,10 @@ import { registerRecordRetentionWork } from './retention-work.ts';
 import { registerIdentityScopedObservationWork } from './identity-scoped-observations.ts';
 import { providerReviewProjection, registerProviderReviewWork } from './provider-review-queue.ts';
 import {
+  createCanonicalGenerationSource,
   createCanonicalGenerationWakeEffect,
   resumeCanonicalGenerationDelivery,
+  type EmptyCanonicalReceiver,
 } from './canonical-generation-delivery.ts';
 
 // Content binds the native canonical rebuild into its declared effects.
@@ -97,10 +101,12 @@ function installedDomain(composed: IdentityEpochParticipantPorts<Pool> | NativeS
   return { participants: composed, domain: null };
 }
 
-/** Native relation projection shares the worker pool and registered service lifecycle. */
+/** The executor owns one registration and one lifecycle for each consumer. */
 export function createSemanticWorkModule(
   composeParticipants: SemanticDomainComposer,
   composeSearchNativePorts?: SearchNativePortsComposer,
+  coverEmpty?: EmptyCanonicalReceiver,
+  separateRelations?: (routeKey: Uint8Array) => Promise<WorkService>,
 ): WorkModule {
   return {
     name: 'semantic',
@@ -117,7 +123,6 @@ export function createSemanticWorkModule(
       const binding = { pool: context.pool, access, clock: context.clock, routeKey: config.routeKey };
       const bookCardEvidence = createSemanticCopyWorkEvidencePort();
       const publication = createSubjectPagePublication(binding);
-      const relay = createSubjectPagePublicationRelay(binding);
       registerSubjectPagePublicationWork(context, publication);
       registerDefinitionCatalogueWork(context);
       const scheduleErasure = registerSemanticErasureWork(context);
@@ -141,7 +146,7 @@ export function createSemanticWorkModule(
       const wakeBootstrap = () => runIdentityEpochBootstrapBatch(context.pool);
       context.addEffects([
         createBookCardPublicationEffect(binding, bookCardEvidence),
-        createCanonicalGenerationWakeEffect(context.pool),
+        createCanonicalGenerationWakeEffect(context.pool, coverEmpty),
         contextDirectoryEffect(context.pool, context.clock),
         createSemanticErasureEffect(context.pool),
         createSemanticLocatorEffect(context.pool),
@@ -188,27 +193,24 @@ export function createSemanticWorkModule(
           name: 'identity_epoch_bootstrap',
           types: bootstrapWakeTypes,
           run: wakeBootstrap,
-          coordinateInput: { types: bootstrapWakeTypes, run: wakeBootstrap },
+          coordinateInput: { types: bootstrapWakeTypes, run: wakeBootstrap, idleAtAdmission: identityBootstrapIdle },
         },
       ]);
       context.addService(async () => {
-        await resumeCanonicalGenerationDelivery(context.pool);
+        await resumeCanonicalGenerationDelivery(context.pool, undefined, coverEmpty);
         await populateContextDirectory(context.pool, context.clock);
         await runCommand(context.pool, { partition: 0 }, async () => ({
           value: null,
           // Four bounded wake chains share the existing effect registration and queue limits.
           events: Array.from({ length: 4 }, (_, partition) => identityBootstrapWake(partition, 1n)),
         }));
-        return startRelays(
-          context.pool,
-          [
-            linkProjection(context.pool, contextRelationRepair(context.pool, config.routeKey), { repairSteps: 8 }),
-            providerReviewProjection(context.pool),
-            relay,
-          ],
-          { concurrency: relayConcurrencyForPool(context.pool), ...importCatalogueLinkRelayObservers(LINKS_CONSUMER) },
-        );
+        const review = providerReviewProjection(context.pool);
+        return separateRelations
+          ? startRelays(context.pool, [review])
+          : startRelationRelays(context.pool, context.clock, config.routeKey, review);
       });
+      if (separateRelations) context.addService(() => separateRelations(config.routeKey));
+      context.addService(() => createCanonicalGenerationSource(context.pool, coverEmpty).start());
     },
   };
 }

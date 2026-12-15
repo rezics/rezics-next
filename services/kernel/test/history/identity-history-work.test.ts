@@ -359,8 +359,8 @@ function originalEnvelope(): Envelope {
     data: {
       accountId,
       catalogueSubjectId: newId(0x9d10),
-      verificationReceiptId: randomUUID(),
-      receiptId: randomUUID(),
+      verificationReceiptId: newId(0x9d10),
+      receiptId: newId(0x9d10),
       requestedBy: accountId,
       kind: 'released',
       reason: null,

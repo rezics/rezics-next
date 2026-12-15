@@ -25,6 +25,8 @@ export type SearchRequestOptions = {
 };
 /** An instrumented transport can attach iterator counts from a checked profile of the same PIT query. */
 export type OpenSearch = {
+    /** The native transport can verify the analyzer and account for every search_text input. */
+    bookRankTerms?: true;
     /** The app's OpenSearch distribution checks each shard and the current index within one Book PIT request. */
     boundBookPit?: true;
     /** Single-node native reader comparison. Each serving claim still owns its own observation. */

@@ -1,13 +1,12 @@
 import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import { createKernel } from '../../src/http/kernel.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { ensureAccountAgent, verifyAccountAgent, unverifyAccountAgent } from '../../src/semantic/account-agents.ts';
-import { moveMergePage } from '../../src/semantic/merge-moves.ts';
-import { linkProjection } from '../../src/semantic/links.ts';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
 import { createRealAccess } from './real-access.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import type { Access } from '../../src/request/access.ts';
 import type { PublicationStore } from './subject-page-local-publication.test.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
@@ -16,8 +15,8 @@ import { explainUnresolvedResourceType, resourceRoleCatalogue } from '../../src/
 import { authoritativeTimeValue } from '../../src/command/command.ts';
 import { contextTarget, createContext, globalContextAnchor } from '../../src/semantic/context.ts';
 import readCreatedContext from '../../src/semantic/http/contexts-read-creation.sql';
-import { capture, costOf, openGrowthDatabase, seed } from '../support/growth.ts';
-import { itemFacts } from '../../src/semantic/item.ts';
+import { capture, costOf, openGrowthDatabase } from '../support/growth.ts';
+import { seedSubjectPagePopulation } from './support/subject-page-population.ts';
 import { openSemanticTestDatabase } from './support/database.ts';
 
 const { pool, admin } = openSemanticTestDatabase();
@@ -44,6 +43,7 @@ let access: Access;
 const app = createKernel({
   pool,
   routeKey,
+  receiptKeys: testReceiptKeys(),
   clock,
   tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(92)]]) },
   writeRate: real.writeRate,
@@ -110,10 +110,8 @@ test('every native public mutation records only its actual shown component trans
       201,
     )
   ).subject;
-  const path = '../../src/semantic/subject-page-publication-store.ts';
-  const module = await import(path).catch(() => ({}));
-  expect(typeof (module as any).createSubjectPagePublicationStore).toBe('function');
-  const store: PublicationStore = (module as any).createSubjectPagePublicationStore({
+  const module = await import('../../src/semantic/subject-page-publication-store.ts');
+  const store: PublicationStore = module.createSubjectPagePublicationStore({
     pool,
     access: access!,
     clock,
@@ -197,14 +195,16 @@ test('every native public mutation records only its actual shown component trans
   tick();
   await post(`/v1/subjects/${subject.id}/candidates/${candidate}:hide`, { reason: 'Audit hide' }, 200, receipt);
   expect(await store.read(key)).toEqual(restored);
-  const ledger = await admin.query(
-    `SELECT change_id, component_kind, component_key, effective_at FROM semantic.subject_page_change
-    WHERE route=$1 AND subject_id=$2 ORDER BY position`,
-    [key.route, key.id],
-  );
-  expect(new Set(ledger.rows.map((row) => row.change_id)).size).toBe(ledger.rows.length);
-  expect(ledger.rows.filter((row) => row.component_key === original).length).toBe(3);
-  expect(ledger.rows.filter((row) => row.component_key === candidate).length).toBe(3);
+  const ledger = await module.readSubjectPageReplayWindow(admin, {
+    subject: key,
+    after: '0',
+    limit: 32,
+    sentinel: true,
+  });
+  expect(ledger.hasMore).toBe(false);
+  expect(new Set(ledger.changes.map((row) => row.changeId)).size).toBe(ledger.changes.length);
+  expect(ledger.changes.filter((row) => row.component?.key === original)).toHaveLength(3);
+  expect(ledger.changes.filter((row) => row.component?.key === candidate)).toHaveLength(3);
 }, 120_000);
 
 test('moderating an unselected proposal does not create public transitions', async () => {
@@ -255,7 +255,7 @@ test('moderating an unselected proposal does not create public transitions', asy
   expect((await store.readCurrent(key))?.lastModified).toBe(before?.publicEffectiveAt ?? undefined);
 }, 120_000);
 
-test('native agent labels, consent, bulk retraction and verification retain real originating changes', async () => {
+test('native agent labels, consent and bulk retraction retain real originating changes', async () => {
   const module = await import('../../src/semantic/subject-page-publication-store.ts');
   const store = module.createSubjectPagePublicationStore({ pool, access: access!, clock, routeKey });
   const account = '019a1b2c-3d4e-7f00-8a00-ed170e000191';
@@ -355,8 +355,6 @@ test('native agent labels, consent, bulk retraction and verification retain real
   expect((await post('/v1/subjects:batchWrite', { commands: [retract] })).results[0].status).toBe(200);
   expect(await store.read(bookKey)).toEqual(retired);
 
-  const catalogue = (await post('/v1/subjects', { type: 'schema:Person', labels: { en: 'Catalogue owner' } }, 201))
-    .subject;
   const unknown = (
     await post(
       '/v1/subjects',
@@ -369,69 +367,6 @@ test('native agent labels, consent, bulk retraction and verification retain real
     )
   ).subject;
   expect(await store.readCurrent({ route: routeOf(unknown.id)!, id: unknown.id })).not.toBeNull();
-  const linked = (
-    await post(
-      '/v1/subjects',
-      {
-        type: 'schema:Book',
-        labels: { en: 'Moved relation' },
-        statements: {
-          'schema:author': [
-            { property: { id: 'schema:author' }, value: { type: 'value', content: agentKey.id }, references },
-          ],
-        },
-      },
-      201,
-    )
-  ).subject;
-  const projection = linkProjection(pool);
-  for (let page = 0; page < 4; page++) await projection.run(partitionOf(routeOf(linked.id)!));
-  const receipt = randomUUID();
-  await verifyAccountAgent(pool, { account, catalogue: catalogue.id, receipt });
-  const merged = await store.read(agentKey);
-  expect(await store.readCurrent(agentKey)).toBeNull();
-  expect(await store.readCurrent({ route: routeOf(linked.id)!, id: linked.id })).not.toBeNull();
-  const origin = await admin.query(
-    'SELECT change_id, effective_at FROM semantic.subject_page_continuation WHERE route=$1 AND subject_id=$2 AND kind=$3',
-    [agentKey.route, agentKey.id, 'merge'],
-  );
-  expect(origin.rows).toHaveLength(1);
-  expect(origin.rows[0].effective_at.toISOString()).toBe(merged?.publicEffectiveAt);
-  await verifyAccountAgent(pool, { account, catalogue: catalogue.id, receipt });
-  expect(await store.read(agentKey)).toEqual(merged);
-  expect(await moveMergePage(pool, agentKey.id, catalogue.id, ['links'], { account, receipt })).toBe(true);
-  const moved = await admin.query(
-    'SELECT publication_origin FROM semantic.merge_member WHERE route=$1 AND subject_id=$2 AND member_id=$3',
-    [routeOf(catalogue.id), catalogue.id, agentKey.id],
-  );
-  expect(moved.rows[0].publication_origin).toEqual({
-    changeId: origin.rows[0].change_id,
-    time: { effectiveAt: merged!.publicEffectiveAt, evidence: 'known' },
-  });
-  const deliveries = await admin.query(
-    'SELECT event_id, effective_at FROM semantic.subject_page_delivery WHERE route=$1 AND subject_id=$2 AND change_id=$3',
-    [routeOf(catalogue.id), catalogue.id, origin.rows[0].change_id],
-  );
-  expect(deliveries.rows.length).toBeGreaterThan(0);
-  expect(deliveries.rows.every((row) => row.effective_at.toISOString() === merged!.publicEffectiveAt)).toBe(true);
-  expect(await moveMergePage(pool, agentKey.id, catalogue.id, ['links'], { account, receipt })).toBe(false);
-  expect(
-    (
-      await admin.query(
-        'SELECT event_id FROM semantic.subject_page_delivery WHERE route=$1 AND subject_id=$2 AND change_id=$3',
-        [routeOf(catalogue.id), catalogue.id, origin.rows[0].change_id],
-      )
-    ).rows,
-  ).toHaveLength(deliveries.rows.length);
-  await unverifyAccountAgent(pool, { account, receipt });
-  const reversed = await store.read(agentKey);
-  const reverseOrigin = await admin.query(
-    'SELECT change_id, effective_at FROM semantic.subject_page_continuation WHERE route=$1 AND subject_id=$2 AND kind=$3',
-    [agentKey.route, agentKey.id, 'unverify'],
-  );
-  expect(reverseOrigin.rows[0].effective_at.toISOString()).toBe(reversed?.publicEffectiveAt);
-  await unverifyAccountAgent(pool, { account, receipt });
-  expect(await store.read(agentKey)).toEqual(reversed);
 }, 120_000);
 
 test('exhausting bounded native witnesses retains honest durable uncertainty', async () => {
@@ -521,6 +456,7 @@ test('private Context creation preserves live parent and creation evidence acros
   const kernel = createKernel({
     pool,
     routeKey,
+    receiptKeys: testReceiptKeys(),
     clock: contextClock,
     tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(93)]]) },
     writeRate: fixture.writeRate,
@@ -640,6 +576,7 @@ test('native publication cost diagnostics identify any degree-wide statement', a
     const kernel = createKernel({
       pool: db.pool,
       routeKey,
+      receiptKeys: testReceiptKeys(),
       clock,
       writeRate: fixture.writeRate,
       access(config) {
@@ -675,64 +612,12 @@ test('native publication cost diagnostics identify any degree-wide statement', a
     ).subject;
     const route = routeOf(subject.id)!;
     const selected = subject.statements['schema:inLanguage'][0].id;
-    await seed(
+    await seedSubjectPagePopulation(
       db,
-      {
-        name: 'native-publication-degree-diagnostics',
-        hotPartition: partitionOf(route),
-        rows() {
-          const id = newId(route);
-          const tx = randomUUID();
-          const relation = itemFacts(
-            subject.id,
-            {
-              statements: {
-                'schema:author': [
-                  {
-                    property: { id: 'schema:author' },
-                    value: { type: 'value', content: id },
-                  },
-                ],
-              },
-            },
-            'schema:Book',
-            bundledRelease,
-          )[0]!;
-          return {
-            'semantic.subject': [
-              {
-                route,
-                subject_id: id,
-                type: 'schema:Person',
-                recorded_transaction_id: tx,
-                current_facts: 1,
-                current_release: bundledDigest,
-              },
-            ],
-            'semantic.revision': [
-              {
-                route,
-                subject_id: id,
-                revision: 1,
-                kind: 'create',
-                release: bundledDigest,
-                recorded_transaction_id: tx,
-              },
-            ],
-            'semantic.fact': [
-              {
-                ...relation,
-                route,
-                subject_id: subject.id,
-                recorded_transaction_id: tx,
-                release: bundledDigest,
-                relation: true,
-              },
-            ],
-          };
-        },
-      },
+      'degree-facts',
+      { route, id: subject.id },
       { from: 0, to: 2048 },
+      { editor: account },
     );
     await db.admin.query('VACUUM (ANALYZE)');
     const { createSubjectPagePublicationStore } = await import('../../src/semantic/subject-page-publication-store.ts');

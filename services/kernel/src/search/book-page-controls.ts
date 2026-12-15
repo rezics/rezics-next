@@ -321,7 +321,7 @@ export const pageControls = {
             SELECT r.consumer FROM search.public_filter_registration r
             WHERE (r.partition_no,r.id)=(o.partition_no,o.registration)
               AND r.physical_target=i.physical_target AND r.state='active'
-          ),request.book_request_capture) ELSE search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid) END AS current_cut
+          ),request.book_request_capture,o.book_rank_copy_cut->'demand',request.bootstrap) ELSE search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid) END AS current_cut
         FROM search.public_filter_coverage_page p
         JOIN search.public_filter_observation o ON (o.partition_no,o.observation,o.registration)=(p.partition_no,p.observation,p.registration)
         LEFT JOIN semantic.public_filter_bootstrap request ON (request.partition_no,request.bootstrap)=
@@ -371,6 +371,15 @@ export const completeBookContinuationWindow = {
 };
 
 function stableBookFirstWindow(exhausted: boolean, retainStockRank = false) {
+  // A paid first window keeps its original PIT, score order and execution. If the
+  // lane tips moved, the same transaction must exclude every intervening image.
+  const rankMatches = retainStockRank
+    ? `CASE WHEN i.rank_cut=i.current_cut THEN true
+         WHEN i.allow_history AND i.scoped AND i.current_cut IS NOT NULL
+           THEN search.discovery_book_pit_open_excludes(
+             i.physical_target,i.rank_consumer,i.rank_cut,i.current_cut,i.rank_capture,i.rank_bootstrap)
+         ELSE false END`
+    : '(i.rank_cut=i.current_cut) IS TRUE';
   // Retirement takes the observation before its children. Only a matching, still-open
   // observation may enter the retained window's qualification and child locks.
   // A retained window can settle independently of the rank. Only a forward
@@ -408,11 +417,13 @@ function stableBookFirstWindow(exhausted: boolean, retainStockRank = false) {
       queried: 'text',
       physical_target: 'text',
       scoped: 'boolean',
+      ...(retainStockRank && { allow_history: 'boolean' }),
     },
     `${rankOwner}${qualifyBookSeal(retainStockRank ? 'rank_owner' : 'input')}, locked AS MATERIALIZED (
       SELECT i.*,p.observation,o.book_rank_copy_cut AS rank_cut,
+        ${retainStockRank ? 'r.consumer AS rank_consumer,request.book_request_capture AS rank_capture,request.bootstrap AS rank_bootstrap,' : ''}
         CASE WHEN i.scoped THEN search.discovery_book_rank_registered_cut(
-          i.physical_target,i.index_uuid,r.consumer,request.book_request_capture)
+          i.physical_target,i.index_uuid,r.consumer,request.book_request_capture,o.book_rank_copy_cut->'demand',request.bootstrap)
           ELSE search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid) END AS current_cut
       FROM qualified i
       JOIN LATERAL (
@@ -442,7 +453,7 @@ function stableBookFirstWindow(exhausted: boolean, retainStockRank = false) {
         LIMIT 1
       ) c ON true
       JOIN LATERAL (
-        SELECT request.read_definition,request.coverage_publication,request.book_request_capture
+        SELECT request.read_definition,request.coverage_publication,request.book_request_capture,request.bootstrap
         FROM semantic.public_filter_bootstrap request WHERE (request.partition_no,request.bootstrap)=(c.partition_no,c.bootstrap)
           AND request.book_request_capture IS NOT NULL
         LIMIT 1
@@ -459,7 +470,7 @@ function stableBookFirstWindow(exhausted: boolean, retainStockRank = false) {
         AND e.page_size=i.raw+i.unused
         ${retainStockRank ? '' : 'AND i.rank_cut=i.current_cut'}
       RETURNING e.partition_no,e.page_id,e.id,i.unused,i.work,i.consumed,i.rank_cut,i.book_release_head,true AS ready,
-        i.current_cut,(i.rank_cut=i.current_cut) IS TRUE AS rank_matches
+        i.current_cut,${rankMatches} AS rank_matches
     ), finished AS (
       UPDATE search.public_filter_coverage_page p SET state=CASE WHEN c.rank_matches THEN 'sealed' ELSE 'open' END,
         tail=c.id,tail_consumed=CASE WHEN c.rank_matches THEN c.consumed END,pending=NULL,
@@ -492,7 +503,7 @@ export const completeStableBookFirstWindow = {
 };
 
 export const completeStableRetainedBookFirstWindow = {
-  name: 'search_page_completeStableRetainedBookFirstWindow_v2',
+  name: 'search_page_completeStableRetainedBookFirstWindow_v3',
   text: stableBookFirstWindow(false, true),
 };
 

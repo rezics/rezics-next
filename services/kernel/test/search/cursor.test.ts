@@ -4,6 +4,7 @@ import {
   decodeDiscoveryCursor,
   decodeSearchCursor,
   encodeDiscoveryCursor,
+  publishedBookCursor,
   encodeSearchCursor,
   encodeTypeCollectionRankCursor,
   typeCollectionRankContinuation,
@@ -418,7 +419,7 @@ test('a direct Search continuation authenticates its physical UUID with the comp
   expect(await decodeRatingCursor(ring, binding, context, scoped, 1000)).toEqual({ ok: true, ...position });
 });
 
-test('a complete Book rank cursor authenticates its prepared window and raw offset', async () => {
+test('a complete Book rank cursor authenticates its window, raw offset and original public ranking time', async () => {
   const search = { ...binding, request: { text: 'title', limit: 1 } };
   const consumer = {
     catalogue: null,
@@ -444,6 +445,50 @@ test('a complete Book rank cursor authenticates its prepared window and raw offs
   } satisfies DiscoveryCursorState;
   const sealed = await encodeDiscoveryCursor(ring, search, state, 1000);
   expect(await decodeDiscoveryCursor(ring, search, sealed, 1001)).toEqual({ ok: true, state });
+  const bookPublication = { as_of: '2026-11-02T12:00:00.000Z', freshness: { state: 'catching-up' } } as const;
+  expect(() =>
+    encodeDiscoveryCursor(ring, search, { ...state, retained: { ...retained, publication: bookPublication } }, 1000),
+  ).toThrow('Invalid public Book observation');
+  const published = {
+    ...state,
+    queried: { consumer, snapshot: { kind: 'pit', observation: `0:${build}`, pit: 'opaque' } },
+    retained: { ...retained, publication: bookPublication },
+  } satisfies DiscoveryCursorState;
+  const issued = Date.parse(bookPublication.as_of);
+  const initial = { ...published, retained };
+  const original = await encodeDiscoveryCursor(ring, search, initial, issued);
+  expect(publishedBookCursor(initial, original, bookPublication)).toEqual(published);
+  expect(publishedBookCursor(initial, 'A'.repeat(4096), bookPublication)).toBeUndefined();
+  const tooLong = { ...initial.queried, snapshot: { ...initial.queried.snapshot, pit: 'p'.repeat(2560) } };
+  expect(publishedBookCursor({ ...initial, queried: tooLong }, original, bookPublication)).toBeUndefined();
+  const token = await encodeDiscoveryCursor(ring, search, published, issued);
+  expect(await decodeDiscoveryCursor(ring, search, token, issued + 5_001)).toEqual({ ok: true, state: published });
+  expect(await decodeDiscoveryCursor(ring, search, token, issued + 900_001)).toEqual({ ok: false, reason: 'expired' });
+  expect(await decodeDiscoveryCursor(ring, { ...search, principal: 'account:' + id }, token, issued)).toEqual(invalid);
+  const wireBinding = { ...search, operation: 'subjects.search.discovery-v1' };
+  for (const publication of [
+    { ...bookPublication, freshness: { state: 'other' } },
+    { ...bookPublication, as_of: '2026-11-31T12:00:00.000Z' },
+    { ...bookPublication, freshness: { ...bookPublication.freshness, extra: true } },
+    { ...bookPublication, deadline: issued + 1 },
+    null,
+  ]) {
+    const wrong = await encodeSearchCursor(
+      ring,
+      wireBinding,
+      {
+        generation: 1,
+        after: [
+          state.release,
+          state.registry,
+          'mixed-public-v1',
+          JSON.stringify({ queried: published.queried, retained: { ...retained, publication } }),
+        ],
+      },
+      issued,
+    );
+    expect(await decodeDiscoveryCursor(ring, search, wrong, issued + 1)).toEqual(invalid);
+  }
   expect(
     await decodeDiscoveryCursor(
       ring,

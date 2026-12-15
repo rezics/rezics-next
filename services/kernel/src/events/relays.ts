@@ -1,17 +1,29 @@
+import { channel } from 'node:diagnostics_channel';
 import type { Pool, PoolClient } from 'pg';
 import { NestedPoolCheckoutError, withConnection } from '../database/pool.ts';
 import { createRelayDiscovery } from './relay-discovery.ts';
+import { CHANGE_SCAN_LIMIT, settleReadyChanges, type Opening, type ProjectionPage } from './change-page.ts';
 import type { BatchResult, ProjectionTrace } from './log.ts';
-import { withRelayTransportParking } from './relay-transport.ts';
+import { type RelayTransportPhase, withRelayTransportParking } from './relay-transport.ts';
 import { withScheduledRelay } from './scheduled-checkpoints.ts';
 
 type RelayHome = { partition_no: number; position: string | bigint };
 type QueuedRelayHome = RelayHome & { checkpoint?: bigint };
 type RelayScan = { homes: QueuedRelayHome[]; next: number };
-type RelayGrant = { relay: Relay; through: bigint; successor?: RelayHome };
+type RelayGrant = { relay: Relay; priority: boolean; through: bigint; successor?: RelayHome };
 type RelayResumption = { needsAdmission: boolean; resume: () => void };
+
+// A transport can have completed and still be waiting for its database turn.
+// Expose the transitions separately, without a partition, position or payload.
+type Occupancy = 'idle' | 'active' | 'page' | 'transport' | 'visibility' | 'ready' | 'readmit';
+const occupancy = channel('rezics.relay.occupancy');
+function transition(consumer: string, from: Occupancy, to: Occupancy) {
+  if (occupancy.hasSubscribers) occupancy.publish({ consumer, from, to });
+}
 export type Relay = {
   consumer: string;
+  /** A sealed owner proof may retire unchanged slices at discovery. */
+  projectionPage?: ProjectionPage;
   run(partition: number, trace?: (progress: ProjectionTrace) => void): Promise<BatchResult>;
   scanPriority?(client: PoolClient): Promise<readonly RelayHome[]>;
   /** Defer dispatch while the consumer can prove a durable dependency at the checkpoint. */
@@ -19,7 +31,12 @@ export type Relay = {
 };
 
 type RelayRelease = BatchResult['status'] | 'failed' | 'interrupted' | 'parked';
-type RelayResume = { resumed: true; parkedGrantSequence: number; transportSettledAtMs: number };
+type RelayResume = {
+  resumed: true;
+  parkedGrantSequence: number;
+  transportSettledAtMs: number;
+  transportPhase?: RelayTransportPhase;
+};
 type RelayScheduleEdge = { consumer: string } & (
   | { kind: 'scan'; homes: { partition: number; through: string }[] }
   | ({ kind: 'claim'; partition: number; through: string } & Partial<RelayResume>)
@@ -130,7 +147,7 @@ export function startRelays(
     (maxParkedVisibilityHomes > 0 && maxTransportHomes === undefined)
   )
     throw new RangeError('maxParkedVisibilityHomes requires bounded ordinary admission');
-  const discover = createRelayDiscovery(pool);
+  const discover = createRelayDiscovery(pool, intervalMs);
   const slots = sharedRelaySlots(pool);
   let observeSchedule = options.observeSchedule;
   let observeProjection = options.observeProjection;
@@ -158,6 +175,13 @@ export function startRelays(
   // Each consumer retains its oldest-first scan. A slow consumer can drain that scan
   // while another discovers positions committed since its own last scan.
   const pending = new Map<Relay, RelayScan>();
+  // Keep the remainder of an already ordered native scan. Passing the
+  // remainder straight to individual dispatch makes overload abandon all
+  // sharing after the first page. No local cursor can advance a checkpoint.
+  const remainder = new Map<Relay, readonly RelayHome[]>();
+  // settleReadyChanges offers at most one receiver per consumer at a time.
+  const waitingPages = new Set<(granted: boolean) => void>();
+  let preferPage = true;
   const priority = new Map<Relay, RelayScan>();
   let preferPriority = true;
   const stopPositions = new Map<string, string>();
@@ -200,13 +224,14 @@ export function startRelays(
     }
   };
 
-  const run = async (relay: Relay, home: QueuedRelayHome, singleBatch: boolean) => {
+  const run = async (relay: Relay, home: QueuedRelayHome, singleBatch: boolean, opening?: Opening) => {
     const partition = home.partition_no;
     const through = BigInt(home.position);
     const identity = key(relay, partition);
-    const grant: RelayGrant = { relay, through };
+    const grant: RelayGrant = { relay, priority: singleBatch, through };
     inFlight.set(identity, grant);
     active++;
+    transition(relay.consumer, 'idle', 'active');
     let outcome: RelayRelease = 'interrupted';
     let covered = home.checkpoint;
     let reofferCaptured = false;
@@ -224,12 +249,15 @@ export function startRelays(
     };
     claim();
     let holdingGrant = true;
-    const park = async <T>(send: () => Promise<T>, phase?: 'visibility'): Promise<T> => {
+    const park = async <T>(send: () => Promise<T>, phase?: RelayTransportPhase): Promise<T> => {
       if (!holdingGrant) throw new Error('A parked relay cannot park another transport');
       const needsAdmission = phase === 'visibility' && parkedVisibilityHomes < maxParkedVisibilityHomes;
       if (needsAdmission) parkedVisibilityHomes++;
       holdingGrant = false;
       active--;
+      const waiting = needsAdmission ? 'visibility' : 'transport';
+      const ready = needsAdmission ? 'readmit' : 'ready';
+      transition(relay.consumer, 'active', waiting);
       if (observeSchedule) observe({ kind: 'release', consumer: relay.consumer, partition, outcome: 'parked' });
       slots.release();
       try {
@@ -237,8 +265,14 @@ export function startRelays(
         dispatch();
         return await response;
       } finally {
+        transition(relay.consumer, waiting, ready);
         const resume: RelayResume | undefined = observeSchedule
-          ? { resumed: true, parkedGrantSequence: grantSequence, transportSettledAtMs: performance.now() }
+          ? {
+              resumed: true,
+              parkedGrantSequence: grantSequence,
+              transportSettledAtMs: performance.now(),
+              ...(phase && { transportPhase: phase }),
+            }
           : undefined;
         // Drain admitted home work even if the scheduler stopped accepting new homes.
         await new Promise<void>((resolve) => {
@@ -248,6 +282,7 @@ export function startRelays(
               if (needsAdmission) parkedVisibilityHomes--;
               active++;
               holdingGrant = true;
+              transition(relay.consumer, ready, 'active');
               claim(resume);
               resolve();
             },
@@ -282,10 +317,16 @@ export function startRelays(
             }
           };
         }
-        const result = await withScheduledRelay(pool, () =>
-          withRelayTransportParking(pool, maxTransportHomes === undefined ? undefined : park, () =>
-            trace ? relay.run(partition, trace) : relay.run(partition),
-          ),
+        const start = () => (trace ? relay.run(partition, trace) : relay.run(partition));
+        const first = opening;
+        opening = undefined;
+        const result = await withScheduledRelay(
+          pool,
+          () =>
+            withRelayTransportParking(pool, maxTransportHomes === undefined ? undefined : park, () =>
+              first ? first(start) : start(),
+            ),
+          relay.consumer,
         );
         outcome = result.status;
         const advanced = result.status === 'read' && (covered === undefined || result.position > covered);
@@ -300,7 +341,7 @@ export function startRelays(
           return;
         }
         if (singleBatch || result.status === 'busy' || result.envelopes === 0 || result.position >= through) return;
-        if (pending.size > 0 || priority.size > 0 || slots.hasWaiter()) {
+        if (pending.size > 0 || priority.size > 0 || waitingPages.size > 0 || slots.hasWaiter()) {
           // Give waiting homes a turn at the batch boundary, including homes on this scheduler.
           // Keep the captured remainder queued even if the next scan is blocked.
           reofferCaptured = advanced;
@@ -314,6 +355,7 @@ export function startRelays(
     } finally {
       inFlight.delete(identity);
       active--;
+      transition(relay.consumer, 'active', 'idle');
       if (observeSchedule) observe({ kind: 'release', consumer: relay.consumer, partition, outcome });
       const successor = grant.successor ?? (reofferCaptured ? home : undefined);
       if (
@@ -337,13 +379,17 @@ export function startRelays(
 
   const resume = () => dispatch(true);
   const canStart = () => !stopped && !paused && hasAdmission() && (pending.size > 0 || priority.size > 0);
-  const dispatch = (granted = false) => {
+  const dispatch = (granted = false, fresh?: { scan: RelayScan; openings: ReadonlyMap<number, Opening> }) => {
     while (active < concurrency) {
       // An ordinary resumption already holds its admission and can make room
       // for a visibility resumption waiting ahead of it.
       const room = hasAdmission();
       const ready = resumptions.findIndex(({ needsAdmission }) => !needsAdmission || room);
-      if (ready < 0 && !canStart()) break;
+      const scalar = canStart();
+      const urgent = scalar && priority.size > 0 && (preferPriority || !pending.size);
+      const page =
+        waitingPages.size > 0 && !urgent && (preferPage || !scalar) ? waitingPages.values().next().value : undefined;
+      if (ready < 0 && !scalar && !page) break;
       if (!granted && !slots.acquire(resume)) return;
       granted = true;
       if (ready >= 0) {
@@ -352,7 +398,15 @@ export function startRelays(
         finishTransport!.resume();
         continue;
       }
-      const urgent = priority.size > 0 && (preferPriority || !pending.size);
+      if (page) {
+        // Charge both seats together. With a backlog the next ordinary
+        // home gets a turn before a second page, even after a refusal.
+        granted = false;
+        active++;
+        preferPage = false;
+        page(true);
+        continue;
+      }
       const queue = urgent ? priority : pending;
       const [relay, partitions] = queue.entries().next().value!;
       queue.delete(relay);
@@ -370,7 +424,9 @@ export function startRelays(
       // Priority work can bring a home forward by one batch. Oldest-first dispatch
       // keeps moving even when every scan finds more priority work waiting.
       preferPriority = !urgent;
-      void run(relay, row, urgent).then(() => dispatch());
+      if (!urgent) preferPage = true;
+      const opening = !urgent && fresh?.scan === partitions ? fresh.openings.get(row.partition_no) : undefined;
+      void run(relay, row, urgent, opening).then(() => dispatch());
     }
     if (granted) slots.release();
   };
@@ -380,13 +436,19 @@ export function startRelays(
     ticking = true;
     try {
       if (maxOnePoolBusy(pool)) return;
+      const priorityBusy = new Set<Relay>();
       for (const relay of relays) {
         if (stopped || paused) break;
         const scanPriority = relay.scanPriority?.bind(relay);
         if (scanPriority) {
-          const homes = await withConnection(pool, async (client) =>
-            readyHomes(client, relay, await scanPriority(client)),
-          ).catch((error: unknown) => {
+          const homes = await withConnection(pool, async (client) => {
+            const demand = await scanPriority(client);
+            // A receiving page must yield even if priority was dispatched or
+            // deferred by a durable repair before the ordinary scan.
+            if (demand.length) priorityBusy.add(relay);
+            return readyHomes(client, relay, demand);
+          }).catch((error: unknown) => {
+            priorityBusy.add(relay);
             if (!(max <= 1 && isPoolAcquireTimeout(error)))
               console.error(`Relay ${relay.consumer} priority scan failed`, error);
             return [];
@@ -414,18 +476,107 @@ export function startRelays(
       if (paused || stopped) return;
       const available = relays.filter((relay) => !pending.has(relay));
       if (!available.length) return;
-      const backlogs = await discover(available.map((relay) => relay.consumer));
+      const backlogs = await discover(
+        available.filter((relay) => !remainder.has(relay)).map((relay) => relay.consumer),
+      );
+      const readyByRelay = new Map<Relay, readonly RelayHome[]>();
+      const tails = new Map<Relay, readonly RelayHome[]>();
       for (const relay of available) {
-        const backlog = backlogs.get(relay.consumer)!;
+        const ordered = remainder.get(relay) ?? backlogs.get(relay.consumer)!;
+        const backlog =
+          relay.projectionPage && ordered.length > CHANGE_SCAN_LIMIT ? ordered.slice(0, CHANGE_SCAN_LIMIT) : ordered;
+        if (backlog !== ordered) tails.set(relay, ordered.slice(CHANGE_SCAN_LIMIT));
         const ready =
           relay.blockedHomes && backlog.length
             ? await withConnection(pool, (client) => readyHomes(client, relay, backlog))
             : backlog;
-        if (paused || stopped) break;
+        if (paused || stopped) return;
+        readyByRelay.set(relay, ready);
+      }
+      // The scan owns this bounded pass. A pause waits for this tick. Never
+      // include an existing grant or a home blocked by a durable repair.
+      const closed = () => stopped || paused;
+      // A full scheduler yields at a batch boundary. Stop waiting after
+      // one stalled turn in this scan so the next priority poll can run.
+      let stalled = false;
+      const reservePage = () => {
+        const turn = Promise.withResolvers<boolean>();
+        let deadline: ReturnType<typeof setTimeout> | undefined;
+        const finish = (granted: boolean) => {
+          if (deadline !== undefined) clearTimeout(deadline);
+          waitingPages.delete(finish);
+          if (!granted && !waitingPages.size && !resumptions.length && !canStart()) slots.cancel(resume);
+          turn.resolve(granted);
+        };
+        waitingPages.add(finish);
+        dispatch();
+        if (waitingPages.has(finish)) {
+          if (stalled) finish(false);
+          else
+            deadline = setTimeout(() => {
+              stalled = true;
+              finish(false);
+            }, 100);
+        }
+        return turn.promise;
+      };
+      const pages = available.map((relay) => {
+        if (!relay.projectionPage) return;
+        const homes = readyByRelay.get(relay)!;
+        const eligible: RelayHome[] = [];
+        for (const home of homes) {
+          if (!inFlight.has(key(relay, home.partition_no))) eligible.push(home);
+          if (eligible.length === CHANGE_SCAN_LIMIT) break;
+        }
+        const projection = relay.projectionPage;
+        const receiver = projection.receive;
+        if (!receiver) return settleReadyChanges(pool, relay.consumer, projection, eligible, closed);
+        return settleReadyChanges(
+          pool,
+          relay.consumer,
+          {
+            ...projection,
+            async receive(sources) {
+              // No source checkout is held while waiting for both grants.
+              const none = new Set<number>();
+              const blocked = () =>
+                closed() ||
+                priorityBusy.has(relay) ||
+                (relay.scanPriority && [...inFlight.values()].some((g) => g.relay === relay && g.priority)) ||
+                [...sources.keys()].some((home) => inFlight.has(key(relay, home)));
+              if ((stalled && active >= concurrency) || blocked() || !(await reservePage())) return none;
+              try {
+                if (blocked()) return none;
+                transition(relay.consumer, 'idle', 'page');
+                try {
+                  return await receiver(sources);
+                } finally {
+                  transition(relay.consumer, 'page', 'idle');
+                }
+              } finally {
+                active--;
+                slots.release();
+                dispatch();
+              }
+            },
+          },
+          eligible,
+          closed,
+        );
+      });
+      const settled = await Promise.all(pages);
+      if (paused || stopped) return;
+      for (const [index, relay] of available.entries()) {
+        const ready = readyByRelay.get(relay)!;
+        const continuation = remainder.has(relay);
+        const tail = tails.get(relay);
+        if (tail) remainder.set(relay, tail);
+        else remainder.delete(relay);
         // A scan can still see the old checkpoint. Only a head beyond the
         // active grant's captured bound can warrant its next ordinary turn.
-        for (const grant of inFlight.values()) if (grant.relay === relay) delete grant.successor;
+        if (!continuation) for (const grant of inFlight.values()) if (grant.relay === relay) delete grant.successor;
         const homes = ready.filter((row) => {
+          if (settled[index]?.accepted.has(row.partition_no)) return false;
           const grant = inFlight.get(key(relay, row.partition_no));
           if (grant) rememberSuccessor(grant, row);
           return !grant;
@@ -434,7 +585,9 @@ export function startRelays(
         observeReady(relay, scan);
         if (homes.length) {
           pending.set(relay, scan);
-          dispatch();
+          const openings = settled[index]?.openings;
+          dispatch(false, openings?.size ? { scan, openings } : undefined);
+          openings?.clear();
         }
       }
     } catch (error) {
@@ -451,6 +604,8 @@ export function startRelays(
     async pause(): Promise<void> {
       const reset = !paused && !stopped;
       paused = true;
+      for (const finish of waitingPages) finish(false);
+      remainder.clear();
       if (!resumptions.length) slots.cancel(resume);
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined;
@@ -468,6 +623,8 @@ export function startRelays(
     async stop(): Promise<void> {
       const reset = !stopped;
       stopped = true;
+      for (const finish of waitingPages) finish(false);
+      remainder.clear();
       if (!resumptions.length) slots.cancel(resume);
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined;

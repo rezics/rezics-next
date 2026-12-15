@@ -14,6 +14,7 @@ import {
   openPublicFilterCoveragePage,
 } from './public-filter-coverage-page.ts';
 import { homeViewNeedsPublication, publishHomeView } from './home-ordered-view.ts';
+import { initialBookProgress, InitialDiscoveryPopulation } from './initial-discovery-population.ts';
 import type { RetainedSearchContinuation } from './cursor.ts';
 import type { SearchHit, SubjectHit } from './query.ts';
 import { advanceSearchRecovery } from './page-recovery.ts';
@@ -678,11 +679,32 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     { digest, release }: Pick<ActiveRelease, 'digest' | 'release'>,
     plan: DiscoveryConsumerCaptureInput,
     context: PublicFilterConsumerContext,
+    readOnly = true,
   ) {
     const capture = compileDiscoveryCapture(plan, registry, release);
-    const resolved = await binding.resolve({ source, meaning: { digest, release }, capture, readOnly: true }, context);
+    const resolved = await binding.resolve({ source, meaning: { digest, release }, capture, readOnly }, context);
     if (resolved.status !== 'resolved') return;
     return discoveryCandidateRegistration(target, resolved.definition);
+  }
+
+  const initialPopulation = new InitialDiscoveryPopulation();
+  function waitForBookPopulation(
+    { scope, registry, release, plan }: NonNullable<Awaited<ReturnType<typeof discoveryPopulationTarget>>>,
+    context: PublicFilterConsumerContext,
+  ) {
+    return initialPopulation.deferHome(scope, release.digest, async (original) => {
+      const bookPlan = bookFilterPopulationPlan(registry, release.release);
+      if (!bookPlan) return;
+      const book = await resolveCandidateRegistration(scope, registry, release, bookPlan, context);
+      if (!book) return;
+      // Resolve the ordinary Home definition, without enrolling another
+      // physical population before the first one can publish its coverage.
+      const home = await resolveCandidateRegistration(scope, registry, release, plan, context, false);
+      if (!home) return;
+      return withBoundedReadOnlyTransaction(config.pool, context.deadline, (client) =>
+        initialBookProgress(client, scope, original, book, home),
+      );
+    });
   }
 
   return {
@@ -792,6 +814,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       return track(async () => {
         const candidate = await discoveryPopulationTarget(target, context, population);
         if (!candidate) return;
+        if (population === 'home' && (await waitForBookPopulation(candidate, context))) return;
         const { scope, release, registry, plan } = candidate;
         const operations = await create(
           discoveryIndexName(config.prefix, scope.generation),
@@ -804,7 +827,9 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         try {
           // Enrollment produces only the durable repair locator for this population.
           const capture = await operations.captureDiscovery({ plan, snapshot: 'pit' }, context);
-          return capture.status === 'preparing' ? capture.repair : undefined;
+          if (capture.status !== 'preparing') return;
+          if (population === 'book-filters') initialPopulation.remember(scope, release.digest, capture.repair);
+          return capture.repair;
         } finally {
           await operations.close(context);
         }
@@ -814,6 +839,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       return track(async () => {
         const candidate = await discoveryPopulationTarget(target, context, 'home');
         if (!candidate || candidate.scope.state !== 'active') return;
+        if (await waitForBookPopulation(candidate, context)) return;
         const { scope, release, registry, plan } = candidate;
         const view = { target: scope, release };
         if (!(await homeViewNeedsPublication(config.pool, view, context.deadline))) return;
@@ -913,7 +939,11 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           const options = { enrollSource: true, batchSource: true };
           const started = Date.now();
           const first = await native.step(job, context, options);
-          if (first.status !== 'progress' || !first.sourceAdvanced) return progress(first);
+          // The SDK background lock and a native child query need one session each.
+          // At minimum width let the delivery resume this same exclusive step. Two
+          // concurrent lane locks would consume the child query's last session.
+          if (first.status !== 'progress' || !first.sourceAdvanced || (config.pool.options.max ?? 10) < 4)
+            return progress(first);
           let longest = Date.now() - started;
           let capturing: ReturnType<typeof native.step> | undefined;
           const ready = () => active() && Date.now() + 2 * longest < context.deadline;

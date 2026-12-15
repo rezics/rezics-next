@@ -92,23 +92,31 @@ const IDENTITY_OPERATION_POLL_MS = 100;
 
 /** Run the production worker entrypoint in its own process so it has its own DBOS host and outbox relay. */
 async function startManagedSemanticWorker(runtime: SemanticWorkerRuntime): Promise<ManagedSemanticWorker> {
-  const child = Bun.spawn([process.execPath, fileURLToPath(new URL('../../src/worker.ts', import.meta.url))], {
-    cwd: resolve(import.meta.dir, '../..'),
-    env: workerTestEnv({
-      ...process.env,
-      DATABASE_URL: runtime.databaseUrl,
-      KERNEL_SEARCH_PREFIX: runtime.searchPrefix,
-      KERNEL_ROUTE_KEY: runtime.routeKey,
-      KERNEL_SESSION_KEYS: runtime.sessionKeys,
-      KERNEL_EXECUTOR_ID: `semantic-outcome-${randomUUID()}`,
-      AUTH_ISSUER: runtime.authIssuer,
-      AUTH_AUDIENCE: runtime.authAudience,
-      AUTH_JWKS_URL: runtime.authJwksUrl,
-    }),
-    stdin: 'ignore',
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
+  const trace = process.env.REZICS_CAPACITY_WORKER === '1' && !!process.env.REZICS_CAPACITY_RATE;
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      ...(trace ? ['--preload', resolve(import.meta.dir, '../performance/support/native-publisher.mjs')] : []),
+      fileURLToPath(new URL('../../src/worker.ts', import.meta.url)),
+    ],
+    {
+      cwd: resolve(import.meta.dir, '../..'),
+      env: workerTestEnv({
+        ...process.env,
+        DATABASE_URL: runtime.databaseUrl,
+        KERNEL_SEARCH_PREFIX: runtime.searchPrefix,
+        KERNEL_ROUTE_KEY: runtime.routeKey,
+        KERNEL_SESSION_KEYS: runtime.sessionKeys,
+        KERNEL_EXECUTOR_ID: `semantic-outcome-${randomUUID()}`,
+        AUTH_ISSUER: runtime.authIssuer,
+        AUTH_AUDIENCE: runtime.authAudience,
+        AUTH_JWKS_URL: runtime.authJwksUrl,
+      }),
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+  );
   let output = '';
   let errors = '';
   let ready = false;
@@ -240,6 +248,7 @@ export type SemanticOutcomeDriver = SemanticDriver & {
     governor: Account;
     runtime: {
       databaseUrl: string;
+      searchPrefix: string;
       routeKey: string;
       sessionKeys: string;
       receiptKeys: string;
@@ -977,6 +986,7 @@ async function startDriver(
         },
         runtime: {
           databaseUrl: kernelUrl,
+          searchPrefix,
           routeKey: Buffer.from(routeKey).toString('base64url'),
           sessionKeys: [...sessionKeys.keys]
             .map(([id, key]) => `${id}:${Buffer.from(key).toString('base64url')}`)

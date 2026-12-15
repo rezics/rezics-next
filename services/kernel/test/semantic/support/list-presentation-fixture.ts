@@ -5,6 +5,7 @@ import type { Source, BatchCommand } from '@rezics/definitions/bulk';
 import type { Release } from '@rezics/definitions';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { Actor } from '../../../src/request/access.ts';
+import type { Admission } from '../../../src/http/admission.ts';
 import { partitionOf, routeOf } from '../../../src/route/route.ts';
 import { activeRelease, bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
 import { linkProjection } from '../../../src/semantic/links.ts';
@@ -40,7 +41,9 @@ export const citedValue = (property: string, content: unknown, references = true
 });
 
 /** Thin native API setup: no selected values, mapping, readiness or receipt is preseeded. */
-export async function createListPresentationFixture(options: { poolMax?: number; db?: GrowthDatabase } = {}) {
+export async function createListPresentationFixture(
+  options: { poolMax?: number; db?: GrowthDatabase; admission?: Admission } = {},
+) {
   installSemanticCopyWork();
   const isolated = options.db ? undefined : await identityEpochDatabase();
   const db = options.db ?? (await openGrowthDatabase(isolated!.url));
@@ -59,6 +62,7 @@ export async function createListPresentationFixture(options: { poolMax?: number;
   const service = auth.host.service;
   const kernel = testKernel({
     pool,
+    ...(options.admission && { admission: options.admission }),
     auth: { ...service.verifier, fetch: (url, init) => service.handler(new Request(url, init)) },
     writeRate: createWriteRateLimiter({
       secret: 'list-presentation-native-api-write-rate-secret',
@@ -114,8 +118,8 @@ export async function createListPresentationFixture(options: { poolMax?: number;
         method,
         headers: {
           ...(as === 'anonymous' ? {} : { authorization: `Bearer ${personas[as].bearer}` }),
-          ...extraHeaders,
           ...(body === undefined ? {} : { 'content-type': 'application/json', 'idempotency-key': `"${randomUUID()}"` }),
+          ...extraHeaders,
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),

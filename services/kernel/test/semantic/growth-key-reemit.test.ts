@@ -1,4 +1,5 @@
 import { createRealAccess, subjectIdentityEditor, type RealAccessFixture } from './real-access.ts';
+import { seedReceivingCommands } from './support/receiving-commands.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
@@ -11,12 +12,15 @@ import { newId, partitionOf } from '../../src/route/route.ts';
 import {
   capture,
   catalogStatementBound,
-  checkGrowth,
+  checkGrowthPair,
   costOf,
   openGrowthDatabase,
   seed,
   type Capture,
+  type GrowthCheck,
   type GrowthDatabase,
+  type Population,
+  type SeedRange,
 } from '../support/growth.ts';
 import {
   assertUnforcedIndexes,
@@ -34,7 +38,7 @@ const mirrorRoute = route + 16;
 let editor: RealAccessFixture<'editor'>;
 let db: GrowthDatabase;
 
-function relations(holder: string, target: string, holderRoute: number, targetRoute: number) {
+function relations(holder: string, target: string, holderRoute: number, targetRoute: number, original: string) {
   const statement = randomUUID();
   const slot = randomUUID();
   const transaction = randomUUID();
@@ -90,10 +94,41 @@ function relations(holder: string, target: string, holderRoute: number, targetRo
         body: { rank: 'normal', value: { type: 'value', content: target }, qualifiers: [], references: [] },
         relation: true,
         release: bundledDigest,
-        recorded_transaction_id: transaction,
+        recorded_transaction_id: original,
       },
     ],
   };
+}
+
+// The general seeder can keep a transaction open when an ordinal spans two
+// batches. Give it complete ordinals here, retaining its byte and value guards.
+async function seedWholeOrdinals(population: Population, range: SeedRange, perCommit: number) {
+  const { finish, ...data } = population;
+  const started = performance.now();
+  let reported = range.from;
+  for (let from = range.from; from < range.to; from += perCommit) {
+    const to = Math.min(range.to, from + perCommit);
+    const last = to === range.to;
+    await seed(
+      db,
+      last && finish ? { ...data, finish: (admin) => finish(admin, range) } : data,
+      { from, to },
+      last ? {} : { maintenance: false },
+    );
+    if (last || to - reported >= 256_000) {
+      console.info(
+        `Semantic population seed ${JSON.stringify({
+          name: population.name,
+          hotPartition: population.hotPartition,
+          from: range.from,
+          to,
+          ordinals: to - range.from,
+          elapsedMs: performance.now() - started,
+        })}`,
+      );
+      reported = to;
+    }
+  }
 }
 
 beforeAll(async () => {
@@ -101,8 +136,7 @@ beforeAll(async () => {
   await bootstrapRelease(db.pool, bundledRelease);
   editor = await createRealAccess(db.admin, { editor: newId(route) }, ['subject:create']);
   await editor.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'subject:create');
-  await seed(
-    db,
+  await seedWholeOrdinals(
     {
       name: 'key-reemit-history',
       hotPartition: partitionOf(route),
@@ -129,7 +163,7 @@ beforeAll(async () => {
               recorded_transaction_id: transaction,
             },
           ],
-          ...relations(holder, target, route, mirrorRoute),
+          ...relations(holder, target, route, mirrorRoute, transaction),
           'semantic.outbound_link_count': [
             { route, subject_id: holder, property: 'schema:author', filter_value: NIL, value: 1 },
           ],
@@ -153,6 +187,7 @@ beforeAll(async () => {
       },
     },
     { from: 0, to: 4096 },
+    41, // 12 direct rows per ordinal
   );
 }, 60_000);
 afterAll(async () => {
@@ -183,9 +218,7 @@ function pageViolations(raw: Capture, scale: number): string[] {
   return failures;
 }
 
-async function checkDirection(direction: 'holder' | 'target') {
-  const route = direction === 'holder' ? 18032 : 18064;
-  const mirrorRoute = route + 16;
+async function prepareDirection(direction: 'holder' | 'target', route: number, mirrorRoute: number) {
   const subject = newId(route);
   const mirror = newId(mirrorRoute);
   const holder = direction === 'holder' ? subject : mirror;
@@ -193,9 +226,9 @@ async function checkDirection(direction: 'holder' | 'target') {
   const holderRoute = direction === 'holder' ? route : mirrorRoute;
   const targetRoute = direction === 'holder' ? mirrorRoute : route;
   const relay = linkProjection(db.pool);
-  const unrelated = unrelatedSemanticPopulation(`${direction}-key-reemit-unrelated`, partitionOf(route));
   const partitions = [partitionOf(route), partitionOf(mirrorRoute)];
   const failures: string[] = [];
+  await editor.renew('editor');
   for (const [id, at] of [
     [subject, route],
     [mirror, mirrorRoute],
@@ -207,6 +240,16 @@ async function checkDirection(direction: 'holder' | 'target') {
       item: { type: 'schema:Book', labels: { en: 'Initial' } },
       release: { digest: bundledDigest, release: bundledRelease },
     });
+
+  // Every seeded edge models a revision-one statement. Its Search source
+  // belongs to that immutable revision, independently of the two projections.
+  const { rows: originals } = await db.admin.query<{ transaction_id: string }>(
+    `SELECT recorded_transaction_id::text AS transaction_id FROM semantic.revision
+     WHERE (route, subject_id, revision, kind)=($1, $2, 1, 'create')`,
+    [holderRoute, holder],
+  );
+  expect(originals).toHaveLength(1);
+  const original = originals[0]!.transaction_id;
 
   async function drain() {
     for (let step = 0; step < 100; step++) {
@@ -305,6 +348,7 @@ async function checkDirection(direction: 'holder' | 'target') {
     try {
       await drain();
       await verify(degree * FILTERS.length);
+      stagedIdentityPosition = undefined;
     } catch (error) {
       failures.push(`scale ${degree}: eventual ${direction} catch-up failed: ${String(error)}`);
       // A poisoned continuation must fail this acceptance, but must not prevent diagnostics at later scales.
@@ -319,6 +363,8 @@ async function checkDirection(direction: 'holder' | 'target') {
     }
   }
   async function prepare(repetition: number) {
+    // Large population loads and the previous direction can outlive a bearer.
+    await editor.renew('editor');
     const label = `Changed ${direction} ${repetition} ${++identityChange}`;
     const result = await updateSubjectIdentity(db.pool, {
       subject,
@@ -370,6 +416,7 @@ async function checkDirection(direction: 'holder' | 'target') {
     expect(stagedIdentityPosition).toBeDefined();
     const snapshot = await nativeSnapshot();
     expect(snapshot.positions).toContain(stagedIdentityPosition!);
+    expect(snapshot.positions[0]).toBe(stagedIdentityPosition!);
     console.info(
       `Native ${direction} consumer snapshot ${JSON.stringify({
         checkpoint: snapshot.checkpoint.toString(),
@@ -415,46 +462,49 @@ async function checkDirection(direction: 'holder' | 'target') {
     expect(continuation.data.revision).toBe(revision);
   }
   await drain();
-  try {
-    const report = await checkGrowth(db, {
+  async function growDegree(scale: number, previous: number) {
+    await seedSemanticPopulation(
+      db,
+      {
+        name: `${direction}-key-degree`,
+        hotPartition: partitionOf(route),
+        hotShare: 1,
+        rows: () => relations(holder, target, holderRoute, targetRoute, original),
+        finish: async (admin) => {
+          for (const [table, at, id] of [
+            ['outbound_link_count', holderRoute, holder],
+            ['inbound_link_count', targetRoute, target],
+          ] as const)
+            for (const filter of FILTERS)
+              await admin.query(
+                `INSERT INTO semantic.${table}(route,subject_id,property,filter_value,value)
+            VALUES($1,$2,'schema:author',$3,$4) ON CONFLICT(route,subject_id,property,filter_value)
+            DO UPDATE SET value=EXCLUDED.value`,
+                [at, id, filter, scale],
+              );
+        },
+      },
+      { from: previous, to: scale },
+    );
+    // Two fixed filter rows per link fill a 100-row page even at degree 64. The qualifier fanout
+    // stays two and the mirror partition count stays one at every scale; no small-page allowance.
+    degree = scale;
+  }
+  function check(grow: GrowthCheck['grow']): GrowthCheck & { captureMode: 'cost-folded' } {
+    return {
       name: `${direction} key re-emission`,
       scales: [64, 512, 4096],
       repetitions: 1,
+      // Fold every measured notice under the shared cap. The separate preparation
+      // capture retains full plans for per-statement and access-path assertions.
+      captureMode: 'cost-folded',
       bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
-      grow: async (_, scale, previous) => {
-        if (previous) await catchUp();
-        await seedSemanticPopulation(
-          db,
-          {
-            name: `${direction}-key-degree`,
-            hotPartition: partitionOf(route),
-            hotShare: 1,
-            rows: () => relations(holder, target, holderRoute, targetRoute),
-            finish: async (admin) => {
-              for (const [table, at, id] of [
-                ['outbound_link_count', holderRoute, holder],
-                ['inbound_link_count', targetRoute, target],
-              ] as const)
-                for (const filter of FILTERS)
-                  await admin.query(
-                    `INSERT INTO semantic.${table}(route,subject_id,property,filter_value,value)
-                VALUES($1,$2,'schema:author',$3,$4) ON CONFLICT(route,subject_id,property,filter_value)
-                DO UPDATE SET value=EXCLUDED.value`,
-                    [at, id, filter, scale],
-                  );
-            },
-          },
-          { from: previous, to: scale },
-        );
-        await seedSemanticPopulation(db, unrelated.population, { from: previous * 500, to: scale * 500 });
-        // Two fixed filter rows per link fill a 100-row page even at degree 64. The qualifier fanout
-        // stays two and the mirror partition count stays one at every scale; no small-page allowance.
-        degree = scale;
-      },
+      grow,
       // The separate plan capture in prepare consumes this scale's staged envelope and restores it for measurement.
       warmup: async () => {},
       prepare: async (_, scale, repetition) => {
-        // Each retry starts with fresh staged work because a discarded cold-backend operation may have consumed it.
+        // A discarded cold-backend operation may already have committed a continuation.
+        if (stagedIdentityPosition !== undefined) await catchUp();
         await prepare(repetition);
         const measured = await capture(db, () => step());
         const cost = costOf(measured.capture);
@@ -470,31 +520,130 @@ async function checkDirection(direction: 'holder' | 'target') {
         await prepare(repetition);
       },
       operation: async () => step(),
-    });
-    logGrowthSeeding(report);
-    console.log(`${direction} measured: ${JSON.stringify(report.samples)}`);
-  } catch (error) {
-    console.error(`${direction} growth failure:`, error);
-    if (error instanceof Error && 'samples' in error)
-      console.error(`${direction} measured: ${JSON.stringify(error.samples)}`);
-    throw error;
-  } finally {
-    // Kept outside capture: total catch-up legitimately grows with degree. Check even when cost is red.
-    await catchUp();
-    if (failures.length) console.error(`${direction} first page-bound failure: ${failures[0]}`);
-    const catchUpFailure = failures.find((failure) => failure.includes('catch-up failed'));
-    if (catchUpFailure) console.error(catchUpFailure);
+      verify: async (_, scale, repetition, _value, measured) => {
+        const { rows, blocks, statements, relations } = costOf(measured);
+        const ledgers = ['editorial.write_basis', 'semantic.erasure_provenance', 'semantic.outbound_link'].map(
+          (name) => {
+            const cost = relations[name];
+            return { name, rows: cost?.rows, scans: cost?.sequentialScans };
+          },
+        );
+        const mirrors =
+          'foregroundOccurrences' in measured
+            ? measured.foregroundOccurrences.flatMap((occurrence) => {
+                const name = measured.statements[occurrence.index]?.match(
+                  /(read-outbound-for-target-reemit|upsert-(?:outbound|inbound)-links)\.sql/,
+                )?.[1];
+                return name ? [{ name, rows: occurrence.rows, blocks: occurrence.blocks }] : [];
+              })
+            : [];
+        console.info(
+          `Key re-emission capture ${JSON.stringify({ direction, scale, repetition, rows, blocks, statements, ledgers, mirrors })}`,
+        );
+      },
+    };
   }
-  expect(failures, failures[0]).toEqual([]);
+  return { check, growDegree, catchUp, failures };
 }
 
-test(
-  'holder key re-emission processes a bounded page as its out-degree grows',
-  () => checkDirection('holder'),
-  3_600_000,
-);
-test(
-  'target key re-emission processes a bounded page as its in-degree grows',
-  () => checkDirection('target'),
-  3_600_000,
-);
+test('holder and target key re-emission independently bound each page as degree grows', async () => {
+  // Both seeks hit the same hot route. Each edited pair has its own mirror
+  // home and immutable statement provenance. No continuation crosses a probe.
+  const primary = 18032;
+  const holder = await prepareDirection('holder', primary, 18048);
+  const target = await prepareDirection('target', primary, 18080);
+  const unrelated = unrelatedSemanticPopulation('holder-key-reemit-unrelated', partitionOf(primary));
+  async function verifyPopulation(scale: number) {
+    const { rows } = await db.admin.query(
+      `SELECT value::integer AS count FROM semantic.inbound_link_count
+       WHERE route=$1 AND subject_id=$2 AND property='schema:author' AND filter_value=$3`,
+      [primary, unrelated.target, NIL],
+    );
+    expect(rows).toEqual([{ count: scale * 500 }]);
+  }
+  try {
+    const reports = await checkGrowthPair(
+      db,
+      holder.check(async (_, scale, previous) => {
+        if (previous) await target.catchUp();
+        else {
+          // The fixed outbox rows carry no receiving commands. Grow all three
+          // ledgers through actual Link delivery before varying only degree.
+          await editor.renew('editor');
+          await seedReceivingCommands({
+            db,
+            route: primary,
+            async person(at) {
+              const id = newId(at);
+              await createSubject(db.pool, {
+                ...(await subjectIdentityEditor(db.pool, editor, 'editor')),
+                target: { route: at, id },
+                digest: new Uint8Array(32),
+                item: { type: 'schema:Person', labels: { en: id } },
+                release: { digest: bundledDigest, release: bundledRelease },
+              });
+              return id;
+            },
+          });
+        }
+        await holder.growDegree(scale, previous);
+        await target.growDegree(scale, previous);
+        // Each unrelated Book contributes seven base rows. Only ordinal zero
+        // also creates the shared Person anchor, with three additional rows.
+        await seedWholeOrdinals(unrelated.population, { from: previous * 500, to: scale * 500 }, 71);
+        await verifyPopulation(scale);
+      }),
+      target.check(async (_, scale) => {
+        const started = performance.now();
+        await holder.catchUp();
+        await verifyPopulation(scale);
+        console.info(
+          `Key re-emission holder drained ${JSON.stringify({ scale, elapsedMs: performance.now() - started })}`,
+        );
+      }),
+    );
+    // The first profile owns all shared inserts. Verify their charged volume
+    // independently of the derived counter, including both degree fixtures.
+    let previous = 0;
+    for (const { scale, seeding } of reports[0].samples) {
+      const added = scale - previous;
+      expect(seeding.rowsWritten).toBeGreaterThanOrEqual(added * (500 * 7 + 2 * 5) + (previous === 0 ? 3 : 0));
+      previous = scale;
+    }
+    for (const report of reports) {
+      logGrowthSeeding(report);
+      console.log(`${report.name} measured: ${JSON.stringify(report.samples)}`);
+    }
+    // Keep both outcomes together in the bounded terminal tail after a transport interruption.
+    for (const { name, samples, verdicts } of reports)
+      console.info(
+        `Key re-emission series ${JSON.stringify({
+          name,
+          outcomes: [verdicts.rows.outcome, verdicts.blocks.outcome, verdicts.statements.outcome],
+          samples: samples.map(({ scale, cost: { rows, blocks, statements }, seeding, settleFailures }) => ({
+            scale,
+            rows,
+            blocks,
+            statements,
+            seeding,
+            settleFailures,
+          })),
+        })}`,
+      );
+  } catch (error) {
+    console.error('Key re-emission growth failure:', error);
+    if (error instanceof Error && 'samples' in error) console.error(`Measured: ${JSON.stringify(error.samples)}`);
+    throw error;
+  } finally {
+    // Each measured last page still owes its full eventual catch-up even when cost is red.
+    await target.catchUp();
+    await holder.catchUp();
+    for (const { failures } of [holder, target]) {
+      if (failures.length) console.error(`First page-bound failure: ${failures[0]}`);
+      const failure = failures.find((failure) => failure.includes('catch-up failed'));
+      if (failure) console.error(failure);
+    }
+  }
+  expect(holder.failures, holder.failures[0]).toEqual([]);
+  expect(target.failures, target.failures[0]).toEqual([]);
+}, 3_600_000);

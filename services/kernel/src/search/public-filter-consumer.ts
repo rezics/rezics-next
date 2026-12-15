@@ -9,6 +9,7 @@ import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public
 import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './public-filter-capture-dependencies.ts';
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
 import { isBookViewRequest } from './discovery-request.ts';
+import { createRequiredBookTerms } from './book-rank-terms.ts';
 import { hasLiteralBookRankKind, readDiscoveryBookRankDelta, type BookRankDelta } from './discovery-book-rank-delta.ts';
 import { BOOK_RANK_WINDOW_LIMIT } from './book-rank-window.ts';
 import { pruneBookKeywordCandidates, type BookKeywordPruning } from './book-keyword-pruning.ts';
@@ -32,6 +33,12 @@ import { SearchOperationError } from './operation-outcomes.ts';
 import { hasDispatchableRepairCoverage, type RepairCoverageScope } from './public-filter-repair-coverage.ts';
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
 import { encodeRepairIntent, encodeStagedRepairWork } from './public-filter-repair-encoding.ts';
+import {
+  bookComparisonDigest,
+  compareOriginalBook,
+  originalBookPage,
+  type ComparedBook,
+} from './existing-book-repair.ts';
 import type {
   FreshPitBookAdoption,
   FreshPitTransfer,
@@ -85,6 +92,7 @@ import {
   type BookPageDisposition,
   type BookPagePresentationClose,
   type BookRankWait,
+  type ObserveBookRank,
   type PublicFilterCaptureWitness,
 } from './public-filter-coverage-page.ts';
 import { admitFilter, parseFilter, walkDiscoveryFilter, walkFilter, type NumericFilterRange } from '@rezics/filter';
@@ -806,6 +814,7 @@ import {
   decodePublicFilterNativeState as decodeNative,
   readPublicFilterRepairSettlement,
   readWithPublicationWriterRepair,
+  type ComparedBookRepair,
   withDiscoveryRepairCustody,
   withPublicFilterRepairAllowance,
 } from './public-filter-custody.ts';
@@ -820,6 +829,8 @@ import { subjectListingSource } from '../library/listing-counts.ts';
 import {
   createSearchWriterGuard,
   createDiscoveryRepairWriter,
+  readPublicFilterRepairPhysicalTarget,
+  readSearchWriterGenerationActions,
   repairWriterPosition,
   type PublicFilterRepairWriterReceipt,
 } from './writer-guard.ts';
@@ -1171,6 +1182,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
   const binding = config.binding;
   const custody = createPublicFilterCustody(config.pool, binding);
   const pending = new Set<Promise<unknown>>();
+  const requiredTerms = config.search.bookRankTerms && createRequiredBookTerms(config.search);
   const owned = new Map<
     string,
     Readonly<{ queried: PublicFilterQueriedObservation; context: PublicFilterConsumerContext; m: Meter }>
@@ -1612,6 +1624,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
   type FirstBookReservation = Readonly<{ execution: string; size: number; encoded: string; registration: string }>;
   type Page = {
     context: PublicFilterConsumerContext;
+    observeRank?: ObserveBookRank;
     ownsCapture: boolean;
     predecessor?: PublicFilterConsumer;
     bookBinding?: boolean;
@@ -3410,6 +3423,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               ...(recovery.bootstrap.bookRequest && { bookRequestCapture: recovery.bootstrap.bookRequest.encoded }),
               ...(compareReader && { discoveryReader: true as const }),
               ...(rankedOpen && { rankedOpen }),
+              ...(rankRequired && page?.observeRank && { observeRank: page.observeRank }),
               ...(firstWindow && { firstWindow }),
             }
           : undefined,
@@ -4238,6 +4252,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         binding.beginBookRequest
       ) {
         const rankRecheckDelayMs = 60;
+        const terms = await requiredTerms?.(m.native, config.discoveryTarget, canonical);
         const scopedRankKeys = DISCOVERY_BOOK_RANK_CLAIM_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS;
         let opening: { work: ConsumerWork; encoded: string; remaining: number } | undefined;
         const named = await binding.beginBookRequest(
@@ -4264,6 +4279,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               opening = { work, encoded, remaining };
               return {
                 work: encoded,
+                ...(terms && { terms }),
                 scoped: remaining >= scopedRankKeys,
                 ...(waitForRank && remaining >= 2 * scopedRankKeys && context.deadline > Date.now() + rankRecheckDelayMs
                   ? { retryPendingRank: true }
@@ -4285,6 +4301,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           mixedPage.captureWitness = { stage: 'published-coverage' };
           let owner: RankedBookPitOwner;
           if ('retry' in admission) {
+            mixedPage.observeRank?.('claim_pending');
             if (!waitForRank || context.deadline <= Date.now() + rankRecheckDelayMs)
               return m.unavailable('observation_lost');
             // The first transaction committed a new claim without authorizing engine dispatch.
@@ -4293,11 +4310,19 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             await waitForRank(rankRecheckDelayMs);
             m.check();
             const retried = m.take(await admission.retry());
-            if (!('unopened' in retried) || !retried.unopened || !retried.rankedOwner)
+            if (!('unopened' in retried) || !retried.unopened || !retried.rankedOwner) {
+              mixedPage.observeRank?.(
+                'rankPending' in retried && retried.rankPending ? 'claim_retry_pending' : 'claim_retry_unavailable',
+              );
               return m.unavailable('observation_lost');
+            }
+            mixedPage.observeRank?.('claim_retry_granted');
             owner = retried.rankedOwner;
             rankInputs -= admission.cost.inputKeys;
-          } else owner = admission.rankedOwner;
+          } else {
+            mixedPage.observeRank?.('claim_granted');
+            owner = admission.rankedOwner;
+          }
           m.cost.frontierWrites++;
           const historyHeadroom =
             DISCOVERY_BOOK_RANK_CLAIM_KEYS +
@@ -4329,6 +4354,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           return result;
         }
         if (named.status === 'rank_unavailable') {
+          mixedPage.observeRank?.('claim_unavailable');
           // Both writes rolled back before the rank refusal was returned.
           unpublished = undispatchedRank = undefined;
           mixedPage.captureWitness = { stage: 'published-coverage' };
@@ -4729,6 +4755,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS;
         const allowRankHistory = mode === 'scoped' && remainingRankInputs >= historyHeadroom;
         const admission = attachedRank ?? (await fresh.unopened(initializeAtOpen ? encoded : undefined, mode));
+        if (ranked && page?.observeRank)
+          page.observeRank(
+            'unopened' in admission && admission.unopened && admission.rankedOwner
+              ? 'claim_granted'
+              : 'rankPending' in admission && admission.rankPending
+                ? 'claim_pending'
+                : 'claim_unavailable',
+          );
         if (!('unopened' in admission) || !admission.unopened) {
           if (!attachedRank) m.take(admission);
           if ('rankPending' in admission && admission.rankPending) return { status: 'rank_pending' as const };
@@ -5743,6 +5777,45 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       const subjectPublication = publication !== undefined && !('representation' in retained.definition.capture);
       const repairCoverage = { capture: retained.definition.capture, subjectPublication, mixedPreparation };
+      // Only maintenance with the real original Source can prove that a
+      // first-generation writer has already installed this entire page.
+      const compare = async (intent: RetainedRepairPage) => {
+        if (
+          !(subjectPublication || mixedPreparation) ||
+          !hasNativePublicFilterRepair(binding) ||
+          work.repairPage ||
+          work.repair ||
+          work.dispatch ||
+          work.projectionSource ||
+          work.records.length
+        )
+          return;
+        const source = originalBookPage(intent, q);
+        const projection = intent.repairs[0]?.projection;
+        if (
+          !source ||
+          projection?.status !== 'complete' ||
+          !hasDispatchableRepairCoverage(projection.records, repairCoverage)
+        )
+          return;
+        // Both native custody probes and the independent keyed projection.
+        m.cost.inputKeys += 32;
+        m.cost.dependencyPoints += 32;
+        m.cost.accessPoints++;
+        m.cost.candidates++;
+        m.check();
+        const physical = await readPublicFilterRepairPhysicalTarget(m.pool, m.native, target);
+        return compareOriginalBook(m.pool, m.native, q, source, physical, async () =>
+          subjectPublication
+            ? readSearchWriterGenerationActions(
+                await subjectRepairWriter(m),
+                source.partition,
+                [source.subject],
+                source.position,
+              )
+            : (await mixedRepairProjection(q, m)).prepareRepair(source.subject, source.position),
+        );
+      };
       const progress = () => ({ status: 'progress' as const, job, cost: m.cost });
       let advanced = 0;
       let nextScan: Readonly<{ inputKeys: number; bytes: number }> | undefined;
@@ -5780,6 +5853,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         };
         const page = await repairPageSql.run(m.pool, keys);
         let intent: RetainedRepairPage;
+        let compared: ComparedBook | undefined;
         let emptyPage: { ordinal: number; intent: string } | undefined;
         const charge = (cost?: PublicFilterCost) => {
           if (cost) m.add(cost);
@@ -5820,25 +5894,48 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             charge,
             offerScan,
           );
-          const body = encodeRepairIntent(intent);
+          let body = encodeRepairIntent(intent);
           if (Buffer.byteLength(body) > 1048576) return m.unavailable('source_pending');
+          if (Buffer.byteLength(body) <= 1048576 - 128) {
+            compared = await compare(intent);
+            if (compared) {
+              intent = {
+                ...intent,
+                comparedBook: bookComparisonDigest(q, keys.execution, keys.ordinal, intent, compared),
+              };
+              body = encodeRepairIntent(intent);
+              if (Buffer.byteLength(body) > 1048576) return m.unavailable('source_pending');
+            }
+          }
           const hasRepairs = intent.repairs.length > 0 || intent.account !== undefined || intent.subject !== undefined;
           if ((subjectPublication || mixedPreparation) && !intent.complete && !hasRepairs && !work.repairPage) {
             emptyPage = { ordinal: keys.ordinal, intent: body };
           } else {
-            const saved = await repairPageSave.run(m.pool, { ...keys, has_repairs: hasRepairs, intent: body });
+            const saved = await repairPageSave.run(m.pool, {
+              ...keys,
+              has_repairs: hasRepairs,
+              intent: body,
+              comparison: compared ? encodeNative(compared) : '',
+            });
             const retainedPage = saved ?? (await repairPageSql.run(m.pool, keys));
             if (retainedPage?.intent !== body) return m.unavailable('source_pending');
           }
         } else {
-          intent = await verifyPublicFilterRepairSourcePage(
-            binding,
-            request,
-            decodeNative<RetainedRepairPage>(page.intent),
-            context,
-            charge,
-            offerScan,
-          );
+          const savedIntent = decodeNative<RetainedRepairPage>(page.intent);
+          intent = await verifyPublicFilterRepairSourcePage(binding, request, savedIntent, context, charge, offerScan);
+          if (savedIntent.comparedBook !== undefined) {
+            const effect = await repairEffectSql.run(m.pool, { ...keys, page: keys.ordinal, item: 0 });
+            if (!effect) return m.unavailable('source_pending');
+            compared = decodeNative<ComparedBook>(effect.receipt);
+            if (
+              !(subjectPublication || mixedPreparation) ||
+              !originalBookPage(intent, q) ||
+              compared.kind !== 'compared-book' ||
+              savedIntent.comparedBook !== bookComparisonDigest(q, keys.execution, keys.ordinal, intent, compared)
+            )
+              return m.unavailable('source_pending');
+            intent = savedIntent;
+          }
         }
         const emptyPreparationProgress =
           (subjectPublication || config.discoveryPreparation === 'repair') &&
@@ -5862,7 +5959,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         }
         if (intent.predecessor !== state.frontier || (intent.complete ? intent.frontier !== null : !intent.frontier))
           return m.unavailable('source_pending');
-        if (work.repairPage) {
+        if (compared) {
+          // A durable comparison is an observation. The independent winner
+          // pass must still reopen it or obtain real replacement receipts.
+          if (work.repairPage || work.repair || work.dispatch || work.projectionSource || work.records.length)
+            return m.unavailable('source_pending');
+        } else if (work.repairPage) {
           if (
             !isDeepStrictEqual(work.repairPage.repairs, intent.repairs) ||
             !isDeepStrictEqual(work.repairPage.account, intent.account)
@@ -5963,13 +6065,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (config.discoveryPreparation === 'repair' && binding.settleMixed) {
         // Source reads Search settlement on this same allowance before each receiver ACK.
         if (advanced > 0) return progress();
-        const result = m.take(
-          await binding.settleMixed(
-            { bootstrap: work.bootstrap.id, queried: q, execution: work.execution },
-            context,
-            spent(),
-          ),
+        const intent = { bootstrap: work.bootstrap.id, queried: q, execution: work.execution };
+        const settlement = await readWithPublicationWriterRepair(intent.execution, () =>
+          binding.settleMixed!(intent, context, spent()),
         );
+        const result = m.take(settlement.result);
+        if (result.status !== 'joined' && settlement.comparison) {
+          await replaceComparison(intent, settlement.comparison, m, context);
+          return progress();
+        }
         if (result.status !== 'joined')
           return 'advanced' in result && result.advanced ? progress() : m.unavailable('source_pending');
         if (!isDeepStrictEqual(result.covered, work.bootstrap.covered) || result.execution?.id !== work.execution)
@@ -6100,7 +6204,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       return failure(error, m);
     }
   }
-  async function mixedRepairWriter(q: PublicFilterQueriedObservation, m: Meter) {
+  async function mixedRepairProjection(q: PublicFilterQueriedObservation, m: Meter) {
     const origin = publicFilterSourceOrigin(config.source);
     const mixedTarget = /^(.*)discovery-g([1-9][0-9]*)$/.exec(target);
     if (!origin || !mixedTarget) throw new ConsumerFailure('source_pending');
@@ -6124,17 +6228,21 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       createRatedSubjectSource(m.pool, origin.routeKey, config.creditSearch).source,
       { release: config.meaning.release },
     );
+    return createDiscoveryProjection({
+      pool: m.pool,
+      search: m.native,
+      registry,
+      listing: subjectListingSource(m.pool),
+      target: { prefix, generation, uuid: row.uuid, incarnation: row.incarnation },
+    });
+  }
+  async function mixedRepairWriter(q: PublicFilterQueriedObservation, m: Meter) {
+    const projection = await mixedRepairProjection(q, m);
     return createDiscoveryRepairWriter({
       pool: m.pool,
       search: m.native,
-      consumer: discoveryConsumer(prefix, generation),
-      projection: createDiscoveryProjection({
-        pool: m.pool,
-        search: m.native,
-        registry,
-        listing: subjectListingSource(m.pool),
-        target: { prefix, generation, uuid: row.uuid, incarnation: row.incarnation },
-      }),
+      consumer: discoveryConsumer(projection.target.prefix, projection.target.generation),
+      projection,
     });
   }
   async function subjectRepairWriter(m: Meter) {
@@ -6150,6 +6258,46 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       source: createRatedSubjectSource(m.pool, origin.routeKey, config.creditSearch).source,
       listing: subjectListingSource(m.pool),
     });
+  }
+  async function replaceComparison(
+    original: { bootstrap: string; queried: PublicFilterQueriedObservation; execution: string },
+    replacement: ComparedBookRepair,
+    m: Meter,
+    context: PublicFilterConsumerContext,
+  ) {
+    const { queried: q, execution } = original;
+    const { ordinal, item, digest } = replacement;
+    const keys = { partition_no: locatorHome(q.snapshot.observation), observation: q.snapshot.observation, execution };
+    const retained = await repairPageSql.run(m.pool, { ...keys, ordinal });
+    const comparison = await repairEffectSql.run(m.pool, { ...keys, page: ordinal, item: 0 });
+    if (!retained || !comparison || !hasNativePublicFilterRepair(binding)) throw new ConsumerFailure('source_pending');
+    const page = decodeNative<RetainedRepairPage>(retained.intent);
+    const proof = decodeNative<ComparedBook>(comparison.receipt);
+    const source = originalBookPage(page, q);
+    if (
+      page.comparedBook !== digest ||
+      !source ||
+      proof.kind !== 'compared-book' ||
+      bookComparisonDigest(q, execution, ordinal, page, proof) !== digest ||
+      item < 1 ||
+      item > page.repairs.length ||
+      !isDeepStrictEqual(proof.physical, await readPublicFilterRepairPhysicalTarget(m.pool, m.native, target)) ||
+      (await repairEffectSql.run(m.pool, { ...keys, page: ordinal, item }))
+    )
+      throw new ConsumerFailure('source_pending');
+    await verifyPublicFilterRepairSourcePage(
+      binding,
+      { ...original, predecessor: page.predecessor },
+      page,
+      context,
+      (cost) => {
+        if (cost) m.add(cost);
+        m.check();
+      },
+    );
+    // The standard writer owns enrollment, version selection, dispatch,
+    // uncertain-commit recovery and visible completion for this exact item.
+    await applyRepairWriter(source, q, execution, ordinal, item, m, context, keys.partition_no);
   }
   async function applyRepairWriter(
     source: NonNullable<RetainedRepairPage['subject']>,
@@ -6335,12 +6483,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     });
     try {
       if (!m.enrollmentOnly) {
-        const { result: original, writer } = await readWithPublicationWriterRepair(input.job, () =>
+        const {
+          result: original,
+          writer,
+          comparison,
+        } = await readWithPublicationWriterRepair(input.job, () =>
           readNativePublicFilterPublicationCompletion(binding, { job: input.job }, context, spent()),
         );
         m.add(original.cost);
         if ('publication' in original) {
           if (original.status === 'pending') {
+            if (comparison) {
+              await replaceComparison(original.publication, comparison, m, context);
+              return { ...original, advanced: true, cost: m.cost };
+            }
             if (writer) {
               m.cost.inputKeys++;
               m.cost.candidates++;
@@ -6484,6 +6640,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
   function openPage(
     incoming: PublicFilterConsumerContext,
     capture?: Extract<PublicFilterConsumerCapture, { status: 'captured' }>,
+    observeRank?: ObserveBookRank,
   ) {
     const retained = capture === undefined ? undefined : captures.get(capture);
     if (capture !== undefined) {
@@ -6491,6 +6648,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       captures.delete(capture);
     }
     const page = retained ?? newPage(Object.freeze({ deadline: incoming.deadline }), true);
+    if (observeRank) page.observeRank = observeRank;
     const context = page.context;
     let disposal: Promise<void> | undefined;
     let exhaustion: Promise<void> | undefined;
@@ -6680,11 +6838,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                     meaning,
                     remainingInputs: page.m.inputLimit - page.m.cost.inputKeys,
                     scoped: retryWithRegisteredCut || page.bookRankCut === 'scoped',
+                    ...(observeRank && { observeRank }),
                     reserve: (keys) => reservePageWork(page, { points: keys, keys, writes: 0 }),
                     read: (statement, values) => page.m.sql(statement, values, true),
                     search: page.m.native,
                   })
                 : undefined;
+            if (rank) observeRank?.(`delta_${rank.status}`);
             if (rank?.status === 'changed' && page.bookRankContinuation)
               throw new ProblemError('search_restart_required');
             if (rank?.status === 'changed' || rank?.status === 'unproven') throw new ConsumerFailure('source_pending');
@@ -6752,13 +6912,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               : deferWork
                 ? sealExhaustedBookFirstWindow
                 : completeStableBookFirstWindow;
+            const historyKeys =
+              lockWithWindow &&
+              page.bookRankCut === 'scoped' &&
+              page.m.inputLimit - page.m.cost.inputKeys >=
+                23 + DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS + 17 + (shared ? shared.members.length : 0)
+                ? DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS
+                : 0;
             const sealed = firstWindow
               ? (
                   await pageSql<ControlRow>(
                     page,
                     {
-                      points: lockWithWindow ? 11 : 10,
-                      keys: lockWithWindow ? 23 : 21,
+                      points: lockWithWindow ? 11 + historyKeys : 10,
+                      keys: lockWithWindow ? 23 + historyKeys : 21,
                       writes: deferWork ? 2 : 4,
                     },
                     completeWindow,
@@ -6780,6 +6947,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                       encodeNative(page.queried!),
                       page.queried!.consumer.physicalTarget,
                       page.bookRankCut === 'scoped',
+                      ...(lockWithWindow ? [historyKeys > 0] : []),
                     ],
                   )
                 ).rows[0]
@@ -6923,7 +7091,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               : rank?.status === 'disjoint'
                 ? await withBookRankFinalCuts(context, page.queried!, execution, rank.cuts, readFinal)
                 : await readFinal();
-            if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');
+            if (!observationIsDisclosableFromUnknown(final)) {
+              observeRank?.('source_final_pending');
+              throw new ConsumerFailure('source_pending');
+            }
             page.m.check();
             if (cursorUse && page.roleClient) {
               if (inlineRetention?.retained) cursorReleasedInSource = true;
@@ -7061,6 +7232,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             if (stable === 'first-window-unsealed' || stable === 'first-window-paid')
               stable = await complete(undefined, true);
             if (stable !== 'sealed') {
+              observeRank?.(stable === 'strict-cut-unavailable' ? 'seal_strict_unavailable' : 'seal_moved');
               // A moved or currently unavailable cut leaves the page open. Price its
               // bounded interval outside the transaction before trying FINAL again.
               // The seal only chooses the resolver. This read must still prove the current interval.

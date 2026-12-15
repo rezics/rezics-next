@@ -1,5 +1,9 @@
 import { expect, test } from 'bun:test';
-import { readWorkerConfig } from '../../src/worker.ts';
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { createPool } from '../../src/database/pool.ts';
+import { installNativeHistory } from '../../src/composition/history.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { readWorkerConfig, startWorker } from '../../src/worker.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 import { commerceWorkModule } from '../../src/commerce/work-module.ts';
@@ -14,17 +18,82 @@ const elapsedSeconds = (started: number) => Math.round(((performance.now() - sta
 const reportFixturePhases = (phases: Record<string, number>) =>
   process.stdout.write(`REZICS_KERNEL_FIXTURE_PHASES=${JSON.stringify(phases)}\n`);
 
+test('only an explicitly funded native worker can place Subject on the relation executor', async () => {
+  const env = {
+    ...workerEnvironment,
+    DATABASE_URL: databaseUrl,
+    OPENSEARCH_URL: 'http://search.example.test',
+    KERNEL_WORKER_POOL_SIZE: '18',
+    KERNEL_WORKER_RELATION_SESSIONS: '10',
+  };
+  expect(readWorkerConfig(env).subjectPlacement).toBeUndefined();
+  const active = { ...env, KERNEL_WORKER_SUBJECT_PLACEMENT: 'relations' };
+  const config = readWorkerConfig(active);
+  expect(config).toMatchObject({ poolSize: 18, relationSessions: 10, subjectPlacement: 'relations' });
+  const key = 'KERNEL_WORKER_SUBJECT_PLACEMENT';
+  for (const overrides of [
+    { [key]: '' },
+    { [key]: 'split' },
+    { KERNEL_WORKER_POOL_SIZE: '17' },
+    { KERNEL_WORKER_RELATION_SESSIONS: '7' },
+    { OPENSEARCH_URL: '' },
+  ])
+    expect(() => readWorkerConfig({ ...active, ...overrides })).toThrow(key);
+  // The runtime validates direct callers too, before touching either pool.
+  await expect(startWorker({ ...config, relationSessions: 9 }, undefined, active)).rejects.toThrow(key);
+  await expect(startWorker(config, undefined, active)).rejects.toThrow(key);
+  expect(readWorkerConfig({ ...active, KERNEL_WORKER_MODE: 'drain-originals', OPENSEARCH_URL: '' })).toMatchObject({
+    drainOriginals: true,
+    poolSize: 18,
+  });
+});
+
+test('projection sessions come out of the worker budget and cannot discard injected dependencies', async () => {
+  const read = (size: string, reserved: string) =>
+    readWorkerConfig({
+      ...workerEnvironment,
+      DATABASE_URL: databaseUrl,
+      KERNEL_WORKER_POOL_SIZE: size,
+      KERNEL_WORKER_RELATION_SESSIONS: reserved,
+    });
+  expect(read('3', '0').relationSessions).toBeUndefined();
+  const configured = read('5', '2');
+  expect(configured).toMatchObject({ poolSize: 5, relationSessions: 2 });
+  for (const value of ['1', '-1', '2.5', '3', 'Infinity', '']) {
+    expect(() => read('5', value)).toThrow('KERNEL_WORKER_RELATION_SESSIONS');
+  }
+  for (const relationSessions of [1, 3, NaN, 2.5])
+    await expect(startWorker({ ...configured, relationSessions })).rejects.toThrow('KERNEL_WORKER_RELATION_SESSIONS');
+  await expect(startWorker({ ...configured, clock: () => new Date() })).rejects.toThrow(
+    'KERNEL_WORKER_RELATION_SESSIONS',
+  );
+  await expect(startWorker(configured, [])).rejects.toThrow('KERNEL_WORKER_RELATION_SESSIONS');
+  await expect(
+    startWorker({
+      ...configured,
+      kernelPool() {
+        throw new Error('Unexpected pool construction');
+      },
+    }),
+  ).rejects.toThrow('KERNEL_WORKER_RELATION_SESSIONS');
+});
+
 test('worker configuration names invalid variables without revealing values', () => {
   expect(KERNEL_WORK_MODULES.filter((module) => module === commerceWorkModule)).toHaveLength(1);
   expect(KERNEL_WORK_MODULES.map((module) => module.name)).toEqual([
     'accounts',
     'account_erasure',
+    'achievement-erasure',
+    'messaging-retention',
+    'contribution_erasure',
+    'check-in-erasure',
     'shared_history',
     'rating',
     'commerce',
     'economy',
     'economy-test-funding',
     'library',
+    'geo',
     'community',
     'semantic',
     'search',
@@ -207,59 +276,76 @@ test('API enqueue before startup survives, duplicate IDs execute once, and SIGTE
   }
 }, 30_000);
 
-test('stop is idempotent and releases module pools, and the direct entrypoint handles SIGINT', async () => {
-  // These hosts have independent runtimes. Start both cold imports together within the original deadline;
-  // each still proves its own readiness and full settlement before this test returns.
-  const runtime = fixture('stop');
-  const stopped = runtime.finish();
-  const direct = Bun.spawn([process.execPath, `${import.meta.dir}/../../src/worker.ts`], {
-    env: {
-      ...process.env,
-      ...workerEnvironment,
-      KERNEL_WORKER_POOL_SIZE: '3',
-      STRIPE_SECRET_KEY: 'sk_test_worker_entrypoint',
-      STRIPE_MANAGED_PAYMENTS: 'false',
-      CHECKOUT_SUCCESS_URL: 'https://web.example.test/success',
-      CHECKOUT_CANCEL_URL: 'https://web.example.test/cancel',
-    },
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
-  const errors = (async () => {
-    let output = '';
-    for await (const chunk of direct.stderr) {
-      const text = new TextDecoder().decode(chunk);
-      output += text;
-      process.stderr.write(text);
+test.each([0, 2])(
+  'stop is idempotent and the entrypoint drains SIGINT with %i relation sessions',
+  async (relations) => {
+    // Bring up the same active definition that Discovery reads at startup.
+    installNativeHistory();
+    const seed = createPool(databaseUrl);
+    try {
+      expect(await bootstrapRelease(seed, bundledRelease)).toBe(bundledDigest);
+    } finally {
+      await seed.end();
     }
-    return output;
-  })();
-  try {
-    const reader = direct.stdout.getReader();
-    let output = '';
-    while (!output.includes('Worker ready')) {
-      const next = await reader.read();
-      if (next.done) break;
-      output += new TextDecoder().decode(next.value);
+    // These hosts have independent runtimes. Start both cold imports together within the original deadline;
+    // each still proves its own readiness and full settlement before this test returns.
+    const runtime = fixture('stop');
+    const stopped = runtime.finish();
+    const direct = Bun.spawn([process.execPath, `${import.meta.dir}/../../src/worker.ts`], {
+      env: {
+        ...process.env,
+        ...workerEnvironment,
+        KERNEL_WORKER_POOL_SIZE: String(3 + relations),
+        KERNEL_WORKER_RELATION_SESSIONS: String(relations),
+        STRIPE_SECRET_KEY: 'sk_test_worker_entrypoint',
+        STRIPE_MANAGED_PAYMENTS: 'false',
+        CHECKOUT_SUCCESS_URL: 'https://web.example.test/success',
+        CHECKOUT_CANCEL_URL: 'https://web.example.test/cancel',
+      },
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+    const errors = (async () => {
+      let output = '';
+      for await (const chunk of direct.stderr) {
+        const text = new TextDecoder().decode(chunk);
+        output += text;
+        process.stderr.write(text);
+      }
+      return output;
+    })();
+    try {
+      const reader = direct.stdout.getReader();
+      let output = '';
+      while (!output.includes('Worker ready')) {
+        const next = await reader.read();
+        if (next.done) break;
+        output += new TextDecoder().decode(next.value);
+      }
+      expect(output).toContain('Worker ready');
+      expect(await stopped).toContain('stop-ok');
+      direct.kill('SIGINT');
+      expect(await direct.exited).toBe(0);
+      const phases = (await errors)
+        .split('\n')
+        .filter((line) => line.startsWith('worker: startup '))
+        .map((line) => JSON.parse(line.slice('worker: startup '.length)) as { phase: string; state: string });
+      expect(phases.filter(({ state }) => state === 'failed')).toEqual([]);
+      const semantic = phases.filter(({ state, phase }) => state === 'ready' && phase.startsWith('service.semantic.'));
+      expect(semantic).toHaveLength(relations ? 4 : 3);
+      expect(
+        phases
+          .filter(({ state, phase }) => state === 'ready' && phase.startsWith('shutdown.'))
+          .map(({ phase }) => phase),
+      ).toEqual(['shutdown.relays', 'shutdown.work', 'shutdown.client', 'shutdown.content', 'shutdown.pool']);
+    } finally {
+      runtime.child.kill('SIGKILL');
+      direct.kill('SIGKILL');
+      await runtime.child.exited;
+      await stopped.catch(() => {});
+      await direct.exited;
+      await errors;
     }
-    expect(output).toContain('Worker ready');
-    expect(await stopped).toContain('stop-ok');
-    direct.kill('SIGINT');
-    expect(await direct.exited).toBe(0);
-    const phases = (await errors)
-      .split('\n')
-      .filter((line) => line.startsWith('worker: startup '))
-      .map((line) => JSON.parse(line.slice('worker: startup '.length)) as { phase: string; state: string });
-    expect(phases.filter(({ state }) => state === 'failed')).toEqual([]);
-    expect(
-      phases.filter(({ state, phase }) => state === 'ready' && phase.startsWith('shutdown.')).map(({ phase }) => phase),
-    ).toEqual(['shutdown.relays', 'shutdown.work', 'shutdown.client', 'shutdown.content', 'shutdown.pool']);
-  } finally {
-    runtime.child.kill('SIGKILL');
-    direct.kill('SIGKILL');
-    await runtime.child.exited;
-    await stopped.catch(() => {});
-    await direct.exited;
-    await errors;
-  }
-}, 30_000);
+  },
+  30_000,
+);

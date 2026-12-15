@@ -1,4 +1,6 @@
-import { closeInitialBookFacts, type SemanticRecordSourceSet } from './record-source-set.ts';
+import { IndirectSubjectBirth, subjectBirthInstall } from '../command/subject-birth.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { closeInitialBookFacts, type InitialBookBody, type SemanticRecordSourceSet } from './record-source-set.ts';
 import { jsonParameter } from '../database/json.ts';
 import workHomes from './subject-page-publication-homes.sql';
 import generationWitnesses from './subject-page-publication-witnesses.sql';
@@ -43,6 +45,7 @@ import readPointStatement from './subject-page-publication-read.sql';
 import initializePoint from './subject-page-publication-initialize.sql';
 import initializeLabel from './subject-page-publication-initial-label.sql';
 import initializeComponents from './subject-page-publication-initial-components.sql';
+import initializeCut from './subject-page-publication-initial-cut.sql';
 import lockPointStatement from './subject-page-publication-lock.sql';
 import publishPointStatement from './subject-page-publication-publish.sql';
 import insertChangeStatement from './subject-page-publication-change.sql';
@@ -55,6 +58,8 @@ import ownerChangeStatement from './subject-page-publication-owner-change.sql';
 import retainOwnerStatement from './subject-page-publication-owner-retain.sql';
 import readOwnerStatement from './subject-page-publication-owner-read.sql';
 import ownerDeltaStatement from './subject-page-publication-owner-delta.sql';
+import ownerPage from './subject-page-publication-owner-page.sql';
+import ownerReceipt from './subject-page-publication-owner-receipt.sql';
 import repairCASStatement from './subject-page-publication-repair-cas.sql';
 import fanoutCASStatement from './subject-page-publication-fanout-cas.sql';
 import bootstrapCASStatement from './subject-page-publication-bootstrap-cas.sql';
@@ -306,17 +311,22 @@ export async function recordInitialBookPage(
   targets: readonly string[],
   candidates: string[],
   outbox: CommandEvent[],
+  body: InitialBookBody | undefined,
   project: (direct: boolean) => Promise<ComponentTransition[]>,
 ) {
   home(tx, subject.route);
-  const point = await closeInitialBookFacts(tx, set, subject.id, targets, candidates);
-  const components = await project(point.direct === true);
+  const point = await closeInitialBookFacts(tx, set, subject.id, targets, candidates, body);
+  // In the ordered installation this is only a proposal. The native Page
+  // statement checks direct visibility and all dependency sources after
+  // the Fact triggers. Its rejection discards this entire transaction.
+  const components = await project(point === null || point.direct === true);
   bounded(components.length, 512);
-  await recordAtPoint(
-    tx,
-    { subject, changeId: currentCommand(tx).transactionId, components, outbox },
-    point as Point,
-  );
+  const input = { subject, changeId: currentCommand(tx).transactionId, components, outbox };
+  if (point === null) {
+    if (!(await recordInitialComponents(tx, input))) throw new IndirectSubjectBirth();
+    return;
+  }
+  await recordAtPoint(tx, input, point as Point);
 }
 
 async function recordAtPoint(
@@ -408,7 +418,7 @@ async function recordInitialComponents(
       });
     }
   }
-  const row = await initializeComponents.run(tx, {
+  const opening = {
     route: input.subject.route,
     subject_id: input.subject.id,
     effective_at: effectiveAt,
@@ -422,8 +432,30 @@ async function recordInitialComponents(
       })),
     ),
     witnesses: jsonParameter(current.slice(-8)),
-  });
-  if (row?.applied !== true) return false;
+  };
+  const install = subjectBirthInstall(tx);
+  if (install) {
+    // Only an ordered original can share an immutable first change window. A hidden or dependency-only
+    // component, a larger key or any unrepresented entry keeps its independently stored state.
+    const compact =
+      input.changeId === currentCommand(tx).transactionId &&
+      position > 0 &&
+      position <= 8 &&
+      position === input.components.length &&
+      components.every(
+        (entry) =>
+          entry.shown &&
+          entry.digest !== null &&
+          /^[0-9a-f]{64}$/.test(entry.digest) &&
+          /^[A-Za-z0-9._:-]{1,96}$/.test(entry.key),
+      );
+    install.operations.components = async () => {
+      const row = compact
+        ? await nativeSourceQuery(tx, initializeCut, opening, { name: 'semantic_initial_page_cut_v1' })
+        : await nativeSourceQuery(tx, initializeComponents, opening, { name: 'semantic_book_components_v1' });
+      if (row?.applied !== true) throw new IndirectSubjectBirth();
+    };
+  } else if ((await initializeComponents.run(tx, opening))?.applied !== true) return false;
   appendDependencyDeltas(input.outbox, deltas);
   return true;
 }
@@ -810,6 +842,111 @@ function repairEvent(
     data: { subject, owner, changeId, eventId, time },
   };
 }
+export type ReceivedDependency = Omit<DependencyDelta, 'changeId'>;
+
+/** A paired inverse may already have installed this exact Page membership.
+ * Check the retained owner rows independently of Links, including after a
+ * restart. A miss anywhere leaves the whole group to the ordinary command. */
+export async function confirmInitialDependencies(pool: Pool, partition: number, inputs: readonly ReceivedDependency[]) {
+  const owner = inputs[0]?.owner;
+  if (
+    !owner ||
+    inputs.length > 32 ||
+    owner.kind !== 'subject' ||
+    routeOf(owner.key) !== owner.route ||
+    partitionOf(owner.route) !== partition ||
+    inputs.some(
+      (row) =>
+        row.owner.kind !== owner.kind ||
+        row.owner.route !== owner.route ||
+        row.owner.key !== owner.key ||
+        row.component.kind !== 'relation' ||
+        routeOf(row.component.key) !== row.subject.route ||
+        routeOf(row.subject.id) !== row.subject.route ||
+        partitionOf(row.subject.route) === partition ||
+        row.sourceVersion !== '1' ||
+        !row.present ||
+        row.time.evidence !== 'known' ||
+        !row.time.effectiveAt,
+    ) ||
+    new Set(inputs.map((row) => partitionOf(row.subject.route))).size !== inputs.length ||
+    new Set(inputs.map((row) => row.eventId)).size !== inputs.length
+  )
+    return false;
+  const result = await pool.query({
+    name: 'semantic_dependency_receipt_v1',
+    text: ownerReceipt.sql,
+    values: [
+      partition,
+      owner.route,
+      owner.key,
+      inputs.map((row) => row.subject.route),
+      inputs.map((row) => row.subject.id),
+      inputs.map((row) => encoded(row.component)),
+      inputs.map((row) => row.eventId),
+      inputs.map((row) => row.time.effectiveAt),
+    ],
+  });
+  return result.rows.length === 1;
+}
+
+/** One mutation per key at a single destination. A delayed arrival observes
+ * the pending owner change under exactly the same fence as scalar delivery. */
+export async function applySubjectPageDependencyPage(
+  tx: CommandTransaction,
+  inputs: readonly ReceivedDependency[],
+  { unchangedOwnersOnly = false } = {},
+) {
+  bounded(inputs.length, 32);
+  const events = new Map(inputs.map((input) => [input.eventId, input]));
+  const keys = new Set<string>();
+  if (!events.size || events.size !== inputs.length) throw new RangeError('Expected unique dependency events');
+  const records = inputs.map(({ owner, subject, component, sourceVersion, present, eventId, time }) => {
+    home(tx, owner.route);
+    const key = JSON.stringify([owner.route, owner.kind, owner.key, subject.route, subject.id, encoded(component)]);
+    if (keys.has(key)) throw new RangeError('Expected distinct reverse dependencies');
+    keys.add(key);
+    return {
+      route: owner.route,
+      owner_kind: owner.kind,
+      owner_key: owner.key,
+      source_route: subject.route,
+      subject_id: subject.id,
+      component_key: encoded(component),
+      version: sourceVersion,
+      present,
+      event_id: eventId,
+      effective_at: time.effectiveAt,
+      evidence: time.evidence,
+    };
+  });
+  const { rows } = await tx.query<{
+    event_id: string;
+    change_id: string | null;
+    effective_at: string | null;
+    evidence: string;
+  }>({
+    name: 'semantic_dependency_page_v2',
+    text: ownerPage.sql,
+    values: [JSON.stringify(records), unchangedOwnersOnly],
+  });
+  const outbox: CommandEvent[] = [];
+  for (const prior of rows) {
+    if (prior.change_id === null) continue;
+    const input = events.get(prior.event_id)!;
+    outbox.push(
+      repairEvent(
+        input.subject,
+        input.owner,
+        prior.change_id,
+        `${input.eventId}:${prior.change_id}`,
+        evidenceTime(prior),
+      ),
+    );
+  }
+  return { outbox, installed: rows.length };
+}
+
 export async function applySubjectPageDependencyDelta(
   tx: CommandTransaction,
   input: {
@@ -1275,16 +1412,18 @@ export type PublicationOrigin = { changeId: string; time: EvidenceTime };
 export async function retainSubjectPageContinuation(
   tx: CommandTransaction,
   input: { subject: SubjectKey; kind: string; changeId: string },
-): Promise<void> {
+): Promise<PublicationOrigin> {
   home(tx, input.subject.route);
+  const time = { effectiveAt: authoritativeTimeValue(commandTime(tx)!), evidence: 'known' as const };
   await saveContinuation.run(tx, {
     route: input.subject.route,
     subject_id: input.subject.id,
     kind: input.kind,
     change_id: input.changeId,
-    effective_at: authoritativeTimeValue(commandTime(tx)!),
-    evidence: 'known',
+    effective_at: time.effectiveAt,
+    evidence: time.evidence,
   });
+  return { changeId: input.changeId, time };
 }
 export async function readSubjectPageContinuation(
   client: CommandTransaction,
@@ -1309,7 +1448,10 @@ export async function readSubjectPageGenerationWitnesses(
 ): Promise<Witness[]> {
   home(tx, subject.route);
   return listed(await generationWitnesses.run(tx, { route: subject.route, subject_id: subject.id, generation })).map(
-    (row) => ({ kind: row.component_kind as Witness['kind'], key: row.component_key }),
+    (row) => {
+      if (row.component_key === null) throw new TypeError('Subject Page witness has no component key');
+      return { kind: row.component_kind as Witness['kind'], key: row.component_key };
+    },
   );
 }
 export async function readSubjectPageOwnerTime(tx: CommandTransaction, owner: OwnerKey): Promise<EvidenceTime> {

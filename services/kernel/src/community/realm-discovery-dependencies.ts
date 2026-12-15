@@ -50,7 +50,7 @@ type PartitionCoverage = {
   pending: string;
 };
 
-const coverageBySession = new WeakMap<PoolClient, { snapshot: string; storage: string; coverage: PartitionCoverage }>();
+const coverageBySession = new WeakMap<object, { snapshot: string; storage: string; coverage: PartitionCoverage }>();
 
 /** A ready result is issued only for an explicit source census plus a current
  * exact witness for every retained Realm. Empty pages and empty inverse ranges
@@ -58,21 +58,53 @@ const coverageBySession = new WeakMap<PoolClient, { snapshot: string; storage: s
  * the captured native installation and the current tuple coverage frontier.
  */
 export async function realmDiscoveryDependencyReadiness(pool: Pool): Promise<RealmDiscoveryDependencyReadiness> {
-  const observation = await withConnection(pool, async (client) => {
-    const cached = coverageBySession.get(client);
-    // The change rows hold the last top-level writer for each authority partition.
-    // Look for writers newer than the cached snapshot and writers that were still
-    // active in it. A visible writer above xmin can already be in the cached census.
-    const row = (
-      await client.query<{
-        snapshot: string;
-        storage: string;
-        coverage: PartitionCoverage | null;
-        producer_generation: string | null;
-        producer_cut: string | null;
-        producer_complete: boolean | null;
-      }>(
-        `WITH native AS MATERIALIZED (
+  return withConnection(pool, async (client) => (await observeReadiness(client)).realm);
+}
+
+type Companion = Readonly<{ text: string; values: readonly unknown[]; name?: string }>;
+type ReadinessRow = {
+  snapshot: string;
+  storage: string;
+  coverage: PartitionCoverage | null;
+  producer_generation: string | null;
+  producer_cut: string | null;
+  producer_complete: boolean | null;
+  companion?: unknown;
+};
+type NativeDispatch = <Row extends Record<string, unknown>>(statement: Companion) => Promise<Row>;
+const readers = new WeakMap<() => Promise<RealmDiscoveryDependencyReadiness>, Pool>();
+
+export function nativeRealmDependencyReader(pool: Pool) {
+  const read = () => realmDiscoveryDependencyReadiness(pool);
+  readers.set(read, pool);
+  return read;
+}
+
+/** Preserve the exact native source and session cache when another owner
+ * reads one scalar in the same statement. Only the native result can fill the cache.
+ */
+export function companionRealmDependencyReader(pool: Pool, read: () => Promise<RealmDiscoveryDependencyReadiness>) {
+  if (readers.get(read) !== pool) return;
+  return (client: Pick<PoolClient, 'query'>, companion: Companion, dispatch?: NativeDispatch) =>
+    observeReadiness(client, companion, dispatch);
+}
+
+async function observeReadiness(
+  client: Pick<PoolClient, 'query'> & Partial<Pick<PoolClient, 'connection'>>,
+  companion?: Companion,
+  dispatch?: NativeDispatch,
+) {
+  const scalar = companion?.text.replace(/\$(\d+)/g, (_, index: string) => '$' + (Number(index) + 2));
+  // Each bounded lease wraps the same session in a fresh query facade. Scope
+  // this immutable census to the physical connection, never the whole pool.
+  const session = client.connection ?? client;
+  const cached = coverageBySession.get(session);
+  // The change rows hold the last top-level writer for each authority partition.
+  // Look for writers newer than the cached snapshot and writers that were still
+  // active in it. A visible writer above xmin can already be in the cached census.
+  const statement = {
+    ...(companion?.name && { name: companion.name }),
+    text: `WITH native AS MATERIALIZED (
            SELECT pg_current_snapshot() AS snapshot, ARRAY[
              pg_relation_filenode('community.realm_discovery_dependency_install'),
              pg_relation_filenode('community.realm_discovery_tuple_capability')
@@ -109,20 +141,30 @@ export async function realmDiscoveryDependencyReadiness(pool: Pool): Promise<Rea
                   )
                   SELECT to_jsonb(installation)||to_jsonb(tuple_coverage)
                   FROM installation CROSS JOIN tuple_coverage
-                ) END AS coverage
+                ) END AS coverage${scalar ? `, (${scalar}) AS companion` : ''}
          FROM native LEFT JOIN community.realm_discovery_tuple_producer producer ON producer.singleton=true`,
-        [cached?.snapshot ?? null, cached?.storage ?? null],
-      )
-    ).rows[0]!;
-    if (row.coverage) {
-      coverageBySession.set(client, {
-        snapshot: row.snapshot,
-        storage: row.storage,
-        coverage: row.coverage,
-      });
-    }
-    return { ...row, ...(row.coverage ?? cached!.coverage) };
-  });
+    values: [cached?.snapshot ?? null, cached?.storage ?? null, ...(companion?.values ?? [])],
+  };
+  const row = dispatch
+    ? await dispatch<ReadinessRow>(statement)
+    : (await client.query<ReadinessRow>(statement.text, statement.values)).rows[0]!;
+  if (row.coverage) {
+    coverageBySession.set(session, {
+      snapshot: row.snapshot,
+      storage: row.storage,
+      coverage: row.coverage,
+    });
+  }
+  return { realm: classifyReadiness({ ...row, ...(row.coverage ?? cached!.coverage) }), companion: row.companion };
+}
+
+function classifyReadiness(
+  observation: PartitionCoverage & {
+    producer_generation: string | null;
+    producer_cut: string | null;
+    producer_complete: boolean | null;
+  },
+): RealmDiscoveryDependencyReadiness {
   const generation = createHash('sha256')
     .update(
       `${observation.install_cut ?? 'missing'}:${observation.tuple_generation ?? 'missing'}:${observation.producer_generation ?? 'missing'}`,

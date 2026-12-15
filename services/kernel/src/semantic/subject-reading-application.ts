@@ -24,6 +24,7 @@ import type { ContextRecord } from './context.ts';
 import { FencePending, fencedIds, fenceKey, withoutFencedEntries, type CandidateSource } from './fences.ts';
 import { AccessUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';
 import { accessRoot } from '../access/derived-access.ts';
+import { takeBookDetailCheck } from '../access/subject-detail-permission-clock.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import {
@@ -45,6 +46,7 @@ import {
   type ReadDecisions,
 } from '../request/access.ts';
 import {
+  authorizeObservedSubjectIdentity,
   readAuthorizedSubjectIdentity,
   prepareSubjectReadDecisions,
   relatedReadDecisionEligibility,
@@ -63,7 +65,7 @@ import {
   summaryKeys,
   type BookSummaryPublicationInputs,
 } from './book-summary-publication-inputs.ts';
-import { currentReadSnapshot, withReadTransaction } from './read.ts';
+import { currentReadSnapshot, withBookDetailObservation, withReadTransaction } from './read.ts';
 import { withBookSummaryListOpening } from './book-summary-list-opening.ts';
 import {
   SubjectProjectionPreparingError,
@@ -98,6 +100,9 @@ import {
 } from './current-relations.ts';
 import { readSourceRecords } from './source-records.ts';
 import { LINKS_CONSUMER, linksCaughtUp, subjectLinksCovered, subjectLinkWaitDeadline } from './link-freshness.ts';
+import { rememberPublicPresentation } from './book-presentation-inputs.ts';
+import type { readBookDisplayPoint } from './book-detail-display.ts';
+import { readBookDetailLabel } from './book-detail-label.ts';
 import { readBookDetailBirthKeyword } from './book-detail-birth.ts';
 import readSubjectIdentity from './read-subject-identity.sql';
 import readSubjectStatement from './read-subject.sql';
@@ -169,6 +174,7 @@ export type SubjectReadingPorts = SubjectReadingNativePort<
 > &
   Readonly<{
     readBookRelatedReference?: typeof readBookRelatedReference;
+    readBookDisplayPoint?: typeof readBookDisplayPoint;
     readPublishedBookSummary?(
       runtime: SubjectReadingRuntime,
       original: string,
@@ -1731,6 +1737,8 @@ async function readSubjectNative(
         };
         const securityRevision = BigInt(identity.securityRevision);
         const waitUntil = subjectLinkWaitDeadline(deadline);
+        const publicOriginal =
+          mayObserveCompact && summaries.anonymousDetail && identity.revision === 1 && securityRevision === 0n;
         let reason: SubjectLinkWaitReason = 'checkpoint-deadline';
         let covered: boolean;
         try {
@@ -1749,6 +1757,8 @@ async function readSubjectNative(
                   (observed) => {
                     reason = observed;
                   },
+                  undefined,
+                  publicOriginal ? 'public-detail' : 'partition',
                 ),
               waitUntil,
             ));
@@ -1812,9 +1822,28 @@ async function readSubjectNative(
         summaries.batchPrimary && linkConsumer && !readsPrivateStatements()
           ? await readCoveredSubjectPrimary(pool, subjectId, linkConsumer, deadline, initialAuthorize, readPreflightOn)
           : undefined;
+      const single =
+        grouped === undefined && mayObserveCompact && takeBookDetailCheck(initialAuthorize, pool, subjectId);
+      const current =
+        single && linkConsumer
+          ? await withBookDetailObservation(
+              pool,
+              async (client) => {
+                const packet = await publicBookHolders.single(client, subjectId, linkConsumer);
+                if (!packet) return undefined;
+                const { identity, terms, checkedAt } = packet;
+                const allowed = await authorizeObservedSubjectIdentity(pool, client, subjectId, identity, () =>
+                  single(client, checkedAt),
+                );
+                return allowed ? readPreflightOn(client, identity, terms) : null;
+              },
+              deadline,
+              readPreflightOn,
+            )
+          : grouped;
       const preflight =
-        grouped !== undefined
-          ? grouped
+        current !== undefined
+          ? current
           : await withReadTransaction(pool, readPreflightOn, deadline, {
               batchTransactionSetup: summaries.reuseSnapshotEvidence === true,
             });
@@ -1919,14 +1948,18 @@ async function readSubjectNative(
         )
           return retryFreshness();
         if (properties.length > 0 && rows[0]!.has_global_properties !== false) {
-          const relations = properties.filter((property) => isRelationProperty(release, property));
+          const relations: string[] = [];
+          const scalars: string[] = [];
+          for (const property of properties) {
+            if (isRelationProperty(release, property)) relations.push(property);
+            else scalars.push(property);
+          }
           if (context !== GLOBAL_SUBJECT_CONTEXT)
             await requireRelationRanges(
               client,
               relations.map((property) => ({ route, subject: subjectId, inbound: false, property })),
               terminal ? 'merged-member' : 'subject',
             );
-          const scalars = properties.filter((property) => !isRelationProperty(release, property));
           const publicGlobal =
             summaries.anonymousDetail && !terminal && context === GLOBAL_SUBJECT_CONTEXT && !readsPrivateStatements();
           const compact =
@@ -2157,9 +2190,69 @@ async function readSubjectNative(
   if (!snapshot) return null;
   const { rows, component, release, layerDigest, resolution, relationCounts, active, members } = snapshot;
   const reuseBookVisibility = summaries.reuseSnapshotEvidence && rows[0]!.type === 'schema:Book' && !members.length;
+  const directDisplay =
+    active &&
+    reuseBookVisibility &&
+    summaries.shareCoverlessReference &&
+    ports.readBookDisplayPoint &&
+    rows.length === 1 &&
+    rows[0]!.revision === 1 &&
+    rows[0]!.security_revision === '0' &&
+    rows[0]!.native_revision &&
+    rows[0]!.kind === 'label' &&
+    !currentReadSnapshot(pool) &&
+    !readsPrivateStatements() &&
+    !hasQueryAccounting(pool) &&
+    snapshot.supported.every(({ source }) => source === null)
+      ? ports.readBookDisplayPoint
+      : undefined;
+  let rootDisplay: Awaited<ReturnType<typeof readBookDisplayPoint>>;
+  let referenceDisplay: typeof rootDisplay;
   async function readRootSummary() {
-    // A missing private card on the holder snapshot can only skip the accelerator.
-    // The native Summary still reads its current data and authorization.
+    if (active && directDisplay && summaries.prepareSummaryBatch) {
+      const access = (await summaries.prepareSummaryBatch()).anonymousSubjectRead;
+      const display = access && (await directDisplay(pool, 'summary', id, active, access, deadline));
+      if (display) {
+        rootDisplay = display;
+        const { type, types, labels } = display;
+        return display.allowed
+          ? {
+              id,
+              type,
+              types,
+              label: chooseLabel(labels, summaries.languages ?? []),
+              creativeWork: types.includes('schema:CreativeWork'),
+              cover: null,
+            }
+          : null;
+      }
+    }
+    if (
+      active &&
+      reuseBookVisibility &&
+      summaries.shareCoverlessReference &&
+      summaries.prepareSummaryBatch &&
+      rows[0]!.has_published_book_summary === false &&
+      rows[0]!.revision === 1 &&
+      !currentReadSnapshot(pool) &&
+      !readsPrivateStatements() &&
+      !hasQueryAccounting(pool)
+    ) {
+      const access = (await summaries.prepareSummaryBatch()).anonymousSubjectRead;
+      if (access) {
+        const label = await readBookDetailLabel(
+          pool,
+          deadline,
+          route!,
+          id,
+          summaries.languages ?? [],
+          active.release,
+          access,
+        );
+        if (label) return label;
+      }
+    }
+    // The native Summary still reads its current data and authorization on a miss.
     const publishedSummary =
       active && rows[0]!.type === 'schema:Book' && rows[0]!.has_published_book_summary !== false && !members.length
         ? await summaries.readPublishedBookSummary?.(id, active.digest)
@@ -2210,11 +2303,18 @@ async function readSubjectNative(
           // Close the reference after the independently current root Summary, at the presentation cut.
           rootSummary = await readRootSummary();
           if (rootSummary?.cover) return;
-          coverlessReference = await withReadTransaction(
+          const display =
+            active && directDisplay && (await directDisplay(pool, 'reference', target, active, native, deadline));
+          if (display) {
+            referenceDisplay = display;
+            const { id, labels, allowed, type, types } = display;
+            coverlessReference = { id, allowed, reference: { labels }, summary: { type, types, cover: null } };
+            return coverlessReference;
+          }
+          coverlessReference = await withBookDetailObservation(
             pool,
             async (client) => (await observeBookRelatedReference(client, target, readBookReference, native)).coverless,
             deadline,
-            { batchTransactionSetup: true },
           );
           return coverlessReference;
         }
@@ -2287,6 +2387,8 @@ async function readSubjectNative(
   if (routeKey && !(summaries.deferSourceRecords && publicDetail && importedSources.length > 0))
     subject.sourceRecords = await readSourceRecords(pool, routeKey, importedSources);
   let summary = rootSummary === undefined ? await readRootSummary() : rootSummary;
+  if (directDisplay && !importedSources.length)
+    rememberPublicPresentation(subject, rows, rootDisplay, referenceDisplay);
   if (publicDetail && summary?.label && subject.labels[summary.label.language] !== summary.label.value) {
     // Summary's independent term-head read cannot reintroduce a label excluded by Detail disclosure.
     const languageValues = subject.statements['schema:inLanguage'] ?? [];

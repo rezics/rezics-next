@@ -4,6 +4,8 @@ import { MAX_SUBJECT_GENERATIONS } from './generation-limit.ts';
 export declare const SUBJECT_SORT_FORMAT = 1;
 export { MAX_SUBJECT_GENERATIONS };
 type SubjectIndexDefinition = Record<string, unknown>;
+export declare const BOOK_RANK_ANALYSIS_FIELDS = "*.settings.index.analysis,*.mappings.properties.**.copy_to,*.mappings.properties.search_text";
+export declare function hasBookRankAnalysis(settings: Record<string, unknown>, input: unknown): boolean;
 /** A write is never retried: only a fresh bounded native observation can resolve its effect. */
 export declare function observedWrite(write: () => Promise<unknown>, observe: () => Promise<boolean>, message: string): Promise<void>;
 export declare function subjectIndexName(prefix: string, generation: number): string;
@@ -37,6 +39,7 @@ declare function readPhysicalSearchIdentity(search: OpenSearch, index: string, a
     strictAlias?: true;
     servingCopies?: true;
     bookRankBirth?: true;
+    bookRankAnalysis?: true;
 }): Promise<DiscoveryPhysicalIdentity | null>;
 export declare const readDiscoveryPhysicalIdentity: typeof readPhysicalSearchIdentity;
 /** Bind the calendar coordinate version to the same physical observation as the native UUID. */

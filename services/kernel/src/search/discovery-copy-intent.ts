@@ -155,15 +155,18 @@ export async function retainFreshDiscoveryBookBirths(
     admitted: boolean;
     attempts: { id: string; attempt: string; position: string }[];
   }>({
-    name: 'search_retain_fresh_discovery_book_births_v1',
+    name: 'search_retain_fresh_discovery_book_births_v2',
     text: `WITH requested AS MATERIALIZED (
       SELECT i.*,$1||'discovery-g'||$2::bigint AS physical_target
       FROM jsonb_to_recordset($3::jsonb) i(route integer,source_id uuid,position bigint,rank_filter jsonb)
     ), fresh AS MATERIALIZED (
-      SELECT b.* FROM requested b WHERE NOT EXISTS (
-        SELECT FROM search.discovery_copy p
+      -- A current copy is a singleton by the complete copy primary key.
+      -- Keep absence tied to that key even when a generation is growing.
+      SELECT b.* FROM requested b WHERE (
+        SELECT 1 FROM search.discovery_copy p
         WHERE (p.route,p.source_id,p.prefix,p.generation,p.kind)=(b.route,b.source_id,$1,$2,'schema:Book')
-      )
+        LIMIT 1
+      ) IS NULL
     ), lanes AS (
       SELECT DISTINCT (route/16)%4 AS lane FROM fresh
       WHERE (SELECT count(*) FROM fresh)=(SELECT count(*) FROM requested)

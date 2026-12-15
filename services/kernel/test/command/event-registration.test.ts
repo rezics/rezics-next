@@ -6,10 +6,12 @@ import { createPool } from '../../src/database/pool.ts';
 import { EVENT_TYPES, lookupEventType, registerEventTypes } from '../../src/events/catalogue.ts';
 import { EVENT_TYPES as readerTypes, readBatch, type Envelope } from '../../src/events/log.ts';
 import { problemResponse } from '../../src/http/problem.ts';
+import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = createPool(databaseUrl);
+configureTestReceiptKeys(pool);
 const partition = 15;
 const type = 'com.rezics.fixture.registration.v1';
 const schema = Type.Object({ n: Type.Integer() }, { additionalProperties: false });

@@ -29,14 +29,97 @@ initiator. Exact replay is immutable/no-effect; a conflicting outcome is refused
 an ACK. Observe the real record with `readErasureStatus(client, accountId)`, not an invented HTTP route; the value
 is `participants.semantic = { outcome: 'pending', retained: [] }` until actual acknowledgement.
 
-Before an account fence closes, the locator effect can register up to 16 consecutive roles from one source
-position for the same account in one account-home command. Every native inbox row keeps its original home,
-store, key, role and delivery position. The source checkpoint transaction reads the next 17 source keys in
-index order and advances only past the contiguous confirmed prefix. It emits the terminal event on exhaustion
+A direct account-authored Subject original can finish local enrollment in its own serializable commit.
+The first eligible deferred native capture checks the sealed Source set. It binds the executor's actual
+`subject.create` receipt, write basis, event zero, original Subject, Source commit, home, epoch and position.
+The transaction-local receipt key is only an address. The receiving trigger starts at the exact
+home commit. Its first event supplies the Subject address, its write basis the actor. On that
+same transaction it verifies active placement, original receipt, sealed Source set, Subject,
+initial revision, mapping and home gate at their native keys. A missing or mismatched witness
+leaves the original on the expanded path. No actor or role is inferred from a caller's key.
+
+For a new Subject, the sealed Source set can hold one to six first-version term or
+contribution members in at most 4,096 bytes. Membership still names a native Fact.
+The first revision supplies the owning transaction for reverse reads. Compare the
+entire source key and merge that one possible address with later references in
+transaction order. Edits, previous versions, inherited candidates, documents and
+larger sets use indexed member rows. Never mix the two forms in one set.
+
+Each first member has its own database-assigned erasure key. Receipt verification,
+minimization and terminal readback use the original home, Source transaction and
+member key to find its immutable image. Verify retention against the version of
+the containing row. Opening a later revision cannot transfer that obligation.
+
+One `erasure_original` row binds the common original, terminal and identity epoch for at most six
+Source members. Its primary array retains up to twelve immutable native images including the sole
+write basis. A full array can have one continuation of up to six images on the same row. The creator
+owns separate actor and operator roles per record. Only the actor owns the basis. Each image must
+pass the same original and copy checks. All readers, including the private Links holder proof,
+use both arrays. An eighteenth non-basis image forces ordinary scalar capture.
+Both parts of a continued original must independently fit the discovery key and byte limits before
+the producer claims the basis. A refusal leaves scalar capture in charge. The receipt requires
+all roles, no additional scalar delivery and the same signed command. If enrollment fails after
+capture, the producer expands both parts before commit.
+No existing cleanup home or Source seal can be crossed.
+The resulting `erasure_delivery` row carries `original_transaction_id` and `original_epoch` and is permanent.
+It needs neither an account inbox copy nor a second source checkpoint or terminal event. A replacement
+gets a new position. Appending a role to the completed original is forbidden.
+
+For each scalar role, check the Source seal first. A null or reserved nonpersonal actor owns
+no locator. Stop there without observing the next command's position or reading a Link.
+Personal roles on the same copy still establish their own delivery and original positions.
+
+Every new actor sweep closes the account fence before walking the 4,096 homes. In each home, local
+discovery records the individual late obligation before minimizing its payload. The home gate serializes
+enrollment against the final pending-role check and Source seal, including when a commit races the sweep.
+Before choosing children, discovery locks the first original in account and position order and expands
+one part per command. It copies frozen source images first. A newer live locator wins without losing
+that historical image. Retirement verifies every promoted image and live key in the same transaction.
+Only then can the continuation clear, with the primary array and every other field unchanged. The
+next command rediscovers the same original by its actor index. Only the final verified part can delete
+the row. An interruption rolls back the current part. A lost reply leaves only the remaining work.
+Normal discovery and late delivery recheck the actor index under the home gate. The native seal refuses
+any remaining original.
+First-term replacement and later Source-set enrollment read the prior Fact's exact key and originating
+transaction in either representation. The original receipt certifies only that the roles are durably
+discoverable. It never certifies cleanup, custody, account closure or completion of a foreign copy.
+
+Without that proof, the locator effect registers up to 16 consecutive roles from one source position for
+the same account in one open-fence account-home command. An initial Subject event admits 24. Every native
+inbox row keeps its original home, store, key, role and delivery position. The source checkpoint transaction
+reads one extra key in index order and advances only past the contiguous confirmed prefix. It emits the terminal event on exhaustion
 or one continuation for the remaining work. A replay after a lost checkpoint reuses the committed inbox rows.
 A closed account fence processes one late role with its existing child and minimization receipts.
 
 ## Effect locators and terminal closure
+
+The delivery cursor belongs to the source partition and position. For a committed Subject birth the
+relay joins the immutable original delivery to the Source transaction, epoch, position and slot-zero
+event. Without an existing workflow it closes that exact primary coordinate at admission. Otherwise
+the primary keeps its ordinary locator barrier. Each new Links or Subject Page companion transfers to
+that same delivery, preserving its own history receipt. History checks the completed parent and either
+the closed barrier or the original Source proof again. An earlier dispatch always keeps custody.
+Uncovered roles, including a late role or another account, go through their own receiving fence.
+A continuation naming a different position always runs independently. Failed enqueue leaves
+the barrier open and the checkpoint behind. A previously registered companion retains its own job.
+
+A reverse Subject Page update can finish in its original transaction. The relay can complete the
+coordinate receipt only for the exact work event with a same-epoch, same-position terminal event in
+slot one and a complete native delivery. Missing evidence leaves normal delivery in place. Replay
+rechecks those proofs. Direct enqueue has no admission decision to reuse.
+
+The committed log may contain a single canonical delivery, Link projection or Subject Page
+progress notice. After all deferred capture triggers have run, admission checks the exact event,
+epoch and committed position. It seeks the first locator by home and delivery position. With
+zero roles, no opened workflow and no existing page cursor, the completed coordinate receipt
+is the full terminal evidence. No empty page, continuation or new command position is needed.
+An existing role, including a minimized one, takes the ordinary delivery path. The check excludes
+mixed envelopes, actor events and every continuation. A later capture has its own native delivery
+position even when the original role belongs to an earlier source.
+
+An account-agent record can have separate actor and subject obligations. When the locked
+backlink is already unverified and has no receipt, advance the locator without a new identity
+mutation. Clearing a verified link still requires terminal capture and the worker wake.
 
 Close the per-account native fence **first**, retaining the exact native T. Then enumerate and handle copies
 located in another home by an effect. The fence and locator locks must serialize against the actual producing
@@ -284,9 +367,13 @@ verification receipt text. An erased receipt is an observation, never an admissi
   progress commit after releasing the source. Discovery visits fixed 4096 native homes, with no subject, name,
   JSON payload, account graph, ownership mirror or account-wide count scan.
 - Bound: the adopted ceilings remain 100 raw keys, 64 KiB returned and 1 KiB per locator. This implementation
-  uses one pending locator, at most one unsettled receipt key and one additional exact Context child key. All raw
-  keys and their returned bytes count. Rejected and absent keys count. Native SQL/pool/row/block/request/response costs
-  are captured by the shared growth harness; total steps grow with owned roles plus fixed routing discovery.
+  expands one part of an original or uses one pending locator, at most one unsettled receipt key and one
+  additional exact Context child key. Each expansion charges the entire locked original in bytes and
+  four keys per role for both records and both retirement checks, plus four keys for discovery and
+  ownership. The continuation costs up to 52 keys for 12 roles and the primary up to 96 keys for
+  23 roles in a separate command. All raw keys and their returned bytes count, including rejected
+  and absent keys. The shared growth harness records SQL, pool, row, block, request and response costs.
+  Total steps grow with owned roles plus fixed routing discovery.
   Empty discovery uses one raw home key. Each durable step includes its native SQL and DBOS step receipt costs;
   it does not hide a loop of pages. Indexed inbox, progress and late-item predicates stay bounded even before
   fresh planner statistics.
@@ -378,8 +465,13 @@ terminal proof remains part of this slice.
 
 `erasure_shared_custody` keys each account role by source partition, transaction and outbox position. Separate positions
 for a transaction remain independently recoverable. Repeated capture of the same nullable position is
-idempotent. Accounts owns command receipts, outbox and durable-work payloads. The delivered history artifact/role encoders do not
-supply an actual receiving minimizer/commit receipt; current native receipt keys also differ from the future
+idempotent. An inherited copy or source keeps the originating transaction's outbox position on later
+delivery. Earlier delivery keys stay replayable. Their transfer requires custody at the actual original
+position, even if another obligation exists at the delivery position. Refresh restores only the missing
+original and leaves independent custody intact.
+
+Accounts owns command receipts, outbox and durable-work payloads. The delivered history artifact/role
+encoders do not supply an actual receiving minimizer/commit receipt; current native receipt keys also differ from the future
 versioned history locator key. No future callback or successful receipt is inferred. Local cleanup neither
 throws because that export is absent nor calls `acknowledgeErasure`.
 

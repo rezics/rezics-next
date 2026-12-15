@@ -665,9 +665,11 @@ export function postgresReadyProbe(url: string): string[] {
   ];
 }
 
-/** Probe the engine inside the owned container; TCP accept alone still EOFs during startup. */
+/** The image's temporary server accepts Unix sockets before database
+ * creation and shuts down again. Only the final server listens on TCP.
+ * Stay inside the owned container even for a socket-forwarded check. */
 export function postgresContainerReadyArgs(container: string): string[] {
-  return ['exec', container, 'pg_isready', '-U', 'rezics', '-d', 'rezics', '-t', '1'];
+  return ['exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'rezics', '-d', 'rezics', '-t', '1'];
 }
 
 export async function waitForPostgresContainer(

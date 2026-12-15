@@ -1,4 +1,5 @@
 import { requireLiveJob, type Admission, type AdmissionYield, type JobContext } from '../../http/admission.ts';
+import { runSubjectCreation } from './create-admission.ts';
 import { BOOK_DETAIL_ADMISSION_HEADER, claimBookDetailAdmission } from '../../http/book-detail-admission.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { parseSelectedSynopsis } from '../selected-synopsis.ts';
@@ -22,6 +23,7 @@ import {
 } from '../statement-disclosure.ts';
 import type { SubjectReadingApplication, SubjectSummaryBatchAuthorizer } from '../subject-reading-application.ts';
 import { isInstalledSubjectReadingApplication, nativeSubjectReadingApplication } from '../adapters/subject-reading.ts';
+import { PublicBookDetails } from '../book-detail-publication.ts';
 import { PendingSubjectDetails } from './pending-subject-details.ts';
 import { canBatchSummaryDecisions, prepareSummaryDecisions, summaryAuthorization } from '../summaries.ts';
 import { languageRanges } from '../language.ts';
@@ -45,12 +47,14 @@ import { EditorialConflictError, SubjectNotFoundError } from '../contract/subjec
 import { PageCursorError } from '../page.ts';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../../database/pool.ts';
+import { httpWriteSessions } from '../../database/http-pool.ts';
 import { isRelationProperty, relationSlotForApi, SubjectInputError } from '../item.ts';
-import { createSubject, SubjectAccessDeniedError, subjectTarget } from '../subject.ts';
+import { createSubject, SubjectAccessDeniedError, subjectRoute, subjectTarget } from '../subject.ts';
 import { DATA_TYPES, type DataType, type Release } from '@rezics/definitions';
 import { GrantDeniedError } from '../../access/grant-commands.ts';
 import { resourceAuthorization, type AuthorizationAnchor } from '../../access/resource-authorization.ts';
 import { createResourceCreationManifest } from '../../access/creation-manifest.ts';
+import { offerSubjectPreparation } from '../../access/subject-birth-admission.ts';
 import { parentCreationAuthorization } from '../../access/parent-creation.ts';
 import { activeRelease } from '../definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from '../contract/subject-values.ts';
@@ -762,7 +766,20 @@ function subjectRoutes(
   { pool, routeKey, tokens, access, clock, viewerActionBindings, reading }: SubjectRouteDependencies,
 ) {
   const subjectReading = reading ?? nativeSubjectReadingApplication();
+  const writeSlots = httpWriteSessions(pool);
+  // Only a queue hint. Leave preflight and invalid-key errors in the
+  // original order and derive the actual target in the admitted command.
+  function queuedHome(actor: Actor, type: string, header: string) {
+    if (actor.kind !== 'account' || type !== 'schema:Book') return;
+    try {
+      return partitionOf(subjectRoute(routeKey, actor.accountId, idempotencyKeyOf(header)));
+    } catch (error) {
+      if (!(error instanceof ProblemError && error.code === 'invalid_request')) throw error;
+    }
+  }
   const pendingDetails = isInstalledSubjectReadingApplication(subjectReading) ? new PendingSubjectDetails() : undefined;
+
+  const bookPages = new WeakMap<Access, PublicBookDetails>();
 
   // Prepare the same Subject read policy once for the visible candidate set.
   // Each native summary snapshot still verifies its own IDs and current grants.
@@ -916,54 +933,65 @@ function subjectRoutes(
       },
       async ({ body, headers, actor, request, runWritePreflight, admission, job, session, set }) => {
         try {
-          const result = await admission.run('normal', job, async (permit) => {
-            await runWritePreflight(request);
-            if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-            const account: AccountActor = actor;
-            const active = await effectiveRelease(pool, GLOBAL_CONTEXT, true, job.deadline);
-            if (!active) throw new ProblemError('semantic_not_ready');
-            const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
-            const target = subjectTarget(routeKey, account.accountId, key);
-            const firstRevision = revisionResource(target.id, 1);
-            const creation = nativeCreationEntry(target, 'semantic.subject', account.accountId, target.id, 1);
-            const manifest = createResourceCreationManifest([
-              creation,
-              nativeCreationEntry(firstRevision, 'semantic.revision', account.accountId, target.id, 1),
-            ]);
-            const authorization = parentCreationAuthorization({
-              access: access(),
-              actor: account,
-              action: 'subject:create',
-              parent: globalContextAnchor,
-              context: { pool, deadline: job.deadline, resource: target, creation: creation.creation, manifest },
-            });
-            return createSubject(pool, {
-              actor: account,
-              target,
-              idempotencyKey: key,
-              digest: requestDigest('subject.create', account, body),
-              item: body,
-              release: active,
-              authorization,
-              deadline: job.deadline,
-              clock,
-              ...(body.type === 'schema:Book' && {
-                async waitForContentionRetry(wait: () => Promise<void>) {
-                  try {
-                    await permit(wait, { reserveReturn: true });
-                  } catch (error) {
-                    // The executor already classifies an expired retry using its original attempt.
-                    if (
-                      job.signal.aborted ||
-                      Date.now() < job.deadline ||
-                      !(error instanceof ProblemError && error.code === 'overloaded')
-                    )
-                      throw error;
-                  }
-                },
-              }),
-            });
-          });
+          const home = queuedHome(actor, body.type, headers[IDEMPOTENCY_HEADER]);
+          const result = await runSubjectCreation(
+            admission,
+            job,
+            body.type,
+            writeSlots,
+            async (permit, conflict) => {
+              await runWritePreflight(request);
+              if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+              const account: AccountActor = actor;
+              const active = await effectiveRelease(pool, GLOBAL_CONTEXT, true, job.deadline);
+              if (!active) throw new ProblemError('semantic_not_ready');
+              const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+              const target = subjectTarget(routeKey, account.accountId, key);
+              const firstRevision = revisionResource(target.id, 1);
+              const creation = nativeCreationEntry(target, 'semantic.subject', account.accountId, target.id, 1);
+              const manifest = createResourceCreationManifest([
+                creation,
+                nativeCreationEntry(firstRevision, 'semantic.revision', account.accountId, target.id, 1),
+              ]);
+              const installed = access();
+              const authorization = parentCreationAuthorization({
+                access: installed,
+                actor: account,
+                action: 'subject:create',
+                parent: globalContextAnchor,
+                context: { pool, deadline: job.deadline, resource: target, creation: creation.creation, manifest },
+              });
+              if (body.type === 'schema:Book') offerSubjectPreparation(authorization, installed, account, pool);
+              return createSubject(pool, {
+                actor: account,
+                target,
+                idempotencyKey: key,
+                digest: requestDigest('subject.create', account, body),
+                item: body,
+                release: active,
+                authorization,
+                deadline: job.deadline,
+                clock,
+                ...(body.type === 'schema:Book' && {
+                  async waitForContentionRetry(wait: () => Promise<void>) {
+                    conflict();
+                    try {
+                      await permit(wait, { reserveReturn: true });
+                    } catch (error) {
+                      // The executor already classifies an expired retry using its original attempt.
+                      if (
+                        job.signal.aborted ||
+                        Date.now() < job.deadline ||
+                        !(error instanceof ProblemError && error.code === 'overloaded')
+                      )
+                        throw error;
+                    }
+                  },
+                }),
+              });
+            },
+            home,
+          );
           session.record(result.component);
           set.status = 201;
           set.headers.location = `/v1/subjects/${result.subject.id}`;
@@ -1492,13 +1520,24 @@ function subjectRoutes(
           !readsPrivateStatements();
         let followUp =
           ordinary && claimBookDetailAdmission(admission, request.headers.get(BOOK_DETAIL_ADMISSION_HEADER), params.id);
-        const readDetail = (onNativeStart?: () => void) => {
+        const key = JSON.stringify([params.id, languages]);
+        let publicPage: PublicBookDetails | undefined;
+        if (pendingDetails && ordinary && !session.components.length && key.length <= 1024) {
+          const pages = bookPages.get(requestAccess) ?? new PublicBookDetails(pool);
+          if (pages.available()) {
+            bookPages.set(requestAccess, pages);
+            publicPage = pages;
+          }
+        }
+        const open = publicPage?.lookup(key, params.id, requestAccess, actor, job);
+        const readDetail = async (onNativeStart?: () => void) => {
+          const startedAt = Date.now();
           const permissionClock =
             actor.kind === 'anonymous' && (query.context ?? GLOBAL_CONTEXT) === GLOBAL_CONTEXT
               ? createSubjectDetailPermissionClock(pool, actor, params.id, job.deadline)
               : undefined;
           let preparedSummaryBatch: Promise<SubjectSummaryBatchAuthorizer> | undefined;
-          return subjectReading.readPage({
+          const page = await subjectReading.readPage({
             runtime: {
               pool,
               access: requestAccess,
@@ -1579,17 +1618,28 @@ function subjectRoutes(
             ...(query.includeDocuments ? { includeDocuments: true } : {}),
             ...(bindings ? { viewerActionBindings: bindings } : {}),
           });
+          publicPage?.retain(key, startedAt, page, request);
+          return page;
         };
+        const observed = open && (await open(admission, followUp ? 'continuation' : 'entry'));
+        // The sealed observation spent its permit and any continuation. A
+        // changed input must fund a new read with this caller's own job.
+        if (open) followUp = false;
         const result =
-          pendingDetails && ordinary && !followUp
-            ? await pendingDetails.read(
-                requestAccess,
-                JSON.stringify([params.id, languages]),
-                admission,
-                job,
-                readDetail,
-              )
-            : await readDetail();
+          observed ??
+          (pendingDetails && ordinary && !followUp
+            ? await pendingDetails.read(requestAccess, key, admission, job, readDetail)
+            : await readDetail());
+        if (result.kind === 'published') {
+          requireLiveJob(job);
+          session.record(result.anchor);
+          set.headers.etag = `"${result.revision}"`;
+          set.headers['cache-control'] = 'no-cache';
+          // The complete encoded body passed readResponse before retention.
+          return new Response(result.encoded, {
+            headers: { 'content-type': 'application/json' },
+          }) as unknown as SubjectReadResponse;
+        }
         if (result.kind === 'not-found') throw new ProblemError('not_found');
         if (result.kind === 'redirect') {
           set.status = 308;
