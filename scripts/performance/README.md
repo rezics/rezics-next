@@ -535,6 +535,15 @@ Set `KERNEL_HTTP_POOL_POLICY=separate` to reserve a quarter of each listener's s
 write work and a quarter for search. The default is `shared`. Keep this setting and the
 aggregate session count fixed across the two write controls. Older traces leave the policy
 unrecorded, including the isolated listener prototype.
+Use `REZICS_CAPACITY_PLACEMENT=subjects` with four listeners and shared
+local pools to exercise the [single-address Subject dispatch](../../services/kernel/src/http/subject-dispatch.ts).
+The native issuer still has one origin. Diagnostics charge work to the
+executor that actually entered the mounted app. Keep the public timings
+and refusals, including any loss in transit. The default placement is
+`shared`. During setup a ready index must also have a caught-up Links
+consumer before the first reference request. This check does not change
+the publication deadline or recover a stalled Link receiver.
+
 The default fixture has 100 signed writers. Set `REZICS_CAPACITY_WRITERS` from 1 to 400
 to size the contributor population independently of the HTTP session budget. A sustained
 105 writes/s over 60 s would cost each of 100 new accounts 63 writes, above its

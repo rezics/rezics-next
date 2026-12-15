@@ -339,6 +339,20 @@ charge at their existing read boundary. Each listener uses its own socket peer f
 The launcher announces the address once every listener has opened its pools and drains the whole group on a
 shutdown signal or a listener failure. The publication worker remains a separate service.
 
+`KERNEL_HTTP_PLACEMENT` defaults to `shared`. The experimental `subjects` setting
+requires four workers, shared local pools and no separate Search permit setting.
+Two listeners bind the public address. For ordinary JSON POSTs they pass Subject
+Search and facets to one private executor and Subject creation to another.
+All other routes remain local. The [dispatcher](src/http/subject-dispatch.ts)
+passes the raw bytes, original deadline, headers and peer. The receiving app still
+checks the body, rate, authority, disclosure and admission. No bearer decision
+or grant crosses this boundary. The bounded transfer holds its body reservation
+until the executor replies or disconnects. A lost creation reply can follow a
+commit and yields an unknown effect. The listener never resubmits the command.
+With 32 permits and 32 waiting places the [plan](src/http/listeners.ts) gives
+the four workers 6/6/16/4 permits and 4/4/14/10 waiting places, with both
+reserved returns on Search. Test this split against the actual route mix.
+
 Commerce settings are optional and all or nothing: `STRIPE_SECRET_KEY`, `STRIPE_MANAGED_PAYMENTS`,
 `CHECKOUT_SUCCESS_URL` and `CHECKOUT_CANCEL_URL` are required when enabled; the API also requires
 `STRIPE_WEBHOOK_SECRETS`, and `STRIPE_API_HOST` is an optional endpoint override. With none set, the API serves
