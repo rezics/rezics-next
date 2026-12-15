@@ -592,9 +592,9 @@ test('late native Context generations reopen local obligations and the existing 
   expect(BigInt(next.delivery_position)).toBeGreaterThan(BigInt(initialPosition));
   const delivery = { ...late, position: BigInt(next.delivery_position) };
   let inspected = false;
-  let raced = false;
+  let settledHome: string | undefined;
   // Complete the competing delivery after the first receiver releases its
-  // inspection checkout, before it locks a now-empty pending page.
+  // inspection checkout, before it rechecks the now-empty pending page.
   await withQueryAccounting(
     {
       query(sql, values, run) {
@@ -604,34 +604,36 @@ test('late native Context generations reopen local obligations and the existing 
       },
       async connection(run) {
         const result = await run();
-        if (inspected && !raced) {
-          raced = true;
-          await withoutQueryAccounting(() => relay(delivery));
-          expect(
-            (
-              await f.db.admin.query(
-                `SELECT FROM semantic.erasure_locator WHERE partition_no=$1 AND account_id=$2
-                 AND delivery_position=$3 AND state='pending'`,
-                [late.partition, owner.accountId, next.delivery_position],
-              )
-            ).rowCount,
-          ).toBe(0);
+        if (inspected && !settledHome) {
+          settledHome = await withoutQueryAccounting(async () => {
+            await relay(delivery);
+            const home = await f.db.admin.query<{ revision: string }>(
+              `SELECT xmin::text AS revision FROM semantic.erasure_home WHERE partition_no=$1 AND account_id=$2
+               AND NOT EXISTS (SELECT FROM semantic.erasure_locator WHERE partition_no=$1 AND account_id=$2
+                 AND delivery_position=$3 AND state='pending')`,
+              [late.partition, owner.accountId, next.delivery_position],
+            );
+            expect(home.rowCount).toBe(1);
+            return home.rows[0]!.revision;
+          });
         }
         return result;
       },
     },
     () => relay(delivery),
   );
-  expect(raced).toBe(true);
+  expect(settledHome).toBeDefined();
   const former = late.value.rows.find((row) => row.side === 'former')!;
   const locator = (
     await f.db.admin.query(
-      `SELECT l.state,l.delivery_position::text,l.source_transaction_id::text
+      `SELECT l.state,l.delivery_position::text,l.source_transaction_id::text,h.xmin::text AS home_revision
     FROM semantic.erasure_locator l JOIN semantic.context c ON c.erasure_key=l.record_key AND c.route=$1
+    JOIN semantic.erasure_home h ON (h.partition_no,h.account_id)=(l.partition_no,l.account_id)
     WHERE l.partition_no=$2 AND c.context_id=$3 AND l.account_id=$4 AND l.role='owner' AND l.store='context'`,
       [resource.route, late.partition, resource.id, owner.accountId],
     )
   ).rows[0]!;
+  expect(locator.home_revision).toBe(settledHome);
   expect(locator.source_transaction_id).toBe(former.sourceTransaction);
   expect(locator.state).toBe('minimized');
   const nativeLate = await f.db.admin.query(
