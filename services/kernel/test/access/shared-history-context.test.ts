@@ -9,6 +9,7 @@ import {
 import { noEffect, runCommand, type CommandEvent } from '../../src/command/command.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { openErasureOperationalClient } from '../../src/access/erasure-operational-client.ts';
+import { createRealAccess } from '../semantic/real-access.ts';
 import { createDeletionFixture } from '../semantic/support/deletion-fixture.ts';
 import { HistoryRegistry } from '../../src/history/contract/registry.ts';
 import { admitSharedHistory } from '../../src/access/shared-history.ts';
@@ -57,7 +58,7 @@ const deliver = (source: ContextRoleOccurrence) =>
     noEffect(await deliverContextRoleProvenance(tx, source)),
   );
 
-test('Actual selected native History original survives failed dispatch without a new identity or deadline and rejects foreign live handles', async () => {
+test('A failed native History dispatch rejects replay and foreign handles without blocking another due account', async () => {
   const account = f.accounts.stranger;
   const home = partitionOf(routeOf(account)!);
   const job = randomUUID();
@@ -129,14 +130,43 @@ test('Actual selected native History original survives failed dispatch without a
   expect(before[0]!.dispatched).toBe(true);
   expect(before[0]!.advanced).toBe(false);
   expect(() => identityOriginalRemainder(deps, ended!, job)).toThrow('handle-unavailable');
+
+  // Put an independent, due job behind this spent position. Both use the
+  // ordinary selector, including the replay's locked registry and barrier.
+  const other = newId(21016);
+  const otherJob = randomUUID();
+  await createRealAccess(f.admin, { other }, []);
+  await f.admin.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now())', [
+    routeOf(other),
+    other,
+  ]);
+  await runCommand(f.pool, { partition: partitionOf(routeOf(other)!) }, async (tx) =>
+    noEffect(await admitSharedHistory(tx, other, otherJob)),
+  );
+  await f.admin.query(
+    'UPDATE core.preference_history_job SET registry_digest=$2,registry_generation=$3 WHERE job_id=$1',
+    [otherJob, registry.digest(), generation],
+  );
   await f.admin.query("UPDATE core.preference_history_job SET next_run='-infinity' WHERE job_id=$1", [job]);
   await expect(
     withSelectedHistoryOriginal(deps, async () => {
       throw new Error('replay reached dispatch');
     }),
   ).rejects.toThrow('already-dispatched');
+  const { advanceSharedHistory } = await import('../../src/history/adapters/shared-history.ts');
+  const result = await withSelectedHistoryOriginal(deps, async (selected) => {
+    expect(selected).toBe(otherJob);
+    return advanceSharedHistory(deps, selected);
+  });
+  expect(result).toEqual({ state: 'more', gap: null });
+  expect(
+    (await f.admin.query('SELECT scan_partition FROM core.preference_history_job WHERE job_id=$1', [otherJob])).rows,
+  ).toEqual([{ scan_partition: 1 }]);
   expect(await snapshot()).toEqual(before);
-  await f.admin.query("UPDATE core.preference_history_job SET next_run='infinity' WHERE job_id=$1", [job]);
+  await f.admin.query("UPDATE core.preference_history_job SET next_run='infinity' WHERE job_id IN ($1,$2)", [
+    job,
+    otherJob,
+  ]);
 });
 
 test('Actual native Context OLD NEW creator occurrence delivery enrolls genuine Source historical party before delivered state and leaves missing receiver pending with bounded restart and no artifact authority invention', async () => {
