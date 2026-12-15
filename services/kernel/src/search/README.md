@@ -3578,6 +3578,19 @@ same command as frontier advancement. Until then the native unconsumed page rema
 complete-page receipt ID remains the replay frontier while independent personal cleanup finishes. The native producer supplies sealed page custody and separate all-home terminal proof;
 page completion alone cannot authorize acknowledgement. Accounts' `HistoryBarrier` is only a locator.
 
+Personal cleanup and the retained-copy directory run even without a Search engine. When configuration
+blocks the next action, Search persists `configuration-unavailable` and schedules a durable check in 30 seconds.
+It leaves the received frontier and independent Source proof untouched. Semantic custody can advance its own
+terminal chain. Once configured, Search resumes the same obligation, including the exact physical inventory
+and both Source checks. A scheduled check or completed personal cleanup cannot supply the Search ACK.
+
+A new `search.erasure` segment yields after at most eight native steps. Two replay markers, eight steps,
+an attempted acknowledgement and a successor fit in twelve operation rows, within the
+[retention family limit](../work/contract/bounds.ts). Earlier workflows retain their recorded step order
+and sleeps. The [native restart test](../../test/search/erasure-participant.test.ts) follows one deletion from
+disabled registration to configured acknowledgement. The [Source restart test](../../test/search/erasure-source-restart.test.ts)
+checks that reconfiguration preserves the requirement for a fresh receiving receipt.
+
 Native retained-copy admission advances `search.retained_copy_directory.copy_revision` atomically with registration,
 observation and prepared creation. Erasure traverses those actual homes and immutable registration ranges,
 closes observations, drains their real references and scrubs independent prepared payloads. A changed admission

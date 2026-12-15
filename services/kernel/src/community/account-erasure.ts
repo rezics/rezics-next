@@ -3,7 +3,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { Pool } from 'pg';
 import { acknowledgeErasure, readErasureStatus, resolveRetention, eraseAccountNoticesPage } from './domain-ports.ts';
 import type { ErasureOutcome, RetentionException } from '../access/erasure.ts';
-import { noEffect, runCommand } from '../command/command.ts';
+import { authoritativeTimeValue, noEffect, runCommand } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
 import type { CloudEvent } from '../events/log.ts';
 import type { Effect } from '../events/effects.ts';
@@ -27,6 +27,7 @@ const workflow = 'community.account-erasure.step';
 const retentionWorkflow = 'community.account-erasure.retention';
 const RETENTION_PURPOSE = 'Ban reasons kept for complaints by the banned person, open six months after each ban';
 const RECHECK_DELAY_MS = 600_000;
+const FIRST_RATING_RECHECK_MS = 5_000;
 
 type Phase = 'close' | 'memberships' | 'revisions' | 'records' | 'notices' | 'rating' | 'proof' | 'complete';
 type Cursor = MembershipErasureCursor | NoticeErasureCursor | CommunityRecordsCursor | string | null;
@@ -50,7 +51,13 @@ type LocatorProof = {
   notice_seen: boolean;
   late_item: boolean;
 };
-type Continuation = { phase: Phase; step: number; delayMs?: number; retentionAt?: string | null } | null;
+type Continuation = {
+  phase: Phase;
+  step: number;
+  delayMs?: number;
+  ratingDueAt?: string;
+  retentionAt?: string | null;
+} | null;
 type Page = { next: Cursor; found: number; pending: number; reasonsKeptUntil?: string | null };
 
 function homeRoute(accountId: string): number {
@@ -169,7 +176,17 @@ async function start(pool: Pool, accountId: string): Promise<Continuation> {
 
   const progress = await readProgress(pool, accountId);
   if (!progress) throw new Error('Community account-erasure progress was not created');
-  return { phase: progress.phase, step: Number(progress.step) };
+  return resume(progress);
+}
+
+function resume(progress: Progress): Continuation {
+  const page = { phase: progress.phase, step: Number(progress.step) };
+  if (progress.phase !== 'rating' || !progress.phase_pending) return page;
+  // A crash may leave committed progress but no SDK step result or successor.
+  const due = progress.cursor;
+  if (typeof due !== 'string' || !Number.isFinite(Date.parse(due)) || new Date(due).toISOString() !== due)
+    throw new TypeError('Invalid Rating erasure recheck time');
+  return { ...page, ratingDueAt: due };
 }
 
 async function persist(
@@ -184,11 +201,11 @@ async function persist(
     reasonsKeptUntil: Date | null;
     ratingHadVotes: boolean;
   },
-): Promise<void> {
+): Promise<string | null> {
   const route = homeRoute(accountId);
   const expectedStep = Number(progress.step);
   const receiptKey = `${accountId}:${expectedStep}`;
-  await runCommand(
+  const { value } = await runCommand(
     pool,
     {
       partition: partitionOf(route),
@@ -200,7 +217,16 @@ async function persist(
         digest: createHash('sha256').update(JSON.stringify(next)).digest(),
       },
     },
-    async (tx) => {
+    async (tx, command) => {
+      // Rating's producer runs on another queue. Spend one short recheck
+      // before the normal delay. Commit the absolute time with the progress
+      // and receipt, so a lost reply cannot renew the wait on every retry.
+      const wait = progress.phase === 'rating' && !progress.phase_pending ? FIRST_RATING_RECHECK_MS : RECHECK_DELAY_MS;
+      const ratingDueAt =
+        next.phase === 'rating' && next.pending
+          ? new Date(Date.parse(authoritativeTimeValue(command.time)) + wait).toISOString()
+          : null;
+      const cursor = ratingDueAt ?? next.cursor;
       const result = await tx.query(
         `UPDATE community.account_erasure_progress
          SET step=step+1,phase=$3,cursor=$4::jsonb,
@@ -214,7 +240,7 @@ async function persist(
           route,
           accountId,
           next.phase,
-          next.cursor === null ? null : JSON.stringify(next.cursor),
+          cursor === null ? null : JSON.stringify(cursor),
           next.found,
           next.pending,
           next.reasonsKeptUntil?.toISOString() ?? null,
@@ -223,9 +249,10 @@ async function persist(
         ],
       );
       if (!result.rowCount) throw new Error('Community account-erasure progress step changed unexpectedly');
-      return noEffect(null);
+      return noEffect(ratingDueAt);
     },
   );
+  return value;
 }
 
 async function phasePage(
@@ -329,7 +356,7 @@ async function step(
   const { pool, clock } = context;
   const progress = await readProgress(pool, accountId);
   if (!progress) return start(pool, accountId);
-  if (Number(progress.step) !== expectedStep) return { phase: progress.phase, step: Number(progress.step) };
+  if (Number(progress.step) !== expectedStep) return resume(progress);
 
   if (progress.phase === 'close') return start(pool, accountId);
 
@@ -382,7 +409,7 @@ async function step(
       if (!rating.done) {
         nextPhase = 'rating';
         nextCursor = null;
-        delayMs = RECHECK_DELAY_MS;
+        pending = true;
       } else if (progress.phase === 'rating') {
         nextPhase = 'proof';
         nextCursor = null;
@@ -441,7 +468,7 @@ async function step(
     delayMs = RECHECK_DELAY_MS;
   }
 
-  await persist(pool, accountId, progress, {
+  const ratingDueAt = await persist(pool, accountId, progress, {
     phase: nextPhase,
     cursor: nextCursor,
     found,
@@ -450,7 +477,12 @@ async function step(
     ratingHadVotes,
   });
   if (nextPhase === 'complete') return { phase: 'complete', step: expectedStep + 1, retentionAt };
-  return { phase: nextPhase, step: expectedStep + 1, ...(delayMs ? { delayMs } : {}) };
+  return {
+    phase: nextPhase,
+    step: expectedStep + 1,
+    ...(delayMs ? { delayMs } : {}),
+    ...(ratingDueAt ? { ratingDueAt } : {}),
+  };
 }
 
 async function enqueueRetention(context: WorkContext, accountId: string, step: number, dueAt: string) {
@@ -468,6 +500,9 @@ async function enqueueRetention(context: WorkContext, accountId: string, step: n
 }
 
 async function enqueue(context: WorkContext, accountId: string, next: Exclude<Continuation, null>) {
+  const remaining = next.ratingDueAt
+    ? Math.max(0, Date.parse(next.ratingDueAt) - context.clock().getTime())
+    : next.delayMs;
   await context.client.enqueue(
     {
       workflowName: workflow,
@@ -475,7 +510,7 @@ async function enqueue(context: WorkContext, accountId: string, next: Exclude<Co
       workflowID: workflowId(accountId, next.phase, next.step),
       workflowIDReusePolicy: 'return-existing',
       // Persist the wait on the successor so this page can release its governance slot.
-      ...(next.delayMs ? { delaySeconds: next.delayMs / 1000 } : {}),
+      ...(remaining ? { delaySeconds: remaining / 1000 } : {}),
     },
     accountId,
     next.step,

@@ -27,6 +27,7 @@ import { cookies, nativeFixture, password } from '../access/native-account-bindi
 import { deletePersona, drainEffects } from '../support/account-deletion.ts';
 import { createPersonas, type Persona, type PersonasOptions } from '../support/personas.ts';
 import { testKernel, testRouteKey, testTokens, type TestKernel } from '../support/test-kernel.ts';
+import { WORKFLOW_RETENTION_FAMILY_LIMITS } from '../../src/work/contract/bounds.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { createOutcomeRpc } from './support/outcome-rpc.ts';
 
@@ -306,20 +307,59 @@ test.serial(
           .sort(),
       ).toEqual(['search_account_erasure', 'search_erasure']);
       await native.ready;
+      await deletePersona(options, personas.delegated);
+      const account = personas.delegated.accountId;
+      const route = routeOf(account)!;
+      const home = partitionOf(route);
+      // Recovery must consume the original delayed owner, without a second
+      // deletion or a manual workflow restart. Personal custody still runs.
+      await eventually(
+        async () =>
+          (
+            await pool.query(
+              `SELECT 1 FROM access.erasure e
+          JOIN search.erasure_progress p ON (p.partition_no,p.account_id,p.version,p.at)=($3,e.account_id,e.version,e.at)
+          JOIN dbos.workflow_status w ON w.workflow_uuid='search:erasure:1:'||e.account_id::text||':0'
+          WHERE (e.route,e.account_id)=($1,$2) AND e.version=1 AND e.completed_at IS NULL
+            AND p.phase='sealing' AND p.pending_reason='configuration-unavailable' AND p.personal_complete
+            AND p.frontier IS NULL AND NOT p.source_complete AND NOT p.acked
+            AND w.name='search.erasure' AND w.queue_name='effects' AND w.queue_partition_key='search_erasure:'||$3::integer::text
+            AND w.status='DELAYED' AND w.started_at_epoch_ms IS NULL AND w.delay_until_epoch_ms>w.created_at`,
+              [route, account, home],
+            )
+          ).rowCount,
+        (rows) => rows === 1,
+        'pending unconfigured inventory with native personal cleanup',
+      );
+      expect(await outcome(account)).toBe('pending');
     } finally {
       await native.close();
     }
-    // Disabled Search still registers both effects. Attestation needs the live engine inventory.
+    // Attestation needs the live engine inventory and both Source proofs.
     const configured = await worker(prefix, process.env.OPENSEARCH_URL!);
     try {
       await configured.ready;
-      await deletePersona(options, personas.delegated);
       await drainEffects(pool, partitionOf(routeOf(personas.delegated.accountId)!));
       await eventually(
         () => outcome(personas.delegated.accountId),
         (value) => value === 'none',
         'actual no-data attestation',
       );
+      const measured = await pool.query(
+        `SELECT max(pages)::integer AS pages, max(operations)::integer AS operations,
+              count(*) FILTER (WHERE pages>0)::integer AS segments
+          FROM (
+            SELECT w.workflow_uuid, count(*) AS operations,
+                   count(*) FILTER(WHERE o.function_name='search.erasure.step') AS pages
+            FROM dbos.workflow_status w JOIN dbos.operation_outputs o USING(workflow_uuid)
+            WHERE starts_with(w.workflow_uuid,$1) AND w.name='search.erasure' AND w.queue_name='effects'
+            GROUP BY w.workflow_uuid
+          ) segments`,
+        [`search:erasure:1:${personas.delegated.accountId}:`],
+      );
+      expect(measured.rows[0]?.segments).toBeGreaterThan(1);
+      expect(measured.rows[0]?.pages).toBe(8);
+      expect(measured.rows[0]?.operations).toBeLessThanOrEqual(WORKFLOW_RETENTION_FAMILY_LIMITS.operation_outputs);
     } finally {
       await configured.close();
       await dispose(prefix);

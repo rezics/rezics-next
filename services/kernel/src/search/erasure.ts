@@ -485,12 +485,10 @@ async function advanceSearchErasure(
           ? progress('more', 'source')
           : pending('source-changed', 'source');
     }
-    if (!search || !runtime.prefix) {
-      const terminal = await advanceSubjectErasureSourceProof({ pool }, barrier, context);
-      if (terminal.status === 'progress') return progress('more', 'source');
-      if (terminal.status !== 'complete') return pending('source-unavailable', 'source');
-      return pending('configuration-unavailable', 'sealing');
-    }
+    // Retained copies above are independently actionable. Without an engine
+    // this receiver cannot consume a Source page or attest a physical inventory.
+    // Semantic custody drives its own terminal chain even when Search is absent.
+    if (!search || !runtime.prefix) return pending('configuration-unavailable', 'sealing');
     const accountCopy = await query(
       `SELECT 1 FROM search.discovery_copy WHERE route=$1 AND source_id=$2
       AND kind='account' LIMIT 1`,
@@ -1037,8 +1035,12 @@ export function registerSearchErasure(
       // Each persisted step owns one bounded native turn. Yield between segments and
       // release the shared effects slot immediately when a prerequisite is still pending.
       const yieldPending = await DBOS.patch('search-erasure-yield-pending');
+      // Retain earlier step ordinals on replay. A new segment must leave
+      // room for its successor and ACK within the operation retention bound.
+      const bounded = yieldPending && (await DBOS.patch('search-erasure-bounded-turn'));
+      const pages = bounded ? 8 : yieldPending ? 256 : 16;
       let delaySeconds = 0;
-      for (let n = 0; n < (yieldPending ? 256 : 16); n++) {
+      for (let n = 0; n < pages; n++) {
         const result = await step(accountId);
         if (result.state === 'complete') {
           if ((await acknowledge(accountId)) !== 'rank-readers-pending') return;
@@ -1049,7 +1051,7 @@ export function registerSearchErasure(
           delaySeconds =
             result.reason === 'source-unavailable' ||
             result.reason === 'population-unknown' ||
-            result.reason === 'configuration-unavailable' ||
+            (!bounded && result.reason === 'configuration-unavailable') ||
             result.reason === 'copies-pending' ||
             result.reason === 'personal-pending'
               ? 1
@@ -1070,8 +1072,8 @@ export function registerSearchErasure(
       types: [eventType],
       async run(event) {
         const accountId = searchErasureAccount(event);
-        await stepSearchErasure(context.pool, accountId, runtime);
-        await enqueue(accountId, 0);
+        const result = await stepSearchErasure(context.pool, accountId, runtime);
+        await enqueue(accountId, 0, result.reason === 'configuration-unavailable' ? 30 : 0);
       },
     },
   ]);

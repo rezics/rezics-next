@@ -1117,7 +1117,13 @@ The tombstone consumer closes the account's locator fence before paging membersh
 community records and notices, then waits for Rating's own tombstone purge. Notice pages use `pending` to
 request the next page, including the board and discussion stages for an empty inbox. A terminal Notice page
 settles that cursor. Membership and record pages can leave unresolved work after their cursor ends.
-Community rechecks unresolved phases and Rating completion after a durable ten-minute delay.
+The Rating producer can still be running on its own queue when the consumer reaches its first check.
+On the first miss, Community stores `phase_pending` and a due time five seconds after the command's
+authoritative time. The step cursor and receipt commit that same time. After a lost reply or restart,
+the successor waits only for the remaining interval. Further misses and other unresolved phases
+wait ten minutes. Advancing to proof clears the pending marker and cursor. Both the Rating step and
+final proof read [native completion](../rating/erasure-status-read.sql) again. Acknowledgement still
+requires that evidence.
 The governance queue holds the next page until
 its delay expires and schedules each ban-reason purge at its own due time. The preceding page can finish
 as soon as its successor is durable. Repeating the handoff uses the same workflow ID and keeps the first
