@@ -5430,8 +5430,9 @@ personal role has an inverse keyed by account then native home and exact item. D
 4096-home, raw100 selected-key, 1 KiB locator and 64 KiB page limits (101st-row lookahead is charged and refused when
 oversized). It first verifies the actual terminal account root and releases it. In the selected inventory home,
 all four bounded historical role frontiers (Library pairs/versions, creator rows, source work and source receipts)
-must be covered before its permanent account seal commits. Unknown coverage
-retains an exact blocked native phase while other independent phases advance; it does not certify table exhaustion.
+must be covered before its permanent account seal commits. Unknown coverage parks the exact phase and page
+as `live-copy-original-role-coverage` while independent phases advance. A retry checks the blocked page under
+the native progress lock before recording that reason. An older discovery cannot recreate or rewind a consumed page.
 Before returning that pending outcome, a raw100 known-key page (101st-row lookahead charged, the same locator/page
 byte refusal) can minimize already enrolled copies in that home using the genuine original native progress/root.
 Each selected key uses the same minimizer below. Inverse deletion is its durable progress; the discovery cursor,

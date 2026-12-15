@@ -339,6 +339,93 @@ describe('Access native terminal cleanup', () => {
     }
   });
 
+  test('live-copy coverage waits for its original home and a racing retry cannot rewind a consumed page', async () => {
+    const erased = await person();
+    await deletePersona({ pool, auth }, erased);
+    const progressId = await openNativeErasure(pool, erased.accountId);
+    const groups = NATIVE_ERASURE_GROUPS();
+    const phase = groups.findIndex(([store]) => store === 'live_copy_inventory');
+    expect(phase).toBeGreaterThan(0);
+    const blocked = async () =>
+      (
+        await pool.query(
+          `SELECT b.page,b.reason,p.native_complete_at FROM access.erasure_native_blocked b
+           JOIN access.erasure_native_progress p USING(progress_id) WHERE b.progress_id=$1 AND b.phase=$2`,
+          [progressId, phase],
+        )
+      ).rows;
+    const pending = { page: 0, reason: 'live-copy-original-role-coverage', native_complete_at: null };
+    await pool.query('UPDATE access.erasure_native_progress SET phase=$2 WHERE progress_id=$1', [progressId, phase]);
+    // The isolated fixture has no bootstrap worker. Both unvisited homes start uncovered.
+    expect(
+      (
+        await pool.query(`SELECT FROM access.live_copy_bootstrap WHERE partition_no IN (0,1)
+         AND NOT (covered OR sales_covered OR work_covered OR receipts_covered)`)
+      ).rowCount,
+    ).toBe(2);
+    expect(await advanceNativeErasure(pool, progressId)).toBe('advanced');
+    expect(await blocked()).toEqual([pending]);
+    await pool.query('UPDATE access.erasure_native_progress SET phase=$2 WHERE progress_id=$1', [
+      progressId,
+      groups.length,
+    ]);
+    expect(await advanceNativeErasure(pool, progressId)).toBe('pending-native-consumer');
+    expect(await blocked()).toEqual([pending]);
+
+    // Let the first retry discover home zero. Hold its destructive checkpoint while
+    // a second retry reaches the uncovered next home with the old blocked page.
+    const held = await pool.connect();
+    const running: Promise<unknown>[] = [];
+    const waitForWriters = async (count: number, attempt: Promise<unknown>) => {
+      let failure: unknown;
+      void attempt.then(
+        () => {
+          failure = new Error('Native discovery skipped its checkpoint');
+        },
+        (error: unknown) => {
+          failure = error;
+        },
+      );
+      const until = deadline();
+      for (;;) {
+        if (failure) throw failure;
+        const waiting = await pool.query(
+          `SELECT FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'
+           AND query LIKE '%FROM access.erasure_native_progress%FOR UPDATE%'`,
+        );
+        if (waiting.rowCount === count) return;
+        if (Date.now() >= until) throw new Error('Native discovery did not reach its checkpoint');
+        await Bun.sleep(10);
+      }
+    };
+    try {
+      await pool.query(
+        `UPDATE access.live_copy_bootstrap SET covered=true,sales_covered=true,work_covered=true,receipts_covered=true
+         WHERE partition_no=0`,
+      );
+      await held.query('BEGIN');
+      await held.query('SELECT FROM access.erasure_native_progress WHERE progress_id=$1 FOR UPDATE', [progressId]);
+      for (const count of [1, 2]) {
+        const attempt = advanceNativeErasure(pool, progressId);
+        running.push(attempt);
+        await waitForWriters(count, attempt);
+      }
+      await held.query('COMMIT');
+      expect(await Promise.all(running)).toEqual(['pending-native-consumer', 'advanced']);
+      expect(await blocked()).toEqual([{ ...pending, page: 1 }]);
+      expect(await advanceNativeErasure(pool, progressId)).toBe('pending-native-consumer');
+      expect(await blocked()).toEqual([{ ...pending, page: 1 }]);
+    } finally {
+      await held.query('ROLLBACK');
+      held.release();
+      await Promise.allSettled(running);
+      await pool.query(
+        `UPDATE access.live_copy_bootstrap SET covered=false,sales_covered=false,work_covered=false,receipts_covered=false
+         WHERE partition_no=0`,
+      );
+    }
+  }, 120000);
+
   test('isolated native completion uses the composed coordinator port and replay preserves shared custody', async () => {
     const accessApplication = composeAccessApplication();
     expect(composeAccessApplication()).toBe(accessApplication);

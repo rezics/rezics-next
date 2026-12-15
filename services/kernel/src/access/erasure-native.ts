@@ -173,6 +173,26 @@ export async function advanceNativeErasure(
   const [store, role] = group;
   const spec = ERASURE_DISCOVERY_ROLES.find((entry) => entry[0] === store && entry[1] === role);
   allow(spec);
+  // At the retry boundary the main phase and page stay fixed. Discovery may
+  // finish after another worker has consumed or advanced this blocked page.
+  async function lockCurrentPage(tx: PoolClient) {
+    const locked = await tx.query<Progress>(
+      `SELECT route,account_id,progress_id,phase,page,retry_phase FROM access.erasure_native_progress
+       WHERE progress_id=$1 FOR UPDATE`,
+      [progressId],
+    );
+    const current = locked.rows[0];
+    allow(current);
+    if (current.phase !== anchor.phase || current.page !== anchor.page) return null;
+    if (expected.retry) {
+      const blocked = await tx.query<{ page: number }>(
+        `SELECT page FROM access.erasure_native_blocked WHERE progress_id=$1 AND phase=$2 FOR UPDATE`,
+        [progressId, expected.phase],
+      );
+      if (!blocked.rows[0] || blocked.rows[0].page !== expected.page) return null;
+    }
+    return current;
+  }
   let page: ErasureDiscoveryPage;
   try {
     page = await discoverErasurePage(pool, {
@@ -184,14 +204,8 @@ export async function advanceNativeErasure(
   } catch (error) {
     if (error instanceof LiveCopyPendingError) {
       return transaction(pool, async (tx) => {
-        const locked = (
-          await tx.query<Progress>(
-            'SELECT route,account_id,progress_id,phase,page,retry_phase FROM access.erasure_native_progress WHERE progress_id=$1 FOR UPDATE',
-            [progressId],
-          )
-        ).rows[0];
-        allow(locked);
-        if (locked.phase !== anchor.phase || locked.page !== anchor.page) return 'advanced';
+        const locked = await lockCurrentPage(tx);
+        if (!locked) return 'advanced';
         await tx.query(
           `INSERT INTO access.erasure_native_blocked(progress_id,phase,page,reason,consumer_index)
           VALUES($1,$2,$3,'live-copy-original-role-coverage',0)
@@ -356,23 +370,10 @@ export async function advanceNativeErasure(
     }
   }
   return transaction(pool, async (tx) => {
-    const locked = await tx.query<Progress>(
-      `SELECT route,account_id,progress_id,phase,page,retry_phase FROM access.erasure_native_progress
-       WHERE progress_id=$1 FOR UPDATE`,
-      [progressId],
-    );
-    const current = locked.rows[0];
-    allow(current);
+    const current = await lockCurrentPage(tx);
+    if (!current) return 'advanced';
     const committedPhase = current.phase;
     const committedRetryPhase = current.retry_phase;
-    if (current.phase !== anchor.phase || current.page !== anchor.page) return 'advanced';
-    if (expected.retry) {
-      const blocked = await tx.query<{ page: number }>(
-        `SELECT page FROM access.erasure_native_blocked WHERE progress_id=$1 AND phase=$2 FOR UPDATE`,
-        [progressId, expected.phase],
-      );
-      if (!blocked.rows[0] || blocked.rows[0].page !== expected.page) return 'advanced';
-    }
     async function pending(reason: string): Promise<NativeErasureResult> {
       // The forward phase is scheduling, not destructive completion. The whole
       // unpurged page and its exact reason remain authoritative in this queue.

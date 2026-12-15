@@ -1138,7 +1138,10 @@ async function settleLateLocator(pool: Pool, partition: number, accountId: strin
       ORDER BY priority,store,semantic.erasure_locator.record_key,role LIMIT 1 FOR UPDATE`,
         [partition, accountId],
       );
-      const child = page.rows[0]!;
+      const child = page.rows[0];
+      // A local step may have minimized the last pending child after inspection.
+      // Leave the source cursor in place until a fresh pass settles its exact inbox receipt.
+      if (!child) return noEffect(false);
       if (Buffer.byteLength(JSON.stringify(child)) > SEMANTIC_ERASURE_LIMITS.locatorBytes)
         throw new TypeError('Semantic locator byte bound exceeded');
       if (
