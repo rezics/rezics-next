@@ -701,3 +701,95 @@ in the block totals but has no exact 25-site breakdown. Nested execution
 and planning counters ran throughout on durable PostgreSQL. These
 sequential arm comparisons do not establish a mixed-load capacity gain.
 Price the role proof separately before moving any production boundary.
+
+## What can one initial role proof actually replace?
+
+On C at `90334d36a2cbc`, use the preceding setup with 64 originals
+per block, one or four writers and 1, 4, 5, 6, 7 or 8 labels. Retain
+two statements including the foreign keyword. Change only the role
+owner as in `5148df60843d2`. The existing receipt nominates an original.
+Match the native store and record key there before entering scalar
+capture. Validate all inline member keys together. The second part has
+room for 24 roles under the existing 100-key proof. Both parts must fit
+the 64 KiB ceiling. Seven to nine members still use scalar Source rows.
+
+[Prices](models/creation_roles.csv) and [subsequent work](models/creation_role_steps.csv)
+come from `python3 -B creation_roles.py LOG` in the models directory.
+Keep PostgreSQL statement and planning counters throughout. Compare
+clean gates through COMMIT submission separately from all paid work per
+signed success. The tables use one-writer procedure and index counts.
+
+| Labels | Per arm per width | Procedures | Index scans | Clean gate ms | Four-writer CPU ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 128 | 181 → 156 | 303 → 302 | 10.712 → 9.924 | 19.884 → 18.690 |
+| 5–7 | 384 | 380 → 216 | 851 → 438 | 18.695 → 12.121 | 33.541 → 24.606 |
+| 8 | 128 | 439 → 439 | 989 → 989 | 20.440 → 20.014 | 33.523 → 32.009 |
+
+One label already used a single packet. Role procedure self time fell
+from 0.903 to 0.559 ms while mean request elapsed rose from 22.816 to
+23.227 ms. The large change affects the former boundary. For five to
+seven labels, charge a full locator delivery, complete expansion and
+first edit at their separately measured one-writer CPU prices. Adding
+those charges to the four-writer CPU above gives 77.444 → 62.025 ms.
+These are separate samples. Follow-up ran ordinary first without a
+reversal. Even the eight-label scalar control moved from 17.607 to
+49.987 ms of CPU for delivery with 40,081 → 378,617 block WAL bytes
+per original. Keep that variation when interpreting the charges.
+
+For four writers with five to seven labels, 62 → 60 originals needed
+at least one retry. Total retries rose 81 → 87. Serialization failures
+detected at deferred close fell 36 → 7. Those detected at COMMIT rose
+24 → 58. Each block reconciles one actual COMMIT result per original
+and one primary server failure per retry. Aborted followers are counted
+separately. The detection site need not be the conflicting owner.
+
+For four writers with one or four labels, 256 successes per arm required
+47 → 37 retries with exactly 21 COMMIT failures in each arm. Request
+elapsed still reversed, now 6.042 ms slower forward and 7.352 ms faster
+in reverse. Selection and label changes were absent. They are unnecessary
+for a reversal. The different block sizes, populations and missing
+two-label shape prevent attributing the previous retry increase to them.
+In the reverse five-label candidate, unchanged Subject insertion consumed
+15.227 ms and 50,886 WAL bytes per success versus 1.489 ms and 3,633 bytes
+forward. Both used generic plans and had zero shared reads. Deferred close
+stayed near 3.01 ms. This isolates the spike to a different statement
+without proving a checkpoint caused it.
+
+The two arms completed 3,072 original commands, 3,072 replays, 768
+deliveries, 768 edits, 448 expansions and two withdrawn replay denials.
+Both directions of the role comparison matched all 124,800 original
+addresses including warmups and 15,232 after expansion in each arm.
+All 6,400 fresh selections matched. This supports the bounded role owner.
+The mixed workload remains a separate acceptance test.
+
+## Do the same writes get more expensive as the service runs?
+
+On A in `joint2A`, compare [equal offers](models/creation_cycles.csv) in
+time order. The first write-only minute delivered 5,743 originals with
+894 MiB of cluster WAL. In the following four mixed minutes the engine
+wrote 1,522, 2,188, 2,621 and 2,661 MiB while completing 4,599, 4,758,
+4,518 and 4,424 originals. This means 339, 471, 594 and 616 KiB per
+original. Include the reads, background work and failed attempts that
+ran alongside them. These are ratios across the cluster, not bytes
+inserted by one transaction. Match each endpoint to the closest sample
+and keep both signed timing errors.
+
+The [C blocks](models/creation_owner_wal.csv) offer an independent
+cross-check. Aggregate insert position differences and the WAL attributed
+to top-level statements separately. The two first-revision experiments
+gave 563,042,320 versus 413,457,687 bytes, then 758,275,024 versus
+575,491,260 bytes. Failed statements, background work and counter scope
+can all contribute to the residual. Use `python3 -B creation_owner_wal.py
+FIRST_LOG ROLE_LOG` in the models directory.
+
+A [checkpoint](https://www.postgresql.org/docs/19/wal-configuration.html)
+can cause the next change to a page to log the whole image. The 256 MiB
+WAL target is a soft limit. Dividing the measured volume by that limit
+cannot count checkpoints. Use [engine counters](https://www.postgresql.org/docs/19/monitoring-stats.html)
+for completed and requested checkpoints, WAL full-page image bytes,
+other bytes, records, write and sync time, and log address advance.
+Run the same workload with the same durability, changing only the WAL
+target. Check for a reduction in both image bytes and paid time, then
+test timely responses, delivery to both targets, and recovery cost.
+`python3 -B creation_cycles.py NAME=DIRECTORY` leaves unobserved columns
+blank on earlier samples.
