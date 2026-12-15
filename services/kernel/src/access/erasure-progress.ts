@@ -4,7 +4,7 @@ import { prepareLiveCopyDiscovery } from './live-copy-erasure.ts';
 import type { Pool } from 'pg';
 import { defineQuery } from 'reylo';
 import { withConnection } from '../database/pool.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
+import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
 import { LifecycleDeniedError } from './lifecycle-20261025094010-command.ts';
 import checkpointStatement from './erasure-page.sql';
 
@@ -285,8 +285,9 @@ export type ErasureDiscoveryPage = {
 /** Trusted platform discovery. A caller supplies a monotonically increasing page number;
  * retrying the most recently committed page returns its durable result, even after a lost response.
  * Advancing commits only the checkpoint: native rows and coordinator state are never modified.
- * Cost: one obligation probe, one checkpoint, one partition range seek (101 keys including lookahead),
- * at most 100 returned keys and 64 KiB; at most 8 statements, with O(log N) index height.
+ * At most 101 native entries including lookahead, one home of at most
+ * 100 returned keys and 64 KiB. An exhausted scalar page may spend the
+ * unused lookahead on the next occupied route. At most 8 statements.
  */
 export async function discoverErasurePage(
   pool: Pool,
@@ -358,7 +359,25 @@ export async function discoverErasurePage(
       );
       const keys = selected.rows.slice(0, 100).map(({ key }) => key);
       const more = selected.rows.length > 100;
-      const done = !more && (routing !== 'partitions' || partition === 4095);
+      let next = partition + 1;
+      if (!more && routing === 'partitions' && sealedPartition === null && next < PARTITIONS) {
+        // Scalar discovery already owns an index beginning with (role, route).
+        // Inspect only a route beyond the completed home, never its keys.
+        // Hold the same placement through the checkpoint. On a split map,
+        // or for a live copy needing a per-home seal, keep walking one by one.
+        const topology = await tx.query('SELECT 1 FROM core.partition_coverage WHERE singleton AND ready FOR SHARE');
+        if (topology.rowCount === 1) {
+          const suffix = await tx.query<{ route: number }>(
+            `SELECT route FROM ${nativeErasureTable(store)}
+             WHERE ${role}=$1::uuid AND route >= $2::integer AND route <= 65535
+             ${predicate ? `AND ${predicate}` : ''}
+             ORDER BY route LIMIT 1`,
+            [accountId, next * 16],
+          );
+          next = suffix.rows[0] ? partitionOf(suffix.rows[0].route) : PARTITIONS;
+        }
+      }
+      const done = !more && (routing !== 'partitions' || next === PARTITIONS);
       const result: ErasureDiscoveryPage = { page, partition, keys, done };
       if (
         selected.rows.some(({ key }) => Buffer.byteLength(JSON.stringify(key)) > 1024) ||
@@ -373,7 +392,7 @@ export async function discoverErasurePage(
           accountId,
           store,
           role,
-          more || done ? partition : partition + 1,
+          more || done ? partition : next,
           more ? keys.at(-1) : null,
           done ? 'discovered' : 'discovering',
           page,
