@@ -842,3 +842,40 @@ work. Buffer hits are an activity count. The releases, diagnostics and
 execution times differ. Compare an identical workload with a fixed
 computation before attributing this change to a specific procedure,
 runtime, or host.
+
+## How much of the write limit is checkpoint traffic?
+
+Repeat the five offers in the same order on A, now with a 2 GiB WAL target.
+Keep the four writers and the memory and durability settings. Use
+`965897c26585b` and the same diagnostic overlay as `walBaseA` except for
+setting and checking the target. The earlier start on `7b4f0ea6ca73c` did
+not reach worker readiness in 30 seconds. It produced no offers. The
+[repeat](models/window_service.csv) counts refusals, late replies and
+every physical original separately.
+
+| Offer | Detail / Search / Create per second | Missed / failed / late | Both by 15 s / born | WAL KiB per birth | Image share |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Create only | — / — / 93.87 | 0 / 665 / 3 | 5,635 / 5,635 | 91.05 | 15.98% |
+| 1 | 762.83 / 134.83 / 70.58 | 0 / 4,858 / 47 | 4,249 / 4,249 | 71.76 | 0.27% |
+| 2 | 776.98 / 145.93 / 72.78 | 0 / 3,210 / 48 | 4,381 / 4,381 | 71.10 | 0.15% |
+| 3 | 775.65 / 144.98 / 71.35 | 0 / 3,443 / 38 | 4,295 / 4,295 | 136.01 | 47.13% |
+| 4 | 778.10 / 149.63 / 70.85 | 0 / 3,050 / 35 | 4,264 / 4,264 | 73.43 | 2.53% |
+
+[Images](models/creation_cycles.csv) fell sharply. Between mixed offers 2
+and 3 an additional 64.10 KiB of image data per birth corresponded to just
+0.53 ms more [held time](models/writer_admission.csv). The last offer
+had few image bytes and the highest permit cost. In the creation-only arm
+the [listener CPU](models/creation_coupling.csv) also fell to 6.76 ms per
+birth and PostgreSQL to 8.90 ms per thousand hits. These concurrent changes
+make the two series insufficient to attribute the higher throughput to
+checkpoint spacing. Keep the WAL setting experimental.
+
+The [mixed ledger](models/creation_budget.csv) has 17,189 originals and
+17,134 timely responses in 240 seconds. Each birth paid 55.60 permit ms
+against a budget of 39.87. If only the 31.10 ms of clean transaction
+bodies change, they must cost at most 49.42% of the observed time.
+Allowing every live writer to recover the entire runnable delay of the
+listener leaves 38.72, 38.67, 39.56 and 39.88 ms in the four offers.
+Even this optimistic relief leaves at most 1.20 ms of headroom per birth.
+Test possible work reductions against CPU for the whole offer, separately
+from the time that an individual transaction waits.
