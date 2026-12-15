@@ -432,3 +432,68 @@ work. A single ordered pair under different host pressure cannot identify
 the marginal saving. Keep the questions separate. Finishing physical
 delivery earlier and lowering service per new original can have different
 effects on the number of admitted commands.
+
+## Where does another language change the cost?
+
+Use the [real signed commands](models/signed_birth.csv) on C. Create
+3,500 unrelated originals and warm 32. Issue one, two, four and five
+labels on otherwise identical Books with two statements. Use 128 new
+homes per shape at one and four active writers, then reverse the order.
+There are 2,048 priced originals and 2,048 same-key replays per build.
+Exercise 128 locator deliveries per label count, a separate 128 first
+edits per count and all applicable expansions on another sample.
+Withdraw the authority of a warm writer and require a 403 on its replay.
+No replay can stand in for an original. Count retry work, including one
+external 503 on a two-label baseline request subsequently completed
+using its original key.
+
+At `d3c73cbbe24d8` a second language adds one Fact and one Source and
+takes an eligible direct original from 23 to 27 roles. It crosses the
+twelve-image limit. Every role now acquires individual live and frozen
+state. At `575386298e85b` retain the next two to six images in a
+separately bounded continuation on the same original. At
+`5f8a39940b5ae` add initial Source members and an ordered first Page.
+Read every independent actor and operator address back, confirm the
+locator event at its original position and, where needed, process its
+continuation. The separate expansion command materializes all retained
+roles. It does not perform full account cleanup.
+
+| Languages | CPU ms per birth, prior / continued / inline | Continued saving through locator | Also charge full expansion | Instead charge first edit |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 24.35 / 21.56 / 23.11 | 2.85 | 3.02 | −1.42 |
+| 2 | 29.47 / 22.48 / 23.81 | 26.69 | 18.08 | 16.44 |
+| 4 | 32.61 / 22.69 / 22.46 | 33.86 | 21.62 | 34.67 |
+| 5 | 30.69 / 28.55 / 31.17 | 4.74 | 4.74 | 5.83 |
+
+Use `python3 -B models/signed_birth.py`. The table uses four writers
+for creation and a single writer for later work. Savings compare prior
+with continued. Locator delivery is one receiver only. The one- and
+five-language commands keep their old physical role shapes across
+the continuation change. Both also got faster, so the between-run
+difference includes host and attempt mix. At two and four languages,
+512 of 512 originals per shape switched to the continued capture.
+Five languages require seven members, outside its bound.
+
+### Why fewer rows failed to predict a faster signed command
+
+At one language the inline build avoided three Source member rows
+and six Page component and change rows. It still required each native
+Fact, all authority checks and the same evidence. On the next measured
+build, [ownerC](models/birth_work.csv) at `cbd4a22aec56d`, count one
+set of top-level SQL statements per submission, nested statements on
+their own clock and procedural self time separately. Validate the
+statistics snapshot on the same database at each block boundary.
+Eviction, a reset or a lost interval disqualifies a comparison.
+
+One clean writer issued 25 client submissions for 31 top-level
+statements, 181 procedural calls and 308 index scans per original.
+The 8.98 ms of execution already includes 7.44 ms of procedural self
+time. PostgreSQL used 12.24 CPU ms and the application used 5.59.
+The largest [statement family](models/birth_owners.csv) was Fact
+installation at 2.58 ms, followed by close at 1.19 and opening at
+1.10. The 0.31 ms of top-level planning does not measure planning
+inside these procedures. Two nested plans in Source sealing and guarding
+cost about 0.64 and 0.16 ms respectively. Even the scalar five-language
+fallback passes through the changed seal. Compare plans under identical
+ownership and distinguish the cost of proving first membership from
+the cost of absorbing later changes.
