@@ -35,7 +35,11 @@ if (import.meta.main || child) {
         plan,
         shutdown.signal,
         (url) => console.info(url),
-        (listener, ordinal) => new Worker(new URL(import.meta.url), { workerData: { listener, ordinal } }),
+        (listener, ordinal) =>
+          new Worker(new URL(import.meta.url), {
+            workerData: { listener, ordinal },
+            transferList: listener.ports ?? [],
+          }),
       );
     } else {
       const { serve } = await import('../../../../../scripts/performance/native-listener.mjs');

@@ -175,11 +175,12 @@ test.skipIf(process.platform !== 'linux')(
 );
 
 test.skipIf(process.platform !== 'linux').each([
-  ['shared', 11],
-  ['separate', 17],
+  ['shared', 11, 'shared'],
+  ['separate', 17, 'shared'],
+  ['shared', 16, 'subjects'],
 ] as const)(
-  'four CLI listeners share one port and the configured database budget with %s sessions',
-  async (policy, sessions) => {
+  'four CLI workers share one port and the configured database budget with %s pool of %i and %s placement',
+  async (policy, sessions, placement) => {
     const observer = new Pool({ connectionString: databaseUrl, max: 1 });
     const connections = async () => {
       const { rows } = await observer.query<{ count: number }>(`
@@ -206,6 +207,7 @@ test.skipIf(process.platform !== 'linux').each([
           ...env,
           KERNEL_PORT: '0',
           KERNEL_HTTP_WORKERS: '4',
+          KERNEL_HTTP_PLACEMENT: placement,
           KERNEL_HTTP_PERMITS: '13',
           KERNEL_HTTP_POOL_SIZE: String(sessions),
           KERNEL_HTTP_POOL_POLICY: policy,
@@ -250,6 +252,18 @@ test.skipIf(process.platform !== 'linux').each([
       const missing = await fetch(new URL(`/v1/subjects/${newId(0x0042)}`, origin));
       expect(missing.status).toBe(404);
       await missing.body?.cancel();
+      // All three public POSTs must reach the original parser even when
+      // this socket is attached to a different executor.
+      for (const action of ['', ':facets', ':search']) {
+        const invalid = await fetch(new URL('/v1/subjects' + action, origin), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: '{',
+          signal: AbortSignal.timeout(5000),
+        });
+        expect(invalid.status).toBe(400);
+        expect(await invalid.json()).toMatchObject({ code: 'invalid_request' });
+      }
       running.kill('SIGTERM');
       expect(await running.exited).toBe(0);
       expect(await connections()).toBe(before);

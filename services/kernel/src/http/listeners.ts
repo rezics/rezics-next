@@ -1,4 +1,4 @@
-import { Worker } from 'node:worker_threads';
+import { MessageChannel, Worker, type MessagePort } from 'node:worker_threads';
 import { KERNEL_POOL_MAX, readHttpPoolPolicy } from '../database/pool-settings.ts';
 import { ConfigError } from '../commerce/config.ts';
 import { Admission, ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './admission.ts';
@@ -20,7 +20,21 @@ export type HttpListener = {
   limits: ListenerLimits;
   ingressBody: { permits: number; queue: number; shared: SharedArrayBuffer };
   writerHomes?: SharedArrayBuffer;
+  placement?: 'entry' | 'search' | 'create';
+  ports?: MessagePort[];
 };
+
+const dedicated = (listener: Pick<HttpListener, 'placement'>) =>
+  listener.placement === 'search' || listener.placement === 'create';
+
+function checkPlacement(env: NodeJS.ProcessEnv) {
+  if (env.KERNEL_HTTP_PLACEMENT === undefined || env.KERNEL_HTTP_PLACEMENT === 'shared') return false;
+  if (env.KERNEL_HTTP_PLACEMENT !== 'subjects') throw new ConfigError('KERNEL_HTTP_PLACEMENT');
+  if (env.KERNEL_HTTP_WORKERS !== '4') throw new ConfigError('KERNEL_HTTP_WORKERS');
+  if (env.KERNEL_HTTP_SEARCH_PERMITS !== undefined) throw new ConfigError('KERNEL_HTTP_SEARCH_PERMITS');
+  if ((env.KERNEL_HTTP_POOL_POLICY ?? 'shared') !== 'shared') throw new ConfigError('KERNEL_HTTP_POOL_POLICY');
+  return true;
+}
 
 export function readHttpLimit(value: string | number | undefined, name: string, fallback: number, max: number): number {
   if (value === undefined) return fallback;
@@ -31,6 +45,7 @@ export function readHttpLimit(value: string | number | undefined, name: string, 
 }
 
 export function readHttpBudgets(env: NodeJS.ProcessEnv) {
+  checkPlacement(env);
   const httpPermits = readHttpLimit(env.KERNEL_HTTP_PERMITS, 'KERNEL_HTTP_PERMITS', ADMISSION_LIMITS.permits, 128);
   const httpPoolSize = readHttpLimit(env.KERNEL_HTTP_POOL_SIZE, 'KERNEL_HTTP_POOL_SIZE', KERNEL_POOL_MAX, 100);
   const httpHealthPermits = readHttpLimit(
@@ -117,6 +132,8 @@ export function planHttpListeners(env: NodeJS.ProcessEnv, limits: Omit<ListenerL
   const setting = env.KERNEL_HTTP_WORKERS ?? '1';
   if (!/^[1-8]$/.test(setting)) throw new ConfigError('KERNEL_HTTP_WORKERS');
   const count = Number(setting);
+  const subjects = checkPlacement(env);
+  if (subjects && limits.searchPermits !== undefined) throw new ConfigError('KERNEL_HTTP_SEARCH_PERMITS');
   readHttpPoolPolicy(env.KERNEL_HTTP_POOL_POLICY, limits.connections, count);
   if (limits.searchPermits !== undefined)
     requireSearchBudget(limits.permits, limits.bearer, limits.searchPermits, count);
@@ -139,7 +156,7 @@ export function planHttpListeners(env: NodeJS.ProcessEnv, limits: Omit<ListenerL
   };
   // Advisory only. Never transfer a permit, a queue position or a job.
   const writerHomes = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT * limits.permits);
-  return Array.from({ length: count }, (_, index): Omit<HttpListener, 'port'> => ({
+  const plan = Array.from({ length: count }, (_, index): Omit<HttpListener, 'port'> => ({
     kind: 'kernel-http-listener',
     limits: {
       permits: share(limits.permits, index),
@@ -154,6 +171,45 @@ export function planHttpListeners(env: NodeJS.ProcessEnv, limits: Omit<ListenerL
     ingressBody,
     writerHomes,
   }));
+  if (subjects) {
+    // Two direct listeners own ordinary requests. Keep one executor for
+    // each independent Subject queue. Divide the existing limits once.
+    const divide = (total: number, ranking: number, writing: number) => {
+      const reads = total - ranking - writing;
+      return [Math.ceil(reads / 2), Math.floor(reads / 2), ranking, writing];
+    };
+    const waits = (n: number) => {
+      const ranking = Math.ceil((n * 7) / 16);
+      return divide(n, ranking, Math.floor(((n - ranking) * 5) / 9));
+    };
+    const permits = divide(
+      limits.permits,
+      Math.min(limits.permits - 3, Math.floor(limits.permits / 2)),
+      Math.max(1, Math.floor(limits.permits / 8)),
+    );
+    const roles = ['entry', 'entry', 'search', 'create'] as const;
+    for (const [i, item] of plan.entries()) {
+      item.placement = roles[i]!;
+      item.limits.permits = permits[i]!;
+      item.limits.queue = waits(ADMISSION_LIMITS.queue)[i]!;
+      if (limits.normalQueue !== undefined)
+        item.limits.normalQueue = Math.min(item.limits.queue, waits(limits.normalQueue)[i]!);
+      item.limits.returning = item.placement === 'search' ? ADMISSION_RETURN_LIMIT : 0;
+    }
+  }
+  return plan;
+}
+
+function connectListeners(plan: readonly Omit<HttpListener, 'port'>[]) {
+  const wired = plan.map((l) => ({ ...l, ports: [] as MessagePort[] }));
+  for (const source of wired.filter((l) => l.placement === 'entry')) {
+    for (const destination of wired.filter(dedicated)) {
+      const pair = new MessageChannel();
+      source.ports.push(pair.port1);
+      destination.ports.push(pair.port2);
+    }
+  }
+  return wired;
 }
 
 /** Drain the entire group when a listener exits so its shared accounting cannot outlive it. */
@@ -163,19 +219,25 @@ export async function runHttpListeners(
   signal: AbortSignal,
   announce: (url: string) => void,
   createWorker: (listener: HttpListener, ordinal: number) => Worker = (workerData) =>
-    new Worker(new URL('./listener-worker.ts', import.meta.url), { workerData }),
+    new Worker(new URL('./listener-worker.ts', import.meta.url), { workerData, transferList: workerData.ports ?? [] }),
 ): Promise<void> {
   if (signal.aborted) return;
-  const [first, ...rest] = plan;
+  const [first, ...rest] = connectListeners(plan);
   if (!first) throw new Error('Kernel HTTP listener plan is empty');
-  const listeners: { worker: Worker; exited: Promise<number> }[] = [];
+  const listeners: { worker: Worker; exited: Promise<number>; receiver: boolean }[] = [];
   const closed = Promise.withResolvers<void>();
   let stopping = false;
   let failure: Error | undefined;
   const stop = () => {
     if (stopping) return;
     stopping = true;
-    for (const { worker } of listeners) worker.postMessage('stop');
+    const direct = listeners.filter((s) => !s.receiver);
+    for (const { worker } of direct) worker.postMessage('stop');
+    // An active public request may still need to cross the port. Keep
+    // the workers that never accept a socket alive through its response.
+    void Promise.all(direct.map((s) => s.exited)).then(() => {
+      for (const { worker, receiver } of listeners) if (receiver) worker.postMessage('stop');
+    });
     closed.resolve();
   };
   function start(listener: Omit<HttpListener, 'port'>, port: number): Promise<URL> {
@@ -196,7 +258,7 @@ export async function runHttpListeners(
       stop();
     });
     worker.once('message', (url: string) => ready.resolve(new URL(url)));
-    listeners.push({ worker, exited });
+    listeners.push({ worker, exited, receiver: dedicated(listener) });
     return ready.promise;
   }
 

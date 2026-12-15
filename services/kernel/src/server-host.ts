@@ -73,6 +73,7 @@ import {
 import { createDiscoveryProducerEntry } from './composition/discovery.ts';
 import { composeLibraryDomain } from './composition/library.ts';
 import { MAX_HTTP_BODY_LIMIT } from './http/body.ts';
+import { receiveSubjects, subjectDispatch } from './http/subject-dispatch.ts';
 import { ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './http/admission.ts';
 import {
   createListenerAdmission,
@@ -556,33 +557,40 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
           }),
     });
   }
+  const forward = listener?.placement === 'entry' ? subjectDispatch(listener) : undefined;
+  async function handle(request: Request, address?: string) {
+    let finish!: () => void;
+    const active = new Promise<void>((resolve) => (finish = resolve));
+    activeRequests.add(active);
+    try {
+      await boot;
+      if (!app) throw new Error('Kernel server is not ready');
+      const remote = forward?.(request, address);
+      if (remote) return await remote;
+      if (address) peers.set(request, address);
+      const current = app;
+      return await (observeHttp ? observeHttp(request, () => current.fetch(request)) : current.fetch(request));
+    } finally {
+      activeRequests.delete(active);
+      finish();
+    }
+  }
   // Bind first so a rejected listener leaves no database connections or background work.
-  const server = Bun.serve({
-    hostname: config.hostname,
-    port: listener?.port ?? config.port,
-    reusePort: listener !== undefined,
-    maxRequestBodySize: MAX_HTTP_BODY_LIMIT(),
-    async fetch(request, transport) {
-      let finish!: () => void;
-      const active = new Promise<void>((resolve) => (finish = resolve));
-      activeRequests.add(active);
-      try {
-        await boot;
-        if (!app) throw new Error('Kernel server is not ready');
-        const address = transport.requestIP(request)?.address;
-        if (address) peers.set(request, address);
-        const current = app;
-        return await (observeHttp ? observeHttp(request, () => current.fetch(request)) : current.fetch(request));
-      } finally {
-        activeRequests.delete(active);
-        finish();
-      }
-    },
-  });
+  const internal = listener?.placement === 'search' || listener?.placement === 'create';
+  const server = internal
+    ? undefined
+    : Bun.serve({
+        hostname: config.hostname,
+        port: listener?.port ?? config.port,
+        reusePort: listener !== undefined,
+        maxRequestBodySize: MAX_HTTP_BODY_LIMIT(),
+        fetch: (request, transport) => handle(request, transport.requestIP(request)?.address),
+      });
   const boot = initialize();
+  if (internal) receiveSubjects(listener.ports!, handle);
   let stopping: Promise<void> | undefined;
   const running: RunningServer = {
-    url: server.url,
+    url: server?.url ?? new URL('http://127.0.0.1:' + listener!.port),
     load() {
       const ordinary = admission.running;
       const search = admission.search?.running;
@@ -617,9 +625,10 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
         try {
           // Stop accepting requests but let active handlers finish before their
           // database clients are closed below.
-          await server.stop(false);
+          await server?.stop(false);
           await Promise.all([...activeRequests]);
         } finally {
+          for (const port of listener?.ports ?? []) port.close();
           try {
             await boot.catch(() => {});
             try {

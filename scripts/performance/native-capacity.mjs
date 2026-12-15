@@ -381,6 +381,7 @@ export async function nativeCapacity({
     rate,
     seconds,
     listeners,
+    placement: process.env.REZICS_CAPACITY_PLACEMENT ?? 'shared',
     sessions,
     poolPolicy,
     workerSessions,

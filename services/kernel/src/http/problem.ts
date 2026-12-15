@@ -86,6 +86,13 @@ function safeFieldErrors(errors: readonly FieldError[] | undefined): FieldError[
   return result.length ? result : undefined;
 }
 
+// Loss of an internal executor's reply tells the socket owner nothing
+// about the outcome. It cannot report either a rollback or a COMMIT.
+const lostReply = new ProblemError('internal_error');
+export function lostCommandReply(): Response {
+  return problemResponse(lostReply, { method: 'POST', id: Bun.randomUUIDv7() });
+}
+
 function effectStatus(
   method: string,
   action: string | undefined,
@@ -103,7 +110,7 @@ function effectStatus(
   if (action && (code === 'account_suspended' ? action.endsWith(':read') : /:read(?:_|$)/.test(action)))
     return 'not_applicable';
   if (['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())) return 'not_applicable';
-  return isUnconfirmedCommandCommit(error) ? 'unknown' : 'not_applied';
+  return error === lostReply || isUnconfirmedCommandCommit(error) ? 'unknown' : 'not_applied';
 }
 
 function hasInvalidToken(challenge: string): boolean {

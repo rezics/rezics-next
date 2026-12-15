@@ -21,6 +21,7 @@ const arms =
   rates.map(() => (process.env.REZICS_CAPACITY_WRITES === '1' ? 'write' : 'mixed'));
 const seconds = Number(process.env.REZICS_CAPACITY_SECONDS ?? 20);
 const listeners = Number(process.env.REZICS_CAPACITY_LISTENERS ?? 1);
+const placement = process.env.REZICS_CAPACITY_PLACEMENT ?? 'shared';
 const sessions = Number(process.env.REZICS_CAPACITY_SESSIONS ?? 40);
 const writers = Number(process.env.REZICS_CAPACITY_WRITERS ?? 100);
 const workerSessions = Number(process.env.KERNEL_WORKER_POOL_SIZE ?? 10);
@@ -182,6 +183,8 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
       throw new Error('The Subject routing diagnostic requires a warm-up and four matching observed arms');
     const endpoint = process.env.OPENSEARCH_URL;
     const poolPolicy = readHttpPoolPolicy(process.env.KERNEL_HTTP_POOL_POLICY, sessions, listeners);
+    if (placement !== 'shared' && (placement !== 'subjects' || listeners !== 4 || poolPolicy !== 'shared'))
+      throw new Error('Subject placement requires four workers with shared local pools');
     if (!endpoint || process.env.KERNEL_CHECK_DURABLE_DATABASE !== '1')
       throw new Error('Need durable Kernel check and native OpenSearch');
     const driver = await createSemanticDriver(undefined, {
@@ -292,6 +295,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
             KERNEL_HOSTNAME: '127.0.0.1',
             KERNEL_PORT: '0',
             KERNEL_HTTP_WORKERS: String(listeners),
+            KERNEL_HTTP_PLACEMENT: placement,
             KERNEL_HTTP_PERMITS: '32',
             KERNEL_HTTP_POOL_SIZE: String(sessions),
             KERNEL_HTTP_POOL_POLICY: poolPolicy,

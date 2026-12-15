@@ -1,0 +1,174 @@
+import type { MessagePort } from 'node:worker_threads';
+import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
+import { bindDispatchDeadline, httpRequestDeadline } from '../request/deadline.ts';
+import { ADMISSION_LIMITS } from './admission.ts';
+import {
+  bindIngressBodyBudget,
+  DEFAULT_BODY_LIMIT,
+  IngressBodyBudget,
+  MAX_BODY_LIMIT,
+  readBoundedBody,
+  releaseIngressBody,
+  reserveIngressBody,
+} from './body.ts';
+import type { HttpListener } from './listeners.ts';
+import { lostCommandReply, ProblemError, problemResponse } from './problem.ts';
+
+type Envelope = {
+  id: number;
+  address?: string;
+  deadline: number;
+  url: string;
+  headers: [string, string][];
+  body: ArrayBuffer | null;
+};
+type Reply = Pick<Envelope, 'id' | 'headers' | 'body'> & { status: number; statusText: string };
+type Dispatch = (request: Request, address?: string) => Promise<Response>;
+
+function failure(error: unknown, writing: boolean) {
+  return problemResponse(error, {
+    method: 'POST',
+    id: Bun.randomUUIDv7(),
+    action: writing ? 'subject:create' : 'subject:read',
+  });
+}
+
+function sendTo(port: MessagePort, budget: IngressBodyBudget, writing: boolean) {
+  let seq = 0;
+  let stopped = false;
+  let active = 0;
+  const pending = new Map<number, PromiseWithResolvers<Reply>>();
+  const close = () => {
+    stopped = true;
+    for (const job of pending.values()) job.reject(new ProblemError('dependency_unavailable'));
+    pending.clear();
+    port.close();
+  };
+  port.once('close', close);
+  port.once('messageerror', close);
+  port.on('message', (response: Reply | { lost: number }) => {
+    if ('lost' in response) pending.get(response.lost)?.reject(new ProblemError('dependency_unavailable'));
+    else pending.get(response.id)?.resolve(response);
+  });
+  const send: Dispatch = async (request, address) => {
+    if (stopped) return failure(new ProblemError('dependency_unavailable'), writing);
+    // Bound even incomplete bodies and transfers which have no receiver grant yet.
+    if (active >= ADMISSION_LIMITS.queue)
+      return failure(new ProblemError('overloaded', { headers: { 'retry-after': '1' } }), writing);
+    active++;
+    const id = ++seq;
+    const deadline = httpRequestDeadline(request, DEFAULT_REQUEST_DEADLINE_MS);
+    let sent = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const cancel = () => {
+      if (!stopped) port.postMessage({ cancel: id });
+    };
+    try {
+      bindIngressBodyBudget(request, budget);
+      reserveIngressBody(request, DEFAULT_BODY_LIMIT);
+      const body = request.body ? ((await readBoundedBody(request, DEFAULT_BODY_LIMIT)).buffer as ArrayBuffer) : null;
+      if (stopped) throw new ProblemError('dependency_unavailable');
+      if (request.signal.aborted || Date.now() >= deadline) throw new ProblemError('deadline_exceeded');
+      const job = Promise.withResolvers<Reply>();
+      pending.set(id, job);
+      request.signal.addEventListener('abort', cancel, { once: true });
+      const message: Envelope = {
+        id,
+        ...(address && { address }),
+        deadline,
+        url: request.url,
+        headers: [...request.headers],
+        body,
+      };
+      port.postMessage(message, body ? [body] : []);
+      sent = true;
+      // Bound an orphaned transfer even on runtimes without a close event.
+      // This transport grace never lengthens the receiver's work deadline.
+      timer = setTimeout(
+        () => {
+          cancel();
+          job.reject(new ProblemError('dependency_unavailable'));
+        },
+        Math.max(1, deadline - Date.now() + DEFAULT_REQUEST_DEADLINE_MS),
+      );
+      // A lost answer can follow a durable command. Never redispatch it here.
+      const response = await job.promise;
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
+    } catch (error) {
+      return sent && writing ? lostCommandReply() : failure(error, writing);
+    } finally {
+      if (timer) clearTimeout(timer);
+      active--;
+      pending.delete(id);
+      request.signal.removeEventListener('abort', cancel);
+      releaseIngressBody(request);
+    }
+  };
+  return send;
+}
+
+/** Only the socket listener selects placement. No scheduler credit, actor,
+ * normalized body or decision crosses the boundary. */
+export function subjectDispatch(listener: HttpListener) {
+  const [queries, commands] = listener.ports ?? [];
+  if (!queries || !commands) throw new Error('Missing Subject executor');
+  const { permits, queue, shared } = listener.ingressBody;
+  // Charge both the wire and the receiver's separate parser while both
+  // representations can exist. All four listeners use one byte budget.
+  const budget = new IngressBodyBudget((permits + queue) * DEFAULT_BODY_LIMIT + 2 * MAX_BODY_LIMIT(), shared);
+  const search = sendTo(queries, budget, false);
+  const create = sendTo(commands, budget, true);
+  return (request: Request, address?: string) => {
+    if (request.method !== 'POST') return;
+    const mime = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
+    if (request.body && mime !== 'application/json' && !mime?.endsWith('+json')) return;
+    const path = new URL(request.url).pathname;
+    if (/^\/v1\/subjects:(?:search|facets)\/?$/.test(path)) return search(request, address);
+    if (/^\/v1\/subjects\/?$/.test(path)) return create(request, address);
+    return;
+  };
+}
+
+/** A private executor has no listening socket. Preserve the original
+ * source address and deadline, then enter the complete mounted app. */
+export function receiveSubjects(ports: MessagePort[], dispatch: Dispatch) {
+  for (const port of ports) {
+    const readers = new Map<number, AbortController>();
+    port.once('close', () => {
+      for (const reader of readers.values()) reader.abort();
+    });
+    port.on('message', async (message: Envelope | { cancel: number }) => {
+      if ('cancel' in message) {
+        readers.get(message.cancel)?.abort();
+        return;
+      }
+      const { id, address, url, deadline, headers, body } = message;
+      const controller = new AbortController();
+      readers.set(id, controller);
+      try {
+        const request = new Request(url, { method: 'POST', headers, body, signal: controller.signal });
+        const response =
+          Date.now() >= deadline
+            ? failure(new ProblemError('deadline_exceeded'), /^\/v1\/subjects\/?$/.test(new URL(url).pathname))
+            : await dispatch(bindDispatchDeadline(request, deadline), address);
+        const bytes = response.body === null ? null : await response.arrayBuffer();
+        const reply: Reply = {
+          id,
+          status: response.status,
+          statusText: response.statusText,
+          headers: [...response.headers],
+          body: bytes,
+        };
+        port.postMessage(reply, bytes ? [bytes] : []);
+      } catch {
+        port.postMessage({ lost: id });
+      } finally {
+        readers.delete(id);
+      }
+    });
+  }
+}
