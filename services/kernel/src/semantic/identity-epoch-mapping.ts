@@ -963,7 +963,7 @@ async function effectGate(
   const frame = mappingSourceFrames.get(tx);
   if (!point || !frame || (frame.targets.size > 0 && !frame.targets.has(point.destination)))
     throw unavailable('A local mapping plan requires exactly one native Source destination');
-  await gate(tx, job, point, published, measured, transactionId);
+  const enrolled = await gate(tx, job, point, published, measured, transactionId);
   await identityEpochStore().admitHomeEffect(tx, {
     kind: 'structural',
     original: point.original,
@@ -971,6 +971,7 @@ async function effectGate(
     job,
   });
   frame.targets.add(point.destination);
+  return enrolled;
 }
 async function withdrawMappingSourcePoint(
   tx: CommandTransaction,
@@ -978,6 +979,7 @@ async function withdrawMappingSourcePoint(
   saved: Saved,
   original: string,
   measured: Work,
+  member?: string,
 ) {
   const frame = mappingSourceFrames.get(tx);
   if (!frame) throw unavailable('A local mapping plan requires exactly one native Source destination');
@@ -989,6 +991,7 @@ async function withdrawMappingSourcePoint(
       scopeDigest: saved.scope_digest,
       planDigest: frame.planDigest,
       original,
+      ...(member && { member }),
       foreignUnregistered: frame.foreignUnregistered,
       inputs: saved.inputs.map((input) => ({
         terminal: input.terminal,
@@ -1538,7 +1541,13 @@ async function apply(
     return { ...plan, frontier: next(head, plan.action === 'link-add' ? 'links' : 'outbound', keys) };
   }
   if (plan.action === 'member-remove') {
-    await claimPoint();
+    // The member is the gate's original. The trigger advances the destination's
+    // own dirty head, which may be an enrolled terminal in either key order.
+    const enrolled = await claimPoint();
+    const withdrawn =
+      enrolled &&
+      change.original !== change.previousTerminal &&
+      (await withdrawMappingSourcePoint(tx, job, saved, change.previousTerminal, measured, change.original));
     if (
       saved.receipt.kind === 'account-agent.unverify' &&
       saved.intent.kind === 'unmerge' &&
@@ -1571,10 +1580,15 @@ async function apply(
       `UPDATE semantic.identity_epoch_member_dirty SET captured_revision=revision WHERE route=$1 AND terminal=$2 AND original=$3`,
       [routed(change.previousTerminal), change.previousTerminal, change.original],
     );
+    if (withdrawn) await completeIdentityMappingPointWithdrawal(tx, change.previousTerminal, measured);
     return plan;
   }
   if (plan.action === 'member-add') {
-    await claimPoint();
+    const enrolled = await claimPoint();
+    const withdrawn =
+      enrolled &&
+      change.original !== change.terminal &&
+      (await withdrawMappingSourcePoint(tx, job, saved, change.terminal, measured, change.original));
     const { receipt, intent } = saved;
     const verifying =
       receipt.kind === 'account-agent.verify' && intent.kind === 'merge' && change.original === intent.redirected;
@@ -1616,6 +1630,7 @@ async function apply(
       `UPDATE semantic.identity_epoch_member_dirty SET captured_revision=revision WHERE route=$1 AND terminal=$2 AND original=$3`,
       [routed(change.terminal), change.terminal, change.original],
     );
+    if (withdrawn) await completeIdentityMappingPointWithdrawal(tx, change.terminal, measured);
     return plan;
   }
   if (plan.action === 'output') {
@@ -1790,7 +1805,7 @@ async function gate(
           g.terminal=$4 OR (g.destination=g.original AND source.origin='published' AND source.terminal=$4)
         ))
        )
-     RETURNING original`,
+     RETURNING original,(SELECT closure_state FROM source) AS closure_state`,
       [
         route,
         destination,
@@ -1807,6 +1822,7 @@ async function gate(
     )
   ).rows[0];
   if (!row) throw stale();
+  return row.closure_state !== 'legacy';
 }
 
 async function admitGroupEffect(

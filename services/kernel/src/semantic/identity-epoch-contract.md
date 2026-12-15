@@ -1727,8 +1727,9 @@ caller receipt or proof document is accepted. A missing, moved, revoked or chang
 source effect. An active closure is eligible only without an outstanding successor or export obligation. An
 incompatible or missing binding refuses without changing custody.
 
-Point withdrawal changes only that mapping's closure state and current-command mutation XID through the
-existing fields. It preserves the Original rows, group generation, version, membership and counters. It neither
+Point withdrawal changes the mapping's closure state and current-command mutation XID.
+A membership withdrawal also records the last member transaction and its XID.
+It preserves the Original rows, group generation, version, membership and counters. It neither
 claims a foreign successor/claim nor clears one, and it supplies no participant ACK, disposal or refund. The
 current command's mutation XID binds the actual Source write; another job, unit, command or stale source image
 cannot consume it. Same-unit replay uses its actual retained native effect rather than withdrawing again.
@@ -1758,6 +1759,22 @@ Source image capture follows the final Source writes and includes the
 withdrawn logical state. Pre-export exclusion may recognize a withdrawn point only through that exact current
 same-job image/frame and mutation binding; the ordinary reservation/foreign-claim refusal remains in force.
 No new job, queue, generation, scope authority, guard exception, retry or deadline is introduced.
+
+#### Membership in a pending output
+
+A membership write advances the owning terminal's dirty head. After the ordinary destination fence and gate,
+a distinct enrolled terminal must also enter point withdrawal for this one member. Match the non-self gate's
+original, current command, job, epoch, scope and held local input. Keep every previous registration,
+installation and ACK proof. A pending foreign input cannot borrow local membership authority.
+
+The member may sort before its terminal. In that order the withdrawn point's existing withdrawal transaction
+and XID identify the last member command. Its non-self gate, effect, commit and mapping row must share the
+same XID. Require the settled dirty head and unchanged immediate successor. A subsequent member replaces the
+marker. The terminal's Source consumes it and stamps its own Source effect. Membership never stamps a Source
+effect. If the terminal already moved, its committed self gate supplies the old terminal. Require the same
+job's stamped Source and mapping commits, the latter still owning the point or followed by the exact member
+marker. Verify the pinned previous generation, version, incarnation, original and admission receipts before
+any membership write. Retire the command mutation XID on each success.
 
 Decision: bootstrap excludes an unchanged native birth only through the same revision-1, self-mapping,
 self-gate, native transaction and XID proof used by installation, with its actual settled source head.
