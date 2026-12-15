@@ -46,6 +46,9 @@ missed the creation floor. Keep that positive evidence separate from acceptance 
 With four writers and a timely share `f` per durable original, 100/s allows
 `40 × f` permit-ms per original. The ordinary siteClosureA offers need to recover
 10.68 and 13.19 ms and both still owe Search deliveries at the required rate.
+The [two orders with a read control](creation-service.md#what-must-change-together-for-creation-to-reach-the-floor)
+on A need 22.70 and 12.37 ms less occupancy. Only the first also exceeds the projected
+CPU ceiling. Both lose visits. Check the complete bound in each order separately.
 Even a free terminal comparison leaves the foreground work in place. A scheduling change
 must explain how it reduces actual critical-path waiting while keeping sufficient CPU
 and publication progress. A proposed change to the writer must price lost sharing or

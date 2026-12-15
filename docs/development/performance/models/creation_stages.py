@@ -97,13 +97,18 @@ def owner_overlap(s, n):
                 compose_ms=round(s['composeMs'] / n, 5), submit_ms=round(s['ownerIssueMs'] / n, 5))
 
 
-def actual(name, root, *, diagnostic=False):
+def actual(name, root, *, diagnostic=False, matched=False):
     """Counters come from one create executor. A COMMIT error can be uncertain."""
     arms = sorted((*score(name, f.parent), f.parent) for f in root.glob('book-*/proof.json'))
     if len(arms) != 5:
         raise ValueError('Need the warmup and both orders')
     for i, (_, a, path) in enumerate(arms):
         s = read(path / 'writer-width.json')
+        if matched and i and a['profile'] == 'book-reads':
+            if (s['arm'] != i or s['index'] != 2 * i + 1 or a['births'] or
+                    any(s[k] for k in ('total', 'paid', 'paidBody', 'entries', 'active', 'pending'))):
+                raise ValueError('Creation in read-only control')
+            continue
         if (a['wrong'] or (a['missed'] and not diagnostic) or not a['stable'] or not a['drained'] or
                 a['profile'] != ('book-journey' if i else 'create-only') or
                 s['arm'] != i or s['index'] != 2 * i + 1):
