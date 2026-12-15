@@ -2,7 +2,7 @@ import type { CommandTransaction } from '../command/command.ts';
 import type { ContentImportedFieldGroup as ImportedFieldGroup } from './contract/domain-ports.ts';
 import { readFences } from '../content/source-fences.ts';
 import { readRelease } from './definition-release-read.ts';
-import { subjectPageFacts, subjectPageSlot } from './subject-page-publication-native.ts';
+import { readSubjectPageLabel, subjectPageSlot } from './subject-page-publication-native.ts';
 import {
   readSubjectPageOwnerTime,
   type ComponentKey,
@@ -13,7 +13,6 @@ import {
 import descriptive from './subject-page-publication-phase-descriptive.sql';
 import relations from './subject-page-publication-phase-relations.sql';
 import evidence from './subject-page-publication-phase-evidence.sql';
-import label from './subject-page-publication-phase-label.sql';
 import subjectRelease from './subject-page-publication-phase-release.sql';
 import locate from './moderation-read-live-candidate.sql';
 const ZERO = '00000000-0000-0000-0000-000000000000';
@@ -99,18 +98,7 @@ export function createSubjectPageComponentReader(tx: CommandTransaction, subject
     }
     if (!release) return result;
     if (component.kind === 'label') {
-      const facts = rows(
-        await label.run(tx, { route: subject.route, subject_id: subject.id, language: component.key }),
-      );
-      const current = (
-        await subjectPageFacts(
-          tx,
-          subject.id,
-          facts.map((fact) => ({ ...fact, kind: 'label' as const, operation: 'assert' as const })),
-          release,
-          routeKey,
-        )
-      ).get(`label:${component.key}`);
+      const current = await readSubjectPageLabel(tx, subject, component.key, routeKey);
       if (current) {
         result.after = current.state;
         result.dependencies = current.dependencies;

@@ -6,8 +6,9 @@ import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-val
 import { isRelationProperty, type FactRow } from './item.ts';
 import { slotView } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
-import { loadRelated, loadRelatedIdentities } from './related-subject-read.ts';
+import { loadRelatedIdentities } from './related-subject-read.ts';
 import { candidateSources, sourceTuple, fenceKey, fencedIds } from './fences.ts';
+import label from './subject-page-publication-phase-label.sql';
 import readTermSupport from './terms-read-support.sql';
 import type { Source } from '@rezics/definitions/bulk';
 import { readFences, type SourceFenceTuple } from '../content/source-fences.ts';
@@ -21,12 +22,44 @@ import {
   type ComponentKey,
   type ComponentTransition,
   type OwnerKey,
+  type SubjectKey,
   type PublicState,
 } from './subject-page-publication-store.ts';
 
 type PublicComponent = { component: ComponentKey; state: PublicState; dependencies: OwnerKey[] };
 export type PublicComponents = Map<string, PublicComponent>;
 const absent = { shown: false, digest: null };
+
+function pageLabel(
+  language: string,
+  body: unknown,
+  source: Source | null | undefined,
+  routeKey: Uint8Array | undefined,
+  hidden: ReadonlySet<string>,
+): PublicComponent {
+  const tuple = routeKey && source && 'source' in source ? sourceTuple(routeKey, source) : null;
+  return {
+    component: { kind: 'label', key: language },
+    state: hidden.has(language) ? absent : publicState(body),
+    dependencies: tuple ? [{ kind: 'source-fence', route: tuple.route, key: fenceKey(tuple) }] : [],
+  };
+}
+
+/** The current label carries the support transaction of its own active head. */
+export async function readSubjectPageLabel(
+  tx: CommandTransaction,
+  subject: SubjectKey,
+  language: string,
+  routeKey: Uint8Array,
+): Promise<PublicComponent | undefined> {
+  const found = await label.run(tx, { route: subject.route, subject_id: subject.id, language });
+  const fact = Array.isArray(found) ? found[0] : found;
+  if (!fact?.language || fact.language !== language) return;
+  const source = fact.source as Source | null;
+  const hidden = await fencedIds(tx, routeKey, [{ id: fact.language, source }]);
+  return pageLabel(fact.language, fact.body, source, routeKey, hidden);
+}
+
 /** The bounded native selected view, always using the public disclosure audience. */
 export async function subjectPageSlot(
   tx: CommandTransaction,
@@ -37,7 +70,7 @@ export async function subjectPageSlot(
   routeKey?: Uint8Array,
 ): Promise<PublicComponents> {
   return withPublicStatementReader(async () => {
-    const original = (await loadRelated(tx, [subject])).get(subject);
+    const original = (await loadRelatedIdentities(tx, [subject])).get(subject);
     if (!original || original.visibility !== 'visible' || original.redirect) return new Map();
     const view = await slotView(tx, subject, property, GLOBAL_CONTEXT, {}, slot);
     return subjectPageFacts(tx, subject, view.facts, release, routeKey);
@@ -151,17 +184,8 @@ async function projectPageFacts(
   for (const fact of facts) {
     if (fact.operation !== 'assert') continue;
     if (fact.kind === 'label' && fact.language) {
-      const component: ComponentKey = { kind: 'label', key: fact.language };
       const source = labelSupport.find((row) => row.language === fact.language)?.source as Source | null | undefined;
-      const tuple = routeKey && source && 'source' in source ? sourceTuple(routeKey, source) : null;
-      const dependencies: OwnerKey[] = tuple
-        ? [{ kind: 'source-fence', route: tuple.route, key: fenceKey(tuple) }]
-        : [];
-      components.set(`label:${fact.language}`, {
-        component,
-        state: hiddenLabels.has(fact.language) ? absent : publicState(fact.body),
-        dependencies,
-      });
+      components.set(`label:${fact.language}`, pageLabel(fact.language, fact.body, source, routeKey, hiddenLabels));
     }
     if (fact.kind !== 'statement' || !fact.statement_id) continue;
     const body = fact.body as { rank?: string; value: { type: string; content?: unknown } };
