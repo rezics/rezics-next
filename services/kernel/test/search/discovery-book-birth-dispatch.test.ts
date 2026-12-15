@@ -7,7 +7,10 @@ import { withScheduledRelay } from '../../src/events/scheduled-checkpoints.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createDiscoveryProjection, nativeDiscoveryRegistry } from '../../src/search/account-discovery.ts';
 import { searchIdentityWriterChanged } from '../../src/search/identity-epoch-participant-events.ts';
-import { createDiscoveryIndexer } from '../../src/search/indexer.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
+import { createSubjectIndex, subjectIndexName } from '../../src/search/indices.ts';
+import { createSearchWriterGuard } from '../../src/search/writer-guard.ts';
+import { createDiscoveryIndexer, createSubjectIndexer } from '../../src/search/indexer.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 import { createRatedSubjectSource } from '../../src/search/rated-source.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
@@ -227,7 +230,18 @@ test('a busy dispatch home keeps its own custody and the scheduled backlog prese
     // Reuse exact statements and bindings from the real owner. All copies now
     // exist, so a fresh admission must refuse them without a new attempt.
     await withQueryAccounting(observe, () => source.readBookIndexCohort!([...ids.values()].slice(0, 2)));
-    expect([...probes.keys()].sort()).toEqual(['discovery_copy', 'subject']);
+    pool.once('acquire', (client) => {
+      const query = client.query;
+      client.query = ((...args: unknown[]) => {
+        client.query = query;
+        const request = args[0] as { name?: string; text: string; values: unknown[] };
+        if (request.name === 'semantic_initial_book_opening_v1')
+          probes.set('initial', { sql: request.text, operands: request.values });
+        return Reflect.apply(query, client, args);
+      }) as typeof client.query;
+    });
+    expect((await source.readBookIndexCohort!([...ids.values()].slice(0, 2), true)).size).toBe(2);
+    expect([...probes.keys()].sort()).toEqual(['discovery_copy', 'initial', 'subject']);
     const client = await admin.connect();
     try {
       await client.query('BEGIN');
@@ -255,7 +269,11 @@ test('a busy dispatch home keeps its own custody and the scheduled backlog prese
           let examined = 0;
           for (const { plan } of explainPlanEntries(result.rows[0]['QUERY PLAN'])) {
             for (const { node } of walkPlanTree(plan)) {
-              if (node['Relation Name'] !== relation || !Number(node['Actual Loops'])) continue;
+              if (
+                node['Relation Name'] !== (relation === 'initial' ? 'subject' : relation) ||
+                !Number(node['Actual Loops'])
+              )
+                continue;
               scans.push(String(node['Node Type']));
               examined +=
                 Number(node['Actual Loops']) *
@@ -275,6 +293,98 @@ test('a busy dispatch home keeps its own custody and the scheduled backlog prese
       await client.query('ROLLBACK');
       client.release();
     }
+  } finally {
+    await f.close();
+  }
+}, 120_000);
+
+test('each native scheduled indexer uses the bounded original after its own admission', async () => {
+  const f = await createDiscoveryFixture(
+    'initial-' + crypto.randomUUID().slice(0, 8) + '-',
+    'active',
+    createSubjectRelayFixture,
+  );
+  const { pool, admin, listing, search, target } = f;
+  try {
+    const { source } = createRatedSubjectSource(pool, f.routeKey, createKernelCreditSearchSource(pool, f.routeKey));
+    const registry = await nativeDiscoveryRegistry(pool, f.routeKey, source);
+    const projection = createDiscoveryProjection({ pool, listing, search, target, registry });
+    const prefix = f.fresh();
+    await createSubjectIndex(search, prefix, 1);
+    const consumer = subjectConsumer(prefix, 1);
+    const mixed = 'paired_' + crypto.randomUUID().replaceAll('-', '');
+    const index = subjectIndexName(prefix, 1);
+    const options = { pool, search, source, listing, consumer, index };
+    const writer = createSearchWriterGuard({ ...options, recoverRelayEnrollment: true });
+    const subject = createSubjectIndexer({ ...options, writer });
+    const discovery = createDiscoveryIndexer(pool, projection, mixed);
+    const { subject: tag } = await f.post('/v1/subjects', { type: 'skos:Concept', labels: { en: 'Ocean' } });
+    let key: string;
+    let home: number;
+    do {
+      key = crypto.randomUUID();
+      home = partitionOf(subjectTarget(f.routeKey, f.accountId, key).route);
+    } while (home === partitionOf(routeOf(tag.id)!));
+    await admin.query(
+      `INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position)
+       SELECT partition_no,role,CASE WHEN position=0 THEN NULL ELSE epoch END,position
+       FROM core.partition CROSS JOIN unnest($1::text[]) AS role WHERE partition_no=$2`,
+      [[consumer, mixed], home],
+    );
+    const {
+      subject: { id },
+    } = await f.post(
+      '/v1/subjects',
+      {
+        type: 'schema:Book',
+        labels: { en: 'Publication observation' },
+        statements: {
+          'schema:keywords': [statement('schema:keywords', tag.id)],
+          'schema:wordCount': [statement('schema:wordCount', { amount: '+100000', unit: '1' })],
+        },
+      },
+      key,
+    );
+    const calls: string[] = [];
+    const watched = new WeakSet<object>();
+    pool.on('acquire', (client) => {
+      if (watched.has(client)) return;
+      watched.add(client);
+      const query = client.query;
+      client.query = ((...args: unknown[]) => {
+        const statement = args[0] as { name?: string };
+        if (statement?.name) calls.push(statement.name);
+        return Reflect.apply(query, client, args);
+      }) as typeof client.query;
+    });
+    for (const relay of [subject, discovery]) {
+      calls.length = 0;
+      const advanced = await withScheduledRelay(pool, () => relay.run(home), relay.consumer);
+      expect(advanced).toMatchObject({ status: 'read' });
+      const opened = calls.indexOf('semantic_initial_book_opening_v1');
+      expect(opened).toBeGreaterThanOrEqual(0);
+      expect(calls.indexOf('semantic_search_source_relation_headers_v1')).toBeGreaterThan(opened);
+      expect(calls.indexOf('library_book_index_listings_v1')).toBeGreaterThan(
+        calls.indexOf('semantic_empty_book_credit_close_v3'),
+      );
+      expect(calls.indexOf('semantic_empty_book_credit_close_v3')).toBeGreaterThan(opened);
+      expect(calls).not.toContain('semantic_search_book_opening_headers_v1');
+      if (relay === subject) {
+        expect(calls.indexOf('projection_search_subject_reserve_v1')).toBeGreaterThanOrEqual(0);
+        expect(calls.indexOf('projection_search_subject_reserve_v1')).toBeLessThan(opened);
+        expect(calls.indexOf('projection_search_subject_launch_v1')).toBeGreaterThan(opened);
+      }
+    }
+    const settled = await admin.query(
+      `SELECT w.dispatch_state,w.visible_as_observation,c.settled,
+        w.source_position=c.position AS same_version FROM search.identity_writer w
+        JOIN search.discovery_copy c ON c.source_id=w.original_id
+        WHERE w.physical_target=$1 AND c.prefix=$2 AND w.original_id=$3`,
+      [index, target.prefix, id],
+    );
+    expect(settled.rows).toEqual([
+      { dispatch_state: 'settled', visible_as_observation: true, settled: true, same_version: true },
+    ]);
   } finally {
     await f.close();
   }

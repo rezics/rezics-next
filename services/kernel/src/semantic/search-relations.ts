@@ -1761,9 +1761,10 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       releases: ReadonlyMap<string, Release>,
       partition: number | null,
       noActiveStatements: boolean,
+      original?: { runtime: NonNullable<Prepared['runtime']>; selected: SelectedStatement[] },
     ): Promise<Prepared> {
       const deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
-      const runtime = await activeRelease(client);
+      const runtime = original?.runtime ?? (await activeRelease(client));
       const keywordSamples = new Map<string, number>();
       const prepared: Prepared = {
         complete: true,
@@ -1801,19 +1802,33 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       }
       if (requests.length) {
         const inputLimit = partition === null ? subjects.length * 1000 : 1000;
-        prepared.rows = (await readBatch.run(
-          partition === null
-            ? preparedStatementClient(client, readBatch['~standard'].query.text, 'semantic_book_cohort_relations_v1')
-            : subjects.length === 1
-              ? preparedStatementClient(client, readBatch['~standard'].query.text, 'semantic_search_one_relations_v2')
-              : client,
-          {
-            partition_no: partition,
-            requests,
-            property_limit: MAX_RELATION_FACET_VALUES,
-            input_limit: inputLimit,
-          },
-        )) as SelectedStatement[];
+        // The compact original contains the entire active selection in
+        // native property/slot/candidate order, below every facet limit.
+        prepared.rows = original
+          ? original.selected.filter((row) =>
+              requests.some((key) => key.subject_id === row.subject_id && key.properties.includes(row.property)),
+            )
+          : ((await readBatch.run(
+              partition === null
+                ? preparedStatementClient(
+                    client,
+                    readBatch['~standard'].query.text,
+                    'semantic_book_cohort_relations_v1',
+                  )
+                : subjects.length === 1
+                  ? preparedStatementClient(
+                      client,
+                      readBatch['~standard'].query.text,
+                      'semantic_search_one_relations_v2',
+                    )
+                  : client,
+              {
+                partition_no: partition,
+                requests,
+                property_limit: MAX_RELATION_FACET_VALUES,
+                input_limit: inputLimit,
+              },
+            )) as SelectedStatement[]);
         // Limits apply to raw active keys before eligibility and disclosure. A full
         // window could have omitted rows from this property or another request.
         if (partition === null) {

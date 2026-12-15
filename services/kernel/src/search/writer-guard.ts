@@ -1983,7 +1983,7 @@ export function createSearchWriterGuard(options: {
   }
 
   const pending = unavailable('Search writer is enrolled, structurally closed, or awaiting owner custody');
-  const admitBookIndexSource = createBookIndexSourceAdmission(options.source, options.pool, 'subject');
+  const admitBookIndexSource = createBookIndexSourceAdmission(options.source, options.pool, 'subject', options.listing);
   const sendBirth = createSubjectBirthWindow(options.search, options.index);
   const readAllocation = () => readSearchWriterPhysicalTarget(options.search, options.index);
   const readBirthAllocation = createSubjectAllocationReader(readAllocation);
@@ -2010,7 +2010,7 @@ export function createSearchWriterGuard(options: {
         options.index,
         snapshot,
         actionIds,
-        () => options.listing.read(partition, visible),
+        async () => bookSource?.listing(snapshot) ?? options.listing.read(partition, visible),
         visible.length === 1 && subjects.get(visible[0]!)?.type === 'schema:Book' ? analysis : undefined,
         options.pool,
       );

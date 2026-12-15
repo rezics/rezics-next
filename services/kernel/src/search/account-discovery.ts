@@ -884,7 +884,9 @@ export function createDiscoveryProjection(options: {
   const subject = registry.entries.find((entry) => entry.owner === 'semantic');
   const birthAnalysis = bookBirthAnalysisFor(search, discoveryIndexName(target.prefix, target.generation));
   const bookIndexSource =
-    subject?.owner === 'semantic' ? createBookIndexSourceAdmission(subject.source, pool, 'discovery') : undefined;
+    subject?.owner === 'semantic'
+      ? createBookIndexSourceAdmission(subject.source, pool, 'discovery', listing)
+      : undefined;
 
   function checkDocumentMapping() {
     // A transient mapping error must leave this installed projection retryable.
@@ -944,10 +946,10 @@ export function createDiscoveryProjection(options: {
       }
     } else {
       if (!subject || subject.owner !== 'semantic') throw new Error('Subject source is required');
-      const snapshot =
-        ordinaryBookBirth && ids.length === 1 && bookIndexSource
-          ? await bookIndexSource(partition, ids[0]!).read(atLeast)
-          : await readCreditIndexSnapshot(subject.source, partition, ids);
+      const birthSource = ordinaryBookBirth && ids.length === 1 ? bookIndexSource?.(partition, ids[0]!) : undefined;
+      const snapshot = birthSource
+        ? await birthSource.read(atLeast)
+        : await readCreditIndexSnapshot(subject.source, partition, ids);
       validateObservation(snapshot, partition, ids, atLeast, true);
       const kinds = new Map<string, Set<string>>();
       for (const key of chunk) {
@@ -979,7 +981,7 @@ export function createDiscoveryProjection(options: {
         Promise.resolve().then(async () => {
           const values = new Map<string, number>();
           if (listingIds.length === 0) return values;
-          const observed = await listing.read(partition, listingIds);
+          const observed = birthSource?.listing(snapshot) ?? (await listing.read(partition, listingIds));
           for (const id of listingIds) {
             const count = observed.get(id) ?? 0;
             if (!Number.isSafeInteger(count) || count < 0) throw new TypeError('Invalid Subject discovery document');
