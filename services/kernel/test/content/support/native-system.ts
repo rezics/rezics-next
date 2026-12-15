@@ -40,7 +40,7 @@ export type NativeContentSystem = Omit<ContentSystem, 'actors' | 'auth' | 'close
   close(observe?: NativeContentCloseObserver): Promise<void>;
   readonly actors: Omit<ContentActors, 'worker' | 'otherWorker'>;
   readonly auth: Omit<ContentSystem['auth'], 'websiteClient'>;
-  /** The full fixture registers its website client on this same real Auth service. */
+  /** Both fixtures use the single Website registration on this real Auth service. */
   readonly nativeAuth: AuthService;
 };
 
@@ -53,6 +53,19 @@ const nativeRegistrations = new WeakMap<
 const nativeOperators = new WeakMap<NativeContentSystem, ContentCredential>();
 const nativeGrantors = new WeakMap<NativeContentSystem, ContentCredential>();
 const nativeAuthHandlers = new WeakMap<NativeContentSystem, (request: Request) => Promise<Response>>();
+
+type WebsiteCredentials = {
+  issue(input: Omit<Parameters<ContentSystem['auth']['issue']>[0], 'clientId'>): Promise<ContentCredential>;
+  refresh(refreshToken: string): Promise<ContentCredential>;
+};
+const websites = new WeakMap<NativeContentSystem, WebsiteCredentials>();
+
+/** The wrapper must not replace the callback and key used by the account-deletion fixture. */
+export function nativeWebsiteCredentials(system: NativeContentSystem): WebsiteCredentials {
+  const website = websites.get(system);
+  if (!website) throw new TypeError('Native content system has no Website client');
+  return website;
+}
 
 /** Send an exact request through the real Auth host, including its account workflows. */
 export function callNativeContentAuth(system: NativeContentSystem, request: Request): Promise<Response> {
@@ -95,7 +108,7 @@ export class NativeContentSystemUnfinishedError extends Error {
 /** Private ordinary identity composition. Namespace cloning and fixed native
  * provisioning precede measured API work; they make no runtime growth claim.
  * All account state and permission outcomes belong to the shared native APIs.
- * The full fixture registers its genuine website client on nativeAuth later.
+ * The full fixture uses the same registered Website client as the native deletion participant.
  */
 export function createNativeContentSystem(options: ContentSystemOptions): Promise<NativeContentSystem> {
   return createNativeContentSystemWithWriteRateOverrides(options, '{}');
@@ -411,11 +424,14 @@ async function createNativeContentSystemWithOptions(
       });
       return assertSetupResponse(await nativeAuth.handler(request), request);
     };
-    const credential = async (response: Response): Promise<ContentCredential> => {
-      const { access_token: bearer } = (await response.json()) as { access_token: string };
+    const verifiedCredential = async (bearer: string): Promise<ContentCredential> => {
       const actor = await access.authenticate(bearer, { pool, deadline: Date.now() + 10000 });
       if (actor.kind !== 'account') throw new Error('Native Auth did not authenticate an account');
       return { bearer, actor };
+    };
+    const credential = async (response: Response): Promise<ContentCredential> => {
+      const { access_token: bearer } = (await response.json()) as { access_token: string };
+      return verifiedCredential(bearer);
     };
     const websiteAssertion = async (): Promise<string> => {
       const now = Math.floor(Date.now() / 1000);
@@ -446,22 +462,20 @@ async function createNativeContentSystemWithOptions(
       );
       if (!response.ok)
         throw new Error(`Website Auth token request denied (${response.status}): ${await response.text()}`);
-      return (await response.json()) as { access_token: string; refresh_token: string };
+      const tokens = (await response.json()) as { access_token?: unknown; refresh_token?: unknown };
+      if (typeof tokens.access_token !== 'string' || typeof tokens.refresh_token !== 'string')
+        throw new Error('Website Auth did not return access and refresh tokens');
+      return { access_token: tokens.access_token, refresh_token: tokens.refresh_token };
     };
-    const issueWebsite = async (input: { email: string; password: string; scopes: readonly string[] }) => {
-      const requested = [...new Set(input.scopes)].sort();
+    const refreshWebsite = async (refreshToken: string): Promise<ContentCredential> => {
+      const tokens = await websiteTokenRequest({ grant_type: 'refresh_token', refresh_token: refreshToken });
+      return verifiedCredential(tokens.access_token);
+    };
+    const websiteGrant = async (scopes: readonly string[], signIn: () => Promise<Response>) => {
+      const requested = [...new Set(scopes)].sort();
       if (requested.some((scope) => !websiteScopes.includes(scope)))
         throw new TypeError('Website OAuth scopes must be registered protocol scopes or mounted kernel actions');
-      const signed = await requestAuth(
-        '/signin',
-        {
-          email: input.email,
-          password: input.password,
-          client_id: ordinaryClient.id,
-          scope: registeredOrdinaryScopes.includes('media:read') ? ['media:read'] : registeredOrdinaryScopes,
-        },
-        '',
-      );
+      const signed = await signIn();
       if (!signed.ok) throw new Error(`Website Auth sign-in denied (${signed.status}): ${await signed.text()}`);
       const cookie = signed.headers
         .getSetCookie()
@@ -490,16 +504,30 @@ async function createNativeContentSystemWithOptions(
         throw new Error('Website Auth returned an invalid authorization redirect');
       const code = location.searchParams.get('code');
       if (!code) throw new Error('Website Auth did not return an authorization code');
-      const tokens = await websiteTokenRequest({
+      return websiteTokenRequest({
         grant_type: 'authorization_code',
         code,
         redirect_uri: websiteCallback,
         code_verifier: verifier,
       });
-      return credential(new Response(JSON.stringify({ access_token: tokens.access_token }), { status: 200 }));
+    };
+    const issueWebsite = async (input: { email: string; password: string; scopes: readonly string[] }) => {
+      const tokens = await websiteGrant(input.scopes, () =>
+        requestAuth(
+          '/signin',
+          {
+            email: input.email,
+            password: input.password,
+            client_id: ordinaryClient.id,
+            scope: registeredOrdinaryScopes.includes('media:read') ? ['media:read'] : registeredOrdinaryScopes,
+          },
+          '',
+        ),
+      );
+      return verifiedCredential(tokens.access_token);
     };
     const password = 'ordinary native registration password';
-    const issue = async (input: Parameters<NativeContentSystem['auth']['issue']>[0]): Promise<ContentCredential> => {
+    const signIn = async (input: Parameters<NativeContentSystem['auth']['issue']>[0]) => {
       // Auth checks current identity, registered client and consent itself. The
       // supplied delegation reference is resolved by its native assignment reader.
       const signed = await requestAuth(
@@ -516,10 +544,12 @@ async function createNativeContentSystemWithOptions(
         .getSetCookie()
         .map((value) => value.split(';')[0])
         .join('; ');
-      return credential(
+      const identity = await credential(
         await requestAuth('/token', input.requestedBy === undefined ? {} : { requested_by: input.requestedBy }, cookie),
       );
+      return { signed, identity };
     };
+    const issue: NativeContentSystem['auth']['issue'] = async (input) => (await signIn(input)).identity;
     const person = async (name: string) => {
       const { accountId } = await host!.workflows.register({
         key: name,
@@ -666,6 +696,28 @@ async function createNativeContentSystemWithOptions(
     nativeOperators.set(system, governance);
     nativeGrantors.set(system, grantor);
     nativeAuthHandlers.set(system, (request) => host!.handler(request));
+    websites.set(system, {
+      async issue(input) {
+        if (input.requestedBy !== undefined) throw new TypeError('Website OAuth credentials do not carry requestedBy');
+        const grant = await websiteGrant(input.scopes, async () => {
+          // Keep each ordinary sign-in and its grant on the same request path.
+          const { signed, identity } = await signIn({
+            accountId: input.accountId,
+            clientId: ordinaryClient.id,
+            scopes: author.actor.scopes,
+          });
+          if (identity.actor.accountId !== input.accountId)
+            throw new Error('Native Auth could not establish the requested Website identity');
+          return signed;
+        });
+        // The full fixture exercises rotation before returning the verified credential.
+        const rotated = await refreshWebsite(grant.refresh_token);
+        if (rotated.actor.accountId !== input.accountId)
+          throw new Error('Website Auth identity changed during rotation');
+        return rotated;
+      },
+      refresh: refreshWebsite,
+    });
     registerAccountDeletionRuntime(system, deletion);
     return system;
   } catch (error) {

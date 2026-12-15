@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { readAccount } from '../../../src/access/account-data.ts';
 import { LIFECYCLE_ACTIONS } from '../../../src/access/lifecycle.ts';
 import { routeOf } from '../../../src/route/route.ts';
+import { accountDeletionRuntime } from '../../support/account-deletion.ts';
 import { createContentSystem } from './system.ts';
 
 const databaseUrl = process.env.DATABASE_URL!;
@@ -108,6 +109,17 @@ test('the isolated content system uses real ordinary and website identities thro
     expect(captured.request).toBe(request);
     expect(captured.response.status).toBe(200);
     expect(await captured.response.json()).toEqual({ status: 'ok' });
+
+    // Wrapping the native fixture used to replace the Website callback and
+    // invalidate the next account-deletion persona's authorization.
+    const participant = await accountDeletionRuntime(system).person();
+    if (!('websiteBearer' in participant) || typeof participant.websiteBearer !== 'string')
+      throw new Error('The deletion participant needs a Website identity');
+    const identity = await system.access.authenticate(participant.websiteBearer, {
+      pool: system.database.pool,
+      deadline: Date.now() + 10000,
+    });
+    expect(identity).toMatchObject({ accountId: participant.accountId, clientId: system.auth.websiteClient.id });
 
     const reissued = await system.auth.issue({
       accountId: system.actors.worker.actor.accountId,
