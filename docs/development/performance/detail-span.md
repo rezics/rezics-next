@@ -116,3 +116,41 @@ python3 -B detail_span.py paidHandoffA2="$E/paidHandoffA2/data" \
   pricedThreadA="$E/pricedThreadA/data" listenerSpreadA="$E/listenerSpreadA/data" \
   allocationA="$E/allocationA/data" laneMixB="$E/laneMixB/data" > detail_span.csv
 ```
+
+## How much reconstruction follows a new original?
+
+On A at `367ae57e3a92a`, run 105 signed creations/s first, then four
+40 s offers of 1,050/s. Hold all seven receivers between the completed
+setup barrier and release in the middle two offers. Keep four listeners,
+16 foreground sessions, four writers and 18 worker sessions. Verify
+[receiver progress](models/origin_work.csv) from the counters inside
+that interval. Keep every physical original in the delivery denominator.
+The hold deliberately fails delivery. It prices the cost of an outstanding
+interval and cannot qualify the service.
+
+| Receivers | Timely Detail / Search / Create per second | Births within 15 s / total | Holder calls | Holder planning / execution seconds | Sequential home tuples read |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Running | 745.75 / 130.05 / 66.90 | 2,693 / 2,693 | 127 | 1.76 / 0.35 | 1,503,442 |
+| Held | 554.35 / 94.05 / 75.20 | 36 / 3,022 | 6,921 | 54.69 / 12.31 | 58,511,370 |
+| Held | 567.50 / 108.90 / 82.42 | 53 / 3,310 | 7,389 | 63.99 / 11.67 | 62,787,585 |
+| Running | 781.52 / 146.40 / 78.22 | 3,142 / 3,142 | 181 | 2.03 / 0.43 | 1,970,437 |
+
+The first running offer missed one arrival. The [scored windows](models/window_service.csv)
+also include every late request and refusal. The [statement prices](models/detail_lag.csv)
+cover the whole observation. Sequential reads of the home table are totals
+across statements. Do not assign them to the holder from correlation.
+The forty-second holds change publication work and CPU contention as
+well as the age of the interval.
+
+On B, create a second public Book on the same home with the same keyword
+and a different title. Leave just its birth uncovered. The first read
+of the original paid five statements and the next two paid six each.
+All three returned the same body as before the birth. Each subsequent
+visit opened two point observations but went on to rebuild the holder.
+The warm path rejected the entire interval for containing a Links event.
+The cold path could already rule out a change to this particular holder.
+
+Reproduce the accounting with `python3 -B models/detail_lag.py debtPriceA="$E/debtPriceA/data"`
+from this directory. Require both statement shapes, the same owner and
+query identifier at both endpoints, continuous plan counters and the
+same offer and release checks as the receiver experiment.

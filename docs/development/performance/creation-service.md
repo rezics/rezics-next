@@ -606,3 +606,49 @@ can cover several visitors. The populations and group sizes also changed.
 Use the measured cost of a writer permit under mixed traffic to decide
 whether the cheaper initial operation can pay for the missing creations.
 A speedup in an idle, single-writer database cannot establish this.
+
+## How much would three physical groups save?
+
+On C at `90334d36a2cbc`, keep the signed command as the only authority.
+After the holder submission, add one operation on the same checkout
+before COMMIT. Feed it the real operands. Derive consumes all 258 typed
+columns of the initial state without inserting them. Packed additionally
+inserts three groups of rows. Scatter instead inserts the corresponding
+final rows in 25 table shapes, including 83 checks and 13 outgoing
+foreign keys. Both layouts maintain 90 indexes. The extra copies run
+no native user triggers. The real command still runs all its controls.
+
+Use 3,500 background Books, 32 warmups per arm and two orders of 48
+originals per combination of arm, writer width and language count.
+Rotate the four arms for each block and reverse the whole schedule.
+Keep both statements and the foreign keyword. Five languages overflow
+the compact Source limit and pay no extra query. [Block observations](models/creation_scatter.csv)
+come from `python3 -B models/creation_scatter.py LOG` with durable
+PostgreSQL, statement planning and nested execution counters enabled.
+
+| One writer and one label | Clean gate ms | Added SQL ms | Added wait for reply ms | Application setup and checks ms | PostgreSQL CPU ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Native | 10.660 | 0 | 0 | 0 | 12.496 |
+| Derive | 11.348 | 0.766 | 0.865 | 0.110 | 13.325 |
+| Packed | 12.031 | 1.562 | 1.670 | 0.108 | 14.676 |
+| Scatter | 13.564 | 2.595 | 2.634 | 0.105 | 16.345 |
+
+Each row covers 96 originals without retries. Added SQL includes planning
+and execution. Reply time starts at the later of companion submission
+and the holder reply. Application work overlaps both clocks. Pooling one, two and four languages gives 288 originals per arm.
+Derive, Packed and Scatter took 0.842, 1.783 and 2.673 ms of additional SQL
+respectively. Packing saved 0.890 ms in that comparison.
+The difference includes plan and constraint effects. With four writers
+the same 288 successes per arm required 51, 100, 69 and 116 retries.
+Keep their cost separate from the single-writer comparison.
+
+Every original and replay completed. After replay each inserted layout
+matched 608 bases, 2,592 Facts and 2,432 artifacts across all columns,
+including the actual allocated keys and the original role packet order.
+The other 2,592 commands and warmups had no rows in that layout.
+The 768 first edits, 768 deliveries, 576 role expansions and four
+withdrawn replay denials exercised the native owners only. A production
+replacement would still need every guard, shared counter, incoming
+reference, physical publication and subsequent mutation. Keep the
+ordinary addresses and test whether the same owner can establish its
+first state once without repeating the initial proofs.
