@@ -1,3 +1,4 @@
+import { LocaleProvider } from '@rezics/ui/locale';
 import type { Preview } from '@storybook/react-vite';
 import { useEffect, type ReactNode } from 'react';
 import { configure, sb } from 'storybook/test';
@@ -26,7 +27,9 @@ overwriteSetLocale((next) => {
 });
 
 function setPreviewLocale(locale: unknown) {
-  setLocale(isLocale(locale) ? locale : 'en', { reload: false });
+  const selected = isLocale(locale) ? locale : 'en';
+  setLocale(selected, { reload: false });
+  return selected;
 }
 
 function HydrationMarker({ storyId, children }: { storyId: string; children: ReactNode }) {
@@ -84,13 +87,15 @@ const preview: Preview = {
         ],
       );
       const theme = context.globals.theme === 'dark' ? 'dark' : 'light';
-      setPreviewLocale(context.globals.locale);
+      const locale = setPreviewLocale(context.globals.locale);
       document.documentElement.classList.remove('light', 'dark');
       document.documentElement.classList.add(theme);
       document.cookie = `rezics_theme=${theme}; Path=/; SameSite=Lax`;
       return (
         <HydrationMarker key={context.id} storyId={context.id}>
-          <Story />
+          <LocaleProvider locale={locale}>
+            <Story />
+          </LocaleProvider>
         </HydrationMarker>
       );
     },

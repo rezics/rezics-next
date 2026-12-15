@@ -1,3 +1,4 @@
+import { useEditorStoryCopy } from '../stories/writing/editor-copy.ts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import type { EditorPreferences } from '../preferences.ts';
@@ -24,12 +25,6 @@ const conflictingShortcut: EditorPreferences = {
   keyboardBindings: { italic: 'Mod-b' },
 };
 
-const reviewCommands: readonly EditorPreferenceControl[] = [
-  { id: 'bold', label: 'Bold' },
-  { id: 'italic', label: 'Italic' },
-  { id: 'find', label: 'Find and replace' },
-];
-
 /** Synthetic long-label overlay for wrapping review; product copy stays in editorPreferencesLabels. */
 const longLabels: Partial<EditorPreferencesLabels> = {
   scope: 'Save these writing workspace preferences to',
@@ -54,12 +49,13 @@ const longCommands: readonly EditorPreferenceControl[] = [
 function PreferencesReview({
   initial,
   labels,
-  commands = reviewCommands,
+  commands,
 }: {
   initial: EditorPreferences;
   labels?: Partial<EditorPreferencesLabels>;
   commands?: readonly EditorPreferenceControl[];
 }) {
+  const copy = useEditorStoryCopy();
   const [value, setValue] = useState(initial);
   const [scope, setScope] = useState<EditorPreferencesScope>('device');
   return (
@@ -68,8 +64,14 @@ function PreferencesReview({
       onChange={setValue}
       scope={scope}
       onScopeChange={setScope}
-      commands={commands}
-      labels={labels}
+      commands={
+        commands ?? [
+          { id: 'bold', label: copy.labels?.bold ?? 'Bold' },
+          { id: 'italic', label: copy.labels?.italic ?? 'Italic' },
+          { id: 'find', label: copy.workbenchLabels.find ?? 'Find and replace' },
+        ]
+      }
+      labels={{ ...copy.preferencesLabels, ...labels }}
     />
   );
 }

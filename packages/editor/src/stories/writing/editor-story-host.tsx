@@ -1,3 +1,4 @@
+import { useEditorStoryCopy } from './editor-copy.ts';
 import {
   checkDocument,
   documentVersion,
@@ -124,6 +125,7 @@ export function EditorStoryHost({
     setSaved(draft.document);
     setSaves((count) => count + 1);
   };
+  const copy = useEditorStoryCopy();
   return (
     <form
       className="mx-auto flex w-full max-w-5xl flex-col gap-3"
@@ -133,6 +135,7 @@ export function EditorStoryHost({
       }}
     >
       <RichTextEditor
+        {...copy}
         value={document}
         onChange={(next) => {
           current.current = { document: next, pending: false, invalid: false };

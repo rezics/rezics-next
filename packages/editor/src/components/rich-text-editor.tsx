@@ -519,6 +519,9 @@ export function RichTextEditor({
     setInterfaceLanguage(menuContainer.current?.closest('[lang]')?.getAttribute('lang') ?? undefined);
   }, [labels]);
 
+  // Updating interface copy must preserve the live document, selection and undo history.
+  const placeholderRef = useRef(placeholder);
+  placeholderRef.current = placeholder;
   const labelsRef = useRef(resolvedLabels);
   labelsRef.current = resolvedLabels;
   const mediaSource = useRef(mediaVisitKey);
@@ -614,7 +617,7 @@ export function RichTextEditor({
         ...withMentionView(
           withMediaViews(
             editorExtensions(value.profile, {
-              ...(placeholder === undefined ? {} : { placeholder }),
+              placeholder: () => placeholderRef.current ?? '',
               ...(maxLength === undefined ? {} : { maxLength }),
               taskStatus: () => labelsRef.current.taskStatus ?? 'Task status',
               onInvalidContent: (reason) => {
@@ -750,7 +753,7 @@ export function RichTextEditor({
         if (mounted.current && renderedEditor.current === current && !current.isDestroyed) latest.current.onFocus?.();
       },
     },
-    [value.profile, placeholder, maxLength],
+    [value.profile, maxLength],
   );
   renderedEditor.current = editor;
   const mediaEpoch = documentEpoch.current;
@@ -1145,6 +1148,7 @@ export function RichTextEditor({
     hasUpload,
     hasMention,
     label,
+    placeholder,
     lang,
     dir,
     disabled,

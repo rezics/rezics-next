@@ -196,7 +196,7 @@ const MarkdownShortcuts = Extension.create({
 export function editorExtensions(
   profile: DocumentProfile,
   options: {
-    placeholder?: string;
+    placeholder?: string | (() => string);
     maxLength?: number;
     readOnly?: boolean;
     taskStatus?: () => string;

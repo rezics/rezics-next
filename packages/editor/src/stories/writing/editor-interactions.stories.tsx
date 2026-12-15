@@ -14,6 +14,8 @@ const meta = {
   component: EditorStoryHost,
   args: { initialDocument: editorSampleChapter, label: 'Chapter draft' },
   tags: ['interaction'],
+  // Scripted selectors and command searches use English. Presets follow the toolbar.
+  globals: { locale: 'en' },
   parameters: {
     layout: 'padded',
     docs: {
