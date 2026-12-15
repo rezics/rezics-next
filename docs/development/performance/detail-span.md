@@ -180,3 +180,29 @@ problem. It scanned 4,096 homes before one keyed lookup. At most four
 distinct targets enter that [statement](../../../services/kernel/src/semantic/book-detail-display.ts).
 Bind the unique active, unmoved home to each target. Preserve the
 independent Access observation and clock for every visitor.
+
+### Test the changed proof under a held checkpoint
+
+Repeat the receiver experiment as `debtFixA` at `484f7538c1648` on A,
+including the same 105/s opening. This run includes the two proof
+changes and predates the change to display target lookup. Worker
+and disclosure fixes also intervened. The [windows](models/window_service.csv)
+cannot isolate the effect of any one change.
+
+| Receivers | Timely Detail / Search / Create per second | Both by 15 s / born | Holder calls | Custom / generic | Holder planning / execution seconds |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Running | 744.62 / 120.42 / 58.85 | 2,368 / 2,368 | 106 | 40 / 66 | 1.02 / 0.57 |
+| Held | 689.75 / 122.58 / 86.33 | 1 / 3,466 | 6,348 | 82 / 6,266 | 2.50 / 9.04 |
+| Held | 737.52 / 138.15 / 88.47 | 11 / 3,554 | 3,834 | 0 / 3,834 | 1.45 / 5.98 |
+| Running | 773.40 / 143.82 / 62.90 | 2,530 / 2,530 | 144 | 4 / 140 | 0.36 / 0.28 |
+
+One arrival was missed in the first running window. In the two held
+windows [planning](models/detail_lag.csv) fell from 118.68 s to 3.95 s,
+including the effect of fewer calls. There were still 10,182 holder
+constructions. A shared observation can have several delayed members.
+The proof covers one, requires a complete bounded suffix, and rejects
+changes it cannot exclude. The running offers paid little for this
+particular shape even before this change. Neither running window improved
+the measured rate of timely creation over the earlier series. Retain the
+bounded proof for read isolation and charge all other work to the
+[creation model](creation-service.md).
