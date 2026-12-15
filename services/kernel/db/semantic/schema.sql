@@ -1371,6 +1371,10 @@ CREATE FUNCTION semantic.capture_copy_erasure() RETURNS trigger
 DECLARE r record; existing_key bigint;
 BEGIN
  IF current_setting('semantic.erasure_cleanup',true)='on' THEN RETURN NEW; END IF;
+ -- The candidate key is used only to attach incoming roles. Each native
+ -- ON CONFLICT keeps the stored key, and deferred capture still runs for
+ -- both the native basis and any later inherited roles.
+ IF NEW.erasure_roles='[]'::jsonb THEN RETURN NEW; END IF;
  -- BEFORE INSERT also runs for ON CONFLICT. Use the exact receiving native key, never the discarded sequence value.
  IF TG_OP='INSERT' THEN
   IF TG_TABLE_NAME='inbound_link' THEN
