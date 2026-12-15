@@ -33,6 +33,24 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_process_totals_cannot_be_mistaken_for_one_serving_thread(self):
+        cost = parallel_service.scheduler_interval
+        baseline = [1000, 200_000_000, 0, 3]
+        observed = cost([baseline, [2000, 950_000_000, 0, 74]], 1020, 1975)
+        self.assertEqual((observed['busy'], observed['runqueue_ms'], observed['slices']), (0.75, '', 71))
+        for bad in (None, [baseline], [baseline, [2000, 1_900_000_000, 0, 77]],
+                    [baseline, [2000, 199_000_000, 0, 88]], [baseline, [2000, 210_000_000, 0, 2]]):
+            with self.assertRaises(ValueError):
+                cost(bad, 1000, 2000)
+
+    def test_retained_delivery_requires_an_intersection_within_the_original_population(self):
+        self.assertEqual(origin_work.settlements(None, 2)['retained_holders'], '')
+        evidence = dict(births=3, confirmations=3, holders=1, both=1)
+        self.assertEqual(origin_work.settlements(evidence, 3)['retained_both'], 1)
+        for changed in (dict(both=0), dict(both=2), dict(both=True), dict(births=2)):
+            with self.assertRaises(ValueError):
+                origin_work.settlements(dict(evidence, **changed), 3)
+
     def test_paused_receivers_cannot_trade_incomplete_progress_for_another_lanes_advance(self):
         names = ['search_1', 'search_2', *sorted(delivery_cost.ALL - {'search'})]
 

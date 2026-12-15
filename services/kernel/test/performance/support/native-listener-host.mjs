@@ -76,7 +76,13 @@ export async function combineCosts(prefix, count, output) {
       seal.backend.closed > seal.backend.opened
     )
       throw new Error('Inconsistent listener cost seal');
-    listeners.push({ listener, backend: seal.backend, rows: seal.rows, digest: seal.digest });
+    listeners.push({
+      listener,
+      backend: seal.backend,
+      rows: seal.rows,
+      digest: seal.digest,
+      scheduler: seal.scheduler,
+    });
     backend.opened += seal.backend.opened;
     backend.closed += seal.backend.closed;
   }

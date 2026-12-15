@@ -469,6 +469,41 @@ export async function nativeCapacity({
   record('samples', samples);
   record('proof', outcome);
   await prices('tables-drained');
+  // Count retained private receipts for exactly this cohort, after the
+  // timed drain. A successor can replace one. Neither count proves a hit.
+  if (process.env.REZICS_CAPACITY_COSTS === '1' && !readOnly && outcome.drained && outcome.stable) {
+    const cohort = census.births
+      .filter((b) => b.subjectType === 'schema:Book')
+      .map(({ partitionNo, epoch, position, eventId, transactionId, subjectId }) => ({
+        home: partitionNo,
+        epoch,
+        pos: position,
+        event: eventId,
+        author: transactionId,
+        original: subjectId,
+      }));
+    const { rows } = await pool.query(
+      `WITH originals AS (
+        SELECT * FROM jsonb_to_recordset($1::jsonb) b(home integer, epoch integer, pos bigint, event uuid, author uuid, original uuid)
+      )
+      SELECT count(*)::int AS births, count(l.holder_through)::int AS holders,
+        count(w.visible_position)::int AS confirmations,
+        count(*) FILTER (WHERE l.holder_through IS NOT NULL AND w.visible_position IS NOT NULL)::int AS both
+      FROM originals b
+      LEFT JOIN semantic.ordinary_link_delivery l
+        ON (l.partition_no,l.origin_epoch,l.origin_position,l.envelope_id,l.holder_original_v1)
+          =(b.home,b.epoch,b.pos,b.event,b.author)
+        AND l.receiver_position IS NULL
+      LEFT JOIN search.identity_writer w
+        ON (w.partition_no,w.physical_target,w.original_id,w.reservation_origin,w.reservation_position)
+          =(b.home,$2,b.original,b.event,b.pos)
+        AND w.owner_epoch=b.epoch AND w.incarnation=$3 AND w.visible_as_observation
+        AND w.dispatch_state='settled' AND w.writer_token IS NULL`,
+      [JSON.stringify(cohort), lanes.subject.indexName, lanes.subject.uuid],
+    );
+    if (rows[0]?.births !== outcome.allBooks) throw new Error('Ambiguous private delivery cohort');
+    record('settlements', rows[0]);
+  }
   console.info('Capacity audit', JSON.stringify(outcome));
   if (readOnly)
     return {

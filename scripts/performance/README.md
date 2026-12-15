@@ -523,6 +523,11 @@ Use the `wal` entries in the three table snapshots to compare WAL writes and syn
 by backend type and context. Check timing, reset timestamps and increasing counters
 before differencing. The client aggregate includes writers and relay work. Allow
 for delayed statistics at the end of the offer and report the drained delta too.
+The same cost capture includes optional [serving thread samples](../../docs/development/performance/listener-overlap.md#measure-the-serving-thread).
+After drain the diagnostic matches the original creation IDs against the private
+Link holders and active Subject writer. The resulting `settlements.json` counts the
+retained receipts and their intersection. Retained coverage is a work observation.
+Only the independent publication observer can verify actual index visibility.
 Use a separate run for
 `REZICS_CAPACITY_PROFILE=1`. The cost fixture uses the same listener planner, shared ingress
 budget, pool policy and drain as the stock CLI. Its supervisor loads no serving graph.

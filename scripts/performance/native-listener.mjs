@@ -3,7 +3,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { channel } from 'node:diagnostics_channel';
-import { closeSync, openSync, writeFileSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { AdmissionRefusal } from '../../services/kernel/src/http/problem-error.ts';
 import { Admission } from '../../services/kernel/src/http/admission.ts';
 import { commandTimingSnapshot, withCommandTiming } from '../../services/kernel/src/command/timing.ts';
@@ -387,6 +387,31 @@ const fields = [
 ];
 const ms = (v) => Math.round(v * 1000) / 1000;
 
+// The process total includes every sibling and runtime thread. Measure the
+// event loop that actually serves each cohort, without polling per request.
+function schedulerClock() {
+  const samples = [];
+  let unavailable = process.platform !== 'linux';
+  const sample = () => {
+    if (unavailable) return;
+    try {
+      const counts = readFileSync('/proc/thread-self/schedstat', 'utf8').trim().split(/\s+/).map(Number);
+      if (counts.length !== 3 || counts.some((n) => !Number.isSafeInteger(n) || n < 0) || samples.length >= 16384)
+        unavailable = true;
+      else samples.push([Date.now(), ...counts]);
+    } catch {
+      unavailable = true;
+    }
+  };
+  sample();
+  const timer = setInterval(sample, 500);
+  return () => {
+    clearInterval(timer);
+    sample();
+    return unavailable ? null : samples;
+  };
+}
+
 export async function serve(plan, listener, signal, ready) {
   if (!prefix || ![1, 2, 4].includes(workers) || !Number.isSafeInteger(listener) || listener < 1 || listener > workers)
     throw new Error('Invalid capacity listener');
@@ -394,6 +419,7 @@ export async function serve(plan, listener, signal, ready) {
   const hash = createHash('sha256');
   const fd = openSync(path, 'wx', 0o600);
   let rows = 0;
+  let scheduler;
   // Never copy worker stderr. Keep bounded progress even for a failed seal.
   function stage(name) {
     writeFileSync(path + '.stage', [name, rows, backend.opened, backend.closed, overflow ?? 'ok'].join('/'), {
@@ -458,8 +484,13 @@ export async function serve(plan, listener, signal, ready) {
         await server;
         if (signal.aborted) throw new Error('Stopped before listener readiness');
         stage('serving');
-        ready(server.url.href);
-        await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
+        const finish = schedulerClock();
+        try {
+          ready(server.url.href);
+          await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
+        } finally {
+          scheduler = finish();
+        }
         stage('draining');
       } finally {
         await server.stop();
@@ -481,6 +512,7 @@ export async function serve(plan, listener, signal, ready) {
       fields,
       listener,
       workers,
+      scheduler,
       rows,
       digest: hash.digest('hex'),
     }),

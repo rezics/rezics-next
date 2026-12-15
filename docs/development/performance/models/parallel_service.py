@@ -233,6 +233,47 @@ def writer_intervals(trace, listeners, start, seconds, sites=None):
     return output
 
 
+def scheduler_interval(points, start, stop):
+    if not points or stop <= start:
+        raise ValueError('Missing serving thread samples')
+    for i, row in enumerate(points):
+        if (len(row) != 4 or any(type(n) is not int or n < 0 for n in row)
+                or (i and any(value < previous for value, previous in zip(row, points[i-1])))):
+            raise ValueError('Reset or malformed serving thread counters')
+    a, b = [min(points, key=lambda p: abs(p[0] - boundary)) for boundary in (start, stop)]
+    span = b[0] - a[0]
+    if span <= 0 or max(abs(a[0] - start), abs(b[0] - stop)) > 1500:
+        raise ValueError('Missing serving thread interval')
+    cpu, wait = [(b[i] - a[i]) / 1e6 for i in (1, 2)]
+    if cpu > span + 10:
+        raise ValueError('More CPU than a single serving thread')
+    return dict(start_error=a[0] - start, end_error=b[0] - stop, span_ms=span, cpu_ms=round(cpu, 3),
+                busy=round(cpu / span, 5), runqueue_ms=round(wait, 3) if wait else '', slices=b[3] - a[3])
+
+
+def schedulers(series, path):
+    trace = read(path / 'visits.json')
+    arms = sorted(score(series, p.parent) for p in path.glob('book-*/proof.json'))
+    timeline = {l['listener']: l['scheduler'] for l in trace['listeners']}
+    if not arms or len(timeline) != len(trace['listeners']):
+        raise ValueError('Missing offers or duplicate schedulers')
+    for number, (start, arm) in enumerate(arms):
+        if set(timeline) != set(range(1, arm['listeners'] + 1)):
+            raise ValueError('Incomplete serving thread inventory')
+        stop = start + arm['seconds'] * 1000
+        roles = {listener: Counter() for listener in timeline}
+        for values in trace['rows']:
+            r = dict(zip(trace['fields'], values, strict=True))
+            if start <= r['at'] < stop:
+                roles[r['listener']][r['kind']] += 1
+        for listener, points in timeline.items():
+            counts = roles[listener]
+            columns = {k: counts[k] for k in ('detail', 'linked', 'first', 'next', 'rank', 'probe', 'birth')}
+            yield dict(series=series, arm=number, rate=arm['rate'], seconds=arm['seconds'], listener=listener,
+                       **columns, other=sum(counts.values()) - sum(columns.values()),
+                       **scheduler_interval(points, start, stop))
+
+
 def listeners(series, path, conflicts=False):
     trace = read(path / 'visits.json')
     arms = sorted(score(series, p.parent) for p in path.glob('book-*/proof.json'))
@@ -407,7 +448,7 @@ def cross_handoff(demand, price, earlier, previous):
 
 def main(mode, inputs):
     controls = {}
-    reduce = {'commands': command, 'relays': relay, 'budgets': budgets, 'probes': probes,
+    reduce = {'commands': command, 'relays': relay, 'budgets': budgets, 'probes': probes, 'schedulers': schedulers,
               'handoffs': lambda s, p: rank_prices(s, p, controls),
               'listeners': listeners, 'conflicts': lambda s, p: listeners(s, p, True), 'ranks': rank_prices}[mode]
     writer = None

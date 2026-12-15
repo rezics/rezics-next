@@ -83,6 +83,19 @@ def wal(prior, final):
     return {key: round(value, 3) for key, value in totals.items()}
 
 
+def settlements(snapshot, births):
+    keys = ('holders', 'confirmations', 'both')
+    if snapshot is None:
+        return {f'retained_{k}': '' for k in keys}
+    counts = [snapshot.get(k) for k in ('births', *keys)]
+    if any(type(n) is not int or n < 0 or n > births for n in counts):
+        raise ValueError('Invalid private settlement counters')
+    n, h, s, overlap = counts
+    if n != births or overlap > min(h, s) or h + s - overlap > n:
+        raise ValueError('Inconsistent private settlement cohort')
+    return {f'retained_{k}': snapshot[k] for k in keys}
+
+
 def measure(series, directory, ordinal, start, arm):
     samples = read(directory / 'samples.json')
     before, closed, drained = (read(directory / f'tables-{k}.json') for k in ('before', 'closed', 'drained'))
@@ -117,6 +130,8 @@ def measure(series, directory, ordinal, start, arm):
         paid = wal(before['wal'], data['wal']) if 'wal' in before else {}
         for k in fields:
             emit[epoch + '_' + k] = paid.get(k, '')
+    retained = directory / 'settlements.json'
+    emit.update(settlements(read(retained) if retained.is_file() else None, births))
     return emit
 
 

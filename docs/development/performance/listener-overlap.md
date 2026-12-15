@@ -75,6 +75,26 @@ available. It cannot establish the age of a particular cut. On four listeners
 96/118 pairs exceeded 1 s and eight exceeded 2 s. Median and p90 were
 1,469 and 1,972 ms.
 
+## Measure the serving thread
+
+The process clock includes every isolate and support thread. A busy event loop
+can delay the next database reply even when the process has spare cores.
+The instrumented listener samples its own
+[thread](https://man7.org/linux/man-pages/man5/proc_pid_task.5.html) using
+[Linux scheduler statistics](https://docs.kernel.org/scheduler/sched-stats.html#proc-pid-schedstat)
+every 500 ms and at both ends of service. Each observation holds wall time in
+milliseconds, CPU nanoseconds, runnable waiting nanoseconds and timeslices.
+An absent counter file or excess samples leaves an unavailable series.
+An unchanged run queue counter gives no evidence of zero scheduling delay.
+These counters exclude the time sleeping on a remote reply.
+
+Run `python3 -B models/parallel_service.py schedulers series=PATH` here with
+the returned capacity directory. Compare actual role counts per listener.
+The reducer uses the nearest samples and retains the clock errors. A clock
+gap over 1.5 s at either boundary or a counter reset invalidates the price.
+Keep the full process and machine counters. A smaller active thread charge
+can coexist with higher work elsewhere.
+
 ## Transfer and next comparison
 
 On B, the four 30 s `laneMixB` offers used two listeners at 1,000/s. In
