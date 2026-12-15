@@ -2544,6 +2544,24 @@ append, with no additional SQL. The API round trips are covered by
 - Bound: rows and statements per step are independent of total degree and relation history; blocks are logarithmic in involved indexes. Mirror lookups probe the full stable identity, and inactive outbound rows use the exact tuple found by that probe. Total eventual catch-up is O(degree) over separate bounded steps, never one request or one relay snapshot.
 - Growth check: `test/semantic/growth-key-reemit.test.ts` — `holder and target key re-emission independently bound each page as degree grows`. At degree 64, 512 and 4096 both edits use the same hot route and separate mirror homes. Each sees 500 unrelated Book origins per degree pointing at one other Person on that route. The first grow loads and charges the shared subjects, revisions, facts, both link projections and counts once. It also loads both two-filter neighborhoods. The second grow drains the holder continuation before staging the target. Each profile keeps its own index, page, continuation, eventual catch-up and full measured growth checks.
 
+A fixed outbox alone leaves the receiving ledgers nearly empty. The first grow also charges
+1,024 independent deliveries through the real Links receiver, the same setup as the inverse
+projection check. The two inspections keep first-attempt costs and all deferred trigger work.
+The separate unforced preparation plan only diagnoses top-level statements.
+
+The tiny-ledger control examined 5,640 then 19,308 holder rows at degrees 64 and 512.
+The current-basis and provenance checks accounted for 4,625 then 18,293 of those rows
+through 202 and 200 sequential scans per page. The source range stayed at 101 rows.
+On ledgers of 12, 19 and 46 rows, even ordered, correlated exact-key proofs read both
+tiny tables. At 1,024 and 4,096 rows the tested shapes each addressed one row per ledger.
+Keep the same holds, provenance and source checks at startup. This is a planner crossover,
+so the degree series starts from real receiving history and reports the nested scans
+independently at every scale. The funded control at 64 and 512 held 1,419 holder rows and
+zero sequential ledger scans. Before the empty-role change, target outbound work still rose
+from 1,250 to 1,398 relation rows. A separate full load on the earlier revision installed
+2,048,000 unrelated origins, then hit the check host I/O limit after measuring the 4,096
+holder page. Neither control qualifies the full two-direction series.
+
 ### Batch label fill
 
 - Touches: `readLabels` takes at most 256 ids, groups them by partition, and issues one statement per partition. Each id is an exact `(route, subject_id)` pair: one `subject_pkey` probe and one `fact_label` probe. The label probe reads label rows only. Grow that partition and the total; the eight subjects stay fixed.
