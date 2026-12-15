@@ -642,7 +642,7 @@ export function searchRoutes<App>(
         }
         async function recoveryForPage(
           permit: AdmissionYield,
-          page: { count: number; next: string | null; as_of: string; cut?: RecoveryCut | undefined },
+          page: { count: number; next: string | null; as_of: string; cut?: RecoveryCut | null | undefined },
           scope: NonNullable<Parameters<SearchService['search']>[4]>['scope'],
           active?: Awaited<ReturnType<typeof activeRelease>>,
         ): Promise<Static<typeof EmptyRecoverySchema> | undefined> {
@@ -678,6 +678,7 @@ export function searchRoutes<App>(
               await search.suggest(prefix, limit, body.languages, {
                 ...(page.cut
                   ? {
+                      ...(page.cut.pair && { recoveryPair: page.cut.pair }),
                       recoveryCut: (current: RecoveryCut | undefined) => {
                         cut = current;
                       },
@@ -809,6 +810,7 @@ export function searchRoutes<App>(
               }
               bookDisclosure.state = 'checked';
             });
+          let frontier: RecoveryCut | null | undefined;
           const { bookDisclosureChecked: _reportedByOwner, ...page } = discoveryHttpPage(
             await searchHttpExecute(nativeBody, () =>
               discovery(
@@ -818,6 +820,15 @@ export function searchRoutes<App>(
                   access: ownerAccess,
                   actor,
                   deadline: job.deadline,
+                  ...(recoveryPreference !== false &&
+                    body.text &&
+                    !body.cursor &&
+                    !body.kindCursor &&
+                    !body.population && {
+                      recoveryCut: (cut: RecoveryCut | null) => {
+                        frontier = cut;
+                      },
+                    }),
                   ...(needsAdvanced && actor.kind === 'anonymous'
                     ? {
                         bookOwnerAdmission: {
@@ -853,7 +864,7 @@ export function searchRoutes<App>(
           );
           const emptyRecovery = await recoveryForPage(
             permit,
-            { count: page.hits.length, next: page.next, as_of: page.as_of },
+            { count: page.hits.length, next: page.next, as_of: page.as_of, cut: frontier },
             ownerAccess ? { access: ownerAccess, actor, deadline: job.deadline, routeKey } : undefined,
           );
           if (emptyRecovery !== undefined && !emptyRecoveryCheck().Check(emptyRecovery))

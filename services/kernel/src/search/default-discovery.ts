@@ -84,6 +84,8 @@ import {
   assertDiscoveryCapabilityBinding,
 } from './generations.ts';
 import { discoveryIndexName } from './indices.ts';
+import { readDiscoveryRecoveryFreshness } from './recovery-freshness.ts';
+import { recoveryCut } from './recovery-cut.ts';
 import { createSearchDisclosureApplication } from './disclosure-application.ts';
 import { analyzeInstalledMany } from './engine-analysis.ts';
 import type { SearchDisclosureApplication } from './disclosure-application.ts';
@@ -791,6 +793,7 @@ export function createDefaultDiscoverySearch(
       const readCurrentAsOf = async (
         physical: { physicalTarget: string; incarnation: string },
         checkCapability: boolean,
+        empty: boolean | undefined,
       ) => {
         if (
           physical.physicalTarget !== discoveryIndexName(config.prefix, generation) ||
@@ -798,6 +801,29 @@ export function createDefaultDiscoverySearch(
         )
           throw new ProblemError('search_restart_required');
         if (checkCapability) await confirmCapability();
+        // Take the optional proof at the original observation. A later sample
+        // must never promote an earlier pending cut to a caught-up one.
+        if (
+          empty &&
+          context.recoveryCut &&
+          activeGeneration.state === 'active' &&
+          !request.cursor &&
+          !request.kindPage?.cursor
+        ) {
+          const observed = await readDiscoveryRecoveryFreshness(
+            config.pool,
+            searchBeforeDeadline(config.search, { deadline }),
+            deadline,
+            {
+              discovery: { prefix: config.prefix, generation, uuid, incarnation: activeGeneration.incarnation },
+              book: !!book,
+              release: current.digest,
+              head: current.head,
+            },
+          ).catch(() => undefined);
+          if (!observed || !observed.behind) context.recoveryCut((observed && recoveryCut(observed)) ?? null);
+          if (observed) return searchObservation(observed);
+        }
         let reader = freshness.get(generation);
         if (!reader) reader = createFreshness(config.pool, discoveryConsumer(config.prefix, generation));
         // Keep the live and retained generations coalesced while requests overlap an alias change.
@@ -922,8 +948,8 @@ export function createDefaultDiscoverySearch(
         },
         // Book's provisional result stays behind the retained page finish, which
         // checks the live producer capability after all presentation reads.
-        asOf: (queried) => readCurrentAsOf(queried.consumer, !book),
-        terminalAsOf: (physical) => readCurrentAsOf(physical, !book),
+        asOf: (queried, empty) => readCurrentAsOf(queried.consumer, !book, empty),
+        terminalAsOf: (physical, empty) => readCurrentAsOf(physical, !book, empty),
         ...(config.homeOrderedView &&
           accountContext === 'verified-agent' &&
           principal === 'anonymous' &&

@@ -563,7 +563,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
     return generation;
   }
 
-  async function observation(generation: number, deadline: number, forRecovery = false) {
+  async function observation(generation: number, deadline: number, forRecovery = false, pair?: RecoveryCut['pair']) {
     const reader = retainCurrent(freshness, generation, () =>
       createFreshness(pool, subjectConsumer(prefix, generation)),
     );
@@ -574,6 +574,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             subjectConsumer(prefix, generation),
             subjectIndexName(prefix, generation),
             deadline,
+            pair,
           ).catch(() => undefined)
         : undefined;
       const observed = compound ?? (await reader.current({ deadline }));
@@ -2664,6 +2665,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         deadline: number;
         filter?: unknown;
         scope?: LeafOptions;
+        recoveryPair?: RecoveryCut['pair'];
         recoveryCut?: (cut: RecoveryCut | undefined) => void;
         suggestionWorkContext?: SuggestionWorkContextReader;
         complete(page: { subjects: Result[]; as_of: string }): Promise<void>;
@@ -2727,7 +2729,15 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       const generation = await discoveryGeneration();
       const suggestionAsOf = async () => {
         if (!read?.recoveryCut) return asOf(generation, contextDeadline);
-        const observed = await observation(generation, contextDeadline, true);
+        const pair = read.recoveryPair;
+        if (
+          pair &&
+          (pair.discovery.prefix !== prefix ||
+            pair.subjectGeneration !== generation ||
+            pair.subjectUuid !== (await indexRequest(() => readSubjectIndexUuid(client, prefix, generation))))
+        )
+          throw new ProblemError('search_restart_required');
+        const observed = await observation(generation, contextDeadline, true, pair);
         read.recoveryCut(recoveryCut(observed));
         return observed.as_of;
       };

@@ -1755,7 +1755,18 @@ Decision: a confirmed-empty first page may offer at most three current public ne
 - Bound: At most two Suggest reads return eight candidate ids each. Every read retains Suggest's existing native index and source checks and the batched current summary authorization for its candidate ids; there is no per-result refetch or automatic refill. The component returns at most three alternatives and eight actions within a 16 KiB UTF-8 envelope.
 - A caught-up Subject generation reports PostgreSQL observation time. An empty ordinary page and its scoped Suggest reads can therefore have different timestamps over the same frontier. Only these compound reads also compare the active physical publication, native incarnation, definition activation, reset revision, grouped heads and checkpoints, and pending heads from the same SQL statement as each freshness observation. The opaque digest stays in the request. Every Suggest page must match the parent's coverage and its own observed timestamp before contributing an alternative. Standalone Suggest and nonempty pages keep their normal freshness reader.
 
-- Evidence: `test/search/empty-recovery.test.ts` pins two reads, the eight-candidate limit, three-alternative cap, shared freshness cut, preparing/unavailable states and serialized byte bound.
+- An exhausted, empty first Discovery window can also compare its active allocation with the Subject publication
+  used by Suggest. At the original freshness read, each caller independently proves zero lag for its own consumer.
+  Its SQL snapshot binds both checkpoint vectors, common folded and pending heads, reset revision, writer fences,
+  Subject publication and incarnation, Discovery allocation and capability, current release and any Book registration.
+  Each of the three grouped streams has at most 64 shards. At most 4,096 pending homes replace folded heads.
+  Discovery resolves the Subject alias and UUID, and each prefix checks that same generation and UUID in addition
+  to its normal final alias and disclosure checks. Each caller keeps its actual observation time and deadline.
+  An unavailable required witness or a moved frontier prevents alternatives. Real pending observations still require
+  matching oldest-envelope timestamps. A Book window sampled before filtering raw hits keeps that original sample.
+- `test/search/empty-recovery.test.ts` pins envelope limits and refusal rules. The mounted
+  `test/search/empty-recovery-http.test.ts` exercises the count and keyword filters, a write between observations,
+  the same pending envelope and an explicit opt-out.
 
 ### Suggest
 

@@ -193,7 +193,10 @@ type DiscoveryConfiguration = {
     resume?: BookRankWindowCursor,
     ownerReadsFinished?: () => boolean,
   ): Promise<(Omit<RankedBookWindow, 'finish'> & { finishBook(): Promise<void> }) | undefined>;
-  terminalAsOf?(physical: { physicalTarget: string; incarnation: string }): ReturnType<DiscoveryConfiguration['asOf']>;
+  terminalAsOf?(
+    physical: { physicalTarget: string; incarnation: string },
+    empty?: boolean,
+  ): ReturnType<DiscoveryConfiguration['asOf']>;
   now(): number;
   openHomeOrder?(
     plan: import('./discovery-api.ts').DiscoveryConsumerCaptureInput,
@@ -201,7 +204,10 @@ type DiscoveryConfiguration = {
     binding: import('./cursor.ts').SearchCursorBinding,
     now: number,
   ): Promise<HomeOrderedRead | undefined>;
-  asOf(queried: PublicFilterQueriedObservation): Promise<string | import('./search-context.ts').SearchObservation>;
+  asOf(
+    queried: PublicFilterQueriedObservation,
+    empty?: boolean,
+  ): Promise<string | import('./search-context.ts').SearchObservation>;
   prepareConceptFilter?(
     input: Readonly<{
       principal: string;
@@ -912,7 +918,8 @@ function executeDiscoverySearch(
         if (terminal) {
           // Freshness is presentation evidence for this physical window.
           // Current native disclosure still closes the projected page.
-          if (terminalBook) observeBookFreshness(terminalBook, () => config.terminalAsOf!(terminalBook));
+          if (terminalBook)
+            observeBookFreshness(terminalBook, () => config.terminalAsOf!(terminalBook, !terminalBook.hits.length));
           if (resumeBook)
             for (const { key } of terminal.hits.slice(0, resumeBook.consumed)) seen.add(predicateIdentity(key));
           const { selected, current } = await selectRows(terminal.hits, true, terminalBook?.bookTerms);
@@ -995,7 +1002,9 @@ function executeDiscoverySearch(
               // Presentation evidence can run during current owner work.
               // FINAL still authorizes the exact ranked window after projection.
               const ranked = queried;
-              observeBookFreshness(ranked.consumer, () => config.asOf(ranked));
+              observeBookFreshness(ranked.consumer, () =>
+                config.asOf(ranked, window.exhausted && !result.hits.length && !hits.length),
+              );
             }
             const inRealm = new Set<string>();
             if (realmPopulation) {
@@ -1265,9 +1274,11 @@ function executeDiscoverySearch(
               bookFreshness.incarnation !== physical?.incarnation)
           )
             throw new ProblemError('search_restart_required');
+          const empty = exhausted && !hits.length;
           const currentObservation = home
             ? new Date(home.cutAt).toISOString()
-            : await (bookFreshness?.observed ?? (terminal ? config.terminalAsOf!(terminal) : config.asOf(queried)));
+            : await (bookFreshness?.observed ??
+                (terminal ? config.terminalAsOf!(terminal, empty) : config.asOf(queried, empty)));
           // The receiving listener still needs its current native observation.
           // A complete public pair can only finish the original signed cut.
           if (bookPublication && (!terminalBook || !exhausted)) throw new ProblemError('search_restart_required');
