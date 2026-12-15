@@ -1,6 +1,6 @@
 import { memoizedValue } from '../memoized.ts';
 import { nativeErasureTable } from './erasure-native-stores.ts';
-import { prepareLiveCopyDiscovery } from './live-copy-erasure.ts';
+import { prepareLiveCopyDiscovery, retainedLiveCopyPrefix } from './live-copy-erasure.ts';
 import type { Pool } from 'pg';
 import { defineQuery } from 'reylo';
 import { withConnection } from '../database/pool.ts';
@@ -287,7 +287,9 @@ export type ErasureDiscoveryPage = {
  * Advancing commits only the checkpoint: native rows and coordinator state are never modified.
  * At most 101 native entries including lookahead, one home of at most
  * 100 returned keys and 64 KiB. An exhausted scalar page may spend the
- * unused lookahead on the next occupied route. At most 8 statements.
+ * unused lookahead on the next occupied route. At most 8 scalar statements.
+ * Copy pages may cross only homes with independently committed permanent
+ * seals. No one page returns keys from more than one home.
  */
 export async function discoverErasurePage(
   pool: Pool,
@@ -304,10 +306,8 @@ export async function discoverErasurePage(
     return { name: name!, type: type! };
   });
   const seekColumns = columns.filter(({ name }) => name !== role);
-  const sealedPartition =
-    store === 'live_copy_inventory' || store === 'live_copy_business_inventory'
-      ? await prepareLiveCopyDiscovery(pool, store, accountId)
-      : null;
+  const copy = store === 'live_copy_inventory' || store === 'live_copy_business_inventory';
+  const sealed = copy ? await prepareLiveCopyDiscovery(pool, store, accountId, page) : null;
   return withConnection(pool, async (tx) => {
     await tx.query('BEGIN');
     try {
@@ -329,9 +329,10 @@ export async function discoverErasurePage(
         await tx.query('COMMIT');
         return progress.result as ErasureDiscoveryPage;
       }
-      if (page !== progress.last_page + 1 || progress.state === 'discovered') throw new LifecycleDeniedError();
+      if ((copy && !sealed) || page !== progress.last_page + 1 || progress.state === 'discovered')
+        throw new LifecycleDeniedError();
       const partition = progress.partition_no;
-      if (sealedPartition !== null && sealedPartition !== partition)
+      if (sealed !== null && sealed.partition !== partition)
         throw new Error('Live copy discovery frontier changed; retry original page');
       const low = routing === 'owner' ? route : partition * 16;
       const values: unknown[] = [accountId, low];
@@ -360,21 +361,30 @@ export async function discoverErasurePage(
       const keys = selected.rows.slice(0, 100).map(({ key }) => key);
       const more = selected.rows.length > 100;
       let next = partition + 1;
-      if (!more && routing === 'partitions' && sealedPartition === null && next < PARTITIONS) {
-        // Scalar discovery already owns an index beginning with (role, route).
-        // Inspect only a route beyond the completed home, never its keys.
-        // Hold the same placement through the checkpoint. On a split map,
-        // or for a live copy needing a per-home seal, keep walking one by one.
+      if (
+        sealed?.reused ||
+        (!more && routing === 'partitions' && next < PARTITIONS && (!sealed || next < sealed.end))
+      ) {
+        // The account checkpoint never writes another home. A split map
+        // still walks one home at a time, with its local operational seal.
         const topology = await tx.query('SELECT 1 FROM core.partition_coverage WHERE singleton AND ready FOR SHARE');
+        if (!topology.rowCount && sealed?.reused)
+          throw new Error('Live copy discovery placement changed; retry original page');
         if (topology.rowCount === 1) {
-          const suffix = await tx.query<{ route: number }>(
-            `SELECT route FROM ${nativeErasureTable(store)}
-             WHERE ${role}=$1::uuid AND route >= $2::integer AND route <= 65535
-             ${predicate ? `AND ${predicate}` : ''}
-             ORDER BY route LIMIT 1`,
-            [accountId, next * 16],
-          );
-          next = suffix.rows[0] ? partitionOf(suffix.rows[0].route) : PARTITIONS;
+          // A committed seal blocks inserts in both stores. Each store
+          // still uses its own cursor, coverage proof and exact index.
+          const end = sealed ? await retainedLiveCopyPrefix(tx, accountId, partition, sealed.end) : PARTITIONS;
+          if (end <= partition) throw new Error('Live copy discovery proof changed; retry original page');
+          if (!more && next < end) {
+            const suffix = await tx.query<{ route: number }>(
+              `SELECT route FROM ${nativeErasureTable(store)}
+               WHERE ${role}=$1::uuid AND route >= $2::integer AND route <= $3::integer
+               ${predicate ? `AND ${predicate}` : ''}
+               ORDER BY route LIMIT 1`,
+              [accountId, next * 16, end * 16 - 1],
+            );
+            next = suffix.rows[0] ? partitionOf(suffix.rows[0].route) : end;
+          }
         }
       }
       const done = !more && (routing !== 'partitions' || next === PARTITIONS);
