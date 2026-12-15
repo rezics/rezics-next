@@ -1082,12 +1082,15 @@ test('ordinary Discovery text rechecks current values and the accepted Subject a
 
 test('published Book cards retain only an epoch-bound proof of an unrelated home advance', async () => {
   const live = book(1, { labels: [{ language: 'en', value: 'Public book' }] });
-  const mounted = registry([live]);
+  const negative = book(2);
+  const mounted = registry([live, negative]);
   const owner = mounted.entries.find((entry) => entry.owner === 'semantic')!;
   if (owner.owner !== 'semantic') throw new Error('Expected Subject owner');
   const partition = subjectPartition(live.id);
-  const initialBookTerms = new Map([[partition, { partition, position: 3n, epoch: 1, subjects: [live] }]]);
+  expect(subjectPartition(negative.id)).toBe(partition);
+  const initialBookTerms = new Map([[partition, { partition, position: 3n, epoch: 1, subjects: [live, negative] }]]);
   const candidate = hit(1);
+  const candidates = [candidate, hit(2)];
   let final: SubjectAnchorSnapshot = { partition, position: 3n, epoch: 1, subjects: [live] };
   const refusedHomes: SubjectHomePositionObservation[] = [];
   owner.source.read = unused;
@@ -1097,9 +1100,10 @@ test('published Book cards retain only an epoch-bound proof of an unrelated home
     return new Map([[partition, final]]);
   };
   const read = () =>
-    currentDiscoveryCandidates(mounted, [candidate], undefined, bundledRelease, {
+    currentDiscoveryCandidates(mounted, candidates, undefined, bundledRelease, {
       ...context,
       initialBookTerms,
+      allowDefiniteRelationNonmatches: true,
       textQuery: parseText('Public'),
       currentTextProjection: 'terms',
       currentTextMatches: async (subject) => subject.labels.some(({ value }) => value.includes('Public')),
@@ -1123,6 +1127,35 @@ test('published Book cards retain only an epoch-bound proof of an unrelated home
       { epoch: 2, position: '4', bookUnchangedSince: '3' },
     ].map((closing) => ({ partition, openingPosition: '3', original: { epoch: 1, position: '3' }, closing })),
   );
+
+  // Presentation only needed the matching Book. A fresh predicate observation
+  // must include its rejected neighbour at exactly the same closing cut.
+  final = { partition, position: 4n, epoch: 1, bookLocatorScheduledSince: 3n, subjects: [live] };
+  const current = { partition, position: 4n, epoch: 1, subjects: [live, negative] };
+  let fresh: SubjectSnapshot = current;
+  let observations = 0;
+  owner.source.readBookFilterCandidates = async (ids, deadline) => {
+    expect(ids).toEqual([live.id, negative.id]);
+    expect(deadline).toBe(context.deadline);
+    observations++;
+    return new Map([[partition, fresh]]);
+  };
+  expect(await read()).toEqual(stable);
+  expect(observations).toBe(1);
+  for (const changed of [
+    { ...current, subjects: [live, { ...negative, labels: live.labels }] },
+    { ...current, position: 5n },
+    { ...current, epoch: 2 },
+  ]) {
+    fresh = changed;
+    await expect(read()).rejects.toMatchObject({ code: 'search_restart_required' });
+  }
+  fresh = current;
+  final = { ...final, bookLocatorScheduledSince: 2n };
+  await expect(read()).rejects.toMatchObject({ code: 'search_restart_required' });
+  fresh = { ...current, epoch: 2 };
+  final = { ...final, epoch: 2, bookLocatorScheduledSince: 3n };
+  await expect(read()).rejects.toMatchObject({ code: 'search_restart_required' });
 });
 
 test.each(['full snapshot', 'candidate terms'] as const)(

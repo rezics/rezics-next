@@ -462,7 +462,20 @@ test('native Book anchors stay current across completed locator delivery for an 
       '/v1/subjects',
       {
         type: 'schema:Book',
-        labels: { en: 'Book', fr: 'Livre', de: 'Buch', es: 'Libro', nl: 'Boek', ja: '原本' },
+        // Ten labels exceed both original delivery packets. Smaller births can
+        // already be complete before the relay sees the creation event.
+        labels: {
+          en: 'Book',
+          fr: 'Livre',
+          de: 'Buch',
+          es: 'Libro',
+          nl: 'Boek',
+          ja: '原本',
+          it: 'Libro',
+          pl: 'Książka',
+          sv: 'Bok',
+          pt: 'Livro',
+        },
         statements: {
           'schema:keywords': [statement('schema:keywords', tag)],
           'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
@@ -485,6 +498,13 @@ test('native Book anchors stay current across completed locator delivery for an 
     const birth = events.find((event) => event.type === 'com.rezics.subject.created.v1' && event.subject === id);
     if (!birth) throw new Error('Missing native Book creation event');
     const sourcePosition = BigInt(birth.sequence);
+    const start = await f.db.admin.query(
+      `SELECT EXISTS (SELECT FROM semantic.erasure_locator WHERE partition_no=$1 AND delivery_position=$2) AS pending,
+         EXISTS (SELECT FROM semantic.erasure_delivery
+                 WHERE partition_no=$1 AND source_position=$2 AND complete) AS complete`,
+      [home, birth.sequence],
+    );
+    expect(start.rows).toEqual([{ pending: true, complete: false }]);
     const effect = createSemanticLocatorEffect(f.db.pool);
     await runCommand(f.db.pool, { partition: home }, async () => ({
       value: null,
@@ -493,10 +513,17 @@ test('native Book anchors stay current across completed locator delivery for an 
     const openAnchors = async () => {
       const opening = (await reader.readBookFilterCandidates([id]))!.get(home)!;
       const positions = new Map([[home, { epoch: opening.epoch!, position: opening.position }]]);
-      const read = async () => (await reader.readAnchors([id], readContext().deadline, positions)).get(home)!;
-      return { opening, read, initial: await read() };
+      const read = async (cut = positions) => (await reader.readAnchors([id], readContext().deadline, cut)).get(home)!;
+      return { opening, positions, read, initial: await read() };
     };
     const original = await openAnchors();
+    expect(original.initial.bookLocatorScheduledSince).toBeUndefined();
+    const setPointer = (position: string, notification: string) =>
+      f.db.admin.query(
+        `UPDATE core.outbox SET data=jsonb_build_object('position',$3::text)
+        WHERE (partition_no,position,event_seq)=($1,$2,0)`,
+        [home, notification, position],
+      );
     const deliver = async () => {
       for (let attempt = 0; attempt < 12; attempt++) {
         const step = await openAnchors();
@@ -510,7 +537,39 @@ test('native Book anchors stay current across completed locator delivery for an 
           expect(attempt).toBeGreaterThan(0);
           return { ...step, terminal: terminal.rows };
         }
-        expect((await original.read()).bookUnchangedSince).toBeUndefined();
+        const pending = await original.read();
+        expect(pending).toEqual({
+          ...original.initial,
+          position: step.opening.position + 1n,
+          bookLocatorScheduledSince: original.opening.position,
+        });
+        expect(pending.bookUnchangedSince).toBeUndefined();
+        if (attempt !== 0) continue;
+        const deadline = readContext().deadline;
+        const mounted = await withBoundedReadOnlyTransaction(f.db.pool, deadline, (client) =>
+          reader.readBookAnchorsOnSnapshot(client, [id], deadline, original.positions),
+        );
+        expect(mounted.get(home)).toEqual(pending);
+        // A preceding generation notice makes this a mixed suffix, even though
+        // the schedule itself is well formed. A different epoch cannot borrow it.
+        const epoch = original.opening.epoch!;
+        const unproved = { ...original.initial, position: pending.position };
+        for (const cut of [
+          { epoch, position: sourcePosition },
+          { epoch: epoch + 1, position: original.opening.position },
+        ])
+          expect(await original.read(new Map([[home, cut]]))).toEqual(unproved);
+        const notification = pending.position.toString();
+        try {
+          for (const invalid of ['0', notification, sourcePosition.toString().padStart(18, '0')]) {
+            expect((await setPointer(invalid, notification)).rowCount).toBe(1);
+            expect(await original.read()).toEqual(unproved);
+          }
+          await setPointer(sourcePosition.toString(), notification);
+          expect(await original.read()).toEqual(pending);
+        } finally {
+          await setPointer(birth.sequence, notification);
+        }
       }
       throw new Error('Native Book locator did not reach its completed delivery');
     };
@@ -529,12 +588,6 @@ test('native Book anchors stay current across completed locator delivery for an 
       bookUnchangedSince: opening.position,
     });
 
-    const setPointer = (position: string, notification = terminalPosition) =>
-      f.db.admin.query(
-        `UPDATE core.outbox SET data=jsonb_build_object('position',$3::text)
-        WHERE (partition_no,position,event_seq)=($1,$2,0)`,
-        [home, notification, position],
-      );
     const scheduled = await f.db.admin.query<{ position: string }>(
       `SELECT position::text FROM core.outbox
        WHERE partition_no=$1 AND position>$2 AND position<$3 AND type=$4
@@ -546,18 +599,18 @@ test('native Book anchors stay current across completed locator delivery for an 
     const notification = scheduled.rows[0]!.position;
     try {
       expect((await setPointer(original.opening.position.toString(), notification)).rowCount).toBe(1);
-      expect((await original.read()).bookUnchangedSince).toBeUndefined();
+      expect(await original.read()).toEqual({ ...original.initial, position: BigInt(terminalPosition) });
       expect((await read()).bookUnchangedSince).toBe(opening.position);
     } finally {
       await setPointer(birth.sequence, notification);
     }
     try {
-      await setPointer(sourcePosition.toString());
+      await setPointer(sourcePosition.toString(), terminalPosition);
       expect((await original.read()).bookUnchangedSince).toBe(original.opening.position);
-      await setPointer(sourcePosition.toString().padStart(18, '0'));
+      await setPointer(sourcePosition.toString().padStart(18, '0'), terminalPosition);
       expect((await original.read()).bookUnchangedSince).toBeUndefined();
     } finally {
-      await setPointer(birth.sequence);
+      await setPointer(birth.sequence, terminalPosition);
     }
     const receipt = [home, sourcePosition.toString()];
     await f.db.admin.query(
@@ -565,7 +618,7 @@ test('native Book anchors stay current across completed locator delivery for an 
       receipt,
     );
     try {
-      expect((await original.read()).bookUnchangedSince).toBeUndefined();
+      expect(await original.read()).toEqual({ ...original.initial, position: BigInt(terminalPosition) });
     } finally {
       await f.db.admin.query(
         'UPDATE semantic.erasure_delivery SET complete=true WHERE (partition_no,source_position)=($1,$2)',
@@ -575,11 +628,12 @@ test('native Book anchors stay current across completed locator delivery for an 
     await f.post(`/v1/subjects/${id}:hide`, { reason: 'Withdraw after the locator completed' });
     const withdrawn = await original.read();
     expect(withdrawn.bookUnchangedSince).toBeUndefined();
+    expect(withdrawn.bookLocatorScheduledSince).toBeUndefined();
     expect(withdrawn.subjects[0]).toMatchObject({ id, visibility: 'hidden' });
   } finally {
     await f.close();
   }
-});
+}, 120_000);
 
 test('native Book keyword any-of gives the same current witness without probing every literal', async () => {
   const f = await fixture({ bookSearchFacets: true });
