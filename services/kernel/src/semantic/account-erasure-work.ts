@@ -7,6 +7,12 @@ import { readSemanticErasureCustody } from './account-erasure-custody.ts';
 
 const workflowName = 'semantic.erasure.local';
 
+// Keep the account's local passes serialized on their home. Short wake
+// effects have their own ordered key and must return even during custody.
+export function semanticErasureWorkKey(route: number) {
+  return `semantic_erasure_local:${partitionOf(route)}:work`;
+}
+
 /** One durable step per bounded native page, using the single shared executor and existing effects queue. */
 export function registerSemanticErasureWork({ pool, client }: WorkContext) {
   const step = DBOS.registerStep(async (accountId: string) => stepSemanticErasure(pool, accountId, 'workflow'), {
@@ -16,24 +22,27 @@ export function registerSemanticErasureWork({ pool, client }: WorkContext) {
     backoffRate: 2,
     maxAttempts: 10,
   });
-  const custody = DBOS.registerStep(async (accountId: string) => readSemanticErasureCustody(pool, accountId), {
-    name: 'semantic.erasure.custody.step',
-    retriesAllowed: true,
-    intervalSeconds: 1,
-    backoffRate: 2,
-    maxAttempts: 10,
-  });
+  const custody = DBOS.registerStep(
+    async (accountId: string) => readSemanticErasureCustody(pool, accountId, DBOS.workflowID),
+    {
+      name: 'semantic.erasure.custody.step',
+      retriesAllowed: true,
+      intervalSeconds: 1,
+      backoffRate: 2,
+      maxAttempts: 10,
+    },
+  );
   DBOS.registerWorkflow(
     async ({ accountId }: { accountId: string }) => {
-      while (!(await step(accountId)).localComplete) {
-        // Each await is a separate persisted DBOS step, not a nested native page or held connection.
-      }
-      // Local page exhaustion is not participant completion. Keep the same workflow alive while real
-      // receiving proof is unavailable; each observation releases its connection before durable sleep.
+      let local = true;
       for (;;) {
+        // A late locator can move a sealed frontier back to an earlier home.
+        // Only its exact persisted owner can reopen this native step loop.
+        while (local) local = !(await step(accountId)).localComplete;
         const observation = await custody(accountId);
         if (observation.state !== 'pending') return;
-        if (observation.reason !== 'source-progress') await DBOS.sleep(60_000);
+        local = observation.reason === 'local-cleanup' && observation.resumeLocal === true;
+        if (!local && observation.reason !== 'source-progress') await DBOS.sleep(60_000);
       }
     },
     { name: workflowName },
@@ -77,7 +86,7 @@ export function registerSemanticErasureWork({ pool, client }: WorkContext) {
         workflowName,
         workflowID: workflowId,
         workflowIDReusePolicy: 'return-existing',
-        queuePartitionKey: `semantic_erasure_local:${partition}`,
+        queuePartitionKey: semanticErasureWorkKey(route),
       },
       { accountId },
     );

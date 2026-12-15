@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
-import { PARTITIONS, partitionOf, routeOf } from '../../../src/route/route.ts';
+import { PARTITIONS, routeOf } from '../../../src/route/route.ts';
+import { semanticErasureWorkKey } from '../../../src/semantic/account-erasure-work.ts';
 import { WORK_APPLICATION, type WorkClient } from '../../../src/work/client.ts';
 
 type Workflow = Awaited<ReturnType<WorkClient['listWorkflows']>>[number];
@@ -39,7 +40,7 @@ export async function pendingSemanticErasure(
   const accountId = input.accountId;
   const at = deletions.get(accountId);
   const route = routeOf(accountId);
-  if (!at || route === null || workflow.queuePartitionKey !== `semantic_erasure_local:${partitionOf(route)}`) return;
+  if (!at || route === null || workflow.queuePartitionKey !== semanticErasureWorkKey(route)) return;
   // Await admission inside the driver's normal deadline. getResult() here
   // would wait for global custody even after the worker takes the job.
   const { rows } = await pool.query<{ cause: Cause | null; acknowledged: boolean; active: boolean }>(

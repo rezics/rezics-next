@@ -335,7 +335,7 @@ test('indexed native local cleanup resumes committed pages and remains idle pend
         workflow_id: `semantic:erasure:${author.accountId}:${progress!.at}`,
         name: 'semantic.erasure.local',
         queue_name: 'effects',
-        queue_partition_key: `semantic_erasure_local:${Math.floor(routeOf(author.accountId)! / 16)}`,
+        queue_partition_key: `semantic_erasure_local:${Math.floor(routeOf(author.accountId)! / 16)}:work`,
         status: 'PENDING',
       },
     ]);

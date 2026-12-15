@@ -17,8 +17,12 @@ There is no account grace or restore. Individual record deletion's thirty days d
 The sole Semantic WorkModule registers `semantic_erasure` for tombstones, `semantic_erasure_local` for bounded
 native continuation and `semantic_erasure_locator` for source/effect delivery. The tombstone effect retains
 agent synchronization, then calls `beginSemanticErasure`; the local continuation enqueues the stable native
-`semantic.erasure.local` workflow under the same effects queue and partition key. Each persisted DBOS step calls
-one `stepSemanticErasure`; the workflow continues between steps without another queue dispatch for every home.
+`semantic.erasure.local` workflow on the effects queue. Each short scheduling effect uses
+`semantic_erasure_local:<partition>`. The long workflow uses `semantic_erasure_local:<partition>:work`.
+Both keys serialize on the same account home within their own role. A workflow waiting for custody cannot
+block the next scheduled effect that durably records and enqueues that same account and deletion time.
+Each persisted DBOS step calls one `stepSemanticErasure`. The workflow continues between steps without a
+separate queue dispatch for each home.
 They share the normal WorkContext, queues, ordering, retries, relays, startup, shutdown and drain. Identity
 publication remains a separate protocol. No cleanup operation restores the deleted account's authority.
 
@@ -438,11 +442,13 @@ unsettled late inbox through `account-erasure-custody.ts`'s `readSemanticErasure
 `SemanticErasureCustody` result contains only `state: 'pending'` and a reason; it is not a terminal certificate or
 receiving receipt. Custody also checks the actual terminal-home `erasure_home` row at partition 4095 against the
 original native T. A missing, reopened or differently bound terminal home remains `local-cleanup`, even if the
-account checkpoint has reached 4096. This point read does not certify historical role coverage. The separate
-persisted custody step releases its connection before a sixty-second durable
-sleep. The queue, partition key and account-and-T workflow ID remain unchanged. Scheduling an already locally
-complete account no longer skips the enqueue. A previously completed DBOS workflow still follows the existing
-`return-existing` policy; enqueueing does not claim that such a workflow has resumed or obtained custody.
+account checkpoint has reached 4096. This point read does not certify historical role coverage.
+If a new role moves the account checkpoint back to `local` below 4096, the custody step checks the native
+version, matching barrier and fence, recorded workflow ID and actual executing workflow. The matching
+workflow resumes bounded local pages on its own key before requesting custody again. Incomplete or
+mismatched evidence keeps the ordinary pending state. Without local or Source progress, the persisted
+custody step releases its connection before a sixty-second durable sleep. Scheduling a locally complete
+account still enqueues with `return-existing`. An enqueue proves neither resumption nor custody.
 
 The available local exports remain `readSemanticErasure` and `stepSemanticErasure`; neither certifies historical
 role coverage or receiving minimization. The adopted Accounts receiving boundary is
