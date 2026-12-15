@@ -113,7 +113,7 @@ async function mutate(
           if (realmParticipation && !realmParticipationMatches(participation.get(time), board.realm_id))
             throw new GrantDeniedError();
         }
-        for (const check of checks) if (!(await check(client, time))) throw new GrantDeniedError();
+        for (const check of checks) if (!(await check(client, time))) throw new ContentNotFoundError();
         return true;
       },
     },
@@ -229,7 +229,7 @@ async function mutate(
         );
         let boardRealmId: string | null = null;
         await mediaParentSnapshot(deps.pool, boardResource.route, context.deadline, async (client) => {
-          if (!(await boardCheck(client, attempt.time))) throw new GrantDeniedError();
+          if (!(await boardCheck(client, attempt.time))) throw new ContentNotFoundError();
           boardRealmId = (await mediaParentBoard(client, boardId)).realm_id;
         });
         if (realmParticipation) {
