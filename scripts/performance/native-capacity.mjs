@@ -41,6 +41,13 @@ export function capacityService() {
     Object.fromEntries(
       [...read(name + '.pressure').matchAll(/^(some|full) .*total=(\d+)$/gm)].map(([, k, n]) => [k, Number(n)]),
     );
+  const scheduling = () =>
+    Object.fromEntries(
+      [...read('cpu.stat').matchAll(/^(nr_periods|nr_throttled|throttled_usec) (\d+)$/gm)].map(([, k, n]) => [
+        k,
+        Number(n),
+      ]),
+    );
   return () => {
     const cpuUs = { total: usage('.'), application: usage(match[2]), postgres: usage(postgres) };
     // The whole check competes for the same 8 GiB. A high-water reading alone
@@ -51,6 +58,7 @@ export function capacityService() {
       application: memory(match[2]),
       postgres: memory(postgres),
       stallUs: { cpu: pressure('cpu'), memory: pressure('memory'), io: pressure('io') },
+      scheduling: scheduling(),
     };
     return { cpuUs, resources };
   };
@@ -177,6 +185,7 @@ export async function nativeCapacity({
   run,
   pid,
   settings,
+  repairTrial,
 }) {
   const consumers = await import('../../services/kernel/src/search/consumer-name.ts');
   const capture = 'book-' + randomUUID();
@@ -353,6 +362,7 @@ export async function nativeCapacity({
   }
   record('steps', Object.fromEntries(steps));
   const brief = {
+    ...(repairTrial && { repairTrial }),
     profile: report.profile,
     status,
     rate,
@@ -448,9 +458,14 @@ export async function nativeCapacity({
   await prices('tables-drained');
   console.info('Capacity audit', JSON.stringify(outcome));
   if (readOnly)
-    return { reference, correct: status === 0 && outcome.stable && outcome.drained && outcome.allBooks === 0 };
+    return {
+      reference,
+      drained: outcome.drained,
+      correct: status === 0 && outcome.stable && outcome.drained && outcome.allBooks === 0,
+    };
   return {
     reference,
+    drained: outcome.drained,
     correct:
       status === 0 &&
       (writeOnly

@@ -538,6 +538,18 @@ for a separate relation thread. Leave `REZICS_CAPACITY_WORKER` unset there
 because the preload sees only the main scheduler. The per-owner grant and
 worker cost reducers reject such partial observations.
 
+To isolate writer collisions, set `REZICS_CAPACITY_REPAIR_ORDER=ABBA` or
+`BAAB` on the disposable fixture with `REZICS_CAPACITY_WORKER=1` and the
+shared executor. Follow a warm-up with four identical offers. For example,
+use `REZICS_CAPACITY_RATE=65,105,105,105,105` with `REZICS_CAPACITY_WRITES=1`.
+The four diagnostic offers route Subject increments to four (A) or sixteen
+(B) rows. Keep all sixteen rows in every repair and activation witness. The
+test changes the same procedure before each offer, even across equal widths.
+It stops on missing drain. Use a second series with reversed order to check
+position effects. These offers receive no capacity credit. Every proof
+retains the order, ordinal and width under `repairTrial`. The warm-up uses
+the installed procedure and records a null width.
+
 Read `visits.json` by zipping `fields` with each row. Rows are grouped by one-based
 `listener`. Use `at` to compare overlapping requests. `listeners` accounts for every
 listener, including idle ones. Each reports row and data session counts. The harness

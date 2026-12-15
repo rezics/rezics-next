@@ -29,6 +29,24 @@ const label = process.env.REZICS_CAPACITY_RUN;
 const population = Number(process.env.REZICS_CAPACITY_POPULATION ?? 0);
 const preparationMs = population ? 4500000 : 720000;
 
+// A disposable clone can compare writer collisions at constant reader cost.
+// Retain all sixteen revisions and every increment, including during a switch.
+// Only change the modulo after the preceding physical census and drain.
+const routing = process.env.REZICS_CAPACITY_REPAIR_ORDER;
+async function routeSubjectWrites(pool: Pool, width: 4 | 16) {
+  if (width !== 4 && width !== 16) throw new RangeError('Invalid Subject writer width');
+  const { rows } = await pool.query(
+    "SELECT search.public_filter_repair_lanes('subjects-g1') AS subject, search.public_filter_repair_lanes('discovery-g1') AS discovery",
+  );
+  expect(rows).toEqual([{ subject: 16, discovery: 4 }]);
+  await pool.query(`CREATE OR REPLACE FUNCTION search.advance_public_filter_repair_authority(target text, home integer) RETURNS void
+    LANGUAGE sql AS $$
+      INSERT INTO search.public_filter_repair_authority AS a(physical_target,lane,revision)
+      VALUES (target,home%least(${width},search.public_filter_repair_lanes(target)),1)
+      ON CONFLICT (physical_target,lane) DO UPDATE SET revision=a.revision+1
+    $$`);
+}
+
 const costHost = new URL('./support/native-listener-host.mjs', import.meta.url);
 
 async function readyListener(cli: Bun.Subprocess, out: string) {
@@ -151,6 +169,17 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
       ![1, 2, 4].includes(listeners)
     )
       throw new Error('Invalid capacity schedule');
+    if (
+      routing !== undefined &&
+      (!['ABBA', 'BAAB'].includes(routing) ||
+        rates.length !== 5 ||
+        rates.slice(1).some((rate) => rate !== rates[1]) ||
+        !['mixed', 'write'].includes(arms[1]!) ||
+        arms.slice(1).some((arm) => arm !== arms[1]) ||
+        process.env.REZICS_CAPACITY_WORKER !== '1' ||
+        relationSessions !== 0)
+    )
+      throw new Error('The Subject routing diagnostic requires a warm-up and four matching observed arms');
     const endpoint = process.env.OPENSEARCH_URL;
     const poolPolicy = readHttpPoolPolicy(process.env.KERNEL_HTTP_POOL_POLICY, sessions, listeners);
     if (!endpoint || process.env.KERNEL_CHECK_DURABLE_DATABASE !== '1')
@@ -283,6 +312,8 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
       const failures: number[] = [];
       let reference: string | undefined;
       for (const [index, rate] of rates.entries()) {
+        const repairLanes = routing && index > 0 ? (routing[index - 1] === 'A' ? 4 : 16) : undefined;
+        if (repairLanes) await routeSubjectWrites(pool, repairLanes);
         // A series is one evolving population. Retain the original reader oracle and mint
         // disjoint command keys even if the same rate appears twice.
         for (const actor of actors) await fixtures.renewCredential(actor, Math.min((seconds + 100) * 1000, 240000));
@@ -292,6 +323,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
           { mode: 0o600 },
         );
         const result = await nativeCapacity({
+          ...(routing && { repairTrial: { order: routing, index, width: repairLanes ?? null } }),
           arm: arms[index],
           root,
           output,
@@ -314,6 +346,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
           settings,
         });
         reference = result.reference;
+        if (routing && !result.drained) throw new Error('Cannot switch routing with an unfinished physical census');
         if (!result.correct) failures.push(index);
       }
       expect(failures).toEqual([]);
