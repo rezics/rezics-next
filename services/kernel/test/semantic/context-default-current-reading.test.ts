@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { Release } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { withConnection, withQueryAccounting, type QueryAccounting } from '../../src/database/pool.ts';
+import { createPool, withConnection, withQueryAccounting, type QueryAccounting } from '../../src/database/pool.ts';
 import { noEffect, runCommand, type CommandTransaction } from '../../src/command/command.ts';
 import { effectsRelay, launchWork, registerEffects, shutdownWork } from '../../src/events/effects.ts';
 import { readCommittedProjectionEnvelope } from '../../src/events/log.ts';
@@ -47,6 +47,7 @@ import { prepareRecordPurgeAuthority } from '../../src/semantic/record-purge-aut
 import { readSemanticRecordSourceSet } from '../../src/semantic/record-source-set.ts';
 import { readCandidateDisclosure } from '../../src/semantic/disclosure.ts';
 import { createDeletionFixture } from './support/deletion-fixture.ts';
+import { signedLinkBirth } from './support/signed-link-birth.ts';
 
 const f = await createDeletionFixture();
 f.actions.push('moderation:hide');
@@ -1239,6 +1240,58 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(ordinaryReceipts.at(-1)).toEqual(ordinaryOutward);
   expect(await checkpoint()).toBe(withdrawalOrigin.position - 1n);
   expect((await readRelated(forwardRoute, ordinarySession!)).body.freshness.caught_up).toBe(true);
+
+  // The target's rename walks an empty inverse. The sparse scan must
+  // repair that stale key before certifying both pages behind this wait.
+  const signed = createPool(process.env.DATABASE_URL!, { pipeline: true });
+  try {
+    const birth = await signedLinkBirth(signed, [partition]);
+    const book = birth.books[0]!;
+    const order = await birth.rename();
+    await f.caughtUp(birth.target);
+    const readBirth = () => readOrdinaryReceipts(book.position);
+    expect(await readBirth()).toEqual([
+      { page_key: `out:${routeOf(book.id)}:0`, receiver_transaction_id: book.attempt },
+    ]);
+    const interrupted = new Error('Rollback the sparse target refresh');
+    await expect(
+      withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          async query(sql, _args, dispatch) {
+            const result = await dispatch();
+            if (sql.includes('INSERT INTO semantic.outbound_link (')) throw interrupted;
+            return result;
+          },
+        },
+        async () => {
+          for (let turn = 0; turn < 16; turn++) await restartedOrdinary.run(partition);
+        },
+      ),
+    ).rejects.toBe(interrupted);
+    const physical = await readBirth();
+    expect(physical.map((page) => page.page_key)).toEqual([
+      `in:${partitionOf(routeOf(birth.target)!)}:0`,
+      `out:${routeOf(book.id)}:0`,
+    ]);
+    const resume = linkProjection(f.pool, nativeRepair, { repairSteps: 8 });
+    for (let turn = 0; turn < 16 && (await readBirth()).length < 3; turn++) await resume.run(partition);
+    expect(await readBirth()).toEqual([expect.objectContaining({ page_key: 'complete' }), ...physical]);
+    expect(
+      (
+        await f.admin.query(
+          `SELECT l.order_key,l.target_revision,n.value::int AS members
+       FROM semantic.outbound_link l JOIN semantic.outbound_link_count n USING(route,subject_id,property,filter_value)
+       WHERE (l.route,l.subject_id,l.target_subject_id)=($1,$2,$3) AND l.present`,
+          [routeOf(book.id), book.id, birth.target],
+        )
+      ).rows,
+    ).toEqual([{ order_key: order, target_revision: 2, members: 1 }]);
+    expect(await checkpoint()).toBe(withdrawalOrigin.position - 1n);
+  } finally {
+    await signed.end();
+  }
+
   await request('POST', `/v1/subjects/${independent}/candidates/${independentSlot.second}:restoreDeleted`, {});
   const restorePosition = await currentPosition();
   await interruptOrdinaryDelivery(restartedOrdinary);
