@@ -26,6 +26,8 @@ import { withReadTransaction } from '../../src/semantic/read.ts';
 import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
 import { resumeIdentityEpochJob, waitIdentityEpochPublished } from '../../src/semantic/identity-epoch-coordinator.ts';
 import type { IdentityJobRef } from '../../src/semantic/identity-epoch-contract.ts';
+import { readIdentityMappingFollowPageAt } from '../../src/semantic/identity-epoch-mapping-follow.ts';
+import { pendingLibraryMappingSQL } from '../../src/semantic/identity-pending-library-mapping-statements.ts';
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
 import { probeAccountIdentityPublication } from '../../src/access/agent-verification-identity.ts';
 import { mergeVerifiedAgent, unmergeVerifiedAgent } from '../../src/access/agent-verification.ts';
@@ -296,9 +298,65 @@ test('released mapping observes pending once and coherently revalidates epoch', 
   await withoutOwner(f, home(unrelated), async () => {
     expect(await store.readMapping(f.pool, unrelated)).toEqual({ state: 'unavailable', reason: 'moved-owner' });
   });
+  // Lose the response after export changed the old generation but before
+  // the Mapping step attested it. The released Follow entry must keep OLD.
+  const dropped = new Error('Lost output export');
+  const failure = await atBoundary(
+    f.deployment,
+    'output-export',
+    'after-commit',
+    async () => {
+      throw dropped;
+    },
+    () => mapToCompletion(f, job!, 3),
+    home(original),
+    original,
+  ).catch((error: unknown) => error);
+  if (!isUnconfirmedCommandCommit(failure)) throw failure;
+  expect(failure.cause).toBe(dropped);
   const mapped = await mapToCompletion(f, job!, 3);
   await store.reconcileStepReceipt(f.pool, mapped.receipt);
   expect((await store.readJob(f.pool, job!))?.mapping).toEqual(mapped);
+
+  // A remapped enrolled original gets its final Mapping receipt only
+  // after ACK. The unchanged singleton and both changed originals must
+  // still appear exactly once in the stream consumed by Follow.
+  const pending = job!;
+  const scope = (
+    await f.admin.query(
+      'SELECT scope_digest FROM semantic.identity_epoch_job WHERE partition_no=$1 AND job_id=$2 AND epoch=$3',
+      [identityJobPartition(pending), pending.jobId, pending.epoch.toString()],
+    )
+  ).rows[0]!.scope_digest;
+  const expected = new Map([
+    [original, current],
+    [current, current],
+    [terminal, terminal],
+  ]);
+  let afterUnit = 0;
+  for (let index = 0; index < 3; index++) {
+    const next = await withReadTransaction(f.pool, (tx) => readIdentityMappingFollowPageAt(tx, pending, afterUnit));
+    if (next?.state !== 'original') throw new Error('Missing native Follow original');
+    expect(next.unit).toBeGreaterThan(afterUnit);
+    afterUnit = next.unit;
+    const id = next.change.original;
+    expect(next.change).toEqual({ original: id, previousTerminal: expected.get(id), terminal });
+    expect(expected.delete(id)).toBe(true);
+    const currentPoint = await withReadTransaction(f.pool, (tx) =>
+      tx.query(pendingLibraryMappingSQL.affected, [routeOf(id), id, pending.jobId, pending.epoch.toString(), scope]),
+    );
+    expect(currentPoint.rows).toHaveLength(1);
+    expect(currentPoint.rows[0]).toMatchObject({
+      terminal,
+      unit: next.unit,
+      ownerEpoch: next.mapping.epoch,
+      transactionId: next.mapping.transactionId,
+      position: next.mapping.position.toString(),
+    });
+  }
+  expect(
+    (await withReadTransaction(f.pool, (tx) => readIdentityMappingFollowPageAt(tx, pending, afterUnit)))?.state,
+  ).toBe('exhausted');
   // Local work complete still supplies no fixed participant publication authority.
   expect(await store.readMapping(f.pool, original)).toEqual({ state: 'pending', original, job: job! });
   expect((await store.readJob(f.pool, job!))?.participants).toEqual({

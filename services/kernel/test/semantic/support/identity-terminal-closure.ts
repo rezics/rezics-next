@@ -17,6 +17,7 @@ import { home, identityEpochDatabase, seedLegacyRoot } from './identity-epoch.ts
 export type Deployment = Awaited<ReturnType<typeof identityEpochDatabase>>;
 export type Boundary =
   | 'export'
+  | 'output-export'
   | 'hold'
   | 'receive'
   | 'install'
@@ -27,6 +28,7 @@ export type Boundary =
   | 'claim-release';
 const boundarySQL: Record<Boundary, RegExp> = {
   export: /INSERT INTO semantic\.identity_epoch_bootstrap_page\b/,
+  'output-export': /SET closure_export_transaction=\$3/,
   hold: /SET closure_successor_ticket=\$3/,
   receive: /INSERT INTO semantic\.identity_epoch_original\(partition_no,generation,original,terminal,/,
   install: /SET closure_state='installed',terminal=\$3/,
@@ -191,7 +193,8 @@ export async function atBoundary<T>(
             : undefined;
       const nativePartition =
         scalar !== undefined &&
-        (boundary === 'install' ||
+        (boundary === 'output-export' ||
+          boundary === 'install' ||
           boundary === 'ack' ||
           boundary === 'hold' ||
           boundary === 'withdraw' ||
