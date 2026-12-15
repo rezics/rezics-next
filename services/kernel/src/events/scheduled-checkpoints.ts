@@ -1,9 +1,10 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection } from '../database/pool.ts';
 import { preparedStatementClient } from '../database/native-source-query.ts';
 import advanceReady from './advance-ready-checkpoint.sql';
 import advance from './advance-scheduled-checkpoints.sql';
+import { isScheduledRelay } from './relay-context.ts';
+export { isScheduledRelay, withScheduledRelay } from './relay-context.ts';
 
 type Home = { partition: number; consumer: string };
 type Checkpoint = Home & {
@@ -12,7 +13,6 @@ type Checkpoint = Home & {
   maintenance?: { event: string; limit: number };
 };
 
-const scheduler = new AsyncLocalStorage<{ pool: Pool; consumer?: string | undefined }>();
 const key = (partition: number, consumer: string) => `${partition}:${consumer}`;
 
 function compareCheckpoints(client: PoolClient, inputs: readonly Checkpoint[]) {
@@ -44,19 +44,6 @@ function compareCheckpoints(client: PoolClient, inputs: readonly Checkpoint[]) {
 /** Commit an unaffected snapshot on its existing checkout if the checkpoint is still available. */
 export async function tryAdvanceCheckpoint(client: PoolClient, input: Checkpoint): Promise<boolean> {
   return (await compareCheckpoints(client, [input])).length > 0;
-}
-
-export function withScheduledRelay<T>(pool: Pool, run: () => Promise<T>, consumer?: string): Promise<T> {
-  return scheduler.run({ pool, consumer }, run);
-}
-
-/** Diagnostic label only. Nested work never acquires admission from a name. */
-export function scheduledConsumer() {
-  return scheduler.getStore()?.consumer;
-}
-
-export function isScheduledRelay(pool: Pool): boolean {
-  return scheduler.getStore()?.pool === pool;
 }
 
 /** Consumer checkpoints on one partition share a freshness row. Keeping each

@@ -4,7 +4,7 @@ import pg from 'pg';
 import { channel } from 'node:diagnostics_channel';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { scheduledConsumer } from '../../../src/events/scheduled-checkpoints.ts';
+import { scheduledConsumer } from '../../../src/events/relay-context.ts';
 
 const label = process.env.REZICS_CAPACITY_RUN;
 if (!label || !/^[a-z0-9]{1,24}$/.test(label)) throw new Error('Missing publisher run label');

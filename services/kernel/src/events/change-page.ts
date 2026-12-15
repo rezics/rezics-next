@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { withConnection } from '../database/pool.ts';
 import type { RelayIntake } from './log.ts';
-import { isScheduledRelay, scheduledConsumer } from './scheduled-checkpoints.ts';
+import { isScheduledRelay, scheduledConsumer } from './relay-context.ts';
 import { parseRows, type Envelope, type LogRow } from './validated-log.ts';
 import read from './read-change-page.sql';
 import advance from './advance-change-page.sql';

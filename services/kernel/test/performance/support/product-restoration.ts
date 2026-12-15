@@ -63,7 +63,10 @@ export async function waitForBookView(
       job?.phase === 'active' &&
       !job.fenced &&
       (await caughtUp(pool, subjectConsumer(prefix, job.generation)));
-    if (state.status === 'ready' && settled) {
+    // A ranked page also reads the independently checkpointed Link view.
+    // Check the actual relay instead of accepting a prepared index alone.
+    const links = await caughtUp(pool, 'semantic_links');
+    if (state.status === 'ready' && settled && links) {
       console.info('Product Book ready', { generation: state.generation, elapsedMs });
       return;
     }
@@ -83,6 +86,7 @@ export async function waitForBookView(
       continue;
     }
     previousStall = stall;
+    const reason = state.status !== 'ready' ? state.reason : !settled ? 'subject' : 'semantic_links';
     if (Date.now() >= reportAt) {
       const { rows } = await pool.query(
         'SELECT after_home FROM search.public_filter_coverage_preparation ORDER BY after_home',
@@ -92,14 +96,15 @@ export async function waitForBookView(
         JSON.stringify({
           elapsedMs,
           subject: job?.phase,
-          reason: state.status === 'ready' ? 'subject' : state.reason,
+          reason,
+          links,
           homes: rows.map((row) => row.after_home),
         }),
       );
       reportAt = Date.now() + 30000;
     }
     if (Date.now() + 500 >= deadline)
-      throw new Error('Publisher preparation failed: ' + (state.status === 'ready' ? 'subject' : state.reason));
+      throw new Error('Publisher preparation failed: ' + reason + (links ? '' : ' (Links behind)'));
     await Bun.sleep(500);
   }
 }
