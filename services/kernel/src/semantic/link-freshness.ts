@@ -4,7 +4,7 @@ import { withBoundedCommandConnection, withBoundedReadConnection } from '../data
 import { preparedStatementClient } from '../database/native-source-query.ts';
 import { BATCH_ENVELOPES, readUnaffectingProjectionSuffixes } from '../events/log.ts';
 import { LINKS_PROJECTED, RELATION_PUBLICATION_PROGRESS } from './events.ts';
-import { linksUnaffected } from './link-projection-inputs.ts';
+import { detailLinksUnaffected, linksUnaffected } from './link-projection-inputs.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { SessionComponent } from '../tokens/session.ts';
@@ -141,6 +141,7 @@ export async function subjectLinksCovered(
   anchor?: SessionComponent,
   observe?: (reason: SubjectLinkWaitReason) => void,
   observeCheckpoint?: (checkpoint: CheckpointTrace) => void,
+  scope: 'partition' | 'public-detail' = 'partition',
 ): Promise<boolean> {
   observe?.('checkpoint-deadline');
   const route = routeOf(subject)!;
@@ -177,7 +178,9 @@ export async function subjectLinksCovered(
     (await readUnaffectingProjectionSuffixes(
       client,
       [{ ...localAnchor, after: BigInt(first.checkpoint_position), through: localAnchor.position }],
-      linksUnaffected,
+      scope === 'public-detail' && !seen.length && !observeMissing
+        ? (envelopes) => detailLinksUnaffected(subject, envelopes)
+        : linksUnaffected,
     ))
   )
     behind = afterAnchor;

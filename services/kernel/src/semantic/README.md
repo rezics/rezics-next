@@ -686,6 +686,13 @@ disclosure and retraction changes. An anonymous Global Book can supply its one c
 native authored envelope under the bounds below. The existing bounded wait keeps its request deadline and admission yield.
 If that proof remains unfinished, the read returns retryable HTTP 503 `semantic_not_ready` with `Retry-After: 1`.
 A successful response admits its bounded relation preview from a caught-up projection or that exact birth witness.
+For an anonymous Global Detail at the unedited original, the holder's outgoing links can already be current
+while the partition checkpoint lags. Prove the complete bounded interval on the display snapshot. In addition
+to neutral events, allow another Subject's validated creation with one ordinary relation event followed by its
+Page dependencies only when the displayed Subject is neither the source nor any target. Two Books can share
+one keyword. Recheck disclosure, pending merges and current reference labels. An edit, missing position,
+ambiguous change or overlap still requires the usual proof. This result cannot cover a supplied session,
+advance a consumer or authorize a standalone relation page.
 Missing, concealed and denied
 subjects are resolved before the projection wait. Standalone relation and inverse windows expose eventual freshness explicitly.
 When an authorized full read finds a checkpoint behind, it can flag its pending causal homes and Subject home in

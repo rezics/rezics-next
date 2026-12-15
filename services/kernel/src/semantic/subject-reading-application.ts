@@ -1737,6 +1737,8 @@ async function readSubjectNative(
         };
         const securityRevision = BigInt(identity.securityRevision);
         const waitUntil = subjectLinkWaitDeadline(deadline);
+        const publicOriginal =
+          mayObserveCompact && summaries.anonymousDetail && identity.revision === 1 && securityRevision === 0n;
         let reason: SubjectLinkWaitReason = 'checkpoint-deadline';
         let covered: boolean;
         try {
@@ -1755,6 +1757,8 @@ async function readSubjectNative(
                   (observed) => {
                     reason = observed;
                   },
+                  undefined,
+                  publicOriginal ? 'public-detail' : 'partition',
                 ),
               waitUntil,
             ));

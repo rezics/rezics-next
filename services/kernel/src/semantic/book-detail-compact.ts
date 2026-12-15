@@ -1,5 +1,5 @@
 import { inlineProjectionSuffixSql, inlineProjectionUnaffected, type InlineProjectionSuffix } from '../events/log.ts';
-import { linksUnaffected } from './link-projection-inputs.ts';
+import { detailLinksUnaffected } from './link-projection-inputs.ts';
 import { capturePublicStampSql, rememberNativeBook, type PublicStamp } from './book-presentation-inputs.ts';
 import type { PoolClient } from 'pg';
 import type { CommandTransaction } from '../command/command.ts';
@@ -200,7 +200,7 @@ export function createBookHolderRead<R extends { property: string }, P>(
             identity.partitionNo,
             identity.epoch,
             BigInt(identity.position),
-            linksUnaffected,
+            (envelopes) => detailLinksUnaffected(row.id, envelopes),
           )
         )
           return;
