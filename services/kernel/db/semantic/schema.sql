@@ -5027,7 +5027,7 @@ END $$;
 
 CREATE FUNCTION semantic.guard_record_source_set() RETURNS trigger
     LANGUAGE plpgsql
-    AS $$
+    AS $_$
 DECLARE owner semantic.record_source_set; first_id uuid; initial semantic.initial_source_member[];
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Immutable Semantic record source set'; END IF;
@@ -5084,7 +5084,7 @@ BEGIN
   NEW.source_hash:=sha256(convert_to(NEW.source_key,'UTF8'));
  END IF;
  RETURN NEW;
-END; $$;
+END; $_$;
 
 
 --
