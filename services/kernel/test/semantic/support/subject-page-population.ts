@@ -6,6 +6,7 @@ import { newId, partitionOf } from '../../../src/route/route.ts';
 import {
   assertGrowthAccessPaths,
   seed,
+  type GrowthCheck,
   type GrowthDatabase,
   type GrowthReport,
   type Row,
@@ -37,6 +38,37 @@ export function assertPublicationHistory(report: GrowthReport) {
 
 type Anchor = { route: number; id: string };
 type Writer = { editor: string; post?(path: string, body: unknown): Promise<unknown> };
+
+export function publicationGrowthPopulation(
+  axis: Axis,
+  anchor: Anchor,
+  options: { writer?: Writer; settleRepair?: () => Promise<void> },
+): Pick<GrowthCheck, 'grow' | 'prepare'> {
+  const { settleRepair } = options;
+  return {
+    async grow(database, scale, previous) {
+      if (settleRepair && previous > 0) await settleRepair();
+      await seedSubjectPagePopulation(database, axis, anchor, { from: previous * 32, to: scale * 32 }, options.writer);
+      // A newly occupied distant home opens a separate bootstrap. Its work
+      // cannot stand in for the explicitly requested anchor's repair step.
+      if (settleRepair && axis === 'population') await settleRepair();
+    },
+    // Enqueue coalesces into pending work. Finish the preceding invocation
+    // so every measured request starts its own full native window.
+    ...(settleRepair && { prepare: settleRepair }),
+  };
+}
+
+export function assertPublicationSourceAccess(report: GrowthReport) {
+  assertGrowthAccessPaths(report.name, report.samples, [
+    'semantic.subject',
+    'semantic.term_head',
+    'semantic.fact',
+    'semantic.revision',
+    'semantic.candidate',
+    'semantic.outbound_link',
+  ]);
+}
 
 async function anchorTransaction(db: GrowthDatabase, anchor: Anchor) {
   const {

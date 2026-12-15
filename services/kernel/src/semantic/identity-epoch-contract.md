@@ -1727,8 +1727,9 @@ caller receipt or proof document is accepted. A missing, moved, revoked or chang
 source effect. An active closure is eligible only without an outstanding successor or export obligation. An
 incompatible or missing binding refuses without changing custody.
 
-Point withdrawal changes only that mapping's closure state and current-command mutation XID through the
-existing fields. It preserves the Original rows, group generation, version, membership and counters. It neither
+Point withdrawal changes the mapping's closure state and current-command mutation XID.
+A membership withdrawal also records the last member transaction and its XID.
+It preserves the Original rows, group generation, version, membership and counters. It neither
 claims a foreign successor/claim nor clears one, and it supplies no participant ACK, disposal or refund. The
 current command's mutation XID binds the actual Source write; another job, unit, command or stale source image
 cannot consume it. Same-unit replay uses its actual retained native effect rather than withdrawing again.
@@ -1762,6 +1763,63 @@ withdrawn logical state. Pre-export exclusion may recognize a withdrawn point on
 same-job image/frame and mutation binding; the ordinary reservation/foreign-claim refusal remains in force.
 No new job, queue, generation, scope authority, guard exception, retry or deadline is introduced.
 
+#### Membership in a pending output
+
+A membership write advances the owning terminal's dirty head. After the ordinary destination fence and gate,
+a distinct enrolled terminal must also enter point withdrawal for this one member. Match the non-self gate's
+original, current command, job, epoch, scope and held local input. Keep every previous registration,
+installation and ACK proof. A pending foreign input cannot borrow local membership authority.
+
+The member may sort before its terminal. In that order the withdrawn point's existing withdrawal transaction
+and XID identify the last member command. Its non-self gate, effect, commit and mapping row must share the
+same XID. Require the settled dirty head and unchanged immediate successor. A subsequent member replaces the
+marker. The terminal's Source consumes it and stamps its own Source effect. Membership never stamps a Source
+effect. If the terminal already moved, its committed self gate supplies the old terminal. Require the same
+job's stamped Source and mapping commits, the latter still owning the point or followed by the exact member
+marker. Verify the pinned previous generation, version, incarnation, original and admission receipts before
+any membership write. Retire the command mutation XID on each success.
+
+When the deterministic remainder is a same-home imported alias, its dormant creation group can still occupy
+the header address. Only an unavailable, unclaimed singleton with the original member's physical creation
+XID and an empty bridge and slot range qualifies. Require the acquired old group, held installed input,
+matching replacement, same-job remap, current Source image and no competing closure claim, reservation
+or successor. Delete that obsolete legacy member and install the pending header atomically. Roll back
+the entire header turn on a broken witness. Every claimed input survives for the ordinary release path.
+
+#### Output closure before mapping completion
+
+Count actual withdrawn Sources on the existing output descriptors. Only outputs with a nonzero count
+need enrollment. After all headers commit, seek one raw member by partition, output generation and original.
+Check its presence, terminal, Source owner and Source stamp. Verify the pending header's exact creator,
+admission receipt, job, epoch, scope, generation and incarnation. A genuine legacy Source stays on its
+existing path. A withdrawn Source stays unavailable while the ordinary mapping frontier advances through
+five bounded phases.
+
+1. The Source checks its committed latest image, settled dirty revision, direct redirect, held enrollment,
+   self gate and job custody. Export the exact new revision, generation and incarnation under a native
+   bootstrap commit. The original Source effect identifies this enrollment.
+2. Register that export on the pending directory's already allocated Original under its native bootstrap commit.
+3. Install the registration at the Source under an independent native bootstrap commit.
+4. Promote the exact registered Original only after reading the committed installation. The promotion and
+   its mapping effect have the same owner transaction and XID.
+5. ACK the Source under its own native bootstrap commit after verifying that promotion. The final Mapping
+   command rechecks the ACK, gate and fence and captures the actual active Source image. Ordinary pending
+   readers and both fixed participants retain their own checks.
+
+Each phase uses a persisted mapping plan, a separately released peer read and current-home admission.
+A lost result resumes from its exact post-state and native receipt. A different recipient, stale pin or
+changed owner cannot substitute. These commits create no new directory, generation or queue and release no
+input claims. Publication still requires reconciled Search and Library receipts.
+
+For N keys in outputs requiring enrollment and W withdrawn keys, the added traversal spends
+`N - W + 5W = N + 4W` mapping units and at most `4W` additional bootstrap commands before retries.
+Each enrolled output has at most 4,096 originals and there are at most two outputs. The last key seeks a
+second row to reject excess membership. Check the actual activated total before completing that output.
+Each enrollment cursor has seven or fewer scalar entries. The retained plan and result still fit the
+existing 2 KiB frontier and 4 KiB payload limits. A member adds one begin and complete pair to its
+existing command and a dormant header adds one singleton replacement statement. Native callbacks,
+trigger writes, erasure capture, auxiliary seeks and retry work still count.
+
 Decision: bootstrap excludes an unchanged native birth only through the same revision-1, self-mapping,
 self-gate, native transaction and XID proof used by installation, with its actual settled source head.
 The creation mapping records that dirty head in the creation transaction; a default revision is not custody.
@@ -1781,6 +1839,13 @@ discarding a converted or changed source.
 A mapping source effect can change its gate and source while the input generation remains pinned. Its transient
 payload is deleted after the next control acknowledgement and is not later proof. Effect existence, a closed
 hold, origin, IDs, clocks, withdrawn state or a typed creation event cannot replace the stored source image.
+
+For a Source unit the control home locks the pending job and checks its current scope, receipt and intent
+against the released read. Its plan digest binds the exact decision bytes, including the job, epoch, unit,
+original, previous and new terminals, and plan hash. The Source home checks that digest on the effect in its
+own transaction together with the local fence and gate. It rechecks the redirect, release and account-agent
+conditions before mutating the original. It never needs read access to another home's job row. A changed
+decision aborts every local write. The same durable intent can be retried with the original decision.
 
 The effect row retains nullable `source_image_version`, a 32-byte `source_image_digest`, and nullable
 `source_original` and `source_action`. Version 1 is current. NULL stays unproved; nothing backfills an old row.

@@ -432,10 +432,10 @@ END; $$;
 
 
 --
--- Name: apply_identity_epoch_mapping_source(integer, uuid, uuid, uuid, text, uuid, uuid, bigint, text, integer); Type: FUNCTION; Schema: semantic; Owner: -
+-- Name: apply_identity_epoch_mapping_source(integer, uuid, uuid, uuid, text, uuid, uuid, bigint, text, integer, text); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
-CREATE FUNCTION semantic.apply_identity_epoch_mapping_source(r integer, id uuid, previous uuid, destination uuid, release_digest text, tid uuid, p_job uuid, p_job_epoch bigint, effect_scope text, effect_unit integer) RETURNS void
+CREATE FUNCTION semantic.apply_identity_epoch_mapping_source(r integer, id uuid, previous uuid, destination uuid, release_digest text, tid uuid, p_job uuid, p_job_epoch bigint, effect_scope text, effect_unit integer, p_decision text) RETURNS void
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -444,6 +444,7 @@ DECLARE
   revision_no integer;
   sequence_no integer;
   actual uuid;
+  claim jsonb;
   decision jsonb;
   intent jsonb;
   verification text;
@@ -459,6 +460,7 @@ BEGIN
            (r,id,id,e.job_id,e.job_epoch,e.transaction_id)
       WHERE (e.partition_no,e.job_id,e.job_epoch,e.unit,e.scope_digest,e.transaction_id)=
             (r/16,p_job,p_job_epoch,effect_unit,effect_scope,tid)
+        AND e.plan_digest=encode(sha256(convert_to(p_decision,'UTF8')),'hex')
         AND e.xmin::text=pg_current_xact_id()::text AND f.xmin=e.xmin AND g.xmin=e.xmin
     )
   THEN RAISE EXCEPTION 'identity_effect_stale'; END IF;
@@ -466,10 +468,19 @@ BEGIN
   SELECT * INTO STRICT s FROM semantic.subject WHERE route=r AND subject_id=id FOR UPDATE;
   SELECT target,sequence INTO actual,sequence_no FROM semantic.redirect
     WHERE route=r AND subject_id=id ORDER BY sequence DESC LIMIT 1;
-  SELECT j.receipt,j.intent INTO STRICT decision,intent FROM semantic.identity_epoch_job j
-    WHERE j.partition_no=(get_byte(uuid_send(p_job),10)*256+get_byte(uuid_send(p_job),11))/16
-      AND j.job_id=p_job AND j.epoch=p_job_epoch AND j.scope_digest=effect_scope AND j.state='pending'
-      AND j.intent->>'release'=release_digest;
+  -- The job is on a released home. Use only the exact decision admitted
+  -- for this unit, while checking the current local owner and redirect.
+  claim:=p_decision::jsonb;
+  decision:=claim->'receipt';
+  intent:=claim->'intent';
+  IF (claim->>'job',claim->>'epoch',claim->>'scope',claim->>'unit',
+      claim->>'original',claim->>'previous',claim->>'destination',intent->>'release')
+     IS DISTINCT FROM
+     (p_job::text,p_job_epoch::text,effect_scope,effect_unit::text,
+      id::text,previous::text,destination::text,release_digest)
+     OR coalesce(decision->>'kind','') NOT IN ('subject.merge','account-agent.verify','account-agent.unverify')
+     OR coalesce(intent->>'kind','') NOT IN ('merge','repoint','unmerge')
+  THEN RAISE EXCEPTION 'identity_effect_stale'; END IF;
   IF m.terminal IS DISTINCT FROM previous OR coalesce(actual,id) IS DISTINCT FROM previous
     OR NOT EXISTS (
       SELECT 1 FROM core.partition p WHERE p.partition_no=r/16 AND p.epoch=m.owner_epoch AND p.write_state='active'
@@ -1540,19 +1551,6 @@ BEGIN
     RETURN false;
   END IF;
 
-  -- An executor may offer an original only by its authenticated receipt.
-  -- Unrecognized keys and copies retain independent scalar capture.
-  IF nullif(current_setting('semantic.birth_receipt',true),'') IS NOT NULL THEN
-    IF p_store IN ('subject','record_source_set') AND NOT EXISTS (
-        SELECT FROM semantic.erasure_provenance p WHERE p.partition_no=p_home AND p.transaction_id=p_tx
-      ) THEN
-      INSERT INTO semantic.erasure_original(partition_no,transaction_id) VALUES (p_home,p_tx);
-    END IF;
-    IF EXISTS (SELECT FROM semantic.erasure_original o CROSS JOIN LATERAL unnest(o.images || o.continuation) f
-               WHERE o.partition_no=p_home AND o.transaction_id=p_tx AND o.xmin::text=pg_current_xact_id()::text
-                 AND f.store=p_store AND f.record_key=p_key) THEN RETURN true; END IF;
-  END IF;
-
   SELECT b.principal_id, p.position INTO actor, native_position
   FROM core.partition p JOIN editorial.write_basis b ON b.partition_no=p.partition_no AND b.transaction_id=p_tx
   WHERE p.partition_no=p_home AND b.principal_kind='account' AND b.position=p.position
@@ -1729,6 +1727,23 @@ DECLARE
 BEGIN
  IF NOT coalesce(funded,false) OR p_store NOT IN ('identity_epoch_receiving_plan','identity_epoch_receiving_record',
     'identity_epoch_receiving_effect','identity_epoch_receiving_custody','identity_epoch_effect_receipt','identity_epoch_step') THEN
+  -- Only the original capture trigger can bind a signed receipt to its
+  -- actor and native images. The setting nominates a receipt. Match the
+  -- actual store and key on this transaction's original before returning.
+  IF p_tx=native_tx AND p_store NOT IN ('write_basis','outbound_link','inbound_link')
+     AND nullif(current_setting('semantic.birth_receipt',true),'') IS NOT NULL THEN
+   IF p_store IN ('subject','record_source_set') THEN
+    IF NOT EXISTS(SELECT FROM semantic.erasure_provenance p
+                  WHERE p.partition_no=p_home AND p.transaction_id=p_tx) THEN
+     INSERT INTO semantic.erasure_original(partition_no,transaction_id) VALUES(p_home,p_tx);
+    END IF;
+   END IF;
+   IF EXISTS (
+      SELECT FROM semantic.erasure_original o CROSS JOIN LATERAL unnest(o.images || o.continuation) f
+      WHERE o.partition_no=p_home AND o.transaction_id=p_tx AND o.xmin::text=pg_current_xact_id()::text
+        AND f.store=p_store AND f.record_key=p_key
+   ) THEN RETURN; END IF;
+  END IF;
   PERFORM semantic.capture_erasure_roles_unfunded(p_home,p_store,p_key,p_tx);
   RETURN;
  END IF;
@@ -2659,7 +2674,7 @@ BEGIN
             AND b.xmin::text=xid_now) AS actor,
          (SELECT ss.erasure_key FROM semantic.record_source_set ss
           WHERE (ss.partition_no,ss.transaction_id)=(p_home,p_tx)
-            AND ss.sealed AND ss.native_xid=xid_now AND ss.members<=6) AS set_key,
+            AND ss.sealed AND ss.native_xid=xid_now AND ss.members<=9) AS set_key,
          (SELECT o.subject::uuid FROM core.outbox o
           WHERE (o.partition_no,o.position,o.event_seq)=(p_home,c.position,0)
             AND (o.epoch,o.type,o.payload_state)=(c.epoch,'com.rezics.subject.created.v1','present')
@@ -2728,18 +2743,19 @@ BEGIN
       FROM semantic.record_source_set s CROSS JOIN LATERAL unnest(s.initial_sources) a
       WHERE (s.partition_no,s.transaction_id)=(p_home,p_tx)
         AND s.erasure_key=head.set_key AND s.native_xid=xid_now AND s.sealed AND a.subject_id=head.item
-    LIMIT 18
+    LIMIT 24
   )
   SELECT array_agg(ROW(a.store,a.record_key,a.slot_id,a.candidate_id,NULL,a.release)::semantic.original_role_image)
     INTO items FROM artifacts a;
-  IF cardinality(items)>17
+  IF cardinality(items)>23
      OR EXISTS (SELECT FROM semantic.candidate c WHERE (c.route,c.subject_id)=(head.route,head.item))
      OR EXISTS (SELECT FROM unnest(items) f JOIN semantic.erasure_copy_role r
                 ON (r.partition_no,r.store,r.record_key,r.transaction_id)=(p_home,f.store,f.record_key,p_tx))
      THEN RETURN NULL; END IF;
 
-  -- Leave room for the sole basis in the primary twelve. The eighteenth
-  -- non-basis image above is an overflow sentinel, never an omitted role.
+  -- Reserve one basis in the primary twelve. A continuation contains
+  -- two roles per image and fits at most (100 - 4) / (2 * 4) images.
+  -- A 24th non-basis image is the overflow witness, never a truncated role.
   IF cardinality(items)>11 THEN
     NEW.continuation:=items[12:cardinality(items)];
     items:=items[1:11];
@@ -2905,6 +2921,19 @@ BEGIN
  IF TG_OP='UPDATE' THEN
   -- These are first-version Facts of a new Subject. Candidate sources,
   -- earlier versions and inherited attribution use the scalar path below.
+  -- Every inline record has its own opaque key. Validate their coverage
+  -- as a set on the same live packet, including its continuation. A miss
+  -- retains the ordinary per-member receipt and scalar capture.
+  IF nullif(current_setting('semantic.birth_receipt',true),'') IS NOT NULL
+     AND nullif(current_setting('semantic.erasure_native_transaction',true),'')::uuid=NEW.transaction_id
+     AND EXISTS (
+       SELECT FROM semantic.erasure_original o
+       WHERE (o.partition_no,o.transaction_id)=(NEW.partition_no,NEW.transaction_id)
+         AND o.xmin::text=pg_current_xact_id()::text
+         AND ARRAY(SELECT i.record_key FROM unnest(o.images || o.continuation) i
+                   WHERE i.store='record_source_set_member')
+             @> ARRAY(SELECT m.erasure_key FROM unnest(NEW.initial_sources) m)
+     ) THEN RETURN NULL; END IF;
   FOR source_row IN SELECT * FROM unnest(NEW.initial_sources) LOOP
    PERFORM semantic.capture_erasure_roles(NEW.partition_no,'record_source_set_member',source_row.erasure_key,NEW.transaction_id);
   END LOOP;
@@ -6158,7 +6187,7 @@ CREATE TABLE semantic.erasure_original (
     identity_epoch bigint NOT NULL,
     images semantic.original_role_image[] NOT NULL,
     continuation semantic.original_role_image[],
-    CONSTRAINT erasure_original_continuation_check CHECK (((continuation IS NULL) OR ((cardinality(images) = 12) AND (cardinality(continuation) >= 1) AND (cardinality(continuation) <= 6)))),
+    CONSTRAINT erasure_original_continuation_check CHECK (((continuation IS NULL) OR ((cardinality(images) = 12) AND (cardinality(continuation) >= 1) AND (cardinality(continuation) <= 12)))),
     CONSTRAINT erasure_original_images_check CHECK (((cardinality(images) >= 6) AND (cardinality(images) <= 12))),
     CONSTRAINT erasure_original_position_check CHECK (("position" > 0))
 );
@@ -8365,6 +8394,31 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
+
+
+--
+-- Name: retain_revision_source_loss(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.retain_revision_source_loss() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $_$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    RAISE EXCEPTION 'Revision source loss cannot be supplied' USING ERRCODE = '23514';
+  END IF;
+  IF NEW.source_unavailable IS DISTINCT FROM OLD.source_unavailable THEN
+    RAISE EXCEPTION 'Revision source loss is immutable' USING ERRCODE = '23514';
+  END IF;
+  -- An agent self-reference is native attribution. An unrecognized source
+  -- that loses its payload cannot prove the same origin.
+  IF OLD.source->>'subject' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    AND OLD.source = jsonb_build_object('kind','agent','subject',OLD.source->>'subject')
+  THEN RETURN NEW; END IF;
+  NEW.source_unavailable := true;
+  RETURN NEW;
+END;
+$_$;
 
 
 --
@@ -14803,6 +14857,7 @@ CREATE TABLE semantic.revision (
     erasure_key bigint DEFAULT nextval('semantic.erasure_record_key'::regclass) NOT NULL,
     term_changes jsonb,
     term_support integer[],
+    source_unavailable boolean DEFAULT false NOT NULL,
     CONSTRAINT revision_kind_check CHECK ((kind = ANY (ARRAY['create'::text, 'propose'::text, 'accept'::text, 'reject'::text, 'adopt'::text, 'merge'::text, 'retract'::text, 'identity'::text, 'terms'::text]))),
     CONSTRAINT revision_release_check CHECK ((release ~ '^sha256:[0-9a-f]{64}$'::text)),
     CONSTRAINT revision_revision_check CHECK ((revision >= 1)),
@@ -22179,6 +22234,20 @@ CREATE TRIGGER revision_immutable BEFORE DELETE OR UPDATE ON semantic.revision F
 --
 
 CREATE TRIGGER revision_immutable_truncate BEFORE TRUNCATE ON semantic.revision FOR EACH STATEMENT EXECUTE FUNCTION semantic.prevent_revision_mutation();
+
+
+--
+-- Name: revision revision_source_insert; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER revision_source_insert BEFORE INSERT ON semantic.revision FOR EACH ROW WHEN (new.source_unavailable) EXECUTE FUNCTION semantic.retain_revision_source_loss();
+
+
+--
+-- Name: revision revision_source_loss; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER revision_source_loss BEFORE UPDATE OF source ON semantic.revision FOR EACH ROW WHEN (((NULLIF(old.source, 'null'::jsonb) IS NOT NULL) AND (NULLIF(new.source, 'null'::jsonb) IS NULL))) EXECUTE FUNCTION semantic.retain_revision_source_loss();
 
 
 --

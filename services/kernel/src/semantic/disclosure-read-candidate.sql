@@ -6,6 +6,11 @@ WITH input AS NOT MATERIALIZED (
 SELECT s.visibility,
        s.security_revision::text AS security_revision,
        (c.candidate_id IS NOT NULL OR f.statement_id IS NOT NULL) AS known,
+       -- A proposal is unique. On the compact path two operations already
+       -- require the ordinary locator and independent selected-source read.
+       CASE WHEN c.candidate_id IS NOT NULL THEN c.property WHEN f.sole THEN f.property END AS property,
+       CASE WHEN c.candidate_id IS NOT NULL THEN c.slot_id WHEN f.sole THEN f.slot_id END::text AS slot_id,
+       CASE WHEN c.candidate_id IS NOT NULL THEN c.relation WHEN f.sole THEN f.relation END AS relation,
        (coalesce(c.erasure_private,false) OR EXISTS (
          SELECT 1 FROM semantic.retraction t WHERE t.route = i.route
            AND t.subject_id = i.subject_id AND t.candidate_id = i.candidate_id
@@ -18,19 +23,35 @@ JOIN semantic.subject s
 LEFT JOIN semantic.candidate c
   ON c.route = i.route AND c.subject_id = s.subject_id AND c.candidate_id = i.candidate_id
 LEFT JOIN LATERAL (
-  -- Seek the requested statement in fact_statement_identity order. A path
-  -- parameterized by the Subject row can walk unrelated slots on a hot Book.
-  SELECT fact.statement_id
-  FROM semantic.fact fact
-  WHERE fact.route = i.route AND fact.subject_id = i.subject_id AND fact.statement_id = i.candidate_id
-    AND fact.kind = 'statement' AND fact.operation = 'assert'
-    AND NOT EXISTS (
-      SELECT 1 FROM semantic.fact newer
-      WHERE newer.route = i.route AND newer.subject_id = i.subject_id
-        AND newer.statement_id = i.candidate_id AND newer.slot_id = fact.slot_id
-        AND newer.log_seq > fact.log_seq
-    )
-  ORDER BY fact.log_seq DESC LIMIT 1
+  -- Seek the newest operation for this identity. An assertion at the
+  -- highest sequence is necessarily current in its own slot. A retraction
+  -- only rules out its own slot, so keep the exact other-slot fallback.
+  SELECT head.statement_id, head.slot_id, head.property, head.relation, head.sole
+  FROM (
+    SELECT recent.*, count(*) OVER () = 1 AS sole
+    FROM (
+      SELECT fact.statement_id, fact.slot_id, fact.operation, fact.log_seq,
+             fact.property, fact.relation
+      FROM semantic.fact fact
+      WHERE fact.route = i.route AND fact.subject_id = i.subject_id AND fact.statement_id = i.candidate_id
+        AND fact.kind = 'statement'
+      ORDER BY fact.log_seq DESC LIMIT 2
+    ) recent
+    ORDER BY recent.log_seq DESC LIMIT 1
+  ) head
+  WHERE CASE WHEN head.operation = 'assert' THEN true ELSE (
+    SELECT true
+    FROM semantic.fact fact
+    WHERE fact.route = i.route AND fact.subject_id = i.subject_id AND fact.statement_id = i.candidate_id
+      AND fact.kind = 'statement' AND fact.operation = 'assert' AND fact.slot_id <> head.slot_id
+      AND NOT EXISTS (
+        SELECT 1 FROM semantic.fact newer
+        WHERE newer.route = i.route AND newer.subject_id = i.subject_id
+          AND newer.statement_id = i.candidate_id AND newer.slot_id = fact.slot_id
+          AND newer.log_seq > fact.log_seq
+      )
+    ORDER BY fact.log_seq DESC LIMIT 1
+  ) END
 ) f ON true
 LEFT JOIN semantic.statement_disclosure d
   ON d.route = i.route AND d.subject_id = s.subject_id AND d.candidate_id = i.candidate_id AND (NOT d.disclosed OR EXISTS (SELECT 1 FROM semantic.retraction t

@@ -96,13 +96,13 @@ beforeAll(async () => {
   for (const action of actions) await real.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', action);
 }, 60_000);
 
-async function post(path: string, body: unknown, status = 200, key = randomUUID()) {
+async function post(path: string, body: unknown, status = 200, key = randomUUID(), bearer = real.bearer('editor')) {
   const send = () =>
     app.handle(
       new Request(`http://kernel.test${path}`, {
         method: 'POST',
         headers: {
-          authorization: `Bearer ${real.bearer('editor')}`,
+          authorization: `Bearer ${bearer}`,
           'content-type': 'application/json',
           'idempotency-key': `"${key}"`,
         },
@@ -565,3 +565,135 @@ test('publication original language follows current public names ranks fallback 
   await post(`/v1/subjects/${fallback.id}/candidates/${candidate}:hide`, { reason: 'Withhold original name' });
   expect((await current(fallback)).originalLanguage).toBe('en');
 });
+
+test('a live native witness cannot expose a withdrawn imported label after a term correction', async () => {
+  const extra = ['subject:batch_write', 'source_fence:takedown'];
+  for (const action of extra) await real.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', action);
+  const bearer = await real.bearerFor('editor', [...actions, ...extra]);
+  const externalId = randomUUID();
+  const batch = await post(
+    '/v1/subjects:batchWrite',
+    {
+      commands: [
+        {
+          op: 'create',
+          key: randomUUID(),
+          source: {
+            source: 'openlibrary',
+            external_id: externalId,
+            record_revision: '1',
+            digest: 'c'.repeat(64),
+            converter_revision: 'openlibrary@1',
+            field_group: 'facts',
+          },
+          subject: { type: 'schema:Book', labels: { en: 'Imported' } },
+        },
+      ],
+    },
+    200,
+    randomUUID(),
+    bearer,
+  );
+  expect(batch.results[0].status).toBe(201);
+  const id = batch.results[0].value.id as string;
+  const subject = { route: routeOf(id)!, id };
+  const corrected = await app.handle(
+    new Request(`http://kernel.test/v1/subjects/${id}/terms`, {
+      method: 'PATCH',
+      headers: {
+        authorization: `Bearer ${bearer}`,
+        'content-type': 'application/json',
+        'idempotency-key': `"${randomUUID()}"`,
+        'if-match': '"1"',
+      },
+      body: JSON.stringify({ labels: { en: 'Corrected', ja: 'Native' } }),
+    }),
+  );
+  expect(corrected.status).toBe(200);
+  await select(id, await proposal(id, 'fr'));
+  const { createSubjectPagePublicationStore } = await import('../../src/semantic/subject-page-publication-store.ts');
+  const store = createSubjectPagePublicationStore({ pool, access: access!, clock, routeKey });
+  const native = { language: 'ja', value: 'Native' };
+  expect(await store.readCurrent(subject)).toMatchObject({
+    id,
+    originalLanguage: 'fr',
+    labels: [{ language: 'en', value: 'Corrected' }, native],
+  });
+
+  await post(
+    '/v1/sourceFences:takedown',
+    {
+      source: 'openlibrary',
+      externalId,
+      fieldGroup: 'facts',
+      reason: 'Withdraw the imported term',
+    },
+    200,
+    randomUUID(),
+    bearer,
+  );
+  const withdrawnAt = liveTime;
+  // No relay or repair has run. The en head still depends on its original
+  // support, even though the current fact and ja share a native edit.
+  const visible = await store.readCurrent(subject);
+  expect(visible?.id).toBe(id);
+  expect(visible?.originalLanguage).toBe('fr');
+  expect(visible?.labels).toEqual([native]);
+
+  const { readSubjectPageLabel } = await import('../../src/semantic/subject-page-publication-native.ts');
+  // A named account creates the native node and label in one transaction.
+  const { ensureAccountAgent } = await import('../../src/semantic/account-agents.ts');
+  const birth = await ensureAccountAgent(pool, {
+    account: accounts.editor,
+    kind: 'person',
+    name: 'Native pair',
+    language: 'en',
+  });
+  expect(birth.created).toBe(true);
+  const agent = { route: routeOf(birth.subject.id)!, id: birth.subject.id };
+  const origins = await admin.query(
+    `SELECT count(*)::int AS revisions,count(DISTINCT recorded_transaction_id)::int AS transactions
+     FROM semantic.revision WHERE route=$1 AND subject_id=$2`,
+    [agent.route, agent.id],
+  );
+  expect(origins.rows).toEqual([{ revisions: 2, transactions: 1 }]);
+  const client = await admin.connect();
+  try {
+    await client.query('BEGIN');
+    expect((await readSubjectPageLabel(client, agent, 'en', routeKey))?.state.shown).toBe(true);
+    const withdrawn = await readSubjectPageLabel(client, subject, 'en', routeKey);
+    expect(withdrawn?.state.shown).toBe(false);
+    expect(withdrawn?.dependencies.map(({ kind }) => kind)).toEqual(['source-fence']);
+    // A takedown can precede the reverse edge. Charge its original time even
+    // when the repair has no delivery or prior generation to inherit.
+    const { createSubjectPageComponentReader } = await import('../../src/semantic/subject-page-publication-reader.ts');
+    const [observed] = await createSubjectPageComponentReader(
+      client,
+      subject,
+      routeKey,
+    )([{ component: { kind: 'label', key: 'en' } }]);
+    expect(observed).toMatchObject({ after: { shown: false }, evidence: 'known' });
+    expect(new Date(observed!.effectiveAt!).toISOString()).toBe(withdrawnAt);
+    expect((await readSubjectPageLabel(client, subject, 'ja', routeKey))?.state.shown).toBe(true);
+    // A missing or ambiguous revision cannot prove a native origin. Exercise
+    // the actual recovery reader without committing damaged fixture state.
+    const conflicting = await client.query(
+      `INSERT INTO semantic.revision(route,subject_id,revision,kind,release,recorded_transaction_id)
+       SELECT route,subject_id,1000,'identity',release,recorded_transaction_id
+       FROM semantic.revision WHERE route=$1 AND subject_id=$2 AND revision=1`,
+      [subject.route, id],
+    );
+    expect(conflicting.rowCount).toBe(1);
+    expect(await readSubjectPageLabel(client, subject, 'en', routeKey)).toBeUndefined();
+    const missing = await client.query(
+      `UPDATE semantic.term_head SET support_transaction_id=$3
+       WHERE route=$1 AND subject_id=$2 AND kind='label' AND language='en'`,
+      [subject.route, id, randomUUID()],
+    );
+    expect(missing.rowCount).toBe(1);
+    expect(await readSubjectPageLabel(client, subject, 'en', routeKey)).toBeUndefined();
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
+}, 60_000);

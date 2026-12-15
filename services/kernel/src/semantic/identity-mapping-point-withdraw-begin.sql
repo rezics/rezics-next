@@ -1,7 +1,8 @@
 WITH args AS MATERIALIZED (
  SELECT $1::integer AS home,$2::uuid AS job,$3::bigint AS job_epoch,$4::integer AS unit,
   $5::text AS scope_digest,$6::text AS plan_digest,$7::uuid AS frame,
-  $8::integer AS route,$9::uuid AS original,$10::jsonb AS inputs,$11::boolean AS foreign_unregistered
+  $8::integer AS route,$9::uuid AS original,$10::jsonb AS inputs,$11::boolean AS foreign_unregistered,
+  $12::uuid AS member
 ), effect AS MATERIALIZED (
  SELECT e.* FROM semantic.identity_epoch_mapping_effect e
  WHERE e.partition_no=(SELECT home FROM args) AND e.job_id=(SELECT job FROM args) AND e.job_epoch=(SELECT job_epoch FROM args)
@@ -27,13 +28,52 @@ WITH args AS MATERIALIZED (
    AND f.job_epoch=e.job_epoch AND f.transaction_id=e.transaction_id
    AND f.xmin::text=pg_current_xact_id()::xid::text
  WHERE (SELECT count(*) FROM gates)=1
+  AND EXISTS(SELECT 1 FROM gates g JOIN args a ON g.original=coalesce(a.member,a.original)
+    WHERE a.member IS DISTINCT FROM a.original)
 ), input AS MATERIALIZED (
  SELECT * FROM jsonb_to_recordset((SELECT inputs FROM args))
   AS i(terminal uuid,generation uuid,basis_version bigint,control_partition integer,owner_epoch integer)
  WHERE jsonb_array_length((SELECT inputs FROM args)) BETWEEN 1 AND 2
+), member_commit AS MATERIALIZED (
+ -- A member can sort before the terminal. Its own committed point must still
+ -- own the row and the member gate. Never treat it as a stamped Source.
+ SELECT prior.source_image_digest
+ FROM args i JOIN frame valid ON true JOIN owner p ON true
+ JOIN semantic.identity_epoch_mapping m ON (m.route,m.original)=(i.route,i.original)
+ JOIN semantic.identity_epoch_native_commit n ON (n.partition_no,n.transaction_id)=(p.partition_no,m.closure_withdraw_transaction)
+  AND n.purpose='mapping' AND n.epoch=p.epoch AND n.position<=p.position
+  AND n.xmin=m.xmin AND n.xmin::text=m.closure_withdraw_xid
+ JOIN semantic.identity_epoch_mapping_effect prior ON (prior.partition_no,prior.transaction_id)=(n.partition_no,n.transaction_id)
+  AND prior.xmin=n.xmin AND prior.job_id=i.job AND prior.job_epoch=i.job_epoch AND prior.scope_digest=i.scope_digest
+  AND prior.unit<i.unit AND prior.source_action IS NULL AND prior.source_original IS NULL
+  AND prior.source_image_version=1 AND octet_length(prior.source_image_digest)=32
+ JOIN semantic.identity_epoch_home_gate previous ON (previous.route,previous.destination,previous.recorded_transaction_id)=
+  (m.route,m.original,n.transaction_id) AND previous.xmin=n.xmin AND previous.original<>m.original
+  AND previous.pending_job=i.job AND previous.pending_epoch=i.job_epoch
+ WHERE m.closure_state='withdrawn'
+), mapped_terminal AS MATERIALIZED (
+ -- When the terminal sorts first, its control address and Source revision
+ -- have already changed. Require its own mapping commit and destination gate
+ -- before joining the pinned old generation below, never the fresh output.
+ SELECT m.original,self_gate.terminal AS previous_terminal
+ FROM args i JOIN frame valid ON true JOIN owner p ON true
+ JOIN semantic.identity_epoch_mapping m ON (m.route,m.original)=(i.route,i.original)
+ JOIN semantic.identity_epoch_native_commit n ON (n.partition_no,n.transaction_id)=(p.partition_no,m.recorded_transaction_id)
+  AND n.purpose='mapping' AND n.epoch=p.epoch AND n.position<=p.position
+ JOIN semantic.identity_epoch_mapping_effect prior ON (prior.partition_no,prior.transaction_id)=(n.partition_no,n.transaction_id)
+  AND prior.xmin=n.xmin AND prior.job_id=i.job AND prior.job_epoch=i.job_epoch AND prior.scope_digest=i.scope_digest
+  AND prior.unit<i.unit AND prior.source_action IS NULL AND prior.source_original IS NULL
+  AND prior.source_image_version=1 AND octet_length(prior.source_image_digest)=32
+ JOIN semantic.identity_epoch_home_gate self_gate ON (self_gate.route,self_gate.destination,self_gate.original)=
+  (m.route,m.original,m.original) AND self_gate.xmin=n.xmin AND self_gate.recorded_transaction_id=n.transaction_id
+  AND self_gate.pending_job=i.job AND self_gate.pending_epoch=i.job_epoch
+ WHERE i.member IS NOT NULL AND m.closure_state='withdrawn' AND m.epoch=i.job_epoch
+  AND (m.xmin=n.xmin OR EXISTS(SELECT FROM member_commit))
+  AND m.origin='published' AND m.terminal=m.control_group
+  AND m.control_partition=(get_byte(uuid_send(m.terminal),10)*256+get_byte(uuid_send(m.terminal),11))/16
 ), qualified AS MATERIALIZED (
- SELECT m.route,m.original,m.control_group,m.closure_generation,m.closure_incarnation,m.owner_epoch,g.version::text AS basis_version,
-  CASE WHEN m.closure_state='withdrawn' THEN retained.source_image_digest ELSE sha256(convert_to(jsonb_build_array(
+ SELECT m.route,m.original,g.terminal AS control_group,m.closure_generation,m.closure_incarnation,m.owner_epoch,g.version::text AS basis_version,
+  CASE WHEN m.closure_state='withdrawn' THEN coalesce(retained.source_image_digest,early.source_image_digest) ELSE sha256(convert_to(jsonb_build_array(
    'rezics.semantic.mapping-point-withdraw/v1',e.job_id,e.job_epoch,e.unit,e.scope_digest,e.plan_digest,e.transaction_id,
    p.node,p.epoch,p.write_state,p.moved_to,s.subject_id,s.recorded_transaction_id,s.xmin::text,
    to_jsonb(m),d.revision::text,d.captured_revision::text,r.sequence,r.target,r.recorded_transaction_id
@@ -45,7 +85,9 @@ WITH args AS MATERIALIZED (
   SELECT redirect.sequence,redirect.target,redirect.recorded_transaction_id FROM semantic.redirect redirect
   WHERE redirect.route=m.route AND redirect.subject_id=m.original ORDER BY redirect.sequence DESC LIMIT 1
  ) r ON true
- JOIN input i ON i.control_partition=p.partition_no AND i.terminal=m.control_group
+ LEFT JOIN member_commit early ON true
+ LEFT JOIN mapped_terminal mapped ON true
+ JOIN input i ON i.control_partition=p.partition_no AND i.terminal=coalesce(mapped.previous_terminal,m.control_group)
   AND i.generation=m.closure_generation AND i.owner_epoch=p.epoch
  JOIN semantic.identity_epoch_group g ON g.partition_no=p.partition_no AND g.terminal=i.terminal
   AND g.generation=i.generation AND g.version=i.basis_version AND g.owner_epoch=i.owner_epoch
@@ -82,7 +124,7 @@ WITH args AS MATERIALIZED (
  JOIN semantic.identity_epoch_original o ON o.partition_no=g.partition_no AND o.generation=g.generation
   AND o.original=m.original AND o.terminal=g.terminal AND o.present AND o.closure_state='installed'
   AND o.closure_enrollment=m.closure_enrollment AND o.closure_incarnation=m.closure_incarnation
-  AND o.closure_source_revision=m.source_revision AND o.closure_source_epoch=m.owner_epoch
+  AND (o.closure_source_revision=m.source_revision OR mapped.original IS NOT NULL) AND o.closure_source_epoch=m.owner_epoch
   AND o.closure_export_transaction=m.closure_export_transaction
   AND o.closure_registration_transaction=m.closure_registration_transaction
   AND o.closure_install_transaction=m.closure_install_transaction AND o.closure_reservation IS NULL
@@ -107,10 +149,15 @@ WITH args AS MATERIALIZED (
    AND prior.source_action='source' AND prior.source_original=m.original
   ORDER BY prior.unit DESC LIMIT 1
  ) retained ON true
- WHERE m.closure_state IN ('active','withdrawn') AND m.control_partition=p.partition_no AND m.owner_epoch=p.epoch
+ WHERE m.closure_state IN ('active','withdrawn') AND m.owner_epoch=p.epoch
+  AND (m.control_partition=p.partition_no OR mapped.original IS NOT NULL)
+  AND ((SELECT member FROM args) IS NULL OR mapped.original IS NOT NULL
+    OR (m.control_group=m.original AND m.terminal=m.original AND retained.source_image_digest IS NULL))
   AND ((m.closure_state='active' AND m.source_revision=d.revision AND d.revision=d.captured_revision
     AND coalesce(r.target,m.original)=m.closure_immediate)
-   OR (m.closure_state='withdrawn' AND retained.source_image_digest IS NOT NULL))
+   OR (m.closure_state='withdrawn' AND retained.source_image_digest IS NOT NULL)
+   OR (early.source_image_digest IS NOT NULL AND mapped.original IS NULL AND retained.source_image_digest IS NULL
+    AND m.control_group=m.original AND m.terminal=m.original AND d.revision=d.captured_revision AND d.revision>=m.source_revision AND coalesce(r.target,m.original)=m.closure_immediate))
   AND m.closure_successor_ticket IS NULL AND m.closure_successor_original IS NULL
   AND m.closure_ticket_reservation IS NULL AND m.closure_source_reservation IS NULL
   AND m.closure_cancelled_successor IS NOT TRUE AND m.closure_claim IS NULL AND m.closure_mutation_xid IS NULL
@@ -186,6 +233,7 @@ WITH args AS MATERIALIZED (
   AND NOT EXISTS(SELECT 1 FROM semantic.identity_epoch_bootstrap_row pending
    WHERE pending.partition_no=p.partition_no AND pending.transaction_id=m.closure_export_transaction
     AND pending.original=m.original)
+  AND (SELECT member FROM args) IS NULL
   AND NOT (SELECT foreign_unregistered FROM args)
   AND NOT EXISTS(SELECT 1 FROM qualified)
 ), foreign_unregistered AS MATERIALIZED (
@@ -210,7 +258,11 @@ WITH args AS MATERIALIZED (
 ), held AS MATERIALIZED (
  SELECT * FROM qualified UNION ALL SELECT * FROM foreign_qualified
 ), withdrawn AS (
- UPDATE semantic.identity_epoch_mapping m SET closure_state='withdrawn',closure_mutation_xid=pg_current_xact_id()::text
+ UPDATE semantic.identity_epoch_mapping m SET closure_state='withdrawn',closure_mutation_xid=pg_current_xact_id()::text,
+  closure_withdraw_transaction=CASE WHEN (SELECT member FROM args) IS NOT NULL
+    THEN (SELECT frame FROM args) WHEN EXISTS(SELECT FROM member_commit) THEN NULL ELSE m.closure_withdraw_transaction END,
+  closure_withdraw_xid=CASE WHEN (SELECT member FROM args) IS NOT NULL
+    THEN pg_current_xact_id()::xid::text WHEN EXISTS(SELECT FROM member_commit) THEN NULL ELSE m.closure_withdraw_xid END
  FROM held q WHERE m.route=q.route AND m.original=q.original
  RETURNING q.control_group::text,q.closure_generation::text,q.closure_incarnation::text,q.owner_epoch,q.basis_version,q.source_image
 )

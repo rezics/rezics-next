@@ -124,7 +124,9 @@ test('indexing visits the current term slots after multilingual Book edits', asy
       for (let start = 0; start < expected.rows.length; start += cursor.limit) {
         const page = await descriptivePage.run(poolClient, cursor);
         expect(page).toEqual(expected.rows.slice(start, start + cursor.limit));
-        const last = page.at(-1)!;
+        const last = page.at(-1);
+        if (!last || last.slot_id === null || last.log_seq === null)
+          throw new Error('Missing descriptive publication cursor');
         cursor.after_slot = last.slot_id;
         cursor.after_seq = last.log_seq;
       }

@@ -1931,8 +1931,14 @@ population completeness, or expand the existing preview's disclosure guarantees.
 - Each home maintains its exact head and checkpoint ceiling in one transactionally updated
   `search.freshness_home` row. A command whose bounded head changes writes only its own home in
   `search.freshness_positions`. Earlier readers compare that table's single-home shards directly.
-  Any consumer can raise the ceiling. A Search checkpoint writes its single-home and grouped positions
-  and folds that home's pending head into the shared group in the same transaction. Most successive
+  Any consumer can raise the ceiling. An advance writes the single-home and grouped Search positions
+  before folding a pending head in the same statement. Neighbouring homes share a group. A roster that
+  folded the head after its first consumer could wait for the second consumer while a neighbour held
+  that group and waited for the head. [Order the changed slots](../../db/search/migrations/20261215165403_order_freshness_rosters.sql)
+  by consumer in byte order and then by home. Fold each affected head once in ascending home order.
+  With n updated checkpoints, compare only the n old and n new transition rows on their unique keys.
+  A move can withdraw one slot and add another. At most 2n consumer slots and n heads need sorting.
+  Registration leaves the head pending for the first advance. Most successive
   advances of an already-behind head leave the bounded head unchanged. A key move clears the previous
   checkpoint slot. Backfill and rollback lock both native sources. Replica-mode writes and truncation
   use the same triggers.

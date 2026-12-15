@@ -4448,7 +4448,7 @@ ALTER TABLE core.outbox ENABLE ALWAYS TRIGGER freshness_observation_timestamp;
 -- Name: consumer_checkpoint freshness_position; Type: TRIGGER; Schema: core; Owner: -
 --
 
-CREATE TRIGGER freshness_position AFTER INSERT OR DELETE OR UPDATE OF consumer, partition_no, "position" ON core.consumer_checkpoint FOR EACH ROW EXECUTE FUNCTION search.group_freshness_checkpoint();
+CREATE TRIGGER freshness_position AFTER INSERT OR DELETE ON core.consumer_checkpoint FOR EACH ROW EXECUTE FUNCTION search.group_freshness_checkpoint();
 
 ALTER TABLE core.consumer_checkpoint ENABLE ALWAYS TRIGGER freshness_position;
 
@@ -4460,6 +4460,15 @@ ALTER TABLE core.consumer_checkpoint ENABLE ALWAYS TRIGGER freshness_position;
 CREATE TRIGGER freshness_position AFTER INSERT OR DELETE OR UPDATE OF partition_no, "position" ON core.partition FOR EACH ROW EXECUTE FUNCTION search.maintain_freshness_home();
 
 ALTER TABLE core.partition ENABLE ALWAYS TRIGGER freshness_position;
+
+
+--
+-- Name: consumer_checkpoint freshness_roster; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER freshness_roster AFTER UPDATE ON core.consumer_checkpoint REFERENCING OLD TABLE AS checkpoints_before NEW TABLE AS checkpoints_after FOR EACH STATEMENT EXECUTE FUNCTION search.group_freshness_checkpoint_updates();
+
+ALTER TABLE core.consumer_checkpoint ENABLE ALWAYS TRIGGER freshness_roster;
 
 
 --

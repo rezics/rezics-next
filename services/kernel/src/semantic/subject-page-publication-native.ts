@@ -4,11 +4,11 @@ import type { CommandEvent, CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { isRelationProperty, type FactRow } from './item.ts';
-import { slotView } from './slots.ts';
+import { globalSlotViews, slotView } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
-import { loadRelated, loadRelatedIdentities } from './related-subject-read.ts';
-import { candidateSources, sourceTuple, fenceKey, fencedIds } from './fences.ts';
-import readTermSupport from './terms-read-support.sql';
+import { loadRelatedIdentities } from './related-subject-read.ts';
+import { candidateSources, sourceTuple, fenceKey } from './fences.ts';
+import { readSubjectPageLabels } from './subject-page-publication-labels.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import { readFences, type SourceFenceTuple } from '../content/source-fences.ts';
 import type { ContentImportedFieldGroup as ImportedFieldGroup } from './contract/domain-ports.ts';
@@ -21,12 +21,42 @@ import {
   type ComponentKey,
   type ComponentTransition,
   type OwnerKey,
+  type SubjectKey,
   type PublicState,
 } from './subject-page-publication-store.ts';
 
 type PublicComponent = { component: ComponentKey; state: PublicState; dependencies: OwnerKey[] };
 export type PublicComponents = Map<string, PublicComponent>;
 const absent = { shown: false, digest: null };
+
+function pageLabel(
+  language: string,
+  body: unknown,
+  source: Source | null | undefined,
+  routeKey: Uint8Array | undefined,
+  hidden: ReadonlySet<string>,
+): PublicComponent {
+  const tuple = routeKey && source && 'source' in source ? sourceTuple(routeKey, source) : null;
+  return {
+    component: { kind: 'label', key: language },
+    state: hidden.has(language) ? absent : publicState(body),
+    dependencies: tuple ? [{ kind: 'source-fence', route: tuple.route, key: fenceKey(tuple) }] : [],
+  };
+}
+
+/** The current label carries the support transaction of its own active head. */
+export async function readSubjectPageLabel(
+  tx: CommandTransaction,
+  subject: SubjectKey,
+  language: string,
+  routeKey: Uint8Array,
+): Promise<PublicComponent | undefined> {
+  const { labels, hidden } = await readSubjectPageLabels(tx, subject, routeKey, [language]);
+  const fact = labels.find((row) => row.language === language);
+  if (!fact) return;
+  return pageLabel(fact.language, fact.value, fact.source, routeKey, hidden);
+}
+
 /** The bounded native selected view, always using the public disclosure audience. */
 export async function subjectPageSlot(
   tx: CommandTransaction,
@@ -37,10 +67,53 @@ export async function subjectPageSlot(
   routeKey?: Uint8Array,
 ): Promise<PublicComponents> {
   return withPublicStatementReader(async () => {
-    const original = (await loadRelated(tx, [subject])).get(subject);
+    const original = (await loadRelatedIdentities(tx, [subject])).get(subject);
     if (!original || original.visibility !== 'visible' || original.redirect) return new Map();
     const view = await slotView(tx, subject, property, GLOBAL_CONTEXT, {}, slot);
     return subjectPageFacts(tx, subject, view.facts, release, routeKey);
+  });
+}
+
+/** Resolve exactly the charged repair slots in a single command snapshot. */
+export async function readSubjectPageSlots(
+  tx: CommandTransaction,
+  subject: string,
+  slots: readonly { property: string; slot: string }[],
+  release: Release,
+  routeKey: Uint8Array,
+): Promise<PublicComponents[]> {
+  if (slots.length > 32) throw new RangeError('Native source budget exceeds 32');
+  const components: PublicComponents[] = slots.map(() => new Map());
+  if (!slots.length) return components;
+  return withPublicStatementReader(async () => {
+    const original = (await loadRelatedIdentities(tx, [subject])).get(subject);
+    if (!original || original.visibility !== 'visible' || original.redirect) return components;
+    const views = await globalSlotViews(
+      tx,
+      slots.map(({ property, slot }) => ({ subject, property, slot })),
+    );
+    // Share target and provenance lookups only while every candidate identifies
+    // one slot. An id that occurs in two slots must never borrow the other view.
+    const owners = new Map<string, number>();
+    const facts: FactRow[] = [];
+    const project = async () => {
+      if (!facts.length) return;
+      const found = await subjectPageFacts(tx, subject, facts, release, routeKey);
+      for (const [name, component] of found) components[owners.get(component.component.key)!]!.set(name, component);
+      owners.clear();
+      facts.length = 0;
+    };
+    for (const [index, view] of views.entries()) {
+      for (const fact of view.facts) {
+        const candidate = fact.statement_id;
+        if (!candidate) throw new Error('Unaddressed statement in a public slot');
+        if (facts.length === 512 || owners.has(candidate)) await project();
+        owners.set(candidate, index);
+        facts.push(fact);
+      }
+    }
+    await project();
+    return components;
   });
 }
 
@@ -128,40 +201,21 @@ async function projectPageFacts(
     for (const [id, state] of await loadRelatedIdentities(tx, redirected.slice(offset, offset + 256)))
       owners.set(id, state);
   const labelLanguages = facts.filter((fact) => fact.kind === 'label').map((fact) => fact.language!);
-  const supportRows =
+  const supported =
     routeKey && labelLanguages.length
-      ? await readTermSupport.run(tx, {
-          route: routeOf(subject)!,
-          subject_id: subject,
-          entries: labelLanguages.map((language) => ({ kind: 'label', language })),
-        })
-      : null;
-  const labelSupport = supportRows === null ? [] : Array.isArray(supportRows) ? supportRows : [supportRows];
-  const hiddenLabels = routeKey
-    ? await fencedIds(
-        tx,
-        routeKey,
-        labelSupport.map((row) => ({
-          id: row.language,
-          source: row.source as Source | null,
-        })),
-      )
-    : new Set<string>();
+      ? await readSubjectPageLabels(tx, { route: routeOf(subject)!, id: subject }, routeKey, labelLanguages)
+      : undefined;
+  const hiddenLabels = supported?.hidden ?? new Set<string>();
   const statements: { fact: FactRow; shown: boolean; entry: PublicComponent }[] = [];
   for (const fact of facts) {
     if (fact.operation !== 'assert') continue;
     if (fact.kind === 'label' && fact.language) {
-      const component: ComponentKey = { kind: 'label', key: fact.language };
-      const source = labelSupport.find((row) => row.language === fact.language)?.source as Source | null | undefined;
-      const tuple = routeKey && source && 'source' in source ? sourceTuple(routeKey, source) : null;
-      const dependencies: OwnerKey[] = tuple
-        ? [{ kind: 'source-fence', route: tuple.route, key: fenceKey(tuple) }]
-        : [];
-      components.set(`label:${fact.language}`, {
-        component,
-        state: hiddenLabels.has(fact.language) ? absent : publicState(fact.body),
-        dependencies,
-      });
+      const active = supported?.labels.find((row) => row.language === fact.language && row.value === fact.body);
+      if (supported && !active) continue;
+      components.set(
+        `label:${fact.language}`,
+        pageLabel(fact.language, fact.body, active?.source, routeKey, hiddenLabels),
+      );
     }
     if (fact.kind !== 'statement' || !fact.statement_id) continue;
     const body = fact.body as { rank?: string; value: { type: string; content?: unknown } };
