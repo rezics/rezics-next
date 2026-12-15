@@ -125,7 +125,18 @@ function birthPrefix(envelopes: readonly Envelope[], owner: 'subject' | 'discove
   if (first < 0) return envelopes.length;
   // Subject's native reservation checks checkpoint = origin - 1. A
   // maintenance prefix must commit before the birth may even be nominated.
-  if (owner === 'subject') return first || 1;
+  if (owner === 'subject') {
+    // A writer marker following one original can be its own interrupted
+    // enrollment. Recovery must retain the whole captured obligation and
+    // the original maintenance look-ahead budget.
+    if (
+      !first &&
+      second < 0 &&
+      envelopes.slice(1).some(({ events }) => events[0]!.type === SEARCH_IDENTITY_WRITER_CHANGED)
+    )
+      return envelopes.length;
+    return first || 1;
+  }
   return second < 0 ? envelopes.length : second;
 }
 

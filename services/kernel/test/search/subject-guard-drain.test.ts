@@ -854,7 +854,15 @@ function recoverableSubjectRelay(t: Awaited<ReturnType<typeof target>>, search =
 
 test('two distinct creations behind a receipt each retain native custody and an independent checkpoint', async () => {
   const { t, firstKey, secondKey } = await sameHomeBookTarget();
-  const relay = recoverableSubjectRelay(t);
+  const options = {
+    ...f.options(t.prefix),
+    ...t,
+    source: createRatedSubjectSource(f.pool, f.routeKey, createKernelCreditSearchSource(f.pool, f.routeKey)).source,
+  };
+  const relay = createSubjectIndexer({
+    ...options,
+    writer: createSearchWriterGuard({ ...options, recoverRelayEnrollment: true }),
+  });
   expect((await relay.run(t.partition)).status).toBe('read');
   const notice = await runCommand(f.pool, { partition: t.partition }, async () => ({
     value: null,
