@@ -25,6 +25,7 @@ export type DeferBookOpeningCheck = (check: OpeningCheck) => void;
 
 type Opening<Prepared, Page, GroupOpening> = {
   cursor?: string;
+  reentry?: true;
   joinDuringCapture?: boolean;
   prepare(permit: AdmissionYield, groupOpening?: GroupOpening, deferCheck?: DeferBookOpeningCheck): Promise<Prepared>;
   read(permit: AdmissionYield, prepared: Prepared, stock?: StockBookRankOpening): Promise<Page>;
@@ -85,13 +86,10 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
   type Group = { members: Member[]; dispatched: boolean };
   const queues = new WeakMap<Admission, Map<string, Group>>();
 
+  const stage = ({ cursor, reentry }: Opening<Prepared, Page, GroupOpening>) =>
+    cursor && !reentry ? 'continuation' : 'entry';
   const individually = (admission: Admission, job: JobContext, opening: Opening<Prepared, Page, GroupOpening>) =>
-    admission.run(
-      'normal',
-      job,
-      async (permit) => opening.read(permit, await opening.prepare(permit)),
-      opening.cursor ? 'continuation' : 'entry',
-    );
+    admission.run('normal', job, async (permit) => opening.read(permit, await opening.prepare(permit)), stage(opening));
 
   async function serve(admission: Admission, group: Group, close: () => void) {
     const fallback: Member[] = [];
@@ -339,12 +337,7 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
         }
       };
       const first = group.members[0]!;
-      await admission.run(
-        'normal',
-        { deadline: first.job.deadline },
-        dispatch,
-        first.cursor ? 'continuation' : 'entry',
-      );
+      await admission.run('normal', { deadline: first.job.deadline }, dispatch, stage(first));
     } catch (error) {
       for (const member of group.members) member.answer.reject(error);
     } finally {
@@ -371,6 +364,7 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
       rankMember: { id: randomUUID(), deadline: job.deadline },
       answer,
       ...(opening.cursor && { cursor: opening.cursor }),
+      ...(opening.reentry && { reentry: true }),
       prepare: AsyncLocalStorage.bind(opening.prepare),
       read: AsyncLocalStorage.bind(opening.read),
       ...(opening.share && {

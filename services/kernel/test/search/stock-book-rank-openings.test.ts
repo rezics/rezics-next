@@ -182,6 +182,63 @@ test('returning Book visitors each require live final permission and never borro
   }
 });
 
+test('a spent Book continuation cannot displace ordinary work or charge a canceled peer', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 4 });
+  const job = { deadline: Date.now() + 5_000 };
+  const unblock = await holdNormalPermit(admission, job);
+  const open = createStockBookRankOpenings<string, string>();
+  const order: string[] = [];
+  const visit = (cursor: string, signal?: AbortSignal) =>
+    open('spent session', admission, signal ? { ...job, signal } : job, {
+      cursor,
+      reentry: true,
+      async prepare() {
+        order.push(cursor);
+        return cursor;
+      },
+      async read(_permit, prepared, stock) {
+        if (stock?.kind !== 'continue') throw new Error('Expected a retained rank');
+        await stock.seal();
+        const peers = stock.share!.peers;
+        expect(peers.map((peer) => peer.cursor)).toEqual(['live']);
+        expect(await peers[0]!.check({} as AccessClient, {} as AuthoritativeTime)).toBeTrue();
+        stock.share!.confirm(new Set([peers[0]!.member.id]));
+        stock.share!.retainCursors(async () => ({ next: null, kindsNext: null }));
+        return prepared;
+      },
+      share: {
+        async check(member) {
+          return member === 'live';
+        },
+        reply(page) {
+          return page + ' peer';
+        },
+      },
+    });
+  const cancel = new AbortController();
+  const queued = admission.run('normal', job, () => order.push('ordinary'));
+  const answers = Promise.all([visit('leader'), visit('live')]);
+  const abandoned = visit('abandoned', cancel.signal);
+  try {
+    expect(admission.waiting).toBe(4);
+    await expect(visit('overflow')).rejects.toMatchObject({
+      code: 'overloaded',
+      headers: { 'retry-after': '1' },
+      admission: { lane: 'normal', stage: 'entry', reason: 'shared_queue_full' },
+    });
+    cancel.abort(new ProblemError('deadline_exceeded'));
+    await expect(abandoned).rejects.toMatchObject({ code: 'deadline_exceeded' });
+    expect(admission.waiting).toBe(3);
+    expect(order).toEqual([]);
+  } finally {
+    await unblock();
+  }
+  await queued;
+  expect(await answers).toEqual(['leader', 'leader peer']);
+  expect(order).toEqual(['ordinary', 'leader', 'live']);
+  expect(admission.waiting).toBe(0);
+});
+
 test('the Book opener runs before its followers prepare their independent Access', async () => {
   const admission = new Admission({ permits: 1, reserved: 1, queue: 4 });
   const job = { deadline: Date.now() + 5_000 };

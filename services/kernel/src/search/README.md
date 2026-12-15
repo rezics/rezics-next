@@ -2828,8 +2828,14 @@ and signed continuations of both cuts remain separate.
 
 On a failed current proof, retire only the checked slot. A fresh visitor releases
 its permit before entering the ordinary bounded opening group with the original
-request deadline. A held Next goes back to its own retained execution. Neither path
-can reuse another visitor's Access decision. The optional serving observer reports
+request deadline. A held Next goes back to its own retained execution. Live local
+credits for the same request and completed window can form a returning roster before
+taking a new permit. A missing publication at entry retains the one continuation
+preference. A miss after a funded check releases that permit and joins a separate
+ordinary entry roster. An expired credit receives neither preference nor grouping.
+Every member authenticates its signed original state at the native return and passes
+current disclosure checks. No member can reuse another visitor's Access decision.
+The optional serving observer reports
 which proof failed before `session_changed`, without recording the digest or cursor.
 
 For a new visitor, admission opens the current exposure groups and Global Context.

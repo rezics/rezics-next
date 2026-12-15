@@ -163,7 +163,7 @@ export function createPublicBookReads<Prepared, Page>(
       await each(admission, permit, m, async () => {
         const answer = await m.reply(permit, m.selected, m.prepared);
         requireLiveJob(m.job);
-        // A failed First rejoins the cold roster outside this permit.
+        // A miss rejoins its own cold roster only after this grant ends.
         if (answer === undefined) m.released = { answer };
         else m.answer.resolve(answer);
       });
