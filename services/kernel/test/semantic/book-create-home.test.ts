@@ -280,7 +280,8 @@ test('simultaneous signed Book births settle independent receipts and replay the
       expect(guarded).toBeGreaterThan(probes);
       expect(settled.status).toBe(201);
       const { subject } = JSON.parse(settled.bytes);
-      expect(subject.labels.en).toBe(key);
+      const expectedLabels = labels(writer, key);
+      expect(subject.labels).toEqual(expectedLabels);
       expect(subject.revision).toBe(1);
       expect(subject.statements['schema:keywords'][0].value.content).toBe(tag);
       expect(subject.statements['schema:wordCount'][0].value.content).toEqual({ amount: '+100002', unit: '1' });
@@ -289,7 +290,7 @@ test('simultaneous signed Book births settle independent receipts and replay the
       expect(settled).toEqual(initial);
       expect(ordered).toBe(beforeReplay);
       const { rows } = await pool.query(
-        `SELECT s.subject_id::text AS id,r.position=o.position AS same_position,m.sealed,m.members,p.visible::text,
+        `SELECT s.subject_id::text AS id,s.canonical_name AS name,r.position=o.position AS same_position,m.sealed,m.members,p.visible::text,
                 p.canonical_generation::int AS generation, c.revision::int AS coverage,
                 p.canonical_generation=p.canonical_announced_generation
                   AND p.canonical_generation=p.canonical_delivered_generation
@@ -301,19 +302,22 @@ test('simultaneous signed Book births settle independent receipts and replay the
            JOIN core.receipt r ON (r.partition_no,r.transaction_id)=(s.route/16,s.recorded_transaction_id)
            JOIN core.outbox o ON (o.partition_no,o.epoch,o.position)=(r.partition_no,r.epoch,r.position)
            JOIN semantic.record_source_set m ON (m.partition_no,m.transaction_id)=(r.partition_no,r.transaction_id)
-           WHERE s.route/16=$1 AND s.canonical_name=$2 AND r.command_kind='subject.create'
+           WHERE s.route/16=$1 AND s.subject_id=$2 AND r.command_kind='subject.create'
              AND r.principal_id=$3 AND o.type='com.rezics.subject.created.v1' AND o.subject=s.subject_id::text`,
-        [home, key, accounts[writer]],
+        [home, subject.id, accounts[writer]],
       );
       const before = counts.rows.find((row) => row.partition_no === home);
       expect(rows).toEqual([
         {
           id: subject.id,
+          // The canonical key is the first language in C order. Only the
+          // ten-member original has a German label before English.
+          name: 'de' in expectedLabels ? expectedLabels.de : expectedLabels.en,
           same_position: true,
           sealed: true,
-          members: 2 + Object.keys(labels(writer, key)).length,
+          members: 2 + Object.keys(expectedLabels).length,
           visible: (BigInt(before.visible) + 1n).toString(),
-          generation: 3 + 2 * Object.keys(labels(writer, key)).length,
+          generation: 3 + 2 * Object.keys(expectedLabels).length,
           coverage: 3,
           exact: true,
         },
