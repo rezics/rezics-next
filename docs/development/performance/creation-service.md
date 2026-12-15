@@ -928,3 +928,22 @@ by a write also reduces the difference. Check the two read counts, missed
 starts, outstanding obligations, sampling errors and machine conditions
 before interpreting the result. Compare both orders. Every contribution
 still owes its own receipt and publication in both physical targets.
+
+On B, `costCrossB` at `86e74bce68bb3` used thirty-second arms, a 2 GiB
+WAL checkpoint target and the observer clock. The read control received
+945 starts/s. All starts were issued. Each pair ran on the same growing
+database. The [differences](models/creation_increment.csv) retain the
+decrease in successful reads and the full cost of failed attempts.
+
+| Order on B | Mixed timely / physical | Fewer Detail / ranked visits | Additional CPU ms per physical | PostgreSQL / application / rest, ms | Mixed / read reference CPU, ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mixed then read | 1,926 / 1,939 | 1,307 / 660 | 78.19 | 41.94 / 22.33 / 13.93 | 5.57 / 4.89 |
+| Read then mixed | 1,483 / 1,500 | 1,412 / 1,272 | 84.51 | 45.86 / 22.18 / 16.47 | 5.92 / 5.10 |
+
+Every original reached both engines in time. The control itself missed
+some reads. The same arithmetic took appreciably more CPU under the
+mixed offer, and through-drain sampling lasted about six seconds longer.
+Dividing either difference by the number of writes includes that change
+in the cost of existing work. Neither value is the isolated cost of one
+additional command. A change that only moves SQL past acknowledgement
+can improve the permit price while leaving both differences unchanged.

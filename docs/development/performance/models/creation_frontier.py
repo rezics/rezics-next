@@ -42,6 +42,13 @@ def reference(samples):
     >>> row = dict(cpuReference=tick, engine=dict(local_count='1', network_count='23'))
     >>> reference([row])['cpu_median_ms']
     5.0
+    >>> plain = dict(cpuReference=tick, engine={})
+    >>> reference([plain])['local_min'] is None
+    True
+    >>> reference([plain, dict(row, cpuReference=dict(tick, seq=2))])
+    Traceback (most recent call last):
+        ...
+    ValueError: Incomplete connection census
     >>> reference([row, row])
     Traceback (most recent call last):
         ...
@@ -63,10 +70,17 @@ def reference(samples):
                 tick['seq'] != ticks[0]['seq'] + i or not tick['seq'] or not tick['cpu'] or
                 not math.isfinite(tick['elapsed']) or tick['elapsed'] <= 0):
             raise ValueError('Invalid CPU sample')
-    local, network = ([int(row['engine'][key]) for row in samples]
-                      for key in ('local_count', 'network_count'))
-    if min(local + network) < 0 or any(a + b == 0 for a, b in zip(local, network)):
-        raise ValueError('Invalid connection census')
+    keys = ('local_count', 'network_count')
+    census = [key in row['engine'] for row in samples for key in keys]
+    endpoints = dict.fromkeys(fields[-4:])
+    if any(census):
+        if not all(census):
+            raise ValueError('Incomplete connection census')
+        local, network = ([int(row['engine'][key]) for row in samples] for key in keys)
+        if min(local + network) < 0 or any(a + b == 0 for a, b in zip(local, network)):
+            raise ValueError('Invalid connection census')
+        endpoints.update(local_min=min(local), local_max=max(local),
+                         network_min=min(network), network_max=max(network))
     n = len(ticks)
     cpu = [row['cpu'] / 1e6 for row in ticks]
     centre = median(cpu)
@@ -75,8 +89,7 @@ def reference(samples):
                 wait_mean_ms=round(sum(row['wait'] for row in ticks) / n / 1e6, 5),
                 wall_median_ms=round(median(row['elapsed'] for row in ticks), 5),
                 slices_mean=round(sum(row['slices'] for row in ticks) / n, 3),
-                local_min=min(local), local_max=max(local),
-                network_min=min(network), network_max=max(network))
+                **endpoints)
 
 
 def observations(name, root, capacity=11):
