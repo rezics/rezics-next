@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createKernel } from '../../src/http/kernel.ts';
 import { authoritativeTimeValue } from '../../src/command/command.ts';
@@ -11,7 +11,14 @@ import { itemFacts } from '../../src/semantic/item.ts';
 import { updateSubjectIdentity } from '../../src/semantic/subject.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
-import { checkGrowth, openGrowthDatabase, seed, type Population, type Row } from '../support/growth.ts';
+import {
+  assertGrowthAccessPaths,
+  checkGrowth,
+  openGrowthDatabase,
+  seed,
+  type Population,
+  type Row,
+} from '../support/growth.ts';
 import { openSemanticTestDatabase } from './support/database.ts';
 
 // Shared interface declarations only: importing these types never registers this test elsewhere.
@@ -448,36 +455,80 @@ test('native publication transition and current proof cost excludes unrelated co
       routeKey,
     });
     for (const axis of ['population', 'noindex', 'history', 'degree'] as const) {
-      const population: Population = {
+      const otherRoute = axis === 'population' ? route ^ 0xfff0 : route;
+      const home = otherRoute >> 4;
+      type Head = { epoch: number; position: string };
+      // Every recorded transaction needs its own owner history. Otherwise only the repeated
+      // measurements grow the heaps probed by disclosure and deferred erasure capture.
+      const population = (head: Head, from: number): Population => ({
         name: `native-publication-${axis}`,
         hotPartition: route >> 4,
         rows: ({ ordinal }) => {
-          const otherRoute = axis === 'population' ? route ^ 0xfff0 : route;
-          const id = newId(otherRoute);
+          const candidate = axis === 'history' ? newId(route) : undefined;
+          const id: string = candidate ? subject.id : newId(otherRoute);
+          const revision = candidate ? ordinal + 2 : 1;
           const tx = randomUUID();
-          if (axis === 'history')
+          const location = {
+            partition_no: home,
+            epoch: head.epoch,
+            position: String(BigInt(head.position) + BigInt(ordinal - from + 1)),
+          };
+          const envelope = {
+            ...location,
+            transaction_id: tx,
+            principal_kind: 'account',
+            principal_id: growthAccounts.editor,
+          };
+          const events = candidate
+            ? [
+                { type: 'com.rezics.subject.revised.v1', data: { id, revision, kind: 'propose' } },
+                { type: 'com.rezics.statement.proposed.v1', data: { candidate, revision } },
+              ]
+            : [{ type: 'com.rezics.subject.created.v1', data: { id } }];
+          const history = {
+            'core.receipt': [
+              {
+                ...envelope,
+                command_kind: candidate ? 'subject.propose' : 'subject.create',
+                idempotency_key: randomUUID(),
+                request_digest: createHash('sha256').update(tx).digest(),
+                response: candidate ? { candidate, revision } : { id, revision },
+              },
+            ],
+            'core.outbox': events.map((event, event_seq) => ({
+              ...location,
+              event_seq,
+              event_count: events.length,
+              id: newId(otherRoute),
+              subject: id,
+              ...event,
+            })),
+            'editorial.write_basis': [{ ...envelope, client_id: 'web', requested_by: null }],
+            'semantic.revision': [
+              {
+                route: otherRoute,
+                subject_id: id,
+                revision,
+                kind: candidate ? 'propose' : 'create',
+                release: bundledDigest,
+                recorded_transaction_id: tx,
+              },
+            ],
+          };
+          if (candidate)
             return {
-              'semantic.revision': [
-                {
-                  route,
-                  subject_id: subject.id,
-                  revision: ordinal + 2,
-                  kind: 'propose',
-                  release: bundledDigest,
-                  recorded_transaction_id: tx,
-                },
-              ],
+              ...history,
               'semantic.candidate': [
                 {
                   route,
-                  subject_id: subject.id,
-                  candidate_id: newId(route),
+                  subject_id: id,
+                  candidate_id: candidate,
                   slot_id: newId(route),
                   property: 'schema:inLanguage',
                   rank: 'normal',
                   statement: { value: { type: 'value', content: 'ja' }, qualifiers: [], references: [] },
                   release: bundledDigest,
-                  revision: ordinal + 2,
+                  revision,
                   origin: 'proposal',
                   view_order: 0,
                 },
@@ -494,16 +545,7 @@ test('native publication transition and current proof cost excludes unrelated co
                 current_release: bundledDigest,
               },
             ],
-            'semantic.revision': [
-              {
-                route: otherRoute,
-                subject_id: id,
-                revision: 1,
-                kind: 'create',
-                release: bundledDigest,
-                recorded_transaction_id: tx,
-              },
-            ],
+            ...history,
             'semantic.fact': itemFacts(id, { labels: { en: `Unrelated ${ordinal}` } }).map((f) => ({
               ...f,
               route: otherRoute,
@@ -568,7 +610,7 @@ test('native publication transition and current proof cost excludes unrelated co
             await admin.query(
               `INSERT INTO semantic.partition_subjects(partition_no,visible) VALUES ($1,$2)
             ON CONFLICT(partition_no) DO UPDATE SET visible=semantic.partition_subjects.visible+EXCLUDED.visible`,
-              [(axis === 'population' ? route ^ 0xfff0 : route) >> 4, range.to - range.from],
+              [home, range.to - range.from],
             );
           if (axis === 'degree')
             await admin.query(
@@ -578,7 +620,7 @@ test('native publication transition and current proof cost excludes unrelated co
               [route, subject.id, range.to],
             );
         },
-      };
+      });
       const report = await checkGrowth(db, {
         name: `native publication transition and current proof: ${axis}`,
         scales: [1, 8, 64],
@@ -586,10 +628,20 @@ test('native publication transition and current proof cost excludes unrelated co
         repetitions: 3,
         bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
         grow: async (database, scale, previous) => {
-          await seed({ pool: database.pool, admin: database.admin }, population, {
-            from: previous * 32,
-            to: scale * 32,
-          });
+          // Hide and restore also advance the home. Reserve each range against its current
+          // head in this private fixture so deferred locator delivery never predates its source.
+          const from = previous * 32;
+          const to = scale * 32;
+          const {
+            rows: [head],
+          } = await database.admin.query<Head>(
+            `UPDATE core.partition SET position=position+$2::bigint
+             WHERE partition_no=$1 AND write_state='active'
+             RETURNING epoch, (position-$2::bigint)::text AS position`,
+            [home, to - from],
+          );
+          if (!head) throw new Error('Publication population requires an active home');
+          await seed({ pool: database.pool, admin: database.admin }, population(head, from), { from, to });
         },
         operation: async () => {
           now = new Date(now.getTime() + 1000);
@@ -603,6 +655,7 @@ test('native publication transition and current proof cost excludes unrelated co
         },
       });
       expect(report.samples.map(({ scale }) => scale)).toEqual([1, 8, 64]);
+      assertGrowthAccessPaths(report.name, report.samples, ['core.receipt', 'editorial.write_basis']);
       for (const sample of report.samples) {
         expect(sample.repetitions).toHaveLength(3);
         const names = Object.keys(sample.cost.relations);
