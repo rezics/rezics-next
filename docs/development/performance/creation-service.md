@@ -1203,6 +1203,70 @@ and from 5.44 to 5.82 ms. Memory pressure some remained below 0.07%.
 Require separate clocks for execution, waiting and read work displaced
 before transferring any price to another offer.
 
+## What must change together for creation to reach the floor?
+
+Use both orders of the same audience. On A at `c38738540625b` (`processRoleA`, 60 s)
+and C at `3125d1b40364c` (`processRole2C`, 40 s), warm with 105 signed creations/s.
+Then run mixed, reads, reads, mixed without rebuilding the catalogue. Keep 787.5 Detail
+and 157.5 complete ranked visits/s. Add 105 signed creations/s in each mixed arm.
+Use the four listeners, four writer permits, four body slots, ordinary service and
+durable acknowledgements above. Both trials used disposable observation code. These
+[offers](models/window_service.csv) compare load on each host. They do not compare
+releases or qualify one host from another.
+
+| Host / mixed arm | Timely Detail / Search / creations per s | Failed / late | Both by 15 s / original commits | Last upper bound, s | Held / body ms per commit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A 1 | 755.80 / 132.97 / 63.75 | 5,753 / 96 | 3,841 / 3,841 | 2.167 | 62.53 / 39.38 |
+| A 4 | 777.83 / 150.20 / 76.43 | 2,667 / 65 | 4,603 / 4,603 | 2.178 | 52.22 / 33.29 |
+| C 1 | 778.20 / 153.65 / 75.93 | 1,671 / 18 | 3,049 / 3,049 | 13.026 | 47.25 / 20.34 |
+| C 4 | 786.35 / 155.38 / 91.50 | 656 / 15 | 3,671 / 3,671 | 13.105 | 42.48 / 19.75 |
+
+All arms drained with zero missed arrivals and wrong answers. Divide the control's
+total CPU ms through drain by 1,000 times its scheduled seconds to obtain R cores.
+Let W be the [mixed minus control CPU](models/creation_increment.csv) through drain
+in ms per physical original and f the share of the physical cohort acknowledged on
+time. At fixed prices, budget R + W / (10 f) cores for the same read demand and
+100 timely creations/s. Each of four writer permits must also turn over in 40 f ms
+on average. Charge all requests occupying the permits, including failed attempts.
+The body consumes part of that same time.
+
+| Host / arm | Added CPU ms per original | Writer PG / worker PG | Server / worker process | Writer PG runnable ms | Read cores | Projected cores | Excess permit ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A 1 | 74.72 | 22.64 / 17.55 | 11.89 / 6.93 | 16.21 | 4.61 | 12.12 | 22.70 |
+| A 4 | 60.71 | 20.43 / 16.43 | 7.47 / 6.39 | 12.19 | 4.39 | 10.48 | 12.37 |
+| C 1 | 80.67 | 20.34 / 17.27 | 15.13 / 7.17 | 0.14 | 3.64 | 11.74 | 7.40 |
+| C 4 | 75.64 | 19.50 / 18.80 | 12.28 / 7.19 | 0.12 | 3.47 | 11.06 | 2.60 |
+
+The [ledger](models/creation_processes.csv) keeps process CPU as part of the application
+charge and backend CPU as part of PostgreSQL. It retains the issuer, observer, unmatched
+time and the rest of the check. Only differences for matched backend lifetimes identify
+database roles. The worker child includes multiple receivers. Server CPU includes readers
+and control threads. A writer can wait for scheduling while another makes progress.
+The runnable clocks overlap other intervals. Do not add them to CPU or treat them as
+guaranteed savings. Under [memory pressure](models/capacity_pressure.csv) on A both mixed
+arms reached the 8 GiB ceiling, but memory stall fractions stayed below 0.19%. The second
+had more refaults yet delivered more creations. These observations cannot isolate memory
+as the cause.
+
+At A's eleven-core ceiling the first pair needs at least 11.13 ms less added CPU at the
+observed timely share. It also lost 1,788 Detail and 1,390 Search visits relative to the
+control. Restoring those visits can cost more. The other order leaves 5.14 ms of projected
+CPU room but loses 508 and 419 timely visits and misses the permit budget. Even eliminating
+the first arm's entire measured writer backend CPU at unchanged waiting would leave a
+shortfall. A 100-fold improvement confined to that backend needs a second effect on
+work or waiting. For example, lowering its price to 8 ms requires at least 1.55 ms less
+permit time per CPU ms saved in arm 1 and 1.00 in arm 4. Measure that transfer with
+real grants, receipts, retries, finalization, mixed readers and delivery. Never infer
+it from a change in the number of calls. C's short runnable waits also rule out
+treating scheduling alone as a general solution.
+
+Run the [paired reducer](models/creation_processes.py) with `--cores 11 processRoleA="$E/processRoleA/data"`
+and separately with `processRole2C="$E/processRole2C/data"`. The optional ceiling applies
+only to the supplied host. Samples keep each process start tick, user and system ticks,
+thread count and clock rate. The issuer's final CPU counters include the gap after its
+last sample. Match each arm to its writer admission record and reconcile against the
+[whole check](models/capacity_service.csv). Retain both orders and disclosure failures.
+
 ## Does a smaller group of operations explain an increase in throughput?
 
 Keep the full [offer](models/window_service.csv), [attempt](models/creation_occupancy.csv)
