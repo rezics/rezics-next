@@ -948,6 +948,43 @@ in the cost of existing work. Neither value is the isolated cost of one
 additional command. A change that only moves SQL past acknowledgement
 can improve the permit price while leaving both differences unchanged.
 
+### Does the additional work belong to the writer?
+
+Hold read demand at 787.5 Detail and 157.5 ranked visits/s on C.
+`ownerBillC` at `bf7f8ea9c0271` adds 105 signed creations/s to the
+middle two of four 30 s observations. Preserve the creation warmup,
+all search workers and both physical targets. Enable the statement
+and [scheduler observations](#how-much-of-a-writers-wait-belongs-to-cpu-scheduling).
+The native gate failed all five arms. No issuer arrival was lost. All
+5,202 mixed originals reached both engines by 12.061 s, including 24
+without a timely receipt. Do not transfer this instrumented cost to A.
+
+The [difference per physical original](models/creation_shift.csv) subtracts
+the adjacent read control, including the CPU of every background connection
+in that control. Charge both windows through their own verified drain.
+Each column is CPU ms. Unpaired backend intervals and database processes
+outside the roster remain in the residual.
+
+| Order on C | Create DB | Worker DB | Detail DB | Search DB | DB residual | All DB | Application | Other | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Read then mixed | 20.43 | 18.21 | 0.93 | 3.30 | 0.92 | 43.79 | 22.39 | 10.76 | 76.95 |
+| Mixed then read | 20.18 | 18.16 | 0.85 | 4.20 | 1.49 | 44.88 | 23.39 | 8.05 | 76.32 |
+
+Through the offer alone worker increments were 15.49 and 14.89 ms. The
+missing 2.72 and 3.27 ms became visible during drain. The through-drain
+samples spanned 44.14 and 46.16 seconds for 30 seconds of offers.
+Writer runnable wait differences were only 0.13 and 0.12 ms. Additional
+work on the reader connections persisted without an increase in offered
+reads. Timely Detail changed by +295 and −21 visits, ranked visits by
+−40 and −289. Warm ranked closing calls fell from 4,779 and 4,849 to
+3,367 and 3,054. Calls for visits outside warm reuse rose from 1,144
+and 1,098 to 6,447 and 9,845. These dimensions of work can change in
+opposite directions. Count both when evaluating a cheaper public proof.
+
+Run both `python3 -B models/creation_increment.py ownerBillC="$E/ownerBillC/data"`
+and the same command with `--roles` before the named run. The second
+comparison requires complete offered demand and timely dual publication.
+
 ## Can the next install start while its predecessor awaits commit?
 
 The six-writer trial above widened the whole command, including its

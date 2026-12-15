@@ -226,3 +226,16 @@ turnB2,4,1050,30,read,normal/entry/lane_queue_full,acquire,6,4,4,278,1668,974,13
 turnB2,4,1050,30,read,normal/return/lane_queue_full,acquire,6,4,4,7,42,23,5,0,0,0,0,42,0,0,0,23,0,0,0,0,0,0,0,0
 turnB2,4,1050,30,write,bearer/entry/shared_queue_full,acquire,4,10,10,16,64,77,0,0,83,0,64,0,0,0,77,0,0,0,0,0,0,0,0,0
 turnB2,4,1050,30,write,normal/entry/lane_queue_full,unsampled,0,0,0,905,,,,,,,,,,,,,,,,,,,,
+ownerBillC,0,105,30,write,bearer/entry/shared_queue_full,acquire,4,10,10,11,22,32,0,0,78,0,22,0,0,0,32,0,0,0,0,0,0,0,0,0
+ownerBillC,0,105,30,write,normal/entry/lane_queue_full,unsampled,0,0,0,622,,,,,,,,,,,,,,,,,,,,
+ownerBillC,1,945,30,read,normal/entry/lane_queue_full,acquire,6,4,4,314,1884,21,1235,0,0,0,0,1884,0,0,0,21,0,0,0,0,0,0,0,0
+ownerBillC,2,1050,30,read,normal/entry/lane_queue_full,acquire,6,4,4,26,156,104,0,0,0,0,0,156,0,0,0,104,0,0,0,0,0,0,0,0
+ownerBillC,2,1050,30,write,bearer/entry/shared_queue_full,acquire,4,10,10,1,4,5,0,0,5,0,4,0,0,0,5,0,0,0,0,0,0,0,0,0
+ownerBillC,2,1050,30,write,normal/entry/lane_queue_full,unsampled,0,0,0,566,,,,,,,,,,,,,,,,,,,,
+ownerBillC,3,1050,30,read,normal/entry/lane_queue_full,acquire,6,4,4,29,174,80,36,0,0,0,0,172,0,2,0,80,0,0,0,0,0,0,0,0
+ownerBillC,3,1050,30,search,normal/continuation/lane_queue_full,acquire,16,14,14,22,352,168,74,65,0,1,0,0,213,139,0,0,168,0,35,12,148,18,0,0
+ownerBillC,3,1050,30,search,normal/entry/lane_queue_full,acquire,16,14,14,79,1264,634,250,218,0,4,0,0,435,829,0,0,634,0,58,21,342,10,4,0
+ownerBillC,3,1050,30,search,normal/entry/lane_queue_full,unsampled,0,0,0,6,,,,,,,,,,,,,,,,,,,,
+ownerBillC,3,1050,30,write,bearer/entry/shared_queue_full,acquire,4,10,10,33,132,113,0,0,217,0,132,0,0,0,113,0,0,0,0,0,0,0,0,0
+ownerBillC,3,1050,30,write,normal/entry/lane_queue_full,unsampled,0,0,0,507,,,,,,,,,,,,,,,,,,,,
+ownerBillC,4,945,30,read,normal/entry/lane_queue_full,acquire,6,4,4,2,12,8,0,0,0,0,0,12,0,0,0,8,0,0,0,0,0,0,0,0

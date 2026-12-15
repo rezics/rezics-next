@@ -11,6 +11,7 @@ from pathlib import Path
 from capacity_service import interval, service
 from creation_cycles import increments
 from creation_frontier import reference
+from creation_schedule import ROLES, tracked
 from window_service import read, score
 
 
@@ -83,21 +84,59 @@ def paired(name, left, right, i, j):
     return out
 
 
-def measure(name, root):
+def schedule(left, right, stamp, n):
+    """Compare scoped backends before assigning residual database CPU.
+
+    Retain the contribution from read-only connections on both sides.
+    A changing backend never inherits the previous lifetime's counters.
+    """
+    totals = []
+    evidence = {}
+    for label, (start, arm, path) in (('mixed', left), ('read', right)):
+        rows = read(path / 'samples.json')
+        end = start + arm['seconds'] * 1000 if stamp == 'offer' else rows[-1]['time']
+        low, high, _ = interval(rows, start, end)
+        points = [row['backend'] for row in rows[low:high + 1]]
+        ledger = tracked(points)
+        _, elapsed, usage = service(rows, start, end)
+        evidence[label + '_ms'] = elapsed
+        evidence[label + '_open'] = sum(p['opened'] - p['matched'] for p in points)
+        for role in ROLES:
+            evidence[label + '_' + role + '_changes'] = ledger[role]['changes']
+        if not ledger['workers']['paired'] or (arm['births'] and not ledger['create']['paired']):
+            raise ValueError('Missing writer or worker observation')
+        bill = {role + '_' + key: ledger[role][key] for role in ROLES for key in ('cpu', 'wait')}
+        bill['postgres'] = usage['postgres'] * 1000
+        bill['residual'] = bill['postgres'] - sum(ledger[role]['cpu'] for role in ROLES)
+        totals.append(bill)
+    a, b = totals
+    return dict(stamp=stamp, **evidence, **{k: round((a[k] - b[k]) / (1e6 * n), 5) for k in a})
+
+
+def measure(name, root, *, roles=False):
     arms = sorted((*score(name, f.parent), f.parent) for f in root.glob('book-*/proof.json'))
     for i, j in alignment([a['profile'] for _, a, _ in arms]):
-        yield paired(name, arms[i], arms[j], i, j)
+        row = paired(name, arms[i], arms[j], i, j)
+        if not roles:
+            yield row
+            continue
+        if row['missed'] or row['read_missed'] or row['both'] != row['births']:
+            raise ValueError('Incomplete matched offer')
+        for stamp in ('offer', 'drained'):
+            yield dict(series=name, mixed=i, read=j, births=row['births'],
+                       **schedule(arms[i], arms[j], stamp, row['births']))
 
 
 if __name__ == '__main__':
     writer = None
     seen = set()
-    for arg in sys.argv[1:]:
+    roles = sys.argv[1:2] == ['--roles']
+    for arg in sys.argv[2 if roles else 1:]:
         name, directory = arg.split('=', 1)
         if not name or name in seen:
             raise ValueError('Supply distinct named offers')
         seen.add(name)
-        for row in measure(name, Path(directory)):
+        for row in measure(name, Path(directory), roles=roles):
             if writer is None:
                 writer = csv.DictWriter(sys.stdout, row, lineterminator='\n')
                 writer.writeheader()
