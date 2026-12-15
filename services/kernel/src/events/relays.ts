@@ -179,22 +179,9 @@ export function startRelays(
   // remainder straight to individual dispatch makes overload abandon all
   // sharing after the first page. No local cursor can advance a checkpoint.
   const remainder = new Map<Relay, readonly RelayHome[]>();
-  const waitingPages = new Set<() => void>();
-  const reservePage = () => {
-    const turn = Promise.withResolvers<boolean>();
-    const cancel = () => {
-      slots.cancel(grant);
-      waitingPages.delete(cancel);
-      turn.resolve(false);
-    };
-    const grant = () => {
-      waitingPages.delete(cancel);
-      turn.resolve(true);
-    };
-    if (slots.acquire(grant)) grant();
-    else waitingPages.add(cancel);
-    return turn.promise;
-  };
+  // settleReadyChanges offers at most one receiver per consumer at a time.
+  const waitingPages = new Set<(granted: boolean) => void>();
+  let preferPage = true;
   const priority = new Map<Relay, RelayScan>();
   let preferPriority = true;
   const stopPositions = new Map<string, string>();
@@ -354,7 +341,7 @@ export function startRelays(
           return;
         }
         if (singleBatch || result.status === 'busy' || result.envelopes === 0 || result.position >= through) return;
-        if (pending.size > 0 || priority.size > 0 || slots.hasWaiter()) {
+        if (pending.size > 0 || priority.size > 0 || waitingPages.size > 0 || slots.hasWaiter()) {
           // Give waiting homes a turn at the batch boundary, including homes on this scheduler.
           // Keep the captured remainder queued even if the next scan is blocked.
           reofferCaptured = advanced;
@@ -398,7 +385,11 @@ export function startRelays(
       // for a visibility resumption waiting ahead of it.
       const room = hasAdmission();
       const ready = resumptions.findIndex(({ needsAdmission }) => !needsAdmission || room);
-      if (ready < 0 && !canStart()) break;
+      const scalar = canStart();
+      const urgent = scalar && priority.size > 0 && (preferPriority || !pending.size);
+      const page =
+        waitingPages.size > 0 && !urgent && (preferPage || !scalar) ? waitingPages.values().next().value : undefined;
+      if (ready < 0 && !scalar && !page) break;
       if (!granted && !slots.acquire(resume)) return;
       granted = true;
       if (ready >= 0) {
@@ -407,7 +398,15 @@ export function startRelays(
         finishTransport!.resume();
         continue;
       }
-      const urgent = priority.size > 0 && (preferPriority || !pending.size);
+      if (page) {
+        // Charge both seats together. With a backlog the next ordinary
+        // home gets a turn before a second page, even after a refusal.
+        granted = false;
+        active++;
+        preferPage = false;
+        page(true);
+        continue;
+      }
       const queue = urgent ? priority : pending;
       const [relay, partitions] = queue.entries().next().value!;
       queue.delete(relay);
@@ -425,6 +424,7 @@ export function startRelays(
       // Priority work can bring a home forward by one batch. Oldest-first dispatch
       // keeps moving even when every scan finds more priority work waiting.
       preferPriority = !urgent;
+      if (!urgent) preferPage = true;
       const opening = !urgent && fresh?.scan === partitions ? fresh.openings.get(row.partition_no) : undefined;
       void run(relay, row, urgent, opening).then(() => dispatch());
     }
@@ -496,6 +496,30 @@ export function startRelays(
       // The scan owns this bounded pass. A pause waits for this tick. Never
       // include an existing grant or a home blocked by a durable repair.
       const closed = () => stopped || paused;
+      // A full scheduler yields at a batch boundary. Stop waiting after
+      // one stalled turn in this scan so the next priority poll can run.
+      let stalled = false;
+      const reservePage = () => {
+        const turn = Promise.withResolvers<boolean>();
+        let deadline: ReturnType<typeof setTimeout> | undefined;
+        const finish = (granted: boolean) => {
+          if (deadline !== undefined) clearTimeout(deadline);
+          waitingPages.delete(finish);
+          if (!granted && !waitingPages.size && !resumptions.length && !canStart()) slots.cancel(resume);
+          turn.resolve(granted);
+        };
+        waitingPages.add(finish);
+        dispatch();
+        if (waitingPages.has(finish)) {
+          if (stalled) finish(false);
+          else
+            deadline = setTimeout(() => {
+              stalled = true;
+              finish(false);
+            }, 100);
+        }
+        return turn.promise;
+      };
       const pages = available.map((relay) => {
         if (!relay.projectionPage) return;
         const homes = readyByRelay.get(relay)!;
@@ -513,23 +537,16 @@ export function startRelays(
           {
             ...projection,
             async receive(sources) {
-              // A receiver queues for one shared grant with no source
-              // connection held. Reserve its local seat before yielding.
+              // No source checkout is held while waiting for both grants.
               const none = new Set<number>();
-              if (
-                stopped ||
-                paused ||
-                active >= concurrency ||
+              const blocked = () =>
+                closed() ||
                 priorityBusy.has(relay) ||
                 (relay.scanPriority && [...inFlight.values()].some((g) => g.relay === relay && g.priority)) ||
-                [...sources.keys()].some((home) => inFlight.has(key(relay, home)))
-              )
-                return none;
-              active++;
-              const granted = await reservePage();
+                [...sources.keys()].some((home) => inFlight.has(key(relay, home)));
+              if ((stalled && active >= concurrency) || blocked() || !(await reservePage())) return none;
               try {
-                if (!granted || stopped || paused || [...sources.keys()].some((home) => inFlight.has(key(relay, home))))
-                  return none;
+                if (blocked()) return none;
                 transition(relay.consumer, 'idle', 'page');
                 try {
                   return await receiver(sources);
@@ -538,7 +555,7 @@ export function startRelays(
                 }
               } finally {
                 active--;
-                if (granted) slots.release();
+                slots.release();
                 dispatch();
               }
             },
@@ -587,7 +604,7 @@ export function startRelays(
     async pause(): Promise<void> {
       const reset = !paused && !stopped;
       paused = true;
-      for (const cancel of waitingPages) cancel();
+      for (const finish of waitingPages) finish(false);
       remainder.clear();
       if (!resumptions.length) slots.cancel(resume);
       if (timer !== undefined) clearTimeout(timer);
@@ -606,7 +623,7 @@ export function startRelays(
     async stop(): Promise<void> {
       const reset = !stopped;
       stopped = true;
-      for (const cancel of waitingPages) cancel();
+      for (const finish of waitingPages) finish(false);
       remainder.clear();
       if (!resumptions.length) slots.cancel(resume);
       if (timer !== undefined) clearTimeout(timer);

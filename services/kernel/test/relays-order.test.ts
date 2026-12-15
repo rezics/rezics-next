@@ -999,6 +999,217 @@ test.each(['ordinary transport', 'visibility fallback'] as const)(
   },
 );
 
+test('a full local scheduler alternates a prepared receiver with scalar work and retries only refused homes', async () => {
+  const [scalar, receiver] = await Promise.all([consumerAtHead(), consumerAtHead()]);
+  const heads = new Map<number, bigint>();
+  for (let home = 3260; home < 3296; home++) heads.set(home, await append(home));
+  const first = Promise.withResolvers<void>();
+  const second = Promise.withResolvers<void>();
+  let checked = 0,
+    visits = 0;
+  const order: string[] = [];
+  const refused = new Set<number>();
+  const applied: number[] = [];
+  const scheduler = startRelays(
+    pool,
+    [
+      {
+        consumer: scalar!,
+        async run() {
+          order.push('scalar');
+          if (++visits === 1) await first.promise;
+          else if (visits === 2) await second.promise;
+          return { status: 'busy' };
+        },
+      },
+      {
+        ...recording(receiver!, new Set(heads.keys()), applied),
+        // Present the affected scan only after a scalar owns the sole seat
+        // and its other 35 homes are waiting.
+        async blockedHomes(_, homes) {
+          return new Set(visits ? [] : homes);
+        },
+        projectionPage: {
+          unaffected() {
+            checked++;
+            return false;
+          },
+          async receive(sources) {
+            order.push(`page ${sources.size}`);
+            if (sources.size === 32) return new Set(sources.keys());
+            for (const home of sources.keys()) refused.add(home);
+            return new Set<number>();
+          },
+        },
+      },
+    ],
+    { concurrency: 1, intervalMs: 5 },
+  );
+  try {
+    await until(() => checked >= 32);
+    first.resolve();
+    await until(() => checked >= 36 && visits >= 2);
+    second.resolve();
+    await until(() => applied.length >= 4);
+    expect(order.slice(0, 4)).toEqual(['scalar', 'page 32', 'scalar', 'page 4']);
+    expect(refused.size).toBe(4);
+    expect(new Set(applied)).toEqual(refused);
+    await scheduler.pause();
+    for (const [home, through] of heads) {
+      expect(await checkpoint(receiver!, home)).toBe(String(through));
+      expect(await checkpoint(scalar!, home)).toBe(String(through - 1n));
+    }
+  } finally {
+    first.resolve();
+    second.resolve();
+    await scheduler.stop();
+    await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=ANY($1::text[])', [[scalar, receiver]]);
+  }
+}, 15_000);
+
+test.each(['pause', 'stop', 'priority'] as const)(
+  'a stalled local receiving turn yields to %s without claiming a checkpoint',
+  async (mode) => {
+    const [scalar, receiver] = await Promise.all([consumerAtHead(), consumerAtHead()]);
+    const urgent = 3303;
+    for (let home = urgent - 3; home < urgent; home++) await append(home);
+    const position = await append(urgent);
+    let held = false,
+      checked = 0,
+      pages = 0,
+      requests = 0;
+    const runs: number[] = [];
+    const release = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<void>();
+    const scheduler = startRelays(
+      pool,
+      [
+        {
+          consumer: scalar!,
+          async run() {
+            held = true;
+            await release.promise;
+            return { status: 'busy' };
+          },
+        },
+        {
+          consumer: receiver!,
+          async blockedHomes(_, homes) {
+            return new Set(held ? [] : homes);
+          },
+          async scanPriority() {
+            if (mode !== 'priority' || checked < 4) return [];
+            requests++;
+            return [{ partition_no: urgent, position }];
+          },
+          projectionPage: {
+            unaffected() {
+              checked++;
+              return false;
+            },
+            async receive(sources) {
+              pages++;
+              return new Set(sources.keys());
+            },
+          },
+          async run(home) {
+            runs.push(home);
+            await finish.promise;
+            return { status: 'busy' };
+          },
+        },
+      ],
+      { concurrency: 1, intervalMs: 5 },
+    );
+    try {
+      await until(() => checked >= 4);
+      if (mode === 'priority') {
+        // The next priority scan must happen even with the sole seat held.
+        await until(() => requests >= 2, 3000);
+        release.resolve();
+        await until(() => runs.length > 0);
+      }
+      const idle = mode === 'pause' ? scheduler.pause() : scheduler.stop();
+      release.resolve();
+      finish.resolve();
+      await idle;
+      expect(runs).toEqual(mode === 'priority' ? [urgent] : []);
+      expect(pages).toBe(0);
+      expect(await checkpoint(receiver!, urgent)).toBe(String(position - 1n));
+    } finally {
+      release.resolve();
+      finish.resolve();
+      await scheduler.stop();
+      await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=ANY($1::text[])', [[scalar, receiver]]);
+    }
+  },
+  15_000,
+);
+
+test('continuous urgent demand on one receiver leaves the other consumer ordinary scalar turns', async () => {
+  const [ordinary, urgent] = await Promise.all([consumerAtHead(), consumerAtHead()]);
+  const demand: { partition_no: number; position: bigint }[] = [];
+  for (let home = 3320; home < 3328; home++) demand.push({ partition_no: home, position: await append(home) });
+  const gate = Promise.withResolvers<void>();
+  const order: string[] = [];
+  const applied: number[] = [];
+  const scalar = recording(ordinary!, new Set(demand.map(({ partition_no }) => partition_no)), applied);
+  let scans = 0,
+    pages = 0;
+  const scheduler = startRelays(
+    pool,
+    [
+      {
+        consumer: ordinary!,
+        async run(home) {
+          order.push('ordinary');
+          return scalar.run(home);
+        },
+      },
+      {
+        consumer: urgent!,
+        async scanPriority() {
+          scans++;
+          return demand;
+        },
+        projectionPage: {
+          unaffected: () => false,
+          async receive(sources) {
+            pages++;
+            return new Set(sources.keys());
+          },
+        },
+        async run() {
+          order.push('urgent');
+          await gate.promise;
+          return { status: 'busy' };
+        },
+      },
+    ],
+    { concurrency: 1, intervalMs: 5 },
+  );
+  try {
+    await until(() => scans >= 3);
+    gate.resolve();
+    await until(() => applied.length === demand.length);
+    await scheduler.pause();
+    expect(order.slice(0, 2)).toEqual(['urgent', 'ordinary']);
+    // Two ordinary turns in rotation, each preceded by at most one urgent turn.
+    expect(order.slice(0, 4 * demand.length).filter((owner) => owner === 'ordinary').length).toBeGreaterThanOrEqual(
+      demand.length,
+    );
+    expect(pages).toBe(0);
+    for (const { partition_no, position } of demand) {
+      expect(await checkpoint(ordinary!, partition_no)).toBe(String(position));
+      expect(await checkpoint(urgent!, partition_no)).toBe(String(position - 1n));
+    }
+  } finally {
+    gate.resolve();
+    await scheduler.stop();
+    await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=ANY($1::text[])', [[ordinary, urgent]]);
+  }
+}, 15_000);
+
 test('a busy shared slot retains one receiving grant and a paused waiter gives it back', async () => {
   const consumers = await Promise.all([consumerAtHead(), consumerAtHead()]);
   const home = 3250;
