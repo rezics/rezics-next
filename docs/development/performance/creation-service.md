@@ -562,3 +562,47 @@ There were no wrong results or dropped arrivals. The independent
 105/s opening delivered 95.65/s. This identifies a foreground
 shortfall even when the publication deadline holds. A shared
 machine can still charge the foreground for the delivery work.
+
+## How much of a mixed offer belongs to the first revision?
+
+For `pricedEdgeA` at `9d1a41dbe2748`, keep the four writers,
+16 HTTP sessions, four listeners, 18 worker sessions, two physical
+targets and ordinary S placement. Include refusal, opening and statement
+observation. Offer each [profile](models/window_service.csv) for 60 s in
+the order shown. This diagnostic has extra CPU cost. Compare its own
+profiles. Use a separate uninstrumented run for capacity.
+
+| Offer per second | Timely Detail / Search / Create per second | Failed / late | Both visible by 15 s / born |
+| --- | ---: | ---: | ---: |
+| 105 Create | — / — / 80.45 | 1,465 / 8 | 4,835 / 4,835 |
+| 750 Detail | 744.57 / — / — | 325 / 1 | — |
+| 150 Search | — / 148.23 / — | 98 / 8 | — |
+| 900 reads | 748.68 / 148.65 / — | 145 / 15 | — |
+| 1,050 mixed | 757.28 / 142.28 / 56.42 | 5,568 / 73 | 3,402 / 3,402 |
+
+Run `python3 -B models/creation_work.py pricedEdgeA=PATH` on the
+returned capacity directory. Difference each database user's top-level
+counters from before setup through drain, then group by recorded shape.
+Discard the first arm's SQL bill because PostgreSQL deallocated counters.
+The [statement times](models/creation_work.csv) include concurrent work
+and failed attempts. Sum planning and execution once. Never add nested
+queries, trigger times or these elapsed times to CPU service.
+
+The mixed interval charged 301.29 statement seconds across connections.
+Opening, identity, facts, Page and History Source together cost 60.65 s
+or 17.83 ms per durable original. Facts alone cost 7.10 ms per original.
+The grant, fence and initial holder shapes total 6.54 ms per original.
+All SET statements share a shape, so keep their 15.57 s separate.
+An improvement limited to installing the facts leaves the other four
+initial operations, delayed constraints and physical delivery in place.
+Measure one derivation of all five across representative originals,
+including independent controls for the cost of writing the result.
+
+There is a second effect. The final ranked check charged 30.11 s over
+5,841 calls with reads alone and 50.48 s over 4,012 calls with writes.
+That is 5.16 and 12.58 ms per call. The Detail proof shape rose from
+0.47 to 0.96 ms per call. Those are prices of actual invocations, which
+can cover several visitors. The populations and group sizes also changed.
+Use the measured cost of a writer permit under mixed traffic to decide
+whether the cheaper initial operation can pay for the missing creations.
+A speedup in an idle, single-writer database cannot establish this.

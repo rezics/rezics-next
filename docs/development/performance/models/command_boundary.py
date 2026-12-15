@@ -24,7 +24,11 @@ SHAPES = {
 }
 
 
-def statements(start, end):
+def statement_family(q):
+    return SHAPES.get((q['verb'], tuple(q['procedures']), tuple(q['relations'])))
+
+
+def statements(start, end, classify=statement_family):
     """Combine matching shapes only after differencing each top-level counter.
 
     >>> statements({'info': {'dealloc': 0}}, {'info': {'dealloc': 1}})
@@ -58,7 +62,7 @@ def statements(start, end):
         raise ValueError('Lost top-level counter')
     charges = {}
     for key, q in after.items():
-        family = SHAPES.get((q['verb'], tuple(q['procedures']), tuple(q['relations'])))
+        family = classify(q)
         if family is None:
             continue
         previous = before.get(key, {})
