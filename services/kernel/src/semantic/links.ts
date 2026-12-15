@@ -10,7 +10,6 @@ import {
 } from './link-projection-inputs.ts';
 import { initialLink, initialLinkPage, type InitialHolderCommit, type InitialTarget } from './initial-link-page.ts';
 import { createRelationDestinations, type RelationDestinations } from './relation-destinations.ts';
-import receiverReady from './links-ordinary-receiver-ready.sql';
 import { applySubjectPageDependencyPage, type ReceivedDependency } from './subject-page-publication-store.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import { statementAudience } from './statement-disclosure.ts';
@@ -130,6 +129,7 @@ import {
   completeOrdinaryLinkDelivery,
   ordinaryLinkPageClaim,
   ordinaryLinkPages,
+  ordinaryReceiverReady,
   readOrdinaryLinkDeliveries,
   wantsOrdinaryLinkPage,
   type OrdinaryLinkPages,
@@ -449,7 +449,7 @@ async function applyChangesAtHome(
       const local: StoredChange[] = [];
       const subjects = [...new Set(page.map((change) => change.subjectId))];
       if (direct) {
-        if (!(await receiverReady.run(tx, { receiver: partition, subjects }))?.ready)
+        if (!(await ordinaryReceiverReady(tx, partition, subjects)))
           throw new RelationPublicationSourceUnavailableError();
         const current = (await readLinkTargetNames(tx, [direct.id])).get(direct.id);
         if (
@@ -607,7 +607,13 @@ async function applyOutboundChanges(
             publication,
             page.map(({ statementId }) => statementId),
           );
-        await upsertOutboundLinks.run(tx, {
+        // The common one-edge write has a stable input shape. Keep larger
+        // pages independent of this connection's plan history.
+        const writer =
+          page.length === 1
+            ? preparedStatementClient(tx, upsertOutboundLinks['~standard'].query.text, 'semantic_link_one_outbound_v1')
+            : tx;
+        await upsertOutboundLinks.run(writer, {
           route,
           transaction_id: transactionId,
           changes: page.map((change) => {

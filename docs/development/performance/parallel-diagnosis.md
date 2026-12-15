@@ -223,6 +223,48 @@ the last two seconds with the last one, retaining the five-second lifetime,
 actual visitor requirement and fresh two-page publication. Count additional
 cold openings and time paid on failures as well as successful tails.
 
+## Which receiver queries actually retained a plan?
+
+The first candidate named five calls on the ordinary one-edge Links path.
+After a warm-up only the name lookup appeared among the five in
+`pg_prepared_statements`. The transaction port sent SQL and positional
+values. The adapter recognized a query config. Name lookup fell from
+0.595 to 0.210 ms, yet median time through the holder rose from 20.55
+to 20.83 ms. That trial never applied most of its intended treatment.
+
+The [adapter](../../../services/kernel/src/database/native-source-query.ts)
+now matches both forms and puts each array of values in the named config
+before entering a deadline or accounting port. An earlier version passed
+the array as a second argument. A deadline wrapper forwarded only the
+config. The server rejected the bind and callers reported overload.
+The [contract test](../../../services/kernel/test/semantic/summary-prepared-batch.test.ts)
+checks the actual transaction call, bounded call, changed parameters,
+unrelated queries, client config and wire behavior.
+
+On C use the [Links fixture](../../../services/kernel/test/semantic/links.test.ts)
+with its relay paused, an independent pool of two and one actual backend.
+Create a signed Concept and ten signed Books per block, each with the same
+Concept keyword and a word count, on distinct holder homes at position
+one. Settle the shared incoming group first. Time each ordinary holder
+run and the five individual client calls. Check every outbound copy,
+settle the ten original checkpoints, then check every incoming copy.
+Keep one warm block. For A remove only the five names at the backend
+boundary. For B pass the same inputs with the names. Check all five
+[server plans](https://www.postgresql.org/docs/19/sql-prepare.html)
+and exactly one call of each shape per timed original. Both sessions
+showed at least 45 generic uses after the first five custom uses.
+
+| Four blocks per variant | Holder median A / B, ms | Sum of five call means A / B, ms | Outbound mean A / B, ms |
+| --- | ---: | ---: | ---: |
+| ABBA BAAB | 18.942 / 16.527 | 3.363 / 1.157 | 1.732 / 0.539 |
+| BAAB ABBA | 18.055 / 16.100 | 3.282 / 1.107 | 1.695 / 0.503 |
+
+The last A block in the first session had a 45.24 ms median. The other
+three A blocks were between 18.21 and 18.94 ms. Avoid a speedup derived
+from that session's unpaired means. Preparing these calls preserves the
+holder transaction, incoming receiver and later checkpoint work. It
+cannot recover a twofold gap in foreground creation.
+
 ## Separating the read and write sides of a creation conflict
 
 The site reporting a serialization failure need not be where the conflicting

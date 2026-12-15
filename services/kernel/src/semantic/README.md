@@ -2955,6 +2955,15 @@ The observation stays inside the serializable command and is repeated on retries
 forwarding to another home. Each statement and filter retains its own source revision, suppression,
 authorization and erasure roles. A replay must preserve the receiving transactions already recorded.
 
+For ordinary delivery each connection may prepare the fixed lock and page
+claim and the single-subject receiver check. A single target name and a
+one-edge outbound page have their own statements. Wider name, receiver
+and outbound inputs keep independent planning. Only the exact compiled
+SQL receives each name. A query-only command forwards all current inputs
+in the same config as the name, including through a deadline wrapper.
+Every probe still runs in its own caller's snapshot. Preparation carries
+no prior result, transaction, grant or page membership to another request.
+
 The [initial Links receiver](initial-link-page.ts) can combine 2–32 births
 with one direct target. Each source has one new Global, named relation and no
 other Links duty. Under the shared Links and Page lifecycle, an ordered discovery
