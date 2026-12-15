@@ -947,3 +947,63 @@ Dividing either difference by the number of writes includes that change
 in the cost of existing work. Neither value is the isolated cost of one
 additional command. A change that only moves SQL past acknowledgement
 can improve the permit price while leaving both differences unchanged.
+
+## Can the next install start while its predecessor awaits commit?
+
+The six-writer trial above widened the whole command, including its
+conflicting interval. Distinguish two limits. An outer permit covers
+preflight, release, actor, authorization, all retries and the final reply.
+An inner permit starts after preparation just before the transaction
+controls. On a command reaching COMMIT it ends once the driver accepts
+that separate submission. On abort it covers rollback and checkout cleanup.
+The resource released here is permission to begin another modification.
+The old transaction still owns all its locks. Its home, connection and
+outer permit remain charged until normal settlement. An uncertain COMMIT
+retains its existing recovery and cannot be classified as a rollback.
+
+Use costs summed over every promotion and every attempt, divided by the
+full physical cohort. Call these request and body costs P and B in ms.
+If a fraction f of the cohort gets timely durable acknowledgements,
+six whole requests and four modifying bodies have a ceiling of
+`1000 × f × min(6 / P, 4 / B)` per second. At 100/s only
+`60 × f − P` ms remain for additional queueing, contention and other
+request costs. The corresponding body allowance is `40 × f − B`.
+These are nested budgets. Adding them spends the same time twice.
+
+Reconstruct the [prediction](models/creation_stages.csv) with
+`python3 -B models/creation_stages.py project slotSplitA txColdA walBaseA walPace2A`.
+Use each existing transaction-body clock as an approximation to the new
+interval. The old clock excludes COMMIT dispatch and resumes after its
+reply. The actual study times submission explicitly. At walPace2A prices
+the four mixed arms project 106.38–109.07 timely creates/s with 3.59–4.97
+ms of request slack and 3.43–4.60 ms of body slack. At txColdA prices the
+same calculation yields only 68.89–77.36/s. A saturated queue, slower
+execution at higher concurrency or an increase in retries can consume the
+entire margin. The [CPU constraint](#what-can-another-original-cost-the-service)
+applies independently.
+
+For the crossover allocate six of sixteen HTTP sessions to Create, four
+to Search and three per Detail listener in **both** arms. Keep 32 active
+grants divided 6, 16, 5 and 5 respectively. Admit four complete requests
+in the control. In the candidate allow six and place the extra wait after
+preparation, before any new transaction starts. Preserve the absolute
+deadline, current evidence expiry, conflict backoff and per-home gate.
+Never share transactions or principal decisions across homes. Require the
+old assembly to settle and acknowledge the next limits before the next
+offer. Use `python3 -B models/creation_stages.py observe NAME=DIRECTORY`
+to compare observed waits, body occupancy, conflicts, failed submissions,
+timely responses and dual publication against the fixed-price prediction.
+
+## What price moves with the database connection?
+
+The network control `meterWireA` at `86e74bce68bb3` offered 105 creates/s
+then four 1,050/s mixed windows. Use the same 2 GiB WAL target and a
+disposable database configured to accept both connection methods. Every
+sample in the mixed offers had 33–40 network clients and zero local ones.
+The [observer](models/creation_frontier.csv) measured median computation
+at 5.62–6.00 ms CPU and 9.51–11.10 ms elapsed in those offers. Demand for
+fixed work remained variable across windows. The [ledger](models/window_service.csv)
+records 770.23 Detail, 142.76 Search and 68.90 timely creations/s over
+240 seconds. All 16,602 physical originals reached both engines within
+2.217 s. Only 16,536 creations earned timely durable replies. Preserve
+the 16,097 failures and 250 late responses across all operations.
