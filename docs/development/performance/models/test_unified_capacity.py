@@ -37,6 +37,16 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_parked_wait_can_overflow_into_ordinary_but_not_the_reverse(self):
+        plan = (6, 10, 10, 32, 10, 10)
+        work = dict(relation=10, publisher=30, subject=50, subject_visibility=40,
+                    discovery=50, discovery_visibility=150)
+        self.assertEqual(split_workers.price_limits(work, plan), (66.667, 100))
+        work.update(discovery=150, discovery_visibility=50)
+        self.assertEqual(split_workers.price_limits(work, plan), (66.667, 66.667))
+        with self.assertRaises(ValueError):
+            split_workers.price_limits(work, (6, 10, 10, 32, 11, 10))
+
     def test_writer_price_counts_failure_time_and_rejects_width_leaks(self):
         sample = dict(width=4, widths=[0, 1, 0, 0, 3, 0, 0], total=4, clean=2, retried=1,
                       conflicts=2, paid=96, cleanMs=40, retriedMs=50)

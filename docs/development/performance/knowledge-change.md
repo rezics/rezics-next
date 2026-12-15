@@ -716,3 +716,68 @@ instability. Reject a capacity claim based on the raised ceiling.
 ```sh
 python3 -B models/writer_admission.py priceWidthB="$E/priceWidthB/data"
 ```
+
+## A fast private copy can leave the delivery limit unchanged
+
+In `holderRunA` use the G and H arms described above with the order
+reversed. The first G write offer returned 52.08/s. In the 60-second
+mixed offers there were no missed arrivals or accepted wrong responses.
+
+| A | Detail / Search / Create per second | Failed / late | Both by 15 s / births | Last upper bound, s | Relation calls / grant ms per birth | Publisher grant ms per birth |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| G1 | 759.23 / 133.28 / 65.15 | 5,506 / 34 | 3,923 / 3,923 | 10.969 | 1.97 / 7.64 | 110.81 |
+| H2 | 769.47 / 142.03 / 64.12 | 4,428 / 35 | 3,863 / 3,863 | 11.204 | 13.82 / 37.81 | 115.37 |
+| H3 | 774.17 / 145.72 / 62.33 | 4,028 / 39 | 3,755 / 3,755 | 11.075 | 13.95 / 39.01 | 119.30 |
+| G4 | 772.15 / 143.17 / 63.40 | 4,243 / 34 | 3,820 / 3,820 | 13.064 | 1.90 / 7.42 | 125.06 |
+
+The two G arms returned 7,644 grouped inputs and 64 individually.
+The H arms returned 7,565 individually. The extra relation capacity
+could not serve another publisher or writer. Timely creation averaged
+64.28/s against 63.23/s. All four offers used between 8.93 and 9.21
+cores. The shorter grant residence did not return that much CPU.
+
+### Which publisher limit would bind at the same price?
+
+Use the [integrated occupancies](models/split_workers.py) from offer
+opening through final observation. Divide by durable births. A pool with
+K shared grants paying P grant ms per birth could sustain at most 1000 K/P
+births/s at that demand. Use this once per pool, including other relays.
+Also count the ordinary homes held by each search projection across
+running, waiting for transport and ready to resume. The additional
+visibility homes pay for refresh and readmission. In these runs neither
+Search owner used a separate receiver page.
+
+For O ordinary and V visibility places paying A and B ms per birth,
+respectively, separately price the observed split. Then relax it.
+The [parking rule](../../../services/kernel/src/events/relays.ts) can
+keep a visibility wait in an ordinary place if all V are busy.
+Ordinary work cannot borrow an idle V. Allowing perfect spill raises
+the limit to the smaller of 1000 O/A and 1000 (O+V)/(A+B). Apply the
+most restrictive of these and the two shared grants. For a further
+sensitivity remove only the measured waits *after* external completion.
+Leave transport, refresh, CPU work, active grants and issue counts intact.
+
+| A / price in ms per birth | Subject ordinary / visibility | Discovery ordinary / visibility | Current limit/s | Shifted, fixed / spill / immediate per second |
+| --- | ---: | ---: | ---: | ---: |
+| G1 | 126.68 / 232.42 | 152.97 / 107.73 | 65.37 | 94.66 / 98.06 / 101.98 |
+| G4 | 143.10 / 236.86 | 155.10 / 108.30 | 64.48 | 92.88 / 94.75 / 101.71 |
+
+The candidate moves from six relation and ten publishing grants to
+three and thirteen. It divides the same 62 homes from Subject 10+32
+and Discovery 10+10 to 14+22 and 15+11. In H2 and H3 this would
+limit relations to 79.35 and 76.91/s. A reduction in private work is a
+prerequisite at these prices. In G4 the post-transport waiting portions
+were 8.63 and 44.31 ms for Subject and 7.61 and 44.18 ms for Discovery.
+
+The [limits](models/delivery_limits.csv) describe steady service at
+observed prices. A burst can exceed them by accumulating work, as on B.
+No feedback from a full publisher directly constrains acceptance of a
+new original in this calculation. Observing the same rate as the
+ten-home Discovery limit on A cannot prove causality. On the write-only
+offer the corresponding system limit was 136.37/s, far above the actual
+52.08/s. Require a same-host intervention, measure the new prices and
+retain the independent foreground and resource tests.
+
+```sh
+python3 -B models/split_workers.py --prices holderRunB="$E/holderRunB/data" holderRunA="$E/holderRunA/data"
+```

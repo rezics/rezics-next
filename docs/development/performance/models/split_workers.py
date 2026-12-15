@@ -93,11 +93,68 @@ def copy_groups(name, root):
                    **copy_counts(trial['mode'], detail['pageWindow']))
 
 
+def price_limits(times, allocation):
+    """Conditional drain rate at frozen costs. Visibility can spill to ordinary, never the reverse."""
+    relation, publisher, so, sv, do, dv = allocation
+    if (relation + publisher != 16 or so + sv + do + dv != 62 or
+            any(type(v) is not int or v <= 0 for v in allocation) or
+            any(not 0 <= v < float('inf') for v in times.values())):
+        raise ValueError('Invalid worker prices or allocation')
+    base = [times['relation'] / relation, times['publisher'] / publisher,
+            times['subject'] / so, times['discovery'] / do]
+    writers = [times['subject_visibility'] / sv, times['discovery_visibility'] / dv]
+    shared = [(times['subject'] + times['subject_visibility']) / (so + sv),
+              (times['discovery'] + times['discovery_visibility']) / (do + dv)]
+    if not max(base + writers):
+        raise ValueError('No delivery demand')
+    return round(1000 / max(base + writers), 3), round(1000 / max(base + shared), 3)
+
+
+def price_rows(name, root):
+    # A receiver page uses a grant independently of ordinary scalar admission.
+    # Only scalar Search is priced here. Count pages from other owners in the pool total.
+    samples = {k: snapshots(root / (k + '.ndjson')) for k in ('publisher', 'relation')}
+    arms = sorted((*score(name, f.parent), f.parent) for f in root.glob('book-*/proof.json'))
+    if not arms:
+        raise ValueError('No worker observations')
+    for i, (start, arm, path) in enumerate(arms):
+        end = read(path / 'samples.json')[-1]['time']
+        trial = read(path / 'release.json')
+        births = arm['births']
+        if (not births or trial['index'] != i or not arm['stable'] or not arm['drained']
+                or arm['worker_sessions'] != 18 or not arm['relation_sessions']):
+            raise ValueError('Incompatible worker accounting')
+        price, waits = {}, {}
+        for pool, points in samples.items():
+            rows = list(occupied(points, start, end))
+            inventory(pool, rows)
+            price[pool] = sum((r['active'] + r['page']) * r['span_ms'] / births for r in rows)
+            for row in rows:
+                key = row['owner']
+                if key not in ('subject', 'discovery'):
+                    continue
+                if row['page']:
+                    raise ValueError('Unpriced Search page')
+                k = row['span_ms'] / births
+                price[key] = (row['active'] + row['transport'] + row['ready']) * k
+                price[key + '_visibility'] = (row['visibility'] + row['readmit']) * k
+                waits[key] = row['ready'] * k
+                waits[key + '_visibility'] = row['readmit'] * k
+        immediate = {key: value - waits.get(key, 0) for key, value in price.items()}
+        record = dict(series=name, arm=i, mode=trial['mode'], births=births)
+        for suffix, data in (('_ms', price), ('_waiting_ms', waits)):
+            record.update((key + suffix, round(value, 4)) for key, value in sorted(data.items()))
+        for model, limits in [('original', (6, 10, 10, 32, 10, 10)), ('shift', (3, 13, 14, 22, 15, 11))]:
+            record[model + '_fixed'], record[model + '_spill'] = price_limits(price, limits)
+            record[model + '_immediate'] = price_limits(immediate, limits)[1]
+        yield record
+
+
 if __name__ == '__main__':
     out = None
-    groups = sys.argv[1:2] == ['--copies']
-    reader = copy_groups if groups else reduce
-    for arg in sys.argv[2 if groups else 1:]:
+    modes = {'--copies': copy_groups, '--prices': price_rows}
+    reader = modes.get(sys.argv[1] if len(sys.argv) > 1 else None, reduce)
+    for arg in sys.argv[1 if reader is reduce else 2:]:
         series, root = arg.split('=', 1)
         for row in reader(series, Path(root)):
             if not out:
