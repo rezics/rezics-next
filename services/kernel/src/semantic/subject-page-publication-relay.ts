@@ -10,6 +10,7 @@ import {
 import { projectBatch } from '../events/log.ts';
 import type { Relay } from '../events/relays.ts';
 import { SEMANTIC_LOCATOR_ADVANCED } from './erasure-locator-receipt.ts';
+import { createRelationDestinations, type RelationDestinations } from './relation-destinations.ts';
 import { partitionOf } from '../route/route.ts';
 import type { SourceFenceEventData } from '../content/source-fence-events.ts';
 import { fenceKey } from './fences.ts';
@@ -69,7 +70,23 @@ async function dependencyProgress(tx: CommandTransaction): Promise<CommandEvent[
 }
 
 /** projectBatch releases the source checkout before any idempotent destination commit. */
-export function createSubjectPagePublicationRelay({ pool, clock }: { pool: Pool; clock: KernelClock }): Relay {
+export function createSubjectPagePublicationRelay({
+  pool,
+  clock,
+  destinations = createRelationDestinations(),
+}: {
+  pool: Pool;
+  clock: KernelClock;
+  destinations?: RelationDestinations;
+}): Relay {
+  const write = async (partition: number, rows: readonly ReceivedDependency[]) => {
+    await runCommand(pool, { partition, clock }, async (tx) => {
+      // Even when a paired inverse committed, check each original CAS.
+      const { installed, outbox } = await applySubjectPageDependencyPage(tx, rows);
+      if (!installed) return noEffect(null);
+      return { value: null, events: outbox.length ? outbox : await dependencyProgress(tx) };
+    });
+  };
   return {
     consumer: 'semantic_subject_page_publication',
     projectionPage: {
@@ -93,11 +110,7 @@ export function createSubjectPagePublicationRelay({ pool, clock }: { pool: Pool;
         const page = [...groups].sort((a, b) => b[1].size - a[1].size)[0];
         if (!page || page[1].size < 2) return new Set<number>();
         const [partition, group] = page;
-        await runCommand(pool, { partition, clock }, async (tx) => {
-          const { installed, outbox } = await applySubjectPageDependencyPage(tx, [...group.values()]);
-          if (!installed) return noEffect(null);
-          return { value: null, events: outbox.length ? outbox : await dependencyProgress(tx) };
-        });
+        await destinations.dependencies(partition, [...group.values()], write);
         return new Set(group.keys());
       },
     },
@@ -110,17 +123,17 @@ export function createSubjectPagePublicationRelay({ pool, clock }: { pool: Pool;
             for (const event of envelope.events) {
               if (event.type === SUBJECT_PAGE_DEPENDENCIES_CHANGED) {
                 const { deltas } = event.data as { deltas: Delta[] };
+                if (deltas.length === 1) {
+                  const delta = deltas[0]!;
+                  const receiver = partitionOf(delta.owner.route);
+                  const rows = [{ ...delta, eventId: event.id }];
+                  if (partitionOf(delta.subject.route) === partition)
+                    await destinations.dependencies(receiver, rows, write);
+                  else await write(receiver, rows);
+                  continue;
+                }
                 for (const delta of deltas)
                   await runCommand(pool, { partition: partitionOf(delta.owner.route), clock }, async (tx) => {
-                    if (deltas.length === 1) {
-                      // A paired inverse may already have installed this exact
-                      // event. Replay the owner's CAS before acknowledging it.
-                      const { installed, outbox } = await applySubjectPageDependencyPage(tx, [
-                        { ...delta, eventId: event.id },
-                      ]);
-                      if (!installed) return noEffect(null);
-                      return { value: null, events: outbox.length ? outbox : await dependencyProgress(tx) };
-                    }
                     const outbox: CommandEvent[] = [];
                     // Retain the admitted envelope identity for replay of this exact membership version.
                     await applySubjectPageDependencyDelta(tx, { ...delta, eventId: event.id, outbox });

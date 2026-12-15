@@ -13,6 +13,7 @@ import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions
 import { linkProjection, LINKS_CONSUMER } from '../../src/semantic/links.ts';
 import { initialLink } from '../../src/semantic/initial-link-page.ts';
 import { createSubjectPagePublicationRelay } from '../../src/semantic/subject-page-publication-relay.ts';
+import { createRelationDestinations } from '../../src/semantic/relation-destinations.ts';
 import { labelOrderKey } from '../../src/semantic/link-keys.ts';
 import { linksCaughtUp } from '../../src/semantic/link-freshness.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
@@ -578,9 +579,11 @@ test('overlapping ordered grants pair initial inverse and Page membership with i
     ]);
     const target = (await created({ type: 'skos:Concept', labels: { en: 'One shared owner' } })).id as string;
     const receiver = partitionOf(routeOf(target)!);
+    const destinations = createRelationDestinations();
     const pages = createSubjectPagePublicationRelay({
       pool,
       clock: () => new Date(),
+      destinations,
     });
     const holders = new Map<number, string>();
     for (let attempt = 0; holders.size < 8 && attempt < 24; attempt++) {
@@ -622,7 +625,7 @@ test('overlapping ordered grants pair initial inverse and Page membership with i
           [target, group.map((home) => holders.get(home))],
         )
       ).rows[0];
-    const links = linkProjection(pool, undefined, { receivePageDependencies: true });
+    const links = linkProjection(pool, undefined, { receivePageDependencies: true, destinations });
     const before = await positions();
     for (const home of scalar) {
       expect((await links.run(home)).status).toBe('read');

@@ -268,6 +268,17 @@ checkpoint advancement replays safely. It does not atomically commit source and
 destination homes. `events/relays.ts:startRelays` supplies existing lifecycle,
 retry and shutdown; no new kernel mechanism is needed.
 
+The two consumers share a [destination queue](relation-destinations.ts)
+within that scheduler. Initial inverse commands and single-delta Page writes
+for one receiving home take turns before acquiring a connection. Different
+receiving homes and outbound holders can proceed independently. No original
+waits for a future arrival or another source grant. Adjacent waiting Page
+requests from the same receiver can share a command for up to 32 distinct
+source homes and events. Admission closes before the first attempt. A late
+arrival, duplicate or intervening inverse starts a new turn. On failure
+each participant keeps its own source obligation and releases the turn.
+Remote writers and replay still use the ordinary owner transaction.
+
 When Links and Page run under one scheduler, a grouped direct inverse may
 install its single matching version-one dependency at the same owner, even
 before the holder commands. An [inverse receipt](links-claim-initial-inverse.sql)

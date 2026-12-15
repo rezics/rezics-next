@@ -9,6 +9,7 @@ import {
   relationRelayFootprint,
 } from './link-projection-inputs.ts';
 import { initialLink, initialLinkPage, type InitialHolderCommit, type InitialTarget } from './initial-link-page.ts';
+import { createRelationDestinations, type RelationDestinations } from './relation-destinations.ts';
 import receiverReady from './links-ordinary-receiver-ready.sql';
 import { applySubjectPageDependencyPage, type ReceivedDependency } from './subject-page-publication-store.ts';
 import type { Source } from '@rezics/definitions/bulk';
@@ -1385,6 +1386,7 @@ async function reconcileInitialTarget(pool: Pool, envelope: Envelope) {
 async function applyOrderedLinkBatch(
   pool: Pool,
   envelopes: readonly Envelope[],
+  destinations: RelationDestinations,
   initial?: ReturnType<typeof initialLinkPage>,
   invitation?: string,
 ): Promise<number> {
@@ -1413,7 +1415,9 @@ async function applyOrderedLinkBatch(
           if (joined.status === 'joined') return envelopes.length;
           // Only an existing discovery invitation can split this grant.
           if (invited) return 0;
-          await applyChanges(pool, newestChanges([link.origin]));
+          await destinations.run(partitionOf(routeOf(link.target)!), () =>
+            applyChanges(pool, newestChanges([link.origin])),
+          );
           if (joined.status === 'retry') await reconcileInitialTarget(pool, link.origin);
           return envelopes.length;
         } catch (error) {
@@ -1458,7 +1462,8 @@ export function linkProjection(
   {
     repairSteps = 1,
     receivePageDependencies = false,
-  }: { repairSteps?: number; receivePageDependencies?: boolean } = {},
+    destinations = createRelationDestinations(),
+  }: { repairSteps?: number; receivePageDependencies?: boolean; destinations?: RelationDestinations } = {},
 ): Relay {
   const unaffected = (envelopes: readonly Envelope[]) =>
     linksUnaffected(envelopes) && !envelopes.some(mayHaveMinimizedRelationPublication);
@@ -1469,10 +1474,12 @@ export function linkProjection(
       const inbound = newestChanges(origins);
       if (inbound.length !== origins.length || inbound.some((change) => change.subjectId !== target.id)) return false;
       try {
-        await applyChangesAtHome(pool, partition, inbound, undefined, undefined, {
-          ...target,
-          dependencies: receivePageDependencies ? dependencies : [],
-        });
+        await destinations.run(partition, () =>
+          applyChangesAtHome(pool, partition, inbound, undefined, undefined, {
+            ...target,
+            dependencies: receivePageDependencies ? dependencies : [],
+          }),
+        );
         return true;
       } catch (error) {
         if (!(error instanceof RelationPublicationSourceUnavailableError)) throw error;
@@ -1520,6 +1527,7 @@ export function linkProjection(
               appliedEnvelopes: await applyOrderedLinkBatch(
                 pool,
                 next === -1 ? envelopes : envelopes.slice(0, next),
+                destinations,
                 next === -1 ? initial : undefined,
                 invitation,
               ),

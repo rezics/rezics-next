@@ -11,6 +11,7 @@ import { openLocatorWork } from '../../src/access/erasure.ts';
 import type { Relay } from '../../src/events/relays.ts';
 import type { Access } from '../../src/request/access.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { createRelationDestinations } from '../../src/semantic/relation-destinations.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createSemanticLocatorEffect, SEMANTIC_LOCATOR_ADVANCED } from '../../src/semantic/account-erasure.ts';
 import {
@@ -164,7 +165,7 @@ async function pair(extraLabels = false) {
   } while (partitionOf(routeOf(subject.id)!) === partitionOf(routeOf(owner.id)!));
   return { owner, subject };
 }
-async function ports(pool = db.pool) {
+async function ports(pool = db.pool, destinations = createRelationDestinations()) {
   // Genuine native commands above precede discovery; a scaffold cannot masquerade as a working Relay.
   const path = '../../src/semantic/subject-page-publication-relay.ts';
   const module = await import(path).catch(() => ({}));
@@ -178,7 +179,7 @@ async function ports(pool = db.pool) {
   const runners = await import(runnerPath).catch(() => ({}));
   expect(typeof (runners as any).createSubjectPagePublication).toBe('function');
   const input = { pool, access, clock, routeKey };
-  const fresh = (): Relay => (module as any).createSubjectPagePublicationRelay(input);
+  const fresh = (): Relay => (module as any).createSubjectPagePublicationRelay({ ...input, destinations });
   const relay = fresh();
   expect(Object.keys(relay).sort()).toEqual(['consumer', 'projectionPage', 'run']);
   expect(relay.consumer).toMatch(/^[a-z][a-z0-9_]{0,62}$/);
@@ -493,7 +494,8 @@ test('one owner command covers distinct ordered homes, prior changes and repeate
   const personId = (await person()).id;
   const owner: Owner = { kind: 'subject', route: routeOf(personId)!, key: personId };
   const target = partitionOf(owner.route);
-  const { relay } = await ports();
+  const destinations = createRelationDestinations();
+  const { relay } = await ports(db.pool, destinations);
   const receive = relay.projectionPage!.receive!;
   const stage = async () => {
     const batch = new Map<number, Envelope[]>();
@@ -517,7 +519,24 @@ test('one owner command covers distinct ordered homes, prior changes and repeate
     BigInt((await db.admin.query('SELECT position::text FROM core.partition WHERE partition_no=$1', [target])).rows[0].position);
   const first = await stage();
   const start = await position();
-  expect(await receive(first.batch)).toEqual(new Set(first.batch.keys()));
+  // Two separate ready grants wait behind an inverse attempt. Its failure
+  // must release the destination, never acknowledge either Page grant, and
+  // never prevent an unrelated destination from completing.
+  const gate = Promise.withResolvers<void>();
+  const failed = destinations.run(target, () => gate.promise).catch((error) => error);
+  const left = new Map([...first.batch].slice(0, 2));
+  const right = new Map([...first.batch].slice(2));
+  const delivered = Promise.all([receive(left), receive(right)]);
+  const failure = new Error('inverse conflict');
+  try {
+    await destinations.run((target + 1) % 4096, async () => {
+      expect(await position()).toBe(start);
+    });
+  } finally {
+    gate.reject(failure);
+  }
+  expect(await failed).toBe(failure);
+  expect(await delivered).toEqual([new Set(left.keys()), new Set(right.keys())]);
   for (const [home, subject] of first.subjects) {
     const original = first.batch.get(home)![0]!.events.find(e => e.type === dependencyType)!;
     expect(await reverse(owner, subject)).toMatchObject([{ present: true, event_id: original.id }]);
