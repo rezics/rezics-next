@@ -497,3 +497,68 @@ cost about 0.64 and 0.16 ms respectively. Even the scalar five-language
 fallback passes through the changed seal. Compare plans under identical
 ownership and distinguish the cost of proving first membership from
 the cost of absorbing later changes.
+
+### Does a faster membership proof need a new resolver?
+
+Use one installation of `cbd4a22aec56d` on C. Run the signed fixture
+above twice in opposite arm and block orders. In each arm warm 32 fresh
+homes, then run eight blocks of 48 originals each. Cross one and four
+writers with one, two, four and five labels. Reverse the order on the
+second pass, repeat the actor sequence and allocate fresh identities.
+This controls a linear trend on one growing database. It does not hold
+the exact database state or the pressure at commit constant.
+
+Change two things independently. First, ask PostgreSQL to reuse a
+generic plan only within `seal_record_source_set` and
+`guard_record_source_set`. Second, for a bounded first Source only,
+try matching the at most six typed members directly to the first
+Facts. Stop at a seventh Fact, verify both cardinalities, prove the
+original transaction and preserve the digest, ordering, owner lock
+and deferred checks. Route ineligible sets to the ordinary proof.
+The direct arm is a cost experiment. The generic arm keeps the existing
+resolver for every shape.
+
+[Block observations](models/source_planning.csv) charge attempts to the
+48 completed originals. The two nested SQL times overlap procedure self
+time. The clean gate and commit clocks include only unretried results.
+For the compact rows below, average the six equal blocks per width
+and arm with one, two and four labels. Sum retries. The last column
+divides elapsed offer time by completions, including overlap.
+
+| Proof | One writer, seal and guard self ms | Nested planning / execution ms | Four writers, retries | Four writers, CPU ms | Four writers, elapsed ms per original |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ordinary | 1.287 | 0.818 / 0.128 | 37 | 20.514 | 9.155 |
+| Generic | 0.384 | 0 / 0.121 | 61 | 20.663 | 8.451 |
+| Direct | 0.504 | 0.162 / 0.085 | 39 | 22.491 | 11.359 |
+| Both | 0.337 | 0 / 0.085 | 52 | 20.951 | 14.349 |
+
+With one writer there were no retries. Reusing the original plans
+saved 0.901 and 0.905 self ms in the two orders. The five-label scalar
+control had only one of these two SQL calls but still paid 0.670 ms
+for planning in the ordinary arm. After plan reuse, the direct proof
+saved just 0.047 ms on average for compact originals. Keep the
+[function-local setting](../../../services/kernel/db/semantic/migrations/20261215131716_reuse_source_membership_plans.sql).
+Charge scalar sets at their own cardinalities in the native suite.
+The lower four-writer elapsed price includes different commit waits
+and retries. It cannot establish lower aggregate CPU at saturation.
+
+The 3,072 signed originals and 3,072 replays all completed. Repeat
+holder delivery and the first edit on separate samples of 768 each.
+Exercise 576 role expansions. One revoked replay per arm must fail
+authorization. The 256 warmups remain outside the measured blocks.
+These claims cover the native command and those transitions. The
+mixed service still owes both physical publications.
+
+## Which failure belongs to the creator?
+
+On A at `cbd4a22aec56d`, before changing the two plans, repeat the
+`emptyA` schedule with refusal reasons captured at the sending and
+receiving limits. Keep the first four seconds in the score. Across
+all four [mixed offers](models/window_service.csv), `joint2A`
+delivered 776.33 Detail, 148.26 Search and 76.01 timely Create per
+second. There were 11,745 failed and 111 late arrivals. All 18,299
+durable births reached both physical results within 2.158 seconds.
+There were no wrong results or dropped arrivals. The independent
+105/s opening delivered 95.65/s. This identifies a foreground
+shortfall even when the publication deadline holds. A shared
+machine can still charge the foreground for the delivery work.
