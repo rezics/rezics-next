@@ -463,3 +463,69 @@ fraction of slowdown caused by reclaim.
 ```sh
 python3 -B models/relation_turns.py addressPairB="$E/addressPairB/data"
 ```
+
+## Does the effect transfer to the target host?
+
+On A, repeat the [single address](#one-public-address) comparison at
+`f67d264b7993a` in reverse order, with 60 seconds per offer and the same
+budgets as B. First offer 105 writes/s with ordinary delivery. Then
+keep the four 1,050/s mixed offers on one growing stack. The write-only
+offer achieved 54.27/s. All **13,668** mixed originals reached both
+indexes in at most 5.083 seconds. One arrival was missed in O1. No wrong
+answers were observed. Failed and late responses still disqualify every arm.
+
+| Arm | Detail / Search / Create per second | Failed / late | Positions per birth | Holder returns / births | Links / Page admissions | Relation grant ms per original |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| O1 | 759.13 / 141.95 / 56.33 | 5,528 / 26 | 3.549 | 0 / 3,392 | 216 / 189 | 71.93 |
+| P2 | 776.92 / 150.07 / 66.00 | 3,379 / 42 | 1.862 | 3,675 / 3,973 | 80 / 67 | 86.36 |
+| P3 | 777.98 / 147.18 / 57.58 | 4,011 / 24 | 2.191 | 2,827 / 3,466 | 46 / 22 | 104.20 |
+| O4 | 780.05 / 147.02 / 47.02 | 4,519 / 36 | 3.430 | 0 / 2,837 | 234 / 220 | 75.21 |
+
+The [turn counts](models/relation_turns.csv) include all observed batch
+admissions during issuance. In 0, 4, 7 and 0 of the twelve five-second
+intervals respectively, no new batch started in either lane while the
+receivers occupied more than 5.95 grants. With fewer downstream positions
+the two private arms still consumed **more** grant time per original than
+either control. The clean write hold rose from 43.21 to 50.71 ms across
+the four offers, with major application faults increasing from 4,730
+to 23,596. Even eliminating all retries at the measured clean price
+would not meet 100/s with four occupied sessions. The mixed run needs
+both sufficient writer service and sustained receiver throughput.
+
+## Can fast acknowledgements conceal an unusable service?
+
+Repeat on B at `2422b68cbfaba` with the same placement and 30-second
+offers. Start with 105 writes/s, then issue four mixed offers at 1,050/s.
+In the middle two, the issuer completes the signed readiness journey
+and verifies the setup Book in both indexes. A loopback barrier then
+pauses all seven receivers and captures their positions before the
+offer. Compare them again before release. Charge work through two
+consecutive drained observations. Keep the setup Book in the totals.
+The [accounting check](models/origin_work.py) accepts prior setup advances
+only against the post-setup census for each consumer. A receiver
+that moves during the hold invalidates the experiment.
+
+| Arm | Detail / Search / Create per second | Both within 15 s / originals | Last upper bound, s | CPU seconds during offer / through drain |
+| --- | ---: | ---: | ---: | ---: |
+| Active 1 | 770.13 / 151.47 / 84.23 | 2,539 / 2,539 | 4.038 | 298.46 / 305.87 |
+| Paused 2 | 531.73 / 131.40 / 104.90 | 1 / 3,153 | 51.978 | 284.80 / 418.52 |
+| Paused 3 | 264.63 / 62.43 / 104.87 | 1 / 3,152 | 50.475 | 301.85 / 432.17 |
+| Active 4 | 779.83 / 151.27 / 78.27 | 2,363 / 2,363 | 5.016 | 292.17 / 307.67 |
+
+In each paused arm the only timely dual publication was the setup Book.
+All 21 early checkpoint advances occurred before the hold. Zero occurred
+during it. Together the holds returned **6,293 timely creation responses**
+and delivered zero of those Books in time. Recovery added 133.73 and
+130.32 CPU seconds to the respective mixed offers. These totals include
+reads, failures and recovery. Dividing them by the number of births would
+not isolate writer cost.
+
+Standalone Detail returned 847 and 264 `semantic_not_ready` responses
+and 6,825 and 15,421 overloads. The [admission samples](models/admission_room.csv)
+record pressure while normal permits are in use. One obstructed read can
+keep a permit while an unrelated reader is turned away. An independent
+test must distinguish genuinely affected readers from existing holders
+which only share a source partition with a new original. A successful
+experiment must still publish all originals and refuse any unproved read.
+Neither suspension nor the extra acknowledgement throughput earns
+capacity credit.

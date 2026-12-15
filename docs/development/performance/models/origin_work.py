@@ -103,6 +103,18 @@ def settlements(snapshot, births, mode=None):
     return {**{f'retained_{k}': snapshot[k] for k in keys}, **result}
 
 
+def verify_pause(before, ready, closed, births, setup):
+    # The signed mixed issuer commits and verifies a setup Book before
+    # reaching its barrier. Earlier write-only captures had no setup.
+    if setup and ready is None:
+        raise ValueError('Missing post-setup checkpoint census')
+    if ready is not None:
+        fanout(before, ready, setup)
+    paid = fanout(ready if ready is not None else before, closed, births - setup)
+    if paid['advances'] or paid['positions'] != births - setup:
+        raise ValueError('A receiver advanced or allocated a position under full relay pause')
+
+
 def measure(series, directory, ordinal, start, arm):
     samples = read(directory / 'samples.json')
     before, closed, drained = (read(directory / f'tables-{k}.json') for k in ('before', 'closed', 'drained'))
@@ -119,8 +131,10 @@ def measure(series, directory, ordinal, start, arm):
     births = arm['births']
     size = fanout(before, drained, births)
     offer = fanout(before, closed, births)
-    if trial['mode'] == 'all' and offer['advances']:
-        raise ValueError('An active consumer advanced under full relay pause')
+    if trial['mode'] == 'all':
+        ready = directory / 'tables-ready.json'
+        verify_pause(before, read(ready) if ready.is_file() else None, closed, births,
+                     int(arm['profile'] == 'book-journey'))
     error, span, cpu = service(samples, start, end)
     _, wall, total = service(samples, start, samples[-1]['time'])
     fields = ('writes', 'write_time', 'fsyncs', 'fsync_time')

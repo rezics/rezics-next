@@ -618,6 +618,53 @@ and charge both planning and execution. The width-one run CPU advantage
 did not repeat at width four. One ordered series on a shared host cannot
 attribute retries, scheduling or mixed-load CPU to this layout.
 
+## Could implicit initial Search selections remove the bottleneck?
+
+Test the cost of interpreting the first two facts as a single authoritative
+set. On C at `25f9b29289a33` use the same durable signed home fixture with
+capacity buffers and statement accounting. Keep one keyword and one quantity.
+
+- A installs independent unexpanded selection heads and runs the per-row
+  Search trigger. B omits both heads until first expansion or adoption,
+  retaining each selected candidate and the per-row trigger.
+- C uses the same absence rule as B and a statement transition table.
+  It handles a bounded initial set together only after matching the
+  current originating transaction, creation revision and ready projection.
+  Other changes keep the ordered per-fact path. Check the same resulting
+  selected values, history, sealed Source membership and receipt replay.
+- Warm up eight creations after switching, then measure 80 per block in
+  order ABCCBA at width one and CABBAC at width four. Flush counters at
+  the boundaries. Charge retries to the 160 completed originals per arm
+  and width. Compare native WAL records at width one. Use function
+  self time from `pg_stat_user_functions`, counting both the scalar trigger
+  and its helper without double counting nested execution.
+
+All 960 measured creations completed. In the first block A inserted 160
+heap records and 160 index keys for the two initial heads. The two sparse
+alternatives eliminated these records. The table reports milliseconds
+per successful original except for the last two columns which use only
+clean commands. CPU includes the test application and its database.
+
+| Width and rule | Retries | Total CPU | PostgreSQL CPU | Search fact trigger self time | Clean body | Clean commit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 A | 0 | 19.33 | 10.40 | 0.307 | 10.26 | 7.72 |
+| 1 B | 0 | 15.43 | 9.38 | 0.253 | 9.17 | 6.95 |
+| 1 C | 0 | 14.82 | 9.76 | 0.194 | 8.88 | 9.18 |
+| 4 A | 44 | 18.15 | 12.82 | 0.413 | 10.44 | 15.91 |
+| 4 B | 76 | 20.18 | 13.87 | 0.399 | 10.52 | 24.35 |
+| 4 C | 52 | 20.81 | 14.79 | 0.342 | 12.07 | 8.93 |
+
+At width one, C replaces 320 scalar trigger calls and 320 helper calls
+with 160 set calls. Even eliminating all of the original measured
+trigger time would save only 0.307 ms on this fixture. At width four
+the difference falls to 0.071 ms per original while retries and commit
+timing vary by much more. The focused statement text filter matched zero
+calls. It cannot localize the other SQL time. The concurrent result does
+not support changing selection semantics or paying for a second write
+path. The candidate tests passed, but the separate community decision
+fixture returned two unexpected 404s. No general correctness or mixed
+capacity claim follows from this isolated diagnostic.
+
 ## Reproduce the hosted cut
 
 Run from this directory with `E` pointing to the private directory of

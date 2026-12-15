@@ -35,6 +35,19 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_pause_excludes_only_the_issuers_proven_setup_position(self):
+        def sample(births, progress):
+            return dict(changes=[dict(type=origin_work.BIRTH, events=births, originals=births)],
+                        checkpoints=[dict(consumer='reader', positions=progress)])
+
+        f = origin_work.verify_pause
+        before, ready, close = sample(7, 8), sample(8, 9), sample(11, 9)
+        f(before, ready, close, 4, 1)
+        f(ready, None, close, 3, 0)
+        for barrier, end in [(None, close), (ready, sample(11, 10)), (sample(9, 9), close)]:
+            with self.assertRaises(ValueError):
+                f(before, barrier, end, 4, 1)
+
     def test_full_scalar_occupancy_never_counts_as_a_page_turn(self):
         def interval(active, batch=0):
             def grant(n):
