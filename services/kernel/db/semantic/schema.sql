@@ -432,10 +432,10 @@ END; $$;
 
 
 --
--- Name: apply_identity_epoch_mapping_source(integer, uuid, uuid, uuid, text, uuid, uuid, bigint, text, integer); Type: FUNCTION; Schema: semantic; Owner: -
+-- Name: apply_identity_epoch_mapping_source(integer, uuid, uuid, uuid, text, uuid, uuid, bigint, text, integer, text); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
-CREATE FUNCTION semantic.apply_identity_epoch_mapping_source(r integer, id uuid, previous uuid, destination uuid, release_digest text, tid uuid, p_job uuid, p_job_epoch bigint, effect_scope text, effect_unit integer) RETURNS void
+CREATE FUNCTION semantic.apply_identity_epoch_mapping_source(r integer, id uuid, previous uuid, destination uuid, release_digest text, tid uuid, p_job uuid, p_job_epoch bigint, effect_scope text, effect_unit integer, p_decision text) RETURNS void
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -444,6 +444,7 @@ DECLARE
   revision_no integer;
   sequence_no integer;
   actual uuid;
+  claim jsonb;
   decision jsonb;
   intent jsonb;
   verification text;
@@ -459,6 +460,7 @@ BEGIN
            (r,id,id,e.job_id,e.job_epoch,e.transaction_id)
       WHERE (e.partition_no,e.job_id,e.job_epoch,e.unit,e.scope_digest,e.transaction_id)=
             (r/16,p_job,p_job_epoch,effect_unit,effect_scope,tid)
+        AND e.plan_digest=encode(sha256(convert_to(p_decision,'UTF8')),'hex')
         AND e.xmin::text=pg_current_xact_id()::text AND f.xmin=e.xmin AND g.xmin=e.xmin
     )
   THEN RAISE EXCEPTION 'identity_effect_stale'; END IF;
@@ -466,10 +468,19 @@ BEGIN
   SELECT * INTO STRICT s FROM semantic.subject WHERE route=r AND subject_id=id FOR UPDATE;
   SELECT target,sequence INTO actual,sequence_no FROM semantic.redirect
     WHERE route=r AND subject_id=id ORDER BY sequence DESC LIMIT 1;
-  SELECT j.receipt,j.intent INTO STRICT decision,intent FROM semantic.identity_epoch_job j
-    WHERE j.partition_no=(get_byte(uuid_send(p_job),10)*256+get_byte(uuid_send(p_job),11))/16
-      AND j.job_id=p_job AND j.epoch=p_job_epoch AND j.scope_digest=effect_scope AND j.state='pending'
-      AND j.intent->>'release'=release_digest;
+  -- The job is on a released home. Use only the exact decision admitted
+  -- for this unit, while checking the current local owner and redirect.
+  claim:=p_decision::jsonb;
+  decision:=claim->'receipt';
+  intent:=claim->'intent';
+  IF (claim->>'job',claim->>'epoch',claim->>'scope',claim->>'unit',
+      claim->>'original',claim->>'previous',claim->>'destination',intent->>'release')
+     IS DISTINCT FROM
+     (p_job::text,p_job_epoch::text,effect_scope,effect_unit::text,
+      id::text,previous::text,destination::text,release_digest)
+     OR coalesce(decision->>'kind','') NOT IN ('subject.merge','account-agent.verify','account-agent.unverify')
+     OR coalesce(intent->>'kind','') NOT IN ('merge','repoint','unmerge')
+  THEN RAISE EXCEPTION 'identity_effect_stale'; END IF;
   IF m.terminal IS DISTINCT FROM previous OR coalesce(actual,id) IS DISTINCT FROM previous
     OR NOT EXISTS (
       SELECT 1 FROM core.partition p WHERE p.partition_no=r/16 AND p.epoch=m.owner_epoch AND p.write_state='active'

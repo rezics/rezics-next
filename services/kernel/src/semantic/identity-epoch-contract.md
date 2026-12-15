@@ -1782,6 +1782,13 @@ A mapping source effect can change its gate and source while the input generatio
 payload is deleted after the next control acknowledgement and is not later proof. Effect existence, a closed
 hold, origin, IDs, clocks, withdrawn state or a typed creation event cannot replace the stored source image.
 
+For a Source unit the control home locks the pending job and checks its current scope, receipt and intent
+against the released read. Its plan digest binds the exact decision bytes, including the job, epoch, unit,
+original, previous and new terminals, and plan hash. The Source home checks that digest on the effect in its
+own transaction together with the local fence and gate. It rechecks the redirect, release and account-agent
+conditions before mutating the original. It never needs read access to another home's job row. A changed
+decision aborts every local write. The same durable intent can be retried with the original decision.
+
 The effect row retains nullable `source_image_version`, a 32-byte `source_image_digest`, and nullable
 `source_original` and `source_action`. Version 1 is current. NULL stays unproved; nothing backfills an old row.
 The source command's image fill is the only writer of `source_action='source'` and that fence's original.

@@ -66,7 +66,7 @@ async function assertCustody(f: Fixture, job: IdentityJobRef) {
 async function interrupted<T>(
   pool: Pool,
   arm: RegExp,
-  kind: 'lost-commit' | 'rollback' | 'retry',
+  kind: 'lost-commit' | 'rollback' | 'retry' | 'changed-decision',
   operation: () => Promise<T>,
 ) {
   const originals = new Map<PoolClient, PoolClient['query']>();
@@ -81,6 +81,18 @@ async function interrupted<T>(
       const sql = typeof args[0] === 'string' ? args[0] : String((args[0] as { text?: string })?.text);
       if (!fired && arm.test(sql)) {
         armed = true;
+        if (kind === 'changed-decision') {
+          fired = true;
+          // Change only the released control proof, leaving every local address valid.
+          const statement = args[0] as string | { values: unknown[] };
+          const values = [...(typeof statement === 'string' ? (args[1] as unknown[]) : statement.values)];
+          const decision = JSON.parse(String(values[10]));
+          expect(decision.plan).toMatch(/^[a-f0-9]{64}$/);
+          values[10] = JSON.stringify({ ...decision, plan: '0'.repeat(64) });
+          if (typeof statement === 'string') args[1] = values;
+          else args[0] = { ...statement, values };
+          return execute(...args);
+        }
         if (kind !== 'lost-commit') {
           fired = true;
           // PostgreSQL aborts the actual transaction, including its earlier writes.
@@ -155,6 +167,11 @@ test('a rolled-back source unit advances neither its redirect nor its effect rec
         stepIdentityEpochMapping(f.pool, input.job),
       ),
     ).rejects.toThrow('mapping interrupted');
+    await expect(
+      interrupted(f.pool, /apply_identity_epoch_mapping_source/, 'changed-decision', () =>
+        stepIdentityEpochMapping(f.pool, input.job),
+      ),
+    ).rejects.toThrow('identity_effect_stale');
     const after = await f.nativeRows(input.job);
     expect(after.head).toEqual(prior.head);
     expect(after.effects).toEqual(prior.effects);

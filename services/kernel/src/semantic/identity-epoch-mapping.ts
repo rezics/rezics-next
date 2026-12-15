@@ -115,7 +115,13 @@ type RetainedPoint = {
   scope_digest: string;
 };
 type PublishedPoints = Partial<Record<RetainedPoint['kind'], RetainedPoint>>;
-type MappingSourceFrame = { targets: Set<string>; unit: number; planDigest: string; foreignUnregistered: boolean };
+type MappingSourceFrame = {
+  decision: string | null;
+  targets: Set<string>;
+  unit: number;
+  planDigest: string;
+  foreignUnregistered: boolean;
+};
 const mappingSourceFrames = new WeakMap<CommandTransaction, MappingSourceFrame>();
 const unavailable = (detail = 'Native mapping source, admission or receipt custody is unavailable') =>
   new IdentityEpochStoreError('identity_epoch_unavailable', detail);
@@ -616,7 +622,7 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
       pool,
       { partition: identityJobPartition(job), deadline: Date.now() + 5000 },
       async (tx, { transactionId }) => {
-        const locked = await lock(tx, job, measured);
+        const locked = await lock(tx, job, saved, measured);
         if (locked) return noEffect(null);
         bindSemanticProducerRoles(tx, saved.roles);
         await admitGroupEffect(tx, job, saved, identityJobPartition(job), measured);
@@ -643,11 +649,31 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
   }
   const head = saved.head;
   const proposed = await plan(pool, job, saved, head, measured);
-  const digest = hash([job, saved.scope_digest, head.unit, proposed]);
+  // Only the locked job home can bind the current decision to a Source plan.
+  // The Source checks the same bytes against the local effect before acting.
+  const decision =
+    proposed.action === 'source'
+      ? json({
+          job: job.jobId,
+          epoch: job.epoch.toString(),
+          scope: saved.scope_digest,
+          unit: head.unit + 1,
+          plan: hash(proposed),
+          original: head.change?.original,
+          previous: head.change?.previousTerminal,
+          destination: head.change?.terminal,
+          receipt: saved.receipt,
+          intent: saved.intent,
+        })
+      : null;
+  const digest =
+    decision === null
+      ? hash([job, saved.scope_digest, head.unit, proposed])
+      : createHash('sha256').update(decision).digest('hex');
   const controlHome = identityJobPartition(job);
   // The pending intent commits before any other home is visited. Competing deliveries use the same unit/hash.
   const intended = await runCommand(pool, { partition: controlHome, deadline: Date.now() + 5000 }, async (tx) => {
-    const current = await lock(tx, job, measured);
+    const current = await lock(tx, job, saved, measured);
     if (!current || current.unit !== head.unit) return noEffect(false);
     const key = String(head.unit + 1);
     const previous = (
@@ -747,7 +773,13 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
         [proposed.home, job.jobId, head.unit + 1, job.epoch.toString(), saved.scope_digest, digest, transactionId],
       );
       const sources = new Set<string>();
-      mappingSourceFrames.set(tx, { targets: sources, unit: head.unit + 1, planDigest: digest, foreignUnregistered });
+      mappingSourceFrames.set(tx, {
+        decision,
+        targets: sources,
+        unit: head.unit + 1,
+        planDigest: digest,
+        foreignUnregistered,
+      });
       let result: Plan;
       const events: CommandEvent[] = [wake(job, proposed.home)];
       try {
@@ -800,7 +832,7 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
     throw unavailable();
   }
   await runCommand(pool, { partition: controlHome, deadline: Date.now() + 5000 }, async (tx, { transactionId }) => {
-    const current = await lock(tx, job, measured);
+    const current = await lock(tx, job, saved, measured);
     if (!current || current.unit !== head.unit) return noEffect(null);
     bindSemanticProducerRoles(tx, mergedRoles(saved.roles, payload.payload?.roles));
     const recorded = await query(
@@ -840,14 +872,22 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
   return current.progress;
 };
 
-async function lock(tx: CommandTransaction, job: IdentityJobRef, measured: Work): Promise<Head | null> {
+async function lock(tx: CommandTransaction, job: IdentityJobRef, saved: Saved, measured: Work): Promise<Head | null> {
   if (currentCommand(tx).basis !== null || currentCommand(tx).partition !== identityJobPartition(job)) throw stale();
   const row = (
     await query(
       tx,
       measured,
-      `SELECT state FROM semantic.identity_epoch_job WHERE partition_no=$1 AND job_id=$2 AND epoch=$3 FOR UPDATE`,
-      [identityJobPartition(job), job.jobId, job.epoch.toString()],
+      `SELECT state FROM semantic.identity_epoch_job WHERE partition_no=$1 AND job_id=$2 AND epoch=$3
+       AND scope_digest=$4 AND receipt=$5::jsonb AND intent=$6::jsonb FOR UPDATE`,
+      [
+        identityJobPartition(job),
+        job.jobId,
+        job.epoch.toString(),
+        saved.scope_digest,
+        json(saved.receipt),
+        json(saved.intent),
+      ],
     )
   ).rows[0];
   if (!row || row.state !== 'pending') throw stale();
@@ -1236,6 +1276,8 @@ async function apply(
     );
     await claimPoint();
     const withdrawn = await withdrawMappingSourcePoint(tx, job, saved, change.original, measured);
+    const decision = mappingSourceFrames.get(tx)?.decision;
+    if (!decision) throw stale();
     await query(tx, measured, sourceEffect.sql, [
       sourceRoute,
       change.original,
@@ -1247,6 +1289,7 @@ async function apply(
       job.epoch.toString(),
       saved.scope_digest,
       head.unit + 1,
+      decision,
     ]);
     if (withdrawn) await completeIdentityMappingPointWithdrawal(tx, change.original, measured);
     if (saved.intent.kind === 'unmerge') consumeRaw(measured, 2);
