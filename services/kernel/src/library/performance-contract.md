@@ -846,6 +846,20 @@ policy. Later scheduled sweeps remain independent and unbounded. Personal accoun
 account-erasure boundary. A continuation enqueue contributes one `engineRequests` per existing DBOS step attempt;
 the full segment declaration prices its bounded eight-attempt continuation step and its `return-existing` payload.
 
+A Published Log retention page reads the remaining prefix in one repeatable-read snapshot up to the first due
+episode. Each visit spends one partition probe and reserves one ordered `published_log_due` seek, including
+empty homes and EOF. A missing, fenced or moved home counts as pending. The lower tuple applies only to the
+first home, so each subsequent home starts at its earliest eligible key. The walk stops at the first locator
+and releases its connection before the command. The next read checks the home again, even for a resumed cursor.
+A deletion committed after a negative observation belongs to a later sweep. The fixed cutoff never authorizes
+purge on its own. Current command time, active ownership, episode lock and exact CAS still guard every write.
+
+A full empty sweep of 4,096 active homes takes 41 discovery checkouts and 164 client SQL submissions without
+retries, excluding scheduler bookkeeping. It still probes all 4,096 partition and due-index prefixes. For a
+dense page the bound reserves one full request and result per visit. Successful requests spend the length
+actually visited. An interrupted final request can spend at most the remaining width of that attempt. A page
+continues from the last processed key or beyond the complete negative prefix, never past an unprocessed key.
+
 Serialized SQL operands and results follow the current owners: UUID, route, revision and timestamp widths come from
 the Library/Core/Access schemas; note bytes include JSON escaping at the 1000-character limit; cursor bytes follow
 the existing seal ceiling. Mutation row/index terms include the published-log heap and index changes plus the
