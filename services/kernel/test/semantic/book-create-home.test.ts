@@ -222,10 +222,13 @@ test('simultaneous signed Book births settle independent receipts and replay the
     expect(keyword.status).toBe(201);
     const tag = JSON.parse(keyword.bytes).subject.id;
     const statement = (id: string, content: unknown) => ({ property: { id }, value: { type: 'value', content } });
-    // Two labels and two statements require a continuation. Seven members
-    // exceed the sealed Source limit and still require ordinary delivery.
+    // Seven members need indexed Source rows but still fit the signed
+    // original. Ten exceed both role arrays and require ordinary delivery.
     const labels = (writer: string, key: string) => {
-      if (writer === '3') return { en: key, ja: '別の書名', fr: 'Titre', it: 'Titolo', es: 'Título' };
+      if (writer === '2' || writer === '3') {
+        const indexed = { en: key, ja: '別の書名', fr: 'Titre', it: 'Titolo', es: 'Título' };
+        return writer === '2' ? indexed : { ...indexed, de: 'Buch', pt: 'Livro', nl: 'Boek' };
+      }
       return writer === '0' ? { en: key, ja: '別の書名' } : { en: key };
     };
     const create = (writer: string, key: string, additionalLabels: Record<string, string> = {}) =>
@@ -338,6 +341,18 @@ test('simultaneous signed Book births settle independent receipts and replay the
       );
       expect(original.rows).toHaveLength(1);
       const row = original.rows[0]!;
+      if (writer === '2' || writer === '3') {
+        const indexed = await pool.query(
+          `SELECT count(*)::int AS members,
+                  (SELECT coalesce(cardinality(o.continuation),0) FROM semantic.erasure_original o
+                   WHERE (o.partition_no,o.transaction_id)=($1,$2)) AS continuation
+           FROM semantic.record_source_set_member m WHERE (m.partition_no,m.transaction_id)=($1,$2)`,
+          [home, row.transaction_id],
+        );
+        expect(indexed.rows).toEqual([
+          writer === '2' ? { members: 7, continuation: 8 } : { members: 10, continuation: null },
+        ]);
+      }
       if (writer === '1') await checkInitialPageCut(pool, subject.id, row, tag);
       const cut = { partition: home, epoch: row.epoch, position: BigInt(row.position) };
       const envelope = await readCommittedProjectionEnvelope(pool, cut, 3, 'projector');
@@ -523,7 +538,7 @@ test('simultaneous signed Book births settle independent receipts and replay the
       });
     }
     // Seven labels and two statements must keep the entire opening scalar.
-    const wide = await create('3', 'full-page-overflow', { de: 'Buch', pt: 'Livro' });
+    const wide = await create('2', 'full-page-overflow', { de: 'Buch', pt: 'Livro' });
     expect(wide.status).toBe(201);
     const id = JSON.parse(wide.bytes).subject.id;
     const scalar = await pool.query(
