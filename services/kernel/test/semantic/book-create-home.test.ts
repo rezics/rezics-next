@@ -22,6 +22,7 @@ import {
 import { createSemanticDriver } from './outcome-driver.ts';
 import { seedLegacyRoot } from './support/identity-epoch.ts';
 import { isolatedDeployment } from './support/identity-terminal-closure.ts';
+import { checkInitialPageCut } from './support/subject-page-initial-cut.ts';
 
 test('capture of a fresh original binds its native home on the first protected read', async () => {
   const db = await isolatedDeployment();
@@ -227,10 +228,10 @@ test('simultaneous signed Book births settle independent receipts and replay the
       if (writer === '3') return { en: key, ja: '別の書名', fr: 'Titre', it: 'Titolo', es: 'Título' };
       return writer === '0' ? { en: key, ja: '別の書名' } : { en: key };
     };
-    const create = (writer: string, key: string) =>
+    const create = (writer: string, key: string, additionalLabels: Record<string, string> = {}) =>
       post(writer, key, {
         type: 'schema:Book',
-        labels: labels(writer, key),
+        labels: { ...labels(writer, key), ...additionalLabels },
         statements: {
           'schema:keywords': [statement('schema:keywords', tag)],
           'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
@@ -337,6 +338,7 @@ test('simultaneous signed Book births settle independent receipts and replay the
       );
       expect(original.rows).toHaveLength(1);
       const row = original.rows[0]!;
+      if (writer === '1') await checkInitialPageCut(pool, subject.id, row, tag);
       const cut = { partition: home, epoch: row.epoch, position: BigInt(row.position) };
       const envelope = await readCommittedProjectionEnvelope(pool, cut, 3, 'projector');
       if (!envelope) throw new Error('Incomplete original after signed replay');
@@ -520,6 +522,18 @@ test('simultaneous signed Book births settle independent receipts and replay the
         receipts: 2,
       });
     }
+    // Seven labels and two statements must keep the entire opening scalar.
+    const wide = await create('3', 'full-page-overflow', { de: 'Buch', pt: 'Livro' });
+    expect(wide.status).toBe(201);
+    const id = JSON.parse(wide.bytes).subject.id;
+    const scalar = await pool.query(
+      `SELECT initial_changes IS NULL AS scalar, completed_position::int AS tail,
+          (SELECT count(*)::int FROM semantic.subject_page_component WHERE (route,subject_id)=($1,$2)) AS components,
+          (SELECT count(*)::int FROM semantic.subject_page_change WHERE (route,subject_id)=($1,$2)) AS changes
+       FROM semantic.subject_page_publication WHERE (route,subject_id)=($1,$2)`,
+      [routeOf(id), id],
+    );
+    expect(scalar.rows).toEqual([{ scalar: true, tail: 9, components: 9, changes: 9 }]);
     // Once the current parent grant is gone the completed original gives
     // no authority to run a receipt probe, let alone another installation.
     const published = items[0]!;

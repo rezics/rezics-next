@@ -45,6 +45,7 @@ import readPointStatement from './subject-page-publication-read.sql';
 import initializePoint from './subject-page-publication-initialize.sql';
 import initializeLabel from './subject-page-publication-initial-label.sql';
 import initializeComponents from './subject-page-publication-initial-components.sql';
+import initializeCut from './subject-page-publication-initial-cut.sql';
 import lockPointStatement from './subject-page-publication-lock.sql';
 import publishPointStatement from './subject-page-publication-publish.sql';
 import insertChangeStatement from './subject-page-publication-change.sql';
@@ -434,8 +435,24 @@ async function recordInitialComponents(
   };
   const install = subjectBirthInstall(tx);
   if (install) {
+    // Only an ordered original can share an immutable first change window. A hidden or dependency-only
+    // component, a larger key or any unrepresented entry keeps its independently stored state.
+    const compact =
+      input.changeId === currentCommand(tx).transactionId &&
+      position > 0 &&
+      position <= 8 &&
+      position === input.components.length &&
+      components.every(
+        (entry) =>
+          entry.shown &&
+          entry.digest !== null &&
+          /^[0-9a-f]{64}$/.test(entry.digest) &&
+          /^[A-Za-z0-9._:-]{1,96}$/.test(entry.key),
+      );
     install.operations.components = async () => {
-      const row = await nativeSourceQuery(tx, initializeComponents, opening, { name: 'semantic_book_components_v1' });
+      const row = compact
+        ? await nativeSourceQuery(tx, initializeCut, opening, { name: 'semantic_initial_page_cut_v1' })
+        : await nativeSourceQuery(tx, initializeComponents, opening, { name: 'semantic_book_components_v1' });
       if (row?.applied !== true) throw new IndirectSubjectBirth();
     };
   } else if ((await initializeComponents.run(tx, opening))?.applied !== true) return false;
