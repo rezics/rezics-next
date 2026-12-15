@@ -6,6 +6,48 @@ the private copies they actually use, and both physical Search results. A
 miss includes a refusal to start. An exhausted window, an unavailable exact
 result or a late commit cannot substitute for a successful visit.
 
+## Which constraint survived integration?
+
+At `8851ca1128e5f`, run the ordinary service on A without the price
+observers. Retain S placement, four writers, 16 HTTP sessions, 18 worker
+sessions, durable PostgreSQL with 256 MiB of shared buffers and both
+physical indexes. The issuer checks the returned keyword and quantity as
+well as the identity and label. Warm with 105 signed originals/s. Then
+offer 1,050 operations/s twice to the same growing catalogue. Each
+[window](models/window_service.csv) lasts 60 s.
+
+| Window | Timely Detail / Search / Create per s | 503 / late | Timely Create / commits | Both by 15 s | Last upper bound, s | Fixed mix/s |
+| --- | --- | --- | --- | --- | --- | --- |
+| Create | — / — / 91.85 | 786 / 3 | 5,511 / 5,514 | 5,514 | 2.926 | — |
+| Mixed 1 | 771.67 / 146.67 / 78.30 | 3,174 / 28 | 4,698 / 4,712 | 4,712 | 2.109 | 783.00 |
+| Mixed 2 | 783.08 / 151.68 / 86.57 | 1,690 / 30 | 5,194 / 5,207 | 5,207 | 2.167 | 865.67 |
+
+All windows drained with zero wrong answers or dropped arrivals. There
+were four more physical originals than 201 replies in each mixed window.
+The replayable commit still counts towards publication and resource use.
+The second window served 1,021.33 timely operations/s in total. At the
+required proportions, every ten operations need one Create, so at most
+865.67/s fit. The first window also missed 200 complete ranked visits.
+Neither qualifies. The difference between these two windows under one
+build cannot establish an improvement over another build.
+
+At a fully occupied four-writer limit the required reductions in permit
+time per timely reply would be 21.70% and 13.43%. These are sensitivities.
+The ordinary run does not measure the occupied fraction. The two windows
+averaged [8.84 and 8.67 cores](models/creation_frontier.csv) during the
+offer. Pricing just the extra births at the warmup average through drain
+(75.75 CPU ms) projects 10.49 and 9.69 cores. This ignores the missing
+reads, changes in contention and any extra delivery work. An average
+below eleven does not establish spare CPU when a writer needs service.
+Keep both orders of the [separate read controls](#what-must-change-together-for-creation-to-reach-the-floor)
+as stress cases. A new writer must reduce occupied time **and** pay for
+the work through delivery. Extending the publication deadline cannot
+recover any of the missing acknowledgements here.
+
+Rebuild both ledgers from the three returned directories with
+`python3 -B models/window_service.py retainedGateA=DIR` and
+`python3 -B models/creation_frontier.py retainedGateA=DIR`.
+
 ## Separating two constraints
 
 After [narrowing the receipt read](knowledge-change.md#keep-the-physical-address-inside-one-original),
