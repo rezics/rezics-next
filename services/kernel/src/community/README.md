@@ -1114,8 +1114,11 @@ It empties each reason at that ban's own expiry, leaves the ban in place, remove
 earliest remaining expiry as `nextDueAt`.
 
 The tombstone consumer closes the account's locator fence before paging memberships, archived revisions,
-community records and notices, then waits for Rating's own tombstone purge. It rechecks any pending phase and the
-rating completion status after a durable ten-minute delay. The governance queue holds the next page until
+community records and notices, then waits for Rating's own tombstone purge. Notice pages use `pending` to
+request the next page, including the board and discussion stages for an empty inbox. A terminal Notice page
+settles that cursor. Membership and record pages can leave unresolved work after their cursor ends.
+Community rechecks unresolved phases and Rating completion after a durable ten-minute delay.
+The governance queue holds the next page until
 its delay expires and schedules each ban-reason purge at its own due time. The preceding page can finish
 as soon as its successor is durable. Repeating the handoff uses the same workflow ID and keeps the first
 scheduled time. The purge checks the owner clock again before touching retained data.

@@ -3,6 +3,9 @@ import { createPool } from '../../src/database/pool.ts';
 import { advanceNativeErasure, openNativeErasure, NATIVE_ERASURE_GROUPS } from '../../src/access/erasure-native.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
+import { discoverErasurePage } from '../../src/access/erasure-progress.ts';
+import { LIVE_COPY_PREFIX } from '../../src/access/live-copy-erasure.ts';
+import { LiveCopyPendingError } from '../../src/access/live-copy.ts';
 import { readErasureStatus } from '../../src/access/erasure.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
 import { nativeFixture, scopes } from './native-account-bindings-fixture.ts';
@@ -422,6 +425,99 @@ describe('Access native terminal cleanup', () => {
       await pool.query(
         `UPDATE access.live_copy_bootstrap SET covered=false,sales_covered=false,work_covered=false,receipts_covered=false
          WHERE partition_no=0`,
+      );
+    }
+  }, 120000);
+
+  test('one bounded seal walk protects both copy stores without skipping another inventory or a missing proof', async () => {
+    const erased = await person();
+    const accountId = erased.accountId;
+    const claim = (store: string, page: number) =>
+      discoverErasurePage(pool, { accountId, store, role: 'account_id', page });
+    const inventory = 'live_copy_inventory';
+    const business = 'live_copy_business_inventory';
+    const next = async (store: string) => {
+      const { rows } = await pool.query(
+        'SELECT partition_no FROM access.erasure_progress WHERE route=$1 AND account_id=$2 AND store=$3 AND role=$4',
+        [routeOf(accountId), accountId, store, 'account_id'],
+      );
+      return rows[0]?.partition_no;
+    };
+    const closed = async () =>
+      (
+        await pool.query(
+          'SELECT partition_no FROM access.live_copy_seal WHERE account_id=$1 AND sealed ORDER BY partition_no',
+          [accountId],
+        )
+      ).rows.map((row) => row.partition_no);
+    const initial = await pool.query(
+      `SELECT partition_no,covered,sales_covered,work_covered,receipts_covered FROM access.live_copy_bootstrap
+         WHERE partition_no BETWEEN 0 AND $1 ORDER BY partition_no`,
+      [LIVE_COPY_PREFIX + 7],
+    );
+    expect(initial.rowCount).toBe(LIVE_COPY_PREFIX + 8);
+    try {
+      // A genuine inventory admission is serialized by the same account/home
+      // key as the source store, even when that store has no personal rows.
+      const orderId = newId(80);
+      const enroll = () =>
+        pool.query(
+          `INSERT INTO access.live_copy_business_inventory(route,account_id,kind,locator)
+          VALUES(80,$1,'commerce-work',jsonb_build_object('orderId',$2::uuid)) ON CONFLICT DO NOTHING`,
+          [accountId, orderId],
+        );
+      await enroll();
+      await deletePersona({ pool, auth }, erased);
+      await openNativeErasure(pool, accountId);
+      await pool.query(
+        `UPDATE access.live_copy_bootstrap SET covered=true,sales_covered=true,work_covered=true,
+        receipts_covered=partition_no<>7 WHERE partition_no BETWEEN 0 AND $1`,
+        [LIVE_COPY_PREFIX + 7],
+      );
+      const first = await claim(inventory, 0);
+      expect(first).toEqual({ page: 0, partition: 0, keys: [], done: false });
+      expect(await next(inventory)).toBe(7);
+      expect(await closed()).toEqual([0, 1, 2, 3, 4, 5, 6]);
+      // Replay must not visit the next, currently uncovered home.
+      expect(await claim(inventory, 0)).toEqual(first);
+      await expect(claim(inventory, 1)).rejects.toBeInstanceOf(LiveCopyPendingError);
+      await expect(enroll()).rejects.toMatchObject({ code: '23514' });
+      await expect(
+        pool.query(
+          `INSERT INTO access.live_copy_inventory(route,account_id,item,source_domain,transition_id)
+           SELECT 80,$1,'source',domain_id,$2 FROM access.live_copy_domain WHERE partition_no=5`,
+          [accountId, newId(80)],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+      // A retained seal is insufficient after any coverage proof is lost.
+      await pool.query('UPDATE access.live_copy_bootstrap SET sales_covered=false WHERE partition_no=2');
+      expect((await claim(business, 0)).keys).toEqual([]);
+      expect(await next(business)).toBe(2);
+      await expect(claim(business, 1)).rejects.toBeInstanceOf(LiveCopyPendingError);
+      await pool.query('UPDATE access.live_copy_bootstrap SET sales_covered=true WHERE partition_no=2');
+      expect((await claim(business, 1)).partition).toBe(2);
+      expect(await next(business)).toBe(5);
+      const occupied = await claim(business, 2);
+      expect(occupied).toMatchObject({ partition: 5, page: 2, done: false });
+      expect(occupied.keys).toHaveLength(1);
+      expect(occupied.keys[0]!.slice(0, 3)).toEqual(['80', accountId, 'commerce-work']);
+      expect(JSON.parse(occupied.keys[0]![3]!)).toEqual({ orderId });
+      expect(await claim(business, 2)).toEqual(occupied);
+      expect(await next(business)).toBe(7);
+      expect(await next(inventory)).toBe(7);
+      await pool.query('UPDATE access.live_copy_bootstrap SET receipts_covered=true WHERE partition_no=7');
+      expect((await claim(inventory, 1)).partition).toBe(7);
+      expect(await next(inventory)).toBe(7 + LIVE_COPY_PREFIX);
+      expect(await next(business)).toBe(7);
+      expect(await closed()).toEqual(Array.from({ length: 7 + LIVE_COPY_PREFIX }, (_, i) => i));
+      expect((await readErasureStatus(pool, accountId))?.participants.access?.outcome).toBe('pending');
+    } finally {
+      await pool.query(
+        `UPDATE access.live_copy_bootstrap b SET covered=r.covered,sales_covered=r.sales_covered,
+            work_covered=r.work_covered,receipts_covered=r.receipts_covered
+          FROM jsonb_to_recordset($1::jsonb) r(partition_no int,covered boolean,sales_covered boolean,work_covered boolean,receipts_covered boolean)
+          WHERE b.partition_no=r.partition_no`,
+        [JSON.stringify(initial.rows)],
       );
     }
   }, 120000);

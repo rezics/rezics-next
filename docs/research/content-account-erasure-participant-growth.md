@@ -12,9 +12,16 @@ A separate registered executor preserves the live Auth executor. Source events a
 tombstones then enqueue the actual participant. Collection failure occurs at physical prefix deletion after its native
 pending fence. Storage and databases are isolated resources owned by this invocation.
 
-Decision: select individual registered workflows with the SDK's queue delay/release controls; retain production page,
-retry, expiry and ten-minute sleep settings, and cancel only this fixture's observed sleeper before resuming its persisted
-next step through the native enqueue seam already used by `account-erasure.test.ts`.
+The fixture selects individual registered workflows with the SDK's queue delay and release controls. It delays the
+initial close on the original tombstone transaction and verifies its transferred receipt. Each subsequent page keeps
+its stable workflow ID. A pending Collection page must finish with its ten-minute successor in the delayed governance
+queue. The fixture releases that same successor through the SDK after Collection settles. At expiry the fixture
+advances the owner clock and releases the original delayed retention job. All queue releases use an absolute due time.
+
+Each axis covers sixteen operations for empty accounts and twenty for contributions. Both include favorites,
+publication shadow, manuscripts and poll ballots. The latter three use a maximum of two 100-row shadow child pages,
+a 25-revision and 100-input manuscript page, and a 50-locator ballot page respectively. Favorites delete up to
+50 keys at a time.
 
 | Operation             | Selected work and asserted completion                                                                                                                                      |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -33,8 +40,11 @@ progress, unrelated authored source/locator rows, and retained moderation decisi
 removable locator/progress/expiry pressure resets before the next series. Immutable unrelated post/revision cohorts
 remain as an explicitly reported fixed baseline within each subsequent series; each content series adds its own
 256/1024/4096 source cohort, without deleting or weakening revision identities. Population insertion/counting and lifecycle selection are
-outside the observation. Observer status polling uses the administrative connection, while the actual registered
-executor, enqueue/release commands and fixed result assertions remain captured. Six native accounts per scale/scenario allow one warm-up, one accepted run and the shared
+outside the observation. Observer polling uses the administrative connection. The measured client checks the
+selected delayed workflow's application, name, queue and due time, then releases its exact ID. The sample charges
+that admission, the registered step, its post-revision cleanup and the explicit Collection and replay dispatches
+in their respective phases. Unrelated queue work retains its separate background bound.
+Six native accounts per scale/scenario allow one warm-up, one accepted run and the shared
 observer's four possible cold-backend discards without SQL resets of selected lifecycle state. The selected neighborhood
 and production page limits remain fixed. Constant rows/statements and logarithmic buffers apply to each selected
 operation, including registered follow-up work, rather than an arbitrary-size account lifecycle. Probe budgets derive

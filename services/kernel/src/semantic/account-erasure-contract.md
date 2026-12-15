@@ -17,8 +17,11 @@ There is no account grace or restore. Individual record deletion's thirty days d
 The sole Semantic WorkModule registers `semantic_erasure` for tombstones, `semantic_erasure_local` for bounded
 native continuation and `semantic_erasure_locator` for source/effect delivery. The tombstone effect retains
 agent synchronization, then calls `beginSemanticErasure`; the local continuation enqueues the stable native
-`semantic.erasure.local` workflow under the same effects queue and partition key. Each persisted DBOS step calls
-one `stepSemanticErasure`; the workflow continues between steps without another queue dispatch for every home.
+`semantic.erasure.local` workflow on the effects queue. Short scheduling effects use
+`semantic_erasure_local:<partition>`. The long workflow uses `semantic_erasure_local:<partition>:work`.
+Each key preserves order on the account home. A long local scan leaves the short wakes free to settle.
+Each persisted DBOS step calls one `stepSemanticErasure`. The local scan continues between steps without
+another queue dispatch for every home.
 They share the normal WorkContext, queues, ordering, retries, relays, startup, shutdown and drain. Identity
 publication remains a separate protocol. No cleanup operation restores the deleted account's authority.
 
@@ -444,17 +447,26 @@ absence and cost evidence is to be run after integration, separately from the lo
 
 ### Pending custody and launch coverage
 
-After all local homes complete, progress is durable `pending-shared-custody` and further local steps are idle.
-The same registered `semantic.erasure.local` workflow then observes its native account-home fence/progress and
-unsettled late inbox through `account-erasure-custody.ts`'s `readSemanticErasureCustody`. Its closed
-`SemanticErasureCustody` result contains only `state: 'pending'` and a reason; it is not a terminal certificate or
-receiving receipt. Custody also checks the actual terminal-home `erasure_home` row at partition 4095 against the
-original native T. A missing, reopened or differently bound terminal home remains `local-cleanup`, even if the
-account checkpoint has reached 4096. This point read does not certify historical role coverage. The separate
-persisted custody step releases its connection before a sixty-second durable
-sleep. The queue, partition key and account-and-T workflow ID remain unchanged. Scheduling an already locally
-complete account no longer skips the enqueue. A previously completed DBOS workflow still follows the existing
-`return-existing` policy; enqueueing does not claim that such a workflow has resumed or obtained custody.
+When all local homes have completed, progress is durable `pending-shared-custody`. The registered
+`semantic.erasure.local` workflow reads the native account fence, progress, late inbox and current owner
+with `readSemanticErasureCustody`. This observation stays pending until the receiving producers can
+confirm their work. A missing, reopened or differently bound terminal home at partition 4095 still owes
+local cleanup even when the cursor reached 4096. Only a matching version, barrier T, fence, recorded owner
+and executing workflow can resume a cursor moved back to `local` below 4096 by a new role. That owner
+continues its bounded pages and checks custody again. The terminal home alone cannot certify role coverage.
+
+Context role delivery can enroll a former owner after a home has closed. The locator effect follows
+`com.rezics.access.context-role-delivery-advanced.v1` as well as direct grant changes. It uses the
+enrollment's native position and the same late inbox and custody checks when Access retries delivery.
+
+The first work ID binds the account and T. While Source makes progress the same owner continues. When
+waiting for a producer, a single account-home command compares and advances `workflow_id` to the next
+`:custody:<turn>` under the same ID prefix and emits a durable scheduling event. The parent releases its
+effects worker. Execution of the new turn is delayed sixty seconds on the same local work key. Replays of
+a completed handoff cannot advance a second time. Every short wake rereads the current owner and uses
+`return-existing`, so a retry preserves the scheduled time even after earlier workflow records expire.
+DBOS consumes a sleep already persisted by an earlier workflow version before its first fresh handoff.
+A successful parent or delayed successor proves neither external receipt nor participant completion.
 
 The available local exports remain `readSemanticErasure` and `stepSemanticErasure`; neither certifies historical
 role coverage or receiving minimization. The adopted Accounts receiving boundary is

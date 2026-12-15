@@ -6,7 +6,9 @@ import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { readErasureStatus, resolveRetention } from '../../src/access/erasure.ts';
 import { createCommunityAccountErasureEffect } from '../../src/community/account-erasure.ts';
 import { purgeAccountBanReasonsPage } from '../../src/community/account-erasure-records.ts';
+import { createRealm as createHistoricalRealm } from '../../src/community/realm.ts';
 import { banAccount } from '../../src/community/ban.ts';
+import { pendingSemanticErasure } from './support/erasure-settlement.ts';
 import { createProductionAccess } from './membership-fixture.ts';
 import { accountDeletionRuntime, deletePersona, drainEffects } from '../support/account-deletion.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
@@ -18,10 +20,13 @@ const QUESTION_ID = '00000000-0000-7000-8000-000000000001';
 const RETENTION_PURPOSE = 'Ban reasons kept for complaints by the banned person, open six months after each ban';
 const key = () => JSON.stringify(crypto.randomUUID());
 
+// These serial cases share one worker. Earlier requests can still be
+// awaiting their own Semantic receiving receipts during a later case.
+const erasureRequests = new Map<string, string>();
 afterAll(closeCommunityDrivers);
 
 async function setup() {
-  const driver = await createCommunityDriver();
+  const driver = await createCommunityDriver({ erasureRequests });
   const fixture = await driver.provision();
   const { system } = communityFixtureRuntime();
   const deletion = accountDeletionRuntime(system);
@@ -74,6 +79,7 @@ async function erase(state: Awaited<ReturnType<typeof setup>>, ids: string[]) {
     { version: 1, pool: state.system.database.pool, auth: state.deletion.auth },
     state.persona,
   );
+  erasureRequests.set(result.accountId, result.at);
   await drain(state.driver, state.system.database.pool, [...ids, state.persona.accountId]);
   return result;
 }
@@ -305,6 +311,15 @@ test.serial('deleting an account with no community, rating or notice data acknow
   const state = await setup();
   await erase(state, [state.persona.accountId]);
   const status = await readErasureStatus(state.system.database.pool, state.persona.accountId);
+  // An empty recipient still takes the initial, board and discussion pages.
+  // Each continuation must settle exactly once without scheduling another sweep.
+  const pages = await state.system.database.pool.query(
+    `SELECT count(*)::integer AS pages, bool_and(status='SUCCESS') AS settled
+     FROM dbos.workflow_status
+     WHERE name='community.account-erasure.step' AND starts_with(workflow_uuid,$1)`,
+    [`community-account-erasure:${state.persona.accountId}:notices:`],
+  );
+  expect(pages.rows).toEqual([{ pages: 3, settled: true }]);
   expect(status?.participants.community?.outcome).toBe('none');
   expect(status?.participants.community?.retained).toEqual([]);
   expectGlobalPending(status);
@@ -356,6 +371,35 @@ test.serial('a replayed tombstone event neither repeats work nor acknowledges tw
   try {
     await createCommunityAccountErasureEffect({ client: work }).run(event);
     await state.driver.settle();
+
+    // The active custody workflow is independent of the replay above.
+    // Exercise only the registered, still-pending workflow for this deletion.
+    const {
+      rows: [progress],
+    } = await pool.query<{ workflow_id: string }>(
+      `SELECT workflow_id FROM semantic.erasure_progress WHERE route=$1 AND account_id=$2`,
+      [routeOf(state.persona.accountId), state.persona.accountId],
+    );
+    const semantic = await work.getWorkflow(progress!.workflow_id);
+    if (!semantic) throw new Error('Missing Semantic erasure workflow');
+    const pending = (observed: typeof semantic, requests = erasureRequests) =>
+      pendingSemanticErasure(pool, requests, observed);
+    const cause = await pending(semantic);
+    expect(cause === 'local-cleanup' || cause === 'pending-shared-custody').toBe(true);
+    expect(await pending(semantic, new Map())).toBeUndefined();
+    expect(await pending(semantic, new Map([[state.persona.accountId, new Date(0).toISOString()]]))).toBeUndefined();
+    for (const changed of [
+      { workflowID: crypto.randomUUID() },
+      { queuePartitionKey: 'unrelated' },
+      { queueName: 'workflows' },
+      { applicationName: 'unrelated' },
+      { status: 'SUCCESS' },
+      { status: 'ERROR' },
+      { status: 'CANCELLED' },
+      { status: 'MAX_RECOVERY_ATTEMPTS_EXCEEDED' },
+      { deadlineEpochMS: Date.now() - 1 },
+    ])
+      expect(await pending({ ...semantic, ...changed })).toBeUndefined();
   } finally {
     await work.close();
   }
@@ -386,10 +430,23 @@ test.serial(
   async () => {
     const state = await setup();
     const { driver, fixture, system, account } = state;
-    const realm = await createRealm(driver, fixture.owner, fixture.contextId, 'Ban reason retention');
-    expect((await driver.grantModerator(realm.realmId, account)).status).toBe(201);
     const actions = [...system.actions.keys()];
     const auth = await createProductionAccess({ actions });
+    const owner = await auth.authenticate(system.database.pool, fixture.owner.id, actions);
+    const createdAt = new Date(Date.now() - 184 * DAY);
+    const { value: realm } = await createHistoricalRealm(
+      {
+        pool: system.database.pool,
+        access: auth.access,
+        routeKey: system.routeKey,
+        deadlineNow: () => Date.now(),
+        clock: () => createdAt,
+      },
+      owner,
+      { title: 'Ban reason retention', visibility: 'public', contextId: fixture.contextId },
+      { deadline: Date.now() + 30_000, idempotencyKey: crypto.randomUUID() },
+    );
+    expect((await driver.grantModerator(realm.realmId, account)).status).toBe(201);
     const actor = await auth.authenticate(system.database.pool, account.id, actions);
     const firstAt = new Date(Date.now() - 183 * DAY + 60_000);
     const secondAt = new Date(firstAt.getTime() + 30 * DAY);

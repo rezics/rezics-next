@@ -25,6 +25,7 @@ import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import { createWorkClient, type WorkClient } from '../../../src/work/client.ts';
 import { composeWork } from '../../../src/work/registry.ts';
 import { accountDeletionRuntime, deletePersona, drainEffects } from '../../support/account-deletion.ts';
+import { growthWorkflowClient } from '../../support/growth-capture.ts';
 import { checkGrowth, assertGrowthAccessPaths, openGrowthDatabase, seed } from '../../support/growth.ts';
 import { createNativeContentSystem } from './native-system.ts';
 import { installRealmMember, provisionNativeDiscussionPlace } from './native-board-host.ts';
@@ -352,13 +353,21 @@ export async function participantFixture() {
  * the work. Queue delays select one durable workflow; they do not change a
  * lifecycle TTL or the production step's retry and page configuration. */
 async function worker() {
+  // This child does not inherit the test runner's owner bindings.
+  const { installNativeHistoryPreload } = await import('../../../src/composition/preload.ts');
+  installNativeHistoryPreload();
   const db = await openGrowthDatabase();
+  const { composeLibraryDomain } = await import('../../../src/composition/library.ts');
+  composeLibraryDomain({ pool: db.pool });
   const client = await createWorkClient(db.url, db.pool);
   // Polling belongs to the observer, not to the registered executor's cost.
   // Its administrative pool never substitutes a workflow result or effect.
   const observer = await createWorkClient(db.url, db.admin);
+  const measured = growthWorkflowClient(client);
   const enqueue = client.enqueue.bind(client);
+  const enqueueInTransaction = client.enqueueInTransaction.bind(client);
   const held = new Set<string>();
+  const transferred = new Set<string>();
   const requestedDelays = new Map<string, number>();
   const endpoint = process.env.CONTENT_TEST_STORAGE!;
   let now = new Date();
@@ -379,18 +388,28 @@ async function worker() {
       await storage.deletePrefix(prefix);
     },
   };
-  client.enqueue = async <T extends (...args: any[]) => Promise<any>>(
+  // Put only the participant workflows on hold. The tombstone still transfers
+  // custody in the relay's original transaction with its stable workflow ID.
+  function select(options: Parameters<WorkClient['enqueue']>[0]) {
+    if (options.workflowName !== RUN && options.workflowName !== RETENTION) return options;
+    assert(options.workflowID);
+    assert.equal(options.queueName, 'governance');
+    held.add(options.workflowID);
+    if (options.delaySeconds) requestedDelays.set(options.workflowID, options.delaySeconds);
+    return { ...options, delaySeconds: options.delaySeconds || 3600 };
+  }
+  client.enqueue = <T extends (...args: any[]) => Promise<any>>(
     options: Parameters<WorkClient['enqueue']>[0],
     ...args: Parameters<T>
-  ) => {
-    if (options.workflowName === RUN || options.workflowName === RETENTION) {
-      assert(options.workflowID);
-      held.add(options.workflowID);
-      if (options.delaySeconds) requestedDelays.set(options.workflowID, options.delaySeconds);
-      return enqueue<T>({ ...options, delaySeconds: options.delaySeconds || 3600 }, ...args);
-    }
-    return enqueue<T>(options, ...args);
-  };
+  ) =>
+    options.workflowName === 'content.erasePostRevisions' && options.queueName === 'governance'
+      ? measured.enqueue<T>(options, ...args)
+      : enqueue<T>(select(options), ...args);
+  client.enqueueInTransaction = <T extends (...args: any[]) => Promise<any>>(
+    tx: Parameters<WorkClient['enqueueInTransaction']>[0],
+    options: Parameters<WorkClient['enqueueInTransaction']>[1],
+    ...args: Parameters<T>
+  ) => enqueueInTransaction<T>(tx, select(options), ...args);
   const runtime = await composeWork(
     [
       {
@@ -440,11 +459,32 @@ async function worker() {
       if (result.status === 'read' && result.envelopes === 0) break;
     }
     await drainEffects(db.pool, partition);
-    const jobs = await db.pool.query<{ workflow_id: string }>(
-      `SELECT workflow_id FROM core.history_event_consumer WHERE partition_no=$1 AND position>$2 ORDER BY position,event_seq,consumer`,
+    const jobs = await db.pool.query<{
+      workflow_id: string;
+      consumer: string;
+      state: string;
+      scheduled: boolean;
+      tombstone: string | null;
+    }>(
+      `SELECT d.workflow_id,d.consumer,d.state,w.workflow_uuid IS NOT NULL AS scheduled,
+              o.data->>'accountId' AS tombstone
+       FROM core.history_event_consumer d LEFT JOIN dbos.workflow_status w ON w.workflow_uuid=d.workflow_id
+       LEFT JOIN core.outbox o ON d.consumer='content_account_erasure'
+         AND (o.partition_no,o.position,o.event_seq)=(d.partition_no,d.position,d.event_seq)
+         AND o.type='com.rezics.access.account-tombstoned.v1'
+       WHERE d.partition_no=$1 AND d.position>$2 ORDER BY d.position,d.event_seq,d.consumer`,
       [partition, before],
     );
-    for (const job of jobs.rows) await observer.retrieveWorkflow(job.workflow_id).getResult();
+    for (const job of jobs.rows) {
+      if (job.consumer === 'content_account_erasure') {
+        assert.equal(job.state, 'transferred');
+        assert.equal(job.scheduled, false);
+        assert(job.tombstone);
+        transferred.add(job.tombstone);
+      }
+      if (job.scheduled) await observer.retrieveWorkflow(job.workflow_id).getResult();
+      else assert(['completed', 'transferred', 'suppressed'].includes(job.state), 'Missing open effect workflow');
+    }
     // A post-erased effect enqueues physical revision cleanup separately.
     const purges = await db.pool.query<{ id: string }>(
       `SELECT id::text FROM core.outbox WHERE partition_no=$1 AND position>$2 AND type='com.rezics.content.post.erased.v1'`,
@@ -460,10 +500,14 @@ async function worker() {
   }
   const workflowId = (item: Selected, phase: string, step: number) =>
     `content-account-erasure:${item.person.accountId}:${phase}:${step}`;
+  async function release(id: string, name: typeof RUN | typeof RETENTION) {
+    assert(held.has(id), 'Registered continuation missing');
+    await measured.release(id, name, 'governance');
+  }
   async function selectedStep(item: Selected, phase: string, step: number, delayed = false) {
     const id = workflowId(item, phase, step);
-    assert(held.has(id), `Registered continuation missing: ${id}`);
-    await client.setWorkflowDelay(id, 0);
+    if (phase === 'close') assert(transferred.has(item.person.accountId), 'Missing native tombstone transfer');
+    await release(id, RUN);
     const handle = observer.retrieveWorkflow(id);
     await handle.getResult();
     const steps = (await observer.listWorkflowSteps(id)) ?? [];
@@ -631,33 +675,40 @@ async function worker() {
   }
 
   type Stage = { name: string; phase?: string; step?: number; delayed?: boolean; probes: number };
-  const common: Stage[] = [
-    { name: 'fence-close', phase: 'close', step: 0, probes: 12 },
-    { name: 'slow-mode', phase: 'slow-mode', step: 1, probes: 12 + 100 * 8 },
-    { name: 'authored', phase: 'authored', step: 2, probes: 12 + 50 * 6 + 100 },
-    { name: 'knowledge', phase: 'knowledge', step: 3, probes: 24 + 100 * 8 },
-    { name: 'uploads-media', phase: 'uploads', step: 4, probes: 12 + 50 * 8 },
-  ];
-  const tail = (offset: number): Stage[] => [
-    { name: 'reactions-reports', phase: 'reactions', step: 6 + offset, probes: 12 + 50 * 8 },
-    { name: 'moderation', phase: 'moderation', step: 7 + offset, probes: 12 + 50 * 8 },
-    { name: 'notices', phase: 'notices', step: 8 + offset, probes: 12 + 100 * 8 },
-    { name: 'proof-media', phase: 'proof', step: 9 + offset, probes: 12 + 6 + 50 * 8 },
-    { name: 'proof-fields-acknowledge', phase: 'proof', step: 10 + offset, probes: 24 + 50 * 8 },
-    { name: 'tombstone-replay', probes: 12 },
-  ];
-  const stages = (mode: Mode): Stage[] =>
-    mode === 'empty'
-      ? [...common, { name: 'uploads-fields-delivery', phase: 'uploads', step: 5, probes: 24 + 50 * 8 }, ...tail(0)]
-      : [
-          ...common,
-          { name: 'pending-collection-delay', phase: 'uploads', step: 5, delayed: true, probes: 12 + 50 * 8 },
-          { name: 'registered-collection-settlement', probes: 16 * 2 + 100 * 8 },
-          { name: 'settled-uploads-media', phase: 'uploads', step: 6, probes: 12 + 50 * 8 },
-          { name: 'settled-uploads-fields-delivery', phase: 'uploads', step: 7, probes: 24 + 50 * 8 },
-          ...tail(2),
-          { name: 'retention-expiry', probes: 12 + 50 * 8 },
-        ];
+  function stages(mode: Mode): Stage[] {
+    const sequence: Stage[] = [
+      { name: 'fence-close', phase: 'close', probes: 12 },
+      { name: 'favorites', phase: 'favorites', probes: 12 + 50 },
+      { name: 'slow-mode', phase: 'slow-mode', probes: 12 + 100 * 8 },
+      { name: 'publication-shadow', phase: 'publication-shadow', probes: 24 + 2 * 100 },
+      { name: 'authored', phase: 'authored', probes: 12 + 50 * 6 + 100 },
+      { name: 'manuscripts', phase: 'manuscripts', probes: 24 + 25 + 100 },
+      { name: 'knowledge', phase: 'knowledge', probes: 24 + 100 * 8 },
+      { name: 'uploads-media', phase: 'uploads', probes: 12 + 50 * 8 },
+    ];
+    if (mode === 'empty') sequence.push({ name: 'uploads-fields-delivery', phase: 'uploads', probes: 24 + 50 * 8 });
+    else
+      sequence.push(
+        { name: 'pending-collection-delay', phase: 'uploads', delayed: true, probes: 12 + 50 * 8 },
+        { name: 'registered-collection-settlement', probes: 16 * 2 + 100 * 8 },
+        { name: 'settled-uploads-media', phase: 'uploads', probes: 12 + 50 * 8 },
+        { name: 'settled-uploads-fields-delivery', phase: 'uploads', probes: 24 + 50 * 8 },
+      );
+    sequence.push(
+      { name: 'reactions-reports', phase: 'reactions', probes: 12 + 50 * 8 },
+      { name: 'poll-ballots', phase: 'poll-ballots', probes: 12 + 50 * 8 },
+      { name: 'moderation', phase: 'moderation', probes: 12 + 50 * 8 },
+      { name: 'notices', phase: 'notices', probes: 12 + 100 * 8 },
+      { name: 'proof-media', phase: 'proof', probes: 12 + 6 + 50 * 8 },
+      { name: 'proof-fields-acknowledge', phase: 'proof', probes: 24 + 50 * 8 },
+      { name: 'tombstone-replay', probes: 12 },
+    );
+    if (mode === 'contributions') sequence.push({ name: 'retention-expiry', probes: 12 + 50 * 8 });
+    // Only the named participant phases advance its durable step counter.
+    let step = 0;
+    for (const stage of sequence) if (stage.phase) stage.step = step++;
+    return sequence;
+  }
   const reached = new Map<string, number>();
   const completed = new Set<string>();
   async function acknowledgement(item: Selected) {
@@ -682,6 +733,7 @@ async function worker() {
       assert.equal(current?.step, String(stage.step! + 1));
       assert.equal(current?.phase, result.output.phase);
       if (stage.phase === 'close') {
+        assert.equal(result.output.phase, 'favorites');
         assert(
           (
             await db.pool.query('SELECT closed_at FROM content.erasure_fence WHERE route=$1 AND account_id=$2', [
@@ -699,7 +751,16 @@ async function worker() {
         assert.equal(status?.participants.content?.outcome, 'pending');
         assert.equal(status?.participants.delivery?.outcome, 'pending');
       }
+      if (stage.name === 'favorites') assert.equal(result.output.phase, 'slow-mode');
+      if (stage.name === 'slow-mode') assert.equal(result.output.phase, 'publication-shadow');
+      if (stage.name === 'publication-shadow') assert.equal(result.output.phase, 'authored');
       if (stage.name === 'authored') {
+        assert.equal(result.output.phase, 'manuscripts');
+        assert.equal(current?.cursor, null);
+      }
+      if (stage.name === 'reactions-reports') assert.equal(result.output.phase, 'poll-ballots');
+      if (stage.name === 'poll-ballots') assert.equal(result.output.phase, 'moderation');
+      if (stage.name === 'manuscripts') {
         assert.equal(result.output.phase, 'knowledge');
         assert.equal(current?.cursor, null);
       }
@@ -775,7 +836,7 @@ async function worker() {
     } else if (stage.name === 'registered-collection-settlement') {
       await fetch(`${endpoint}/fixture/release?id=${item.mediaId}`, { method: 'POST' });
       const id = `growth-collection:${item.person.accountId}`;
-      const handle = await enqueue(
+      const handle = await measured.enqueue(
         { workflowName: 'content.collect.partition', queueName: 'maintenance', workflowID: id },
         partitionOf(home(item.mediaId!)),
       );
@@ -837,8 +898,13 @@ async function worker() {
         datacontenttype: 'application/json',
       };
       const id = `growth-replay:${item.person.accountId}`;
-      const handle = await enqueue(
-        { workflowName: 'effect', queueName: 'effects', workflowID: id },
+      const handle = await measured.enqueue(
+        {
+          workflowName: 'effect',
+          queueName: 'effects',
+          workflowID: id,
+          queuePartitionKey: `content_account_erasure:${partitionOf(home(item.person.accountId))}`,
+        },
         'content_account_erasure',
         event,
       );
@@ -859,8 +925,8 @@ async function worker() {
     } else if (stage.name === 'retention-expiry') {
       now = new Date(Date.parse(item.dueAt!) + 1);
       const id = `content-account-erasure:${item.person.accountId}:retention:${item.dueAt}`;
-      assert(held.has(id));
-      await client.setWorkflowDelay(id, 0);
+      assert((requestedDelays.get(id) ?? 0) > 0);
+      await release(id, RETENTION);
       await observer.retrieveWorkflow(id).getResult();
       const steps = (await observer.listWorkflowSteps(id))!;
       assert.equal(steps.filter((entry) => entry.name === 'content.account-erasure.retention-page').length, 1);
@@ -944,6 +1010,9 @@ async function worker() {
               const wait = Date.parse(prepared.erasedAt!) + 30_001 - Date.now();
               if (wait > 0) await Bun.sleep(wait);
             }
+            // A prior sample may have advanced the fixture clock through expiry.
+            // Catch up this independent lifecycle using its own current time.
+            now = new Date();
             while ((reached.get(prepared.person.accountId) ?? 0) < stageIndex)
               await execute(prepared, sequence[reached.get(prepared.person.accountId) ?? 0]!);
             assert.equal(reached.get(prepared.person.accountId) ?? 0, stageIndex);

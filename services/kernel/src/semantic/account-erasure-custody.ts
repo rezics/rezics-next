@@ -2,12 +2,14 @@ import type { Pool } from 'pg';
 import { withConnection } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
 import read from './account-erasure-custody-read.sql';
+import { erasureWorkTurn } from './account-erasure-owner.ts';
 import { advanceSubjectErasureSourceProof } from './account-erasure-source.ts';
 import { readHistoryOwnerCoverage } from '../history/application/index.ts';
 
 /** A pending observation, never a receiving receipt or permission to acknowledge. */
 export type SemanticErasureCustody = Readonly<{
   state: 'pending';
+  resumeLocal?: true;
   reason: 'local-cleanup' | 'late-locator' | 'source-progress' | 'producer-contract-unavailable';
 }>;
 
@@ -15,7 +17,11 @@ export type SemanticErasureCustody = Readonly<{
  * Provisional: the agreed receiving API's registry types and implementation are not delivered here.
  * Even an empty local inbox therefore remains pending, including accounts with no discovered payload.
  */
-export async function readSemanticErasureCustody(pool: Pool, accountId: string): Promise<SemanticErasureCustody> {
+export async function readSemanticErasureCustody(
+  pool: Pool,
+  accountId: string,
+  workflowId: string | undefined,
+): Promise<SemanticErasureCustody> {
   const route = routeOf(accountId);
   if (route === null) throw new TypeError('Erasure requires a routed account id');
   const current = await withConnection(pool, async (client) => {
@@ -31,8 +37,18 @@ export async function readSemanticErasureCustody(pool: Pool, accountId: string):
     }
   });
   if (!current) throw new TypeError('No committed account erasure obligation');
-  if (current.version !== 1 || !current.sameObligation || !current.localPagesComplete)
+  if (
+    current.version !== 1 ||
+    !current.sameObligation ||
+    current.workflowId !== workflowId ||
+    erasureWorkTurn(accountId, current.at, workflowId) === undefined
+  )
     return { state: 'pending', reason: 'local-cleanup' };
+  if (!current.localPagesComplete) {
+    // A later role can reopen a previously exhausted home. A missing proof
+    // or a different workflow must never authorize another local pass.
+    return { state: 'pending', reason: 'local-cleanup', ...(current.localWork === true && { resumeLocal: true }) };
+  }
   if (current.unsettledLocator) return { state: 'pending', reason: 'late-locator' };
   // The last account checkpoint follows a separate source-home commit. Read that actual receipt,
   // not just its account-home cursor. Release this connection before any eventual receiving call.

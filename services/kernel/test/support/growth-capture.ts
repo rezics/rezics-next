@@ -1,6 +1,6 @@
 import { AsyncLocalStorage, AsyncResource } from 'node:async_hooks';
 import { Buffer } from 'node:buffer';
-import { DBOS } from '@dbos-inc/dbos-sdk';
+import { DBOS, type DBOSClient } from '@dbos-inc/dbos-sdk';
 import pg, { type Pool, type PoolClient, type QueryResult, type QueryResultRow } from 'pg';
 import { createPool, withConnection } from '../../src/database/pool.ts';
 import { configureTestReceiptKeys } from './receipt-keys.ts';
@@ -404,6 +404,42 @@ function instrumentWorkflowInvocation(invocation: Function, workflowID: string |
       );
     },
   });
+}
+
+/**
+ * DBOSClient calls do not pass through DBOS.startWorkflow. Opt in only at
+ * the operation that dispatches a known workflow or releases its delayed
+ * step. A status poll or an unrelated activation never adopts its work.
+ */
+export function growthWorkflowClient(client: DBOSClient) {
+  const enqueue = client.enqueue.bind(client);
+  const release = client.setWorkflowDelay.bind(client);
+  return {
+    enqueue<T extends (...args: any[]) => Promise<any>>(
+      options: Parameters<DBOSClient['enqueue']>[0],
+      ...args: Parameters<T>
+    ) {
+      if (!options.workflowID || options.delaySeconds || options.deduplicationID)
+        throw new Error('Expected one immediate workflow with an explicit ID');
+      const submit = instrumentWorkflowInvocation(enqueue, options.workflowID) as typeof enqueue;
+      return submit<T>(options, ...args);
+    },
+    async release(workflowID: string, workflowName: string, queueName: string) {
+      const delayed = await client.getWorkflow(workflowID);
+      if (
+        delayed?.workflowID !== workflowID ||
+        delayed.applicationName !== client.applicationName ||
+        delayed.workflowName !== workflowName ||
+        delayed.queueName !== queueName ||
+        delayed.status !== 'DELAYED' ||
+        !delayed.delayUntilEpochMS ||
+        delayed.delayUntilEpochMS <= Date.now()
+      )
+        throw new Error('Expected a delayed workflow owned by the selected operation');
+      const activate = instrumentWorkflowInvocation(release, workflowID) as typeof release;
+      await activate(workflowID, { delayUntilEpochMS: Date.now() });
+    },
+  };
 }
 
 function instrumentWorkflowLauncher(launcher: unknown, workflowID: string | undefined): unknown {
@@ -877,10 +913,8 @@ function instrumentBytes(client: PoolClient, state: CaptureState): void {
 
 /**
  * Records the client's statements and the rows they write, and, when `explain` is set, turns auto_explain on for the
- * statements of a capture and off otherwise. Statements in the operation's async scope and statements issued inside
- * a DBOS workflow while a capture runs belong to the operation, even when the queue runner executes that workflow.
- * An unrelated workflow running during a capture is therefore counted as the operation's; that can only make a bound
- * stricter, never hide cost. If a spurious failure traces to one, switch to lineage tracking. Other work is background.
+ * statements of a capture and off otherwise. The operation owns its async scope and the exact workflows it
+ * dispatches or releases, including descendants on a queue runner. Unrelated workflows remain background.
  * The switch is an ordinary SET sent ahead of the statement on the
  * client's own queue and never counted. A rollback, including one to a savepoint, a commit of a failed transaction,
  * or a failed statement can undo it, so queued statements reassert it; a statement that ends a transaction sends none,

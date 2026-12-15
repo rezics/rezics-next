@@ -20,6 +20,7 @@ import {
   stepSemanticErasure,
 } from '../../src/semantic/account-erasure.ts';
 import { accountErasureWorker } from './support/account-erasure-worker.ts';
+import { pendingCustodyOwners } from './support/pending-custody-owners.ts';
 import { createBody as starterBody } from '../zones/resource-fixture.ts';
 
 const createBody = () => {
@@ -303,18 +304,7 @@ test('indexed native local cleanup resumes committed pages and remains idle pend
   try {
     const deadline = Date.now() + 150_000;
     for (;;) {
-      const completion = await f.db.admin.query(
-        `SELECT p.state,w.status,EXISTS (
-          SELECT FROM dbos.operation_outputs o WHERE o.workflow_uuid=w.workflow_uuid
-           AND o.function_name='semantic.erasure.custody.step' AND o.error IS NULL
-           AND o.output::jsonb->'json'->>'state'='pending'
-           AND o.output::jsonb->'json'->>'reason' IN ('source-progress','producer-contract-unavailable')
-        ) AS observed_pending FROM semantic.erasure_progress p
-        JOIN dbos.workflow_status w ON w.workflow_uuid=p.workflow_id
-        WHERE p.route=$1 AND p.account_id=$2`,
-        [routeOf(author.accountId), author.accountId],
-      );
-      if (completion.rows[0]?.state === 'pending-shared-custody' && completion.rows[0]?.observed_pending) break;
+      if ((await pendingCustodyOwners(f.db.admin, [author.accountId])).length === 1) break;
       if (Date.now() > deadline) throw new Error('Default Semantic worker did not observe pending shared custody');
       await Bun.sleep(20);
     }
@@ -324,23 +314,7 @@ test('indexed native local cleanup resumes committed pages and remains idle pend
       applied: true,
     });
     expect(new Date(progress!.at).toISOString()).toBe(deletion.status!.at);
-    const localWork = (
-      await f.db.admin.query(
-        `SELECT p.workflow_id,w.name,w.queue_name,w.queue_partition_key,w.status
-      FROM semantic.erasure_progress p JOIN dbos.workflow_status w ON w.workflow_uuid=p.workflow_id
-      WHERE p.route=$1 AND p.account_id=$2`,
-        [routeOf(author.accountId), author.accountId],
-      )
-    ).rows;
-    expect(localWork).toEqual([
-      {
-        workflow_id: `semantic:erasure:${author.accountId}:${progress!.at}`,
-        name: 'semantic.erasure.local',
-        queue_name: 'effects',
-        queue_partition_key: `semantic_erasure_local:${Math.floor(routeOf(author.accountId)! / 16)}`,
-        status: 'PENDING',
-      },
-    ]);
+    // The custody snapshot also checked the root ID, home, queue and current live owner.
     // Native delivery checkpoints and open-work receipts must come from the normal registered relay, even
     // when the independent local walker discovers the owning payload before that source effect does.
     const delivered = await f.db.admin.query(
@@ -496,25 +470,8 @@ test('native nonowner Zone editor records exact source roles and minimizes its p
   try {
     const deadline = Date.now() + 300_000;
     for (;;) {
-      const completion = await f.db.admin.query(
-        `SELECT p.state,p.partition_no,w.status,EXISTS (
-           SELECT FROM dbos.operation_outputs o WHERE o.workflow_uuid=w.workflow_uuid
-            AND o.function_name='semantic.erasure.custody.step' AND o.error IS NULL
-            AND o.output::jsonb->'json'->>'state'='pending'
-            AND o.output::jsonb->'json'->>'reason' IN ('source-progress','producer-contract-unavailable')
-         ) AS observed_pending FROM semantic.erasure_progress p
-        JOIN dbos.workflow_status w ON w.workflow_uuid=p.workflow_id
-        WHERE p.route=$1 AND p.account_id=$2`,
-        [routeOf(editor.accountId), editor.accountId],
-      );
-      // The workflow must stay live until the receiving producers can close the
-      // shared copies. Require a persisted custody observation after local cleanup.
-      if (completion.rows[0]?.state === 'pending-shared-custody' && completion.rows[0]?.observed_pending) {
-        expect(completion.rows[0].status).toBe('PENDING');
-        break;
-      }
-      if (Date.now() > deadline)
-        throw new Error('Default nonowner-editor cleanup did not converge at ' + JSON.stringify(completion.rows[0]));
+      if ((await pendingCustodyOwners(f.db.admin, [editor.accountId])).length === 1) break;
+      if (Date.now() > deadline) throw new Error('Default nonowner-editor cleanup did not converge');
       await Bun.sleep(20);
     }
     expect(

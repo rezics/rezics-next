@@ -351,7 +351,11 @@ async function step(
     ) {
       const page = await phasePage(context, accountId, progress, ambient);
       found = page.found > 0;
-      const seenPending = progress.phase_pending || page.pending > 0;
+      // Notice pending describes the next page, including the mandatory
+      // board and discussion stages even for an empty recipient. A terminal
+      // page settles that cursor. Other owners report unresolved work that
+      // can outlive their own cursor and must survive to the end of a sweep.
+      const seenPending = page.pending > 0 || (progress.phase !== 'notices' && progress.phase_pending);
       if (progress.phase === 'records') reasonsKeptUntil = later(reasonsKeptUntil, page.reasonsKeptUntil ?? null);
       if (page.next !== null) {
         nextCursor = page.next;

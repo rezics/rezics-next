@@ -6,7 +6,7 @@ import { runOperationalTransaction } from '../command/operational.ts';
 import { withErasureOperationalClient } from './erasure-operational-client.ts';
 import { cappedDeadlineFor } from '../request/deadline.ts';
 import { readLiveCopyLineage } from './live-copy-lineage.ts';
-import { routeOf, partitionOf } from '../route/route.ts';
+import { PARTITIONS, routeOf, partitionOf } from '../route/route.ts';
 import type { LiveCopyRole } from './live-copy.ts';
 import { LiveCopyPendingError } from './live-copy.ts';
 
@@ -55,51 +55,109 @@ async function terminalRoot(pool: Pool, accountId: string, progressId: string) {
     if (result.rowCount !== 1) throw new Error('Live copy minimization requires original native terminal root');
   });
 }
-/** Seal a discovery home without holding the root checkout. A changed native
- * frontier is retried by discovery; no foreign write occurs in its checkpoint transaction. */
-export async function prepareLiveCopyDiscovery(pool: Pool, store: string, accountId: string): Promise<number> {
+export const LIVE_COPY_PREFIX = 16;
+type SealedPrefix = { partition: number; end: number; reused: boolean };
+
+/** An independent point proof for each home. The first absent seal, inactive
+ * placement or unfinished historical inventory terminates the prefix. */
+export async function retainedLiveCopyPrefix(tx: Client, accountId: string, partition: number, end: number) {
+  if (
+    !Number.isInteger(partition) ||
+    !Number.isInteger(end) ||
+    partition < 0 ||
+    partition >= end ||
+    end > PARTITIONS ||
+    end - partition > LIVE_COPY_PREFIX
+  )
+    throw new TypeError('Invalid live copy seal range');
+  const { rows } = await tx.query<{ missing: number }>(
+    `SELECT home AS missing FROM generate_series($2::integer,$3::integer-1) home
+       WHERE (SELECT true FROM access.live_copy_seal s
+         JOIN access.live_copy_domain d USING(partition_no)
+         JOIN core.partition p USING(partition_no)
+         JOIN access.live_copy_bootstrap b USING(partition_no)
+        WHERE s.partition_no=home AND s.account_id=$1 AND s.sealed
+          AND d.state='active' AND p.write_state='active'
+          AND (d.node,d.epoch)=(p.node,p.epoch) AND p.position>=d.admitted_position
+          AND b.covered AND b.sales_covered AND b.work_covered AND b.receipts_covered
+        LIMIT 1) IS NOT TRUE ORDER BY home LIMIT 1`,
+    [accountId, partition, end],
+  );
+  return rows[0]?.missing ?? end;
+}
+
+/** Release the terminal account before sealing any foreign home. One
+ * operational transaction owns one seal. A lost reply leaves the permanent
+ * seal usable by either inventory without advancing a discovery cursor. */
+export async function prepareLiveCopyDiscovery(
+  pool: Pool,
+  store: string,
+  accountId: string,
+  page: number,
+): Promise<SealedPrefix | null> {
   const route = routeOf(accountId);
   if (route === null) throw new TypeError('Invalid live copy erasure account');
   const frontier = await withReadTransaction(pool, async (tx) => {
     const row = (
-      await tx.query<{ partition_no: number; progress_id: string | null }>(
-        `SELECT COALESCE(p.partition_no,0) AS partition_no,n.progress_id
+      await tx.query<{
+        partition_no: number;
+        progress_id: string | null;
+        local: boolean;
+        last_page: number;
+        done: boolean;
+      }>(
+        `SELECT COALESCE(p.partition_no,0) AS partition_no,n.progress_id,COALESCE(p.last_page,-1) AS last_page,
+          COALESCE(p.state='discovered',false) AS done,
+          EXISTS(SELECT FROM core.partition_coverage WHERE singleton AND ready) AS local
       FROM access.erasure e JOIN access.account a USING(route,account_id)
       LEFT JOIN access.erasure_progress p ON p.route=e.route AND p.account_id=e.account_id AND p.store=$3 AND p.role='account_id'
-      LEFT JOIN access.erasure_native_progress n ON (n.route,n.account_id)=(e.route,e.account_id)
-      WHERE e.route=$1 AND e.account_id=$2 AND a.state='deleted' AND a.authn_fenced`,
+      LEFT JOIN access.erasure_native_progress n ON (n.route,n.account_id,n.version)=(e.route,e.account_id,e.version)
+      WHERE e.route=$1 AND e.account_id=$2 AND e.version=1 AND a.state='deleted' AND a.authn_fenced`,
         [route, accountId, store],
       )
     ).rows[0];
     if (!row) throw new Error('Live copy discovery requires original native terminal root');
-    return row;
+    // A replay belongs to the existing checkpoint. Never open another
+    // home's seal just to return the already durable raw page.
+    if (row.last_page + 1 !== page || row.done) return null;
+    const end = Math.min(PARTITIONS, row.partition_no + (row.local ? LIVE_COPY_PREFIX : 1));
+    const retained = row.local ? await retainedLiveCopyPrefix(tx, accountId, row.partition_no, end) : row.partition_no;
+    return { ...row, end, retained };
   });
+  if (!frontier) return null;
   const partition = frontier.partition_no;
-  const sealed = await withErasureOperationalClient(pool, async (client) =>
-    runOperationalTransaction(
-      pool,
-      { mode: 'work-step', partition, kind: 'access.liveCopy.seal', accounts: [], workClient: client },
-      async (tx) => {
-        await readLiveCopyLineage(tx, partition);
-        const coverage = (
-          await tx.query<{
-            covered: boolean;
-            sales_covered: boolean;
-            work_covered: boolean;
-            receipts_covered: boolean;
-          }>(
-            'SELECT covered,sales_covered,work_covered,receipts_covered FROM access.live_copy_bootstrap WHERE partition_no=$1',
-            [partition],
-          )
-        ).rows[0];
-        if (!coverage?.covered || !coverage.sales_covered || !coverage.work_covered || !coverage.receipts_covered)
-          return false;
-        await sealLiveCopyInventory(tx, partition, accountId);
-        return true;
-      },
-    ),
-  );
-  if (sealed) return partition;
+  if (frontier.retained > partition) return { partition, end: frontier.retained, reused: true };
+  const end = await withErasureOperationalClient(pool, async (client) => {
+    let home = partition;
+    for (; home < frontier.end; home++) {
+      let sealed: boolean;
+      try {
+        sealed = await runOperationalTransaction(
+          pool,
+          { mode: 'work-step', partition: home, kind: 'access.liveCopy.seal', accounts: [], workClient: client },
+          async (tx) => {
+            await readLiveCopyLineage(tx, home);
+            const coverage = await tx.query(
+              `SELECT FROM access.live_copy_bootstrap WHERE partition_no=$1 AND covered AND sales_covered
+                AND work_covered AND receipts_covered FOR SHARE`,
+              [home],
+            );
+            if (!coverage.rowCount) return false;
+            await sealLiveCopyInventory(tx, home, accountId);
+            return true;
+          },
+        );
+      } catch (error) {
+        // Charge the unavailable home as the first attempt on the next page.
+        if (error instanceof LiveCopyPendingError && home > partition) break;
+        throw error;
+      }
+      if (!sealed) break;
+    }
+    return home;
+  });
+  if (end > partition) return { partition, end, reused: false };
+
   // Coverage debt bars EOF/sealing, not minimization of already known copies.
   // Native inverse deletion is the maintained progress for this bounded pending
   // branch; no discovery cursor or closure result advances while coverage is unknown.

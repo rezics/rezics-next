@@ -188,6 +188,46 @@ async function setup(trace = false) {
   return { driver, fixture, system, owner, realm };
 }
 
+/** Exercise the installed guard before the participant commits the same clear. */
+async function checkArchiveGuard(pool: NativePool, author: string, archived: string, head: string) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT set_config('community.erasure_account',$1,true)", [author]);
+    const key = (id: string) => [routeOf(id), id];
+    const clear = `UPDATE community.realm_revision SET title='',summary=''
+                   WHERE route=$1 AND revision_id=$2`;
+    await client.query('SAVEPOINT original');
+    // Matching erasure authority must still protect the head and every
+    // stored operand of the generated foreign key, even for an archive.
+    await expect(client.query(clear, key(head))).rejects.toMatchObject({
+      code: '23514',
+      message: 'Realm revisions are append-only',
+    });
+    await client.query('ROLLBACK TO SAVEPOINT original');
+    await expect(
+      client.query(
+        `UPDATE community.realm_revision SET title='',summary='',
+                context_id=CASE WHEN context_id IS NULL THEN author ELSE NULL END
+         WHERE route=$1 AND revision_id=$2`,
+        key(archived),
+      ),
+    ).rejects.toMatchObject({ code: '23514', message: 'Realm revisions are append-only' });
+    await client.query('ROLLBACK TO SAVEPOINT original');
+    const changed = await client.query(
+      `${clear} RETURNING title,summary,context_key=ARRAY[context_id] AS intact`,
+      key(archived),
+    );
+    expect(changed.rows).toEqual([{ title: '', summary: '', intact: true }]);
+  } finally {
+    try {
+      await client.query('ROLLBACK');
+    } finally {
+      client.release();
+    }
+  }
+}
+
 async function eraseAll(
   pool: ReturnType<typeof communityFixtureRuntime>['system']['database']['pool'],
   accountId: string,
@@ -263,6 +303,14 @@ test("account erasure keeps each Realm's current revision with its author id and
       ])
     ).rows;
     const otherBefore = archivedBefore.find((row) => row.author === fixture.member.id);
+    // This test drives the revision participant itself. Close relay admission
+    // before the real Auth deletion so the default workflow cannot race this page.
+    await worker.stop();
+    await deletePersona(
+      { version: 1, pool, auth: accountDeletionRuntime(system).auth },
+      { accountId: owner.id, bearer: owner.bearer },
+    );
+    await checkArchiveGuard(pool, owner.id, one.headRevisionId, ownHead.headRevisionId);
     expect(await eraseAll(pool, owner.id)).toBe(4);
     const archivedAfter = (
       await pool.query('SELECT * FROM community.realm_revision WHERE route=$1 AND realm_id=$2 ORDER BY revision_id', [
@@ -375,12 +423,24 @@ test("an account revision erasure page stays within its bound as other editors' 
           boundedFixtureQuery(
             database.admin,
             'reinsert account revision locators',
+            // The real head can sort into the first page and lose its locator
+            // during any prior sample. Enroll it with the same 50 archived rows.
             `INSERT INTO community.revision_locator(route,account_id,kind,owner_route,owner_id,revision_id)
-            SELECT $1,$2,'realm',$3,$4,id FROM unnest($5::uuid[]) AS id ON CONFLICT DO NOTHING`,
-            [routeOf(owner.id), owner.id, route, realm.realmId, revisions],
+             SELECT $1,author,'realm',route,realm_id,revision_id FROM community.realm_revision
+             WHERE author=$2 AND route=$3 AND realm_id=$4 AND revision_id=ANY($5::uuid[])
+             ON CONFLICT DO NOTHING`,
+            [routeOf(owner.id), owner.id, route, realm.realmId, [realm.headRevisionId, ...revisions]],
           ),
         system.database.pool,
       );
+      const seeded = await boundedFixtureQuery<{ n: number; has_head: boolean }>(
+        database.admin,
+        'verify the retained head and fifty archived revision locators',
+        `SELECT count(*)::integer AS n,bool_or(revision_id=$3) AS has_head
+         FROM community.revision_locator WHERE route=$1 AND account_id=$2`,
+        [routeOf(owner.id), owner.id, realm.headRevisionId],
+      );
+      expect(seeded.rows).toEqual([{ n: 51, has_head: true }]);
       after = null;
     };
     const report = await nativeStage(
@@ -472,8 +532,7 @@ test("an account revision erasure page stays within its bound as other editors' 
         [routeOf(owner.id), owner.id],
       )
     ).rows[0]!.n;
-    expect(remainingLocators).toBeGreaterThan(0);
-    expect(remainingLocators).toBeLessThanOrEqual(50);
+    expect(remainingLocators).toBe(1);
     const continuation = await eraseAccountRevisionsPage({ pool: db.pool }, owner.id, after);
     expect(continuation).toEqual({ found: remainingLocators, pending: 0, next: null });
     expect(await eraseAccountRevisionsPage({ pool: db.pool }, owner.id, continuation.next)).toEqual({

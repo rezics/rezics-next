@@ -5440,9 +5440,18 @@ byte refusal) can minimize already enrolled copies in that home using the genuin
 Each selected key uses the same minimizer below. Inverse deletion is its durable progress; the discovery cursor,
 home frontier and closure status do not advance. Thus unknown historic coverage or financial participant readiness
 does not suppress known-copy minimization. Pending copies remain exact locators for ordinary recovery.
-The seal uses its own operational transaction. The checkpoint rechecks that same frontier; a changed frontier retries rather
-than crossing homes with a lock. Native inventory admission and permanent per-home account seals serialize late
-writers against discovery. A pending transition/hold keeps its exact locator; it cannot disappear via table EOF.
+Both stores serialize insertion against the same permanent account seal in each home. A discovery call can
+cover up to 16 contiguous homes on a fully local map. One bound operational client opens a separate seal
+transaction for each new home. A retained prefix must prove every seal, active lineage and all four historical
+frontiers. The checkpoint verifies this prefix again under current placement, and restricts the account and
+route lookahead to that proven interval. A gap stops the advance. Split maps retain the single-home operation.
+An occupied home still returns only that store's own raw keys. A pending transition or hold keeps its locator.
+
+The stores keep independent cursors, destructive checkpoints and blocked pages. A lost discovery response
+replays the last retained page before opening a later seal. Repeating a seal after a failed checkpoint is safe.
+A changed checkpoint rejects the caller before it can spend an obsolete proof. With two empty stores, stable
+local placement and complete bootstrap, a full walk needs 4,096 home seals and 512 discovery pages across
+the two stores. Every missing proof, occupied page, replay and physical minimization adds work.
 
 The minimizer rereads the genuine original root/progress and releases it before one selected copy home. It refuses
 pending transition/hold/result state, removes or minimizes actual payload children first, then removes only that
@@ -5560,7 +5569,7 @@ released before the next.
 
 ### Cost: copy discovery and minimization
 
-- Touches: the account-first `live_copy_inventory` and `live_business_inventory` indexes, exact native root,
+- Touches: the account-first `live_copy_inventory` and `live_copy_business_inventory` indexes, exact native root,
   discovery seal and four historical frontiers, followed by named source, hold, gate or owner payload mutations.
   Unknown historic coverage permits bounded known-key minimization but neither a discovery checkpoint nor ACK.
 - Bound: raw100/101 lookahead, <=64-KiB selected locator page and <=1-KiB locator, <=4096 actual homes. Each
@@ -5569,8 +5578,9 @@ released before the next.
   above includes these selected keys and actual children; page exhaustion is not free physical completion.
   Aggregate native/DBOS/History work remains unknown until actual complete terms compose; no second allowance
   or erased-artifact receipt supplies live-copy admission, financial retention or all-copy acknowledgment.
-- Growth check: retain original Accounts erasure/History custody acceptance and the new live-copy deletion/recovery
-  cases. All native and physical execution is deferred; source-code bounds establish no measured closure.
+- The native Access erasure test checks missing coverage inside a shared prefix, an occupied second store,
+  stale attempts, duplicate page delivery and both late insert denials. Final History custody and full physical
+  closure still require independent acceptance.
 
 Decision: retained-contribution consumers import `readContributionAttributions`, `contributionAttribution`,
 `contributionDeleted` and their schema/types through `access/public-identity.ts`. The native reader deduplicates
