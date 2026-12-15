@@ -311,6 +311,15 @@ test.serial('deleting an account with no community, rating or notice data acknow
   const state = await setup();
   await erase(state, [state.persona.accountId]);
   const status = await readErasureStatus(state.system.database.pool, state.persona.accountId);
+  // An empty recipient still takes the initial, board and discussion pages.
+  // Each continuation must settle exactly once without scheduling another sweep.
+  const pages = await state.system.database.pool.query(
+    `SELECT count(*)::integer AS pages, bool_and(status='SUCCESS') AS settled
+     FROM dbos.workflow_status
+     WHERE name='community.account-erasure.step' AND starts_with(workflow_uuid,$1)`,
+    [`community-account-erasure:${state.persona.accountId}:notices:`],
+  );
+  expect(pages.rows).toEqual([{ pages: 3, settled: true }]);
   expect(status?.participants.community?.outcome).toBe('none');
   expect(status?.participants.community?.retained).toEqual([]);
   expectGlobalPending(status);
