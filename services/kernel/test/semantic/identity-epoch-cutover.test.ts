@@ -10,9 +10,18 @@ import {
   admitIdentityTerminalCapture,
   runIdentityTerminalCommand,
 } from '../../src/semantic/identity-terminal-closure-command.ts';
+import sealHome from '../../src/semantic/identity-epoch-bootstrap-update-bootstrap-home-2.sql';
 import closureReceipt from '../../src/semantic/identity-epoch-bootstrap-closure-receipt.sql';
 import { IDENTITY_EPOCH_PROGRESS } from '../../src/semantic/events.ts';
-import { appendEdge, appendMember, sourceHead } from './support/identity-terminal-closure.ts';
+import { advanceIdentityTerminalClosures } from '../../src/semantic/identity-terminal-closure.ts';
+import {
+  appendEdge,
+  appendMember,
+  sourceHead,
+  atBoundary,
+  isolatedDeployment,
+  historicalEdge,
+} from './support/identity-terminal-closure.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
 import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
 import { resumeIdentityEpochJob, waitIdentityEpochPublished } from '../../src/semantic/identity-epoch-coordinator.ts';
@@ -20,7 +29,12 @@ import type { IdentityJobRef } from '../../src/semantic/identity-epoch-contract.
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
 import { probeAccountIdentityPublication } from '../../src/access/agent-verification-identity.ts';
 import { mergeVerifiedAgent, unmergeVerifiedAgent } from '../../src/access/agent-verification.ts';
-import { CommandUnavailableError, noEffect, runCommand } from '../../src/command/command.ts';
+import {
+  CommandUnavailableError,
+  noEffect,
+  runCommand,
+  isUnconfirmedCommandCommit,
+} from '../../src/command/command.ts';
 import { newId, PARTITIONS, routeOf } from '../../src/route/route.ts';
 import { ensureAccountAgent, verifyAccountAgent, unverifyAccountAgent } from '../../src/semantic/account-agents.ts';
 import { createSubjectPagePublicationStore } from '../../src/semantic/subject-page-publication-store.ts';
@@ -43,7 +57,7 @@ import { subjectIndexName } from '../../src/search/indices.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { accessCommandAuthorization } from '../../src/request/access.ts';
 import { createRealAccess } from './real-access.ts';
-import { seedLegacyGroup, digest, globalResource, home, release } from './support/identity-epoch.ts';
+import { seedLegacyRoot, seedLegacyGroup, digest, globalResource, home, release } from './support/identity-epoch.ts';
 import {
   afterSourceRelease,
   allChanges,
@@ -698,6 +712,206 @@ async function isolatedCutover(work: (f: Awaited<ReturnType<typeof cutoverFixtur
     await f.close();
   }
 }
+
+// A terminal-first retry can still see the retained Source page. Here the
+// terminal arrives after transport ACK. Only the native locator can resume.
+for (const boundary of ['install', 'promote', 'ack'] as const) {
+  test(`released alias keeps its native closure through a lost ${boundary} reply`, async () => {
+    await isolatedCutover(async (f) => {
+      await installIdentityEpochBootstrap(f.pool);
+      const original = (await f.create('Before terminal installation', 0x6610)).id;
+      const terminal = (await f.create('Later terminal installation', 0x6710)).id;
+      await appendEdge(f.deployment, original, terminal);
+      await appendMember(f.deployment, terminal, original);
+      const step = () => stepIdentityEpochBootstrap(f.pool, home(original));
+      const exported = await step();
+      const source = async () =>
+        (
+          await f.admin.query(
+            `SELECT m.closure_state AS state,m.closure_source_reservation IS NOT NULL AS reserved,
+          EXISTS(SELECT FROM semantic.identity_epoch_mapping_generation s WHERE s.partition_no=m.route/16) AS slot,
+          m.closure_registration_transaction AS registration,m.closure_install_transaction AS install,
+          m.closure_ack_transaction AS ack,m.closure_enrollment AS enrollment,
+          d.revision=d.captured_revision AS captured
+        FROM semantic.identity_epoch_mapping m JOIN semantic.identity_epoch_dirty d USING(route,original)
+        JOIN semantic.identity_epoch_bootstrap_page p ON (p.partition_no,p.transaction_id)=(m.route/16,m.closure_export_transaction)
+        WHERE (m.route,m.original,p.transaction_id)=($1,$2,$3) AND p.acknowledged
+          AND NOT EXISTS(SELECT FROM semantic.identity_epoch_bootstrap_row b
+            WHERE (b.partition_no,b.transaction_id,b.route,b.original)=(p.partition_no,p.transaction_id,m.route,m.original))`,
+            [routeOf(original), original, exported.native.transactionId],
+          )
+        ).rows[0];
+      const recipient = async () =>
+        (
+          await f.admin.query(
+            `SELECT o.closure_state AS state,o.closure_reservation IS NOT NULL AS reserved,
+          m.closure_successor_ticket IS NOT NULL AS ticket,
+          EXISTS(SELECT FROM semantic.identity_epoch_mapping_generation s WHERE s.partition_no=g.partition_no) AS slot
+        FROM semantic.identity_epoch_group g JOIN semantic.identity_epoch_original o USING(partition_no,terminal,generation)
+        JOIN semantic.identity_epoch_mapping m ON (m.route,m.original)=($1,g.terminal)
+        WHERE (g.partition_no,g.terminal,o.original)=($2,$3,$4)`,
+            [routeOf(terminal), home(terminal), terminal, original],
+          )
+        ).rows;
+      const first = await source();
+      expect(first).toMatchObject({ state: 'exporting', reserved: true, captured: false });
+      await bootstrapHomes(f, [terminal]);
+      const lost = new Error('Committed closure response lost');
+      const owner = boundary === 'promote' ? terminal : original;
+      const failure = await atBoundary(
+        f.deployment,
+        boundary,
+        'after-commit',
+        async () => {
+          throw lost;
+        },
+        step,
+        home(owner),
+        original,
+      ).catch((error: unknown) => error);
+      if (!isUnconfirmedCommandCommit(failure)) throw failure;
+      expect(failure.cause).toBe(lost);
+      const before = await source();
+      expect(before).toMatchObject({
+        state: boundary === 'ack' ? 'active' : 'installed',
+        captured: boundary === 'ack',
+        enrollment: first.enrollment,
+        reserved: true,
+        slot: true,
+      });
+      expect(await recipient()).toEqual([
+        { state: boundary === 'install' ? 'preparing' : 'installed', reserved: true, ticket: false, slot: true },
+      ]);
+      expect(before.install).toBeTruthy();
+      if (boundary === 'ack') {
+        expect(before.ack).toBeTruthy();
+        // Even an empty export cannot seal over the captured but still held head.
+        const partition = home(original);
+        await runCommand(f.pool, { partition }, async (tx) => {
+          const closed = await tx.query(sealHome.sql, [
+            partition,
+            exported.generation.toString(),
+            partition * 16,
+            partition * 16 + 15,
+          ]);
+          expect(closed.rowCount).toBe(0);
+          return noEffect(null);
+        });
+        // A different key in this home still has independent native birth custody.
+        const other = (await f.create('Unrelated singleton', routeOf(original)!)).id;
+        expect(await identityEpochStore().readMapping(f.pool, other)).toMatchObject({
+          state: 'mapped',
+          terminal: other,
+        });
+        // Recovery cannot retire either hold before directory disposal, and
+        // cannot forget the Source after the directory commits first.
+        await interruptNativeStatement(f, /SET closure_reservation=NULL/, step);
+        expect(await source()).toEqual(before);
+        expect(await recipient()).toEqual([{ state: 'installed', reserved: true, ticket: false, slot: true }]);
+        await interruptNativeStatement(f, /SET closure_source_reservation=NULL/, step);
+        expect(await source()).toEqual(before);
+        expect(await recipient()).toEqual([{ state: 'installed', reserved: false, ticket: false, slot: false }]);
+      }
+      await step();
+      const after = await source();
+      expect(await recipient()).toEqual([{ state: 'installed', reserved: false, ticket: false, slot: false }]);
+      expect(after).toEqual({
+        ...before,
+        state: 'active',
+        captured: true,
+        reserved: false,
+        slot: false,
+        ack: before.ack ?? expect.any(String),
+      });
+      expect(await identityEpochStore().readMapping(f.pool, original)).toMatchObject({ state: 'mapped', terminal });
+    });
+  });
+}
+
+// The old INNER JOIN omitted invisible receipts before LIMIT. Charge its 100
+// keys first, allow the next page through, and resume the same keys on wrap.
+test('released alias recovery charges a hidden receipt page and wraps to retry its exact enrollments', async () => {
+  const db = await isolatedDeployment();
+  try {
+    const terminal = await seedLegacyRoot(db, 0x7920);
+    const ids: string[] = [];
+    for (let index = 0; index < 101; index++) {
+      const original = await seedLegacyRoot(db, 0x7910);
+      await historicalEdge(db, original, terminal);
+      ids.push(original);
+    }
+    ids.sort();
+    await db.install();
+    const partition = home(ids[0]!);
+    const first = await stepIdentityEpochBootstrap(db.pool, partition);
+    expect(first.work.rows).toBe(100);
+    const held = async () =>
+      (
+        await db.admin.query(
+          `SELECT m.original,m.closure_enrollment FROM semantic.identity_epoch_mapping m
+      WHERE m.route=$1 AND m.closure_export_transaction=$2 AND m.closure_state='exporting'
+        AND m.closure_source_reservation IS NOT NULL AND m.closure_ack_transaction IS NULL ORDER BY m.original`,
+          [routeOf(ids[0]!), first.native.transactionId],
+        )
+      ).rows;
+    const saved = await held();
+    expect(saved.map((row) => row.original)).toEqual(ids.slice(0, 100));
+    const cursor = async () =>
+      (
+        await db.admin.query(
+          'SELECT closure_after_route,closure_after_original FROM semantic.identity_epoch_bootstrap_home WHERE partition_no=$1',
+          [partition],
+        )
+      ).rows[0];
+    // Hide only this real receipt from the non-bypass home role. No source,
+    // directory, native receipt or generation count is rewritten.
+    await db.admin.query(`CREATE POLICY cutover_missing_export ON semantic.identity_epoch_native_commit
+         AS RESTRICTIVE FOR SELECT USING (transaction_id<>'${first.native.transactionId}'::uuid)`);
+    try {
+      const next = await stepIdentityEpochBootstrap(db.pool, partition);
+      expect(next.work.rows).toBe(1);
+      expect(await cursor()).toEqual({ closure_after_route: routeOf(ids[99]!), closure_after_original: ids[99] });
+      await stepIdentityEpochBootstrap(db.pool, home(terminal));
+      await advanceIdentityTerminalClosures(db.pool, partition);
+      expect(await held()).toEqual(saved);
+      expect(await identityEpochStore().readMapping(db.pool, ids[100]!)).toMatchObject({ state: 'mapped', terminal });
+      expect(await cursor()).toEqual({
+        closure_after_route: partition * 16 - 1,
+        closure_after_original: '00000000-0000-0000-0000-000000000000',
+      });
+    } finally {
+      await db.admin.query('DROP POLICY cutover_missing_export ON semantic.identity_epoch_native_commit');
+    }
+    // Stop before the second successor. The first must resolve under its
+    // original enrollment and the other 99 must retain their exact holds.
+    const stop = new Error('Stop after the first recovered Source');
+    await expect(
+      atBoundary(
+        db,
+        'hold',
+        'before',
+        async () => {
+          throw stop;
+        },
+        () => advanceIdentityTerminalClosures(db.pool, partition),
+        home(terminal),
+        ids[1]!,
+      ),
+    ).rejects.toBe(stop);
+    expect(await held()).toEqual(saved.slice(1));
+    expect(await identityEpochStore().readMapping(db.pool, ids[0]!)).toMatchObject({ state: 'mapped', terminal });
+    expect(
+      (
+        await db.admin.query(
+          'SELECT closure_enrollment FROM semantic.identity_epoch_mapping WHERE route=$1 AND original=$2',
+          [routeOf(ids[0]!), ids[0]],
+        )
+      ).rows,
+    ).toEqual([{ closure_enrollment: saved[0]!.closure_enrollment }]);
+  } finally {
+    await db.close();
+  }
+});
 
 test('Library canonical directory effects are required before the fixed participant can publish and redrive completes all records', async () => {
   await withPublication(async (f, active) => {

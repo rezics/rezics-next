@@ -57,6 +57,54 @@ ceiling by summing the producer bounds. Total job work may follow the finite red
 steps cannot scan that set, walk an unbounded chain or rediscover completed prefixes. No fixed
 numeric ceiling may prevent a structurally bounded implementation from making progress.
 
+### Replaying a Source after transport ACK
+
+A redirect can be exported before its successor is available. Transport ACK then consumes
+the page body and leaves the native Source locator responsible for the exact enrollment.
+An installed Source already transferred that responsibility to a specific registration.
+It resumes promotion against that registration and committed install. Reacquiring the
+successor first would create a ticket that the exporting-only target bind cannot consume.
+A delayed release names both the predecessor and its enrollment. A different installation,
+group incarnation, head, immediate redirect or owner epoch cannot complete the old transfer.
+
+Source ACK makes the locator active and captures exactly revision h. A repeated ACK keeps
+the committed acknowledgement. The Source retains its existing reservation until the
+directory has verified that ACK and retired its matching hold. If the directory committed
+first, the same installed registration with its reservation already absent permits the
+Source to finish. The Source locks and rechecks the same ACK and captured head before
+clearing its reservation. A newer h+1 remains subject to the ordinary drain and capture
+rules. Lost replies on either side of disposal leave a durable recovery key.
+
+The existing pending index also includes active locators with an outstanding Source hold.
+One home pass uses an existence probe and one ordered keyset of at most 100 recovery
+locators across its sixteen routes. The page materializes those keys before the
+one native receipt lookup per key. A missing or wrong-owner receipt spends its
+key without licensing any release. A full page advances the cursor to the last
+raw key. A short or empty page resets it before the first route. This recovery
+cursor is independent of both the current export of up to 100 rows and the home
+seal. Per installed locator the continuation uses at most six native commands
+(Source recheck, promotion, exact successor release, ACK, directory release and Source
+completion) and five released reads (registration, install, promotion, ACK and remaining
+page work). An already active hold needs at most three of each. For 100 installed
+continuations the existence probe and cursor command give at most 501 released reads and
+601 native commands, before independent transport work. No predecessor chain is traversed.
+
+Normal enrollment moves the same copy refund into the existing Source completion command
+and adds one keyed update there. Each refund still checks the five indexed reference ranges
+before releasing a slot. At most four slots of 4,096 charged copies can coexist on a home.
+Each pending Source owns at least one charged copy. For a fixed set of N such keys,
+at most `floor(N / 100) + 1` committed passes reach the reset, including an empty
+last page after an exact multiple. With N at most 16,384 this takes at most 164
+passes. The still-held prefix is eligible on the next pass, even after a receipt
+was unavailable for a whole page. Concurrent arrivals or an unavailable receipt can
+extend the time required for completion.
+
+A candidate home seal tests for any remaining Source hold by the exact home prefix of
+`identity_terminal_source_allocation`. The first match blocks sealing. It need not count or
+walk the 16,384 possible copies. Until release, a structural admission that requires an
+empty generation inventory can still be refused on this home. A native singleton without
+a terminal hold adds no pending index entry and runs no recovery command at creation.
+
 ### Selected mapping reads
 
 Decision: fence the current group, directory, registration and redirect joins with selected-key lateral seeks;
