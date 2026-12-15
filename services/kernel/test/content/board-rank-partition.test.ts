@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { refreshBoardRankBatch } from '../../src/content/board-rank.ts';
+import { pendingBoardRankHomes, refreshBoardRankBatch } from '../../src/content/board-rank.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { seedDiscussionPlaces } from './support/discussion-place-seed.ts';
 import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase } from '../support/growth.ts';
@@ -146,3 +146,58 @@ test('one partition refresh has flat rows and buffers as other partitions grow',
   );
   expect(untouched.rowCount).toBe(2);
 }, 180_000);
+
+test.serial(
+  'rank hints cross fresh routes, respect gaps and leave locked work for the next sweep',
+  async () => {
+    const at = new Date('2025-06-19T12:00:00Z');
+    const cutoff = new Date(at.getTime() - 10 * 60_000);
+    const fresh = new Date(cutoff.getTime() + 1);
+    const pending = (homes: number[]) => pendingBoardRankHomes(db.pool, at, homes, Date.now() + 30_000);
+    const homes = Array.from({ length: 128 }, (_, index) => index);
+    let checkouts = 0;
+    const count = () => checkouts++;
+    db.pool.on('acquire', count);
+    try {
+      expect(await pending(homes)).toEqual([]);
+      await expect(pending([...homes, 128])).rejects.toThrow(RangeError);
+      expect(checkouts).toBe(1);
+    } finally {
+      db.pool.off('acquire', count);
+    }
+
+    const routes = [0, 15, 15, 16, 32, 47, 48, 65535];
+    const boards = routes.map(newId);
+    await seedDiscussionPlaces(db.admin, newId(route), boards);
+    await db.admin.query(
+      `INSERT INTO content.publication_policy_thread
+       (route, board_id, thread_id, created_at, last_activity_at, active_rank, rank_refreshed_at,
+        source_epoch, source_position)
+     SELECT route, board, thread, $1, $1, active, refreshed, 1, ordinal
+     FROM unnest($2::integer[], $3::uuid[], $4::uuid[], $5::double precision[], $6::timestamptz[])
+       WITH ORDINALITY AS entry(route, board, thread, active, refreshed, ordinal)`,
+      [
+        cutoff,
+        routes,
+        boards,
+        routes.map(newId),
+        [1, 1, 1, 1, 1, 0, 1, 1],
+        [fresh, cutoff, cutoff, cutoff, fresh, cutoff, cutoff, cutoff],
+      ],
+    );
+    const locker = await db.admin.connect();
+    try {
+      await locker.query('BEGIN');
+      await locker.query('SELECT 1 FROM content.publication_policy_thread WHERE route = 65535 FOR UPDATE');
+      expect(await pending([4095, 2, 0, 3])).toEqual([4095, 0, 3]);
+      expect(await refreshBoardRankBatch(db.pool, at, [4095])).toBe(0);
+    } finally {
+      await locker.query('ROLLBACK');
+      locker.release();
+    }
+    expect(await pending([4095])).toEqual([4095]);
+    expect(await refreshBoardRankBatch(db.pool, at, [4095])).toBe(1);
+    expect(await pending([4095])).toEqual([]);
+  },
+  30_000,
+);

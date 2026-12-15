@@ -11,7 +11,7 @@ import type { AccountActor } from '../../src/request/access.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { projectReactionCounts } from '../../src/content/reaction-projection.ts';
-import { refreshBoardRankBatch } from '../../src/content/board-rank.ts';
+import { pendingBoardRankHomes, refreshBoardRankBatch } from '../../src/content/board-rank.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { capture, checkGrowth, openGrowthDatabase, settle, type GrowthDatabase } from '../support/growth.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
@@ -237,6 +237,19 @@ test.serial(
         /Index (?:Only )?Scan/.test(String(node['Node Type'])),
     );
     expect(dueIndexScans.length).toBeGreaterThan(0);
+
+    // After refresh all 32,000 ranks are fresh on one route. One seek visits its
+    // oldest entry and one more proves the rest of the 128-home range empty.
+    const homes = Array.from({ length: 128 }, (_, i) => partitionOf(boardRoute) - 64 + i);
+    const hints = await capture(db, () => pendingBoardRankHomes(db.pool, baseAt, homes, Date.now() + 30_000));
+    expect(hints.value).toEqual([]);
+    const probes = planNodes(hints.capture.plans).filter(
+      (node) => node['Index Name'] === 'board_thread_rank_refresh_idx' && Number(node['Actual Loops']) > 0,
+    );
+    expect(probes).toHaveLength(1);
+    expect(Number(probes[0]!['Actual Loops'])).toBe(2);
+    expect(Number(probes[0]!['Actual Rows'])).toBeLessThanOrEqual(1);
+    expect(Number(probes[0]!['Rows Removed by Filter'] ?? 0)).toBe(0);
   },
   180_000,
 );

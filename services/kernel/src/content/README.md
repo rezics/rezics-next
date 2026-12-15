@@ -4034,6 +4034,32 @@ Realm membership and ban checks apply before serialization.
 Content setup writes one installation marker and one Global `reaction:set` grant once. The Global grant growth
 check uses scales [256, 1024, 4096] with the series rule.
 
+### Scheduled board rank refresh
+
+Every ten minutes UTC, `content.board-rank.refresh` checks the configured homes in windows of at most 128.
+Each durable selection step gets a fresh Content clock reading and a 30-second wall-clock budget. It records
+the elected homes in request order. Recovery reuses that list. The workflow patch preserves the original
+eight-home step sequence for sweeps already in progress. Each new sweep starts at the beginning, including
+after a missed tick. The schedule has no automatic backfill.
+
+One read joins only consecutive requested homes into route ranges. Within each range it seeks the first
+nonzero rank in `board_thread_rank_refresh_idx`, ordered by route and then oldest refresh time. A fresh first
+row rules out that route. A row last refreshed at least ten minutes ago elects the entire home. The next seek
+starts after that route or elected home. For H homes in R disjoint ranges this takes at most 16H + R index
+seeks, including one possible empty tail per range. The bound counts logical probes. Each probe can incur
+index traversal and heap visibility work.
+
+The selection grants no locks. Up to eight elected owners run concurrently. Each checks its own current time
+and eligibility again in a separate read-committed transaction, locking at most 500 candidates with
+`FOR UPDATE SKIP LOCKED`. A concurrent refresh can leave zero rows to update. Locked or newly due rows remain
+eligible for later sweeps.
+
+For the default 4,096 consecutive homes and D elected owners, one successful sweep uses 32 + D Content pool
+checkouts before retries. With no active ranks, each window needs one seek and the sweep uses 32 checkouts
+instead of 4,096, a 128-fold reduction. With every home due the selection adds 32 reads. These counts exclude
+DBOS bookkeeping. `test/content/board-rank-partition.test.ts` covers gaps, the inclusive cutoff and lock
+recovery. `test/content/board-hot-refresh.test.ts` checks the index probes against a dense fresh route.
+
 ### Board pins
 
 #### Selected pin advice

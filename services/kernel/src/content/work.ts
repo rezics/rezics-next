@@ -35,7 +35,11 @@ import { clearErasedPostRevisions } from './erased-post-cleanup.ts';
 import readOperationEnqueue from './read-operation-enqueue.sql';
 import readOperationEnqueueReceipt from './read-operation-enqueue-receipt.sql';
 import { CONTENT_EVENTS } from './events.ts';
-import type { RealmSubjectIdentityMapping } from './contract/index.ts';
+import {
+  CONTENT_RANK_HOME_WINDOW,
+  CONTENT_WORKER_STEP_MS,
+  type RealmSubjectIdentityMapping,
+} from './contract/index.ts';
 import { createImageJob } from './image-job.ts';
 import { createCollectionJob } from './collection-job.ts';
 import {
@@ -43,7 +47,7 @@ import {
   HOSTED_PUBLICATION_RETENTION_SWEEP_STEP_BUDGET,
 } from './hosted-publication-retention.ts';
 import { tryContentApplication } from './adapters/bind.ts';
-import { refreshBoardRankBatch } from './board-rank.ts';
+import { pendingBoardRankHomes, refreshBoardRankBatch } from './board-rank.ts';
 import {
   CONVERSATION_ACTIVITY_HOME_WINDOW,
   pendingConversationActivityHomes,
@@ -478,6 +482,16 @@ async function registerWork(
     },
     { name: CONTENT_WORKFLOWS.collect },
   );
+  const rankHomes = DBOS.registerStep(
+    async (homes: readonly number[]) => {
+      const application = tryContentApplication();
+      const deadline = now() + CONTENT_WORKER_STEP_MS;
+      return application
+        ? application.pendingRankHomes(context.pool, homes, deadline)
+        : pendingBoardRankHomes(context.pool, context.clock(), homes, deadline);
+    },
+    { name: 'content.board-rank.refresh.homes', ...retry },
+  );
   const refreshRanks = DBOS.registerStep(
     async (chunk: readonly number[]) => {
       const application = tryContentApplication();
@@ -494,8 +508,15 @@ async function registerWork(
   );
   DBOS.registerWorkflow(
     async (_scheduledDate: Date, _context: unknown) => {
-      for (let offset = 0; offset < partitions.length; offset += PARTITION_CONCURRENCY)
-        await refreshRanks(partitions.slice(offset, offset + PARTITION_CONCURRENCY));
+      // Preserve the recorded eight-home step sequence for sweeps already in progress.
+      const selectDue = await DBOS.patch('content.board-rank.select-homes');
+      const width = selectDue ? CONTENT_RANK_HOME_WINDOW : PARTITION_CONCURRENCY;
+      for (let offset = 0; offset < partitions.length; offset += width) {
+        const requested = partitions.slice(offset, offset + width);
+        const due = selectDue ? await rankHomes(requested) : requested;
+        for (let index = 0; index < due.length; index += PARTITION_CONCURRENCY)
+          await refreshRanks(due.slice(index, index + PARTITION_CONCURRENCY));
+      }
     },
     {
       name: BOARD_RANK_WORKFLOW,
