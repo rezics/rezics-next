@@ -34,7 +34,8 @@ import {
   warmBookCardPublicationPage,
 } from '../../src/semantic/book-card-publication-store.ts';
 import { withBoundedReadOnlyTransaction, withQueryAccounting } from '../../src/database/pool.ts';
-import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
+import { citedValue, createListPresentationFixture, listRouteKey } from './support/list-presentation-fixture.ts';
+import { subjectTarget } from '../../src/semantic/subject.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import fullSummaries from '../../src/semantic/summaries-read.sql';
 import listSecurityFloors from '../../src/semantic/public-filter-identity-floors.sql';
@@ -858,6 +859,39 @@ test('native Book Detail closes a single label before independently admitting it
       }
       expect(await linkProjection(fixture.pool).run(home)).toMatchObject({ status: 'read', position: lag.position });
       expect(await read()).toEqual(before);
+      await settled(undefined, false);
+
+      // A second original can share the home and the keyword without touching
+      // this holder. A cold visit and every subsequent disclosure owe the same
+      // interval proof. None of them can release the actual Links checkpoint.
+      const siblingKey = () => {
+        for (let n = 1; n <= 65_536; n++) {
+          const key = '7a000000-0000-4000-8000-' + String(n).padStart(12, '0');
+          if (partitionOf(subjectTarget(listRouteKey, fixture.accounts.editor, key).route) === home) return key;
+        }
+        throw new Error('Missing same-home Subject key');
+      };
+      const sibling = await fixture.call(
+        'POST',
+        '/v1/subjects',
+        {
+          type: 'schema:Book',
+          labels: { en: 'Independent title' },
+          statements: {
+            'schema:keywords': [citedValue('schema:keywords', tag)],
+            'schema:wordCount': [citedValue('schema:wordCount', { amount: '+100002', unit: '1' })],
+          },
+        },
+        'editor',
+        { 'idempotency-key': `"${siblingKey()}"` },
+      );
+      expect(sibling.status).toBe(201);
+      expect(sibling.body.subject.id).not.toBe(book);
+      expect(partitionOf(routeOf(sibling.body.subject.id)!)).toBe(home);
+      expect(await read()).toEqual(before);
+      await settled();
+      await settled();
+      expect(await linkProjection(fixture.pool).run(home)).toMatchObject({ status: 'read', envelopes: 1 });
       await settled(undefined, false);
 
       // Even with one Normal permit, each waiting original costs a queue

@@ -100,22 +100,25 @@ export function createBookHolderRead<R extends { property: string }, P>(
   // The ordinary public eligibility probe observed a visible Book at security
   // revision zero. Prove that state and Link coverage again before entering
   // the holder. Keep wide or edited objects on the general transaction path.
+  // Use the actual roster at execution. Folding a one-member input into
+  // the coverage predicate makes each new singleton look cheaper to plan
+  // separately, even when it follows exactly the preceding holder path.
   const protectedInput =
-    'jsonb_to_recordset($1::jsonb) AS request(ordinal integer, route integer, subject_id uuid, partition_no integer, link_consumer text)';
-  const singleSql = `WITH original AS MATERIALIZED (
+    'jsonb_to_recordset(roster.members) AS request(ordinal integer, route integer, subject_id uuid, partition_no integer, link_consumer text)';
+  const singleSql = `WITH roster AS MATERIALIZED (SELECT $1::jsonb AS members), original AS MATERIALIZED (
     SELECT request.*,to_jsonb(i) AS identity,
       CASE WHEN NOT i."anchorLinksCovered" THEN (
         ${inlineProjectionSuffixSql('request.partition_no', 'i.epoch', 'i.position::bigint', 'request.link_consumer')}
       ) END AS suffix,
       (${capturePublicStampSql('request.route', 'request.subject_id')}) AS stamp
-    FROM ${protectedInput} CROSS JOIN LATERAL (${bind(identity.sql, identity.params, {
+    FROM roster CROSS JOIN LATERAL ${protectedInput} CROSS JOIN LATERAL (${bind(identity.sql, identity.params, {
       ...subject,
       partition_no: 'request.partition_no',
       link_consumer: 'request.link_consumer',
       observe_global_heads: 'true',
     })}) i
     WHERE i.visibility='visible' AND i."securityRevision"='0' AND i.revision=1
-      AND i.redirect IS NULL AND (i."anchorLinksCovered" OR jsonb_array_length($1::jsonb)=1)
+      AND i.redirect IS NULL AND (i."anchorLinksCovered" OR jsonb_array_length(roster.members)=1)
       AND NOT EXISTS (SELECT 1 FROM semantic.fact f
         WHERE (f.route,f.subject_id)=(request.route,request.subject_id) OFFSET 8)
   ), packet AS MATERIALIZED (

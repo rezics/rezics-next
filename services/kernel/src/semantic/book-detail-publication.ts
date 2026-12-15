@@ -1,5 +1,5 @@
 import { inlineProjectionSuffixSql, inlineProjectionUnaffected, type InlineProjectionSuffix } from '../events/log.ts';
-import { linksUnaffected } from './link-projection-inputs.ts';
+import { detailLinksUnaffected } from './link-projection-inputs.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
 import { preparePublicSubjectObservation } from '../access/anonymous-subject-read.ts';
@@ -314,7 +314,10 @@ export class PublicBookDetails {
                   partitionOf(routeOf(p.id)!),
                   p.epoch,
                   BigInt(p.position),
-                  linksUnaffected,
+                  // Reapply the cold holder's rule on this snapshot. A sibling
+                  // birth may share its home and keyword but cannot stand in
+                  // for a missing event or an effect on this holder.
+                  (envelopes) => detailLinksUnaffected(p.id, envelopes),
                 );
             }
           } else if (rows.some((p) => !p.covered && p.type === 'schema:Book')) {

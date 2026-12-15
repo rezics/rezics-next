@@ -2815,6 +2815,11 @@ observation for disclosure and session anchors.
 Check at most one delayed Book per roster with the same [Events interval](../events/log.ts)
 and [Links classifier](link-projection-inputs.ts) as the ordinary reader.
 A lone cold original with one label can do the same in the holder query.
+In both cases the comparison is relative to the original being disclosed.
+Two Books can share a home and a keyword. A complete ordinary birth of
+the second can leave the first Book's outgoing Links unchanged. Require
+the exact birth shape and exclude the first Book from the affected set.
+This proof says nothing about the shared keyword's incoming list.
 Require a positive checkpoint in the active home epoch. Check every position
 through this observation, at most 64 events plus one overflow probe.
 Never retain the interval, advance a checkpoint or infer permission from it.

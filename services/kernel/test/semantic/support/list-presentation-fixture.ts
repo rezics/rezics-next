@@ -118,8 +118,8 @@ export async function createListPresentationFixture(
         method,
         headers: {
           ...(as === 'anonymous' ? {} : { authorization: `Bearer ${personas[as].bearer}` }),
-          ...extraHeaders,
           ...(body === undefined ? {} : { 'content-type': 'application/json', 'idempotency-key': `"${randomUUID()}"` }),
+          ...extraHeaders,
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
