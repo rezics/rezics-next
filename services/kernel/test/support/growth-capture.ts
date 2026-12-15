@@ -151,6 +151,7 @@ type ActiveCapture = {
   readonly settlementOnly: boolean;
   readonly backgroundControls: { statements: number; requestBytes: number; responseBytes: number };
   readonly database: GrowthDatabase;
+  readonly physicalDatabase: (name: string) => GrowthDatabase;
   readonly run: RunCapture | undefined;
   statementRecords: StatementRecord[];
   foregroundStatementCount: number;
@@ -534,7 +535,7 @@ function retainCapturePlanWrites(
   }
   const run = capture.run;
   if (!run) return;
-  const target = databaseForName(capture.database, physical);
+  const target = capture.physicalDatabase(physical);
   run.databases.add(target);
   const relations = run.get(target) ?? new Map<string, RelationIdentity>();
   for (const identity of discovered.values()) addRelationIdentity(relations, { ...identity, database: physical });
@@ -773,8 +774,7 @@ function instrumentBytes(client: PoolClient, state: CaptureState): void {
       if (backend !== undefined) {
         state.activeTransactions.set(backend, transaction.token);
         if (attribution) {
-          const database = databaseForName(
-            attribution.capture.database,
+          const database = attribution.capture.physicalDatabase(
             connectedDatabase(client) ?? databaseName(attribution.capture.database),
           );
           let captureTransactions = attribution.capture.transactions.get(database);
@@ -1716,6 +1716,12 @@ async function captureInternal<T>(
     mode,
     settlementOnly: mode === 'warmup' && options.settlementOnly === true,
     database,
+    // Notice and ReadyForQuery can arrive in an older socket's async context. Resolve only
+    // this capture's database under its admission, which expires when the check releases.
+    physicalDatabase: new AsyncResource('growth-capture-database').bind((name: string) => {
+      if (!liveCaptures.has(active)) throw new Error('Growth capture is closed');
+      return databaseForName(database, name);
+    }),
     run,
     statementRecords: [],
     foregroundStatementCount: 0,
