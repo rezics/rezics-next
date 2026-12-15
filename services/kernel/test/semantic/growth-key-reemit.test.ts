@@ -1,4 +1,5 @@
 import { createRealAccess, subjectIdentityEditor, type RealAccessFixture } from './real-access.ts';
+import { seedReceivingCommands } from './support/receiving-commands.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
@@ -520,9 +521,24 @@ async function prepareDirection(direction: 'holder' | 'target', route: number, m
       },
       operation: async () => step(),
       verify: async (_, scale, repetition, _value, measured) => {
-        const { rows, blocks, statements } = costOf(measured);
+        const { rows, blocks, statements, relations } = costOf(measured);
+        const ledgers = ['editorial.write_basis', 'semantic.erasure_provenance', 'semantic.outbound_link'].map(
+          (name) => {
+            const cost = relations[name];
+            return { name, rows: cost?.rows, scans: cost?.sequentialScans };
+          },
+        );
+        const mirrors =
+          'foregroundOccurrences' in measured
+            ? measured.foregroundOccurrences.flatMap((occurrence) => {
+                const name = measured.statements[occurrence.index]?.match(
+                  /(read-outbound-for-target-reemit|upsert-(?:outbound|inbound)-links)\.sql/,
+                )?.[1];
+                return name ? [{ name, rows: occurrence.rows, blocks: occurrence.blocks }] : [];
+              })
+            : [];
         console.info(
-          `Key re-emission capture ${JSON.stringify({ direction, scale, repetition, rows, blocks, statements })}`,
+          `Key re-emission capture ${JSON.stringify({ direction, scale, repetition, rows, blocks, statements, ledgers, mirrors })}`,
         );
       },
     };
@@ -550,6 +566,26 @@ test('holder and target key re-emission independently bound each page as degree 
       db,
       holder.check(async (_, scale, previous) => {
         if (previous) await target.catchUp();
+        else {
+          // The fixed outbox rows carry no receiving commands. Grow all three
+          // ledgers through actual Link delivery before varying only degree.
+          await editor.renew('editor');
+          await seedReceivingCommands({
+            db,
+            route: primary,
+            async person(at) {
+              const id = newId(at);
+              await createSubject(db.pool, {
+                ...(await subjectIdentityEditor(db.pool, editor, 'editor')),
+                target: { route: at, id },
+                digest: new Uint8Array(32),
+                item: { type: 'schema:Person', labels: { en: id } },
+                release: { digest: bundledDigest, release: bundledRelease },
+              });
+              return id;
+            },
+          });
+        }
         await holder.growDegree(scale, previous);
         await target.growDegree(scale, previous);
         // Each unrelated Book contributes seven base rows. Only ordinal zero
@@ -558,8 +594,12 @@ test('holder and target key re-emission independently bound each page as degree 
         await verifyPopulation(scale);
       }),
       target.check(async (_, scale) => {
+        const started = performance.now();
         await holder.catchUp();
         await verifyPopulation(scale);
+        console.info(
+          `Key re-emission holder drained ${JSON.stringify({ scale, elapsedMs: performance.now() - started })}`,
+        );
       }),
     );
     // The first profile owns all shared inserts. Verify their charged volume
