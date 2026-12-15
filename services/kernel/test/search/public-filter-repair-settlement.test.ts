@@ -405,6 +405,21 @@ test('zero repair effects require a retained complete Source window and native f
       ).rows[0]!;
     const before = await proof();
     expect(before.progress).not.toBeNull();
+    // A change in the highest physical writer lane must reopen the winner
+    // pass even when the candidate set is empty and Source is unchanged.
+    const physical = query.queried.consumer.physicalTarget;
+    const lanes = await n.f.db.pool.query(
+      'SELECT lane FROM search.public_filter_repair_authority WHERE physical_target=$1 ORDER BY lane',
+      [physical],
+    );
+    expect(lanes.rows.map(({ lane }) => lane)).toEqual(Array.from({ length: 16 }, (_, i) => i));
+    await n.f.db.pool.query('SELECT search.advance_public_filter_repair_authority($1,4095)', [physical]);
+    const reopened = await n.read(query.queried, query.execution);
+    expect(reopened.status).toBe('settled');
+    expect(reopened.cost.frontierWrites).toBeGreaterThan(second.cost.frontierWrites);
+    const changed = await proof();
+    expect(changed.revision).toBe(before.revision);
+    expect(changed.progress).not.toBe(before.progress);
     await n.f.db.pool.query("SELECT search.advance_public_filter_repair_authority('@source',0)");
     const moved = await n.read(query.queried, query.execution);
     expect(moved.status).toBe('settled');

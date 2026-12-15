@@ -183,7 +183,8 @@ END $$;
 CREATE FUNCTION search.advance_public_filter_repair_authority(target text, home integer) RETURNS void
     LANGUAGE sql
     AS $$
-  INSERT INTO search.public_filter_repair_authority AS a(physical_target,lane,revision) VALUES (target,home%4,1)
+  INSERT INTO search.public_filter_repair_authority AS a(physical_target,lane,revision)
+  VALUES (target,home%search.public_filter_repair_lanes(target),1)
   ON CONFLICT (physical_target,lane) DO UPDATE SET revision=a.revision+1
 $$;
 
@@ -2527,7 +2528,9 @@ END $_$;
 CREATE FUNCTION search.public_filter_ack_witness(targets text[]) RETURNS bytea
     LANGUAGE sql
     AS $$
-  SELECT CASE WHEN count(*)=4*cardinality(targets) THEN
+  SELECT CASE WHEN count(*)=(
+    SELECT sum(coalesce(search.public_filter_repair_lanes(t),4)) FROM unnest(targets) t
+  ) THEN
     sha256(convert_to(jsonb_agg(jsonb_build_array(physical_target,lane,revision) ORDER BY physical_target,lane)::text,'UTF8')) END
   FROM (SELECT * FROM search.public_filter_repair_authority WHERE physical_target=ANY(targets)
     ORDER BY physical_target,lane FOR SHARE) locked
@@ -2688,6 +2691,17 @@ CREATE FUNCTION search.public_filter_original_homes(owner integer, reg text, ori
     (p.cut->>'enqueue')::bigint,NULL::bigint,NULL::bigint,p.cut->>'receipt',p.cut->>'predecessor',p.cut->>'root'
     FROM search.subject_receiver_cuts_v1(original,homes) p WHERE owner=0 AND p.registration=reg
 $$;
+
+
+--
+-- Name: public_filter_repair_lanes(text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.public_filter_repair_lanes(target text) RETURNS integer
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $_$
+  SELECT CASE WHEN target ~ 'subjects-g[1-9][0-9]*$' THEN 16 ELSE 4 END
+$_$;
 
 
 --
@@ -5407,7 +5421,7 @@ CREATE TABLE search.public_filter_repair_authority (
     CONSTRAINT public_filter_repair_authority_book_rank_term_frontier_check CHECK ((cardinality(book_rank_term_frontier) = ANY (ARRAY[0, 7]))),
     CONSTRAINT public_filter_repair_authority_book_rank_term_history_check CHECK ((cardinality(book_rank_term_history) <= 4)),
     CONSTRAINT public_filter_repair_authority_book_rank_tip_check CHECK (((book_rank_tip >= book_rank_floor) AND (book_rank_tip <= revision))),
-    CONSTRAINT public_filter_repair_authority_lane_check CHECK (((lane >= 0) AND (lane <= 3))),
+    CONSTRAINT public_filter_repair_authority_lane_check CHECK (((lane >= 0) AND (lane < search.public_filter_repair_lanes(physical_target)))),
     CONSTRAINT public_filter_repair_authority_revision_check CHECK ((revision >= 0)),
     CONSTRAINT subject_ack_page_clock CHECK (((subject_pages IS NULL) OR ((physical_target = '@source'::text) AND (octet_length(subject_pages) = 512))))
 );

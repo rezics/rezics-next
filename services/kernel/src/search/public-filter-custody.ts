@@ -719,6 +719,13 @@ export async function readWithPublicationWriterRepair<T>(job: string, read: () =
   return { result, writer: attempt.writer, comparison: attempt.comparison };
 }
 
+// Match search.public_filter_repair_lanes. Charge the whole native range
+// before each query. A truncated or differently shaped vector cannot close.
+export const SUBJECT_REPAIR_LANES = 16;
+function repairLanes(target: string) {
+  return /subjects-g[1-9][0-9]*$/.test(target) ? SUBJECT_REPAIR_LANES : 4;
+}
+
 /** The sole native guard: owner verification runs between released and freshly reopened local homes. */
 type VerificationRow = { revision: string; evidence_revision: string; progress: string | null };
 type RepairVerificationProgress = {
@@ -832,6 +839,9 @@ export async function readPublicFilterRepairSettlement(
       publicationRepair.getStore()?.job === input.execution && !('representation' in initial.definition.capture);
     const q = input.queried;
     const home = partition(q.snapshot.observation);
+    const targetLanes = repairLanes(q.consumer.physicalTarget);
+    // Initialization plus both observations can be due in the same turn.
+    const winnerReserve = 160 + 3 * (targetLanes - 4);
     const keys = {
       partition_no: home,
       observation: q.snapshot.observation,
@@ -856,8 +866,8 @@ export async function readPublicFilterRepairSettlement(
         admit,
       );
     const authority = async (db: Queryable, targets: string[], lock = false) => {
-      const points = targets.length * 4;
-      // Each target is one bounded range probe over four native revision rows.
+      const points = targets.reduce((sum, target) => sum + repairLanes(target), 0);
+      // Each target is one bounded range probe over all its native revision rows.
       meter.inputKeys += points - 1;
       meter.dependencyPoints += targets.length;
       meter.rows += points - 1;
@@ -1173,7 +1183,7 @@ export async function readPublicFilterRepairSettlement(
       const remaining = capacity();
       const limit = Math.min(
         BOOK_COMPARISON_LIMIT,
-        Math.floor((remaining.keys - 160) / 48),
+        Math.floor((remaining.keys - winnerReserve) / 48),
         Math.floor((remaining.bytes - 1_500_000) / (256 * 1024)),
       );
       if (!maintenance || limit < 2 || !room()) return [];
@@ -1628,10 +1638,10 @@ export async function readPublicFilterRepairSettlement(
           [...keyValues, revision],
         );
         if (pending.rowCount) throw new Failure('owner_unavailable');
-        meter.inputKeys += 4;
+        meter.inputKeys += targetLanes;
         await db.query(
           `INSERT INTO search.public_filter_repair_authority(physical_target,lane)
-           SELECT $1,lane FROM generate_series(0,3) lane ON CONFLICT DO NOTHING`,
+           SELECT $1,lane FROM generate_series(0,search.public_filter_repair_lanes($1)-1) lane ON CONFLICT DO NOTHING`,
           [physical_target],
         );
       }
@@ -1784,7 +1794,12 @@ export async function readPublicFilterRepairSettlement(
     }
     const room = () => {
       const remaining = capacity();
-      return remaining.bytes >= 1_500_000 && remaining.keys >= 160 && remaining.rows >= 32 && remaining.points >= 10;
+      return (
+        remaining.bytes >= 1_500_000 &&
+        remaining.keys >= winnerReserve &&
+        remaining.rows >= 32 &&
+        remaining.points >= 10
+      );
     };
     for (let step = 0; step < 32; step++) {
       const stage = await local(async (db, raw) => {
