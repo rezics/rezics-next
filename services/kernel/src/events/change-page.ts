@@ -1,6 +1,8 @@
 import type { Pool, PoolClient } from 'pg';
 import { withConnection } from '../database/pool.ts';
-import { parseRows, type Envelope, type LogRow } from './log.ts';
+import type { RelayIntake } from './log.ts';
+import { isScheduledRelay, scheduledConsumer } from './scheduled-checkpoints.ts';
+import { parseRows, type Envelope, type LogRow } from './validated-log.ts';
 import read from './read-change-page.sql';
 import advance from './advance-change-page.sql';
 
@@ -16,12 +18,19 @@ const pageCheckout = 'events.change-page';
 type Home = { partition_no: number; position: string | bigint };
 export type ProjectionPage = {
   unaffected(envelopes: readonly Envelope[]): boolean;
+  /** Allow an immediate individual grant to consume its own complete native read. */
+  intake?: RelayIntake;
   /** Sources not fully described by events must also prove their directory empty. */
   pending?(client: PoolClient, cuts: readonly Home[]): Promise<ReadonlySet<number>>;
   receive?(sources: ReadonlyMap<number, readonly Envelope[]>): Promise<ReadonlySet<number>>;
 };
 type Cursor = [consumer: string, epoch: number | null, position: string, through: string];
-type FrameRow = Omit<LogRow, 'position'> & { partition_no: number; position: string; cursors: Cursor[] | null };
+type FrameRow = Omit<LogRow, 'position'> & {
+  partition_no: number;
+  position: string;
+  head_position: string;
+  cursors: Cursor[] | null;
+};
 type Work = { consumer: string; projection: ProjectionPage; homes: readonly Home[] };
 type Eligible = {
   consumer: string;
@@ -31,6 +40,44 @@ type Eligible = {
   through: bigint;
   head: number;
 };
+
+export type Opening = <T>(start: () => T) => T;
+type Scan = { pool: Pool; openings: Map<number, Opening> };
+const scans = new WeakMap<Work, Scan>();
+const active = new WeakMap<RelayIntake, { pool: Pool; proof: Eligible; envelopes: Envelope[] }>();
+
+function prepareOpening(scan: Scan, intake: RelayIntake, proof: Eligible, slice: Envelope[]) {
+  // Only the first synchronous call under this original grant can use the
+  // read. No payload or progress survives suspension, queuing or replay.
+  const envelopes = structuredClone(slice);
+  const { pool, openings } = scan;
+  openings.set(proof.partition, (start) => {
+    if (!openings.delete(proof.partition) || active.has(intake)) return start();
+    active.set(intake, { pool, proof, envelopes });
+    try {
+      return start();
+    } finally {
+      active.delete(intake);
+    }
+  });
+}
+
+export function takeOpening(pool: Pool, consumer: string, partition: number, intake: RelayIntake, limit: number) {
+  const first = active.get(intake);
+  if (!first) return;
+  active.delete(intake);
+  const { proof, envelopes } = first;
+  if (
+    first.pool !== pool ||
+    proof.consumer !== consumer ||
+    proof.partition !== partition ||
+    envelopes.length > limit ||
+    !isScheduledRelay(pool) ||
+    scheduledConsumer() !== consumer
+  )
+    return;
+  return { checkpoint: { epoch: proof.epoch, position: proof.after }, envelopes, rows: [] };
+}
 
 type Dispatch = Map<string, Map<number, { proof: Eligible; slice: readonly Envelope[] }>>;
 function capture(rows: FrameRow[], owners: Map<string, Work>, valid: Map<string, Eligible[]>, dispatch: Dispatch) {
@@ -61,6 +108,13 @@ function capture(rows: FrameRow[], owners: Map<string, Work>, valid: Map<string,
     const proof = { consumer, partition, epoch, after, through, head: first.head_epoch };
     try {
       if (!owner.projection.unaffected(slice)) {
+        const scan = scans.get(owner);
+        const { intake } = owner.projection;
+        if (scan && intake && through === BigInt(first.head_position)) {
+          // The work still needs an individual grant, owner apply and original
+          // checkpoint CAS. Never expose a prefix of an already longer head.
+          prepareOpening(scan, intake, proof, slice);
+        }
         if (owner.projection.receive && !owner.projection.pending) {
           const sources = dispatch.get(consumer) ?? new Map();
           sources.set(partition, { proof, slice });
@@ -94,7 +148,7 @@ async function capturePage(client: PoolClient, work: readonly Work[], dispatch: 
   )
     throw new RangeError('Invalid projection page');
   const { rows } = await client.query<FrameRow>({
-    name: 'events_change_page_v2',
+    name: 'events_change_page_v3',
     text: read.sql,
     values: [
       inputs.map((input) => input.partition_no),
@@ -182,7 +236,10 @@ async function deliver(pool: Pool, queue: Queue, work: Offer[]) {
       const cause = error instanceof Error ? error.name : 'unknown';
       console.error('Relay change page returned to individual delivery', cause);
     }
-    for (const offer of work) offer.resolve();
+    for (const offer of work) {
+      scans.get(offer)?.openings.clear();
+      offer.resolve();
+    }
   }
 }
 
@@ -219,18 +276,25 @@ export async function settleReadyChanges(
   if (!queue) queues.set(pool, (queue = { offers: [] }));
   const live = queue;
   const accepted = new Set<number>();
+  const openings = new Map<number, Opening>();
   for (let offset = 0; offset < Math.min(ready.length, CHANGE_SCAN_LIMIT) && !closed(); offset += maxHomes) {
     const homes = ready.slice(offset, offset + maxHomes);
     if (homes.length < 4) break;
     const completed = await new Promise<ReadonlySet<number> | undefined>((resolve) => {
-      live.offers.push({ consumer, projection, homes, resolve, closed });
+      const offer: Offer = { consumer, projection, homes, resolve, closed };
+      if (!offset && projection.intake && !projection.receive && !projection.pending)
+        scans.set(offer, { pool, openings });
+      live.offers.push(offer);
       if (live.offers.length === 1) queueMicrotask(() => drain(pool, live));
     });
     // A fully affected page says nothing about the next 32 homes. In
     // particular a receiver may have prepared a cohort for a later grant
     // without being entitled to acknowledge any of its sources yet.
-    if (!completed) break;
+    if (!completed) {
+      openings.clear();
+      break;
+    }
     for (const home of completed) accepted.add(home);
   }
-  return accepted;
+  return { accepted, openings };
 }

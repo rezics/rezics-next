@@ -3,7 +3,7 @@ import pg from 'pg';
 import { createPool, withoutQueryAccounting, withQueryAccounting } from '../src/database/pool.ts';
 import { settleChangePage } from '../src/events/change-page.ts';
 import { createRelayDiscovery } from '../src/events/relay-discovery.ts';
-import { projectBatch, type ProjectionTrace } from '../src/events/log.ts';
+import { createProjectionIntake, projectBatch, type ProjectionTrace, type RelayIntake } from '../src/events/log.ts';
 import { withScheduledRelay } from '../src/events/scheduled-checkpoints.ts';
 import { SEARCH_IDENTITY_WRITER_CHANGED } from '../src/search/identity-epoch-participant-events.ts';
 import { createBookBirthAdmission, type BookBirthWrite } from '../src/search/discovery-book-dispatch.ts';
@@ -245,6 +245,102 @@ test('the scheduled change page dispatches only the affected origins and retains
     await runner.stop();
   }
 }, 15_000);
+
+test('only the immediate grant consumes the shared read and queued grants observe later changes', async () => {
+  const consumer = await consumerAtHead();
+  const homes = [3270, 3271, 3272, 3273];
+  const initial = new Map<number, bigint>();
+  for (const home of homes) initial.set(home, await append(home));
+  const reread: number[] = [];
+  const received = new Map<number, bigint[]>();
+  const normal = createProjectionIntake(pool, consumer);
+  const intake: RelayIntake = (home, limit) => {
+    reread.push(home);
+    return normal(home, limit);
+  };
+  const runner = startRelays(
+    pool,
+    [
+      {
+        consumer,
+        projectionPage: { intake, unaffected: () => false },
+        run(partition) {
+          return projectBatch(pool, {
+            consumer,
+            partition,
+            intake,
+            async apply(envelopes) {
+              if (!received.size) await append(homes[1]!);
+              received.set(
+                partition,
+                envelopes.map(({ position }) => position),
+              );
+            },
+          });
+        },
+      },
+    ],
+    { concurrency: 1, intervalMs: 1000 },
+  );
+  try {
+    await until(() => received.size === homes.length);
+    await runner.pause();
+    expect(reread).toEqual(homes.slice(1));
+    for (const home of homes) {
+      const start = initial.get(home)!;
+      const expected = home === homes[1] ? [start, start + 1n] : [start];
+      expect(received.get(home)).toEqual(expected);
+      expect(await checkpoint(consumer, home)).toBe(String(expected.at(-1)));
+    }
+  } finally {
+    await runner.stop();
+  }
+});
+
+test('an awaited entry, another intake and a smaller batch each require an independent read', async () => {
+  const consumer = await consumerAtHead();
+  const homes = [3280, 3281, 3282, 3283];
+  for (const home of homes) {
+    await append(home);
+    if (home === homes[2]) await append(home);
+  }
+  const reread = new Set<number>();
+  const received = new Map<number, number>();
+  const normal = createProjectionIntake(pool, consumer);
+  const intake: RelayIntake = (home, limit) => {
+    reread.add(home);
+    return normal(home, limit);
+  };
+  const runner = startRelays(
+    pool,
+    [
+      {
+        consumer,
+        projectionPage: { intake, unaffected: () => false },
+        async run(partition) {
+          if (partition === homes[0]) await Promise.resolve();
+          return projectBatch(pool, {
+            consumer,
+            partition,
+            envelopes: 1,
+            intake: partition === homes[1] ? (home, limit) => intake(home, limit) : intake,
+            async apply(envelopes) {
+              received.set(partition, (received.get(partition) ?? 0) + envelopes.length);
+            },
+          });
+        },
+      },
+    ],
+    { concurrency: 4, intervalMs: 1000 },
+  );
+  try {
+    await until(() => received.size === 4 && received.get(homes[2]!) === 2);
+    await runner.pause();
+    expect(reread).toEqual(new Set(homes.slice(0, 3)));
+  } finally {
+    await runner.stop();
+  }
+});
 
 test('projectBatch reads an affected suffix without a transaction wrapper', async () => {
   const partition = 977;

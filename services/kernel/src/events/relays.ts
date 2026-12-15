@@ -2,7 +2,7 @@ import { channel } from 'node:diagnostics_channel';
 import type { Pool, PoolClient } from 'pg';
 import { NestedPoolCheckoutError, withConnection } from '../database/pool.ts';
 import { createRelayDiscovery } from './relay-discovery.ts';
-import { CHANGE_SCAN_LIMIT, settleReadyChanges, type ProjectionPage } from './change-page.ts';
+import { CHANGE_SCAN_LIMIT, settleReadyChanges, type Opening, type ProjectionPage } from './change-page.ts';
 import type { BatchResult, ProjectionTrace } from './log.ts';
 import { withRelayTransportParking } from './relay-transport.ts';
 import { withScheduledRelay } from './scheduled-checkpoints.ts';
@@ -232,7 +232,7 @@ export function startRelays(
     }
   };
 
-  const run = async (relay: Relay, home: QueuedRelayHome, singleBatch: boolean) => {
+  const run = async (relay: Relay, home: QueuedRelayHome, singleBatch: boolean, opening?: Opening) => {
     const partition = home.partition_no;
     const through = BigInt(home.position);
     const identity = key(relay, partition);
@@ -320,11 +320,14 @@ export function startRelays(
             }
           };
         }
+        const start = () => (trace ? relay.run(partition, trace) : relay.run(partition));
+        const first = opening;
+        opening = undefined;
         const result = await withScheduledRelay(
           pool,
           () =>
             withRelayTransportParking(pool, maxTransportHomes === undefined ? undefined : park, () =>
-              trace ? relay.run(partition, trace) : relay.run(partition),
+              first ? first(start) : start(),
             ),
           relay.consumer,
         );
@@ -379,7 +382,7 @@ export function startRelays(
 
   const resume = () => dispatch(true);
   const canStart = () => !stopped && !paused && hasAdmission() && (pending.size > 0 || priority.size > 0);
-  const dispatch = (granted = false) => {
+  const dispatch = (granted = false, fresh?: { scan: RelayScan; openings: ReadonlyMap<number, Opening> }) => {
     while (active < concurrency) {
       // An ordinary resumption already holds its admission and can make room
       // for a visibility resumption waiting ahead of it.
@@ -412,7 +415,8 @@ export function startRelays(
       // Priority work can bring a home forward by one batch. Oldest-first dispatch
       // keeps moving even when every scan finds more priority work waiting.
       preferPriority = !urgent;
-      void run(relay, row, urgent).then(() => dispatch());
+      const opening = !urgent && fresh?.scan === partitions ? fresh.openings.get(row.partition_no) : undefined;
+      void run(relay, row, urgent, opening).then(() => dispatch());
     }
     if (granted) slots.release();
   };
@@ -545,7 +549,7 @@ export function startRelays(
         // active grant's captured bound can warrant its next ordinary turn.
         if (!continuation) for (const grant of inFlight.values()) if (grant.relay === relay) delete grant.successor;
         const homes = ready.filter((row) => {
-          if (settled[index]?.has(row.partition_no)) return false;
+          if (settled[index]?.accepted.has(row.partition_no)) return false;
           const grant = inFlight.get(key(relay, row.partition_no));
           if (grant) rememberSuccessor(grant, row);
           return !grant;
@@ -554,7 +558,9 @@ export function startRelays(
         observeReady(relay, scan);
         if (homes.length) {
           pending.set(relay, scan);
-          dispatch();
+          const openings = settled[index]?.openings;
+          dispatch(false, openings?.size ? { scan, openings } : undefined);
+          openings?.clear();
         }
       }
     } catch (error) {

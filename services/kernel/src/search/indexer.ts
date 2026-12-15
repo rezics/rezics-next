@@ -139,6 +139,7 @@ export function createSubjectIndexer(options: {
     ...(intake &&
       options.envelopes === undefined && {
         projectionPage: {
+          intake,
           unaffected: (envelopes: readonly Envelope[]) =>
             subjectIndexKeys(envelopes[0]!.partition, envelopes).length === 0,
         },
@@ -271,7 +272,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
   let admitBirth: ReturnType<DiscoveryProjection['createBookBirthAdmission']> | undefined;
   return {
     consumer,
-    projectionPage: { unaffected },
+    projectionPage: { unaffected, intake },
     run(partition, trace) {
       let admission: BookBirthAdmission | undefined;
       return projectBatch(pool, {
