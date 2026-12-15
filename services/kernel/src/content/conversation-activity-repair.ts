@@ -104,16 +104,27 @@ export async function pendingConversationActivityHomes(
   )
     throw new RangeError('Invalid conversation activity home window');
   if (!homes.length) return [];
-  return withBoundedReadConnection(pool, deadline, (client) => readPendingHomes(client, homes));
+  return withBoundedReadConnection(pool, deadline, (client) => readPendingHomes(client, homes, 'scheduled'));
 }
 
-async function readPendingHomes(client: AccessClient, homes: readonly number[]): Promise<number[]> {
+async function readPendingHomes(
+  client: AccessClient,
+  homes: readonly number[],
+  intent: 'scheduled' | 'explicit',
+): Promise<number[]> {
+  // A cold home needs a scheduled census only when it has a raw Thread.
+  // Leave a skipped home uninitialized. A later import or invalidation must
+  // be eligible on the next sweep. Explicit pages still establish their cut.
   const { rows } = await client.query<{ home: number }>(
     `SELECT h.home
        FROM unnest($1::integer[]) WITH ORDINALITY AS h(home,n)
        LEFT JOIN core.partition p ON p.partition_no=h.home
        LEFT JOIN content.conversation_activity_repair_frontier f ON f.partition_no=h.home
-      WHERE p.partition_no IS NULL OR p.write_state='moved' OR f.complete IS DISTINCT FROM true
+      WHERE p.partition_no IS NULL OR p.write_state='moved' OR f.complete=false
+         OR (f.partition_no IS NULL AND ($2::boolean OR
+             (SELECT true FROM content.thread t
+               WHERE t.route BETWEEN h.home*16 AND h.home*16+15
+               ORDER BY t.route,t.thread_id LIMIT 1) IS TRUE))
          OR (SELECT true FROM content.conversation_activity_board_frontier b
                      WHERE NOT b.complete AND b.route BETWEEN h.home*16 AND h.home*16+15
                      ORDER BY b.route,b.board_id LIMIT 1) IS TRUE
@@ -122,7 +133,7 @@ async function readPendingHomes(client: AccessClient, homes: readonly number[]):
                        AND e.route BETWEEN h.home*16 AND h.home*16+15
                      ORDER BY e.route,e.thread_id LIMIT 1) IS TRUE
       ORDER BY h.n`,
-    [homes],
+    [homes, intent === 'explicit'],
   );
   return rows.map((row) => row.home);
 }
@@ -153,7 +164,7 @@ export async function repairConversationActivityPage(
       const client = deadlineClient(connection, deadline);
       // One snapshot can establish that the census, board and opening sources are all idle.
       // A selected or historical page rechecks work under the original transaction and locks.
-      if (!(await readPendingHomes(client, [partitionNo])).length) return idle;
+      if (!(await readPendingHomes(client, [partitionNo], 'explicit')).length) return idle;
       await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
       try {
         const partition = await readPartition(client, partitionNo);

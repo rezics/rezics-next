@@ -82,7 +82,12 @@ test.serial(
       const lateTarget = openingTarget();
       const partition = initialTarget.home;
       const emptyHome = lateTarget.home;
+      const due = () => pendingConversationActivityHomes(world.pool, [emptyHome, partition], Date.now() + 30_000);
+      // An empty home owes no scheduled page. The first raw Thread becomes
+      // due even before its publication has reached the activity consumer.
+      expect(await due()).toEqual([]);
       const created = await publish(initialTarget, world.start);
+      expect(await due()).toEqual([partition]);
       const thread = {
         id: initialTarget.id,
         postId: created.value.thread.firstPost.id,
@@ -92,10 +97,6 @@ test.serial(
         score: 0,
         reactions: {},
       };
-      const due = () => pendingConversationActivityHomes(world.pool, [emptyHome, partition], Date.now() + 30_000);
-      expect(await due()).toContain(emptyHome);
-      await repairConversationActivityPage(world.pool, emptyHome, Date.now() + 30_000);
-      expect(await due()).not.toContain(emptyHome);
       const frontierVersion = async () =>
         (
           await world.pool.query(
@@ -103,6 +104,13 @@ test.serial(
             [emptyHome],
           )
         ).rows;
+      expect(await frontierVersion()).toEqual([]);
+      expect(await repairConversationActivityPage(world.pool, emptyHome, Date.now() + 30_000)).toMatchObject({
+        kind: 'source',
+        scannedThreads: 0,
+        sourceComplete: true,
+      });
+      expect(await due()).not.toContain(emptyHome);
       const initial = await frontierVersion();
       expect(initial).toHaveLength(1);
       const idle = await Promise.all(

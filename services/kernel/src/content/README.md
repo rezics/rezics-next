@@ -2683,10 +2683,13 @@ in this producer task. The source candidate API remains available to existing in
   body statements. Each ordered post page uses the partial index excluding unavailable, erased and non-public
   posts; its lateral publication lookup uses the partial outbox index and examines at most one matching source
   row per returned post. `BEGIN`, `COMMIT`/`ROLLBACK`, deadline control and index maintenance add transaction
-  costs. The default DBOS workflow calls one bounded step per configured partition per minute, in batches of
-  eight; its retry attempts and runner/checkpoint work are additional. Missing timestamp proof leaves the opening
-  unrecoverable; it does not publish a partial count. `sourceComplete` records enumeration only, not whether
-  each public opening row is current.
+  costs. Each minute the scheduler checks all configured partitions in windows of 128. For an uninitialized
+  home one ordered `thread_pkey` probe checks the full route range for any Thread, including drafts. A home
+  with no Thread, board invalidation or pending opening can skip this page and keeps no frontier. A later
+  import is eligible on the next sweep. Missing or moved partitions, incomplete frontiers and explicit repair
+  requests retain their normal page checks. A full sweep can still dispatch one step per configured partition
+  in batches of eight. Runner, retry and checkpoint work are additional. Missing timestamp proof leaves the
+  opening unrecoverable. `sourceComplete` records enumeration only. Each opening still needs current proof.
 - Growth check: focused native repair outcome runs through opening, two replies, removal of the newest reply,
   restoration and edit retention. Three-scale post-history, unrelated-thread, board-frontier and all-pool runner
   plans remain deferred to controller acceptance.
