@@ -12,6 +12,7 @@ from pathlib import Path
 import admission_observations
 import birth_overlap
 import capacity_service
+import creation_budget
 import delivery_cost
 import discovery_scope
 import native_screen
@@ -39,6 +40,17 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_clean_body_substitution_preserves_failed_and_late_time(self):
+        # Of the 100 physical originals, only 90 arrive on time. Only 1 s
+        # of the full 5 s is eligible for replacement, even at zero cost.
+        budget = creation_budget.sensitivity(seats=4, births=100, timely=90, paid=5000, clean_body=1000, opened=200)
+        self.assertAlmostEqual(budget['limit_ms'], 36)
+        self.assertAlmostEqual(budget['retained_fraction'], -0.4)
+        self.assertAlmostEqual(budget['body_100x_s'], 360000 / 4010)
+        self.assertAlmostEqual(budget['without_waiting_s'], 75)
+        with self.assertRaises(ValueError):
+            creation_budget.sensitivity(seats=4, births=90, timely=100, paid=5000, clean_body=1000, opened=200)
+
     def test_activity_prices_all_offer_samples_even_when_no_session_is_visible(self):
         visible = [4, 0, 1, 1, 0, 0, 0, 0, 2, 0]
         rows = [[99, 99, None, None, visible], [100, 102, None, None, visible],

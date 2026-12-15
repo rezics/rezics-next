@@ -303,3 +303,60 @@ receipt. In [the table](models/creation_predicates.csv) blank means no
 positive counter was reported. Preserve the issuer's actual results,
 exclude mismatched cohorts from permit prices and never treat an
 unconfirmed commit as permission to issue a new original.
+
+## How much of the first command must disappear?
+
+Use the same 105/s creation offer and four 1,050/s mixed offers on A.
+In txColdA, reserve six writer permits instead of four. Keep the total
+sixteen HTTP sessions and 32 active grants by taking one session and one
+grant from each Detail listener. Use the S placement above. On
+`5e845c9424645` include the narrowed Subject birth lookup, placement,
+stage clocks and predicate observation. After the local home gate,
+before opening a database connection or obtaining authoritative time,
+admit up to five or six concurrent attempts. Retain the original deadline,
+signal, full transaction, commit and recovery. A queued attempt owns no
+database session or proof. Keep its waiting time in the outer bill.
+
+| txColdA | Inner limit | Detail / Search / Create per second | Failed / late | Both by 15 s / created | Paid / clean ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Create only | 5 | — / — / 94.30 | 637 / 5 | 5,663 / 5,663 | 50.41 / 40.22 |
+| S1 | 6 | 742.92 / 130.57 / 68.87 | 6,410 / 49 | 4,149 / 4,149 | 86.74 / 76.10 |
+| S2 | 5 | 768.60 / 145.17 / 76.72 | 3,530 / 41 | 4,618 / 4,618 | 77.31 / 69.17 |
+| S3 | 5 | 773.57 / 149.10 / 73.55 | 3,191 / 36 | 4,428 / 4,428 | 80.88 / 72.51 |
+| S4 | 6 | 773.20 / 149.00 / 74.60 | 3,133 / 59 | 4,496 / 4,496 | 78.98 / 68.80 |
+
+The [narrowed lookup](models/creation_predicates.csv) removed the observed
+cold full-heap overlap in all 377 simultaneous samples. There were still
+1,511 conflict retries. The two five-attempt mixed intervals charged
+5.84 and 6.42 ms of inner waiting per original. The six-attempt intervals
+had no such queue. The [clean commands](models/writer_phases.csv) spent
+47.50, 39.40, 40.70 and 42.50 ms respectively in their transaction
+bodies alone. Every settled pair was observed within 3.154 s. Neither
+schedule buys 100 original commits per second. Keep the ordinary width.
+The older four-seat series has a different release and observation cost.
+Use it for an independent budget, without attributing the entire difference
+between the series to one parameter.
+
+Run `python3 -B creation_budget.py slotSplitA txColdA` in
+[models](models/creation_budget.py). Sum permit time over **all** attempts.
+Let N be physical originals, M be on-time successes, H be total paid
+milliseconds, B the sum of unretried transaction bodies, and C the number
+of writer permits. Holding the on-time share and all other costs fixed,
+100/s allows `10 × C × M / N` ms per original. If only unretried bodies
+change, their maximum retained fraction is `1 − (H − 10 × C × M) / B`.
+Weight by actual counts. The [waiting estimate](models/session_states.csv)
+separately gives back all sampled idle-in-transaction time including
+unsuccessful attempts. Those intervals overlap the measured bodies.
+
+| Four mixed windows pooled | Timely / physical | Paid / allowed ms | Clean body ms per physical | Maximum retained | Rate after removing every sampled client wait |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Four seats | 17,299 / 17,358 | 55.10 / 39.86 | 30.81 | 50.55% | 84.39/s |
+| Six seats | 17,624 / 17,691 | 80.84 / 59.77 | 36.98 | 43.03% | 86.42/s |
+
+Even a 100-fold reduction of the clean body alone gives a conditional
+[writer limit](models/creation_budget.csv) of 162.08/s at four seats,
+before CPU, other services or publication constrain delivery. A tenfold
+product gain needs work to disappear across several owners. Separate
+the cost of the representation from the cost of submitting it. Require
+every proposed first-state shortcut to pay for independent reverse lookup,
+change, erasure and later publication.

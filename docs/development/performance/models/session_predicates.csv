@@ -57,3 +57,10 @@ cadencePA,1,P,375,348,semantic,outbound_link_source_rows,page,337,11,17,3
 cadencePA,2,P,373,348,semantic,outbound_link_source_rows,page,345,9,9,2
 cadencePA,3,P,377,348,semantic,outbound_link_source_rows,page,335,3,3,2
 cadencePA,4,P,379,349,semantic,outbound_link_source_rows,page,345,5,5,2
+txColdA,0,S,404,377,semantic,outbound_link_erasure_key,page,75,32,49,3
+txColdA,0,S,404,377,semantic,outbound_link_maintenance,page,61,3,3,2
+txColdA,0,S,404,377,semantic,outbound_link_source_rows,page,302,14,19,3
+txColdA,1,S,368,359,semantic,outbound_link_source_rows,page,352,17,18,2
+txColdA,2,S,377,369,semantic,outbound_link_source_rows,page,363,8,11,3
+txColdA,3,S,379,361,semantic,outbound_link_source_rows,page,364,7,7,2
+txColdA,4,S,376,365,semantic,outbound_link_source_rows,page,359,11,11,2
