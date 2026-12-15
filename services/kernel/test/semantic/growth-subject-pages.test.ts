@@ -111,7 +111,7 @@ test('subject page feed cost is bounded per candidate page as subjects and histo
       for (const sample of report.samples) {
         expect(sample.repetitions).toHaveLength(3);
         // This prevents a route that returns constant empty output without enumerating candidates from passing.
-        const subject = sample.cost.relations.subject;
+        const subject = sample.cost.relations['semantic.subject'];
         expect(subject, 'candidate examinations must be captured').toBeDefined();
         expect(subject!.rows).toBeGreaterThan(0);
         const relations = Object.keys(sample.cost.relations);
