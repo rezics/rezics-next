@@ -18,6 +18,7 @@ export type IdentityMappingPointFrame = Readonly<{
   scopeDigest: string;
   planDigest: string;
   original: string;
+  member?: string;
   foreignUnregistered: boolean;
   inputs: readonly IdentityMappingPointInput[];
 }>;
@@ -137,6 +138,7 @@ export async function beginIdentityMappingPointWithdrawal(
         frame.original,
         JSON.stringify(inputs),
         input.foreignUnregistered,
+        input.member ?? null,
       ],
       work,
     )

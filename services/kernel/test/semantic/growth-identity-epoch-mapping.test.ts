@@ -838,6 +838,63 @@ test('repointing a retained group terminal maps the remainder directly to its ad
     ).rows.map((row) => row.subject_id);
     const remainder = group.originals.filter((original) => original !== group.root).sort()[0]!;
     const job = await f.admit({ kind: 'repoint', original: group.root, terminal: target, release: release.digest });
+    const singleton = async () =>
+      (
+        await f.admin.query(
+          `SELECT g.observed_count::int AS members,g.ready,g.closure_state,g.closure_cleanup_complete AS cleaned,
+         g.pending_job IS NOT NULL AS pending, o.present,o.closure_state AS member_state, o.source_generation::text AS source,
+         o.xmin=r.xmin AS created,
+         EXISTS(SELECT 1 FROM semantic.identity_epoch_prearm_bridge b
+          WHERE (b.partition_no,b.generation)=(g.partition_no,g.generation)) AS bridge,
+         EXISTS(SELECT 1 FROM semantic.identity_epoch_mapping_generation p
+          WHERE (p.partition_no,p.generation)=(g.partition_no,g.generation)) AS slot
+       FROM semantic.identity_epoch_group g
+       LEFT JOIN semantic.identity_epoch_original o ON (o.partition_no,o.generation,o.original)=(g.partition_no,g.generation,g.terminal)
+       JOIN semantic.revision r ON (r.route,r.subject_id,r.revision)=($3,g.terminal,1)
+       WHERE (g.partition_no,g.terminal)=($1,$2)`,
+          [home(remainder), remainder, routeOf(remainder)],
+        )
+      ).rows;
+    const before = await singleton();
+    expect(before).toEqual([
+      {
+        members: 1,
+        ready: false,
+        closure_state: 'open',
+        cleaned: false,
+        pending: false,
+        present: true,
+        member_state: 'legacy',
+        source: '0',
+        created: true,
+        bridge: false,
+        slot: false,
+      },
+    ]);
+    // Keep every logical field but lose the physical creation witness inside
+    // the conflicting header command. The failed replacement must roll back.
+    await f.admin.query(`CREATE FUNCTION semantic.replace_birth_member_test() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        UPDATE semantic.identity_epoch_original o SET present=o.present
+          FROM semantic.identity_epoch_group g
+          WHERE (g.partition_no,g.terminal)=(NEW.partition_no,NEW.terminal)
+            AND (o.partition_no,o.generation,o.original)=(g.partition_no,g.generation,g.terminal);
+        RETURN NEW;
+      END $$;
+      CREATE TRIGGER replace_birth_member_test BEFORE INSERT ON semantic.identity_epoch_group
+        FOR EACH ROW WHEN (NEW.terminal='${remainder}' AND NEW.pending_job='${job.jobId}')
+        EXECUTE FUNCTION semantic.replace_birth_member_test()`);
+    try {
+      await expect(f.drainMapping(job, 512)).rejects.toMatchObject({
+        code: 'identity_epoch_unavailable',
+        message: 'Retained alias has no unclaimed physical birth singleton',
+      });
+    } finally {
+      await f.admin.query(
+        'DROP TRIGGER replace_birth_member_test ON semantic.identity_epoch_group; DROP FUNCTION semantic.replace_birth_member_test()',
+      );
+    }
+    expect(await singleton()).toEqual(before);
     const progress = await f.drainMapping(job, 512);
     expect(progress.at(-1)?.state).toBe('complete');
     expect(await f.nativeDirectRedirect(group.root)).toBe(target);

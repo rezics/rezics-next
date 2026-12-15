@@ -374,10 +374,18 @@ async function checkLocatorAdmissionGrowth(
 }
 
 async function locatorAdmission() {
-  // Each Book also declares a URL and an author. Six members still fit on the
-  // original. A seventh requires real scalar locator work for the primary event.
-  const labels = { en: 'Dependent', de: 'Abhängig', fr: 'Dépendant', it: 'Dipendente' };
-  const { owner, subject } = await pair({ ...labels, es: 'Dependiente' });
+  // Each Book also declares a URL and an author. A tenth member must
+  // keep the primary event open for ordinary scalar delivery.
+  const labels = {
+    en: 'Dependent',
+    de: 'Abhängig',
+    fr: 'Dépendant',
+    it: 'Dipendente',
+    es: 'Dependiente',
+    ja: '依存',
+    pt: 'Dependente',
+  };
+  const { owner, subject } = await pair({ ...labels, ko: '의존' });
   const direct = await pair();
   const continued = await pair(labels);
   const custody = async (id: string) =>
@@ -395,9 +403,9 @@ async function locatorAdmission() {
         [routeOf(id), id],
       )
     ).rows;
-  expect(await custody(subject.id)).toEqual([{ members: 7, stored: 7, images: null, continuation: null }]);
+  expect(await custody(subject.id)).toEqual([{ members: 10, stored: 10, images: null, continuation: null }]);
   expect(await custody(direct.subject.id)).toEqual([{ members: 3, stored: 3, images: 12, continuation: null }]);
-  expect(await custody(continued.subject.id)).toEqual([{ members: 6, stored: 6, images: 12, continuation: 6 }]);
+  expect(await custody(continued.subject.id)).toEqual([{ members: 9, stored: 9, images: 12, continuation: 12 }]);
   const home = partitionOf(routeOf(subject.id)!);
   const ownerHome = partitionOf(routeOf(owner.id)!);
   const locator = createSemanticLocatorEffect(db.pool);

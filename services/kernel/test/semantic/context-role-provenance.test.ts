@@ -208,8 +208,8 @@ test.each([
     overflow: false,
   },
   {
-    outcome: 'fully expands a refused local enrollment before commit',
-    labels: { ...nativeSourceLabels, ja: '原本' },
+    outcome: 'fully expands both parts of a refused maximum original before commit',
+    labels: { ...nativeSourceLabels, ja: '原本', es: 'Fuente', it: 'Fonte', pl: 'Źródło', nl: 'Bron', sv: 'Källa' },
     overflow: true,
     refuse: true,
   },
@@ -238,7 +238,7 @@ test.each([
         BEGIN
           IF NOT EXISTS (SELECT FROM semantic.erasure_original o
             WHERE (o.partition_no,o.transaction_id)=(NEW.partition_no,NEW.original_transaction_id)
-              AND o.continuation IS NOT NULL) THEN RAISE EXCEPTION 'Expected continued original'; END IF;
+              AND cardinality(o.continuation)=12) THEN RAISE EXCEPTION 'Expected full continuation'; END IF;
           RETURN NULL;
         END $$;
         CREATE TRIGGER decline_original BEFORE INSERT ON semantic.erasure_delivery
@@ -369,9 +369,14 @@ test.each([
       );
       expect(receipts.rowCount).toBe(received);
       if (received < total) {
+        // A previous continuation could also advance the live cursor. Require
+        // each page to publish the next durable wake before running it.
+        const previous = BigInt(input.sequence);
         input = (await pending()).find(
           (e) =>
-            e.type === SEMANTIC_LOCATOR_SCHEDULED && (e.data as { position: string }).position === original.sequence,
+            e.type === SEMANTIC_LOCATOR_SCHEDULED &&
+            (e.data as { position: string }).position === original.sequence &&
+            BigInt(e.sequence) > previous,
         )!;
         expect(input).toBeDefined();
       }

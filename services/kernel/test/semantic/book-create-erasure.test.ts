@@ -21,6 +21,11 @@ test.each([
   { facts: 2, labels: { en: sourceLabels.en }, extra: 0 },
   { facts: 4, labels: sourceLabels, extra: 4 },
   { facts: 6, labels: { ...sourceLabels, de: 'Exemplar', es: 'Copia' }, extra: 12 },
+  {
+    facts: 9,
+    labels: { ...sourceLabels, de: 'Exemplar', es: 'Copia', it: 'Edizione', ko: '사본', zh: '副本' },
+    extra: 24,
+  },
 ])(
   'a signed holder with $facts facts survives erasure and interrupted expansion before inverse delivery',
   async ({ facts, labels, extra }) => {
@@ -60,6 +65,26 @@ test.each([
       expect(before.filter((r) => r.store === 'write_basis')).toHaveLength(1);
       expect(before.filter((r) => r.store === 'outbound_link')).toHaveLength(0);
       expect(before).toHaveLength(11 + 4 * facts);
+      // The role packet and the Source membership have different limits.
+      // Every actual member address needs both roles in either representation.
+      const members = (
+        await pool.query<{ key: string; inline: boolean }>(
+          `SELECT m.erasure_key::text AS key, false AS inline FROM semantic.record_source_set_member m
+           WHERE (m.partition_no,m.transaction_id)=($1,$2)
+           UNION ALL
+           SELECT m.erasure_key::text, true FROM semantic.record_source_set s
+             CROSS JOIN LATERAL unnest(s.initial_sources) m
+           WHERE (s.partition_no,s.transaction_id)=($1,$2)
+           ORDER BY 1`,
+          [home, original],
+        )
+      ).rows;
+      expect(members).toHaveLength(facts);
+      expect(members.filter((m) => m.inline)).toHaveLength(facts <= 6 ? facts : 0);
+      for (const role of ['actor', 'operator']) {
+        const actual = before.filter((r) => r.store === 'record_source_set_member' && r.role === role);
+        expect(actual.map((r) => r.record_key)).toEqual(members.map((m) => m.key));
+      }
       expect(await expandedRoles()).toEqual([]);
       if (extra) {
         // A small byte image can exceed the key ceiling. A legal key count

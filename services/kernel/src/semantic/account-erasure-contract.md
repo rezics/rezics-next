@@ -50,12 +50,19 @@ minimization and terminal readback use the original home, Source transaction and
 member key to find its immutable image. Verify retention against the version of
 the containing row. Opening a later revision cannot transfer that obligation.
 
-One `erasure_original` row binds the common original, terminal and identity epoch for at most six
-Source members. Its primary array retains up to twelve immutable native images including the sole
-write basis. A full array can have one continuation of up to six images on the same row. The creator
+One `erasure_original` row binds the common original, terminal and identity epoch. Its primary
+array retains up to twelve immutable native images including the sole write basis. A full array
+can have one continuation of up to twelve images on the same row. Five fixed images and the
+basis leave room for nine Fact and Source member pairs. Seven to nine members keep their own
+indexed Source rows. The limit of six applies only to inline Source membership. The creator
 owns separate actor and operator roles per record. Only the actor owns the basis. Each image must
 pass the same original and copy checks. All readers, including the private Links holder proof,
-use both arrays. An eighteenth non-basis image forces ordinary scalar capture.
+use both arrays. A tenth member or a twenty-fourth non-basis image forces ordinary scalar capture.
+
+Before scalar capture the current native transaction can prove one store and opaque key against
+its own original. For inline membership check all keys against the member images of that same
+original. A single missing key keeps individual captures for the whole set. Inherited roles and
+receiving budgets keep their own evidence.
 Both parts of a continued original must independently fit the discovery key and byte limits before
 the producer claims the basis. A refusal leaves scalar capture in charge. The receipt requires
 all roles, no additional scalar delivery and the same signed command. If enrollment fails after
@@ -370,9 +377,10 @@ verification receipt text. An erased receipt is an observation, never an admissi
   expands one part of an original or uses one pending locator, at most one unsettled receipt key and one
   additional exact Context child key. Each expansion charges the entire locked original in bytes and
   four keys per role for both records and both retirement checks, plus four keys for discovery and
-  ownership. The continuation costs up to 52 keys for 12 roles and the primary up to 96 keys for
-  23 roles in a separate command. All raw keys and their returned bytes count, including rejected
-  and absent keys. The shared growth harness records SQL, pool, row, block, request and response costs.
+  ownership. Each continuation image has two roles, so twelve images use all
+  `4 + 4 × 2 × 12 = 100` keys. The primary costs up to 96 keys for 23 roles in a separate command.
+  All raw keys and their returned bytes count, including rejected and absent keys. The shared growth
+  harness records SQL, pool, row, block, request and response costs.
   Total steps grow with owned roles plus fixed routing discovery.
   Empty discovery uses one raw home key. Each durable step includes its native SQL and DBOS step receipt costs;
   it does not hide a loop of pages. Indexed inbox, progress and late-item predicates stay bounded even before
