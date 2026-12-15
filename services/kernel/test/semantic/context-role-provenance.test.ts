@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
+import { withQueryAccounting, withoutQueryAccounting } from '../../src/database/pool.ts';
 import { readBatch, type CloudEvent } from '../../src/events/log.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { readContextRoleProvenance, type ContextRoleProvenance } from '../../src/access/shared-history-context.ts';
@@ -589,7 +590,39 @@ test('late native Context generations reopen local obligations and the existing 
   ).rows[0]!;
   expect(next.state).toBe('pending');
   expect(BigInt(next.delivery_position)).toBeGreaterThan(BigInt(initialPosition));
-  await relay({ ...late, position: BigInt(next.delivery_position) });
+  const delivery = { ...late, position: BigInt(next.delivery_position) };
+  let inspected = false;
+  let raced = false;
+  // Complete the competing delivery after the first receiver releases its
+  // inspection checkout, before it locks a now-empty pending page.
+  await withQueryAccounting(
+    {
+      query(sql, values, run) {
+        if (sql.includes('AS home_applied') && values[0] === late.partition && values[1] === owner.accountId)
+          inspected = true;
+        return run();
+      },
+      async connection(run) {
+        const result = await run();
+        if (inspected && !raced) {
+          raced = true;
+          await withoutQueryAccounting(() => relay(delivery));
+          expect(
+            (
+              await f.db.admin.query(
+                `SELECT FROM semantic.erasure_locator WHERE partition_no=$1 AND account_id=$2
+                 AND delivery_position=$3 AND state='pending'`,
+                [late.partition, owner.accountId, next.delivery_position],
+              )
+            ).rowCount,
+          ).toBe(0);
+        }
+        return result;
+      },
+    },
+    () => relay(delivery),
+  );
+  expect(raced).toBe(true);
   const former = late.value.rows.find((row) => row.side === 'former')!;
   const locator = (
     await f.db.admin.query(
