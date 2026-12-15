@@ -579,8 +579,6 @@ test('overlapping ordered grants pair initial inverse and Page membership with i
     const pages = createSubjectPagePublicationRelay({
       pool,
       clock: () => new Date(),
-      routeKey: new Uint8Array(32).fill(4),
-      access: realAccess.access({ actions: new Map([['subject:read', { anonymous: true }]]) }),
     });
     const holders = new Map<number, string>();
     for (let attempt = 0; holders.size < 8 && attempt < 24; attempt++) {
@@ -718,8 +716,6 @@ test('an ordered inverse page survives restart before any holder, without lendin
     const pages = createSubjectPagePublicationRelay({
       pool,
       clock: () => new Date(),
-      routeKey: new Uint8Array(32).fill(4),
-      access: realAccess.access({ actions: new Map([['subject:read', { anonymous: true }]]) }),
     });
     for (const [consumer, selected] of [
       [LINKS_CONSUMER, homes],

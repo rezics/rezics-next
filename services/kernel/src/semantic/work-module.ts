@@ -4,7 +4,6 @@ import {
   populateContextDirectory,
   registerContextDirectoryWork,
 } from './context-application.ts';
-import { relayConcurrencyForPool, startRelays } from '../events/relays.ts';
 import type { WorkContext, WorkModule } from '../work/registry.ts';
 import type { Pool } from 'pg';
 import type { IdentityEpochParticipantPorts } from './contract/identity-epoch-ports.ts';
@@ -33,13 +32,11 @@ import { createAccess } from '../access/factory.ts';
 import { readMembershipWorkConfig } from '../access/membership-work-config.ts';
 import roles from '../access/resource-roles.json';
 import { createSubjectPagePublication } from './subject-page-publication.ts';
-import { createSubjectPagePublicationRelay } from './subject-page-publication-relay.ts';
+import { startRelationRelays } from './relation-relays.ts';
 import { createBookCardPublicationEffect } from './book-card-publication-store.ts';
 import { registerBookCardPublicationWork } from './book-card-publication-work.ts';
 import { createSemanticCopyWorkEvidencePort } from '../search/composition.ts';
 import { registerSubjectPagePublicationWork } from './publication-work.ts';
-import { contextRelationRepair, linkProjection, LINKS_CONSUMER } from './links.ts';
-import { importCatalogueLinkRelayObservers } from './import-catalogue-link-trace.ts';
 import { installIdentityEpochBootstrap } from './identity-epoch-bootstrap-install.ts';
 import { synchronizeAccountAgent } from '../access/account-agent-effect.ts';
 import type { SearchNativePorts } from '../search/composition.ts';
@@ -124,7 +121,6 @@ export function createSemanticWorkModule(
       const binding = { pool: context.pool, access, clock: context.clock, routeKey: config.routeKey };
       const bookCardEvidence = createSemanticCopyWorkEvidencePort();
       const publication = createSubjectPagePublication(binding);
-      const relay = createSubjectPagePublicationRelay(binding);
       registerSubjectPagePublicationWork(context, publication);
       registerDefinitionCatalogueWork(context);
       const scheduleErasure = registerSemanticErasureWork(context);
@@ -206,18 +202,11 @@ export function createSemanticWorkModule(
           // Four bounded wake chains share the existing effect registration and queue limits.
           events: Array.from({ length: 4 }, (_, partition) => identityBootstrapWake(partition, 1n)),
         }));
-        return startRelays(
+        return startRelationRelays(
           context.pool,
-          [
-            // Both consumers drain under this same pause and stop boundary.
-            linkProjection(context.pool, contextRelationRepair(context.pool, config.routeKey), {
-              repairSteps: 8,
-              receivePageDependencies: true,
-            }),
-            providerReviewProjection(context.pool),
-            relay,
-          ],
-          { concurrency: relayConcurrencyForPool(context.pool), ...importCatalogueLinkRelayObservers(LINKS_CONSUMER) },
+          context.clock,
+          config.routeKey,
+          providerReviewProjection(context.pool),
         );
       });
       context.addService(() => createCanonicalGenerationSource(context.pool, coverEmpty).start());

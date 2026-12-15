@@ -9,7 +9,6 @@ import {
 } from '../command/command.ts';
 import { projectBatch } from '../events/log.ts';
 import type { Relay } from '../events/relays.ts';
-import type { Access } from '../request/access.ts';
 import { SEMANTIC_LOCATOR_ADVANCED } from './erasure-locator-receipt.ts';
 import { partitionOf } from '../route/route.ts';
 import type { SourceFenceEventData } from '../content/source-fence-events.ts';
@@ -70,15 +69,7 @@ async function dependencyProgress(tx: CommandTransaction): Promise<CommandEvent[
 }
 
 /** projectBatch releases the source checkout before any idempotent destination commit. */
-export function createSubjectPagePublicationRelay({
-  pool,
-  clock,
-}: {
-  pool: Pool;
-  access: Access;
-  clock: KernelClock;
-  routeKey: Uint8Array;
-}): Relay {
+export function createSubjectPagePublicationRelay({ pool, clock }: { pool: Pool; clock: KernelClock }): Relay {
   return {
     consumer: 'semantic_subject_page_publication',
     projectionPage: {
