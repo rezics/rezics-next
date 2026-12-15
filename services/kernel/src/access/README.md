@@ -5324,7 +5324,9 @@ Current native validation surrounds released child work, with committed progress
 required before settlement. The locked job transaction records its exact successor and marks the original
 advanced in one commit. Settlement compares that recorded successor to the current job and releases the
 scheduling lease. A failed dispatch with no recorded successor still consumes its original allocation.
-Workflow completion does not establish physical custody.
+When that spent position becomes due again, the locked admission moves only its next check ten seconds
+forward before reporting the replay refusal. Other due accounts can run while the original keeps its
+identity, deadline, allocation and cursor. Workflow completion does not establish physical custody.
 
 The local History selection prepays up to three serializable attempts, including the progress
 write and rollback. Only a server-confirmed serialization failure or deadlock, followed by a
