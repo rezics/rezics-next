@@ -86,6 +86,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   let pauseFinal: { reached: PromiseWithResolvers<void>; released: PromiseWithResolvers<void> } | undefined;
   let changedKeyword: string | undefined;
   let changedContentFingerprint = false;
+  let loseNextStampAt: number | undefined;
   let changedContentReads = 0;
   let keywordObservations = 0;
   const keywordPoint = 'semantic_identity_subject_scope_point_v1';
@@ -150,6 +151,20 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         const group = reply.rows[0]?.identity?.direct_scope?.group;
         if (!group) throw new Error('Missing current keyword identity scope in the mounted proof');
         group.observed_count = '2';
+        return reply;
+      });
+    }
+    if (
+      loseNextStampAt !== undefined &&
+      typeof query === 'object' &&
+      query.name === 'search_public_book_session_v2' &&
+      query.values?.[loseNextStampAt] === false
+    ) {
+      loseNextStampAt = undefined;
+      return Promise.resolve(result).then((reply) => {
+        const proof = reply.rows[0]?.projection?.companion;
+        if (typeof proof?.stamp !== 'string') throw new Error('Missing native Next presentation witness');
+        proof.stamp = null;
         return reply;
       });
     }
@@ -1531,6 +1546,52 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const originalReturn = await send(1, concurrent.body.next!, 'distinct');
     expect(page(originalReturn, selected.generation).hits).toEqual(otherTitle.hits);
     expect(originalReturn.body.as_of).toBe(distinctFirst.body.as_of);
+    // Miss the exact public proof during a funded roster, then arrive after
+    // eviction with other original credits. Neither case may replay the cold
+    // reader once per cursor or start another PIT for the returning visitors.
+    const credits = [admitted.body.next!, latest.body.next!];
+    for (let i = 0; i < 4; i++) {
+      const sibling = await send(1, undefined, 'distinct');
+      expect(sibling.serving.some((o) => o.result === 'session_reused')).toBeTrue();
+      expect(page(sibling, selected.generation).hits).toEqual(firstTitle.hits);
+      credits.push(sibling.body.next!);
+    }
+    expect(new Set(credits).size).toBe(6);
+    for (const during of [true, false]) {
+      sql.mockClear();
+      const lock = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
+      pauseOpening = lock;
+      const busy = send(10);
+      let next: ReturnType<typeof send>[];
+      try {
+        await reach(lock.reached.promise, 'Missing single-permit holder for retained visits', 2_000);
+        if (during) loseNextStampAt = roleIndex;
+        next = credits.splice(0, 3).map((cursor) => send(1, cursor, 'distinct'));
+        await Bun.sleep(75);
+      } finally {
+        lock.released.resolve();
+      }
+      expect((await busy).response.status).toBe(200);
+      const detailCredits = new Set<string>();
+      for (const read of await Promise.all(next)) {
+        expect(read.response.status, read.detail).toBe(200);
+        expect(read.body.bookDisclosureChecked).toBeTrue();
+        expect(read.body.hits).toEqual(otherTitle.hits);
+        expect(read.body.as_of).toEqual(renewal.body.as_of);
+        expect(read.body.freshness).toEqual(renewal.body.freshness);
+        expect(read.body.next).toBeNull();
+        expect(read.serving.some((o) => o.result === 'session_reused')).toBeFalse();
+        const detailCredit = read.response.headers.get(BOOK_DETAIL_ADMISSION_HEADER);
+        expect(detailCredit).toMatch(/^[A-Za-z0-9_-]{43}$/);
+        detailCredits.add(detailCredit!);
+      }
+      expect(detailCredits.size).toBe(3);
+      expect(loseNextStampAt).toBeUndefined();
+      expect(queries(sessionName)).toHaveLength(during ? 1 : 0);
+      expect(queries('stock_book_rank_opening_v2')).toHaveLength(1);
+      expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(1);
+      expect(plannedOpenings()).toHaveLength(1); // only the permit holder
+    }
     const replayed = await create();
     expect(replayed.status, JSON.stringify(replayed.body)).toBe(201);
     expect(replayed.body).toEqual(created.body);

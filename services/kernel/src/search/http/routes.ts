@@ -902,12 +902,21 @@ export function searchRoutes<App>(
             const cursor = body.cursor;
             const credit =
               rankRequest && cursor ? bookRankContinuations.claim(admission, rankRequest, cursor) : undefined;
-            const openRank = (request: string, issue?: BookIssue) => {
-              return bookRankOpenings(credit?.group ? 'continue:' + credit.group : request, admission, job, {
+            const openRank = (request: string, options?: { issue?: BookIssue; reentry?: true }) => {
+              // Only locally issued siblings can propose the same retained rank.
+              // A visitor that already used its preference rejoins at ordinary
+              // priority, apart from fresh continuations and First requests.
+              const group = credit?.session
+                ? (options?.reentry ? 'recheck:' : 'continue:session:') + credit.session + ':' + request
+                : credit?.group
+                  ? 'continue:' + credit.group
+                  : request;
+              return bookRankOpenings(group, admission, job, {
                 ...(cursor && { cursor }),
+                ...(options?.reentry && { reentry: true }),
                 joinDuringCapture: true,
                 prepare: prepareMixed,
-                read: (permit, prepared, stock) => readMixed(permit, prepared, stock, request, issue),
+                read: (permit, prepared, stock) => readMixed(permit, prepared, stock, request, options?.issue),
                 share: {
                   check: async ({ needsAdvanced, check }, client, time) => needsAdvanced && (await check(client, time)),
                   reply(page, { next, kindsNext }, group) {
@@ -942,7 +951,7 @@ export function searchRoutes<App>(
                   return session && (await session.eligible()) ? session : undefined;
                 },
                 prepare: prepareMixed,
-                async reply(permit, session, prepared) {
+                async reply(_permit, session, prepared) {
                   if (session && prepared && canShareBookGlobalRead(prepared.check)) {
                     const held = await session.reply();
                     if (held) {
@@ -951,10 +960,8 @@ export function searchRoutes<App>(
                       return held;
                     }
                   }
-                  if (cursor !== undefined)
-                    return readMixed(permit, prepared ?? (await prepareMixed(permit)), undefined, request);
-                  // A genuine miss needs a new native observation. Release this
-                  // permit before joining the bounded roster at the original deadline.
+                  // Leave this permit before any member re-enters at the
+                  // original deadline. A Next must reopen the signed rank.
                 },
               });
             };
@@ -964,8 +971,14 @@ export function searchRoutes<App>(
               const finish = credit?.pending?.resume();
               const retained = async () => {
                 const held = published(request);
-                if (held) return (await held) ?? openRank(request);
-                return credit?.group ? openRank(request) : individual(!!credit);
+                if (held) {
+                  const page = await held;
+                  if (page) return page;
+                  return credit && credit.expires > Date.now()
+                    ? openRank(request, { reentry: true })
+                    : individual(false);
+                }
+                return credit?.group || credit?.session ? openRank(request) : individual(!!credit);
               };
               return finish ? retained().finally(finish) : retained();
             }
@@ -978,7 +991,7 @@ export function searchRoutes<App>(
                 return (await published(request)) ?? openRank(request);
               }
               try {
-                return await openRank(request, position.issue);
+                return await openRank(request, { issue: position.issue });
               } finally {
                 position.issue.finished();
               }
