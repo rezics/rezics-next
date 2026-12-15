@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { withBookGlobalPeerRead } from '../../access/global-read-preparation.ts';
-import { withBoundedReadConnection } from '../../database/pool.ts';
+import { classifyUnavailability } from '../../access/unavailable.ts';
+import { withBoundedIndependentReads, withBoundedReadConnection } from '../../database/pool.ts';
 import { requireLiveJob, type Admission, type AdmissionYield, type JobContext } from '../../http/admission.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import type { AccessClient } from '../../request/access.ts';
@@ -45,73 +46,121 @@ export function createPublicBookReads<Prepared, Page>(
   type Lane = { current?: Roster; running: number };
   const queues = new WeakMap<Admission, WeakMap<object, Lane>>();
 
-  async function serve(admission: Admission, permit: AdmissionYield, key: object | undefined, members: Member[]) {
-    const live = (m: Member) => !m.settled && !m.job.signal?.aborted && m.job.deadline > Date.now();
-    const each = async (m: Member, work: () => Promise<void>) => {
-      if (m.settled) return;
+  type Participant = { member: Member; permit: AdmissionYield };
+  type Checkout = { participants: Participant[]; granted: boolean; complete: Promise<void> };
+  const checkouts = new WeakMap<Admission, WeakMap<object, Checkout>>();
+  const live = (m: Member) => !m.settled && !m.job.signal?.aborted && m.job.deadline > Date.now();
+
+  async function each(admission: Admission, permit: AdmissionYield, m: Member, work: () => Promise<void>) {
+    if (m.settled) return;
+    try {
+      await admission.runNormalMember(permit, m.job, work);
+    } catch (error) {
+      m.settled = true;
+      m.answer.reject(error);
+    }
+  }
+
+  // Different Normal grants can be waiting on the very same publication.
+  // Share only the pending checkout. The first database grant freezes its
+  // entire membership before the clock, opening query or any Access input.
+  async function disclose(admission: Admission, permit: AdmissionYield, members: Member[]) {
+    const key = members[0]!.selected!.key;
+    const pending = checkouts.get(admission) ?? new WeakMap<object, Checkout>();
+    checkouts.set(admission, pending);
+    const prior = pending.get(key);
+    const participants = members.map((member) => ({ member, permit }));
+    if (prior && prior.participants.length + members.length <= STOCK_BOOK_RANK_GROUP_LIMIT) {
+      prior.participants.push(...participants);
       try {
-        await admission.runNormalMember(permit, m.job, work);
+        return await prior.complete;
       } catch (error) {
-        m.settled = true;
-        m.answer.reject(error);
+        // The earlier checkout may have expired before any observation.
+        // Only unserved live callers can still submit their own opening.
+        if (prior.granted || classifyUnavailability(error) !== 'deadline' || !members.some(live)) throw error;
       }
+    }
+    const checkout: Checkout = { participants, granted: false, complete: Promise.resolve() };
+    const seal = () => {
+      if (pending.get(key) === checkout) pending.delete(key);
     };
-    // A First can select a replacement of the same request published during
-    // admission. Freeze that actual slot for the roster. A Next is always
-    // pinned to the original credit and must authenticate the signed state.
-    for (const m of members)
-      await each(m, async () => {
-        const selected = await m.select();
-        if (!selected) return;
-        key ??= selected.key;
-        if (selected.key === key) m.selected = selected;
-      });
-    const ready = members.filter((m) => live(m) && m.selected);
-    if (ready.length) {
-      const first = ready[0]!.selected!;
+    pending.set(key, checkout);
+    checkout.complete = observe(admission, checkout, seal).finally(seal);
+    return checkout.complete;
+  }
+
+  async function observe(admission: Admission, checkout: Checkout, seal: () => void) {
+    const checks: Participant[] = [];
+    const checkoutDeadline = Math.max(...checkout.participants.map(({ member }) => member.job.deadline));
+    const selected = await withBoundedIndependentReads(pool, checkoutDeadline, async () => {
+      seal();
+      checkout.granted = true;
+      const ready = checkout.participants.filter(({ member }) => live(member));
+      if (!ready.length) return;
       const shared = ready.length > 1;
-      const checks: Member[] = [];
-      const deadline = Math.max(...ready.map((m) => m.job.deadline));
+      const deadline = Math.max(...ready.map(({ member }) => member.job.deadline));
       const opening = await observeAnonymousBookSearchOpening(
         { pool, deadline },
         groups,
         clock(),
         shared
           ? (client, dispatch) => {
-              const [leader, ...peers] = checks;
+              const [leader, ...peers] = checks.filter(({ member }) => live(member));
               if (!leader) throw new Error('No prepared Book members');
-              return leader.selected!.share(peers.map((m) => m.selected!.close))(client, dispatch);
+              return leader.member.selected!.share(peers.map(({ member }) => member.selected!.close))(client, dispatch);
             }
-          : first.close,
+          : ready[0]!.member.selected!.close,
         clock,
         shared,
       );
-      for (const m of ready)
-        await each(m, async () => {
-          m.prepared = await m.prepare(
-            permit,
-            opening,
-            shared
-              ? (check) => {
-                  m.check = AsyncLocalStorage.bind(check);
-                }
-              : undefined,
-          );
-          if (m.check) checks.push(m);
-        });
-      if (checks.length)
-        await withBoundedReadConnection(
-          pool,
-          deadline,
-          (client) =>
-            withBookGlobalPeerRead(client, undefined, async () => {
-              for (const m of checks) await each(m, () => m.check!(client));
-            }),
-          { deadlineError: () => new ProblemError('deadline_exceeded') },
+      return { opening, deadline, shared, ready };
+    });
+    if (!selected) return;
+    const { opening, deadline, shared, ready } = selected;
+    // Return the backend before any member prepares. Each uses its own
+    // originally funded permit, deadline, Access policy and signed state.
+    for (const participant of ready) {
+      const { member: m, permit } = participant;
+      await each(admission, permit, m, async () => {
+        m.prepared = await m.prepare(
+          permit,
+          opening,
+          shared
+            ? (check) => {
+                m.check = AsyncLocalStorage.bind(check);
+              }
+            : undefined,
         );
+        if (m.check) checks.push(participant);
+      });
     }
+    if (checks.some(({ member }) => live(member)))
+      await withBoundedReadConnection(
+        pool,
+        deadline,
+        (client) =>
+          withBookGlobalPeerRead(client, undefined, async () => {
+            for (const { member, permit } of checks) await each(admission, permit, member, () => member.check!(client));
+          }),
+        { deadlineError: () => new ProblemError('deadline_exceeded') },
+      );
+  }
+
+  async function serve(admission: Admission, permit: AdmissionYield, key: object | undefined, members: Member[]) {
+    // A First can select a replacement of the same request published during
+    // admission. Freeze that actual slot for the roster. A Next is always
+    // pinned to the original credit and must authenticate the signed state.
     for (const m of members)
-      await each(m, async () => {
+      await each(admission, permit, m, async () => {
+        const selected = await m.select();
+        if (!selected) return;
+        key ??= selected.key;
+        if (selected.key === key) m.selected = selected;
+      });
+    const ready = members.filter((m) => live(m) && m.selected);
+    if (ready.length) await disclose(admission, permit, ready);
+    for (const m of members)
+      await each(admission, permit, m, async () => {
         const answer = await m.reply(permit, m.selected, m.prepared);
         requireLiveJob(m.job);
         // A failed First rejoins the cold roster outside this permit.

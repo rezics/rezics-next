@@ -2802,8 +2802,16 @@ is active, the next group can gather for up to 10 ms including its admission wai
 Gathering holds no database lease. The First roster may choose a newer
 publication of the same predicate completed while queued. Freeze that exact
 slot for all members at grant. Next stays bound to the original slot and each
-signed token. Open fresh native inputs after sealing. No later arrival can use that
-opening or the final statement. Stock must cover the latest deadline in the group.
+signed token.
+
+While a physical checkout is pending, separately funded rosters on the same
+scheduler can share it after selecting the same immutable slot and page role.
+The combined limit is still eight. Seal at checkout before sampling the opening
+clock or reading any row. Discard abandoned callers, release the backend after
+the opening and prepare each live member on its own roster's permit. No later
+arrival can use that opening or the final statement. If the earlier checkout
+expires before dispatch, live joining rosters can submit their own opening.
+Stock must cover the latest deadline in the group.
 Each participant still prepares its own Access check. Access evaluates the same
 native Global context and integer database timestamp against each participant's
 deadline. Each Subject observation closes once, with separate check, expiry and

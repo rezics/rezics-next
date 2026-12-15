@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { Client } from 'pg';
+import { Client, type Pool } from 'pg';
 import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { partitionOf, routeOf } from '../../src/route/contract.ts';
 import { runCommand } from '../../src/command/command.ts';
@@ -11,6 +11,7 @@ import { bookPopulationGenericPlans } from '../../src/semantic/public-filter-cov
 import contextPublicEvidence from '../../src/semantic/context-public-evidence.sql';
 import { BOOK_DETAIL_ADMISSION_HEADER } from '../../src/http/book-detail-admission.ts';
 import { discoveryConsumer } from '../../src/search/consumer-name.ts';
+import { PublicBookSessions } from '../../src/search/public-book-session.ts';
 import type { DiscoveryServingObservation } from '../../src/search/default-discovery.ts';
 import * as discoveryFilter from '../../src/search/discovery-filter.ts';
 import type { SubjectHttpHit } from '../../src/search/http/discovery/subject.ts';
@@ -377,6 +378,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       cursor?: string,
       form: 'facets' | 'editor' | 'distinct' | 'originals' = 'facets',
       listener = origin,
+      signal?: AbortSignal,
     ) {
       const submitted =
         form === 'editor'
@@ -392,6 +394,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ ...submitted, limit, ...(cursor ? { cursor } : {}) }),
+        ...(signal && { signal }),
       });
       const body: {
         hits?: SubjectHttpHit[];
@@ -1304,9 +1307,22 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       JSON.stringify({ elapsedMs: performance.now() - acknowledged }),
     );
     // A new matching Book joins a fresh search, never an already ranked visit.
+    let receiverPool!: Pool;
+    let watching: PromiseWithResolvers<void> | undefined;
     const receiver = await native.startDefaultSearchServer(
       (observation) => observations.push({ observation, observedAt: performance.now() }),
-      { httpPermits: 1, normalQueueLimit: 8 },
+      {
+        httpPermits: 4,
+        normalQueueLimit: 8,
+        observeHttp(pool) {
+          receiverPool = pool;
+          return async (request, handle) => {
+            const abort = watching;
+            if (abort) request.signal.addEventListener('abort', () => abort.resolve(), { once: true });
+            return handle();
+          };
+        },
+      },
     );
     expect(receiver.origin).not.toBe(origin.origin);
     // The receiving listener has never seen the First or its local credit.
@@ -1383,6 +1399,58 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(page(lateNext, selected.generation).hits).toEqual(published.body.hits!);
     expect(lateNext.body.as_of).toBe(issued.body.as_of);
     expect(lateNext.serving.some((o) => o.result === 'session_reused' && o.rankRole === 'next')).toBeTrue();
+    // Each arrival selects only after its own Normal roster has sealed.
+    // A busy backend used to turn all four grants into independent openings.
+    sql.mockClear();
+    const checking = observations.length;
+    const held = await Promise.all(Array.from({ length: receiverPool.totalCount }, () => receiverPool.connect()));
+    const lookup = spyOn(PublicBookSessions.prototype, 'lookup');
+    const cancel = new AbortController();
+    const aborted = Promise.withResolvers<void>();
+    watching = aborted;
+    const abandoned = send(1, undefined, 'distinct', receiver, cancel.signal).then(
+      () => false,
+      () => true,
+    );
+    const queuedReaders: ReturnType<typeof send>[] = [];
+    try {
+      for (let count = 1; count <= 4; count++) {
+        if (count > 1) queuedReaders.push(send(1, undefined, 'distinct', receiver));
+        const until = performance.now() + 120;
+        while (lookup.mock.calls.length < count && performance.now() < until) await Bun.sleep(1);
+        expect(lookup.mock.calls.length).toBe(count);
+      }
+      expect(receiverPool.waitingCount).toBe(1);
+      expect(queries(sharedOpeningRead)).toHaveLength(0);
+      cancel.abort();
+      await reach(aborted.promise, 'Listener did not receive the abandoned opening', 100);
+    } finally {
+      watching = undefined;
+      lookup.mockRestore();
+      for (const client of held) client.release();
+    }
+    expect(await abandoned).toBeTrue();
+    const joined = await Promise.all(queuedReaders);
+    for (const visit of joined) {
+      expect(visit.response.status, visit.detail).toBe(200);
+      expect(visit.body.bookDisclosureChecked).toBeTrue();
+      expect(visit.body.hits).toEqual(firstIssued.hits);
+      expect(visit.body.as_of).toBe(issued.body.as_of);
+      expect(visit.body.next).toEqual(expect.any(String));
+    }
+    expect(new Set(joined.map((visit) => visit.body.next)).size).toBe(3);
+    expect(queries(sharedOpeningRead)).toHaveLength(1);
+    expect(queries(sessionName)).toHaveLength(1);
+    expect(
+      observations
+        .slice(checking)
+        .filter(
+          ({ observation }) =>
+            observation.result === 'session_reused' &&
+            observation.rankRole === 'first' &&
+            observation.rankGroupSize === 3,
+        ),
+    ).toHaveLength(3);
     // Preserve the actual OpenSearch order across non-identical titles.
     const distinctStarted = performance.now();
     const distinctFirst = await send(1, undefined, 'distinct');
