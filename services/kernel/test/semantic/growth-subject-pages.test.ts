@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createKernel } from '../../src/http/kernel.ts';
+import { setupPresentation } from '../../src/presentation/setup.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import {
@@ -18,11 +19,13 @@ const anchor = '00000000-0000-7000-8000-000000000001';
 const routeKey = new Uint8Array(32).fill(76);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(77)]]) };
 
-beforeAll(async () => {
+async function setup() {
   db = await openGrowthDatabase();
   await bootstrapRelease(db.pool, bundledRelease);
+  await setupPresentation(db.pool);
   app = createKernel({ pool: db.pool, routeKey, tokens });
-}, 60_000);
+}
+beforeAll(setup, 60_000);
 afterAll(async () => {
   if (db) await db.close();
 });
@@ -67,9 +70,7 @@ test('subject page feed cost is bounded per candidate page as subjects and histo
   for (const mode of ['feed', 'repair'] as const) {
     if (mode === 'repair') {
       await db.close();
-      db = await openGrowthDatabase();
-      await bootstrapRelease(db.pool, bundledRelease);
-      app = createKernel({ pool: db.pool, routeKey, tokens });
+      await setup();
       await seedSubjectPageAnchor(db, anchor);
     }
     const runtime = await publication();
