@@ -18,6 +18,7 @@ import native_screen
 import offer_screen
 import origin_work
 import parallel_service
+import split_workers
 import publication_work
 import repair_routing
 import scheduled_service
@@ -33,11 +34,31 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_empty_or_repeated_owners_cannot_pay_for_a_second_executor(self):
+        links = dict(owner='semantic_links', active=1, page=0)
+        page = dict(owner='semantic_subject_page_publication', active=0, page=1)
+        split_workers.inventory('relation', [links, page])
+        for workers in ([links], [links, page, page], [links, dict(page, page=0)],
+                        [links, page, dict(links, owner='subject')]):
+            with self.assertRaises(ValueError):
+                split_workers.inventory('relation', workers)
+
+    def test_sender_returns_outlive_retained_holders_but_are_absent_in_old_reports(self):
+        empty = dict(births=2, confirmations=2, holders=0, both=0)
+        counts = origin_work.settlements
+        self.assertEqual(counts(empty, 2)['holder_acknowledgements'], '')
+        used = dict(empty, holderAcknowledgements=2)
+        self.assertEqual(counts(used, 2, 'P')['holder_acknowledgements'], 2)
+        for mode, n in [('P', 3), ('P', -1), ('P', True), ('L', ''), ('O', 1), ('S', 2)]:
+            with self.assertRaises(ValueError):
+                counts(dict(empty, holderAcknowledgements=n), 2, mode)
+
     def test_process_totals_cannot_be_mistaken_for_one_serving_thread(self):
         cost = parallel_service.scheduler_interval
         baseline = [1000, 200_000_000, 0, 3]
         observed = cost([baseline, [2000, 950_000_000, 0, 74]], 1020, 1975)
         self.assertEqual((observed['busy'], observed['runqueue_ms'], observed['slices']), (0.75, '', 71))
+        self.assertEqual(cost([baseline, [2000, 950_000_000, 63_500_000, 74]], 1000, 2000)['runqueue_ms'], 63.5)
         for bad in (None, [baseline], [baseline, [2000, 1_900_000_000, 0, 77]],
                     [baseline, [2000, 199_000_000, 0, 88]], [baseline, [2000, 210_000_000, 0, 2]]):
             with self.assertRaises(ValueError):

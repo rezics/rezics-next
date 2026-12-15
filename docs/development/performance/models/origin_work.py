@@ -83,17 +83,24 @@ def wal(prior, final):
     return {key: round(value, 3) for key, value in totals.items()}
 
 
-def settlements(snapshot, births):
+def settlements(snapshot, births, mode=None):
     keys = ('holders', 'confirmations', 'both')
+    ack = '' if snapshot is None else snapshot.get('holderAcknowledgements', '')
+    if snapshot is not None and 'holderAcknowledgements' in snapshot:
+        if type(ack) is not int or not 0 <= ack <= births or (mode in ('O', 'S') and ack):
+            raise ValueError('Invalid sender acknowledgement count')
+    # The sender counter measures returns, not distinct recipients. A consumed
+    # holder can already be gone at the time of the retained-state census.
+    result = dict(holder_acknowledgements=ack)
     if snapshot is None:
-        return {f'retained_{k}': '' for k in keys}
+        return {**{f'retained_{k}': '' for k in keys}, **result}
     counts = [snapshot.get(k) for k in ('births', *keys)]
     if any(type(n) is not int or n < 0 or n > births for n in counts):
         raise ValueError('Invalid private settlement counters')
     n, h, s, overlap = counts
     if n != births or overlap > min(h, s) or h + s - overlap > n:
         raise ValueError('Inconsistent private settlement cohort')
-    return {f'retained_{k}': snapshot[k] for k in keys}
+    return {**{f'retained_{k}': snapshot[k] for k in keys}, **result}
 
 
 def measure(series, directory, ordinal, start, arm):
@@ -131,7 +138,7 @@ def measure(series, directory, ordinal, start, arm):
         for k in fields:
             emit[epoch + '_' + k] = paid.get(k, '')
     retained = directory / 'settlements.json'
-    emit.update(settlements(read(retained) if retained.is_file() else None, births))
+    emit.update(settlements(read(retained) if retained.is_file() else None, births, trial['mode']))
     return emit
 
 

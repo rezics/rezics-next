@@ -346,3 +346,61 @@ somewhere in the group for 46.73% of the interval. The application had
 cannot by itself make the CPU, retry and memory costs stay fixed.
 Separate the foreground from concurrent delivery on this same path before
 choosing a new allocation.
+
+## Which acknowledgement changes the cost of creation?
+
+On B at `84f8b211b704a`, include both active executors, two listeners,
+sixteen HTTP sessions, eighteen worker sessions including seven for
+relations, 240 writers and the original signed HTTP issuer. Switch only
+the eligibility of the two private returns in a disposable copy. O uses
+ordinary publication for both. S enables private Search confirmation.
+L enables the private inverse holder. P enables both. Require agreement
+from the live receivers before each 30-second offer, then require a stable
+drain before moving on. The initial 65/s O offer returned 43.6 timely/s.
+These are the four subsequent write-only offers at 105/s on the growing
+database. The final lone-holder and Page changes in `5658b36fd9666`
+are outside this comparison.
+
+| Mode | Timely/s | Failed / late | Durable and both visible | Last upper bound s | Extra positions for Links / Page / Search | Positions per birth | CPU ms per birth through drain |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| O | 71.63 | 992 / 9 | 2,158 | 2.764 | 2,448 / 70 / 2,158 | 3.167 | 80.27 |
+| S | 103.07 | 56 / 2 | 3,094 | 4.051 | 3,436 / 115 / 0 | 2.148 | 65.89 |
+| L | 104.60 | 7 / 5 | 3,143 | 5.037 | 323 / 66 / 3,145 | 2.124 | 60.90 |
+| P | 104.93 | 1 / 1 | 3,149 | 3.563 | 231 / 19 / 3 | 1.080 | 55.66 |
+
+The [originals and counters](models/origin_work.csv) include every
+committed original. All seven consumers covered every new position.
+No arrival was missed and no result was wrong. Every offer had failures.
+A retained holder count of zero cannot measure how often a holder was
+used. The ordinary Link checkpoint can release the proof before the
+census. A separate sender count where available records successful
+returns during the arm. It cannot establish distinct recipient coverage.
+
+Check the proposed mechanism against the [two serving threads](models/split_workers.csv).
+From O to P, through recovery the relation thread fell from 25.67 to
+13.62 SQL calls and from 0.257 to 0.013 conflicts per original.
+Its CPU fell from 2.33 to 1.37 ms per original. The other publisher fell
+from 34.34 to 27.33 calls and from 5.95 to 4.64 CPU ms. PostgreSQL fell
+from 44.53 to 32.48 CPU ms and client backends from 10.68 to 6.94 WAL
+syncs per original. These include failed attempts. Both threads share
+a process. Adding two process CPU samples would count the same work
+twice. [Split the threads](models/split_workers.py) with scheduler
+samples and retain the independent host total.
+
+The predicted direction holds for the specific announcements in both
+single-change arms. The two observed CPU savings overlap by 9.14 ms per
+original under a simple additive prediction. Accepted traffic, grouping,
+retry load and database age all changed. Compare both orders at a fixed
+mixed offer before assigning that difference to an interaction.
+
+The first attempt at the mixed pause control on A (`mixedDebtA`) settled
+its two ordinary windows. The third parked the receivers **before** the
+issuer created and verified its setup Book. The visibility check failed
+before any scheduled arrival. No paused result exists for that attempt.
+The corrected intervention needs a barrier **after** both setup views,
+a new checkpoint census at that barrier, then full recovery.
+
+```sh
+python3 -B models/origin_work.py componentB2="$E/componentB2/data"
+python3 -B models/split_workers.py componentB2="$E/componentB2/data"
+```

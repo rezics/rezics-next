@@ -116,3 +116,11 @@ addressA,4,1050,60,read,normal/entry/lane_queue_full,acquire,6,4,4,828,4968,3118
 addressA,4,1050,60,read,normal/return/lane_queue_full,acquire,6,4,4,25,150,93,7,0,0,0,0,150,0,0,0,93,0,0,0,0,0,0,0,0
 addressA,4,1050,60,write,bearer/entry/shared_queue_full,acquire,4,10,10,136,540,656,0,0,704,0,540,0,0,0,656,0,0,0,0,0,0,0,0,0
 addressA,4,1050,60,write,normal/entry/lane_queue_full,unsampled,0,0,0,2576,,,,,,,,,,,,,,,,,,,,
+mixedDebtA,0,105,30,write,bearer/entry/shared_queue_full,acquire,4,10,10,13,28,41,0,0,89,0,28,0,0,0,41,0,0,0,0,0,0,0,0,0
+mixedDebtA,0,105,30,write,normal/entry/lane_queue_full,unsampled,0,0,0,1952,,,,,,,,,,,,,,,,,,,,
+mixedDebtA,1,1050,30,read,normal/entry/lane_queue_full,acquire,6,4,4,1233,7398,3593,1339,0,0,0,0,7398,0,0,0,3593,0,0,0,0,0,0,0,0
+mixedDebtA,1,1050,30,read,normal/return/lane_queue_full,acquire,6,4,4,9,54,30,6,0,0,0,0,54,0,0,0,30,0,0,0,0,0,0,0,0
+mixedDebtA,1,1050,30,search,normal/continuation/lane_queue_full,acquire,16,14,14,1,16,10,1,3,0,0,0,0,16,0,0,0,10,0,8,0,1,6,0,1
+mixedDebtA,1,1050,30,search,normal/entry/lane_queue_full,acquire,16,14,14,6,96,60,6,18,0,0,0,0,96,0,0,0,60,0,48,0,6,36,0,6
+mixedDebtA,1,1050,30,write,bearer/entry/shared_queue_full,acquire,4,10,10,151,586,719,0,0,791,0,586,0,0,0,719,0,0,0,0,0,0,0,0,0
+mixedDebtA,1,1050,30,write,normal/entry/lane_queue_full,unsampled,0,0,0,1211,,,,,,,,,,,,,,,,,,,,
