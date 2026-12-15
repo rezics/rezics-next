@@ -5725,6 +5725,7 @@ CREATE TABLE search.review_discovery_receiving_scan (
     incarnation uuid NOT NULL,
     meaning text NOT NULL,
     partition_no integer DEFAULT 0 NOT NULL,
+    initial_empty bit(4096),
     CONSTRAINT review_discovery_receiving_scan_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
 );
 

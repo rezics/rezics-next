@@ -4,6 +4,7 @@ import { discardConnection, withConnection, withQueryAccounting } from '../datab
 import { withBoundedReadLifetime } from '../database/bounded-read-lifetime.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { lookupEventType } from '../events/catalogue.ts';
+import { readPartitions } from '../partition/partition.ts';
 import { REVIEW_DISCOVERY_CHANGED } from '../content/review-discovery-events.ts';
 import {
   readReviewDiscoveryChanges,
@@ -212,8 +213,14 @@ export async function readReviewDiscoveryReceiving(
 async function read(client: PoolClient, target: DiscoveryTarget, home: number): Promise<ReviewReceivingFrontier> {
   const row = (
     await client.query<Stored>(
-      `SELECT acknowledged::text,requested::text,through::text,completed_cut::text,native_position::text,status,claim
-     FROM search.review_discovery_receiving WHERE ${where}`,
+      `WITH actual AS MATERIALIZED (
+         SELECT acknowledged::text,requested::text,through::text,completed_cut::text,native_position::text,status,claim
+         FROM search.review_discovery_receiving WHERE ${where}
+       )
+       SELECT * FROM actual
+       UNION ALL
+       SELECT '0','0',NULL,'0',NULL,'ready',NULL FROM search.review_discovery_receiving_scan
+       WHERE ${targetWhere} AND get_bit(initial_empty,$6)=1 AND NOT EXISTS (SELECT FROM actual)`,
       [...parameters(target), home],
     )
   ).rows[0];
@@ -280,13 +287,34 @@ export function createReviewDiscoveryReceiving(options: {
   batchSize?: number;
 }) {
   const { pool, search, projection, source } = options;
-  const target = projection.target;
+  const target = { ...projection.target };
   const batch = options.batchSize ?? REVIEW_RECEIVING_BATCH;
   if (!Number.isInteger(batch) || batch < 1 || batch > 100) throw new RangeError('Invalid review receiving page limit');
 
   async function step(home: number, context?: ReviewReceivingContext): Promise<ReviewReceivingFrontier> {
     partition(home);
     return turn(context, (deadline) => receive(home, deadline));
+  }
+
+  function publish(
+    home: number,
+    context: ReviewReceivingContext,
+    apply: (client: PoolClient, index: string) => Promise<void>,
+  ) {
+    let publishing: Promise<void> | undefined;
+    return connection(
+      pool,
+      context.deadline,
+      async (owned) => {
+        publishing = onSession(pool, owned, (session) =>
+          withDiscoveryTarget(session, search, target, apply, false, context),
+        );
+        await publishing;
+        // Include any wakeup committed during target custody or post-validation.
+        return read(owned, target, home);
+      },
+      () => publishing,
+    );
   }
 
   async function receive(home: number, deadline: number): Promise<ReviewReceivingFrontier> {
@@ -354,7 +382,6 @@ export function createReviewDiscoveryReceiving(options: {
         ? await within(deadline, () => refreshReviewDiscoveryChanges(source, page))
         : undefined;
       const actions = refreshed ? await projection.prepareReviews(refreshed, ids, projectionContext) : [];
-      let publishing: Promise<void> | undefined;
       const apply = async (client: PoolClient, index: string) => {
         if (!unchanged) {
           const admitted = await client.query(
@@ -405,20 +432,7 @@ export function createReviewDiscoveryReceiving(options: {
           },
         });
       };
-      return await connection(
-        pool,
-        deadline,
-        async (owned) => {
-          publishing = onSession(pool, owned, (session) =>
-            withDiscoveryTarget(session, search, target, apply, false, projectionContext),
-          );
-          await publishing;
-          // Custody and its post-validation have ended. Read the current frontier in a fresh statement
-          // on this still-bounded checkout, including any wakeup committed since acknowledgement.
-          return read(owned, target, home);
-        },
-        () => publishing,
-      );
+      return await publish(home, projectionContext, apply);
     } catch (error) {
       if (attempted && Date.now() < deadline) {
         try {
@@ -437,17 +451,90 @@ export function createReviewDiscoveryReceiving(options: {
     }
   }
 
+  async function advanceCursor(client: PoolClient, successor: number) {
+    await client.query(
+      `INSERT INTO search.review_discovery_receiving_scan(prefix,generation,index_uuid,incarnation,meaning,partition_no)
+       VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (prefix,generation,index_uuid,incarnation,meaning)
+       DO UPDATE SET partition_no=EXCLUDED.partition_no`,
+      [...parameters(target), successor % 4096],
+    );
+  }
+
+  /** Only a first observation can certify a zero cut. No claim, action or existing receiver is shared. */
+  async function initializeEmpty(cursor: number, first: number, end: number, deadline: number) {
+    const homes = Array.from({ length: end - first }, (_, i) => first + i);
+    const observed = await withReadTransaction(
+      pool,
+      async (client) => {
+        // The scheduler's head scan is only a hint. At an active zero head the interval (0,0] is empty.
+        const active = new Map((await readPartitions(client, homes)).map((row) => [row.partitionNo, row]));
+        const heads = await readReviewDiscoveryJournalHeads(client, first, end);
+        const prefix = [];
+        for (const home of homes) {
+          const row = active.get(home);
+          if (row?.writeState !== 'active' || (heads.get(home) ?? 0n) !== 0n) break;
+          prefix.push(row);
+        }
+        return prefix;
+      },
+      deadline,
+    );
+    if (!observed.length) {
+      await connection(pool, deadline, (client) => advanceCursor(client, first + 1));
+      return receive(first, deadline);
+    }
+    const context = { deadline };
+    return publish(first, context, (client, index) =>
+      projection.applyReviews([], {
+        client,
+        index,
+        context,
+        async acknowledge() {
+          remaining(deadline);
+          // One target-local receipt. A concurrent scanner can add proofs without rewinding the cursor.
+          // A wakeup or claim creates a real row which always takes precedence, including after this commit.
+          const saved = await client.query(
+            `INSERT INTO search.review_discovery_receiving_scan AS s
+               (prefix,generation,index_uuid,incarnation,meaning,partition_no,initial_empty)
+             SELECT $1::text,$2::bigint,$3::text,$4::uuid,$5::text,$6::integer,
+                    bit_or(set_bit(0::bit(4096),h.partition_no,1))
+             FROM unnest($7::integer[],$8::integer[],$9::text[]) AS seen(home,epoch,node)
+             CROSS JOIN LATERAL (
+               SELECT p.partition_no FROM core.partition p
+               WHERE p.partition_no=seen.home AND p.epoch=seen.epoch AND p.node=seen.node AND p.write_state='active'
+               LIMIT 1
+             ) h
+             HAVING count(*)=cardinality($7::integer[])
+             ON CONFLICT (prefix,generation,index_uuid,incarnation,meaning) DO UPDATE SET
+               partition_no=CASE WHEN s.partition_no=$10 THEN EXCLUDED.partition_no ELSE s.partition_no END,
+               initial_empty=COALESCE(s.initial_empty,0::bit(4096)) | EXCLUDED.initial_empty`,
+            [
+              ...parameters(target),
+              (first + observed.length) % 4096,
+              observed.map((row) => row.partitionNo),
+              observed.map((row) => row.epoch),
+              observed.map((row) => row.node),
+              cursor,
+            ],
+          );
+          if (saved.rowCount !== 1) throw new Error('Review receiving partition changed during empty observation');
+        },
+      }),
+    );
+  }
+
   let nextRecoveryAt = 0;
   async function next(context?: ReviewReceivingContext) {
     return turn(context, async (deadline) => {
       const values = parameters(target);
-      const home = await connection(pool, deadline, async (client) => {
-        const { cursor, pending } = (
-          await client.query<{ cursor: number; pending: number | null }>(
+      const selection = await connection(pool, deadline, async (client) => {
+        const { cursor, pending, initial } = (
+          await client.query<{ cursor: number; pending: number | null; initial: string | null }>(
             `WITH scan AS MATERIALIZED (
-             SELECT COALESCE((SELECT partition_no FROM search.review_discovery_receiving_scan WHERE ${targetWhere}),0) AS cursor
+             SELECT COALESCE(partition_no,0) AS cursor,substring(initial_empty FROM partition_no+1 FOR 32)::text AS initial
+             FROM (VALUES (1)) seed(x) LEFT JOIN search.review_discovery_receiving_scan ON ${targetWhere}
            )
-           SELECT cursor,(SELECT partition_no FROM (
+           SELECT cursor,initial,(SELECT partition_no FROM (
              (SELECT partition_no, 0 AS wrap FROM search.review_discovery_receiving WHERE ${targetWhere}
               AND pending AND partition_no >= scan.cursor AND (claim IS NULL OR claim_until<=clock_timestamp())
               ORDER BY partition_no LIMIT 1)
@@ -467,27 +554,33 @@ export function createReviewDiscoveryReceiving(options: {
           if (Date.now() < nextRecoveryAt) return null;
           const end = Math.min(cursor + 32, 4096);
           const heads = await readReviewDiscoveryJournalHeads(client, cursor, end);
-          const received = await client.query<{ partition_no: number; acknowledged: string }>(
-            `SELECT partition_no,acknowledged::text FROM search.review_discovery_receiving WHERE ${targetWhere}
-             AND partition_no >= $6 AND partition_no < $7 AND status='ready'`,
+          const received = await client.query<{ partition_no: number; acknowledged: string | null }>(
+            `SELECT partition_no,CASE WHEN status='ready' THEN acknowledged::text END AS acknowledged
+             FROM search.review_discovery_receiving WHERE ${targetWhere} AND partition_no >= $6 AND partition_no < $7`,
             [...values, cursor, end],
           );
-          const acknowledged = new Map(received.rows.map((row) => [row.partition_no, BigInt(row.acknowledged)]));
+          const acknowledged = new Map(
+            received.rows.map((row) => [row.partition_no, row.acknowledged === null ? null : BigInt(row.acknowledged)]),
+          );
+          for (let home = cursor; home < end; home++)
+            if (!acknowledged.has(home) && initial?.[home - cursor] === '1') acknowledged.set(home, 0n);
           let candidate = cursor;
           while (candidate < end && acknowledged.get(candidate) === (heads.get(candidate) ?? 0n)) candidate++;
+          if (source) {
+            let last = candidate;
+            while (last < end && !acknowledged.has(last) && (heads.get(last) ?? 0n) === 0n) last++;
+            if (last > candidate) return { cursor, first: candidate, end: last };
+          }
           selected = candidate < end ? candidate : null;
           successor = selected === null ? end : selected + 1;
           if (selected === null) nextRecoveryAt = Date.now() + 2000;
         }
-        await client.query(
-          `INSERT INTO search.review_discovery_receiving_scan(prefix,generation,index_uuid,incarnation,meaning,partition_no)
-           VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (prefix,generation,index_uuid,incarnation,meaning)
-           DO UPDATE SET partition_no=EXCLUDED.partition_no`,
-          [...values, successor % 4096],
-        );
+        await advanceCursor(client, successor);
         return selected;
       });
-      if (home !== null) return receive(home, deadline);
+      if (selection === null) return;
+      if (typeof selection === 'number') return receive(selection, deadline);
+      return initializeEmpty(selection.cursor, selection.first, selection.end, deadline);
     });
   }
   return {
