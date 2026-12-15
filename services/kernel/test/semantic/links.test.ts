@@ -746,10 +746,11 @@ test('overlapping ordered grants pair initial inverse and Page membership with i
       routeOf(accounts.editor),
       accounts.editor,
     ]);
+    const originalLabels = { en: 'One shared owner' };
     const tag = await call('POST', '/v1/subjects', {
       token: 'editor',
       key: key(),
-      body: { type: 'skos:Concept', labels: { en: 'One shared owner' } },
+      body: { type: 'skos:Concept', labels: originalLabels },
     });
     expect(tag.response.status).toBe(201);
     const target = tag.body.subject.id as string;
@@ -919,11 +920,15 @@ test('overlapping ordered grants pair initial inverse and Page membership with i
     expect(
       (
         await admin.query(
-          'SELECT order_key,target_revision FROM semantic.outbound_link WHERE subject_id=$1 AND target_subject_id=$2',
+          `SELECT order_key,target_revision,present FROM semantic.outbound_link
+           WHERE subject_id=$1 AND target_subject_id=$2 ORDER BY present`,
           [holders.get(delayed), target],
         )
       ).rows,
-    ).toEqual([{ order_key: labelOrderKey(labels), target_revision: 2 }]);
+    ).toEqual([
+      { order_key: labelOrderKey(originalLabels), target_revision: 0, present: false },
+      { order_key: labelOrderKey(labels), target_revision: 2, present: true },
+    ]);
   } finally {
     relays.resume();
   }
