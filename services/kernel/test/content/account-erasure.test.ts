@@ -400,6 +400,18 @@ test('Content erasure waits for held Knowledge and leaves unrelated late work pe
   }, 'held Knowledge to withhold the upload phase');
   const first = (await progress())!;
   expect(first.content_found).toBe(true);
+  // A held document must not pin a governance worker while awaiting the next page.
+  await f.waitUntil(async () => {
+    const prefix = `content-account-erasure:${person.accountId}:knowledge:`;
+    const delayed = await pool.query(
+      `SELECT 1 FROM dbos.workflow_status page, dbos.workflow_status successor
+       WHERE page.workflow_uuid=$1 AND page.status='SUCCESS'
+         AND successor.workflow_uuid=$2 AND successor.status='DELAYED'
+         AND successor.queue_name='governance' AND successor.delay_until_epoch_ms>successor.created_at`,
+      [prefix + (BigInt(first.step) - 1n), prefix + first.step],
+    );
+    return delayed.rowCount === 1;
+  }, 'the completed Knowledge page to hand its retry to the governance queue');
   expect((await readErasureStatus(system.database.pool, person.accountId))?.participants.content?.outcome).toBe(
     'pending',
   );
@@ -651,6 +663,15 @@ test("a moderator's recent statements are acknowledged as one retention exceptio
     .map(({ decidedAt }) => new Date(decidedAt.getTime() + 183 * 86400000))
     .sort((a, b) => a.getTime() - b.getTime());
   expect(new Date(retained[0]!.expiresAt).getTime()).toBe(dueAt[1]!.getTime());
+  await f.waitUntil(async () => {
+    const { rowCount } = await system.database.pool.query(
+      `SELECT 1 FROM dbos.workflow_status
+       WHERE workflow_uuid=$1 AND name='content.account-erasure.retention'
+         AND queue_name='governance' AND status='DELAYED' AND delay_until_epoch_ms >= $2`,
+      [`content-account-erasure:${person.accountId}:retention:${dueAt[0]!.toISOString()}`, dueAt[0]!.getTime()],
+    );
+    return rowCount === 1;
+  }, 'statement retention to leave the governance worker free until the earliest expiry');
 
   const firstPurge = await purgeAccountStatementsPage({ pool: system.database.pool }, person.accountId, {
     asOf: new Date(dueAt[0]!.getTime() + 1),

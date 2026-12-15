@@ -1115,7 +1115,11 @@ earliest remaining expiry as `nextDueAt`.
 
 The tombstone consumer closes the account's locator fence before paging memberships, archived revisions,
 community records and notices, then waits for Rating's own tombstone purge. It rechecks any pending phase and the
-rating completion status after a durable ten-minute delay. Before acknowledgement it probes the member and
+rating completion status after a durable ten-minute delay. The governance queue holds the next page until
+its delay expires and schedules each ban-reason purge at its own due time. The preceding page can finish
+as soon as its successor is durable. Repeating the handoff uses the same workflow ID and keeps the first
+scheduled time. The purge checks the owner clock again before touching retained data.
+Before acknowledgement the participant probes the member and
 revision locators, party locators, inbox notices, seen marker and unresolved late-item frontier. It allows only
 `ban_actor` locators whose reason is covered by the one retention exception. An account with no located community
 rows and no prior vote is acknowledged as `community: none`; otherwise it is `community: erased`. Replayed

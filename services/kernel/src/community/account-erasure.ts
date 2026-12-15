@@ -449,6 +449,20 @@ async function step(
   return { phase: nextPhase, step: expectedStep + 1, ...(delayMs ? { delayMs } : {}) };
 }
 
+async function enqueueRetention(context: WorkContext, accountId: string, step: number, dueAt: string) {
+  await context.client.enqueue(
+    {
+      workflowName: retentionWorkflow,
+      queueName: 'governance',
+      workflowID: `${workflowId(accountId, 'complete', step)}:retention:${dueAt}`,
+      workflowIDReusePolicy: 'return-existing',
+      delaySeconds: Math.max(0, Date.parse(dueAt) - context.clock().getTime()) / 1000,
+    },
+    accountId,
+    dueAt,
+  );
+}
+
 async function enqueue(context: WorkContext, accountId: string, next: Exclude<Continuation, null>) {
   await context.client.enqueue(
     {
@@ -456,6 +470,8 @@ async function enqueue(context: WorkContext, accountId: string, next: Exclude<Co
       queueName: 'governance',
       workflowID: workflowId(accountId, next.phase, next.step),
       workflowIDReusePolicy: 'return-existing',
+      // Persist the wait on the successor so this page can release its governance slot.
+      ...(next.delayMs ? { delaySeconds: next.delayMs / 1000 } : {}),
     },
     accountId,
     next.step,
@@ -495,20 +511,9 @@ export function registerCommunityAccountErasureWork(context: WorkContext, ambien
       const next = await run(accountId, expectedStep);
       if (!next) return;
       if (next.phase === 'complete') {
-        if (next.retentionAt)
-          await context.client.enqueue(
-            {
-              workflowName: retentionWorkflow,
-              queueName: 'governance',
-              workflowID: `${workflowId(accountId, 'complete', next.step)}:retention:${next.retentionAt}`,
-              workflowIDReusePolicy: 'return-existing',
-            },
-            accountId,
-            next.retentionAt,
-          );
+        if (next.retentionAt) await enqueueRetention(context, accountId, next.step, next.retentionAt);
         return;
       }
-      if (next.delayMs) await DBOS.sleep(next.delayMs);
       await enqueue(context, accountId, next);
     },
     { name: workflow },
@@ -531,6 +536,7 @@ export function registerCommunityAccountErasureWork(context: WorkContext, ambien
     async (accountId: string, firstDueAt: string) => {
       let dueAt = firstDueAt;
       for (;;) {
+        // The queue schedules the expiry. Recheck the owner clock in case it moved back.
         const waitMs = Date.parse(dueAt) - context.clock().getTime();
         if (waitMs > 0) await DBOS.sleep(waitMs);
         let after: CommunityRecordsCursor | null = null;
@@ -548,16 +554,7 @@ export function registerCommunityAccountErasureWork(context: WorkContext, ambien
           dueAt = nextDueAt;
           continue;
         }
-        await context.client.enqueue(
-          {
-            workflowName: retentionWorkflow,
-            queueName: 'governance',
-            workflowID: `${workflowId(accountId, 'complete', 0)}:retention:${nextDueAt}`,
-            workflowIDReusePolicy: 'return-existing',
-          },
-          accountId,
-          nextDueAt,
-        );
+        await enqueueRetention(context, accountId, 0, nextDueAt);
         return;
       }
     },

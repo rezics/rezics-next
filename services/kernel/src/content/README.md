@@ -3852,6 +3852,11 @@ commits. The participant processes at most 50 keys per page and never holds a co
 Locator effects add one locked point read, or one insert for the account's first locator; closing the fence is one
 account-partition statement.
 
+Pending pages enqueue their existing successor with its delay in the governance queue. A retained moderation
+statement schedules its purge the same way using the earliest remaining expiry. This releases the running
+workflow's place while keeping the work durable. Repeated handoffs retain the first scheduled time for the
+same workflow ID. Each purge checks the owner clock again before clearing statements.
+
 The retention inventory is:
 
 | Store                                                   | Erasure disposition                                                                                                                                                         | Retained data and purpose                                                                                                             | Trigger                                                        |
