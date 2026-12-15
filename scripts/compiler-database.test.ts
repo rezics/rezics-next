@@ -243,12 +243,13 @@ test('timeout requests reconcile through exact container and volume evidence', (
     ],
     (args) => {
       calls.push(args);
-      if (args[0] === 'ps') {
-        if (args.at(-1) === `label=${COMPILER_NONCE_LABEL}=nonce-timeout`) return listed ? 'container-1' : '';
+      if (args[0] === 'ps' && args.at(-1) === `label=${COMPILER_NONCE_LABEL}=nonce-timeout`)
+        return listed ? 'container-1' : '';
+      if (args[0] === 'rm') {
+        // The daemon completed the removal even though the caller timed out.
         listed = false;
-        return '';
+        throw new Error('docker rm ETIMEDOUT');
       }
-      if (args[0] === 'rm') throw new Error('docker rm ETIMEDOUT');
       return '';
     },
   );
@@ -334,7 +335,7 @@ test('signal-path compiler cleanup stays detached so SIGKILL cannot abort it', (
   const source = readFileSync(new URL('./compiler-database.ts', import.meta.url), 'utf8');
   expect(source).toContain('beginDetachedDockerRm(container)');
   expect(source).toContain('remove(false)');
-  expect(source).toContain('settleCompilerDatabaseRemoval(container)');
+  expect(source).toContain('settleCompilerDatabaseRemoval(container, process.pid, docker, attemptNonces)');
 });
 
 test('isolated stack attachment uses container identity, never a Linux ns path as a network name', () => {
