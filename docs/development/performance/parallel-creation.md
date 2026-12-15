@@ -486,3 +486,42 @@ offers in both directions. Symmetric order balances a linear trend in
 ordinal position. Longer carryover, changing populations and variable
 time between offers can still bias the effect. Inspect each pair and the
 unmodified co-resident owners. Keep these observations out of qualification.
+
+### Why six writer connections still delivered 42 writes/s
+
+On A, allocationA dedicated four connections to ordinary reads and six
+each to Search and writes. The installed separate-pool policy in
+pricedThreadA gave them eight, four and four. Both ran two listeners,
+18 worker sessions with seven on the relation thread, 240 writers and
+60 s offers. The later build included the Subject repair revision and
+checkpoint changes. Treat this as a test of sufficiency. The two runs
+cannot isolate the effect of the split.
+
+| Allocation and offer | Timely creations/s | HTTP 201s with no 40001 / with at least one | Mean data ms in those groups | Writer / Search / Detail slots |
+| --- | ---: | ---: | ---: | ---: |
+| Four, 105 writes/s | 69.35 | 3,089 / 1,085 | 29.27 / 63.90 | 2.70 / 0 / 0 |
+| Six, 105 writes/s | 81.20 | 3,595 / 1,293 | 26.07 / 60.93 | 2.90 / 0 / 0 |
+| Four, 600/s | 47.42 | 2,180 / 678 | 44.82 / 104.61 | 2.84 / 2.94 / 1.46 |
+| Six, 600/s | 47.57 | 2,148 / 724 | 51.36 / 118.18 | 3.30 / 5.22 / 1.42 |
+| Four, 1,000/s | 42.50 | 1,985 / 581 | 57.42 / 121.67 | 3.25 / 3.61 / 2.05 |
+| Six, 1,000/s | 42.43 | 1,916 / 649 | 60.65 / 143.54 | 3.71 / 5.73 / 1.87 |
+
+Use [listener_service.csv](models/listener_service.csv), weighting each mean
+by the corresponding number of responses. These groups separate observed
+serialization errors. They differ in when and where the work ran. Even pricing
+every write at the mean of the uninterrupted visits, the mixed offer on
+six connections would need 6.065 at 100/s. The 1,000/s arm completed
+712.15 Detail, 137.78 ranked visits and 42.43 creations per second, with
+6,402 failures, 56 late successes, zero missed starts and zero incorrect
+results. All 2,567 commits reached both indexes within 5.079 s. During
+the offer the listener group used 1.54 cores and the full run used 9.55.
+
+The [rank costs](models/rank_service.csv) locate much of the increase in
+session time. At 600/s with four Search sessions, 10,345 visits reported
+reuse and 7,849 had a data charge. They used 2.31 slots. With six, 10,683
+reported reuse and 6,867 had a data charge. They used 4.73 slots. The
+remaining Search visits cost 0.63 and 0.50 slots respectively. This
+contradicts an explanation based only on extra cold openings. Compare the
+top-level disclosure execution with the client duration on the same run.
+Keep data occupancy distinct from listener work. Compare four listeners
+at the original 16 sessions before spending additional sessions.

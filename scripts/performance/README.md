@@ -577,6 +577,29 @@ and can overlap command phases. Compute
 totals separately for completed and refused requests. Repeat without attribution tools
 for the acceptance run.
 
+For new signed Create captures, `conflicts` groups SQLSTATE `40001` by the reported
+reason and detection site. The first observation charges all connection time since
+request entry. Each later one charges only the increase since the preceding failure.
+This includes preceding reads and may include the previous rollback. It excludes
+connection time after the last observed failure. These intervals partition a prefix
+of the paid visit. They cannot identify the full dependency or predict the time
+saved by avoiding a retry. Use `parallel_service.py conflicts series=PATH` for
+site counts and connection time by final HTTP status. The ordinary listener
+reduction separates successful visits with zero and positive serialization errors.
+
+For a priced listener, `parallel_service.py ranks series=PATH` groups the visits
+that report public rank reuse and all remaining rank traffic. A paid visit has
+positive connection time. When a visit finishes a named rank statement,
+`rankClock` records its call count, client duration and milliseconds since
+the existing database disclosure clock, summed across calls. This sample is
+inside the statement. The remaining interval can include further execution,
+reply transport, scheduling, parsing and millisecond clock error. With
+`KERNEL_CHECK_STATEMENTS=1`, compare top-level PostgreSQL planning and
+execution only after checking counts and counter continuity. The server
+interval includes setup probes and drain. Listener cohorts use visit start
+in the offer. Retain boundary differences and avoid attributing their full
+difference to a particular thread.
+
 On a matching check-host slice, `samples.json` records cumulative `cpuUs` for the complete run,
 the application scope including the issuer, and the bound PostgreSQL container. Compare deltas
 on the same interval, retain the sampling offsets, and count the application and database

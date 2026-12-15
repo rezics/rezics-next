@@ -51,6 +51,33 @@ function rankVisit(request) {
   }
 }
 
+// A serialization failure can surface well after the conflicting access.
+// Count the detection site and the connection time paid up to that point.
+// Retain neither the server context nor the statement, its values or keys.
+function birthConflict(input, error) {
+  const query = typeof input === 'string' ? input : input?.text;
+  const context = error.where ?? '';
+  const reason = /read\/write dependencies/.test(error.message)
+    ? 'dependency'
+    : /concurrent (?:update|delete)/.test(error.message)
+      ? 'concurrent'
+      : 'unknown';
+  let site = 'other';
+  if (/search\.(?:maintain_freshness_home|capture_freshness_position)/.test(context)) site = 'freshness';
+  else if (/access\./.test(context)) site = 'access';
+  else if (/identity_(?:epoch|basis|birth)/.test(context)) site = 'identity';
+  else if (/source_set|history_source/.test(context)) site = 'sources';
+  else if (/semantic\./.test(context)) site = 'semantic';
+  else if (/^\s*COMMIT\b/i.test(query)) site = 'commit';
+  else if (/semantic\.create_subject_and_revision/.test(query)) site = 'opening';
+  else if (/semantic\.initialize_identity_birth/.test(query)) site = 'identity';
+  else if (/semantic\.write_initial_book_body/.test(query)) site = 'facts';
+  else if (/source_set|history_source/.test(query)) site = 'sources';
+  else if (/access\.(?:resource_role|resource_initialization)/.test(query)) site = 'roles';
+  else if (/UPDATE\s+core\.partition\b/i.test(query)) site = 'fence';
+  return reason + '/' + site;
+}
+
 function attach(pool, listener, record) {
   pool.on('remove', () => backend.closed++);
   // A queued pg checkout can be fulfilled on the previous borrower's call
@@ -88,24 +115,49 @@ function attach(pool, listener, record) {
     client.query = function (...args) {
       const row = currentVisit();
       if (!row) return Reflect.apply(query, this, args);
-      const end = row.intervals.begin(performance.now());
-      const settle = (error) => {
+      const started = performance.now();
+      const end = row.intervals.begin(started);
+      const statement = args[0]?.name;
+      const settle = (error, result) => {
         if (row.closed) return;
-        end(performance.now());
-        if (error?.code === '40001') row.retries++;
+        const finished = performance.now();
+        end(finished);
+        // The rank query already returns a disclosure clock. Sample it in
+        // the disposable listener without changing the plan or the payload.
+        if (!error && statement === 'search_public_book_session_v3') {
+          const at = result?.rows?.[0]?.atMs;
+          if (Number.isSafeInteger(at)) {
+            const span = (row.rankClock ??= { calls: 0, elapsed: 0, afterSample: 0 });
+            span.calls++;
+            span.elapsed = ms(span.elapsed + finished - started);
+            span.afterSample += Date.now() - at;
+          }
+        }
+        if (error?.code === '40001') {
+          row.retries++;
+          if (row.kind === 'birth') {
+            const paid = row.data + row.active * performance.now();
+            const sites = (row.conflicts ??= {});
+            const site = birthConflict(args[0], error);
+            const charge = (sites[site] ??= { count: 0, data: 0 });
+            charge.count++;
+            charge.data = ms(charge.data + paid - (row.priorPaid ?? 0));
+            row.priorPaid = paid;
+          }
+        }
         if (error?.code === '40P01') row.deadlocks++;
       };
       try {
         const callback = args.at(-1);
         if (typeof callback === 'function') {
           args[args.length - 1] = function (...result) {
-            settle(result[0]);
+            settle(result[0], result[1]);
             return Reflect.apply(callback, this, result);
           };
           return Reflect.apply(query, this, args);
         }
         const pending = Reflect.apply(query, this, args);
-        if (typeof pending?.then === 'function') pending.then(() => settle(), settle);
+        if (typeof pending?.then === 'function') pending.then((result) => settle(undefined, result), settle);
         else settle();
         return pending;
       } catch (error) {
@@ -246,6 +298,8 @@ const fields = [
   'grants',
   'refusals',
   'rejection',
+  'conflicts',
+  'rankClock',
 ];
 const ms = (v) => Math.round(v * 1000) / 1000;
 
@@ -294,6 +348,8 @@ export async function serve(plan, listener, signal, ready) {
         row.grants,
         row.refusals,
         row.status === 503 ? row.rejection : undefined,
+        row.conflicts,
+        row.rankClock,
       ]) + '\n';
     if (buffer.length >= 256 * 1024) flush();
   }

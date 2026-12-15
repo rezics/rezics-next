@@ -36,6 +36,18 @@ class TestDemand(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measure({'tables': rows}, 'semantic.subject')
 
+    def test_rank_service_avoids_nested_double_counting_and_detects_eviction(self):
+        def capture(calls, evictions):
+            q = dict(operation='book-rank', toplevel=True, calls=calls, planning=1, execution=calls * 4,
+                     hits=300 * calls, custom=0, generic=calls)
+            return dict(info=dict(stats_reset=1, dealloc=evictions),
+                        queries=[q, dict(q, toplevel=False), dict(q, operation=None)])
+        result = parallel_service.rank_statements(capture(1, 0), capture(9, 0))
+        self.assertEqual((result['calls'], result['execution'], result['planning']), (8, 32, 0))
+        for current in (capture(9, 1), capture(0, 0)):
+            with self.assertRaises(ValueError):
+                parallel_service.rank_statements(capture(1, 0), current)
+
     def test_listener_cost_includes_refused_writers_and_closing_tail(self):
         fields = ['listener', 'kind', 'at', 'status', 'command', 'retries', 'bearer', 'data', 'normal',
                   'elapsed', 'queued', 'sqlBusy', 'rejection']
@@ -49,6 +61,19 @@ class TestDemand(unittest.TestCase):
         self.assertEqual((bill[1]['paid'], bill[1]['search'], bill[1]['detail']), (3, 3, 3))
         self.assertEqual((bill[1]['created'], bill[1]['refused'], bill[1]['bearer'], bill[1]['commit']), (1, 1, 2, 4))
         self.assertFalse(bill[2])
+        self.assertEqual((bill[1]['clean'], bill[1]['retried'], bill[1]['retried_data']), (0, 1, 3))
+        with self.assertRaises(ValueError):
+            parallel_service.writer_intervals(trace, 2, 1000, 1, Counter())
+        parts = Counter()
+        capture = {**trace, 'fields': [*fields, 'conflicts'], 'rows': [[*row, None] for row in trace['rows']]}
+        site = dict(count=1, data=2)
+        capture['rows'][0][-1] = {'dependency/commit': site}
+        parallel_service.writer_intervals(capture, 2, 1000, 1, parts)
+        self.assertEqual(parts[(201, 'dependency', 'commit'), 'data'], 2)
+        for update in ({'data': 4}, {'data': -1}, {'data': 0, 'count': 2}):
+            site.update(update)
+            with self.assertRaises(ValueError):
+                parallel_service.writer_intervals(capture, 2, 1000, 1, Counter())
         with self.assertRaises(ValueError):
             parallel_service.writer_intervals(trace, 1, 1000, 1)
         with self.assertRaises(ValueError):

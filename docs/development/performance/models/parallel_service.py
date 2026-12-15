@@ -158,12 +158,14 @@ def probes(series, path):
                        **{k: b[k] - a[k] for k in a})
 
 
-def writer_intervals(trace, listeners, start, seconds):
+def writer_intervals(trace, listeners, start, seconds, sites=None):
     """Charge complete visits starting in this window, including returned failures and tail work."""
     count = Counter()
     output = {i: Counter() for i in range(1, listeners + 1)}
     if len(set(trace['fields'])) != len(trace['fields']):
         raise ValueError('Duplicate visit field')
+    if sites is not None and 'conflicts' not in trace['fields']:
+        raise ValueError('Missing foreground conflict evidence')
     for values in trace['rows']:
         row = dict(zip(trace['fields'], values, strict=True))
         listener = row['listener']
@@ -193,8 +195,29 @@ def writer_intervals(trace, listeners, start, seconds):
         costs['data'] += row['data']
         costs['normal'] += row['normal']
         costs['bearer'] += row['bearer']
+        if sites is not None:
+            count_sites = 0
+            occupied_ms = 0
+            for key, charge in (row['conflicts'] or {}).items():
+                reason, site = key.split('/')
+                ms, n = charge['data'], charge['count']
+                if (reason not in ('concurrent', 'dependency', 'unknown') or
+                        site not in ('freshness', 'access', 'identity', 'sources', 'semantic', 'commit',
+                                     'opening', 'facts', 'roles', 'fence', 'other') or
+                        not math.isfinite(ms) or ms < 0 or type(n) is not int or n <= 0):
+                    raise ValueError('Invalid writer conflict evidence')
+                count_sites += n
+                occupied_ms += ms
+                tag = row['status'], reason, site
+                sites[tag, 'count'] += n
+                sites[tag, 'data'] += ms
+            if count_sites != row['retries'] or occupied_ms > row['data'] + 0.001 * (1 + count_sites):
+                raise ValueError('Unreconciled writer conflict count or price')
         if row['status'] == 201:
             costs['created'] += 1
+            kind = 'retried' if row['retries'] else 'clean'
+            costs[kind] += 1
+            costs[kind + '_data'] += row['data']
             costs['paid'] += row['data']
             costs['elapsed'] += row['elapsed']
             costs['queued'] += row['queued']
@@ -210,17 +233,27 @@ def writer_intervals(trace, listeners, start, seconds):
     return output
 
 
-def listeners(series, path):
+def listeners(series, path, conflicts=False):
     trace = read(path / 'visits.json')
     arms = sorted(score(series, p.parent) for p in path.glob('book-*/proof.json'))
     if not arms:
         raise ValueError('No native arms')
     for number, (start, arm) in enumerate(arms):
         seconds = arm['seconds']
-        observations = writer_intervals(trace, arm['listeners'], start, seconds)
+        sites = Counter() if conflicts else None
+        observations = writer_intervals(trace, arm['listeners'], start, seconds, sites)
+        if sites is not None:
+            for tag in sorted({key[0] for key in sites}):
+                status, reason, site = tag
+                yield dict(series=series, arm=number, rate=arm['rate'], births=arm['births'], status=status,
+                           reason=reason, site=site, count=sites[tag, 'count'], data_ms=round(sites[tag, 'data'], 3))
+            continue
         for listener, costs in observations.items():
             yield dict(series=series, arm=number, rate=arm['rate'], seconds=seconds, listener=listener,
                        **{key: costs[key] for key in ('visits', 'created', 'refused', 'other', 'retries')},
+                       **{key: costs[key] for key in ('clean', 'retried')},
+                       **{key + '_ms': round(costs[key + '_data'] / costs[key], 3) if costs[key] else None
+                          for key in ('clean', 'retried')},
                        **{key + '_slots': round(costs[key] / (1000 * seconds), 4)
                           for key in ('data', 'detail', 'search', 'unassigned', 'normal', 'bearer')},
                        **{key + '_ms': round(costs[key] / costs['created'], 3) if costs['created'] else None
@@ -229,9 +262,65 @@ def listeners(series, path):
                                       'commit', 'contention_pause', 'retry_admission')})
 
 
+def rank_statements(before, after):
+    """PostgreSQL service for the complete read-only disclosure statement."""
+    if before['info'] != after['info'] or after['info']['stats_reset'] is None:
+        raise ValueError('Evicted or reset statement prices')
+    totals = Counter()
+    for side, sign in ((before, -1), (after, 1)):
+        for q in side['queries']:
+            if q.get('operation') == 'book-rank' and q['toplevel']:
+                for key in ('calls', 'planning', 'execution', 'hits', 'custom', 'generic'):
+                    totals[key] += sign * q[key]
+    if any(not math.isfinite(n) or n < 0 for n in totals.values()):
+        raise ValueError('Invalid statement delta')
+    return totals
+
+
+def rank_prices(series, path):
+    trace = read(path / 'visits.json')
+    if len(set(trace['fields'])) != len(trace['fields']):
+        raise ValueError('Duplicate visit field')
+    rows = [dict(zip(trace['fields'], values, strict=True)) for values in trace['rows']]
+    arms = sorted((score(series, p.parent), p.parent) for p in path.glob('book-*/proof.json'))
+    for ordinal, ((start, arm), directory) in enumerate(arms):
+        costs = Counter()
+        stop = start + arm['seconds'] * 1000
+        for r in rows:
+            if not start <= r['at'] < stop or r['kind'] not in ('first', 'next', 'rank', 'probe'):
+                continue
+            reused = any(step.endswith('/session_reused') for step in (r['decisions'] or []))
+            lane = 'warm' if reused else 'remaining'
+            costs[lane] += 1
+            costs[lane + '_paid'] += int(r['data'] > 0)
+            costs[lane + '_data'] += r['data']
+            costs[lane + '_calls'] += r['calls']
+            clock = r.get('rankClock')
+            if clock:
+                if (not 0 < clock['calls'] <= r['calls'] or clock['elapsed'] < 0
+                        or clock['elapsed'] > r['sqlSum'] + 0.001 * (1 + clock['calls'])):
+                    raise ValueError('Rank charge outside observed statements')
+                costs.update(clock)
+        if not costs['warm']:
+            continue
+        pg = Counter()
+        if arm['statements'] and 'rankClock' in trace['fields']:
+            pg = rank_statements(*(read(directory / ('tables-' + name + '.json'))['statements']
+                                   for name in ('before', 'drained')))
+        yield dict(series=series, arm=ordinal, rate=arm['rate'], seconds=arm['seconds'],
+                   **{k: costs[k] for k in ('warm', 'warm_paid', 'warm_calls', 'remaining', 'remaining_paid',
+                                            'remaining_calls')},
+                   **{k + '_slots': round(costs[k + '_data'] / (1000 * arm['seconds']), 5)
+                      for k in ('warm', 'remaining')},
+                   **{k: round(costs[k], 3) if 'rankClock' in trace['fields'] else ''
+                      for k in ('calls', 'elapsed', 'afterSample')},
+                   **{'pg_' + k: round(pg[k], 3) if pg else ''
+                      for k in ('calls', 'planning', 'execution', 'hits', 'custom', 'generic')})
+
+
 def main(mode, inputs):
     reduce = {'commands': command, 'relays': relay, 'budgets': budgets, 'probes': probes,
-              'listeners': listeners}[mode]
+              'listeners': listeners, 'conflicts': lambda s, p: listeners(s, p, True), 'ranks': rank_prices}[mode]
     writer = None
     for arg in inputs:
         series, path = arg.split('=', 1)

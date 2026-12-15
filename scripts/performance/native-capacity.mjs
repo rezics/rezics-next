@@ -100,6 +100,7 @@ async function statementCosts(pool) {
       return {
         ...row,
         verb: verb ?? 'OTHER',
+        ...(query?.includes('/* search:public-book-session */') && { operation: 'book-rank' }),
         relations: [...new Set(names.filter((name) => relations.has(name)))].slice(0, 8),
         procedures: [...new Set(names.filter((name) => known.has(name)))].slice(0, 8),
       };
