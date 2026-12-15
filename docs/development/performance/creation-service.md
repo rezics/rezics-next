@@ -1267,6 +1267,94 @@ thread count and clock rate. The issuer's final CPU counters include the gap aft
 last sample. Match each arm to its writer admission record and reconcile against the
 [whole check](models/capacity_service.csv). Retain both orders and disclosure failures.
 
+## How much of a creation is writing the final rows?
+
+At `ed86c5f862c0e`, `layout2A` and `layout2C` priced the
+[complete installation](engineering-precedents.md#which-part-of-an-original-can-be-compiled).
+Before running, use 8 ms of writer database CPU against 22.64 ms in the first
+mixed arm as a design point. If persisting even a precomputed result consumes
+35.4% of the signed database cost in both orders, stop treating a compiler
+over the same final tables as the sole solution. Passing this screen only
+earns a budget for the omitted decisions.
+
+Use durable PostgreSQL, a synthetic keyword, sixteen signed actors and 3,500
+existing Books created by the ordinary route. Present one label, the keyword
+and a quantity, then add a second language. Check revision, labels, keyword,
+placement and native grant, opening and fence calls. For the same actor,
+idempotency key, input and home on a separate starting clone, time the real
+application request including rate, authorization, retries, durable receipt
+and reply. IDs and transaction addresses are allocated independently.
+There is no external HTTP socket, concurrent audience, relay or search engine.
+
+In the disposable database only, select the final visible rows by the
+creating Subject's transaction, corroborated by its receipt and three events.
+Use distinct homes. Scouting just two real creations missed
+`search.freshness_positions` and invalidated the first trial. Use the full
+seed cohort to prepare copies before capturing more originals. Enumerate
+all 1,104 non-system root tables again after capture and reject any additional
+kind. Both runs touched 48 kinds with 155 indexes. The freshness row occurred
+in 282 originals on A and 288 on C. The History seal appeared in 642 and 645.
+
+After 32 warmups, use 80 originals per block. Visit the four width and
+language combinations in both orders. Within each block run signed, staging
+read, physical install, then use the opposite order in the second half.
+The install uses one prepared statement with typed writes into populated
+copies with the same check constraints and indexes. It retains serializable
+isolation and a separate synchronous commit. Compare every captured key
+and all final columns after the run. A matched 42,556 rows, C matched 42,565,
+and both verified eight selected signed replays. The copies lack foreign
+keys and user triggers. Capture omits deletions, overwritten intermediate
+versions, other transactions and later delivery. Neither the copy nor
+the staging read can substitute for a command. Do not deduct staging cost.
+
+| Four writers, one label | Signed / staging / install PG CPU ms | Install share | Signed / install elapsed ms | Extra openings per 80 signed / install |
+| --- | ---: | ---: | ---: | ---: |
+| A forward | 19.39 / 0.62 / 3.61 | 18.62% | 31.62 / 5.47 | 22 / 3 |
+| A reverse | 16.48 / 0.46 / 3.41 | 20.70% | 26.92 / 4.79 | 14 / 0 |
+| C forward | 16.84 / 0.60 / 3.93 | 23.35% | 33.22 / 18.09 | 18 / 1 |
+| C reverse | 14.93 / 0.45 / 3.81 | 25.55% | 40.88 / 21.23 | 12 / 0 |
+
+The [prices](models/creation_layout.csv) include failed attempts in block
+CPU and elapsed time. PostgreSQL includes background activity. For example,
+one writer on A in reverse order used 27.29 ms of aggregate PostgreSQL CPU in
+25.09 ms of elapsed time per signed request. Openings count observed starts
+of the owner operation, excluding earlier authorization failures. Elapsed
+is the mean complete operation time, with concurrent calls overlapping.
+No final-attempt body measurement enters the comparison. Database work
+and elapsed time change differently across hosts. The difference includes
+real grants, repeated attempts, intermediate writes and the missing checks.
+It cannot be attributed to a particular trigger or to precomputation alone.
+
+### How much work can the real decisions add?
+
+Let P be the mixed writer's database CPU and Q its runnable wait in ms per
+physical original. Suppose each ms of CPU removed recovers one permit-ms
+plus a fraction t of the proportional wait Q/P. With CPU and permit deficits
+C and H, the maximum remaining writer database budget is
+`P − max(0, C, H / (1 + t × Q/P))`. Subtract independently recovered costs
+from their own deficits first. Include any new work and displaced reads.
+The following sensitivity transfers both A price ratios above to P while
+holding all other prices fixed. The signed denominator includes additional
+database roles. This transfer is a hypothesis, not a measured floor.
+
+| A mixed arm | t | Writer budget ms | Remaining after physical share ms |
+| --- | ---: | ---: | ---: |
+| 1 | 0 | −0.06 | −4.75 to −4.28 |
+| 1 | 0.5 | 5.92 | 1.24 to 1.71 |
+| 1 | 1 | 9.41 | 4.72 to 5.20 |
+| 4 | 0 | 8.07 | 3.83 to 4.26 |
+| 4 | 0.5 | 10.91 | 6.68 to 7.10 |
+| 4 | 1 | 12.69 | 8.46 to 8.88 |
+
+Run `python3 -B models/creation_layout.py` against both retained ledgers.
+Pass `A="$E/layout2A.log" C="$E/layout2C.log"` to extract the original
+measurements. Neither order excludes the final rows on CPU alone. Even
+deleting all observed writer and listener runnable delays in arm 1 would
+account for at most 21.23 ms of the 22.70 ms shortfall if the clocks were
+disjoint. Require a change in actual foreground work as well. Retain the
+ordinary layout until an owner can price one derivation before commit and
+reuse its eligible results after commit under the live disclosure checks.
+
 ## Does a smaller group of operations explain an increase in throughput?
 
 Keep the full [offer](models/window_service.csv), [attempt](models/creation_occupancy.csv)

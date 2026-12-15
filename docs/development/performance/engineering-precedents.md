@@ -113,6 +113,25 @@ separate graph workload, protocol and revision; the 21.127B-triple WGPB run is n
 Detail/Search/Create with background publication. Do not equate a graph-query geometric mean with mixed API
 capacity, tails, or work per correct request.
 
+## Which part of an original can be compiled?
+
+[The Hekaton lookup experiment](https://www.microsoft.com/en-us/research/wp-content/uploads/2013/06/Hekaton-Sigmod2013-final.pdf#page=10)
+measured compiled procedures over a different storage and concurrency engine. Work per call
+changes the share spent entering the procedure and transaction. Grouping the old statements
+still leaves the work of their individual plans, callbacks, constraints and index writes.
+Measure the actual installed state and the decisions needed to produce it separately.
+Keep independent current decisions and durable commit in the service price.
+
+[DBToaster’s partial materialization](https://www.vldb.org/pvldb/vol5/p968_yanifahmad_vldb2012.pdf#page=6)
+decomposes a query into reusable maintained inputs and a remaining evaluation.
+For an original with an English label, keyword and word count, distinguish the local
+assertions from the present disclosure of the keyword target and the current release.
+Many pages and filters can use the same assertions. Neither the authority to show the
+target today nor its present label follows from the original. Price each additional
+maintained input on insert, correction, withdrawal, recovery and the cold read.
+Measure the result on the whole affected population, including entries that do not
+qualify for reuse.
+
 ## CPU scheduling and completion
 
 [Breakwater](https://www.usenix.org/conference/osdi20/presentation/cho)
