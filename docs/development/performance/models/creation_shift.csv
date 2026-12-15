@@ -1,0 +1,5 @@
+series,mixed,read,births,stamp,mixed_ms,mixed_open,mixed_create_changes,mixed_entry_changes,mixed_search_changes,mixed_workers_changes,read_ms,read_open,read_create_changes,read_entry_changes,read_search_changes,read_workers_changes,create_cpu,create_wait,entry_cpu,entry_wait,search_cpu,search_wait,workers_cpu,workers_wait,postgres,residual
+ownerBillC,2,1,2587,offer,30048,0,0,0,6,8,30311,0,0,0,0,14,20.43392,0.13022,0.92849,0.02093,3.16232,0.03148,15.49139,0.36664,40.86265,0.84653
+ownerBillC,2,1,2587,drained,44143,0,0,0,6,8,32519,0,0,0,0,14,20.43482,0.13022,0.92868,0.02093,3.29853,0.03184,18.21218,0.37752,43.79397,0.91976
+ownerBillC,3,4,2615,offer,30111,0,0,0,16,5,30139,0,0,0,2,5,19.93203,0.12045,0.81859,0.00903,3.85007,0.04006,14.89494,0.32783,40.68298,1.18736
+ownerBillC,3,4,2615,drained,46155,0,0,0,18,5,32546,0,0,0,2,5,20.18342,0.12236,0.84547,0.01052,4.19656,0.04124,18.16338,0.35116,44.87587,1.48704

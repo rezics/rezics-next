@@ -1,5 +1,6 @@
 import type { Preview } from '@storybook/react-vite';
 import { LocaleProvider } from '../src/components/locale.tsx';
+import { uiLocales } from '../src/i18n/copy.ts';
 import { configure } from 'storybook/test';
 import './preview.css';
 
@@ -11,7 +12,7 @@ const preview: Preview = {
     theme: { description: 'Color theme', toolbar: { title: 'Theme', icon: 'contrast', items: ['light', 'dark'] } },
     locale: {
       description: 'Locale',
-      toolbar: { title: 'Locale', items: ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] },
+      toolbar: { title: 'Locale', items: [...uiLocales] },
     },
   },
   initialGlobals: { theme: 'light', locale: 'en' },

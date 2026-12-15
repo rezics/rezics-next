@@ -12,6 +12,11 @@ Web can run alone. Set the matching URL on Web when using a different loopback p
 The full build uses relative refs and includes each index once. Each standalone server has its own preview,
 styles, component manifest and local story IDs.
 
+The Web manager forwards the user's toolbar globals to each ready child preview, including on direct links.
+Use the preview locale for interface copy. Keep authored content, explicit language examples and custom
+control values intact. Scripted interactions that require a specific language can pin it in story globals.
+The UI catalogue reads editor labels from Web message files at startup. Restart it after editing those files.
+
 Privacy contact appears at the bottom of the information sidebar on Home and Realm Home. In the catalogue,
 the link opens the standalone Auth preview in a new tab. The exact asset redirect serves `/auth/privacy-contact`,
 and the preview uses Auth's unavailable state for an unconfigured contact address.

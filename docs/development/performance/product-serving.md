@@ -8,6 +8,67 @@ Tune a component only when it can close a measured gap on a complete visit.
 [Product mix](../../goals/performance.capabilities.md#product-mix) ·
 [Release controls](../../goals/performance.md#acceptance) · [Unresolved outcomes](journey-status.md)
 
+## Which change could close the creation gap?
+
+Start from one new contribution arriving while someone reads, searches and follows a result.
+Count facts and relationships changed, distinct owners affected and independent decisions still
+needed at disclosure. Track each original from its authorised transaction and replayable receipt
+through its last required delivery. Count the work of all attempts once. A reader can share the
+published result. A retry can recover the same outcome. Neither event creates another original.
+
+The first decision is **which work ceases to recur**. For each cost, identify its multiplier
+before and after the change. Examples already exercised by this service include the following.
+
+| Repeated work | Replacement | Boundary that survives |
+| --- | --- | --- |
+| Revisit unrelated additions on every Next | [Check the original members](#cost-and-stopping-rules) of an eligible exhaustive window | Original order and expiry, a fresh First for a possible winner, live disclosure and withdrawal |
+| Rebuild the initial state for each receiver | [Interpret one committed original](knowledge-change.md#replace-repeated-announcements-with-private-settlement) and reuse eligible inputs | Each owner proves its own generation, exact destination, effects, checkpoint and recovery |
+| Decide unrestricted purchases per Post | [Decide the page together](#which-work-goes-away) on both sides of hydration | Real purchases for protected Posts, current ancestors, moderation, private state and reply access |
+| Scan unrelated Posts to resolve five Reviews | [Bound the raw keys first](parallel-diagnosis.md#why-two-scans-of-five-reviews-can-have-very-different-costs) | Preserve each column, order, sparse pages and authorization |
+
+The second decision is **whether the saving can buy the missing complete visits**. Use the
+[work, dependency and occupancy bounds](parallel-creation.md#which-work-can-advance-together).
+Verify which operations already overlap. Count shared CPU once and keep separate clocks for
+the critical path and each held resource. Parallel tasks can still contend for one backend,
+one original, a shared destination or the same CPUs. Moving work after the reply changes its
+deadline. It still consumes capacity.
+
+On A, [activeA](unified-capacity.md#price-the-whole-check) delivered 9.30 timely creations/s
+at 1,000 arrivals/s for 20 s. At 1,050 arrivals/s for 60 s the four
+[emptyA](creation-service.md#a-bounded-proof-of-empty-review-partitions) offers averaged
+79.69/s and peaked at 82.95/s. The four [siteClosureA](creation-service.md#one-initial-fact-and-source-proof)
+offers averaged 76.51/s. Those are different releases and observations. They establish
+neither a controlled tenfold improvement nor a regression caused by one change. On B the
+[first two cadenceSB offers](creation-service.md#when-to-release-the-next-subject-page)
+met all three rates and the physical deadline with different release clocks. The next two
+missed the creation floor. Keep that positive evidence separate from acceptance on A.
+
+With four writers and a timely share `f` per durable original, 100/s allows
+`40 × f` permit-ms per original. The ordinary siteClosureA offers need to recover
+10.68 and 13.19 ms and both still owe Search deliveries at the required rate.
+Even a free terminal comparison leaves the foreground work in place. A scheduling change
+must explain how it reduces actual critical-path waiting while keeping sufficient CPU
+and publication progress. A proposed change to the writer must price lost sharing or
+extra work at every receiver. Reject a standalone capacity proposal if even its
+optimistic bound cannot close the measured gap. Keep independent correctness, growth
+and recovery improvements with their own evidence.
+
+The third decision is **what result changes the model**. State the expected change in
+work, occupied time, complete visits and remaining debt before running a comparison.
+Check adoption, then work per attempt, attempts per original, overlap, runnable delay
+and downstream work. A failed prediction warrants another trial when the explanation
+changes the achievable bound. Preserve the counterexample and the useful implementation
+when it settles a narrower question.
+
+Compare the current service and its replacement on the same host under the same offered
+work, in both orders. Include every refusal, missed start, wrong answer, late acknowledgement,
+unconfirmed original and final drain. Keep the [fixed mix](models/window_service.csv),
+[product mix](../../goals/performance.capabilities.md#product-mix) and
+[interactive targets](../../goals/performance.md#product-experience-and-freshness)
+separate. Check complex relations, languages and conditions independently of the Book
+fixture. Use the original publication deadline and the
+[window contract](../../goals/performance.md#consistency-inside-a-published-window).
+
 ## Which Book visits count?
 
 Score the [submitted Book request and grant](../../research/first-public-book-journeys-codex.md)

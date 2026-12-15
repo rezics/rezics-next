@@ -1,4 +1,4 @@
-const uiLocales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const;
+export const uiLocales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const;
 type UiLocale = (typeof uiLocales)[number];
 
 /** Map the tag LocaleProvider already supplies onto an interface locale. */

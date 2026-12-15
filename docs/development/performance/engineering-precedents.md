@@ -112,3 +112,23 @@ required for this test. [Fluree benchmark manifests](https://github.com/fluree/b
 separate graph workload, protocol and revision; the 21.127B-triple WGPB run is not concurrent, authorized Rezics
 Detail/Search/Create with background publication. Do not equate a graph-query geometric mean with mixed API
 capacity, tails, or work per correct request.
+
+## CPU scheduling and completion
+
+[Breakwater](https://www.usenix.org/conference/osdi20/presentation/cho)
+uses queueing delay to regulate RPC credits. [Caladan](https://www.usenix.org/conference/osdi20/presentation/fried)
+measures interference between competing workloads and manages CPU placement.
+They motivate measuring the runnable delay of the listener and database
+backends separately. REZICS has durable cross-owner obligations. Declining
+an arrival, forgetting a pending publisher or borrowing another home’s
+receipt would change the measured service.
+
+Use the [Linux scheduler statistics](https://docs.kernel.org/scheduler/sched-stats.html)
+to separate CPU running time from waiting to run. A database sleeping on
+a lock, a socket or WAL can be absent from both clocks. A fixed-work
+reference helps detect changes in CPU price across experiments. Preserve
+the physical creation cohort through drain and compare both orders in the
+[creation experiments](creation-service.md#how-much-of-a-writers-wait-belongs-to-cpu-scheduling).
+Use [PostgreSQL connection parameters](https://www.postgresql.org/docs/19/libpq-connect.html)
+to select the local endpoint explicitly in the disposable transport
+control and verify the actual client mix before interpreting a result.

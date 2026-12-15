@@ -1,3 +1,4 @@
+import { editorMessages } from './editor-messages.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { StorybookConfig } from '@storybook/react-vite';
@@ -65,6 +66,7 @@ const config: StorybookConfig = {
   ],
   core: { disableTelemetry: true },
   async viteFinal(config) {
+    config.define = { ...config.define, __EDITOR_MESSAGES__: JSON.stringify(editorMessages()) };
     config.plugins ??= [];
     config.plugins.push(tailwindcss());
     config.optimizeDeps ??= {};

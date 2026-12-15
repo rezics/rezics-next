@@ -879,3 +879,457 @@ listener leaves 38.72, 38.67, 39.56 and 39.88 ms in the four offers.
 Even this optimistic relief leaves at most 1.20 ms of headroom per birth.
 Test possible work reductions against CPU for the whole offer, separately
 from the time that an individual transaction waits.
+
+## What can another original cost the service?
+
+Treat the writer permit as a limit on concurrency. The machine has a
+second limit on CPU spent by everyone, including readers, issuers, relays
+and both engines. Removing 99% of unretried transaction body time from
+the four mixed walPace2A windows would give a permit ceiling of 160.68/s
+if everything else stayed fixed. It cannot multiply the service by ten.
+
+Let N be all physical originals, M the timely durable replies drawn from
+that cohort, T seconds offered and C the CPU cores charged during the
+offer. Preserve the observed success fraction. To obtain 100 timely
+creations/s, another `max(0, 100 × N / M − N / T)` physical originals/s
+must complete. Call this difference X. At an eleven-core ceiling the
+available CPU time per extra original is `1000 × (11 − C) / X` ms for
+positive X. A shortfall in either read operation makes this allowance
+optimistic. Do not spend an idle database session as if it were an idle
+core.
+
+As a sensitivity, charge each extra original at the average CPU cost of
+the creation-only offer through the complete drain. The average includes
+fixed service and failed attempts. The [observations](models/creation_frontier.csv)
+compare each of the four windows with its own series' warmup. The ranges
+summarize four calculations per row.
+
+| A series | Mixed cores | Extra originals/s | Room per extra, ms | Warmup CPU per original, ms | Projected cores |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| slotSplitA | 8.71–9.09 | 24.92–30.78 | 63.45–84.65 | 69.74 | 10.63–11.19 |
+| walBaseA | 9.31–9.53 | 58.34–67.97 | 22.30–28.90 | 117.25 | 16.15–17.44 |
+| walPace2A | 8.81–9.00 | 27.30–29.51 | 67.73–77.20 | 73.75 | 10.91–11.18 |
+
+Reproduce with `python3 -B models/creation_frontier.py NAME=DIRECTORY`.
+Only matched computation runs report the observer thread's kernel CPU
+time, runnable delay and transport counts. The check uses 1,048,576
+dependent integer operations on a 16,384-word array with final value
+352053641. Keep median CPU time, median absolute deviation and elapsed time
+separate. Time the observer outside the request path and retain its cost in
+the machine totals. Its clock cannot convert a delayed COMMIT into CPU time.
+
+To measure the added work directly, keep 787.5 Detail and 157.5 complete
+ranked visits/s in both arms. Add 105 signed creates/s in one. After a
+creation-only warmup, run a pair and its reverse without resetting the
+database. In `python3 -B models/creation_increment.py NAME=DIRECTORY`
+subtract the control's CPU through drain and database work from the
+mixed arm's, then divide by that arm's actual births. A read displaced
+by a write also reduces the difference. Check the two read counts, missed
+starts, outstanding obligations, sampling errors and machine conditions
+before interpreting the result. Compare both orders. Every contribution
+still owes its own receipt and publication in both physical targets.
+
+On B, `costCrossB` at `86e74bce68bb3` used thirty-second arms, a 2 GiB
+WAL checkpoint target and the observer clock. The read control received
+945 starts/s. All starts were issued. Each pair ran on the same growing
+database. The [differences](models/creation_increment.csv) retain the
+decrease in successful reads and the full cost of failed attempts.
+
+| Order on B | Mixed timely / physical | Fewer Detail / ranked visits | Additional CPU ms per physical | PostgreSQL / application / rest, ms | Mixed / read reference CPU, ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mixed then read | 1,926 / 1,939 | 1,307 / 660 | 78.19 | 41.94 / 22.33 / 13.93 | 5.57 / 4.89 |
+| Read then mixed | 1,483 / 1,500 | 1,412 / 1,272 | 84.51 | 45.86 / 22.18 / 16.47 | 5.92 / 5.10 |
+
+Every original reached both engines in time. The control itself missed
+some reads. The same arithmetic took appreciably more CPU under the
+mixed offer, and through-drain sampling lasted about six seconds longer.
+Dividing either difference by the number of writes includes that change
+in the cost of existing work. Neither value is the isolated cost of one
+additional command. A change that only moves SQL past acknowledgement
+can improve the permit price while leaving both differences unchanged.
+
+### Does the additional work belong to the writer?
+
+Hold read demand at 787.5 Detail and 157.5 ranked visits/s on C.
+`ownerBillC` at `bf7f8ea9c0271` adds 105 signed creations/s to the
+middle two of four 30 s observations. Preserve the creation warmup,
+all search workers and both physical targets. Enable the statement
+and [scheduler observations](#how-much-of-a-writers-wait-belongs-to-cpu-scheduling).
+The native gate failed all five arms. No issuer arrival was lost. All
+5,202 mixed originals reached both engines by 12.061 s, including 24
+without a timely receipt. Do not transfer this instrumented cost to A.
+
+The [difference per physical original](models/creation_shift.csv) subtracts
+the adjacent read control, including the CPU of every background connection
+in that control. Charge both windows through their own verified drain.
+Each column is CPU ms. Unpaired backend intervals and database processes
+outside the roster remain in the residual.
+
+| Order on C | Create DB | Worker DB | Detail DB | Search DB | DB residual | All DB | Application | Other | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Read then mixed | 20.43 | 18.21 | 0.93 | 3.30 | 0.92 | 43.79 | 22.39 | 10.76 | 76.95 |
+| Mixed then read | 20.18 | 18.16 | 0.85 | 4.20 | 1.49 | 44.88 | 23.39 | 8.05 | 76.32 |
+
+Through the offer alone worker increments were 15.49 and 14.89 ms. The
+missing 2.72 and 3.27 ms became visible during drain. The through-drain
+samples spanned 44.14 and 46.16 seconds for 30 seconds of offers.
+Writer runnable wait differences were only 0.13 and 0.12 ms. Additional
+work on the reader connections persisted without an increase in offered
+reads. Timely Detail changed by +295 and −21 visits, ranked visits by
+−40 and −289. Warm ranked closing calls fell from 4,779 and 4,849 to
+3,367 and 3,054. Calls for visits outside warm reuse rose from 1,144
+and 1,098 to 6,447 and 9,845. These dimensions of work can change in
+opposite directions. Count both when evaluating a cheaper public proof.
+
+Run both `python3 -B models/creation_increment.py ownerBillC="$E/ownerBillC/data"`
+and the same command with `--roles` before the named run. The second
+comparison requires complete offered demand and timely dual publication.
+
+## Can the next install start while its predecessor awaits commit?
+
+The six-writer trial above widened the whole command, including its
+conflicting interval. Distinguish two limits. An outer permit covers
+preflight, release, actor, authorization, all retries and the final reply.
+An inner permit starts after preparation just before the transaction
+controls. On a command reaching COMMIT it ends once the driver accepts
+that separate submission. On abort it covers rollback and checkout cleanup.
+The resource released here is permission to begin another modification.
+The old transaction still owns all its locks. Its home, connection and
+outer permit remain charged until normal settlement. An uncertain COMMIT
+retains its existing recovery and cannot be classified as a rollback.
+
+Use costs summed over every promotion and every attempt, divided by the
+full physical cohort. Call these request and body costs P and B in ms.
+If a fraction f of the cohort gets timely durable acknowledgements,
+six whole requests and four modifying bodies have a ceiling of
+`1000 × f × min(6 / P, 4 / B)` per second. At 100/s only
+`60 × f − P` ms remain for additional queueing, contention and other
+request costs. The corresponding body allowance is `40 × f − B`.
+These are nested budgets. Adding them spends the same time twice.
+
+Reconstruct the [prediction](models/creation_stages.csv) with
+`python3 -B models/creation_stages.py project slotSplitA txColdA walBaseA walPace2A`.
+Use each existing transaction-body clock as an approximation to the new
+interval. The old clock excludes COMMIT dispatch and resumes after its
+reply. The actual study times submission explicitly. At walPace2A prices
+the four mixed arms project 106.38–109.07 timely creates/s with 3.59–4.97
+ms of request slack and 3.43–4.60 ms of body slack. At txColdA prices the
+same calculation yields only 68.89–77.36/s. A saturated queue, slower
+execution at higher concurrency or an increase in retries can consume the
+entire margin. The [CPU constraint](#what-can-another-original-cost-the-service)
+applies independently.
+
+For the crossover allocate six of sixteen HTTP sessions to Create, four
+to Search and three per Detail listener in **both** arms. Keep 32 active
+grants divided 6, 16, 5 and 5 respectively. Admit four complete requests
+in the control. In the candidate allow six and place the extra wait after
+preparation, before any new transaction starts. Preserve the absolute
+deadline, current evidence expiry, conflict backoff and per-home gate.
+Never share transactions or principal decisions across homes. Require the
+old assembly to settle and acknowledge the next limits before the next
+offer. Use `python3 -B models/creation_stages.py observe NAME=DIRECTORY`
+to compare observed waits, body occupancy, conflicts, failed submissions,
+timely responses and dual publication against the fixed-price prediction.
+
+### What happened to the fixed-price prediction?
+
+Run `stageFirstB` at `fc768f85fb1a3`. On B use a 30 s creation warmup
+then four 30 s mixed offers in 4/4, 6/4, 6/4, 4/4 order. Keep the same
+six writer sessions in both configurations. Divide the sum of every
+attempt's charge by the number of physical originals in the two windows.
+
+| Outer / inner | Originals | Detail / Search / timely Create per second | Outer ms | Before body ms | Inner queue ms | Body ms | Commit ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 / 4 | 4,356 | 761.02 / 143.22 / 72.20 | 54.56 | 6.48 | 0.00 | 34.93 | 6.73 |
+| 6 / 4 | 4,631 | 763.97 / 139.85 / 76.65 | 77.48 | 9.33 | 5.14 | 44.98 | 7.75 |
+
+All 8,987 originals reached both physical indexes by 2.204 s. No arrivals
+were dropped and no wrong result was returned. Retain 8,424 failures and
+162 late replies. The two changes bought 4.45 additional timely creates/s
+at a loss of 3.37 complete ranked visits/s. Total CPU through drain rose
+from 527.23 to 550.30 core seconds. The additional occupied request time
+includes more than the new queue. The table's clocks overlap at COMMIT
+submission and exclude some surrounding work.
+
+Let A be body entries per physical original and P mean body ms per entry.
+The change in A × P equals the change in A times the mean of the two P
+values plus the change in P times the mean of the two A values. Apply
+[`split_price`](models/creation_stages.py) to the [observed bodies](models/creation_occupancy.csv).
+With 4,874 and 5,364 entries respectively, additional attempts account for
+1.38 ms of the 10.05 ms increase. The other 8.67 ms reflects more time
+per entry. That component is 8.65 and 8.72 ms in the two orders. Removing
+the additional retries alone cannot restore the projection. Entry times
+still include runnable waits, consumer interference and different mixes
+of successes and aborts.
+
+### Can early Grants and Identity hide this interval?
+
+Measure the interval between having two fully authorized operations and
+joining the remaining install on the same writer. Start both, in their
+normal order, after the original receipt miss. Charge another local
+statement timeout and drain both on every path. On C at `c38738540625b`
+the first fixture failed during account activation. The completed retry
+`stageOwnerC` used 6/4 in all five 30 s arms, with the middle two mixed
+arms submitting early. Ordinary composition exposed 0.473 and 0.499 ms
+per original, even assuming perfect overlap.
+
+| Earlier minus ordinary, by order | Body ms | Request ms | Commit ms | Timely Create/s | Earlier dual by 15 s | Ordinary dual by 15 s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 minus 1 | +0.79 | +4.48 | +2.69 | −3.27 | 2,411 / 2,811 | 2,904 / 2,904 |
+| 3 minus 4 | +0.08 | +3.77 | +1.55 | −5.37 | 2,020 / 2,340 | 2,508 / 2,508 |
+
+All 6,634 early submissions settled, including 60 rejections. There were
+no early discards. One arrival was lost in arm 3. The last dual bounds
+reached 17.739 and 19.335 s. The controls reached 12.045 and 13.088 s.
+Neither order recovered the small interval. Work following the overlap
+grew more expensive. Keep the original sequence and reject a capacity
+claim on this host.
+
+## What price moves with the database connection?
+
+The network control `meterWireA` at `86e74bce68bb3` offered 105 creates/s
+then four 1,050/s mixed windows. Use the same 2 GiB WAL target and a
+disposable database configured to accept both connection methods. Every
+sample in the mixed offers had 33–40 network clients and zero local ones.
+The [observer](models/creation_frontier.csv) measured median computation
+at 5.62–6.00 ms CPU and 9.51–11.10 ms elapsed in those offers. Demand for
+fixed work remained variable across windows. The [ledger](models/window_service.csv)
+records 770.23 Detail, 142.76 Search and 68.90 timely creations/s over
+240 seconds. All 16,602 physical originals reached both engines within
+2.217 s. Only 16,536 creations earned timely durable replies. Preserve
+the 16,097 failures and 250 late responses across all operations.
+
+Use `meterPortA` at `291ec2988d3d9` for the matched socket observation.
+Keep the same durable cluster options and authentication. The database
+and runner share a private socket directory only for this disposable run.
+Each mixed snapshot found 33–40 local clients and zero network clients.
+The four offers delivered 766.22 Detail, 138.62 Search and 66.24 timely
+creates/s. Creation fell from 70.65 and 70.80/s in the first two windows
+to 68.02 and 55.48/s. All 15,958 physical creations reached both indexes
+by 2.229 s. There were 15,897 timely durable acknowledgements, 18,748
+failures and 194 late responses with no wrong or missing arrivals. Median
+fixed-work CPU took 5.70–6.03 ms. This ordered pair rules out treating
+transport replacement alone as sufficient. It cannot establish a causal
+slowdown from the socket. Retain the normal database transport.
+
+## How much of a writer's wait belongs to CPU scheduling?
+
+Count the live writer listener thread separately from PostgreSQL. For
+each private database connection in the experiment, bind one stable slot
+to its backend lifetime and application role. Census the scoped backends
+alongside the existing one-second measurements. Read CPU time, runnable
+queue time and timeslices. Charge only increments between consecutive
+observations of the same lifetime. A restart begins with a new baseline.
+Report unmatched intervals and database CPU outside this sum. Keep the
+collection cost in the full service bill. Both scheduling clocks can run
+for multiple overlapping requests. They cannot be subtracted independently
+from each request's elapsed time. See [the measurement rationale](engineering-precedents.md#cpu-scheduling-and-completion).
+
+`bodyRateB` reversed the order on B at `bf7f8ea9c0271` with the scheduler
+observer. The first mixed window lost 322 arrivals. Exclude this entire
+series from fixed-offer capacity comparisons. All 5,046 physical originals
+still reached both indexes. Use the [counters](models/creation_schedule.csv)
+to diagnose the failure. The adjacent 4/4 arms spent 22.15 and 21.77 ms
+of writer database CPU per physical creation. Their database runnable
+waits were 34.08 and 23.69 ms, listener runnable waits 12.08 and 8.19 ms
+and whole-request residence 95.82 and 74.51 ms. Writer database waits
+were 50.57 and 54.47 ms under 6/4. More admitted writers can increase
+waiting for all of them. These observations require an isolated repeat
+before assigning causality to width.
+
+Repeat the same order on A at `bf7f8ea9c0271` with 60 s windows in
+`bodyRateA`. Hold concurrent transitions at four. All 252,000 mixed
+arrivals ran. The table pools the two observations at each width. Rates
+use scheduled seconds. Times are ms per physical original. Both writer
+connections and listener threads remained matched across samples.
+
+| Outer / inner | Originals | Timely Detail / Search / creation per s | Request | Body | Writer database CPU / runnable wait | Listener CPU / runnable wait |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 / 4 | 8,042 | 772.83 / 141.16 / 66.80 | 59.47 | 39.19 | 23.09 / 16.24 | 7.55 / 4.53 |
+| 6 / 4 | 8,538 | 758.74 / 139.50 / 70.89 | 84.04 | 49.46 | 24.27 / 23.23 | 7.46 / 4.47 |
+
+All 16,580 originals reached both physical indexes by 2.234 s. There
+were 16,523 timely durable replies, 17,824 failed requests, 185 late
+responses and zero wrong results. The two outside arms gained 2.00 and
+6.18 timely creations/s against their adjacent controls. The full request
+cost another 24.56 ms including 6.05 ms queued for a body. The additional
+10.28 body ms split into 2.52 due to attempts and 7.75 due to their mean
+duration. The database spent 1.18 more CPU ms and waited 6.98 more ms
+for CPU per original across the request. This is consistent with queueing
+amplification. Only the request-wide backend clocks were sampled, so it
+would be wrong to attribute all those waits to the body. Arm three also
+had 43.27% of WAL in full-page images. The other pair had less than 1%
+in each arm and still showed longer runnable waits with more writers.
+Retain the control. Require a reduction in work per complete creation
+before increasing admission.
+
+From this directory, with E naming the returned evidence directory, run
+
+```sh
+python3 -B models/creation_stages.py diagnose stageFirstB="$E/stageFirstB/data" \
+  stageOwnerC="$E/stageOwnerC/data" bodyRateB="$E/bodyRateB/data"
+python3 -B models/creation_schedule.py --diagnose bodyRateB="$E/bodyRateB/data"
+python3 -B models/creation_stages.py observe bodyRateA="$E/bodyRateA/data"
+python3 -B models/creation_schedule.py bodyRateA="$E/bodyRateA/data"
+```
+
+The default observation rejects a missing arrival. Diagnostic output
+retains that count. A missed arrival or incomplete dual publication clears
+the projected ceiling for the affected window. Every mode still requires
+complete drain and balanced admissions. A fixed-price ceiling is a
+sensitivity, never an acceptance verdict.
+
+## What happens to the same audience when creation starts?
+
+`costCrossA` at `1180e6e2aeb49` repeated the fixed read demand for 60 s
+per arm. After the 105/s warmup the order was read, mixed, mixed, read.
+The mixed offer added 105 signed commands/s. Keep both publishers active.
+All 5,464 mixed originals, including 32 without a timely acknowledgement,
+reached both physical indexes within 2.326 s. The [offers](models/window_service.csv)
+lost no arrivals and returned no wrong answers. Both mixed windows failed.
+
+| Order       | Detail/s, read → mixed | Search/s, read → mixed | Timely creates/s | Extra CPU ms per original, PG / app / other | CPU pressure some, read → mixed |
+| ----------- | ---------------------: | ---------------------: | ---------------: | ------------------------------------------: | ------------------------------: |
+| Read first  |        772.68 → 747.18 |         152.80 → 97.68 |            43.77 |                       54.28 / 13.66 / 19.82 |                 14.99% → 53.53% |
+| Mixed first |        785.23 → 752.25 |        156.00 → 118.55 |            46.77 |                       55.17 / 23.42 / 15.89 |                 11.91% → 52.12% |
+
+The [increment](models/creation_increment.csv) measures the difference
+through drain divided by all mixed originals. It includes work on failed
+visits and the loss of 3,307 and 2,247 timely ranked journeys. Charging
+87.76 or 94.47 ms for a new original while assuming the full audience
+continues to succeed would leave the cost of restoring those visits unpriced. The median
+CPU time for the same reference computation rose from 5.55 to 6.38 ms
+and from 5.44 to 5.82 ms. Memory pressure some remained below 0.07%.
+Require separate clocks for execution, waiting and read work displaced
+before transferring any price to another offer.
+
+## Does a smaller group of operations explain an increase in throughput?
+
+Keep the full [offer](models/window_service.csv), [attempt](models/creation_occupancy.csv)
+and [scheduler](models/creation_schedule.csv) accounts in each experiment.
+The three interventions below were temporary. They used the 105/s warmup,
+four 1,050/s offers, 240 writers, sixteen HTTP sessions, increasing population,
+one primary shard for each target and the durable 2 GiB WAL setup. Each
+retained the original deadlines, current permissions, ordered receipts and
+independent physical publications. The native gate failed in every series.
+
+### One initial Fact and Source proof
+
+`bindFirstC` at `e2ae62c7320ef` kept the database declaration installed
+in both arms. The candidate attached a Source ordinal to each initial Fact.
+A transition relation checked the whole set of distinct slots against the
+real initial members and current owner, including statement ranks. Only a
+live Subject birth with equal member counts, up to six members, a statement,
+labels or ordinary or preferred assertions and no separate document could
+use this path. Keep the original checks on every other write.
+Allocate 3/3/4/6 data connections and 5/5/16/6 permits to the two Detail
+listeners, Search and Create. Cap both concurrent requests and bodies at
+four. The figures below span 60 s per arm.
+
+| C arm      | Attempted / eligible / using grouped proof | Timely creates/s | Both by 15 s / physical births | Last upper bound, s |
+| ---------- | -----------------------------------------: | ---------------: | -----------------------------: | ------------------: |
+| Grouped 1  |                      5,754 / 5,752 / 5,752 |            83.62 |                  2,811 / 5,027 |              23.216 |
+| Ordinary 2 |                          5,428 / 5,425 / 0 |            79.92 |                  3,442 / 4,811 |              20.040 |
+| Ordinary 3 |                          4,830 / 4,828 / 0 |            69.28 |                  3,416 / 4,172 |              39.173 |
+| Grouped 4  |                      4,264 / 4,261 / 4,261 |            62.20 |                  3,745 / 3,746 |              15.088 |
+
+The [installation census](models/creation_initial.csv) confirms 30,039
+Facts across 10,013 grouped attempts. Paid body time improved from 20.30
+to 18.68 ms per physical original in the early pair and worsened from
+23.22 to 30.76 ms in the late pair. The faster early foreground still
+left 2,216 originals beyond the publication bound. High adoption alone
+does not justify replacing an owner check.
+
+Repeat on A as `siteClosureA` at `278fd8900c9cd`. Give each listener
+four sessions and use the grouped operation in the middle two 60 s arms.
+Keep the ordered first Source and Fact proof and recheck the exact set
+of original erasure keys before sealing. Distinguish attempted installs,
+including retries, from the physical originals in the [delivery census](models/window_service.csv).
+
+| A arm | Adopted / eligible | Detail / Search / timely creates per second | Physical births | Writer permit / body ms | Creator backend CPU / runnable ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Create only | 0 / 6,856 | — / — / 95.55 | 5,743 | 35.95 / 23.89 | 19.76 / 4.15 |
+| Ordinary 1 | 0 / 5,171 | 762.40 / 137.65 / 78.63 | 4,735 | 50.53 / 32.35 | 19.68 / 13.05 |
+| Grouped 2 | 4,931 / 4,931 | 779.95 / 141.40 / 76.27 | 4,590 | 52.09 / 33.47 | 19.88 / 13.04 |
+| Grouped 3 | 4,988 / 4,988 | 777.98 / 147.90 / 76.22 | 4,588 | 51.90 / 33.13 | 20.11 / 12.65 |
+| Ordinary 4 | 0 / 4,845 | 777.03 / 148.82 / 74.92 | 4,510 | 53.06 / 34.48 | 20.93 / 12.67 |
+
+All 18,423 mixed originals reached both physical targets within 2.179 s.
+No arrivals were dropped and no wrong results were returned. Despite
+29,757 Facts using the proof, neither order recovered the missing
+10.68–13.19 ms of [permit time](models/creation_occupancy.csv) per
+original. Retain the ordinary path. The first ordinary arm paid almost
+the same [backend CPU](models/creation_schedule.csv) per original as
+the warmup while its runnable delay rose by 8.90 ms. The signing listener
+also spent 3.71 ms runnable, up from 0.96 ms. These clocks can overlap.
+They do not prove that reprioritizing a writer would recover both
+intervals or that delivery could afford the displaced service.
+
+### One roster per active reader
+
+`burstMixB` at `278fd8900c9cd` kept four data connections per listener.
+Within 20 ms of a previous arrival on the same lane, allow up to 20 ms
+to gather a common First or Next and 10 ms for Detail. An idle lane
+still opens immediately. Freeze membership before the observation. Keep
+each visitor's queue charge, permission, cancellation and signed cursor.
+Use 40 s per offer with the candidate in the middle two.
+
+| B arm      | Detail singletons / groups | Ranked members / observed groups | Search/s | Creates/s | Missed arrivals |
+| ---------- | -------------------------: | -------------------------------: | -------: | --------: | --------------: |
+| Ordinary 1 |             6,556 / 13,135 |                    8,075 / 1,775 |    99.23 |     49.30 |              30 |
+| Gather 2   |             9,373 / 15,293 |                   11,544 / 2,766 |   144.43 |     71.20 |               0 |
+| Gather 3   |             9,783 / 15,279 |                   10,508 / 2,305 |   128.65 |     54.98 |               0 |
+| Ordinary 4 |             7,084 / 14,367 |                   10,520 / 2,430 |   131.20 |     49.78 |               0 |
+
+The [visitor census](models/creation_visitors.csv) distinguishes entering
+admission from the later common observation. A new request with no follower
+place can take a separate active permit and start alone. The singleton share
+rose in both pairs. These counters do not identify the cause of each
+singleton. The first control also dropped arrivals. Retain the
+current gather interval. A useful alternative would have to close a full
+group promptly and reduce the number of actual observations.
+
+### One comparison for already completed deliveries
+
+`terminalRollB` at `278fd8900c9cd` used the same 40 s order on B with
+statement and publisher accounting. After the actual Discovery winners
+in one refresh group had settled, at most eight ready homes could submit
+one comparison in the same microtask. Require one consumer, distinct
+homes, independent guards and the exact settled position. Conflicts,
+additional suffix work and unavailable proof take the ordinary path.
+Do not wait for partners or combine domain commands.
+
+| B arm      | Timely creates/s | Group calls / members / advanced | Share of paired calls saved¹ | Plan + execution ms per birth | Shared hits per birth |
+| ---------- | ---------------: | -------------------------------: | ---------------------------: | ----------------------------: | --------------------: |
+| Ordinary 1 |            57.88 |                        0 / 0 / 0 |                            0 |                         3.077 |                 130.2 |
+| Grouped 2  |            59.68 |              384 / 1,434 / 1,431 |                       21.81% |                         2.853 |                 131.0 |
+| Grouped 3  |            86.23 |              488 / 1,772 / 1,762 |                       18.42% |                         2.654 |                 137.3 |
+| Ordinary 4 |            74.43 |                        0 / 0 / 0 |                            0 |                         3.864 |                 155.2 |
+
+¹ Use `(advanced − group calls) / (2 × physical births)` as the
+[dispatch comparison](models/creation_checkpoint.csv). The denominator
+represents two terminal comparisons for each birth. Retries and existing
+suffix coalescing make the observed ordinary count slightly different.
+Across all four offers the seven consumer advances reconciled to the
+original positions and all 11,175 mixed originals reached both targets
+by 3.108 s. There were no dropped arrivals or wrong responses.
+
+Planning and execution cover just the two statement families, including
+all ordinary fallbacks. The 384 and 488 grouped calls incurred 392 and
+491 plans respectively. The first comparison saved 1,047 calls but only
+0.224 ms per original. Its worker backend CPU rose from 21.76 to 21.79 ms.
+The second saved 1,274 calls while ordinary planning rose to 1.058 ms per
+birth. Even the creation backend, which did not receive this change, went
+from 20.65 to 19.18 CPU ms and 13.45 to 7.20 runnable wait ms. The second
+pair cannot attribute the throughput change to grouped dispatch alone.
+Test whether fewer independent writes can remove work that survives grouping.
+
+Rebuild these counts from the retained native returns. The reducer checks
+both observed statement rows and the corresponding publisher groups.
+
+```sh
+python3 -B models/creation_increment.py costCrossA="$E/costCrossA/data"
+python3 -B models/creation_cohorts.py initial bindFirstC="$E/bindFirstC/data"
+python3 -B models/creation_cohorts.py visitors burstMixB="$E/burstMixB/data"
+python3 -B models/creation_cohorts.py checkpoint terminalRollB="$E/terminalRollB/data"
+```

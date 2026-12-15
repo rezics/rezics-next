@@ -1,3 +1,5 @@
+import './composed-globals';
+
 declare const CONFIG_TYPE: 'DEVELOPMENT' | 'PRODUCTION';
 
 if (CONFIG_TYPE === 'PRODUCTION') {

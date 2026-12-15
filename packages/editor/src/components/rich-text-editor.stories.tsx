@@ -1,3 +1,4 @@
+import { useEditorStoryCopy } from '../stories/writing/editor-copy.ts';
 import type { DocumentSnapshot } from '@rezics/document';
 import { checkDocument, fromPlainText } from '@rezics/document';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -5,11 +6,14 @@ import { useState } from 'react';
 import { expect, fn, mocked, userEvent, waitFor, within } from 'storybook/test';
 import { RichTextEditor, type RichTextEditorProps } from './rich-text-editor.tsx';
 
-function SnapshotEditor({ value: initial, onChange, ...args }: RichTextEditorProps) {
+function SnapshotEditor({ value: initial, onChange, placeholder, ...args }: RichTextEditorProps) {
+  const copy = useEditorStoryCopy();
   const [value, setValue] = useState(initial);
   return (
     <RichTextEditor
+      {...copy}
       {...args}
+      placeholder={placeholder ?? copy.placeholder}
       value={value}
       onChange={(next) => {
         setValue(next);
@@ -37,7 +41,6 @@ const meta = {
   args: {
     value: fromPlainText(''),
     label: 'A post',
-    placeholder: 'Write something for REZICS',
     preset: 'writing',
     toolbar: 'auto',
     onChange: fn<RichTextEditorProps['onChange']>().mockName('onChange'),

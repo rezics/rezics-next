@@ -1,3 +1,4 @@
+import { useEditorStoryCopy } from '../stories/writing/editor-copy.ts';
 import {
   documentVersion,
   fromMarkdown,
@@ -117,9 +118,10 @@ const structuredTable = normalizeDocument({
 
 function NotationReview({ document, label, lang }: { document: DocumentSnapshot; label: string; lang?: string }) {
   const [value, setValue] = useState(document);
+  const copy = useEditorStoryCopy();
   return (
     <div className="flex w-full flex-col gap-5">
-      <RichTextEditor value={value} onChange={setValue} label={label} toolbar="always" lang={lang} />
+      <RichTextEditor {...copy} value={value} onChange={setValue} label={label} toolbar="always" lang={lang} />
       <section aria-label="Reading preview" {...(lang ? { lang } : {})}>
         <DocumentBody document={value} />
       </section>
