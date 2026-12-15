@@ -1,0 +1,13 @@
+shape,operation,attempted,failed,elapsed_ms,wal_bytes,total_cpu_us,application_cpu_us,postgres_cpu_us
+referenced,replay,96,0,265.265,0,294838,148070,145184
+referenced,indexed-read,96,0,14.929,456,19531,11652,7880
+referenced,enumerate-roles,96,0,11.076,72,12859,7069,5790
+referenced,one-copy,96,0,1232.896,168240,212200,104153,103261
+referenced,expand,96,0,823.283,11296776,176292,35605,119105
+referenced,withdraw,96,0,672.309,411280,116114,45615,66910
+plain,replay,96,0,231.683,0,334739,122195,125502
+plain,indexed-read,96,0,14.589,600,15368,7435,7904
+plain,enumerate-roles,96,0,10.872,128,11781,5918,5863
+plain,one-copy,96,0,1311.551,896744,195805,98068,92030
+plain,expand,96,0,834.465,11460560,252760,62105,183239
+plain,withdraw,96,0,678.49,427496,97848,41922,48877
