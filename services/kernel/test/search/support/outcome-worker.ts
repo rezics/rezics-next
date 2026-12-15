@@ -361,11 +361,13 @@ export function createOutcomeWorker(overrides: Pick<WorkerConfig, 'kernelPool' |
       // Seal and drain Search immediately. Init may still be waiting for the actual worker to
       // finish registration; queuing this behind init prevents the owner from cancelling it.
       const failures: unknown[] = [];
+      if (import.meta.main) phase('close:search');
       try {
         await slot.stop();
       } catch (error) {
         failures.push(error);
       }
+      if (import.meta.main) phase('close:startup');
       await starting?.catch(() => {});
       if (worker) {
         try {
@@ -375,6 +377,7 @@ export function createOutcomeWorker(overrides: Pick<WorkerConfig, 'kernelPool' |
         }
       }
       observations.stopped = true;
+      if (import.meta.main) phase(failures.length ? 'close:failed' : 'close:ready');
       if (failures.length === 1) throw failures[0];
       if (failures.length > 1) throw new AggregateError(failures, 'Outcome worker shutdown failed');
       return stats();
@@ -690,7 +693,11 @@ if (import.meta.main) {
     {
       send(packet) {
         return new Promise<void>((resolve, reject) => {
-          process.send!(packet as object, (error: Error | null) => (error ? reject(error) : resolve()));
+          process.send!(packet as object, (error: Error | null) => {
+            if (record(packet) && packet.method === 'close') phase(error ? 'close:send-failed' : 'close:sent');
+            if (error) reject(error);
+            else resolve();
+          });
         });
       },
       subscribe(message, failure) {
