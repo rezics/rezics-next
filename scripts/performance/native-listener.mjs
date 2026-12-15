@@ -9,6 +9,7 @@ import { Admission } from '../../services/kernel/src/http/admission.ts';
 import { commandTimingSnapshot, withCommandTiming } from '../../services/kernel/src/command/timing.ts';
 import { readConfig, startServer } from '../../services/kernel/src/server-host.ts';
 import { startKernelTelemetry } from '../../services/kernel/src/telemetry.ts';
+import { ListenerLeases } from '../../services/kernel/test/performance/support/listener-leases.ts';
 import { QueryIntervals } from '../../services/kernel/test/performance/support/product-reads.ts';
 
 const visits = new AsyncLocalStorage();
@@ -26,19 +27,15 @@ function currentVisit() {
   return row?.closed ? undefined : row;
 }
 
-function append(sequence, value, field) {
-  if (value === undefined) overflow ??= 'session';
-  else if (sequence.length >= 256) overflow ??= field;
-  else sequence.push(value);
-}
-
 // Categorical events only. A collapsed seat may have no events. Keep the
 // sequence so a recovered attempt cannot be mistaken for a terminal refusal.
 function observeDiscoveryServing({ stage, result, rankRole }) {
   const row = currentVisit();
   if (!row) return;
   const event = [stage, rankRole, result].filter(Boolean).join('/');
-  append((row.decisions ??= []), event, 'decisions');
+  const decisions = (row.decisions ??= []);
+  if (decisions.length >= 256) overflow ??= 'decisions';
+  else decisions.push(event);
 }
 
 function rankVisit(request) {
@@ -67,7 +64,7 @@ function attach(pool, listener, record) {
       leases.set(client, row);
       row.active++;
       row.data -= performance.now();
-      append(row.backends, sessions.get(client), 'backends');
+      overflow ??= row.backends.add(sessions.get(client));
       return client;
     };
     if (!callback) return connect().then(acquired);
@@ -140,7 +137,7 @@ function attach(pool, listener, record) {
       queued: 0,
       data: 0,
       active: 0,
-      backends: [],
+      backends: new ListenerLeases(),
       retries: 0,
       deadlocks: 0,
       status: 0,

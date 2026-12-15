@@ -545,8 +545,10 @@ publishes only after a clean group exit and verification of every private fragme
 identity, row count and digest. Missing or partial traces fail attribution.
 An early or unsuccessful listener exit writes only `visits.json.failure` for this
 diagnostic. It records exit status and signal, then each listener’s last
-`stage/rows/opened/closed/bound` snapshot in ordinal order. A missing session ordinal
-or more than 256 backend leases or rank decisions within a visit fails the seal.
+`stage/rows/opened/closed/bound` snapshot in ordinal order. A missing or unrepresentable positive 32-bit session
+ordinal, more than 8,192 backend leases or more than 256 rank decisions within a
+visit fails the seal. Long visits keep all checkouts in order in bounded 256-entry
+pages, including repeated uses of the same data session.
 The snapshots contain no worker logs. A simultaneous capacity failure remains a
 separate error.
 
