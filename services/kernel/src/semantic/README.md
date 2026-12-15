@@ -2268,6 +2268,23 @@ commit constraint reject an unsealed, mismatched or incomplete native writer att
 registered work, so a command that begins a set emits a domain event rather than `noEffect`. Committed
 heads and members are immutable. Rollback exposes no set.
 
+Append groups by the full unit key for the 512-unit and two-version limits. Only the full Source key
+needs a stored hash, for collision-checked membership and inverse lookup. Seal reads this command’s
+members once and groups them by original version. For each contribution the exact candidate precedes
+the asserted compact Fact at that revision. Every supplied document must belong to that body, including
+qualifiers and reference parts. A whole contribution must also contain every such document. A point
+alone claims only the referenced document. Term versions require a native Fact from the matching
+field, language and revision. The digest still covers every stored Source key in byte order. The deferred
+Fact and candidate checks independently reject omitted sources.
+
+On the native rollback comparison `mxnzh0ua-0c8d72f3`, both orders reduced median append WAL for a
+three-member Book from 22 records to 19 (2,934 to 2,475 bytes). The compact512 shape used 3,133–3,136
+records versus 3,661–3,662, and seal used 4,027 shared-buffer hits versus 5,547–5,549. The ordered
+comparisons reused the same persisted native versions and checked the exact digest and membership after
+each seal. The three-member Book’s combined append and seal times changed direction on reversal. These
+measurements cover SQL work inside a transaction. They establish no reduction in request latency or
+serialization retries.
+
 Accounts owns the mutually exclusive `declareCommandRecordSourceSet(tx,set)` declaration and its
 association with each real generated HistoryLocator. The Source producer provides the transaction-local
 building locator before seal; Accounts must defer sealed digest verification until the native command

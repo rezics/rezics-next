@@ -400,6 +400,24 @@ test('Content append-returned document IDs and copied originals belong to the sa
     }),
   ).rejects.toThrow('omitted or invented a native document');
   expect(created.snapshot.members).toBe(3); // One contribution, its actual document reference, and one label.
+  // A point reference claims only its own document in the named original version.
+  const point = async (documentId: string, revision: number) => {
+    let locator!: SemanticRecordSourceSetLocator;
+    await command(created.snapshot.locator.partition, async (tx) => {
+      const set = await beginSemanticRecordSourceSet(tx);
+      locator = semanticRecordSourceSetLocator(tx, set);
+      await appendSemanticRecordSourceSet(tx, set, {
+        sources: [{ kind: 'contribution', subjectId: subject, candidateId: original.id, revision, documentId }],
+        terms: [],
+      });
+      await sealSemanticRecordSourceSet(tx, set);
+    });
+    return readSemanticRecordSourceSet({ pool: f.db.pool }, locator, { deadline: deadline() });
+  };
+  const documentOnly = await point(doc, 1);
+  expect(documentOnly?.members).toBe(1);
+  await expect(point(original.id, 1)).rejects.toThrow('omitted or invented a native document');
+  await expect(point(doc, 2)).rejects.toThrow('Unknown native Semantic contribution source');
   const proposal = await native.call('POST', `/v1/subjects/${subject}/candidates`, 'owner', {
     statement: statement('Simmer for thirty minutes.'),
   });
@@ -420,5 +438,5 @@ test('Content append-returned document IDs and copied originals belong to the sa
     { kind: 'contribution', subjectId: subject, candidateId: original.id, revision: 1, documentId: doc },
     { frontier: null, limit: 100, deadline: deadline() },
   );
-  expect(lookup.sets).toEqual(expect.arrayContaining([created.snapshot, copied.snapshot]));
+  expect(lookup.sets).toEqual(expect.arrayContaining([created.snapshot, documentOnly, copied.snapshot]));
 });
