@@ -338,6 +338,13 @@ Use the mixed profile for release capacity and HTTP freshness qualification.
 
 ### Repeating capacity inputs and proving which Books were created
 
+When a Book case supplies a keyword and a word count, the issuer also checks the returned
+statements before counting a successful creation. Require one matching tag and one exact
+count in the requested unit. A larger count can satisfy the search predicate and still be
+the wrong answer to the write. Keep this check inside the scored request. The native audit
+below links the receipt and event to the original. Earlier measurements checked the HTTP
+identity, type, revision, English label and Location without checking both values per reply.
+
 `MIXED_RUN_ID` optionally fixes the 16 lowercase hexadecimal characters used to build Create labels and idempotency keys. Run each arm against an independent copy of the same initial database and index state, with the same ordered account and catalogue fixtures. Use a different capture ID per execution. Reserve the input incarnation for one paired cell. Select it outside the seed and earlier write namespaces. The mixed scenario starts its ordinal sequence at zero on every invocation. For example, the 20-second 1,000/s cell offers 2,000 Create operands, all repeated in the 60-second 1,050/s cell if both use the same incarnation and account rotation. On retained state a repeated Create can return the original HTTP 201 and body. Begin every compared arm and cell with the intended common starting state and verify fresh durable births through the native receipt audit.
 
 With the normal benchmark PostgreSQL connection selected through libpq environment variables, save the pre-run partition heads before starting k6. Set `MIXED_ACK_CAPTURE_ID` for the driver and retain its raw or JSON log and ordinary JSON report. Run the second command after the issuer and its requests drain. The three processes use a common host wall clock. The commands below use capture ID `baseline-01`.

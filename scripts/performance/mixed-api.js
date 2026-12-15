@@ -13,6 +13,7 @@ import {
   bookJourneySearchBody,
   isBookPublicationRestart,
   matchesBookJourneyPage,
+  matchesBookJourneyStatements,
   validateBookJourneyFixture,
 } from './book-journey.js';
 
@@ -352,13 +353,14 @@ function createArgs(account, key, bookCase) {
   );
 }
 
-function created(response, key, acknowledgedAt = Date.now()) {
+function created(response, key, bookCase, acknowledgedAt = Date.now()) {
   const item = value(response)?.subject;
   const id =
     response.status === 201 &&
     item?.type === 'schema:Book' &&
     item.labels?.en === key &&
     item.revision === 1 &&
+    (!bookCase || matchesBookJourneyStatements(item.statements, bookCase)) &&
     typeof item.id === 'string' &&
     response.headers.Location === `/v1/subjects/${item.id}`
       ? item.id
@@ -367,7 +369,7 @@ function created(response, key, acknowledgedAt = Date.now()) {
 }
 
 function create(account, key, bookCase) {
-  return created(http.request(...createArgs(account, key, bookCase)), key);
+  return created(http.request(...createArgs(account, key, bookCase)), key, bookCase);
 }
 
 function prepareReplayReceipts() {

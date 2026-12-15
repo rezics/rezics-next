@@ -97,6 +97,21 @@ export function bookJourneyCreateStatements(fixture) {
   };
 }
 
+// A timely ID and title alone cannot establish that the filter inputs
+// survived creation. Check the exact two single-valued statements.
+export function matchesBookJourneyStatements(statements, fixture) {
+  const tags = statements?.[tagProperty];
+  const counts = statements?.[countProperty];
+  if (!Array.isArray(tags) || tags.length !== 1 || !Array.isArray(counts) || counts.length !== 1) return false;
+  const count = counts[0]?.value?.content;
+  return (
+    Object.keys(statements).length === 2 &&
+    tags[0]?.value?.content === fixture.tag &&
+    count?.amount === `+${fixture.minimumWordCount}` &&
+    count.unit === '1'
+  );
+}
+
 export function matchesBookJourneyPage(page, ids, terminal) {
   return (
     page?.bookDisclosureChecked === true &&

@@ -14,6 +14,7 @@ import {
   bookJourneySearchBody,
   isBookPublicationRestart,
   matchesBookJourneyPage,
+  matchesBookJourneyStatements,
   validateBookJourneyFixture,
 } from './book-journey.js';
 
@@ -106,6 +107,15 @@ test('Book journey uses the same title, tag and word-count filter through the co
   const statements = bookJourneyCreateStatements(bookCase);
   assert.equal(statements['schema:keywords'][0].value.content, tag);
   assert.deepEqual(statements['schema:wordCount'][0].value.content, { amount: '+100000', unit: '1' });
+  assert.equal(matchesBookJourneyStatements(statements, bookCase), true);
+  assert.equal(matchesBookJourneyStatements(undefined, bookCase), false);
+  assert.equal(matchesBookJourneyStatements(statements, { ...bookCase, tag: second }), false);
+  assert.equal(matchesBookJourneyStatements(statements, { ...bookCase, minimumWordCount: 100001 }), false);
+  statements['schema:wordCount'][0].value.content.unit = 'page';
+  assert.equal(matchesBookJourneyStatements(statements, bookCase), false);
+  const repeated = bookJourneyCreateStatements(bookCase);
+  repeated['schema:keywords'].push(repeated['schema:keywords'][0]);
+  assert.equal(matchesBookJourneyStatements(repeated, bookCase), false);
 });
 
 function hit(id) {
