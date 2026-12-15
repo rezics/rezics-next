@@ -5,6 +5,7 @@ export declare const CONTENT_DOCUMENT_BYTES: number;
 export declare const CONTENT_BOARD_QUERY_MAX = 8192;
 export declare const CONTENT_CURSOR_PAGE_MAX = 100;
 export declare const CONTENT_RANK_BATCH_MAX = 500;
+export declare const CONTENT_RANK_HOME_WINDOW = 128;
 export declare const CONTENT_RANK_HOT_HOURS = 168;
 export declare const CONTENT_WORKER_STEP_MS = 30000;
 export declare const CONTENT_WORKER_LONG_STEP_MS = 120000;
