@@ -72,8 +72,13 @@ export async function beginIdentityBirthTransaction(
   home: number,
   wait?: { deadline: number; prepare: () => Promise<void> },
   preparedTimeoutMs?: () => number,
+  lookup: 'ordinary' | 'keyed' = 'ordinary',
 ): Promise<'writer' | 'receipt'> {
   const key = [IDENTITY_BIRTH_LOCK, home];
+  // On a small heap a full scan can cost less than a point lookup, but
+  // makes unrelated serializable writers read one another's insert range.
+  // Only a keyed writer can request the transaction-local plan preference.
+  const keyed = lookup === 'keyed';
   let preparing = false;
   try {
     if (!wait && client.pipeline && preparedTimeoutMs) {
@@ -95,8 +100,10 @@ export async function beginIdentityBirthTransaction(
                  THEN (SELECT pg_advisory_unlock($1::integer,$2::integer)
                        FROM pg_advisory_xact_lock($1::integer,$2::integer))
                  ELSE false END AS released,
-             set_config('lock_timeout','200ms',true), set_config('statement_timeout',$3,true)`,
-          [...key, `${timeout}ms`],
+             set_config('lock_timeout','200ms',true), set_config('statement_timeout',$3,true),
+             CASE WHEN $4::boolean AND current_setting('core.transfer_birth',true)='true'
+                  THEN set_config('enable_seqscan','off',true) END`,
+          [...key, `${timeout}ms`, keyed],
         ),
       ]);
       if (lock.status === 'rejected') throw lock.reason;
@@ -134,9 +141,10 @@ export async function beginIdentityBirthTransaction(
     const transfer = await client.query<{ released: boolean }>(
       `SELECT pg_advisory_unlock($1::integer, $2::integer) AS released,
           CASE WHEN $3::text IS NOT NULL THEN set_config('lock_timeout','200ms',true) END,
-          CASE WHEN $3::text IS NOT NULL THEN set_config('statement_timeout',$3,true) END
+          CASE WHEN $3::text IS NOT NULL THEN set_config('statement_timeout',$3,true) END,
+          CASE WHEN $4::boolean THEN set_config('enable_seqscan','off',true) END
        FROM pg_advisory_xact_lock($1::integer, $2::integer)`,
-      [...key, preparedTimeoutMs ? `${preparedTimeoutMs()}ms` : null],
+      [...key, preparedTimeoutMs ? `${preparedTimeoutMs()}ms` : null, keyed],
     );
     if (!transfer.rows[0]?.released) throw new Error('Missing identity birth session lock');
     return 'writer';

@@ -54,6 +54,15 @@ release after acquiring its transaction lock. A failed or lost response discards
 probe never grants a writer. Local limits remain 200 ms for locks and the remaining request budget for
 statements. PostgreSQL releases the transferred home at transaction completion.
 
+For an attempt with an installed [direct Book opening](../semantic/subject-birth-opening.ts),
+the confirmed writer discourages sequential plans in its own transaction. A full scan of a small
+source or grant table can protect the entire table under serializable isolation, even when the
+two origins and all of their lookup keys differ. Both immediate and waiting writers set the
+preference on lock transfer. Receipt-only attempts and other commands leave the preference alone.
+The transaction restores the prior setting on commit or rollback. Previously cached plans may
+still be used. This choice supplies no coverage or authority. Retain the key checks and complete
+retry on a serialization failure.
+
 Final authorization runs inside the serializable transaction before the receipt lookup. For eligible
 [Book originals](../semantic/subject-birth-opening.ts), that lookup guards a scalar allocation. An existing
 receipt cannot evaluate the allocation. Only a revision in this native transaction's unsealed Source set

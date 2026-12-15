@@ -1147,7 +1147,9 @@ async function executeCommand<T>(
               ? { deadline, prepare: () => withPretransactionReads(pool, client, () => prepare(client)) }
               : undefined;
             const timeout = authorization?.prepare ? () => remaining(deadline) : undefined;
-            checkBirthReceipt = (await beginIdentityBirthTransaction(client, partition, wait, timeout)) === 'receipt';
+            const lookup = hasSubjectOpening(body) ? 'keyed' : 'ordinary';
+            checkBirthReceipt =
+              (await beginIdentityBirthTransaction(client, partition, wait, timeout, lookup)) === 'receipt';
             preparedBirthControls = !checkBirthReceipt && timeout !== undefined;
           } else await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
           // Literal SQL declarations fund the individual compiled maintenance controls.

@@ -186,3 +186,120 @@ Every offer drained with no dropped arrivals or wrong results. Both
 managed checks failed. Unretried foreground work on A alone cost
 66.6–72.0 ms at four permits. Even a free publisher at unchanged
 [foreground prices](models/writer_admission.csv) would be insufficient.
+
+## When disjoint originals interfere
+
+Different homes have independent writer gates. They can still read ranges
+that another writer inserts into. In [PostgreSQL serializable isolation](https://www.postgresql.org/docs/19/transaction-iso.html),
+a sequential scan takes a predicate lock on the relation. It can cost less
+than a keyed lookup on a small table. A planner costing one transaction
+does not include the work to retry another one.
+
+Use [writer observations](models/creation_predicates.csv). For each
+snapshot with multiple active writers, count one overlap if two writers
+held relation predicates on the same heap **and** that heap saw at least
+one insert, update or delete between the pre-offer and drained counters.
+Use every owner for the second test. One sample can cover several tables,
+many pairs or a writer from a previous sample. Exclude read-only tables
+and index pages. An overlap identifies exposure. Only a controlled change
+in the read scope can test causation.
+
+| Write-only start | Shared samples / multi-writer | Contentions / births | Both in 15 s | Timely receipts/s |
+| --- | ---: | ---: | ---: | ---: |
+| cadencePA | 121 / 165 | 1,757 / 1,860 | 1,860 | 30.87 |
+| slotSplitA | 16 / 355 | 1,206 / 5,624 | 5,624 | 93.68 |
+| cadenceSB | 86 / 192 | 2,283 / 2,741 | 2,741 | 45.57 |
+| loadAxesC | 103 / 167 | 1,910 / 2,201 | 2,201 | 36.58 |
+| axesReverseC | 0 / 400 | 1,334 / 4,319 | 2,143 | 71.87 |
+
+The first three are observations under the preceding schedules at
+105/s. On C run two fresh databases at 100/s, same 60 s, S placement
+with four writers, 16 HTTP sessions and statement counters. For the
+reverse run move to the launch clock and discourage sequential scans
+during the writer transaction at confirmed lock transfer. Keep the
+first probe, isolation, authorization, keys, constraints, durability and
+receipt unchanged. Both trials fail. Removing observed heap overlap
+coincides with nearly doubling timely receipts while **58 fewer**
+originals have evidence in both indexes by 15 s. The last confirmation
+bound rises from 2.039 to 30.627 s. The clocks, data, readiness and
+host load differ. Neither a causal throughput ratio nor a fix for the
+steady workload follows from this pair.
+
+### Change one source proof
+
+On B at `5e845c9424645`, use the
+[overlap fixture](../../../services/kernel/test/performance/creation-model.test.ts)
+with 3,500 existing Books and 96 two-writer rounds, homes separated
+by at least 1,536. In an isolated database vary only the plan for
+`semantic.erasure_source_commit` inside
+`semantic.close_seeded_book_canonical_name`. Preserve the actual key,
+original transaction ID, position, role, ownership, action and sealed
+state. Run 12 pairs each in the order below and its reverse, then restore
+the original function and compare the definition. The SQL variants are
+diagnostic only.
+
+| Variant | Simultaneous relation predicates | Pairs retried |
+| --- | ---: | ---: |
+| Natural lookup | 0 / 24 | 0 / 24 |
+| Same key with function-local index preference | 0 / 24 | 0 / 24 |
+| Compare the same key through an expression, allow early termination | 24 / 24 | 3 / 24 |
+| Count all witnesses before matching the key | 24 / 24 | 24 / 24 |
+
+All 192 requests settled. No failure stack named the closing function.
+The conflict can be detected later. In particular the string `identity`
+in nested SQL is insufficient to identify the cause. The full lookup
+establishes a mechanism. The partial lookup shows why counting relation
+predicates alone would have overpredicted retries. There is no evidence
+of an improvement over a healthy keyed plan on this populated fixture.
+
+The [writer gate](../../../services/kernel/src/command/gate.ts) requests
+the preference only for a body with a registered direct opening. Leave
+general writes and receipt-only probes alone. Test the pipelined and
+waiting transfers, restoration at commit and rollback and the next use
+of the same session. Cached plans, page conflicts and unrelated retries
+remain possible. Reproduce the overlap counts with the existing sampled
+session traces and table deltas.
+
+```sh
+python3 -B models/session_states.py --written cadencePA="$E/cadencePA/data" \
+  slotSplitA="$E/slotSplitA/data" cadenceSB="$E/cadenceSB/data" \
+  loadAxesC="$E/loadAxesC/data" axesReverseC="$E/axesReverseC/data"
+```
+
+### Hold arrivals fixed and reverse the read load
+
+On C, after the cold starts above, keep 100 new writers/s on the same
+growing database in each run. Vary Detail and complete Search separately.
+Use 60 s arms, 240 accounts, four listeners and the same two live publishers.
+`loadAxesC` uses `aa5cc0380ae83` and `axesReverseC` uses `e8da6cea8d9b2`
+with the respective temporary observations and interventions above.
+Each nonstandard mixture has a separate diagnostic profile. A counter
+rebased on successful HTTP responses would miss work on rejected requests.
+
+| Run and arm | Offered Detail / Search | Create/s | Writer running or runnable / commit WAL wait, ms per birth | Both by 15 s / born |
+| --- | ---: | ---: | ---: | ---: |
+| Forward 1 | 750 / 50 | 73.82 | 18.1 / 18.0 | 1,185 / 4,442 |
+| Forward 2 | 750 / 150 | 68.07 | 18.2 / 24.1 | 506 / 4,099 |
+| Forward 3 | 50 / 50 | 64.58 | 17.1 / 26.8 | 536 / 3,881 |
+| Forward 4 | 50 / 150 | 52.33 | 17.8 / 32.8 | 542 / 3,150 |
+| Reverse 1 | 50 / 150 | 73.62 | 17.5 / 22.1 | 733 / 4,427 |
+| Reverse 2 | 50 / 50 | 62.53 | 16.8 / 26.5 | 695 / 3,768 |
+| Reverse 3 | 750 / 150 | 49.68 | 19.7 / 32.1 | 699 / 2,998 |
+| Reverse 4 | 750 / 50 | 52.08 | 18.2 / 29.9 | 476 / 3,146 |
+
+Use the sampled session integral for all four writers divided by all
+durable births. Both last arms have about 52 timely creations/s with
+opposite read loads. The same read mix gives very different results
+early and late. In Reverse 3, non-commit I/O also costs 8.9 ms per birth.
+The arrival order, write population and host state prevent attributing
+a unique marginal cost to either read class here. Compare with A's
+1.9–3.2 ms of sampled WAL wait in cadencePA before transferring this result.
+
+In Forward 3, the writer counter classified 3,879 successful new commands
+for 3,881 durable births. In the four reverse arms the respective gaps
+were 2, 3, 4 and 3. Separate aggregate observations of unconfirmed commit
+outcomes matched the four gaps. This does not identify an individual
+receipt. In [the table](models/creation_predicates.csv) blank means no
+positive counter was reported. Preserve the issuer's actual results,
+exclude mismatched cohorts from permit prices and never treat an
+unconfirmed commit as permission to issue a new original.

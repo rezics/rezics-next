@@ -42,6 +42,7 @@ test('a prepared writer waits on its exact birth home before starting a bounded 
         expect(prepared).toBe(true);
         return 731;
       },
+      'keyed',
     );
     // A historical sibling has a different true home. Its writer must stay independent.
     expect(await beginIdentityBirthTransaction(observer, home + 64)).toBe('writer');
@@ -61,10 +62,10 @@ test('a prepared writer waits on its exact birth home before starting a bounded 
     expect(
       (
         await second.query(
-          "SELECT current_setting('lock_timeout') AS lock, current_setting('statement_timeout') AS statement",
+          "SELECT current_setting('lock_timeout') AS lock, current_setting('statement_timeout') AS statement, current_setting('enable_seqscan') AS scans",
         )
       ).rows,
-    ).toEqual([{ lock: '200ms', statement: '731ms' }]);
+    ).toEqual([{ lock: '200ms', statement: '731ms', scans: 'off' }]);
     expect((await second.query('SHOW transaction_isolation')).rows[0]).toEqual({
       transaction_isolation: 'serializable',
     });
@@ -281,20 +282,30 @@ test('an immediate ordered birth confirms both sides of the transfer and never g
     const first = await data.connect();
     const second = await data.connect();
     try {
-      const enter = (client: typeof first) => beginIdentityBirthTransaction(client, home, undefined, () => 603);
+      const scans = async (client: typeof first) => (await client.query('SHOW enable_seqscan')).rows[0]!.enable_seqscan;
+      await first.query('SET enable_seqscan = on');
+      await second.query('SET enable_seqscan = on');
+      const enter = (client: typeof first) =>
+        beginIdentityBirthTransaction(client, home, undefined, () => 603, 'keyed');
       expect(await enter(first)).toBe('writer');
+      expect(await scans(first)).toBe('off');
       expect(await enter(second)).toBe('receipt');
+      expect(await scans(second)).toBe('on');
       await second.query('COMMIT');
       expect(await enter(second)).toBe('receipt');
       await second.query('ROLLBACK');
       await first.query('COMMIT');
+      expect(await scans(first)).toBe('on');
       expect(await enter(second)).toBe('writer');
+      expect(await scans(second)).toBe('off');
       const row = await second.query(
         "SELECT current_setting('transaction_isolation') AS isolation, current_setting('statement_timeout') AS timeout",
       );
       expect(row.rows).toEqual([{ isolation: 'serializable', timeout: '603ms' }]);
       await second.query('ROLLBACK');
-      expect(await enter(first)).toBe('writer');
+      expect(await scans(second)).toBe('on');
+      expect(await beginIdentityBirthTransaction(first, home, undefined, () => 603)).toBe('writer');
+      expect(await scans(first)).toBe('on');
       await first.query('ROLLBACK');
     } finally {
       second.release(true);

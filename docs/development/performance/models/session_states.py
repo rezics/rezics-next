@@ -50,7 +50,7 @@ def observations(rows, start, seconds, role, seats):
     return measured
 
 
-def reviewed_predicates(probes, start, seconds):
+def reviewed_predicates(probes, start, seconds, *, written=None):
     # Snapshots identify overlap of reads, not a write, an ordered edge,
     # or a victim. Different snapshots may include the same transaction.
     end = start + 1000 * seconds
@@ -61,8 +61,10 @@ def reviewed_predicates(probes, start, seconds):
     simultaneous = sum(population > 1 for _, population, _ in selected)
     if not selected or not simultaneous:
         raise ValueError('No simultaneous birth snapshots')
+    exposed = shared_heaps = 0
     for _, population, locks in selected:
         seen = set()
+        writable = overlap = False
         for schema, table, level, *numbers in locks:
             key = schema, table, level
             elements, shared, pairs, peak = map(int, numbers)
@@ -77,13 +79,47 @@ def reviewed_predicates(probes, start, seconds):
             entry['overlapping'] += int(shared > 0)
             entry['pairs'] += pairs
             entry['peak'] = max(entry['peak'], peak)
+            if written is not None and level == 'relation' and (schema, table) in written:
+                writable = True
+                overlap |= shared > 0
+        exposed += writable
+        shared_heaps += overlap
+    # A sample may contain several heap predicates and many transaction
+    # pairs. Count it once even when more than one table was written.
+    if written is not None:
+        yield dict(samples=len(selected), simultaneous=simultaneous, written=exposed, overlapping=shared_heaps)
+        return
     for (schema, table, level), row in sorted(counts.items()):
         if schema == 'semantic' and (table.startswith('ordinary_link_delivery') or table.startswith('outbound_link')):
             yield dict(samples=len(selected), simultaneous=simultaneous, schema=schema,
                        relation=table, level=level, **row)
 
 
-def reduce(name, root, predicates=False):
+def written_heaps(before, after):
+    def counters(tables):
+        values = {}
+        for row in tables:
+            key = row['schemaname'], row['relname']
+            counts = tuple(int(row[k]) for k in ('n_tup_ins', 'n_tup_upd', 'n_tup_del'))
+            if key in values or min(counts) < 0:
+                raise ValueError('Invalid heap counters')
+            values[key] = counts
+        return values
+
+    prior, current = counters(before), counters(after)
+    if prior.keys() - current.keys():
+        raise ValueError('Lost heap observations')
+    written = set()
+    for key, values in current.items():
+        old = prior.get(key, (0, 0, 0))
+        if any(a < b for a, b in zip(values, old)):
+            raise ValueError('Heap counter reset')
+        if values != old:
+            written.add(key)
+    return written
+
+
+def reduce(name, root, predicates=False, written=False):
     arms = sorted((*score(name, f.parent), f.parent) for f in root.glob('book-*/proof.json'))
     if not arms:
         raise ValueError('No completed offers')
@@ -98,6 +134,17 @@ def reduce(name, root, predicates=False):
                 or not arm['stable'] or not arm['drained']):
             raise ValueError('Incomplete or mismatched trial')
         trace = read(path / 'states.json')
+        if written:
+            tables = written_heaps(*(read(path / f'tables-{phase}.json')['tables'] for phase in ('before', 'drained')))
+            stats, = reviewed_predicates(trace['probes'], start, arm['seconds'], written=tables)
+            if sum(width['sites'].values()) != width['conflicts'] or arm['wrong']:
+                raise ValueError('Incomplete conflict observations')
+            yield dict(series=name, arm=i, mode=width['mode'], ceiling=width['width'], seconds=arm['seconds'],
+                       rate=arm['rate'], timely=arm['durable_acks'], births=arm['births'], both=arm['both_15'],
+                       classified=width['clean']+width['retried'], conflicts=width['conflicts'],
+                       closing=width['sites'].get('serial-duringClose-outer', 0),
+                       indeterminate=width.get('indeterminate', ''), **stats)
+            continue
         if predicates:
             for item in reviewed_predicates(trace['probes'], start, arm['seconds']):
                 yield dict(series=name, arm=i, mode=width['mode'], **item)
@@ -112,9 +159,10 @@ def reduce(name, root, predicates=False):
 if __name__ == '__main__':
     out = None
     predicates = sys.argv[1:2] == ['--predicates']
-    for arg in sys.argv[2 if predicates else 1:]:
+    written = sys.argv[1:2] == ['--written']
+    for arg in sys.argv[2 if predicates or written else 1:]:
         series, root = arg.split('=', 1)
-        for row in reduce(series, Path(root), predicates):
+        for row in reduce(series, Path(root), predicates, written):
             if not out:
                 out = csv.DictWriter(sys.stdout, row.keys(), lineterminator='\n')
                 out.writeheader()

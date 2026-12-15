@@ -62,6 +62,20 @@ class TestDemand(unittest.TestCase):
         row, = session_states.reviewed_predicates(probes, 100, 1)
         self.assertEqual((row['samples'], row['simultaneous'], row['observed']), (3, 2, 2))
         self.assertEqual((row['overlapping'], row['pairs'], row['peak']), (1, 3, 3))
+        def heap(name, inserted, updated=0):
+            return dict(schemaname='semantic', relname=name, n_tup_ins=str(inserted), n_tup_upd=updated, n_tup_del=0)
+        untouched = heap('constant', 1)
+        before = [untouched, heap(key[1], 1)]
+        after = [untouched, heap(key[1], 1, 1), heap('source', 2)]
+        written = session_states.written_heaps(before, after)
+        self.assertEqual(written, {('semantic', key[1]), ('semantic', 'source')})
+        with self.assertRaises(ValueError):
+            session_states.written_heaps(after, [untouched, heap(key[1], 5), heap('source', 2)])
+        probes[0][2].append(['semantic', 'source', 'relation', '1', '1', '1', '2'])
+        probes[2][2].extend([['semantic', 'constant', 'relation', '1', '1', '1', '2'],
+                             ['semantic', 'source', 'page', '1', '1', '1', '2']])
+        summary, = session_states.reviewed_predicates(probes, 100, 1, written=written)
+        self.assertEqual(summary, dict(samples=3, simultaneous=2, written=2, overlapping=1))
         for invalid in [['1', '1', '3', '2'], ['2', '1', '1', '2'], ['1', '1', '6', '4']]:
             with self.assertRaises(ValueError):
                 list(session_states.reviewed_predicates([[100, 3, [[*key, *invalid]]]], 100, 1))
