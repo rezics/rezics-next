@@ -781,3 +781,53 @@ retain the independent foreground and resource tests.
 ```sh
 python3 -B models/split_workers.py --prices holderRunB="$E/holderRunB/data" holderRunA="$E/holderRunA/data"
 ```
+
+## Can the source install its own private copy?
+
+Price the [home preparation](../../../services/kernel/src/semantic/subject-birth-opening.ts)
+at `3acedb4242edd` on B. Offer the ordinary server 105 writes/s
+followed by four 30-second offers of 1,050 mixed visits/s. Keep the
+original four-session writer ceiling and seven relation sessions. H
+supplies a null target route to the optional label probe, so the
+ordinary receiver writes the private copy. L nominates the target in
+the original transaction. Both arms run the same schema. Count
+positive SQL responses before commit independently of the final census.
+The command timer starts before the permit. The [phase reducer](models/writer_admission.py)
+separates the time before promotion and reconciles the remaining price
+with the complete permit charge.
+
+| birthLocalB | Detail / Search / Create per second | Failed / late | Both by 15 s / births | Last upper bound, s | Conflicts | Relation grant ms/birth |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| H1 | 765.23 / 146.60 / 91.93 | 1,360 / 27 | 2,769 / 2,769 | 9.156 | 296 | 25.39 |
+| L2 | 784.00 / 153.97 / 47.63 | 1,884 / 48 | 1,440 / 1,440 | 2.075 | 1,050 | 3.48 |
+| L3 | 785.07 / 155.73 / 51.00 | 1,727 / 19 | 1,538 / 1,538 | 2.664 | 1,166 | 2.96 |
+| H4 | 773.00 / 150.00 / 82.70 | 1,297 / 32 | 2,496 / 2,496 | 9.077 | 206 | 30.39 |
+
+The first H offer returned 68.83/s. No wrong results or missed arrivals.
+All 4,943 L calls to prepare a private copy returned true. Only 2,978
+originals committed. With at most one such installation per original,
+at least 1,965 positive replies could not represent committed copies.
+No copy receipt survived at the post-consumption census in these arms.
+An empty census does not establish that the receiver missed the shortcut.
+
+| Arm | Permit ms per birth | Unretried ms | Retried ms | Backoff ms per retried original | Occupied permit s per offer s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| H1 | 42.63 | 39.23 | 77.33 | 4.48 | 3.94 |
+| L2 | 61.24 | 26.76 | 209.26 | 79.40 | 2.94 |
+| L3 | 61.47 | 27.12 | 195.94 | 74.22 | 3.15 |
+| H4 | 48.01 | 45.04 | 87.69 | 4.46 | 3.99 |
+
+The [command observations](models/writer_phases.csv) show two losses.
+The per-birth price rose and the conflict controller reduced simultaneous
+admission. Shorter clean service in L came with fewer concurrent writers
+and less publication demand. Even removing all measured L2 backoff
+while holding everything else fixed would save only
+`272 × 79.40 / 1,440 = 15.00` ms per birth. At four fully occupied
+permits, 46.24 ms still limits this sensitivity to 86.5/s. Test which
+reads at deferred close overlap other writers. Preserve every comparison,
+commit, refusal and restart. A successful correction must account for
+both changed retries and displaced receiver work.
+
+```sh
+python3 -B models/writer_admission.py --phases birthLocalB="$E/birthLocalB/data"
+```

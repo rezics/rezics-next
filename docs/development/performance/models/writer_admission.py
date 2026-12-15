@@ -50,11 +50,66 @@ def reduce(name, root):
         yield {**base, **charge(snap, arm['births'], arm['seconds'])}
 
 
+PHASES = ('before_command', 'command_overhead', 'time_mint', 'access_prepare', 'gate_wait',
+          'transaction_pool_wait', 'transaction_body', 'commit', 'writable_wait', 'contention_pause',
+          'retry_admission', 'request_completion')
+
+
+def price_phases(durations, count, held):
+    if (type(count) is not int or count <= 0 or set(durations) != {'elapsed', *PHASES} or
+            any(not 0 <= v < math.inf for v in (*durations.values(), held)) or
+            not math.isclose(sum(durations[key] for key in PHASES), durations['elapsed'], abs_tol=1e-4)):
+        raise ValueError('Missing or overlapping command phases')
+    # The command observer starts before admission. The permit starts on
+    # promotion. Keep the measured wall outside the permit as a separate cost.
+    incoming = durations['elapsed'] - held
+    if incoming < -1e-4 or incoming > durations['before_command'] + 1e-4:
+        raise ValueError('Inconsistent admission and command clocks')
+    result = dict(count=count, paid_ms=round(held / count, 4), prior_ms=round(incoming / count, 4))
+    for key in PHASES:
+        value = durations[key] - (incoming if key == 'before_command' else 0)
+        result[key + '_ms'] = round(value / count, 4)
+    return result
+
+
+def phase_rows(name, root):
+    paths = {}
+    for f in root.glob('book-*/writer-width.json'):
+        snap = read(f)
+        index = snap['arm']
+        if index in paths:
+            raise ValueError('Reused admission observation')
+        paths[index] = (f.parent, snap)
+    for row in reduce(name, root):
+        i = row['arm']
+        path, snap = paths[i]
+        release = read(path / 'release.json')
+        record = read(path / 'settlements.json')
+        copies = record['installed_at_origin']
+        if (release['mode'] != row['mode'] or row['mode'] not in ('H', 'L', 'D', 'K', 'T') or release['index'] != i
+                or record['births'] != row['births'] or not 0 <= copies <= record['holders'] <= row['births']
+                or not 0 <= snap['installed'] <= snap['admitted'] or (row['mode'] == 'H' and (copies or snap['admitted']))):
+            raise ValueError('Unpriced origin copy')
+        for group, count, paid, phases in zip(
+                ('clean', 'retried', 'other'), (row['clean'], row['retried'], row['other']),
+                (snap['cleanMs'], snap['retriedMs'], snap['paid'] - snap['cleanMs'] - snap['retriedMs']),
+                snap['phases'], strict=True):
+            if not count:
+                if phases or abs(paid) > 1e-4:
+                    raise ValueError('Unattributed command time')
+                continue
+            yield dict(series=name, arm=i, mode=row['mode'], ceiling=row['ceiling'], cohort=group,
+                       births=row['births'], copy_calls=snap['admitted'], positive=snap['installed'],
+                       retained=copies, **price_phases(phases, count, paid))
+
+
 if __name__ == '__main__':
     out = None
-    for arg in sys.argv[1:]:
+    phases = sys.argv[1:2] == ['--phases']
+    reader = phase_rows if phases else reduce
+    for arg in sys.argv[2 if phases else 1:]:
         series, root = arg.split('=', 1)
-        for row in reduce(series, Path(root)):
+        for row in reader(series, Path(root)):
             if out is None:
                 out = csv.DictWriter(sys.stdout, row.keys(), lineterminator='\n')
                 out.writeheader()

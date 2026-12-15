@@ -37,6 +37,19 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_writer_admission_does_not_bill_the_prior_follower_wait(self):
+        timing = dict.fromkeys(writer_admission.PHASES, 0)
+        timing.update(elapsed=120, before_command=70, transaction_body=40, commit=10)
+        charge = writer_admission.price_phases(timing, 2, 60)
+        self.assertEqual(charge['prior_ms'], 30)
+        self.assertEqual(charge['before_command_ms'], 5)
+        self.assertEqual(charge['transaction_body_ms'], 20)
+        for paid in (40, 125):
+            with self.assertRaises(ValueError):
+                writer_admission.price_phases(timing, 2, paid)
+        with self.assertRaises(ValueError):
+            writer_admission.price_phases({**timing, 'commit': 11}, 2, 61)
+
     def test_parked_wait_can_overflow_into_ordinary_but_not_the_reverse(self):
         plan = (6, 10, 10, 32, 10, 10)
         work = dict(relation=10, publisher=30, subject=50, subject_visibility=40,
