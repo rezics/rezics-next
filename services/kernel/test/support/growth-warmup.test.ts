@@ -128,9 +128,15 @@ test('prepare writes settle before measurement and stay out of product cost', as
         [staged],
       );
       vacuumBeforePrepare.set(`${scale}:${repetition}`, before.rows[0]?.vacuumCount ?? 0);
-      await withConnection(growthDb.pool, (client) =>
-        client.query(`INSERT INTO ${staged} (id, payload) VALUES ($1, 'prepare')`, [repetition]),
-      );
+      // A complete preparation replaces the previous consumable row. A tiny
+      // sequential scan must still examine exactly one tuple at every scale.
+      await withConnection(growthDb.pool, async (client) => {
+        await client.query(`DELETE FROM ${staged}`);
+        await client.query(`INSERT INTO ${staged} (id, payload) VALUES ($1, $2)`, [
+          repetition,
+          `prepare:${repetition}`,
+        ]);
+      });
     },
     operation: async (growthDb, scale, repetition) => {
       calls.push(`operation:${scale}:${repetition}`);
@@ -139,9 +145,10 @@ test('prepare writes settle before measurement and stay out of product cost', as
         [staged],
       );
       expect(after.rows[0]!.vacuumCount).toBeGreaterThan(vacuumBeforePrepare.get(`${scale}:${repetition}`)!);
-      await withConnection(growthDb.pool, (client) =>
+      const result = await withConnection(growthDb.pool, (client) =>
         client.query(`SELECT payload FROM ${staged} WHERE id = $1`, [repetition]),
       );
+      expect(result.rows).toEqual([{ payload: `prepare:${repetition}` }]);
     },
   });
   expect(calls.some((call) => call === 'prepare:1:0')).toBe(false);

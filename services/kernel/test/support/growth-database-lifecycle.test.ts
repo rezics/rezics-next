@@ -119,13 +119,17 @@ test('close waits for queued native checkGrowth measurements before shutting dow
   let second: Promise<unknown> | undefined;
   let third: Promise<unknown> | undefined;
   const measurementError = new Error('native measurement failed');
+  // Only measured operations own the gates and the intentional failure.
+  const warmup = async (db: typeof database, scale: number) => {
+    await db.pool.query('SELECT $1::integer AS answer', [scale]);
+  };
 
   const measuredCheck = (name: string, signal: () => void, gate: Promise<void>) =>
     checkGrowth(database, {
       name,
       scales,
       bounds,
-      warmups: 0,
+      warmup,
       repetitions: 1,
       seededRelations: [],
       grow: async () => {},
@@ -152,7 +156,7 @@ test('close waits for queued native checkGrowth measurements before shutting dow
       name: 'queued close failed native measurement',
       scales,
       bounds,
-      warmups: 0,
+      warmup,
       repetitions: 1,
       seededRelations: [],
       grow: async () => {},
