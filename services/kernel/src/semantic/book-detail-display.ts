@@ -52,7 +52,13 @@ const current = `WITH requests AS MATERIALIZED (
     ${bookDetailLabelSql('key.route', 'key.id', 'key.image', 'key.original', "'{}'")}
   ) AS labels
   FROM points key
-  JOIN core.partition p ON p.partition_no=key.route/16 AND p.write_state='active' AND p.moved_to IS NULL
+  -- The request set has at most four distinct targets. Probe the unique
+  -- active home for each one, even when the JSON estimate suggests a scan.
+  CROSS JOIN LATERAL (
+    SELECT 1 FROM core.partition p
+    WHERE p.partition_no=key.route/16 AND p.write_state='active' AND p.moved_to IS NULL
+    LIMIT 1
+  ) home
   CROSS JOIN LATERAL (
     SELECT s.type FROM semantic.subject s
     WHERE (s.route,s.subject_id)=(key.route,key.id) AND s.visibility='visible' AND s.security_revision=0

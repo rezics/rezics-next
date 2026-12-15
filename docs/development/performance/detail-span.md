@@ -154,3 +154,29 @@ Reproduce the accounting with `python3 -B models/detail_lag.py debtPriceA="$E/de
 from this directory. Require both statement shapes, the same owner and
 query identifier at both endpoints, continuous plan counters and the
 same offer and release checks as the receiver experiment.
+
+### Hold the same-home birth after changing the test of relevance
+
+Repeat the three reads on C at `484f7538c1648`. The first paid five
+statements and both repeats paid two. No repeat reconstructed a holder
+or its display targets. All three bodies matched the previous observation.
+The single Link receipt was still outstanding and read its one envelope
+after these visits. The ordinary proof then returned to one statement.
+See the [case](../../../services/kernel/test/semantic/book-card-publication-store.test.ts)
+for the shared keyword, interval corruption and subsequent title change.
+
+For the cold statement, submit the same captured singleton 32 times
+on one leased connection in a read-only snapshot. Record the automatic
+plan counts before running EXPLAIN. On B with the inline constant
+cardinality there were 32 custom plans and zero generic ones. On C with
+the [materialized input](../../../services/kernel/src/semantic/book-detail-compact.ts)
+there were five custom and 27 generic. Under the two forced controls on
+C the per-call clocks were 4.76 ms for custom and 0.77 ms for generic.
+Only the diagnostic transaction forces a plan. The product lets the
+planner choose. These are separate machines and cache histories.
+
+The same C snapshot shape for a display target showed a different
+problem. It scanned 4,096 homes before one keyed lookup. At most four
+distinct targets enter that [statement](../../../services/kernel/src/semantic/book-detail-display.ts).
+Bind the unique active, unmoved home to each target. Preserve the
+independent Access observation and clock for every visitor.

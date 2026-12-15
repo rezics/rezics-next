@@ -652,3 +652,52 @@ replacement would still need every guard, shared counter, incoming
 reference, physical publication and subsequent mutation. Keep the
 ordinary addresses and test whether the same owner can establish its
 first state once without repeating the initial proofs.
+
+## Does deriving the first revision once reduce the whole command?
+
+On C at `90334d36a2cbc`, compare the ordinary signed Book owner with
+three changes together. Prove inline Source role addresses against one
+same-transaction packet. Establish fresh statement selection in a batch.
+Count initial label visibility in the Fact transition. Keep two statements
+including a foreign keyword, all permissions, writes, indexes and
+deliveries. Use 3,500 background Books and 32 warmups before each arm.
+Reverse both arm and shape order after the first pass. Each
+[paid block](models/creation_owners.csv) has 96 originals in distinct
+homes. Reproduce with `python3 -B models/creation_owners.py LOG`.
+
+| One writer, one label, 192 originals per arm | Ordinary ms | Candidate ms |
+| --- | ---: | ---: |
+| Role procedure self time | 0.786 | 0.585 |
+| Selection procedure self time | 0.281 | 0.216 |
+| Label procedure self time | 0.392 | 0.402 |
+| Top-level execution | 8.173 | 7.912 |
+| Clean gate to COMMIT submission | 9.947 | 9.545 |
+| Clean commit | 8.183 | 17.238 |
+| Request elapsed | 21.800 | 30.338 |
+
+These clocks overlap. Across one, two and four labels the role group
+saved 0.278 and 0.282 ms per original in the two orders. Selection saved
+0.071 and 0.078 ms. Label time changed sign. Even the one-label gate
+saving reversed from 1.257 to −0.453 ms. At five labels the ordinary
+packet no longer fit. Ordinary role time rose to 5.132 ms there and
+the combined changes still cost 4.875 ms in that group.
+
+With four writers and one, two or four labels, 576 successes per arm
+needed 95 and 137 internal retries. Clean originals fell from 494 to
+486. The forward pass contributed eight extra retries and the reverse
+pass 34. Of those 34, two labels contributed 27 and four labels four.
+The same reverse candidate blocks averaged 54.059 and 32.311 ms for
+clean commit. Across both orders the clean gate fell from 13.426 to
+12.137 ms while clean commit rose from 13.180 to 22.821 ms. Mean
+request time rose from 35.016 to 47.549 ms. Open submissions rose from
+671 to 713 and COMMIT submissions from 617 to 661. The observer lacked
+first-error attribution. Submission counts cannot prove where a retry
+started or why commit slowed down.
+
+All 3,072 births and replays, 768 deliveries, 768 edits, 576 expansions
+and two withdrawn replay denials passed. All 6,400 fresh selections
+including warmups matched the source. One 27-submission original stays
+in the block totals but has no exact 25-site breakdown. Nested execution
+and planning counters ran throughout on durable PostgreSQL. These
+sequential arm comparisons do not establish a mixed-load capacity gain.
+Price the role proof separately before moving any production boundary.
