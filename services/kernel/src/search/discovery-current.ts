@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { relationFacetProperty, type DiscoveryFilterDocument, type FilterRelease } from '@rezics/filter';
 import type { AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -726,6 +727,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
     const validateClose = async (
       finalAnchors: ReadonlyMap<number, SubjectAnchorSnapshot> | undefined,
       batched: boolean,
+      observedAgain?: ReadonlyMap<number, SubjectSnapshot> | null,
     ) => {
       if (batched && finalAnchors?.size !== homes.size) unavailable();
       await readCandidateHomes(
@@ -739,7 +741,19 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
             : await readSubjectHome(source, partition, ids);
           const baseline = snapshots.get(partition)!;
           const original = bookPositions.get(partition);
-          if (!matchesSourceAnchorPosition(anchors ?? { position }, baseline.position, original)) {
+          const previousRows = new Map(baseline.subjects.map((subject) => [subject.id, subject]));
+          const fresh = observedAgain?.get(partition);
+          const confirmedAtClose =
+            fresh &&
+            original &&
+            original.position === baseline.position &&
+            anchors?.bookLocatorScheduledSince === original.position &&
+            anchors.position > original.position &&
+            anchors.epoch === original.epoch &&
+            fresh.position === anchors.position &&
+            fresh.epoch === anchors.epoch &&
+            isDeepStrictEqual(validateRequestSourceSnapshot(fresh, partition, [...previousRows.keys()]), previousRows);
+          if (!confirmedAtClose && !matchesSourceAnchorPosition(anchors ?? { position }, baseline.position, original)) {
             context.observeSubjectRefusal?.('subject_home_position_changed', {
               partition,
               openingPosition: baseline.position.toString(),
@@ -754,7 +768,6 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
             });
             throw new SearchOperationError('search_restart_required');
           }
-          const previousRows = new Map(baseline.subjects.map((subject) => [subject.id, subject]));
           for (const id of ids) {
             const previous = previousRows.get(id);
             const current = currentRows.get(id);
@@ -963,7 +976,19 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
             readAnchors(anchorIds, context.deadline, closingBookPositions.size ? closingBookPositions : undefined),
           )
         : undefined;
-      await validateClose(finalAnchors, readAnchors !== undefined);
+      // An open locator is not a receipt. On the ordinary Book path, take one fresh
+      // predicate observation for the affected homes, including rejected candidates.
+      // The mounted path keeps its own closing snapshot and never opens a second read.
+      const readBooks = source.readBookFilterCandidates?.bind(source);
+      const scheduled =
+        bookTerms && context.allowDefiniteRelationNonmatches && finalAnchors && readBooks
+          ? keys.filter(({ id }) => finalAnchors.get(partitionOf(routeOf(id)!))?.bookLocatorScheduledSince !== undefined)
+          : [];
+      const observedAgain =
+        readBooks && scheduled.length
+          ? await input.admitHomeRead(() => readBooks([...new Set(scheduled.map(({ id }) => id))], context.deadline))
+          : undefined;
+      await validateClose(finalAnchors, readAnchors !== undefined, observedAgain);
     }
     if (!contentOnPage && closeContent) requireCurrentContent(await closeContent.now());
     if (closeKeyword && !(await closeKeyword.now())) refusePredicate('relation_unproven');
