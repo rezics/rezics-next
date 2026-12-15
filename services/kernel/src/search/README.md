@@ -2814,7 +2814,13 @@ slot for all members at grant. Next stays bound to the original slot and each
 signed token.
 
 While a physical checkout is pending, separately funded rosters on the same
-scheduler can share it after selecting the same immutable slot and page role.
+scheduler can share it after selecting the same immutable slot. A First and
+an authenticated Next on that slot can share the physical observation while
+retaining both grants. Request the current interval if any member needs First.
+Evaluate stock custody, current disclosure and the original order for everyone.
+A lost opening interval retires that proposal for new visitors. It leaves a
+newer proposal alone and preserves a qualifying signed Next on the old cut.
+Loss of common custody still retires the complete slot.
 The combined limit is still eight. Seal at checkout before sampling the opening
 clock or reading any row. Discard abandoned callers, release the backend after
 the opening and prepare each live member on its own roster's permit. No later

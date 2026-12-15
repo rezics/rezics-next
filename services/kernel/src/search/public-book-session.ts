@@ -145,13 +145,15 @@ type Observation = {
   review: unknown;
   scope: Target[] | null;
   stock: boolean;
+  fresh: boolean;
   parent: boolean;
   stamp: string | null;
   keyword: Parameters<ReturnType<typeof prepareDirectIdentitySubjectScope>['decode']>[0] | null;
 };
 
 type Member = {
-  key: object;
+  slot: object;
+  opening: boolean;
   deadline: number;
   check(client: AccessClient, row: Observation, count: number): void;
 };
@@ -348,10 +350,19 @@ export class PublicBookSessions {
     let confirmed = false;
     let refusal: { error: unknown } | undefined;
     const member: Member = {
-      key: opening ? entry : entry.proof,
+      slot: entry,
+      opening,
       deadline,
-      check(client, row, size) {
+      check: (client, row, size) => {
         count = size;
+        if (opening && row.fresh !== true) {
+          // The retained order can still serve a signed Next. Stop proposing
+          // this cut to independent visitors without removing a newer First.
+          if (this.latest.get(key) === id) this.latest.delete(key);
+          report('session_stock');
+          report('session_changed');
+          return;
+        }
         try {
           confirmed =
             admitted() &&
@@ -369,7 +380,11 @@ export class PublicBookSessions {
       async (client, dispatch) => {
         // The selected stock must cover even the latest funded request. Every
         // actual policy decision retains its own (possibly earlier) deadline.
-        const stock = publicStockRankProof(rank.held, opening, Math.max(...roster.map((m) => m.deadline)));
+        const stock = publicStockRankProof(
+          rank.held,
+          roster.some((m) => m.opening),
+          Math.max(...roster.map((m) => m.deadline)),
+        );
         const sample = owners.sample();
         const values: unknown[] = [];
         const bind = (plan: Plan) => appendBookStatement(values, plan.text, plan.values);
@@ -378,13 +393,13 @@ export class PublicBookSessions {
         const text = `/* search:public-book-session */
         WITH parent AS MATERIALIZED (${bind({ text: singleStatementBookRankParentSql, values: rank.parentValues })}),
           stock AS MATERIALIZED (${bind(stock)}),
-          checked AS MATERIALIZED (SELECT (SELECT count(*)=1 FROM stock) AS stock_ok,
-            (SELECT covered AND examined=$${values.push(ids.length)}::integer FROM parent) AS parent_ok),
+          checked AS MATERIALIZED (SELECT count(*)=1 AS stock_ok, bool_and(fresh) IS TRUE AS fresh,
+            (SELECT covered AND examined=$${values.push(ids.length)}::integer FROM parent) AS parent_ok FROM stock),
           source AS MATERIALIZED (SELECT (${bind(inputs)}) AS stamp,
             (SELECT row_to_json(tag) FROM (${bind(identity)}) tag) AS keyword
             FROM checked WHERE stock_ok AND parent_ok)
         SELECT json_build_object(
-          'stock',(SELECT stock_ok FROM checked),'parent',(SELECT parent_ok FROM checked),
+          'stock',(SELECT stock_ok FROM checked),'fresh',(SELECT fresh FROM checked),'parent',(SELECT parent_ok FROM checked),
           'stamp',(SELECT stamp FROM source),'keyword',(SELECT keyword FROM source),
           'review',(${bind(sample)}),
           'scope',(SELECT jsonb_agg(to_jsonb(g)) FROM (${bind({ text: publicBookScopeSql, values: [target.prefix] })}) g),
@@ -394,7 +409,7 @@ export class PublicBookSessions {
           {
             text,
             values,
-            name: 'search_public_book_session_v2',
+            name: 'search_public_book_session_v3',
           },
           dispatch,
         );
@@ -445,14 +460,15 @@ export class PublicBookSessions {
     this.members.set(close, member);
     return {
       id,
-      key: member.key,
+      key: opening ? entry : entry.proof,
+      slot: member.slot,
       close,
       share: (peers: BookGlobalCompanion[]) => {
         if (peers.length >= STOCK_BOOK_RANK_GROUP_LIMIT) throw new Error('Book group full');
         const roster = [member];
         for (const peer of peers) {
           const participant = this.members.get(peer);
-          if (!participant || participant.key !== member.key || roster.includes(participant))
+          if (!participant || participant.slot !== member.slot || roster.includes(participant))
             throw new Error('Book member outside the selected page');
           roster.push(participant);
         }

@@ -87,6 +87,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   let changedKeyword: string | undefined;
   let changedContentFingerprint = false;
   let loseNextStampAt: number | undefined;
+  let loseFreshCutAt: number | undefined;
   let changedContentReads = 0;
   let keywordObservations = 0;
   const keywordPoint = 'semantic_identity_subject_scope_point_v1';
@@ -154,9 +155,23 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       });
     }
     if (
+      loseFreshCutAt !== undefined &&
+      typeof query === 'object' &&
+      query.name === 'search_public_book_session_v3' &&
+      query.values?.[loseFreshCutAt] === true
+    ) {
+      loseFreshCutAt = undefined;
+      return Promise.resolve(result).then((reply) => {
+        const proof = reply.rows[0]?.projection?.companion;
+        if (proof?.fresh !== true || proof.stock !== true) throw new Error('Missing native opening proof');
+        proof.fresh = false;
+        return reply;
+      });
+    }
+    if (
       loseNextStampAt !== undefined &&
       typeof query === 'object' &&
-      query.name === 'search_public_book_session_v2' &&
+      query.name === 'search_public_book_session_v3' &&
       query.values?.[loseNextStampAt] === false
     ) {
       loseNextStampAt = undefined;
@@ -1105,7 +1120,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries('stock_book_rank_opening_v2')).toHaveLength(0);
     expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(0);
     expect(queries(sharedOpeningRead)).toHaveLength(2);
-    const sessionName = 'search_public_book_session_v2';
+    const sessionName = 'search_public_book_session_v3';
     const checks = sql.mock.calls.flatMap(([query]: readonly unknown[]) => {
       const plan = query as { text?: string; values?: unknown[] };
       return plan?.text?.includes('search:public-book-session') && plan.values
@@ -1163,6 +1178,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
           expect(rows[0]?.projection?.companion).toMatchObject({
             parent: true,
             stock: true,
+            fresh: check.values[roleIndex],
             stamp: expect.any(String),
           });
         }
@@ -1465,6 +1481,57 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
             observation.rankGroupSize === 3,
         ),
     ).toHaveLength(3);
+    // A paid Next can reach the pool before an independent First. Share
+    // the opening only before dispatch. The Next cannot lend freshness.
+    for (const loseFresh of [false, true]) {
+      sql.mockClear();
+      const before = observations.length;
+      const leases = await Promise.all(Array.from({ length: receiverPool.totalCount }, () => receiverPool.connect()));
+      const selectedRole = spyOn(PublicBookSessions.prototype, 'lookup');
+      let resume: ReturnType<typeof send>;
+      let start: ReturnType<typeof send>;
+      try {
+        if (loseFresh) loseFreshCutAt = roleIndex;
+        resume = send(1, joined[Number(loseFresh)]!.body.next!, 'distinct', receiver);
+        const until = performance.now() + 500;
+        while (!receiverPool.waitingCount && performance.now() < until) await Bun.sleep(1);
+        expect(receiverPool.waitingCount).toBe(1);
+        start = send(1, undefined, 'distinct', receiver);
+        while (selectedRole.mock.calls.length < 2 && performance.now() < until) await Bun.sleep(1);
+        expect(selectedRole.mock.calls).toHaveLength(2);
+        expect(receiverPool.waitingCount).toBe(1);
+        expect(queries(sharedOpeningRead)).toHaveLength(0);
+      } finally {
+        selectedRole.mockRestore();
+        for (const lease of leases) lease.release();
+      }
+      const [next, first] = await Promise.all([resume, start]);
+      expect(loseFreshCutAt).toBeUndefined();
+      for (const visit of [first, next]) {
+        expect(visit.response.status, visit.detail).toBe(200);
+        expect(visit.body.bookDisclosureChecked).toBeTrue();
+      }
+      expect(next.body.hits).toEqual(published.body.hits!);
+      expect(next.body.next).toBeNull();
+      expect(next.body.as_of).toEqual(issued.body.as_of);
+      expect(first.body.hits).toEqual(firstIssued.hits);
+      if (!loseFresh) expect(first.body.as_of).toEqual(issued.body.as_of);
+      expect(first.body.next).toEqual(expect.any(String));
+      // One listener-wide observer records both simultaneous completions.
+      const visits = observations.slice(before).map(({ observation }) => observation);
+      expect(visits.filter((o) => o.stage === 'allocation')).toEqual([
+        { stage: 'allocation', result: 'book-view', generation: selected.generation },
+        { stage: 'allocation', result: 'book-view', generation: selected.generation },
+      ]);
+      expect(
+        visits.filter((o) => o.stage === 'final' && o.result === 'finished' && o.generation === selected.generation),
+      ).toHaveLength(2);
+      const reused = visits.filter((o) => o.result === 'session_reused' && o.rankGroupSize === 2);
+      expect(reused.map((o) => o.rankRole).sort()).toEqual(loseFresh ? ['next'] : ['first', 'next']);
+      expect(visits.some((o) => o.result === 'pit_opened')).toBe(loseFresh);
+      expect(queries(sessionName)).toHaveLength(1);
+      if (!loseFresh) expect(queries(sharedOpeningRead)).toHaveLength(1);
+    }
     // Preserve the actual OpenSearch order across non-identical titles.
     const distinctStarted = performance.now();
     const distinctFirst = await send(1, undefined, 'distinct');

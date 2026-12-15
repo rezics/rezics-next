@@ -386,19 +386,20 @@ export function stockBookRankWindowProof(
   };
 }
 
-// Both roles use one static prepared statement on each physical connection.
-// Compute the single retained rank once before comparing the four lanes.
-// Only the server selects the role, after authenticating any continuation.
+// Retained custody and fresh membership are distinct claims on one cut.
+// Only the server requests the current interval. A continuation must have
+// authenticated the original order before joining this observation.
 const publicStock = `WITH stock AS MATERIALIZED (${rankSelection(true)})
-  SELECT 1 FROM stock
+  SELECT CASE WHEN stock.fresh_opening THEN stock."currentCut" IS NOT NULL AND (
+    stock."originalCut"=stock."currentCut"
+    OR ${continuousExclusion}
+    OR search.discovery_book_pit_open_excludes($4,$6,stock."originalCut",stock."currentCut",$8,stock.request_bootstrap)
+  ) ELSE false END AS fresh
+  FROM stock
   WHERE encode(sha256(convert_to(stock.payload,'UTF8')),'hex')=$14 AND stock."erasureRevision"=$15
     AND stock."writerRevision"=$16 AND stock."originalCut"=$17::jsonb AND $18::jsonb IS NULL
-    AND ${retainedBookCopiesSql('stock')}
-    AND CASE WHEN stock.fresh_opening IS TRUE THEN stock."currentCut" IS NOT NULL AND (
-      stock."originalCut"=stock."currentCut"
-      OR ${continuousExclusion}
-      OR search.discovery_book_pit_open_excludes($4,$6,stock."originalCut",stock."currentCut",$8,stock.request_bootstrap)
-    ) ELSE stock.fresh_opening IS FALSE END`;
+    AND stock.fresh_opening IS NOT NULL
+    AND ${retainedBookCopiesSql('stock')}`;
 
 /** Same stock custody as an original continuation. Retain the hash of the
  * immutable payload, never the whole possibly private raw Search response.

@@ -65,7 +65,9 @@ export function createPublicBookReads<Prepared, Page>(
   // Share only the pending checkout. The first database grant freezes its
   // entire membership before the clock, opening query or any Access input.
   async function disclose(admission: Admission, permit: AdmissionYield, members: Member[]) {
-    const key = members[0]!.selected!.key;
+    // The page roles retain separate admission and signed cursor checks.
+    // Only now can they name the same immutable pair on this listener.
+    const key = members[0]!.selected!.slot;
     const pending = checkouts.get(admission) ?? new WeakMap<object, Checkout>();
     checkouts.set(admission, pending);
     const prior = pending.get(key);
