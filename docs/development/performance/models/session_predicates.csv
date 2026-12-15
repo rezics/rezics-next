@@ -12,3 +12,17 @@ lookupA2,3,L,372,334,semantic,ordinary_link_delivery_pkey,page,286,152,339,4
 lookupA2,3,L,372,334,semantic,outbound_link_identity,page,5,0,0,1
 lookupA2,3,L,372,334,semantic,outbound_link_source_rows,page,318,14,15,2
 lookupA2,4,D,359,348,semantic,outbound_link_source_rows,page,350,6,6,2
+reverseLookupB,0,D,429,260,semantic,ordinary_link_delivery,relation,14,0,0,1
+reverseLookupB,0,D,429,260,semantic,outbound_link_erasure_key,page,2,0,0,1
+reverseLookupB,0,D,429,260,semantic,outbound_link_maintenance,page,12,0,0,1
+reverseLookupB,0,D,429,260,semantic,outbound_link_source_rows,page,206,2,2,2
+reverseLookupB,1,D,408,379,semantic,outbound_link_identity,page,1,0,0,1
+reverseLookupB,1,D,408,379,semantic,outbound_link_source_rows,page,354,6,8,2
+reverseLookupB,2,L,423,297,semantic,ordinary_link_delivery,relation,226,70,92,4
+reverseLookupB,2,L,423,297,semantic,outbound_link_source_rows,page,222,0,0,1
+reverseLookupB,3,L,419,330,semantic,ordinary_link_delivery,relation,162,53,69,3
+reverseLookupB,3,L,419,330,semantic,ordinary_link_delivery_pkey,page,128,51,68,3
+reverseLookupB,3,L,419,330,semantic,outbound_link_key_reemit,page,21,0,0,1
+reverseLookupB,3,L,419,330,semantic,outbound_link_maintenance,page,7,0,0,1
+reverseLookupB,3,L,419,330,semantic,outbound_link_source_rows,page,262,2,2,2
+reverseLookupB,4,D,410,371,semantic,outbound_link_source_rows,page,362,2,2,2

@@ -944,3 +944,32 @@ six. This evidence rejects a model of six database processes spending
 the whole permit in SQL or waiting for WAL. It cannot separate runnable
 time from work done on the CPU. Keep a scheduler clock on each worker
 alongside the real mixed visits before changing concurrency again.
+
+### Reverse the receipt trial
+
+Run D/D/L/L/D on B at `04eead77df0ad` with the private route setup,
+four Create sessions, 7+11 worker sessions, the same controls and 60 s
+per offer. Keep this SQL diagnostic independent of the final guarded
+function. The first offer returned 79.08 creates/s. As above the full
+return set exceeded 64 files. Reduce all five completed windows on the
+host before cleanup, including the activity and predicate samples, and
+reconcile their scores against the retained native audits.
+
+| reverseLookupB | Detail / Search / Create per second | Failed / late | Both by 15 s | Last upper bound, s | Paid permit ms | Conflicts / capture read victims |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| D1 | 775.75 / 149.95 / 100.55 | 1,405 / 20 | 6,041 | 13.168 | 36.50 | 633 / 0 |
+| L2 | 785.50 / 155.53 / 54.17 | 3,261 / 27 | 3,263 | 2.063 | 62.25 | 2,636 / 2,352 |
+| L3 | 785.37 / 155.50 / 70.45 | 2,284 / 37 | 4,245 | 8.086 | 50.19 | 2,024 / 1,598 |
+| D4 | 783.37 / 154.02 / 96.93 | 922 / 19 | 5,825 | 14.738 | 40.15 | 566 / 0 |
+
+No missed arrivals, wrong answers or late dual publications. Each window
+drained. Retain the failed native result. D1 missed the Search floor by
+three journeys in a minute. The minimum compatible mix in D4 was 969.33/s.
+Across L2, L3 and D4 the receipt table recorded 11,118, 10,997 and 10,947
+sequential scans respectively. The Create cohort had a relation predicate
+on that table in 226/423, 162/419 and 0/410 samples, including 70, 53 and
+zero samples with simultaneous readers. L2 and L3 logged at least 2,416
+and 1,694 excess positive installation responses versus 97 and 119 in D1
+and D4. The table can still be busy while the command avoids the overlap.
+The two D results also show the next limit. At 40.15 ms per durable birth
+even four continuously occupied permits could deliver at most 99.6/s.
