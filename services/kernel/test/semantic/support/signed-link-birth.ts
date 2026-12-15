@@ -12,7 +12,12 @@ import { createRealAccess } from '../real-access.ts';
 import { key, semanticRequests } from './http.ts';
 
 /** Sign real requests in a pipeline pool. A supplied writer already owns the native grant. */
-export async function signedLinkBirth(pool: Pool, homes: number[], operator?: string) {
+export async function signedLinkBirth(
+  pool: Pool,
+  homes: number[],
+  operator?: string,
+  bookLabels: Record<string, string> = { en: 'Signed local copy' },
+) {
   composeBirthCanonicalCoverage(pool);
   const accounts = { curator: newId(0x5600), writer: operator ?? newId(0x5620) };
   const access = await createRealAccess(pool, accounts, ['subject:create', 'statement:propose'], {
@@ -55,7 +60,7 @@ export async function signedLinkBirth(pool: Pool, homes: number[], operator?: st
       key: at(accounts.writer, (p) => p === home),
       body: {
         type: 'schema:Book',
-        labels: { en: 'Signed local copy' },
+        labels: bookLabels,
         statements: {
           'schema:keywords': [{ property: { id: 'schema:keywords' }, value: { type: 'value', content: target } }],
         },

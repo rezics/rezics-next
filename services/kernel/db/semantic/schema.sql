@@ -711,7 +711,7 @@ CREATE FUNCTION semantic.birth_holder_origin(home_no integer, native_id uuid) RE
     LANGUAGE sql STABLE STRICT
     AS $$
   WITH original AS MATERIALIZED (
-    SELECT o.subject_id AS subject, o.position, d.original_epoch AS epoch, o.images,
+    SELECT o.subject_id AS subject, o.position, d.original_epoch AS epoch, o.images || o.continuation AS images,
            get_byte(uuid_send(o.subject_id),10)*256+get_byte(uuid_send(o.subject_id),11) AS route
     FROM semantic.erasure_original o
     JOIN semantic.erasure_delivery d ON (d.partition_no,d.source_position)=(o.partition_no,o.position)
@@ -1533,7 +1533,7 @@ BEGIN
       ) THEN
       INSERT INTO semantic.erasure_original(partition_no,transaction_id) VALUES (p_home,p_tx);
     END IF;
-    IF EXISTS (SELECT FROM semantic.erasure_original o CROSS JOIN LATERAL unnest(o.images) f
+    IF EXISTS (SELECT FROM semantic.erasure_original o CROSS JOIN LATERAL unnest(o.images || o.continuation) f
                WHERE o.partition_no=p_home AND o.transaction_id=p_tx AND o.xmin::text=pg_current_xact_id()::text
                  AND f.store=p_store AND f.record_key=p_key) THEN RETURN true; END IF;
   END IF;
@@ -2618,7 +2618,12 @@ DECLARE
   head record;
   items semantic.original_role_image[];
   basis_key bigint;
+  installed_key bigint;
+  part semantic.erasure_original;
 BEGIN
+  IF NEW.continuation IS NOT NULL THEN
+    RAISE EXCEPTION 'A Semantic original continuation must be derived at capture' USING ERRCODE='23514';
+  END IF;
   -- The native transaction fixes the only possible Subject address. Keep
   -- each witness on its primary key, including when the planner first
   -- encounters a newly populated home.
@@ -2695,26 +2700,43 @@ BEGIN
     SELECT 'record_source_set_member',a.erasure_key,NULL,a.candidate_id,NULL
       FROM semantic.record_source_set_member a WHERE (a.partition_no,a.transaction_id)=(p_home,p_tx)
         AND a.subject_id=head.item AND a.source_revision=1 AND a.xmin::text=xid_now
-    LIMIT 12
+    LIMIT 18
   )
   SELECT array_agg(ROW(a.store,a.record_key,a.slot_id,a.candidate_id,NULL,a.release)::semantic.original_role_image)
     INTO items FROM artifacts a;
-  IF cardinality(items)>11
+  IF cardinality(items)>17
      OR EXISTS (SELECT FROM semantic.candidate c WHERE (c.route,c.subject_id)=(head.route,head.item))
      OR EXISTS (SELECT FROM unnest(items) f JOIN semantic.erasure_copy_role r
                 ON (r.partition_no,r.store,r.record_key,r.transaction_id)=(p_home,f.store,f.record_key,p_tx))
      THEN RETURN NULL; END IF;
 
-  INSERT INTO semantic.erasure_provenance(partition_no,transaction_id) VALUES (p_home,p_tx)
-    ON CONFLICT DO NOTHING RETURNING record_key INTO basis_key;
-  IF NOT FOUND THEN RETURN NULL; END IF;
-  items:=array_append(items,ROW('write_basis',basis_key,NULL,NULL,NULL,NULL)::semantic.original_role_image);
+  -- Leave room for the sole basis in the primary twelve. The eighteenth
+  -- non-basis image above is an overflow sentinel, never an omitted role.
+  IF cardinality(items)>11 THEN
+    NEW.continuation:=items[12:cardinality(items)];
+    items:=items[1:11];
+  END IF;
+  basis_key:=nextval('semantic.erasure_record_key');
   NEW.account_id:=head.actor;
   NEW.position:=head.position;
   NEW.subject_id:=head.item;
   NEW.terminal:=head.terminal;
   NEW.identity_epoch:=head.identity_epoch;
-  NEW.images:=items;
+  NEW.images:=array_append(items,ROW('write_basis',basis_key,NULL,NULL,NULL,NULL)::semantic.original_role_image);
+  IF NEW.continuation IS NOT NULL THEN
+    -- A refusal must leave the ordinary scalar path free to claim the basis.
+    part:=NEW;
+    part.continuation:=NULL;
+    IF NOT EXISTS (SELECT FROM semantic.original_expansion_cost(NEW,part)) THEN RETURN NULL; END IF;
+    part.images:=NEW.continuation;
+    IF NOT EXISTS (SELECT FROM semantic.original_expansion_cost(NEW,part)) THEN RETURN NULL; END IF;
+  END IF;
+  INSERT INTO semantic.erasure_provenance(partition_no,transaction_id,record_key) VALUES (p_home,p_tx,basis_key)
+    ON CONFLICT DO NOTHING RETURNING record_key INTO installed_key;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  IF installed_key IS DISTINCT FROM basis_key THEN
+    RAISE EXCEPTION 'Native Semantic original basis changed during capture' USING ERRCODE='23514';
+  END IF;
   RETURN NEW;
 END; $$;
 
@@ -4265,7 +4287,7 @@ DECLARE
 BEGIN
   -- The packet was assembled from these actual native keys and receipt
   -- in this transaction. A mixed delivery must use ordinary admission.
-  SELECT p.position,p.account_id,p.transaction_id,p.partition_no,p.images INTO terminal
+  SELECT p.position,p.account_id,p.transaction_id,p.partition_no,p.images || p.continuation AS images INTO terminal
     FROM semantic.erasure_original p JOIN semantic.erasure_source_commit c USING(partition_no,transaction_id)
     WHERE p.partition_no=NEW.partition_no AND p.transaction_id=NEW.original_transaction_id
       AND c.epoch=NEW.original_epoch AND p.position=NEW.source_position AND p.xmin::text=xid_now;
@@ -4380,27 +4402,39 @@ $$;
 CREATE FUNCTION semantic.expand_original_roles(p_home integer, p_tx uuid, p_actor uuid) RETURNS TABLE(roles integer, bytes integer)
     LANGUAGE plpgsql
     AS $$
-DECLARE packet semantic.erasure_original;
+DECLARE
+  packet semantic.erasure_original;
+  part semantic.erasure_original;
 BEGIN
   SELECT * INTO packet FROM semantic.erasure_original
   WHERE partition_no=p_home AND transaction_id=p_tx AND account_id=p_actor FOR UPDATE;
   IF NOT FOUND THEN RETURN; END IF;
-  roles:=cardinality(packet.images)*2-1;
-  SELECT pg_column_size(packet)+4*sum(pg_column_size(r))::integer INTO bytes
-    FROM semantic.original_role_records(packet) r;
-  IF roles>24 OR bytes>65536 THEN
+  part:=packet;
+  IF packet.continuation IS NOT NULL THEN
+    part.images:=packet.continuation;
+    part.continuation:=NULL;
+  END IF;
+  SELECT c.roles,c.bytes INTO roles,bytes FROM semantic.original_expansion_cost(packet,part) c;
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'Semantic original expansion exceeds native bounds' USING ERRCODE='23514';
   END IF;
   INSERT INTO semantic.erasure_source_record(partition_no,account_id,role,store,record_key,delivery_position,
     source_transaction_id,source_position,native_present,original,previous_terminal,identity_epoch,
     slot_id,candidate_id,property,release)
-    SELECT * FROM semantic.original_role_records(packet) ON CONFLICT DO NOTHING;
+    SELECT * FROM semantic.original_role_records(part) ON CONFLICT DO NOTHING;
   INSERT INTO semantic.erasure_locator(partition_no,account_id,role,store,record_key,
     source_transaction_id,source_position,delivery_position)
     SELECT partition_no,account_id,role,store,record_key,source_transaction_id,source_position,delivery_position
-      FROM semantic.original_role_records(packet)
+      FROM semantic.original_role_records(part)
     ON CONFLICT (partition_no,store,record_key,account_id,role) DO NOTHING;
-  DELETE FROM semantic.erasure_original WHERE partition_no=p_home AND transaction_id=p_tx;
+  IF packet.continuation IS NOT NULL THEN
+    UPDATE semantic.erasure_original SET continuation=NULL WHERE partition_no=p_home AND transaction_id=p_tx;
+  ELSE
+    DELETE FROM semantic.erasure_original WHERE partition_no=p_home AND transaction_id=p_tx;
+  END IF;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Semantic original retirement failed' USING ERRCODE='23514';
+  END IF;
   RETURN NEXT;
 END; $$;
 
@@ -5982,9 +6016,27 @@ CREATE TABLE semantic.erasure_original (
     terminal uuid NOT NULL,
     identity_epoch bigint NOT NULL,
     images semantic.original_role_image[] NOT NULL,
+    continuation semantic.original_role_image[],
+    CONSTRAINT erasure_original_continuation_check CHECK (((continuation IS NULL) OR ((cardinality(images) = 12) AND (cardinality(continuation) >= 1) AND (cardinality(continuation) <= 6)))),
     CONSTRAINT erasure_original_images_check CHECK (((cardinality(images) >= 6) AND (cardinality(images) <= 12))),
     CONSTRAINT erasure_original_position_check CHECK (("position" > 0))
 );
+
+
+--
+-- Name: original_expansion_cost(semantic.erasure_original, semantic.erasure_original); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.original_expansion_cost(packet semantic.erasure_original, part semantic.erasure_original) RETURNS TABLE(roles integer, bytes integer)
+    LANGUAGE sql STABLE STRICT
+    AS $$
+  -- The immutable Source and live locator and their retirement proofs
+  -- cost four keys per role. Charge the entire locked packet on each turn.
+  SELECT count(*)::integer,pg_column_size(packet)+4*sum(pg_column_size(r))::integer
+    FROM semantic.original_role_records(part) r
+  HAVING count(*)>0 AND 4*count(*)+4<=100
+     AND pg_column_size(packet)+4*sum(pg_column_size(r))<=65536
+$$;
 
 
 --
@@ -5999,7 +6051,7 @@ CREATE FUNCTION semantic.original_role_records(p semantic.erasure_original) RETU
     CASE WHEN f.store NOT IN ('record_source_set','write_basis') THEN p.terminal END,
     CASE WHEN f.store NOT IN ('record_source_set','write_basis') THEN p.identity_epoch END,
     f.slot_id,f.candidate_id,f.property,f.release
-  FROM unnest(p.images) f CROSS JOIN (VALUES ('actor'),('operator')) r(role)
+  FROM unnest(p.images || p.continuation) f CROSS JOIN (VALUES ('actor'),('operator')) r(role)
   WHERE f.store<>'write_basis' OR r.role='actor'
 $$;
 
@@ -7682,9 +7734,21 @@ $$;
 CREATE FUNCTION semantic.require_expanded_original() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
+DECLARE part semantic.erasure_original;
 BEGIN
+  part:=OLD;
+  IF TG_OP='UPDATE' THEN
+    -- Clearing the proved continuation is the only permitted mutation.
+    part.continuation:=NULL;
+    IF OLD.continuation IS NULL OR NEW IS DISTINCT FROM part THEN
+      RAISE EXCEPTION 'Invalid Semantic original transition' USING ERRCODE='23514';
+    END IF;
+    part.images:=OLD.continuation;
+  ELSIF OLD.continuation IS NOT NULL THEN
+    RAISE EXCEPTION 'Semantic original has an unretired continuation' USING ERRCODE='23514';
+  END IF;
   IF EXISTS (
-    SELECT FROM semantic.original_role_records(OLD) r
+    SELECT FROM semantic.original_role_records(part) r
     LEFT JOIN semantic.erasure_locator l USING(partition_no,account_id,store,record_key,role)
     LEFT JOIN semantic.erasure_source_record d
       ON (d.partition_no,d.account_id,d.store,d.record_key,d.role,d.delivery_position,d.origin_key)=
@@ -7694,6 +7758,7 @@ BEGIN
        OR (d.original,d.previous_terminal,d.identity_epoch,d.slot_id,d.candidate_id,d.property,d.release)
           IS DISTINCT FROM (r.original,r.previous_terminal,r.identity_epoch,r.slot_id,r.candidate_id,r.property,r.release)
   ) THEN RAISE EXCEPTION 'Incomplete original Semantic role expansion' USING ERRCODE='23514'; END IF;
+  IF TG_OP='UPDATE' THEN RETURN NEW; END IF;
   RETURN OLD;
 END; $$;
 
@@ -9169,6 +9234,7 @@ $$;
 CREATE FUNCTION semantic.try_original_delivery() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
+DECLARE packet record;
 BEGIN
   IF nullif(current_setting('semantic.birth_receipt',true),'') IS NOT NULL THEN
     INSERT INTO semantic.erasure_delivery(partition_no,source_position,complete,original_transaction_id,original_epoch)
@@ -9176,8 +9242,20 @@ BEGIN
       WHERE partition_no=NEW.partition_no AND transaction_id=NEW.transaction_id
       ON CONFLICT (partition_no,source_position) DO NOTHING;
     IF NOT FOUND THEN
-      PERFORM semantic.expand_original_roles(p.partition_no,p.transaction_id,p.account_id)
+      -- Refused enrollment is still the producer's obligation. Publish all
+      -- ordinary scalar roles before commit, including a possible continuation.
+      SELECT p.account_id,p.continuation IS NOT NULL AS extra INTO packet
         FROM semantic.erasure_original p WHERE p.partition_no=NEW.partition_no AND p.transaction_id=NEW.transaction_id;
+      IF FOUND THEN
+        IF packet.extra THEN
+          PERFORM semantic.expand_original_roles(NEW.partition_no,NEW.transaction_id,packet.account_id);
+        END IF;
+        PERFORM semantic.expand_original_roles(NEW.partition_no,NEW.transaction_id,packet.account_id);
+        IF NOT FOUND OR EXISTS (SELECT FROM semantic.erasure_original
+            WHERE partition_no=NEW.partition_no AND transaction_id=NEW.transaction_id) THEN
+          RAISE EXCEPTION 'Incomplete Semantic original fallback' USING ERRCODE='23514';
+        END IF;
+      END IF;
     END IF;
   END IF;
   RETURN NEW;
@@ -19778,7 +19856,7 @@ CREATE TRIGGER erasure_original_expanded BEFORE DELETE ON semantic.erasure_origi
 -- Name: erasure_original erasure_original_immutable; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE TRIGGER erasure_original_immutable BEFORE UPDATE ON semantic.erasure_original FOR EACH ROW EXECUTE FUNCTION semantic.prevent_revision_mutation();
+CREATE TRIGGER erasure_original_immutable BEFORE UPDATE ON semantic.erasure_original FOR EACH ROW EXECUTE FUNCTION semantic.require_expanded_original();
 
 
 --

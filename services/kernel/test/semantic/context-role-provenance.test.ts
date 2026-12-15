@@ -202,6 +202,17 @@ const nativeSourceLabels = { en: 'Native source', fr: 'Source native', de: 'Quel
 test.each([
   { outcome: 'fits the initial Subject page', labels: nativeSourceLabels, overflow: false },
   {
+    outcome: 'retains all six native members on the original',
+    labels: { ...nativeSourceLabels, ja: '原本', es: 'Fuente', it: 'Fonte' },
+    overflow: false,
+  },
+  {
+    outcome: 'fully expands a refused local enrollment before commit',
+    labels: { ...nativeSourceLabels, ja: '原本' },
+    overflow: true,
+    refuse: true,
+  },
+  {
     outcome: 'retains its next source cursor',
     labels: {
       ...nativeSourceLabels,
@@ -217,12 +228,31 @@ test.each([
   },
 ])(
   'an original with open-fence roles $outcome',
-  async ({ labels, overflow }) => {
+  async (scenario) => {
+    const { labels, overflow } = scenario;
+    const refuse = 'refuse' in scenario;
     const who = await f.author();
-    const result = await f.call(who, 'POST', '/v1/subjects', {
-      type: 'schema:Book',
-      labels,
-    });
+    if (refuse) {
+      await single.query(`CREATE FUNCTION public.refuse_original_delivery() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NOT EXISTS (SELECT FROM semantic.erasure_original o
+            WHERE (o.partition_no,o.transaction_id)=(NEW.partition_no,NEW.original_transaction_id)
+              AND o.continuation IS NOT NULL) THEN RAISE EXCEPTION 'Expected continued original'; END IF;
+          RETURN NULL;
+        END $$;
+        CREATE TRIGGER decline_original BEFORE INSERT ON semantic.erasure_delivery
+          FOR EACH ROW WHEN (NEW.original_transaction_id IS NOT NULL) EXECUTE FUNCTION public.refuse_original_delivery()`);
+    }
+    const result = await f
+      .call(who, 'POST', '/v1/subjects', {
+        type: 'schema:Book',
+        labels,
+      })
+      .finally(async () => {
+        if (refuse)
+          await single.query(`DROP TRIGGER decline_original ON semantic.erasure_delivery;
+        DROP FUNCTION public.refuse_original_delivery()`);
+      });
     expect(result.status, JSON.stringify(result.body)).toBe(201);
     const id = result.body.subject.id as string,
       partition = partitionOf(routeOf(id)!);
@@ -249,8 +279,20 @@ test.each([
         [partition, position],
       )
     ).rows[0]!.n;
-    expect(total).toBeGreaterThan(16);
-    expect(total > 24).toBe(overflow);
+    expect(total).toBe(11 + 4 * Object.keys(labels).length);
+    if (overflow) {
+      expect(
+        (
+          await single.query(
+            `SELECT
+        (SELECT count(*)::int FROM semantic.erasure_original WHERE partition_no=$1 AND position=$2) AS pending,
+        (SELECT count(*)::int FROM semantic.erasure_source_record WHERE partition_no=$1 AND delivery_position=$2) AS frozen,
+        (SELECT count(*)::int FROM semantic.erasure_locator WHERE partition_no=$1 AND delivery_position=$2) AS live`,
+            [partition, position],
+          )
+        ).rows,
+      ).toEqual([{ pending: 0, frozen: total, live: total }]);
+    }
     const effect = createSemanticLocatorEffect(single);
     if (!overflow) {
       const state = await single.query(
