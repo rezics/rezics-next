@@ -61,7 +61,7 @@ export function isScheduledRelay(pool: Pool): boolean {
 
 /** Consumer checkpoints on one partition share a freshness row. Keeping each
  * transaction on that partition prevents reverse-order locks on other homes. */
-function scheduledRelayBatch<Input extends Home, Result>(
+function scheduledRelayBatch<Input extends Checkpoint, Result>(
   maximum: number,
   run: (pool: Pool, inputs: readonly Input[]) => Promise<readonly Result[]>,
 ) {
@@ -115,7 +115,12 @@ function scheduledRelayBatch<Input extends Home, Result>(
     const result = new Promise<Result>((resolve, reject) => target.set(consumer, { input, resolve, reject }));
     if (!home.active) {
       if (home.batches.length > 1 || target.size === maximum) void drain(pool, partition, home);
-      else home.timer ??= setTimeout(() => void drain(pool, partition, home), 1);
+      else if (target.size === 1) {
+        // Applied writers already waited for the external effect. Share this turn
+        // with ready peers, then release the grant as soon as the native CAS returns.
+        if (input.maintenance) queueMicrotask(() => void drain(pool, partition, home));
+        else home.timer = setTimeout(() => void drain(pool, partition, home), 1);
+      }
     }
     return result;
   };

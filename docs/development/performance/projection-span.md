@@ -178,6 +178,63 @@ also changes a selected author after opening in each execution mode. The
 changed Book must fail admission while its independent sibling retains
 the correct rating.
 
+## Checkpoint on a growing home
+
+A separate C control alternated timer, same turn, same turn, timer on a
+single connection with the original checkpoint statement. Each pair of
+consumers and each singleton advanced its own exact predecessor over zero,
+one or four eligible markers. For each block discard four warmups and
+measure 40 more claims. On the completed run the twelve timer blocks
+averaged 1.06–1.27 ms apiece before checkout. Same-turn dispatch took
+0.005–0.029 ms. The check required one statement per turn in both cases.
+This exposes about two grant ms per original at the observed call rates.
+A larger cohort loss or a higher worker SQL bill can reverse that result.
+
+The first timing run exhausted the diagnostic's 25 s budget partway
+through the singletons. On its isolated rerun, the two-consumer mean
+statement time with 1,408 outbox positions dropped from 92.2 ms to
+2.73 ms between consecutive same-turn blocks. A timer comparison alone
+would have confounded unrelated database work with the scheduling change.
+Use actual rows and loops to test the access path independently.
+
+A second C comparison prepared the old statement at `029740f039e11`
+and its [replacement](../../../services/kernel/src/events/advance-scheduled-checkpoints.sql)
+in one backend, separately at each cardinality. One home had only
+well-formed singleton markers. Two consumers supplied a successful
+application ending four positions before the head. Each trial checked
+the exact resulting checkpoint for both and rolled back that update.
+The plan capture used `EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON)`.
+The first query and the seventh query used automatic planning. Both
+variants had five custom uses and two generic uses by the seventh call.
+
+| Positions | Slot-zero rows × loops before / after | Home probes before / after | Total hits before / after | Seventh execution ms before / after |
+| --- | ---: | ---: | ---: | ---: |
+| 176 | 176 × 2 / 1 × 8 | 352 / 8 | 1,091 / 58 | 5.593 / 0.286 |
+| 528 | 528 × 2 / 1 × 8 | 1,056 / 8 | 6,390 / 74 | 36.099 / 0.294 |
+| 1,408 | 1,408 × 2 / 1 × 8 | 2,816 / 8 | 11,357 / 75 | 6.482 / 0.298 |
+| 16,384 after ANALYZE | — / 1 × 8 | — / 8 | — / 74 | — / 0.295 |
+
+The [plan observations](models/projection_span.plans.csv) retain rows
+per loop, actual loops and shared hits for the slot-zero outbox scan
+(`e`), the index-only check for a contradictory later slot (`extra`)
+and the active partition (`h`). All were index scans. The anti-join
+against candidate distances previously visited every eligible marker
+at that home and reopened the partition and extra slot check for each.
+Both forced plan modes and the first execution showed the same counts
+as the seventh. Scalar subqueries correlate the full primary key for
+each position and check the absence of any positive event sequence.
+An absent row or failed condition ends coverage. Under the same prepared
+statement a singleton needed four slot-zero probes and a missing tail
+needed no owner or extra-slot probes. The [permanent control](../../../services/kernel/test/relays-order.test.ts)
+exercises 4,096 positions before a statistics refresh and corrupts one
+slot to verify the first two consumers stop together before it.
+
+The direct timings are single observations, sensitive to the particular
+page and statistics state. Real paidHandoffA2 averages were 79–109 hits
+and 0.79–1.38 ms of execution per statement. The major protection here
+is for an accumulating hot home. Multiplying the 528-position price by
+two calls per original would overstate the ordinary workload.
+
 ## Reproduce the ledger
 
 From this directory pass the returned series directories to the
