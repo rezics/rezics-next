@@ -57,7 +57,14 @@ type Input = {
   original_count: string;
   basis_version: string;
 };
-type Output = { terminal: string; generation: string; home: number; count: number };
+type Output = {
+  enrollments?: number;
+  header?: string;
+  terminal: string;
+  generation: string;
+  home: number;
+  count: number;
+};
 type Change = IdentityChange & { sourceGeneration: string; pageOrigin?: PublicationOrigin };
 type Phase =
   | 'input'
@@ -75,6 +82,7 @@ type Phase =
   | 'member-add'
   | 'output'
   | 'headers'
+  | 'enroll'
   | 'complete';
 type Head = {
   unit: number;
@@ -375,11 +383,14 @@ async function plan(pool: Pool, job: IdentityJobRef, saved: Saved, head: Head, m
       payload: null,
     };
   }
+  if (phase === 'enroll') return nextEnrollment(pool, job, saved, head, measured);
   if (phase === 'headers') {
     const index = Number(keys[0] ?? 0);
     const headers = headerTargets(saved, head);
-    if (index === headers.length)
+    if (index === headers.length) {
+      if (head.outputs.some((output) => output.enrollments)) return nextEnrollment(pool, job, saved, head, measured);
       return { ...base, frontier: next(head, 'complete'), action: 'complete', payload: null };
+    }
     return { ...base, home: headers[index]!.home, payload: { index }, frontier: next(head, 'headers', [index + 1]) };
   }
   if (!change) throw stale();
@@ -698,7 +709,16 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
   if (!intended.value) {
     return (await readProgress(pool, job, measured)).progress;
   }
-  const point = mappingPoint(head, proposed.action);
+  const enrollment = proposed.action === 'enroll' ? getOutputKey(proposed) : null;
+  const point =
+    enrollment?.phase === 'ack'
+      ? {
+          original: enrollment.original,
+          destination: enrollment.original,
+          previous: enrollment.terminal,
+          withdrawingSource: false,
+        }
+      : mappingPoint(head, proposed.action);
   if (point && homeOf(point.destination) !== proposed.home) throw stale();
   const previous = await readUnit(pool, job, proposed.home, head.unit + 1, digest, measured, point);
   let local = previous.effect;
@@ -724,6 +744,7 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
       mergedRoles(saved.roles, head.payload?.roles),
     );
   }
+  if (!local && enrollment) await advanceOutputEnrollment(pool, job, saved, enrollment, measured);
   if (!local) {
     const published = await publishedMappingPoints(pool, proposed.home, previous.retained, measured);
     await runCommand(pool, { partition: proposed.home, deadline: Date.now() + 5000 }, async (tx, { transactionId }) => {
@@ -1059,6 +1080,28 @@ async function apply(
   if (currentCommand(tx).basis !== null || currentCommand(tx).partition !== plan.home) throw stale();
   const change = head.change;
   const keys = head.frontier.after.slice(2);
+  if (plan.action === 'enroll') {
+    const key = getOutputKey(plan);
+    const proof = await confirmOutputEnrollment(tx, job, saved, key, measured, transactionId);
+    if (key.phase === 'ack') {
+      await effectGate(tx, job, point, published, measured, transactionId);
+      // The final Mapping effect owns the active Source, as well as the new
+      // gate, fence and image. The bootstrap ACK remains independently provable.
+      const stamped = await query(
+        tx,
+        measured,
+        `UPDATE semantic.identity_epoch_mapping SET recorded_transaction_id=$3
+          WHERE (route,original)=($1,$2) AND closure_state='active'
+            AND closure_ack_transaction=$4 AND closure_enrollment=$5
+            AND closure_generation=$6 AND closure_incarnation=$7 RETURNING original`,
+        [routed(key.original), key.original, transactionId, proof, key.enrollment, key.generation, key.incarnation],
+      );
+      if (stamped.rowCount !== 1) throw stale();
+      return { ...plan, payload: null };
+    }
+    const field = { export: 'exported', register: 'registered', install: 'installed', promote: 'promoted' }[key.phase];
+    return { ...plan, payload: { ...key, [field]: proof } };
+  }
   if (plan.action === 'input' || plan.action === 'complete') {
     await admitGroupEffect(tx, job, saved, plan.home, measured);
     return plan;
@@ -1146,7 +1189,10 @@ async function apply(
           basis.published_epoch,
         ],
       );
-      if (installed.rowCount !== 1) throw stale();
+      if (installed.rowCount !== 1) {
+        if (target.terminal !== saved.remainder_terminal || homeOf(target.terminal) !== plan.home) throw stale();
+        await replaceDormantBirth(tx, job, saved, measured, source, target.output, owner.epoch, basis.published_epoch);
+      }
       // The new group has no current input header. Its generation spends G, not an extra slot.
       await query(
         tx,
@@ -1154,6 +1200,17 @@ async function apply(
         `DELETE FROM semantic.identity_epoch_mapping_generation WHERE partition_no=$1 AND generation=$2 AND job_id=$3`,
         [plan.home, target.output.generation, job.jobId],
       );
+    }
+    if (target.output?.enrollments) {
+      // Pin this header command before any released enrollment. A matching
+      // generation and count alone cannot prove an unchanged directory.
+      return {
+        ...plan,
+        payload: null,
+        outputs: plan.outputs.map((output) =>
+          output.generation === target.output?.generation ? { ...output, header: transactionId } : output,
+        ),
+      };
     }
     return { ...plan, payload: null };
   }
@@ -1251,7 +1308,18 @@ async function apply(
       saved.scope_digest,
       head.unit + 1,
     ]);
-    if (withdrawn) await completeIdentityMappingPointWithdrawal(tx, change.original, measured);
+    if (withdrawn) {
+      await completeIdentityMappingPointWithdrawal(tx, change.original, measured);
+      // Count actual withdrawn keys in this output, never the callers' guesses.
+      const output = plan.outputs.find((candidate) => candidate.terminal === change.terminal);
+      if (!output) throw stale();
+      plan = {
+        ...plan,
+        outputs: plan.outputs.map((candidate) =>
+          candidate === output ? { ...candidate, enrollments: (candidate.enrollments ?? 0) + 1 } : candidate,
+        ),
+      };
+    }
     if (saved.intent.kind === 'unmerge') consumeRaw(measured, 2);
     if (change.previousTerminal === change.terminal) return plan;
     // This is the command which actually appends the redirect or restoration.
@@ -1935,4 +2003,686 @@ async function reserveClosureCopies(
   );
   if (allocated.rowCount !== 1) throw unavailable('Closure physical copies exhaust their reserved generation');
   return allocation;
+}
+
+// A withdrawn input is deliberately unreadable. Only after the last
+// header has moved and all membership writes have settled can its actual
+// Source enroll in the already allocated output generation. Each phase
+// owns at most one bootstrap command and its Mapping attestation.
+const enrollmentPhases = ['export', 'register', 'install', 'promote', 'ack'] as const;
+type EnrollmentPhase = (typeof enrollmentPhases)[number];
+type OutputKey = {
+  phase: EnrollmentPhase;
+  header: string;
+  original: string;
+  enrollment: string;
+  terminal: string;
+  generation: string;
+  incarnation: string;
+  count: number;
+  control: number;
+  owner: number;
+  version: string;
+  sourceEpoch: number;
+  sourceGeneration: string;
+  revision: string;
+  exported?: string;
+  registered?: string;
+  installed?: string;
+  promoted?: string;
+};
+function getOutputKey(plan: Pick<Plan, 'payload'>): OutputKey {
+  const key = plan.payload as OutputKey | null;
+  if (
+    !key ||
+    !enrollmentPhases.includes(key.phase) ||
+    !key.enrollment ||
+    !key.incarnation ||
+    !key.generation ||
+    !key.header ||
+    !key.original ||
+    !key.terminal ||
+    !key.revision ||
+    !key.sourceEpoch
+  )
+    throw stale();
+  return key;
+}
+const directoryPhase = (phase: EnrollmentPhase) => phase === 'register' || phase === 'promote';
+
+async function nextEnrollment(
+  pool: Pool,
+  job: IdentityJobRef,
+  saved: Saved,
+  head: Head,
+  measured: Work,
+): Promise<Plan> {
+  const [index, after, seen, activated, phase] = (
+    head.frontier.after[1] === 'headers' ? [0, null, 0, 0, 'export'] : head.frontier.after.slice(2)
+  ) as [number, string | null, number, number, EnrollmentPhase];
+  const outputs = head.outputs.filter((output) => output.enrollments);
+  const output = outputs[index];
+  if (
+    !output ||
+    !output.enrollments ||
+    !output.header ||
+    !enrollmentPhases.includes(phase) ||
+    seen >= output.count ||
+    activated > output.enrollments
+  )
+    throw stale();
+  const base = { home: identityJobPartition(job), change: null, payload: null, outputs: head.outputs };
+  let key: OutputKey;
+  if (phase === 'export') {
+    // Select the raw successor before testing membership. Holes, duplicate
+    // effects and even one extra final key fail instead of being filtered.
+    const entries = await withReadTransaction(
+      pool,
+      async (tx) =>
+        (
+          await query(
+            tx,
+            measured,
+            `SELECT o.original,o.terminal,o.present,o.source_partition,o.source_generation::text,g.version::text,g.closure_incarnation,g.owner_epoch
+       FROM semantic.identity_epoch_group g
+       JOIN core.partition p ON p.partition_no=g.partition_no AND p.epoch=g.owner_epoch AND p.write_state='active'
+       JOIN semantic.identity_epoch_mapping_effect h ON (h.partition_no,h.transaction_id)=(p.partition_no,$8)
+         AND (h.job_id,h.job_epoch,h.scope_digest)=($4,$5,$9) AND h.xmin=g.xmin
+       JOIN semantic.identity_epoch_native_commit hc ON (hc.partition_no,hc.transaction_id)=(p.partition_no,h.transaction_id)
+         AND hc.xmin=h.xmin AND hc.purpose='mapping' AND hc.epoch=p.epoch AND hc.position<=p.position
+       JOIN LATERAL (
+         SELECT o.original,o.terminal,o.present,o.source_partition,o.source_generation FROM semantic.identity_epoch_original o
+         WHERE (o.partition_no,o.generation)=(g.partition_no,g.generation)
+           AND o.original>coalesce($6::uuid,'00000000-0000-0000-0000-000000000000'::uuid)
+         ORDER BY o.original LIMIT CASE WHEN $10::boolean THEN 2 ELSE 1 END
+       ) o ON true
+       WHERE (g.partition_no,g.terminal,g.generation,g.pending_job,g.pending_epoch)=($1,$2,$3,$4,$5)
+         AND g.ready AND g.closure_state='open' AND g.closure_claim IS NULL AND g.observed_count=$7`,
+            [
+              output.home,
+              output.terminal,
+              output.generation,
+              job.jobId,
+              job.epoch.toString(),
+              after,
+              output.count,
+              output.header,
+              saved.scope_digest,
+              seen + 1 === output.count,
+            ],
+          )
+        ).rows,
+    );
+    consumeRaw(measured, entries.length);
+    const [entry] = entries;
+    if (
+      entries.length !== 1 ||
+      !entry ||
+      !entry.present ||
+      entry.terminal !== output.terminal ||
+      entry.source_partition !== homeOf(entry.original) ||
+      !saved.inputs.some((input) => input.control_partition === output.home && input.owner_epoch === entry.owner_epoch)
+    )
+      throw unavailable('Native output membership or owner changed');
+    const source = await withReadTransaction(
+      pool,
+      async (tx) =>
+        (
+          await query(
+            tx,
+            measured,
+            `SELECT m.closure_state,m.owner_epoch,coalesce(d.revision,0)::text AS revision,e.transaction_id
+       FROM semantic.identity_epoch_mapping m
+       JOIN core.partition p ON p.partition_no=m.route/16 AND p.epoch=m.owner_epoch AND p.write_state='active'
+       LEFT JOIN semantic.identity_epoch_dirty d ON (d.route,d.original)=(m.route,m.original)
+       JOIN LATERAL (
+         SELECT e.transaction_id,e.job_epoch,e.scope_digest,e.xmin,e.source_image_version,e.source_image_digest
+         FROM semantic.identity_epoch_mapping_effect e
+         WHERE (e.partition_no,e.job_id,e.source_original)=(p.partition_no,$3,m.original)
+           AND e.source_action='source' ORDER BY e.unit DESC LIMIT 1
+       ) e ON e.job_epoch=$4 AND e.scope_digest=$5 AND e.source_image_version=1 AND octet_length(e.source_image_digest)=32
+       JOIN semantic.identity_epoch_native_commit n ON (n.partition_no,n.transaction_id)=(p.partition_no,e.transaction_id)
+         AND n.xmin=e.xmin AND n.epoch=p.epoch AND n.position<=p.position AND n.purpose='mapping'
+       WHERE (m.route,m.original) = ($1,$2) AND m.origin='published' AND m.epoch=$4
+         AND (m.control_partition,m.terminal,m.control_group)=($6,$7,$7)
+         AND coalesce(d.revision,0)=coalesce(d.captured_revision,0)
+         AND (m.closure_state='withdrawn' OR (m.closure_state='legacy' AND ROW(
+           m.closure_generation,m.closure_enrollment,m.closure_incarnation,m.closure_immediate,
+           m.closure_registration_transaction,m.closure_install_transaction,m.closure_ack_transaction,
+           m.closure_claim,m.closure_mutation_xid,m.closure_source_reservation,m.closure_ticket_reservation,
+           m.closure_successor_ticket,m.closure_successor_original) IS NULL AND NOT m.closure_cancelled_successor))`,
+            [
+              routed(entry.original),
+              entry.original,
+              job.jobId,
+              job.epoch.toString(),
+              saved.scope_digest,
+              output.home,
+              output.terminal,
+            ],
+          )
+        ).rows[0],
+    );
+    if (!source) throw unavailable('Native output lost its admitted Source step');
+    key = {
+      phase,
+      header: output.header,
+      original: entry.original,
+      terminal: output.terminal,
+      generation: output.generation,
+      count: output.count,
+      owner: entry.owner_epoch,
+      control: output.home,
+      version: entry.version,
+      incarnation: entry.closure_incarnation,
+      sourceGeneration: entry.source_generation,
+      sourceEpoch: source.owner_epoch,
+      revision: source.revision,
+      enrollment: source.closure_state === 'legacy' ? '' : source.transaction_id,
+    };
+  } else {
+    const prior = getOutputKey(head);
+    if (
+      enrollmentPhases[enrollmentPhases.indexOf(prior.phase) + 1] !== phase ||
+      prior.header !== output.header ||
+      prior.terminal !== output.terminal ||
+      prior.generation !== output.generation ||
+      prior.control !== output.home ||
+      prior.count !== output.count
+    )
+      throw stale();
+    key = { ...prior, phase };
+  }
+  const remaining = key.enrollment && enrollmentPhases[enrollmentPhases.indexOf(phase) + 1];
+  let frontier: IdentityFrontier;
+  if (remaining) frontier = next(head, 'enroll', [index, after, seen, activated, remaining]);
+  else {
+    const closed = activated + Number(!!key.enrollment);
+    if (seen + 1 === output.count) {
+      if (closed !== output.enrollments)
+        throw unavailable('Native output closure count does not match its withdrawn Sources');
+      frontier =
+        index + 1 < outputs.length ? next(head, 'enroll', [index + 1, null, 0, 0, 'export']) : next(head, 'complete');
+    } else frontier = next(head, 'enroll', [index, key.original, seen + 1, closed, 'export']);
+  }
+  if (!key.enrollment) return { ...base, action: 'input', frontier };
+  return {
+    ...base,
+    action: 'enroll',
+    payload: key,
+    home: directoryPhase(phase) ? key.control : homeOf(key.original),
+    frontier,
+  };
+}
+
+async function outputSource(
+  tx: CommandTransaction,
+  job: IdentityJobRef,
+  saved: Saved,
+  key: OutputKey,
+  measured: Work,
+  locked: boolean,
+) {
+  const result = await query(
+    tx,
+    measured,
+    `SELECT CASE WHEN m.closure_state='withdrawn' AND m.closure_enrollment=$9 THEN
+               CASE WHEN m.closure_install_transaction IS NULL THEN 'exporting' ELSE 'installed' END
+             ELSE m.closure_state END AS state,m.closure_enrollment AS enrollment,m.closure_incarnation AS incarnation,
+            m.closure_generation AS generation,m.closure_immediate AS immediate,
+            m.closure_registration_transaction AS registration,m.source_revision::text AS revision,
+            export_tx.transaction_id AS exported,install_tx.transaction_id AS installed,ack_tx.transaction_id AS acknowledged,
+            sg.terminal AS previous_terminal,
+            CASE WHEN m.closure_state='withdrawn' AND m.closure_enrollment<>$9
+              THEN e.source_image_digest=semantic.identity_epoch_source_image_v1(p.partition_no,m.original,e.transaction_id)
+            END AS current_image
+     FROM semantic.identity_epoch_mapping m
+     JOIN semantic.subject s ON (s.route,s.subject_id)=(m.route,m.original)
+     JOIN core.partition p ON p.partition_no=m.route/16 AND p.epoch=m.owner_epoch AND p.write_state='active'
+     JOIN semantic.identity_epoch_dirty d ON (d.route,d.original)=(m.route,m.original)
+       AND d.revision=d.captured_revision AND d.revision=$8 AND m.source_revision<=d.revision
+     JOIN semantic.identity_epoch_mapping_effect src ON (src.partition_no,src.transaction_id)=(p.partition_no,$9)
+       AND (src.job_id,src.job_epoch,src.scope_digest,src.source_original,src.source_action)=($3,$4,$5,m.original,'source')
+       AND src.source_image_version=1 AND octet_length(src.source_image_digest)=32
+     JOIN semantic.identity_epoch_native_commit sc ON (sc.partition_no,sc.transaction_id)=(p.partition_no,src.transaction_id)
+       AND sc.xmin=src.xmin AND sc.epoch=p.epoch AND sc.position<=p.position AND sc.purpose='mapping'
+     JOIN semantic.identity_epoch_mapping_effect remap ON (remap.partition_no,remap.transaction_id)=(p.partition_no,m.recorded_transaction_id)
+       AND (remap.job_id,remap.job_epoch,remap.scope_digest)=($3,$4,$5) AND remap.unit>src.unit
+       AND remap.source_action IS NULL AND remap.source_image_version=1 AND octet_length(remap.source_image_digest)=32
+     JOIN semantic.identity_epoch_native_commit mc ON (mc.partition_no,mc.transaction_id)=(p.partition_no,remap.transaction_id)
+       AND mc.xmin=remap.xmin AND mc.epoch=p.epoch AND mc.position<=p.position AND mc.purpose='mapping'
+     JOIN semantic.identity_epoch_home_gate sg ON (sg.route,sg.destination,sg.original)=(m.route,m.original,m.original)
+       AND (sg.pending_job,sg.pending_epoch,sg.recorded_transaction_id)=($3,$4,remap.transaction_id) AND sg.xmin=mc.xmin
+     JOIN semantic.identity_epoch_mapping_fence f ON (f.route,f.destination,f.job_id,f.job_epoch)=(m.route,m.original,$3,$4)
+     JOIN semantic.identity_epoch_mapping_effect e ON (e.partition_no,e.transaction_id)=(p.partition_no,f.transaction_id)
+       AND (e.job_id,e.job_epoch,e.scope_digest)=($3,$4,$5) AND e.xmin=f.xmin AND e.unit>=remap.unit
+       AND e.source_image_version=1 AND octet_length(e.source_image_digest)=32
+     JOIN semantic.identity_epoch_native_commit n ON (n.partition_no,n.transaction_id)=(p.partition_no,e.transaction_id)
+       AND n.xmin=e.xmin AND n.epoch=p.epoch AND n.position<=p.position AND n.purpose='mapping'
+     LEFT JOIN semantic.identity_epoch_native_commit export_tx
+       ON (export_tx.partition_no,export_tx.transaction_id)=(p.partition_no,m.closure_export_transaction)
+       AND m.closure_export_transaction=m.closure_hold_transaction AND export_tx.xmin::text=m.closure_hold_xid
+       AND export_tx.epoch=p.epoch AND export_tx.position<=p.position AND export_tx.purpose='bootstrap'
+     LEFT JOIN semantic.identity_epoch_native_commit install_tx
+       ON (install_tx.partition_no,install_tx.transaction_id)=(p.partition_no,m.closure_install_transaction)
+       AND install_tx.xmin::text=m.closure_install_xid AND install_tx.epoch=p.epoch
+       AND install_tx.position<=p.position AND install_tx.purpose='bootstrap'
+     LEFT JOIN semantic.identity_epoch_native_commit ack_tx
+       ON (ack_tx.partition_no,ack_tx.transaction_id)=(p.partition_no,m.closure_ack_transaction)
+       AND ack_tx.xmin::text=m.closure_ack_xid AND ack_tx.epoch=p.epoch
+       AND ack_tx.position<=p.position AND ack_tx.purpose='bootstrap'
+     LEFT JOIN LATERAL (SELECT target FROM semantic.redirect WHERE (route,subject_id)=(m.route,m.original)
+        ORDER BY sequence DESC LIMIT 1) red ON true
+     WHERE (m.route,m.original)=($1,$2) AND m.origin='published' AND m.epoch=$4
+       AND (m.control_partition,m.terminal,m.control_group)=($6,$7,$7) AND p.epoch=$10
+       AND coalesce(red.target,m.original)=m.terminal
+       AND m.closure_source_reservation IS NULL AND m.closure_ticket_reservation IS NULL
+       AND m.closure_successor_ticket IS NULL AND m.closure_successor_original IS NULL
+       AND m.closure_cancelled_successor IS FALSE AND m.closure_claim IS NULL AND m.closure_mutation_xid IS NULL
+       AND ((m.closure_state='withdrawn' AND (m.closure_enrollment<>$9 OR
+         m.xmin::text=CASE WHEN m.closure_install_transaction IS NULL THEN m.closure_hold_xid ELSE m.closure_install_xid END))
+         OR (m.closure_state='active' AND m.closure_enrollment=$9 AND m.xmin::text=m.closure_ack_xid))` +
+      (locked ? ' FOR UPDATE OF m,p,d,sg,f' : ''),
+    [
+      routed(key.original),
+      key.original,
+      job.jobId,
+      job.epoch.toString(),
+      saved.scope_digest,
+      key.control,
+      key.terminal,
+      key.revision,
+      key.enrollment,
+      key.sourceEpoch,
+    ],
+  );
+  const row = result.rows[0];
+  if (!row || result.rowCount !== 1) throw unavailable('Current output Source or native point custody changed');
+  if (row.state === 'withdrawn') {
+    if (
+      !row.current_image ||
+      key.phase !== 'export' ||
+      !row.installed ||
+      !row.acknowledged ||
+      !saved.inputs.some((input) => input.terminal === row.previous_terminal && input.generation === row.generation)
+    )
+      throw unavailable('Output Source lacks its final withdrawn image');
+  } else if (
+    !row.exported ||
+    row.enrollment !== key.enrollment ||
+    row.generation !== key.generation ||
+    row.incarnation !== key.incarnation ||
+    row.immediate !== key.terminal ||
+    row.revision !== key.revision ||
+    (key.exported && row.exported !== key.exported) ||
+    (key.installed && row.installed !== key.installed) ||
+    (row.state !== 'exporting' && (!key.registered || row.registration !== key.registered || !row.installed)) ||
+    (row.state === 'active' && !row.acknowledged)
+  )
+    throw unavailable('Output Source enrollment changed');
+  return row;
+}
+
+async function outputDirectory(
+  tx: CommandTransaction,
+  job: IdentityJobRef,
+  saved: Saved,
+  key: OutputKey,
+  measured: Work,
+  locked: boolean,
+) {
+  const result = await query(
+    tx,
+    measured,
+    `SELECT o.closure_state AS state,o.closure_enrollment AS enrollment,o.closure_incarnation AS incarnation,
+            o.closure_export_transaction AS exported,o.closure_install_transaction AS installed,
+            o.closure_source_revision::text AS revision,o.closure_source_epoch AS source_epoch,
+            n.transaction_id AS registered,promoted.transaction_id AS promotion
+     FROM semantic.identity_epoch_group g
+     JOIN core.partition p ON p.partition_no=g.partition_no AND p.epoch=g.owner_epoch AND p.write_state='active'
+     JOIN semantic.identity_epoch_original o ON (o.partition_no,o.terminal,o.generation)=(g.partition_no,g.terminal,g.generation)
+       AND o.original=$4 AND o.present AND o.source_partition=$5 AND o.source_generation=$6
+       AND o.closure_claim IS NULL AND o.closure_reservation IS NULL AND o.closure_disposition_transaction IS NULL
+       AND o.closure_release_transaction IS NULL
+     JOIN semantic.identity_epoch_mapping_effect h ON (h.partition_no,h.transaction_id)=(p.partition_no,$14)
+       AND (h.job_id,h.job_epoch,h.scope_digest)=($7,$8,$9) AND h.xmin=g.xmin
+     JOIN semantic.identity_epoch_native_commit hc ON (hc.partition_no,hc.transaction_id)=(p.partition_no,h.transaction_id)
+       AND hc.xmin=h.xmin AND hc.purpose='mapping' AND hc.epoch=p.epoch AND hc.position<=p.position
+     JOIN semantic.identity_epoch_admission_attempt a ON (a.partition_no,a.job_id,a.job_epoch,a.scope_digest)=(p.partition_no,$7,$8,$9)
+       AND a.state='acquired'
+     JOIN semantic.identity_epoch_admission_receipt r ON (r.partition_no,r.job_id,r.job_epoch,r.scope_digest)=(a.partition_no,a.job_id,a.job_epoch,a.scope_digest)
+       AND r.stage='acquired' AND r.version=1 AND r.native_epoch=p.epoch AND r.native_position<=p.position
+     JOIN semantic.identity_epoch_native_commit c ON (c.partition_no,c.transaction_id,c.epoch,c.position)=(r.partition_no,r.transaction_id,r.native_epoch,r.native_position)
+       AND c.purpose='admission' AND c.xmin=r.xmin
+     LEFT JOIN semantic.identity_epoch_native_commit n ON (n.partition_no,n.transaction_id)=(p.partition_no,o.closure_registration_transaction)
+       AND n.xmin::text=o.closure_registration_xid AND n.epoch=p.epoch AND n.position<=p.position AND n.purpose='bootstrap'
+     LEFT JOIN semantic.identity_epoch_mapping_effect promotion ON (promotion.partition_no,promotion.transaction_id)=(p.partition_no,$15::uuid)
+       AND (promotion.job_id,promotion.job_epoch,promotion.scope_digest)=($7,$8,$9) AND promotion.xmin=o.xmin
+     LEFT JOIN semantic.identity_epoch_native_commit promoted ON (promoted.partition_no,promoted.transaction_id)=(p.partition_no,promotion.transaction_id)
+       AND promoted.xmin=o.xmin AND promoted.purpose='mapping' AND promoted.epoch=p.epoch AND promoted.position<=p.position
+     WHERE (g.partition_no,g.terminal,g.generation)=($1,$2,$3)
+       AND (g.pending_job,g.pending_epoch)=($7,$8)
+       AND (g.closure_incarnation,g.owner_epoch,g.version,g.observed_count)=($10,$11,$12,$13)
+       AND g.ready AND g.closure_state='open' AND g.closure_claim IS NULL
+       AND ((o.closure_state='legacy' AND ROW(o.closure_enrollment,o.closure_incarnation,o.closure_source_revision,
+          o.closure_source_epoch,o.closure_export_transaction,o.closure_registration_transaction,
+          o.closure_registration_xid,o.closure_install_transaction) IS NULL)
+         OR (o.closure_state='preparing' AND n.xmin=o.xmin AND o.closure_install_transaction IS NULL)
+         OR (o.closure_state='installed' AND n.transaction_id IS NOT NULL AND o.closure_install_transaction IS NOT NULL AND promoted.transaction_id IS NOT NULL))` +
+      (locked ? ' FOR UPDATE OF p,g,o,a' : ''),
+    [
+      key.control,
+      key.terminal,
+      key.generation,
+      key.original,
+      homeOf(key.original),
+      key.sourceGeneration,
+      job.jobId,
+      job.epoch.toString(),
+      saved.scope_digest,
+      key.incarnation,
+      key.owner,
+      key.version,
+      key.count,
+      key.header,
+      key.promoted ?? null,
+    ],
+  );
+  const row = result.rows[0];
+  if (!row || result.rowCount !== 1) throw unavailable('Pending output membership lost its acquired generation');
+  if (
+    row.state !== 'legacy' &&
+    (!row.registered ||
+      row.incarnation !== key.incarnation ||
+      row.enrollment !== key.enrollment ||
+      row.revision !== key.revision ||
+      row.source_epoch !== key.sourceEpoch ||
+      !key.exported ||
+      row.exported !== key.exported ||
+      (key.registered && row.registered !== key.registered) ||
+      (key.promoted && row.promotion !== key.promoted) ||
+      (row.state === 'installed' && (!key.installed || row.installed !== key.installed)))
+  )
+    throw unavailable('Output registration or exact install changed');
+  return row;
+}
+
+async function admitEnrollment(tx: CommandTransaction, job: IdentityJobRef, key: OutputKey, measured: Work) {
+  if (directoryPhase(key.phase)) {
+    await withPageWork(tx, measured, () =>
+      identityEpochStore().admitHomeEffect(tx, {
+        kind: 'structural',
+        job,
+        original: key.terminal,
+        controlGroup: { terminal: key.terminal, generation: key.generation },
+      }),
+    );
+  } else {
+    await withPageWork(tx, measured, () =>
+      identityEpochStore().admitHomeEffect(tx, {
+        kind: 'structural',
+        job,
+        original: key.original,
+        destination: key.original,
+      }),
+    );
+  }
+}
+
+async function advanceOutputEnrollment(pool: Pool, job: IdentityJobRef, saved: Saved, key: OutputKey, measured: Work) {
+  const control = directoryPhase(key.phase);
+  // The preceding native receipt must still belong to the installed home.
+  // Release this checkout before touching the next owner, even if colocated.
+  const peer = await withReadTransaction(pool, (tx) =>
+    control
+      ? outputSource(tx, job, saved, key, measured, false)
+      : outputDirectory(tx, job, saved, key, measured, false),
+  );
+  const required = {
+    export: 'legacy',
+    register: 'exporting',
+    install: 'preparing',
+    promote: 'installed',
+    ack: 'installed',
+  };
+  if (peer.state !== required[key.phase]) throw unavailable('Prior output receipt no longer owns its phase');
+  // The promoted directory row has no separate bootstrap transaction
+  // column. Its own Mapping receipt will bind its writer in this unit.
+  if (key.phase === 'promote') return;
+  const phase = key.phase;
+  await runCommand(
+    pool,
+    { partition: control ? key.control : homeOf(key.original), deadline: Date.now() + 5000 },
+    async (tx, { transactionId }) => {
+      await admitEnrollment(tx, job, key, measured);
+      const current = control
+        ? await outputDirectory(tx, job, saved, key, measured, true)
+        : await outputSource(tx, job, saved, key, measured, true);
+      const successor = {
+        export: 'exporting',
+        register: 'preparing',
+        install: 'installed',
+        promote: 'installed',
+        ack: 'active',
+      };
+      if (current.state === successor[key.phase]) return noEffect(null);
+      const predecessor = {
+        export: 'withdrawn',
+        register: 'legacy',
+        install: 'exporting',
+        promote: 'preparing',
+        ack: 'installed',
+      };
+      if (current.state !== predecessor[key.phase]) throw unavailable('Native output enrollment is out of sequence');
+      bindSemanticProducerRoles(tx, saved.roles);
+      const address = [routed(key.original), key.original, transactionId, key.enrollment];
+      const directory = [key.control, key.generation, key.original, key.enrollment];
+      let changed;
+      switch (phase) {
+        case 'export':
+          // The pending mapping owns this enrollment. Stay withdrawn until
+          // actual ACK so the ordinary bootstrap page scanner never adopts it.
+          changed = await query(
+            tx,
+            measured,
+            `UPDATE semantic.identity_epoch_mapping SET closure_export_transaction=$3,
+            closure_hold_transaction=$3,closure_hold_xid=pg_current_xact_id()::xid::text,
+            closure_enrollment=$4,closure_generation=$5,closure_incarnation=$6,closure_immediate=$7,
+            source_revision=$8,closure_registration_transaction=NULL,closure_install_transaction=NULL,closure_install_xid=NULL,
+            closure_ack_transaction=NULL,closure_ack_xid=NULL,closure_withdraw_transaction=NULL,closure_withdraw_xid=NULL
+           WHERE (route,original)=($1,$2) AND closure_state='withdrawn' RETURNING original`,
+            [...address, key.generation, key.incarnation, key.terminal, key.revision],
+          );
+          break;
+        case 'register':
+          changed = await query(
+            tx,
+            measured,
+            `UPDATE semantic.identity_epoch_original SET closure_state='preparing',closure_enrollment=$4,
+            closure_registration_transaction=$5,closure_registration_xid=pg_current_xact_id()::xid::text,
+            closure_incarnation=$6,closure_export_transaction=$7,closure_source_revision=$8,closure_source_epoch=$9
+           WHERE (partition_no,generation,original)=($1,$2,$3) AND closure_state='legacy' RETURNING original`,
+            [...directory, transactionId, key.incarnation, key.exported, key.revision, key.sourceEpoch],
+          );
+          break;
+        case 'install':
+          changed = await query(
+            tx,
+            measured,
+            `UPDATE semantic.identity_epoch_mapping SET closure_install_transaction=$3,
+            closure_install_xid=pg_current_xact_id()::xid::text,closure_registration_transaction=$5
+           WHERE (route,original,closure_enrollment)=($1,$2,$4) AND closure_state='withdrawn' AND closure_install_transaction IS NULL RETURNING original`,
+            [...address, key.registered],
+          );
+          break;
+        case 'ack':
+          changed = await query(
+            tx,
+            measured,
+            `UPDATE semantic.identity_epoch_mapping SET closure_state='active',closure_ack_transaction=$3,
+            closure_ack_xid=pg_current_xact_id()::xid::text
+           WHERE (route,original,closure_enrollment)=($1,$2,$4) AND closure_state='withdrawn' AND closure_install_transaction IS NOT NULL RETURNING original`,
+            address,
+          );
+          break;
+      }
+      if (changed?.rowCount !== 1) throw stale();
+      recordIdentityEpochNativeCommit(tx, 'bootstrap');
+      return { value: null, events: [wake(job, currentCommand(tx).partition)] };
+    },
+  );
+}
+
+/** Persist only the native IDs needed to recheck the next phase, after
+ * validating the actual post-commit row and its owning native evidence. */
+async function confirmOutputEnrollment(
+  tx: CommandTransaction,
+  job: IdentityJobRef,
+  saved: Saved,
+  key: OutputKey,
+  measured: Work,
+  transactionId: string,
+): Promise<string> {
+  await admitEnrollment(tx, job, key, measured);
+  const current = directoryPhase(key.phase)
+    ? await outputDirectory(tx, job, saved, key, measured, true)
+    : await outputSource(tx, job, saved, key, measured, true);
+  switch (key.phase) {
+    case 'export':
+      if (current.state === 'exporting') return current.exported;
+      break;
+    case 'register':
+      if (current.state === 'preparing') return current.registered;
+      break;
+    case 'install':
+      if (current.state === 'installed') return current.installed;
+      break;
+    case 'promote': {
+      if (current.state !== 'preparing' || !key.installed || !key.registered) throw stale();
+      const changed = await query(
+        tx,
+        measured,
+        `UPDATE semantic.identity_epoch_original SET closure_state='installed',closure_install_transaction=$5
+           WHERE (partition_no,generation,original,closure_enrollment)=($1,$2,$3,$4) AND closure_state='preparing'
+             AND closure_registration_transaction=$6 RETURNING original`,
+        [key.control, key.generation, key.original, key.enrollment, key.installed, key.registered],
+      );
+      if (changed.rowCount !== 1) throw stale();
+      return transactionId;
+    }
+    case 'ack':
+      if (current.state === 'active') return current.acknowledged;
+      break;
+  }
+  throw unavailable('Native output phase did not reach committed custody');
+}
+
+/** A native import can leave an obsolete birth directory at the alias
+ * home. Reuse the address only when that single physical birth member never
+ * entered any custody. Its replacement is already in the new generation.
+ */
+async function replaceDormantBirth(
+  tx: CommandTransaction,
+  job: IdentityJobRef,
+  saved: Saved,
+  measured: Work,
+  source: Input,
+  output: Output,
+  ownerEpoch: number,
+  publishedEpoch: string,
+) {
+  const replaced = await query(
+    tx,
+    measured,
+    `WITH singleton AS MATERIALIZED (
+      SELECT g.partition_no,g.terminal,g.generation
+      FROM semantic.identity_epoch_group g
+      JOIN core.partition p ON p.partition_no=g.partition_no AND p.epoch=g.owner_epoch AND p.write_state='active'
+      JOIN semantic.identity_epoch_original born
+        ON (born.partition_no,born.generation,born.original,born.terminal)=(g.partition_no,g.generation,g.terminal,g.terminal)
+       AND born.present AND born.source_partition=g.partition_no AND born.source_generation=0
+       AND born.closure_state='legacy' AND ROW(born.closure_incarnation,born.closure_enrollment,
+         born.closure_source_revision,born.closure_source_epoch,born.closure_export_transaction,
+         born.closure_registration_transaction,born.closure_registration_xid,born.closure_install_transaction,
+         born.closure_claim,born.closure_reservation,born.closure_release_transaction,born.closure_disposition_transaction,
+         born.closure_disposition_position,born.closure_disposition_epoch) IS NULL
+      JOIN semantic.revision birth ON (birth.route,birth.subject_id,birth.revision)=($9,g.terminal,1)
+        AND birth.kind='create' AND birth.xmin=born.xmin
+      JOIN semantic.identity_epoch_original replacement
+        ON (replacement.partition_no,replacement.generation,replacement.original,replacement.terminal)=
+           (g.partition_no,$4,g.terminal,g.terminal) AND replacement.present
+        AND replacement.source_partition=g.partition_no AND replacement.closure_state='legacy'
+      JOIN semantic.identity_epoch_group previous
+        ON (previous.partition_no,previous.terminal,previous.generation,previous.owner_epoch)=(g.partition_no,$10,$11,$5)
+       AND previous.version=$12 AND previous.closure_state='open'
+       AND (previous.pending_job,previous.pending_epoch)=($6,$7)
+      JOIN semantic.identity_epoch_prearm_bridge b ON (b.partition_no,b.generation,b.terminal,b.owner_epoch,b.basis_version)=
+        (previous.partition_no,previous.generation,previous.terminal,previous.owner_epoch,previous.version)
+        AND (b.job_id,b.job_epoch,b.scope_digest)=($6,$7,$13)
+      JOIN semantic.identity_epoch_original held ON (held.partition_no,held.generation,held.terminal,held.original)=
+        (previous.partition_no,previous.generation,previous.terminal,g.terminal) AND held.present
+        AND held.closure_state='installed' AND held.closure_incarnation=previous.closure_incarnation
+        AND held.source_generation=replacement.source_generation AND held.closure_reservation IS NULL
+      JOIN semantic.identity_epoch_mapping m ON (m.route,m.original)=($9,g.terminal)
+        AND (m.control_partition,m.control_group,m.terminal,m.epoch,m.owner_epoch)=(g.partition_no,g.terminal,g.terminal,$7,$5)
+        AND m.closure_state='withdrawn' AND m.closure_generation=held.generation
+        AND m.closure_enrollment=held.closure_enrollment AND m.closure_incarnation=held.closure_incarnation
+        AND m.closure_registration_transaction=held.closure_registration_transaction
+        AND m.closure_install_transaction=held.closure_install_transaction
+        AND m.closure_export_transaction=held.closure_export_transaction
+        AND m.closure_claim IS NULL AND m.closure_mutation_xid IS NULL
+        AND m.closure_source_reservation IS NULL AND m.closure_ticket_reservation IS NULL
+        AND m.closure_successor_ticket IS NULL AND m.closure_successor_original IS NULL AND NOT m.closure_cancelled_successor
+      JOIN semantic.identity_epoch_home_gate t ON (t.route,t.destination,t.original,t.terminal)=(m.route,m.original,m.original,$10)
+        AND (t.pending_job,t.pending_epoch,t.recorded_transaction_id)=($6,$7,m.recorded_transaction_id)
+      JOIN semantic.identity_epoch_native_commit c ON (c.partition_no,c.transaction_id)=(p.partition_no,t.recorded_transaction_id)
+        AND c.xmin=t.xmin AND c.epoch=p.epoch AND c.position<=p.position AND c.purpose='mapping'
+      JOIN semantic.identity_epoch_mapping_effect remap ON (remap.partition_no,remap.transaction_id)=(c.partition_no,c.transaction_id)
+        AND (remap.job_id,remap.job_epoch,remap.scope_digest)=($6,$7,$13) AND remap.xmin=c.xmin
+        AND remap.source_image_version=1 AND remap.source_image_digest IS NOT NULL
+      JOIN semantic.identity_epoch_mapping_fence f ON (f.route,f.destination,f.job_id,f.job_epoch)=(m.route,m.original,$6,$7)
+      JOIN semantic.identity_epoch_mapping_effect latest ON (latest.partition_no,latest.transaction_id)=(p.partition_no,f.transaction_id)
+        AND (latest.job_id,latest.job_epoch,latest.scope_digest)=($6,$7,$13) AND latest.xmin=f.xmin
+        AND latest.unit>=remap.unit AND latest.source_image_version=1
+        AND latest.source_image_digest=semantic.identity_epoch_source_image_v1(p.partition_no,m.original,f.transaction_id)
+      JOIN LATERAL (SELECT target FROM semantic.redirect WHERE route=m.route AND subject_id=m.original
+        ORDER BY sequence DESC LIMIT 1) r ON r.target IS NULL
+      WHERE (g.partition_no,g.terminal,g.owner_epoch)=($1,$2,$5)
+        AND g.observed_count=1 AND g.published_epoch=1 AND NOT g.ready
+        AND g.pending_job IS NULL AND g.pending_epoch IS NULL
+        AND g.closure_state='open' AND g.closure_claim IS NULL AND g.closure_after IS NULL
+        AND g.closure_close_transaction IS NULL AND g.closure_seal_transaction IS NULL AND NOT g.closure_cleanup_complete
+        AND NOT EXISTS(SELECT 1 FROM semantic.identity_epoch_original other
+          WHERE (other.partition_no,other.generation)=(g.partition_no,g.generation) AND other.original<>g.terminal)
+        AND NOT EXISTS(SELECT 1 FROM semantic.identity_epoch_prearm_bridge h
+          WHERE (h.partition_no,h.generation)=(g.partition_no,g.generation))
+        AND NOT EXISTS(SELECT 1 FROM semantic.identity_epoch_mapping_generation slot
+          WHERE (slot.partition_no,slot.generation)=(g.partition_no,g.generation))
+      FOR UPDATE OF g,born,p,replacement,previous,b,held,m,t,f
+    ), removed AS (
+      DELETE FROM semantic.identity_epoch_original o USING singleton s
+      WHERE (o.partition_no,o.generation,o.original)=(s.partition_no,s.generation,s.terminal)
+      RETURNING o.partition_no,o.terminal,o.generation
+    )
+    UPDATE semantic.identity_epoch_group g SET observed_count=$3,generation=$4,version=g.version+1,
+      closure_incarnation=gen_random_uuid(),ready=true,pending_job=$6,pending_epoch=$7,published_epoch=$8
+    FROM removed r WHERE (g.partition_no,g.terminal,g.generation)=(r.partition_no,r.terminal,r.generation)
+    RETURNING g.terminal`,
+    [
+      output.home,
+      output.terminal,
+      output.count,
+      output.generation,
+      ownerEpoch,
+      job.jobId,
+      job.epoch.toString(),
+      publishedEpoch,
+      routed(output.terminal),
+      source.terminal,
+      source.generation,
+      source.basis_version,
+      saved.scope_digest,
+    ],
+  );
+  if (replaced.rowCount !== 1) throw unavailable('Retained alias has no unclaimed physical birth singleton');
 }

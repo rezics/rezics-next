@@ -5,6 +5,7 @@ import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { LibraryIdentityWorkAdvanced } from '../../src/semantic/contract/identity-errors.ts';
 import { createNativeIdentityCapabilities } from '../../src/semantic/identity-adapter-runtime.ts';
 import { createIdentityReaders } from '../../src/semantic/identity-adapters/identity-epoch-read.ts';
+import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
 import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
 import { withIdentitySourceConsumerMaintenance } from '../../src/semantic/identity-source-consumer-maintenance.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
@@ -246,7 +247,112 @@ test('account-agent verify mapping drains from original Access source for linked
     expect([...native.commits].sort()).toEqual(['ack', 'install', 'registration']);
     const pins = await f.nativeAdmissionPins(input.job, native.control_partition);
     expect(pins).toEqual({ attempt: 'acquired', prepared: 'prepared', acquired: 'acquired' });
-    const progress = await f.drainMapping(input.job, 512);
+    // The original stays withdrawn on its exact old receipts, including
+    // after the new mapping has moved but before output enrollment starts.
+    let remaining = 512;
+    while (remaining-- > 0) {
+      const step = await stepIdentityEpochMapping(f.pool, input.job);
+      expect(step.state).toBe('more');
+      if (step.frontier.after[1] === 'headers') break;
+    }
+    expect(remaining).toBeGreaterThan(0);
+    const retained = await f.nativeSource(intent.redirected);
+    expect(retained.closure_state).toBe('withdrawn');
+    expect(retained.registration).toBe(native.registration);
+    expect(retained.install).toBe(native.install);
+    expect(retained.ack).toBe(native.ack);
+    expect(await identityEpochStore().readMapping(f.pool, intent.redirected)).toEqual({
+      state: 'unavailable',
+      reason: 'bootstrap',
+    });
+
+    // An otherwise identical pending group can no longer authorize this
+    // registration after a rewrite outside its exact header command.
+    await f.admin.query(`CREATE FUNCTION semantic.replace_output_header_test() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        UPDATE semantic.identity_epoch_group g SET version=g.version
+        WHERE g.partition_no=NEW.partition_no AND g.pending_job=NEW.job_id AND g.pending_epoch=NEW.job_epoch
+          AND EXISTS (SELECT 1 FROM semantic.identity_epoch_original o
+           WHERE (o.partition_no,o.generation,o.terminal)=(g.partition_no,g.generation,g.terminal)
+            AND o.original='${intent.redirected}' AND o.closure_state='preparing');
+        RETURN NEW;
+      END $$;
+      CREATE TRIGGER replace_output_header_test BEFORE INSERT ON semantic.identity_epoch_mapping_effect
+        FOR EACH ROW WHEN (NEW.job_id='${input.job.jobId}') EXECUTE FUNCTION semantic.replace_output_header_test()`);
+    try {
+      await expect(f.drainMapping(input.job, remaining)).rejects.toMatchObject({
+        code: 'identity_epoch_unavailable',
+        message: 'Pending output membership lost its acquired generation',
+      });
+    } finally {
+      await f.admin.query(
+        'DROP TRIGGER replace_output_header_test ON semantic.identity_epoch_mapping_effect; DROP FUNCTION semantic.replace_output_header_test()',
+      );
+    }
+    const directory = await f.admin.query(
+      `SELECT o.closure_registration_transaction AS registration
+      FROM semantic.identity_epoch_original o
+      JOIN semantic.identity_epoch_group g ON (g.partition_no,g.terminal,g.generation)=(o.partition_no,o.terminal,o.generation)
+        AND g.pending_job=$1
+      JOIN semantic.identity_epoch_native_commit n ON (n.partition_no,n.transaction_id)=(o.partition_no,o.closure_registration_transaction)
+        AND n.xmin=o.xmin AND n.xmin::text=o.closure_registration_xid AND n.purpose='bootstrap'
+      WHERE o.original=$2 AND o.closure_state='preparing' AND o.present`,
+      [input.job.jobId, intent.redirected],
+    );
+    expect(directory.rowCount).toBe(1);
+    expect((await f.nativeSource(intent.redirected)).closure_state).toBe('withdrawn');
+
+    // Drop the first Mapping attestation after the native source ACK has
+    // committed. Releasing that step must reuse the ACK and its registration.
+    await f.admin.query(`CREATE FUNCTION semantic.stop_active_output_test() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF EXISTS (SELECT 1 FROM semantic.identity_epoch_mapping m
+          WHERE m.route=${sourceRoute} AND m.original='${intent.redirected}' AND m.epoch=NEW.job_epoch
+            AND m.closure_state='active' AND m.closure_ack_transaction<>'${native.ack}') THEN
+          RAISE EXCEPTION 'Lost output attestation';
+        END IF;
+        RETURN NEW;
+      END $$;
+      CREATE TRIGGER stop_active_output_test BEFORE INSERT ON semantic.identity_epoch_mapping_effect
+        FOR EACH ROW WHEN (NEW.job_id='${input.job.jobId}') EXECUTE FUNCTION semantic.stop_active_output_test()`);
+    try {
+      await expect(f.drainMapping(input.job, remaining)).rejects.toThrow('Lost output attestation');
+    } finally {
+      await f.admin.query(
+        'DROP TRIGGER stop_active_output_test ON semantic.identity_epoch_mapping_effect; DROP FUNCTION semantic.stop_active_output_test()',
+      );
+    }
+    const visible = await f.nativeSource(intent.redirected);
+    expect(visible.closure_state).toBe('active');
+    expect(visible.original_installed).toBe(true);
+    expect([...visible.commits].sort()).toEqual(['ack', 'install', 'registration']);
+    expect(visible.registration).toBe(directory.rows[0]!.registration);
+    expect(visible.registration).not.toBe(native.registration);
+    expect(visible.install).not.toBe(native.install);
+    expect(visible.ack).not.toBe(native.ack);
+    expect(await identityEpochStore().readMapping(f.pool, intent.redirected)).toEqual({
+      state: 'pending',
+      original: intent.redirected,
+      job: input.job,
+    });
+    const progress = await f.drainMapping(input.job, remaining);
+    expect(await f.nativeSource(intent.redirected)).toEqual(visible);
+    const promoted = await f.admin.query(
+      `SELECT o.original FROM semantic.identity_epoch_original o
+       JOIN semantic.identity_epoch_group g ON (g.partition_no,g.terminal,g.generation)=(o.partition_no,o.terminal,o.generation)
+         AND g.pending_job=$1 AND g.pending_epoch=$2 AND g.closure_incarnation=o.closure_incarnation
+       JOIN semantic.identity_epoch_mapping m ON (m.control_partition,m.terminal,m.closure_generation,m.closure_incarnation)=
+         (o.partition_no,o.terminal,o.generation,o.closure_incarnation)
+         AND (m.route,m.original) = ($3,$4) AND m.closure_enrollment=o.closure_enrollment
+         AND m.closure_install_transaction=o.closure_install_transaction AND m.closure_registration_transaction=o.closure_registration_transaction
+       JOIN semantic.identity_epoch_mapping_effect e ON (e.partition_no,e.job_id,e.job_epoch)=(g.partition_no,g.pending_job,g.pending_epoch)
+         AND e.xmin=o.xmin
+       JOIN semantic.identity_epoch_native_commit n ON (n.partition_no,n.transaction_id)=(e.partition_no,e.transaction_id)
+         AND n.xmin=e.xmin AND n.purpose='mapping'
+       WHERE o.original=$4 AND o.closure_state='installed' AND o.present`,
+      [input.job.jobId, input.job.epoch.toString(), sourceRoute, intent.redirected],
+    );
+    expect(promoted.rows).toEqual([{ original: intent.redirected }]);
     const final = progress.at(-1)!;
     expect(final).toMatchObject({
       job: input.job,
@@ -279,11 +385,6 @@ test('account-agent verify mapping drains from original Access source for linked
       [sourceRoute, intent.redirected],
     );
     expect(merge.rows).toEqual([{ verification_receipt_id: input.receipt.receipt, target: intent.survivor }]);
-    const retained = await f.nativeSource(intent.redirected);
-    expect(retained.closure_state).toBe('withdrawn');
-    expect(retained.registration).toBe(native.registration);
-    expect(retained.install).toBe(native.install);
-    expect(retained.ack).toBe(native.ack);
     expect(await f.nativeAdmissionPins(input.job, native.control_partition)).toEqual(pins);
     const committed = await f.admin.query<{
       original: string;
