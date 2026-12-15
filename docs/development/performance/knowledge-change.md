@@ -583,3 +583,91 @@ every holder's order, copy rules, rename recovery and replay.
 ```sh
 python3 -B models/receiver_offers.py turnA2="$E/turnA2/data" turnB2="$E/turnB2/data"
 ```
+
+## What persists on the ordinary server?
+
+At `88b62820e3736` omit detailed listener and worker attribution. Use the
+ordinary server and the earlier receiver policy, with the same session
+counts, 240 issuers, 105 writes/s followed by four 1,050/s mixed offers.
+[Service](models/capacity_service.csv), [pressure](models/capacity_pressure.csv)
+and [journey counts](models/window_service.csv) use the same offer boundaries.
+
+| Series / mixed offer | Detail / Search / Create per second | Failed / late | Both in 15 s / committed | Last upper bound, s | Busy cores |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| liveA16 60 s 1 | 751.20 / 144.08 / 64.67 | 5,371 / 32 | 3,893 / 3,893 | 4.142 | 9.05 |
+| 2 | 778.18 / 144.22 / 67.08 | 3,599 / 32 | 4,038 / 4,038 | 4.044 | 8.81 |
+| 3 | 777.40 / 149.50 / 62.15 | 3,610 / 47 | 3,745 / 3,745 | 3.127 | 8.50 |
+| 4 | 779.55 / 149.72 / 64.98 | 3,309 / 36 | 3,913 / 3,913 | 4.135 | 8.60 |
+| liveB16 30 s 1 | 767.27 / 149.30 / 85.40 | 1,421 / 20 | 2,573 / 2,573 | 6.171 | 10.48 |
+| 2 | 783.33 / 153.03 / 85.73 | 811 / 26 | 2,583 / 2,583 | 4.137 | 9.96 |
+| 3 | 781.47 / 154.13 / 86.63 | 808 / 25 | 2,611 / 2,611 | 3.101 | 9.59 |
+| 4 | 783.20 / 152.13 / 79.20 | 1,039 / 25 | 2,387 / 2,387 | 5.053 | 9.79 |
+
+No missed arrivals or wrong results. The first write offers returned
+58.30/s on A and 59.57/s on B. The next source transfer overlapped the
+end of A4. Treat its pressure as potentially affected. Application major
+faults on B reached 17,619 per mixed offer here and 212,465 in the prior
+traced series. Changes in instrumentation, admission and order make the
+difference unsuitable for allocating cost to an individual change.
+
+Even here A paid for up to 1,224 pending Links and 1,303 Page positions.
+At 67.08/s, the best A arm would need another 49% of its creation
+throughput. Timely dual delivery at that rate leaves the cost of processing
+another third of the offered writers unanswered.
+
+## How expensive is a private source copy?
+
+Use the fair scheduler and the disjoint Detail proof at `e109fa9d64166`
+on B. Measure the ordinary listener and aggregate worker counters.
+On A use `785ef2ecca8c9` with a fixture change. Alternate the receiver
+after installing the shared target. Keep the same issue and session
+budgets as the untraced offers. Reload neither server nor dataset
+between arms. Preserve the full issuer, rejections, dual publication
+and final stable drain.
+
+- H leaves each source to finish its private copy on its own home.
+- G is a diagnostic for colocated data. After confirming the inverse,
+  resolve the target again, acquire all 2–32 idle local gates together
+  or none and install the private copies in ascending home order on one
+  serializable checkout. Retain each source proof, operation identity,
+  system transaction ID, exact event predecessors, counter and epoch
+  check. Lock all matching fences without waiting. A failed proof or
+  lock rolls back the page. Re-read the target after COMMIT. A lost reply
+  or changed label earns no source progress. Ordinary replay can recover
+  installed copies. Source checkpoint comparisons remain independent.
+
+The [copy audit](models/initial_copies.csv) counts returned inputs,
+including any repetition. The [worker accounting](models/split_workers.csv)
+charges active grants and issued SQL through drain against durable
+births including setup. Multiple grants can run concurrently. The clocks
+measure occupation, so their sum can exceed a visit's latency.
+
+| B 30 s | Detail / Search / Create per second | Failed / late | Both by 15 s / births | Last upper bound, s | Relation calls / grant ms per birth | Publisher grant ms per birth |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| H1 | 770.70 / 145.83 / 102.73 | 906 / 16 | 3,088 / 3,088 | 7.123 | 13.49 / 21.57 | 54.44 |
+| G2 | 784.20 / 155.63 / 104.27 | 158 / 19 | 3,136 / 3,136 | 7.042 | 1.55 / 3.51 | 53.51 |
+| G3 | 783.83 / 152.33 / 102.77 | 300 / 32 | 3,094 / 3,094 | 9.146 | 1.61 / 3.69 | 59.62 |
+| H4 | 781.30 / 150.37 / 94.43 | 697 / 20 | 2,844 / 2,844 | 11.085 | 13.73 / 27.97 | 73.16 |
+
+The initial H write offer returned 60.93/s. Mixed offers missed zero
+arrivals and accepted zero wrong responses. G returned 6,193 inputs in
+294 groups. Only 11 individual acknowledgements remained across G2
+and G3, compared with 5,853 across H1 and H4. The mean CPU during
+each mixed offer was 10.13, 9.26, 9.14 and 10.13 cores respectively.
+Both G offers crossed all three rates, with 458 failures still charged.
+Changing the rate of completed originals also changes the required
+publisher work. The observed publisher price did not fall by the
+factor seen for relations.
+
+All 13 focused native cases on C passed, including one busy gate, a
+concurrently locked last home, lost commit reply, recovery and a rename
+after installation. A single unavailable home can still obstruct every
+peer in the checkout. G violates the [single receiving partition](../../../services/kernel/src/events/README.md)
+contract and has been removed. The portable hypothesis is that a fresh
+source can install its own copy at the original commit. Test the extra
+cost in the original, restart and rename alongside the saved private
+work. Do not transfer a B result to A.
+
+```sh
+python3 -B models/split_workers.py --copies holderRunB="$E/holderRunB/data"
+```

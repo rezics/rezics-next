@@ -94,6 +94,16 @@ class TestDemand(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cost(bad, 1000, 2000)
 
+    def test_an_unconfirmed_copy_group_cannot_return_individual_members(self):
+        counts = split_workers.copy_counts('G', [4, 22, 3, 16, 2, 10])
+        self.assertEqual((counts['committed'], counts['unconfirmed'], counts['returned']), (3, 6, 10))
+        self.assertEqual(split_workers.copy_counts('H', [2, 4, 0, 0, 0, 0])['returned'], 0)
+        for counters in ([4, 22, 3, 16, 3, 10], [1, 33, 0, 0, 0, 0], [1, 1, 1, 1, 1, 1], [1, 3, 0, 0, 1, 3]):
+            with self.assertRaises(ValueError):
+                split_workers.copy_counts('G', counters)
+        with self.assertRaises(ValueError):
+            split_workers.copy_counts('H', [1, 2, 1, 2, 1, 2])
+
     def test_receiving_an_inverse_can_leave_all_sources_outstanding(self):
         prior = dict.fromkeys(receiver_offers.FIELDS, 0)
         # The second grant rechecked and lost eligibility after it waited.

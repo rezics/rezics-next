@@ -61,11 +61,45 @@ def reduce(name, root):
                            executor=executor, births=arm['births'], **summarize(points, executor, at, end, arm['births']))
 
 
+def copy_counts(mode, counters):
+    if mode not in ('G', 'H') or len(counters) != 6 or any(type(v) is not int or v < 0 for v in counters):
+        raise ValueError('Unknown copy price or counters')
+    offered, inputs, installed, holders, verified, returned = counters
+    if mode == 'H' and any(counters[2:]):
+        raise ValueError('Grouped copy activity in the individual arm')
+    # A group returns all sources or none. Re-offered inputs and successful
+    # returns are work, never a count of distinct current Subjects.
+    for groups, sources in [(offered - installed, inputs - holders),
+                            (installed - verified, holders - returned), (verified, returned)]:
+        if groups < 0 or not 2 * groups <= sources <= 32 * groups:
+            raise ValueError('Partial or impossible holder group')
+    return dict(offers=offered, inputs=inputs, committed=installed, copies=holders,
+                confirmed=verified, returned=returned, unconfirmed=holders-returned)
+
+
+def copy_groups(name, root):
+    arms = sorted((*score(name, f.parent), f.parent) for f in root.glob('book-*/proof.json'))
+    if not arms:
+        raise ValueError('Missing copy observations')
+    for i, (_, arm, path) in enumerate(arms):
+        trial = read(path / 'release.json')
+        detail = read(path / 'settlements.json')
+        births = arm['births']
+        returns = detail['holderAcknowledgements']
+        if (trial['index'] != i or not arm['stable'] or not arm['drained'] or detail['births'] != births
+                or type(returns) is not int or not 0 <= returns <= births):
+            raise ValueError('Different copy cohort')
+        yield dict(series=name, arm=i, mode=trial['mode'], births=births, scalar=returns,
+                   **copy_counts(trial['mode'], detail['pageWindow']))
+
+
 if __name__ == '__main__':
     out = None
-    for arg in sys.argv[1:]:
+    groups = sys.argv[1:2] == ['--copies']
+    reader = copy_groups if groups else reduce
+    for arg in sys.argv[2 if groups else 1:]:
         series, root = arg.split('=', 1)
-        for row in reduce(series, Path(root)):
+        for row in reader(series, Path(root)):
             if not out:
                 out = csv.DictWriter(sys.stdout, row.keys(), lineterminator='\n')
                 out.writeheader()

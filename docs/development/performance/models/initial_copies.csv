@@ -1,0 +1,6 @@
+series,arm,mode,births,scalar,offers,inputs,committed,copies,confirmed,returned,unconfirmed
+holderRunB,0,H,1830,1824,200,1821,0,0,0,0,0
+holderRunB,1,H,3088,3061,164,3062,0,0,0,0,0
+holderRunB,2,G,3136,5,147,3123,147,3123,147,3123,0
+holderRunB,3,G,3094,6,147,3070,147,3070,147,3070,0
+holderRunB,4,H,2844,2792,135,2791,0,0,0,0,0
