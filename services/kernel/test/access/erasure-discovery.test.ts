@@ -1,16 +1,21 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { discoverErasurePage, ERASURE_DISCOVERY_ROLES } from '../../src/access/erasure-progress.ts';
+import { nativeErasureTable } from '../../src/access/erasure-native-stores.ts';
 import { LifecycleDeniedError } from '../../src/access/lifecycle-20261025094010-command.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { capture, checkGrowth, costOf, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 
 let db: GrowthDatabase;
+let pathPool: GrowthDatabase['pool'];
 const at = '2026-10-01T00:00:00Z';
 const later = '2026-10-01T00:01:00Z';
 const digest = 'a'.repeat(64);
 const valid = '[2026-01-01,2026-01-02)';
 beforeAll(async () => {
   db = await openGrowthDatabase();
+  // Isolate path eligibility on tiny, constrained fixtures from the
+  // independently measured unhinted plans at realistic cardinalities.
+  pathPool = db.openPool({ options: '-c enable_seqscan=off' });
 });
 afterAll(async () => {
   await db?.close();
@@ -20,13 +25,20 @@ async function insert(table: string, values: Record<string, unknown>) {
   const columns = Object.keys(values);
   return (
     await db.admin.query(
-      `INSERT INTO access.${table} (${columns.join(',')}) VALUES (${columns.map((_, i) => `$${i + 1}`).join(',')}) RETURNING *`,
+      `INSERT INTO ${nativeErasureTable(table)} (${columns.map((c) => `"${c}"`).join(',')}) VALUES (${columns.map((_, i) => `$${i + 1}`).join(',')}) RETURNING *`,
       Object.values(values),
     )
   ).rows[0]!;
 }
 async function account(id = newId(64)) {
-  await insert('account', { route: routeOf(id), account_id: id, kind: 'actor', state: 'deleted', transaction_id: id });
+  await insert('account', {
+    route: routeOf(id),
+    account_id: id,
+    kind: 'actor',
+    state: 'deleted',
+    authn_fenced: true,
+    transaction_id: id,
+  });
   return id;
 }
 async function obligation(id = newId(64)) {
@@ -39,8 +51,50 @@ const discover = (accountId: string, store: string, role: string, page = 0) =>
 
 /** Native fixtures keep all constraints and immutability guards enabled. */
 async function residue(table: string, role: string, id: string, routing: string) {
-  const route = routing === 'owner' ? routeOf(id)! : 1;
+  const route = routing === 'owner' ? routeOf(id)! : routing === 'zero' ? 0 : 1;
   const nativeId = newId(route);
+  if (table === 'account_discovery_intent') {
+    // Account insertion already populated the maintained intent.
+    return;
+  }
+  if (table === 'launcher_report') {
+    await db.admin.query(
+      `INSERT INTO launcher.package(id,kind,publisher,title,title_key,summary,live_count)
+       VALUES ($1,'overlay-panel','test','Title','title','Summary',1)`,
+      [nativeId],
+    );
+    await db.admin.query(
+      `INSERT INTO launcher.release(package_id,id,version,compatibility,requirements,published_at,artifact_url,artifact_size,artifact_sha256)
+       VALUES ($1,$1,'1.0.0','{"kind":"overlay-panel"}','{}',$2,'artifact',1,$3)`,
+      [nativeId, at, digest],
+    );
+  }
+  if (table === 'live_copy_inventory' || table === 'live_copy_business_inventory') {
+    await db.admin.query(
+      'UPDATE access.live_copy_bootstrap SET covered=true,sales_covered=true,work_covered=true,receipts_covered=true WHERE partition_no=0',
+    );
+  }
+  // The deferred native command checks require a real accepted receipt.
+  // Exercise the negative index probe here and the positive keys alongside
+  // the original verification, recovery and reversal commands.
+  if (table.startsWith('agent_identity_')) return;
+  if (table === 'organization_member') {
+    // A thousand rows for a single competing actor make its inverse
+    // unselective. Give the two orientations distinct, occupied keys.
+    await db.admin.query(
+      `INSERT INTO access.organization_member(route,organization_id,member_account_id,role,valid,transaction_id)
+       SELECT $1,org,member,'member',tstzrange('2026-01-01','2026-01-02','[)'),org
+       FROM unnest($2::uuid[],$3::uuid[]) AS other(org,member)`,
+      [route, Array.from({ length: 1024 }, () => newId(route)), Array.from({ length: 1024 }, () => newId(64))],
+    );
+  }
+  if (role === 'organization_id' && table === 'lifecycle_membership_slot') {
+    await db.admin.query(
+      `INSERT INTO access.lifecycle_membership_slot(route, organization_id, member_account_id, reservation_id, terminal, transaction_id)
+       SELECT $1,org,$2,org,true,org FROM unnest($3::uuid[]) org`,
+      [route, newId(2), Array.from({ length: 512 }, () => newId(route))],
+    );
+  }
   if (table === 'private_file_identity' || table === 'private_file' || table === 'private_file_chunk') {
     const key = { route, account_id: id, snapshot_id: nativeId };
     await insert('private_file_identity', { ...key, generation: 1 });
@@ -64,6 +118,40 @@ async function residue(table: string, role: string, id: string, routing: string)
   const receipt = { account_id: nativeId, receipt_id: newId(route) };
   const relation = { organization_id: nativeId, member_account_id: newId(2), reservation_id: newId(route) };
   const fixtures: Record<string, Record<string, unknown>> = {
+    live_copy_inventory: { item: 'source', source_domain: newId(0), transition_id: nativeId },
+    live_copy_business_inventory: { kind: 'commerce-receipt', locator: JSON.stringify({ id: nativeId }) },
+    launcher_publisher: { namespace: nativeId, publisher: 'test', public_key: 'test' },
+    launcher_report: { id: nativeId, package_id: nativeId, release_id: nativeId, reason: 'test', created_at: at },
+    launcher_submission: { package_id: nativeId, digest, submitted_at: at },
+    footprint_entry: {
+      id: nativeId,
+      target_id: newId(0),
+      measurement: 'reported',
+      duration_seconds: 30,
+      recorded_at: at,
+    },
+    footprint_provider_total: {
+      id: nativeId,
+      target_id: newId(0),
+      provider: 'steam',
+      source_account: 'test',
+      external_title: 'title',
+      window: 'lifetime',
+      observed_at: at,
+      duration_seconds: 30,
+    },
+    account_discovery_claim_cursor: { claim_partition: 0, revision: 1 },
+    account_discovery_claim_intent: { revision: 1 },
+    realm_erasure_succession: {
+      resource_id: nativeId,
+      account_id: newId(64),
+      source_route: 64,
+      source_version: 1,
+      source_at: at,
+    },
+    write_rate_counter: { identity_digest: digest, family: 'test', count: 1, expires_at: later },
+    write_rate_chunk: { identity_digest: digest, operation_id: nativeId, chunk_index: 0, expires_at: later },
+    erasure_continuation_role: { artifact: 'entry', row_id: nativeId },
     account: { ...common, kind: 'actor', state: 'active' },
     account_preferences: { ...common, spoiler_level: 0, suitability: 'show', version: 1 },
     agent_page: { subject_id: nativeId, account_id: newId(2), verification_receipt_id: newId(route) },
@@ -208,6 +296,24 @@ async function residue(table: string, role: string, id: string, routing: string)
   };
   if ((table === 'account' || table === 'erasure') && role === 'account_id') return;
   const row: Record<string, unknown> = { ...base, ...fixtures[table], [role]: id };
+  if (role.startsWith('erasure_')) {
+    delete row[role];
+    if (role === 'erasure_principal_id') row.requested_by = `urn:rezics:request:${id}:${newId(2)}`;
+    else
+      row.operation = JSON.stringify(
+        role === 'erasure_subject_id'
+          ? { kind: 'delete', accountId: id }
+          : role === 'erasure_member_id'
+            ? { kind: 'membership', memberAccountId: id }
+            : role === 'erasure_operator_id'
+              ? { kind: 'opening', operatorAccountId: id }
+              : {
+                  kind: 'transfer',
+                  previous:
+                    role === 'erasure_previous_subject_id' ? { subjectAccountId: id } : { operatorAccountId: id },
+                },
+      );
+  }
   if (table === 'principal_assignment' && role !== 'assigned_actor_id') {
     row.principal_id = id;
     row.creator_principal_id = id;
@@ -219,6 +325,19 @@ async function residue(table: string, role: string, id: string, routing: string)
   if (table === 'committed_continuation' && row.account_id !== id) await account(row.account_id as string);
   // Some native tables have no transaction column.
   for (const name of [
+    'footprint_entry',
+    'footprint_provider_total',
+    'launcher_report',
+    'launcher_submission',
+    'launcher_publisher',
+    'account_discovery_claim_cursor',
+    'account_discovery_claim_intent',
+    'realm_erasure_succession',
+    'write_rate_counter',
+    'write_rate_chunk',
+    'erasure_continuation_role',
+    'live_copy_inventory',
+    'live_copy_business_inventory',
     'account_preferences',
     'agent_page',
     'rating_counter_controller',
@@ -233,6 +352,25 @@ async function residue(table: string, role: string, id: string, routing: string)
 
 // Independent inventory assertion prevents a missing descriptor from silently dropping a role's test.
 const inventory: Record<string, string> = {
+  live_copy_inventory: 'account_id',
+  live_copy_business_inventory: 'account_id',
+  footprint_entry: 'account_id',
+  footprint_provider_total: 'account_id',
+  launcher_report: 'reporter',
+  launcher_submission: 'account_id',
+  launcher_publisher: 'account_id',
+  account_discovery_intent: 'account_id',
+  account_discovery_claim_intent: 'account_id',
+  account_discovery_claim_cursor: 'account_id',
+  agent_identity_intent: 'account_id,requested_by,decided_by',
+  agent_identity_recovery: 'account_id,requested_by,decided_by',
+  realm_erasure_succession: 'account_id,best_account_id,cursor_subject_id',
+  write_rate_counter: 'account_id',
+  write_rate_chunk: 'account_id',
+  erasure_continuation_role: 'account_id',
+  agent_identity_technical_source: 'account_id',
+  agent_identity_technical_role: 'account_id,role_account_id',
+  agent_identity_reversal_settlement: 'account_id',
   account: 'account_id,operator_account_id,controller_id',
   account_preferences: 'account_id',
   private_file_identity: 'account_id',
@@ -255,7 +393,7 @@ const inventory: Record<string, string> = {
   lifecycle_registration_expiry: 'account_id',
   membership_inverse: 'account_id,group_id',
   membership_inverse_terminal: 'account_id,group_id',
-  operator_opening_receipt: 'operator_account_id,subject_account_id,acting_human_id',
+  operator_opening_receipt: 'operator_account_id,subject_account_id,acting_human_id,erasure_principal_id',
   operator_relation_slot: 'subject_account_id,operator_account_id',
   organization_close: 'organization_id',
   organization_member: 'organization_id,member_account_id',
@@ -266,7 +404,8 @@ const inventory: Record<string, string> = {
   resource_initialization: 'resource_id,creator_id',
   resource_role_grant: 'resource_id,subject_id',
   standing_parent_installation: 'resource_id',
-  workflow_approval: 'actor_id',
+  workflow_approval:
+    'actor_id,erasure_subject_id,erasure_operator_id,erasure_member_id,erasure_previous_operator_id,erasure_previous_subject_id,erasure_principal_id',
 };
 test('every scalar role in the adopted Access inventory is covered', () => {
   expect(ERASURE_DISCOVERY_ROLES.map(([store, role]) => `${store}.${role}`).sort()).toEqual(
@@ -281,9 +420,15 @@ function nodes(value: unknown): Record<string, unknown>[] {
   return [value as Record<string, unknown>, ...Object.values(value).flatMap(nodes)];
 }
 for (const [store, role, routing] of ERASURE_DISCOVERY_ROLES) {
-  test(`${store}.${role}: indexed native discovery preserves the row and all payload`, async () => {
-    const id = await obligation();
+  const ownedReceipt = store.startsWith('agent_identity_');
+  const claim = ownedReceipt
+    ? 'indexed discovery of an absent native receipt'
+    : 'indexed native discovery preserves the row and all payload';
+  test(`${store}.${role}: ${claim}`, async () => {
+    // Install the retained handle before deletion raises its permanent barrier.
+    const id = store === 'handle_claim' ? newId(64) : await obligation();
     await residue(store, role, id, routing);
+    if (store === 'handle_claim') await obligation(id);
     if (store === 'private_file_identity' || store === 'private_file' || store === 'private_file_chunk') {
       const neighbors = Array.from({ length: 512 }, () => newId(routeOf(id)!));
       await db.admin.query('INSERT INTO access.private_file_identity SELECT $1,n,n,1 FROM unnest($2::uuid[]) n', [
@@ -312,38 +457,67 @@ for (const [store, role, routing] of ERASURE_DISCOVERY_ROLES) {
         [route, at, Array.from({ length: 512 }, () => newId(route))],
       );
     }
+    const table = nativeErasureTable(store);
     const snapshot = async () =>
-      (await db.admin.query(`SELECT to_jsonb(t) AS row FROM access.${store} t WHERE ${role}=$1`, [id])).rows;
+      (await db.admin.query(`SELECT to_jsonb(t) AS row FROM ${table} t WHERE ${role}=$1 ORDER BY to_jsonb(t)`, [id]))
+        .rows;
     const before = await snapshot();
-    expect(before.length).toBeGreaterThan(0);
-    await db.admin.query(`VACUUM (ANALYZE) access.${store}`);
-    const { value, capture: measured } = await capture(db, () => discover(id, store, role));
+    if (ownedReceipt) expect(before).toHaveLength(0);
+    else expect(before.length).toBeGreaterThan(0);
+    await db.admin.query(`VACUUM (ANALYZE) ${table}`);
+    const { value, capture: measured } = await capture(db, () =>
+      discoverErasurePage(pathPool, { accountId: id, store, role, page: 0 }),
+    );
     const low = routing === 'owner' ? routeOf(id)! : 0;
     const high = routing === 'partitions' ? 15 : low;
     const inPartition = before.filter(({ row }) => row.route >= low && row.route <= high);
     expect(value.keys.length).toBe(inPartition.length);
+    if (ownedReceipt) expect(value.done).toBe(true);
     expect(value.partition).toBe(routing === 'owner' ? 4 : 0);
     expect(await snapshot()).toEqual(before);
-    const scans = measured.plans.flatMap(nodes).filter((node) => node['Relation Name'] === store);
+    const scans = measured.plans
+      .flatMap(nodes)
+      .filter((node) => node['Relation Name'] === table.split('.')[1] && node['Schema'] === table.split('.')[0]);
     expect(scans.some((node) => String(node['Node Type']).includes('Index'))).toBe(true);
     expect(scans.some((node) => node['Node Type'] === 'Seq Scan')).toBe(false);
     const indexes = await db.admin.query(
-      `SELECT i.relname AS name, a.attname AS first
+      `SELECT i.relname AS name, a.attname AS first, b.attname AS second
       FROM pg_index x JOIN pg_class i ON i.oid=x.indexrelid
       JOIN pg_attribute a ON a.attrelid=x.indrelid AND a.attnum=x.indkey[0]
-      WHERE x.indrelid=$1::regclass AND i.relname LIKE 'erasure_%'`,
-      [`access.${store}`],
+      JOIN pg_attribute b ON b.attrelid=x.indrelid AND b.attnum=x.indkey[1]
+      WHERE x.indrelid=$1::regclass AND x.indisvalid AND x.indisready`,
+      [table],
     );
-    // A resource initialization is unique on the exact routed key supplied by owner discovery.
-    const roleIndexes =
-      store.startsWith('private_file') && role === 'account_id'
-        ? [store + '_pkey', 'private_file_identity_route_account_id_generation_key']
-        : store === 'resource_initialization' && role === 'resource_id'
-          ? ['resource_initialization_pkey']
-          : indexes.rows.filter((index) => index.first === role).map((index) => index.name);
+    // For an inverse the suffix needs the role first. A single owner or
+    // directory supplies both equalities and can use the native key in either order.
+    const roleIndexes = indexes.rows
+      .filter(
+        ({ first, second }) =>
+          (first === role && (second === 'route' || (store === 'launcher_submission' && second === 'package_id'))) ||
+          (routing !== 'partitions' && first === 'route' && second === role),
+      )
+      .map((index) => index.name);
     expect(roleIndexes.length).toBeGreaterThan(0);
-    expect(scans.some((node) => roleIndexes.includes(node['Index Name']))).toBe(true);
-    expect(costOf(measured).statements).toBeLessThanOrEqual(8 + 4 * value.keys.length);
+    // The WITHOUT OVERLAPS primary key is a multicolumn GiST. PostgreSQL
+    // can navigate it by member and route even when organization is absent.
+    // A filter applied after a route scan does not establish this proof.
+    const keyedGiST = (node: Record<string, unknown>) =>
+      store === 'organization_member' &&
+      node['Index Name'] === 'organization_member_pkey' &&
+      String(node['Index Cond']).includes(role) &&
+      String(node['Index Cond']).includes('route');
+    expect(
+      scans.some((node) => roleIndexes.includes(node['Index Name']) || keyedGiST(node)),
+      JSON.stringify({ roleIndexes, used: scans.map((s) => s['Index Name']) }),
+    ).toBe(true);
+    if (store.startsWith('live_copy_')) {
+      expect(value.done).toBe(false);
+      expect(
+        (await db.admin.query('SELECT partition_no FROM access.live_copy_seal WHERE account_id=$1 AND sealed', [id]))
+          .rows,
+      ).toEqual([{ partition_no: 0 }]);
+      expect(measured.statements.filter((sql) => sql.includes(`FROM ${table}`))).toHaveLength(1);
+    } else expect(costOf(measured).statements).toBeLessThanOrEqual(8);
   });
 }
 
@@ -355,21 +529,81 @@ async function history(id: string, route: number, count: number) {
   );
 }
 
+test('a complete map skips all empty scalar suffixes and finds the native self-rating without advancing copy seals', async () => {
+  const id = await obligation();
+  const roles = ERASURE_DISCOVERY_ROLES.filter(
+    ([store, , routing]) =>
+      routing === 'partitions' && store !== 'live_copy_inventory' && store !== 'live_copy_business_inventory',
+  );
+  expect(roles.length).toBe(40);
+  for (const [store, role] of roles) {
+    const page = await discover(id, store, role);
+    const self = store === 'rating_counter_controller' && role === 'controller_id';
+    expect(page, `${store}.${role}`).toEqual({ page: 0, partition: 0, keys: [], done: !self });
+    expect(await discover(id, store, role)).toEqual(page);
+    if (self) {
+      const owned = await discover(id, store, role, 1);
+      expect(owned.partition).toBe(4);
+      expect(owned.keys).toHaveLength(1);
+      expect(owned.done).toBe(true);
+    }
+  }
+  expect((await db.admin.query('SELECT 1 FROM access.erasure_progress WHERE account_id=$1', [id])).rowCount).toBe(
+    roles.length,
+  );
+  expect((await db.admin.query('SELECT 1 FROM access.live_copy_seal WHERE account_id=$1', [id])).rowCount).toBe(0);
+});
+
+test('a split map cannot certify an empty suffix and a replay cannot use a newer map to skip a home', async () => {
+  const id = await obligation();
+  await history(id, 65535, 1);
+  const read = (page: number) => discover(id, 'organization_member', 'member_account_id', page);
+  await db.admin.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=2");
+  try {
+    expect(await read(0)).toEqual({ page: 0, partition: 0, keys: [], done: false });
+  } finally {
+    await db.admin.query("UPDATE core.partition SET write_state='active' WHERE partition_no=2");
+  }
+  expect(await read(0)).toEqual({ page: 0, partition: 0, keys: [], done: false });
+  expect(await read(1)).toEqual({ page: 1, partition: 1, keys: [], done: false });
+  const tail = await read(2);
+  expect(tail.partition).toBe(4095);
+  expect(tail.keys).toHaveLength(1);
+  expect(tail.done).toBe(true);
+});
+
+test('the hundredth key still permits a route lookahead without borrowing a key from another home', async () => {
+  const id = await obligation();
+  await history(id, 1, 100);
+  await history(id, 65535, 1);
+  const first = await discover(id, 'organization_member', 'member_account_id');
+  expect(first.keys.map((key) => key[0])).toEqual(Array(100).fill('1'));
+  expect(first.done).toBe(false);
+  expect(await discover(id, 'organization_member', 'member_account_id')).toEqual(first);
+  const last = await discover(id, 'organization_member', 'member_account_id', 1);
+  expect(last.partition).toBe(4095);
+  expect(last.keys.map((key) => key[0])).toEqual(['65535']);
+  expect(last.done).toBe(true);
+});
+
 test('pages select 100 keys with one lookahead; store/role cursors cross partitions independently and find closed history absent from the inverse', async () => {
   const id = await obligation();
   await history(id, 1, 205);
   await history(id, 15, 1);
   await history(id, 16, 2);
+  await history(id, 65535, 1);
   expect((await db.admin.query('SELECT 1 FROM access.membership_inverse WHERE account_id=$1', [id])).rowCount).toBe(0);
+  // Size the competing plan before measuring the 101-entry range, including the suffix probe.
+  await history(newId(64), 1, 10000);
+  await db.admin.query('VACUUM (ANALYZE) access.organization_member');
   const results = [];
   for (let page = 0; page < 4; page++) {
     const { value, capture: measured } = await capture(db, () =>
       discover(id, 'organization_member', 'member_account_id', page),
     );
-    expect(
-      costOf(measured).relations['access.organization_member']?.rows,
-      JSON.stringify(measured.plans),
-    ).toBeLessThanOrEqual(101);
+    const reads = costOf(measured).relations['access.organization_member'];
+    expect(reads?.sequentialScans).toBe(0);
+    expect(reads?.rows).toBeLessThanOrEqual(101);
     results.push(value);
   }
   expect(results.map((result) => [result.partition, result.keys.length])).toEqual([
@@ -384,8 +618,14 @@ test('pages select 100 keys with one lookahead; store/role cursors cross partiti
   const otherRole = await discover(id, 'organization_member', 'organization_id');
   expect(otherRole.partition).toBe(4);
   expect(otherRole.done).toBe(true);
-  // All sixteen routes in a partition share one native range statement.
-  const { capture: measured } = await capture(db, () => discover(id, 'organization_member', 'member_account_id', 4));
+  // No durable page for any of the 4093 intervening empty homes.
+  const { value: last, capture: measured } = await capture(db, () =>
+    discover(id, 'organization_member', 'member_account_id', 4),
+  );
+  expect(last.partition).toBe(4095);
+  expect(last.done).toBe(true);
+  expect(last.keys.map((key) => key[0])).toEqual(['65535']);
+  // All sixteen routes in the final partition share one native range statement.
   expect(measured.statements.filter((sql) => sql.includes('FROM access.organization_member'))).toHaveLength(1);
 });
 
@@ -408,11 +648,12 @@ test('the final routing partition completes once; replay is durable and stale or
     LifecycleDeniedError,
   );
   const other = await obligation();
+  await history(other, 65534, 1);
   await expect(discover(other, 'organization_member', 'member_account_id', 1)).rejects.toBeInstanceOf(
     LifecycleDeniedError,
   );
   expect((await discover(other, 'organization_member', 'member_account_id')).partition).toBe(0);
-  await discover(other, 'organization_member', 'member_account_id', 1);
+  expect((await discover(other, 'organization_member', 'member_account_id', 1)).partition).toBe(4095);
   await expect(discover(other, 'organization_member', 'member_account_id')).rejects.toBeInstanceOf(
     LifecycleDeniedError,
   );
@@ -524,10 +765,28 @@ test('identity sentinel grants are not mistaken for account roles; compact keys 
   expect(Buffer.byteLength(JSON.stringify(result.keys[0]))).toBeLessThan(1024);
 });
 
+// Avoid measuring a transition from single-block progress/obligation tables to
+// populated ones as though it were growth in the requested account's work.
+async function unrelatedAccounts(count: number) {
+  const ids = Array.from({ length: count }, () => newId(64));
+  await db.admin.query(
+    `INSERT INTO access.account(route,account_id,kind,state,transaction_id) SELECT 64,id,'actor','deleted',id FROM unnest($1::uuid[]) id`,
+    [ids],
+  );
+  await db.admin.query(
+    `INSERT INTO access.erasure(route,account_id,version,at) SELECT 64,id,1,$2 FROM unnest($1::uuid[]) id`,
+    [ids, at],
+  );
+  await db.admin.query(
+    `INSERT INTO access.erasure_progress(route,account_id,store,role,partition_no) SELECT 64,id,'organization_member','member_account_id',0 FROM unnest($1::uuid[]) id`,
+    [ids],
+  );
+}
 for (const path of ['page', 'deep', 'empty', 'denied', 'retry']) {
   test(`growth: ${path} holds native statements, examined rows and selected keys fixed at 1/100/10000 unrelated rows and history`, async () => {
     const id = await obligation();
     const deniedId = newId(64);
+    if (path === 'page') await unrelatedAccounts(1024);
     await history(id, 1, 202);
     const initial = await discover(id, 'organization_member', 'member_account_id');
     const saved = (await db.admin.query('SELECT * FROM access.erasure_progress WHERE account_id=$1', [id])).rows[0]!;
@@ -538,22 +797,10 @@ for (const path of ['page', 'deep', 'empty', 'denied', 'retry']) {
       scales: [1, 10, 100],
       bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
       indexProbes: 5,
-      async grow(database, scale, previous) {
+      async grow(_database, scale, previous) {
         const added = scale * scale - previous * previous;
         await history(newId(64), 1, added);
-        const ids = Array.from({ length: added }, () => newId(64));
-        await database.admin.query(
-          `INSERT INTO access.account(route,account_id,kind,state,transaction_id) SELECT 64,id,'actor','deleted',id FROM unnest($1::uuid[]) id`,
-          [ids],
-        );
-        await database.admin.query(
-          `INSERT INTO access.erasure(route,account_id,version,at) SELECT 64,id,1,$2 FROM unnest($1::uuid[]) id`,
-          [ids, at],
-        );
-        await database.admin.query(
-          `INSERT INTO access.erasure_progress(route,account_id,store,role,partition_no) SELECT 64,id,'organization_member','member_account_id',0 FROM unnest($1::uuid[]) id`,
-          [ids],
-        );
+        await unrelatedAccounts(added);
       },
       async operation() {
         // Reset only this fixture's checkpoint through the uninstrumented admin connection.
