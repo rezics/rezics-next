@@ -11,7 +11,7 @@ import partitionRead from '../partition/read.sql';
 import { sessionReadPlan, sessionSourceWork, sessionPartitionWork } from './session-operation-bounds.ts';
 import { followSubjectSummaryObservationWork } from './follow-operation-bounds.ts';
 import type { PublishedLogDueKey } from './published-log-retention.ts';
-import { routeOf } from '../route/route.ts';
+import { PARTITIONS, routeOf } from '../route/route.ts';
 import { WORK_STEP_DEADLINE_MS } from './work-step-deadline.ts';
 import publicAccountRead from '../access/account-public-read.sql';
 import read from './published-log-read.sql';
@@ -190,14 +190,36 @@ export function publishedLogPagePlan(input: Parameters<typeof page.run>[1]): Pub
     ),
   });
 }
+// Each visited home pays one partition point and at most one ordered due seek.
+// One frontier statement returns only its last visited home and pending count.
+function duePrefixBound(input: Parameters<typeof due.run>[1], visits: number): Bound {
+  const points = 2 * visits;
+  return leaf(
+    due.sql,
+    input,
+    points,
+    points,
+    points,
+    { visited: PUBLISHED_LOG_RETENTION_PAGE_BOUND, pending: PUBLISHED_LOG_RETENTION_PAGE_BOUND, ...dueProjection },
+    1,
+  );
+}
+
 export function publishedLogDuePlan(input: Parameters<typeof due.run>[1]): PublishedLogDuePlan {
+  if (
+    !Number.isInteger(input.partition_no) ||
+    input.partition_no < 0 ||
+    !Number.isInteger(input.width) ||
+    input.width < 1 ||
+    input.width > PUBLISHED_LOG_RETENTION_PAGE_BOUND ||
+    input.partition_no + input.width > PARTITIONS
+  )
+    throw new RangeError('Invalid published log retention range');
   const original = Object.freeze({ ...input });
-  // published_log_due is partial on deleted AND restore_until IS NOT NULL.
-  // Cutoff and the exact three-column keyset are index ranges, not postfilters.
   return Object.freeze({
     kind: 'published-log.due',
     input: original,
-    total: leaf(due.sql, original, input.limit, input.limit, 1, dueProjection, input.limit),
+    total: duePrefixBound(original, original.width),
   });
 }
 
@@ -876,15 +898,20 @@ export function publishedLogRetentionPageOperationPlan(input: {
     revision: 2_147_483_646,
     restoreUntil: timestamp,
   };
-  const partition = readPartitionBound(4095);
-  const due = publishedLogDuePlan({
-    partition_no: 4095,
-    cutoff: timestamp,
-    after_time: timestamp,
-    after_route: 4095,
-    after_id: uuid,
-    limit: 1,
-  }).total;
+  // Charge the longest request and one result per visit. Successful prefixes
+  // advance by their actual length. A failed last request can spend only the
+  // remaining slots of this attempt, even when every earlier visit found a key.
+  const visit = duePrefixBound(
+    {
+      partition_no: PARTITIONS - PUBLISHED_LOG_RETENTION_PAGE_BOUND,
+      width: PUBLISHED_LOG_RETENTION_PAGE_BOUND,
+      cutoff: timestamp,
+      after_time: timestamp,
+      after_route: 65535,
+      after_id: uuid,
+    },
+    1,
+  );
   const maximumCursor = { partition: 4095, after: locator };
   const pageTransactions = sumBounds(
     sqlOnly('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'),
@@ -893,8 +920,7 @@ export function publishedLogRetentionPageOperationPlan(input: {
   );
   const pageStep = sumBounds(
     repeatBound(pageTransactions, PUBLISHED_LOG_RETENTION_PAGE_BOUND),
-    repeatBound(partition, PUBLISHED_LOG_RETENTION_PAGE_BOUND),
-    repeatBound(due, PUBLISHED_LOG_RETENTION_PAGE_BOUND),
+    repeatBound(visit, PUBLISHED_LOG_RETENTION_PAGE_BOUND),
     repeatBound(
       publishedLogRetentionPurgeOperationPlan(locator, input.receiptKeyCount, input.durationMs).total,
       PUBLISHED_LOG_RETENTION_PAGE_BOUND,

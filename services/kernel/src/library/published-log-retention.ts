@@ -4,13 +4,13 @@ import type { Pool } from 'pg';
 import type { KernelClock } from '../clock.ts';
 import {
   authoritativeTimeValue,
+  CommandUnavailableError,
   noEffect,
   normalizeCommandKey,
   runCommand,
   type CommandAuthorization,
 } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
-import { readPartition } from '../partition/partition.ts';
 import { PARTITIONS, partitionOf } from '../route/route.ts';
 import type { WorkContext } from '../work/registry.ts';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
@@ -130,36 +130,79 @@ export async function purgeExpiredPublishedLog(
   );
 }
 
-async function pageDuePublishedLogs(
-  connection: Parameters<typeof executePublishedLogDue>[0],
-  input: {
-    partition: number;
-    cutoff: string;
-    after?: PublishedLogDueKey;
-    limit: number;
-  },
-): Promise<PublishedLogDueKey[]> {
-  const rows = await executePublishedLogDue(
-    connection,
-    publishedLogDuePlan({
-      partition_no: input.partition,
-      cutoff: input.cutoff,
-      after_time: input.after?.restoreUntil ?? null,
-      after_route: input.after?.route ?? null,
-      after_id: input.after?.logId ?? null,
-      limit: input.limit,
-    }),
-  );
-  return rows.map((row) => {
-    if (!row.accountId || !row.deletionId || !row.restoreUntil)
-      throw new Error('Due log has no exact deletion locator');
-    return { ...row, accountId: row.accountId, deletionId: row.deletionId, restoreUntil: row.restoreUntil };
-  });
-}
 const SEGMENT_WORKFLOW = 'library.publishedLogRetentionSegment';
 type Cursor = { partition: number; after?: PublishedLogDueKey };
 type Segment = { root: string; sequence: number; cutoff: string; cursor: Cursor };
 type Page = { cursor: Cursor; examined: number; purged: number; pending: number; probes: number };
+
+export async function readPublishedLogDuePrefix(
+  pool: Pool,
+  cutoff: string,
+  cursor: Cursor,
+  width: number,
+  deadline: number,
+) {
+  const { partition, after } = cursor;
+  const plan = publishedLogDuePlan({
+    partition_no: partition,
+    width,
+    cutoff,
+    after_time: after?.restoreUntil ?? null,
+    after_route: after?.route ?? null,
+    after_id: after?.logId ?? null,
+  });
+  return withConnection(pool, async (connection) => {
+    const remaining = () => {
+      const ms = Math.floor(deadline - Date.now());
+      if (ms <= 0) throw new CommandUnavailableError('deadline', partition);
+      return ms;
+    };
+    remaining();
+    await connection.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    try {
+      await connection.query(`SET LOCAL statement_timeout = '${remaining()}ms'`);
+      const row = await executePublishedLogDue(connection, plan);
+      if (
+        !row ||
+        row.visited === null ||
+        row.pending === null ||
+        row.visited < 1 ||
+        row.visited > width ||
+        row.pending < 0 ||
+        row.pending > row.visited
+      )
+        throw new Error('Invalid published log discovery frontier');
+      let key: PublishedLogDueKey | undefined;
+      if (row.logId !== null) {
+        if (
+          row.route === null ||
+          partitionOf(row.route) !== partition + row.visited - 1 ||
+          !row.accountId ||
+          !row.deletionId ||
+          row.revision === null ||
+          !row.restoreUntil
+        )
+          throw new Error('Due log has no exact deletion locator');
+        key = {
+          route: row.route,
+          logId: row.logId,
+          accountId: row.accountId,
+          deletionId: row.deletionId,
+          revision: row.revision,
+          restoreUntil: row.restoreUntil,
+        };
+      } else if (row.visited !== width) {
+        throw new Error('Incomplete published log discovery prefix');
+      }
+      remaining();
+      await connection.query('COMMIT');
+      return { visited: row.visited, pending: row.pending, key };
+    } catch (error) {
+      await connection.query('ROLLBACK');
+      throw error;
+    }
+  });
+}
 
 /** The default worker owns discovery; no event delivery or user request is required. */
 export async function registerLibraryPublishedLogRetentionWork({ pool, client, clock }: WorkContext): Promise<void> {
@@ -179,48 +222,20 @@ export async function registerLibraryPublishedLogRetentionWork({ pool, client, c
       return runLibraryBoundedOperation(operation.kind, operation.total, () =>
         withPublishedLogNativeWork(deadline, async () => {
           const result: Page = { cursor: { ...start }, examined: 0, purged: 0, pending: 0, probes: 0 };
-          let loaded: number | undefined;
-          let seeks = 0;
-          while (result.cursor.partition < PARTITIONS && seeks < PUBLISHED_LOG_RETENTION_PAGE_BOUND) {
-            // Leave room for checkpointing. A failed in-flight command retries this entire honest frontier.
+          while (result.cursor.partition < PARTITIONS && result.probes < PUBLISHED_LOG_RETENTION_PAGE_BOUND) {
+            // Leave room for checkpointing. Retry an interrupted step from its original cursor.
             if (Date.now() >= deadline - 100) break;
-            const partition = result.cursor.partition;
-            const read = await withConnection(pool, async (connection) => {
-              await connection.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-              try {
-                await connection.query(`SET LOCAL statement_timeout = '${Math.max(1, deadline - Date.now())}ms'`);
-                if (loaded !== partition) {
-                  if (result.probes === PUBLISHED_LOG_RETENTION_PAGE_BOUND) {
-                    await connection.query('COMMIT');
-                    return { kind: 'bound' } as const;
-                  }
-                  result.probes++;
-                  const metadata = await readPartition(connection, partition);
-                  if (!metadata || metadata.writeState !== 'active') {
-                    await connection.query('COMMIT');
-                    return { kind: 'pending' } as const;
-                  }
-                  loaded = partition;
-                }
-                seeks++;
-                const keys = await pageDuePublishedLogs(connection, {
-                  partition,
-                  cutoff,
-                  ...('after' in result.cursor ? { after: result.cursor.after } : {}),
-                  limit: 1,
-                });
-                await connection.query('COMMIT');
-                return { kind: 'key', key: keys[0] } as const;
-              } catch (error) {
-                await connection.query('ROLLBACK');
-                throw error;
-              }
-            });
-            if (read.kind === 'bound') break;
-            if (read.kind === 'pending' || !read.key) {
-              if (read.kind === 'pending') result.pending++;
-              result.cursor = { partition: partition + 1 };
-              continue;
+            const width = Math.min(
+              PUBLISHED_LOG_RETENTION_PAGE_BOUND - result.probes,
+              PARTITIONS - result.cursor.partition,
+            );
+            const read = await readPublishedLogDuePrefix(pool, cutoff, result.cursor, width, deadline);
+            result.probes += read.visited;
+            result.pending += read.pending;
+            const stop = result.cursor.partition + read.visited;
+            if (!read.key) {
+              result.cursor = { partition: stop };
+              break;
             }
             result.examined++;
             // The source checkout has been released before entering the core command fence.
@@ -232,7 +247,7 @@ export async function registerLibraryPublishedLogRetentionWork({ pool, client, c
               if (!(error instanceof PublishedLogNotDueError)) throw error;
               result.pending++;
             }
-            result.cursor = { partition, after: read.key };
+            result.cursor = { partition: stop - 1, after: read.key };
           }
           // No published log payload or full command outcome crosses the durable step boundary.
           return result;
