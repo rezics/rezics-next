@@ -1178,3 +1178,133 @@ retains that count. A missed arrival or incomplete dual publication clears
 the projected ceiling for the affected window. Every mode still requires
 complete drain and balanced admissions. A fixed-price ceiling is a
 sensitivity, never an acceptance verdict.
+
+## What happens to the same audience when creation starts?
+
+`costCrossA` at `1180e6e2aeb49` repeated the fixed read demand for 60 s
+per arm. After the 105/s warmup the order was read, mixed, mixed, read.
+The mixed offer added 105 signed commands/s. Keep both publishers active.
+All 5,464 mixed originals, including 32 without a timely acknowledgement,
+reached both physical indexes within 2.326 s. The [offers](models/window_service.csv)
+lost no arrivals and returned no wrong answers. Both mixed windows failed.
+
+| Order       | Detail/s, read → mixed | Search/s, read → mixed | Timely creates/s | Extra CPU ms per original, PG / app / other | CPU pressure some, read → mixed |
+| ----------- | ---------------------: | ---------------------: | ---------------: | ------------------------------------------: | ------------------------------: |
+| Read first  |        772.68 → 747.18 |         152.80 → 97.68 |            43.77 |                       54.28 / 13.66 / 19.82 |                 14.99% → 53.53% |
+| Mixed first |        785.23 → 752.25 |        156.00 → 118.55 |            46.77 |                       55.17 / 23.42 / 15.89 |                 11.91% → 52.12% |
+
+The [increment](models/creation_increment.csv) measures the difference
+through drain divided by all mixed originals. It includes work on failed
+visits and the loss of 3,307 and 2,247 timely ranked journeys. Charging
+87.76 or 94.47 ms for a new original while assuming the full audience
+continues to succeed would leave the cost of restoring those visits unpriced. The median
+CPU time for the same reference computation rose from 5.55 to 6.38 ms
+and from 5.44 to 5.82 ms. Memory pressure some remained below 0.07%.
+Require separate clocks for execution, waiting and read work displaced
+before transferring any price to another offer.
+
+## Does a smaller group of operations explain an increase in throughput?
+
+Keep the full [offer](models/window_service.csv), [attempt](models/creation_occupancy.csv)
+and [scheduler](models/creation_schedule.csv) accounts in each experiment.
+The three interventions below were temporary. They used the 105/s warmup,
+four 1,050/s offers, 240 writers, sixteen HTTP sessions, increasing population,
+one primary shard for each target and the durable 2 GiB WAL setup. Each
+retained the original deadlines, current permissions, ordered receipts and
+independent physical publications. The native gate failed in every series.
+
+### One initial Fact and Source proof
+
+`bindFirstC` at `e2ae62c7320ef` kept the database declaration installed
+in both arms. The candidate attached a Source ordinal to each initial Fact.
+A transition relation checked the whole set of distinct slots against the
+real initial members and current owner, including statement ranks. Only a
+live Subject birth with equal member counts, up to six members, a statement,
+labels or ordinary or preferred assertions and no separate document could
+use this path. Keep the original checks on every other write.
+Allocate 3/3/4/6 data connections and 5/5/16/6 permits to the two Detail
+listeners, Search and Create. Cap both concurrent requests and bodies at
+four. The figures below span 60 s per arm.
+
+| C arm      | Attempted / eligible / using grouped proof | Timely creates/s | Both by 15 s / physical births | Last upper bound, s |
+| ---------- | -----------------------------------------: | ---------------: | -----------------------------: | ------------------: |
+| Grouped 1  |                      5,754 / 5,752 / 5,752 |            83.62 |                  2,811 / 5,027 |              23.216 |
+| Ordinary 2 |                          5,428 / 5,425 / 0 |            79.92 |                  3,442 / 4,811 |              20.040 |
+| Ordinary 3 |                          4,830 / 4,828 / 0 |            69.28 |                  3,416 / 4,172 |              39.173 |
+| Grouped 4  |                      4,264 / 4,261 / 4,261 |            62.20 |                  3,745 / 3,746 |              15.088 |
+
+The [installation census](models/creation_initial.csv) confirms 30,039
+Facts across 10,013 grouped attempts. Paid body time improved from 20.30
+to 18.68 ms per physical original in the early pair and worsened from
+23.22 to 30.76 ms in the late pair. The faster early foreground still
+left 2,216 originals beyond the publication bound. High adoption alone
+does not justify replacing an owner check.
+
+### One roster per active reader
+
+`burstMixB` at `278fd8900c9cd` kept four data connections per listener.
+Within 20 ms of a previous arrival on the same lane, allow up to 20 ms
+to gather a common First or Next and 10 ms for Detail. An idle lane
+still opens immediately. Freeze membership before the observation. Keep
+each visitor's queue charge, permission, cancellation and signed cursor.
+Use 40 s per offer with the candidate in the middle two.
+
+| B arm      | Detail singletons / groups | Ranked members / observed groups | Search/s | Creates/s | Missed arrivals |
+| ---------- | -------------------------: | -------------------------------: | -------: | --------: | --------------: |
+| Ordinary 1 |             6,556 / 13,135 |                    8,075 / 1,775 |    99.23 |     49.30 |              30 |
+| Gather 2   |             9,373 / 15,293 |                   11,544 / 2,766 |   144.43 |     71.20 |               0 |
+| Gather 3   |             9,783 / 15,279 |                   10,508 / 2,305 |   128.65 |     54.98 |               0 |
+| Ordinary 4 |             7,084 / 14,367 |                   10,520 / 2,430 |   131.20 |     49.78 |               0 |
+
+The [visitor census](models/creation_visitors.csv) distinguishes entering
+admission from the later common observation. A new request with no follower
+place can take a separate active permit and start alone. The singleton share
+rose in both pairs. These counters do not identify the cause of each
+singleton. The first control also dropped arrivals. Retain the
+current gather interval. A useful alternative would have to close a full
+group promptly and reduce the number of actual observations.
+
+### One comparison for already completed deliveries
+
+`terminalRollB` at `278fd8900c9cd` used the same 40 s order on B with
+statement and publisher accounting. After the actual Discovery winners
+in one refresh group had settled, at most eight ready homes could submit
+one comparison in the same microtask. Require one consumer, distinct
+homes, independent guards and the exact settled position. Conflicts,
+additional suffix work and unavailable proof take the ordinary path.
+Do not wait for partners or combine domain commands.
+
+| B arm      | Timely creates/s | Group calls / members / advanced | Share of paired calls saved¹ | Plan + execution ms per birth | Shared hits per birth |
+| ---------- | ---------------: | -------------------------------: | ---------------------------: | ----------------------------: | --------------------: |
+| Ordinary 1 |            57.88 |                        0 / 0 / 0 |                            0 |                         3.077 |                 130.2 |
+| Grouped 2  |            59.68 |              384 / 1,434 / 1,431 |                       21.81% |                         2.853 |                 131.0 |
+| Grouped 3  |            86.23 |              488 / 1,772 / 1,762 |                       18.42% |                         2.654 |                 137.3 |
+| Ordinary 4 |            74.43 |                        0 / 0 / 0 |                            0 |                         3.864 |                 155.2 |
+
+¹ Use `(advanced − group calls) / (2 × physical births)` as the
+[dispatch comparison](models/creation_checkpoint.csv). The denominator
+represents two terminal comparisons for each birth. Retries and existing
+suffix coalescing make the observed ordinary count slightly different.
+Across all four offers the seven consumer advances reconciled to the
+original positions and all 11,175 mixed originals reached both targets
+by 3.108 s. There were no dropped arrivals or wrong responses.
+
+Planning and execution cover just the two statement families, including
+all ordinary fallbacks. The 384 and 488 grouped calls incurred 392 and
+491 plans respectively. The first comparison saved 1,047 calls but only
+0.224 ms per original. Its worker backend CPU rose from 21.76 to 21.79 ms.
+The second saved 1,274 calls while ordinary planning rose to 1.058 ms per
+birth. Even the creation backend, which did not receive this change, went
+from 20.65 to 19.18 CPU ms and 13.45 to 7.20 runnable wait ms. The second
+pair cannot attribute the throughput change to grouped dispatch alone.
+Test whether fewer independent writes can remove work that survives grouping.
+
+Rebuild these counts from the retained native returns. The reducer checks
+both observed statement rows and the corresponding publisher groups.
+
+```sh
+python3 -B models/creation_increment.py costCrossA="$E/costCrossA/data"
+python3 -B models/creation_cohorts.py initial bindFirstC="$E/bindFirstC/data"
+python3 -B models/creation_cohorts.py visitors burstMixB="$E/burstMixB/data"
+python3 -B models/creation_cohorts.py checkpoint terminalRollB="$E/terminalRollB/data"
+```
