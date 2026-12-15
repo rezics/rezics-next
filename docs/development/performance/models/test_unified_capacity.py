@@ -13,6 +13,7 @@ import admission_observations
 import birth_overlap
 import capacity_service
 import creation_budget
+import creation_cycles
 import delivery_cost
 import discovery_scope
 import native_screen
@@ -304,6 +305,32 @@ class TestDemand(unittest.TestCase):
             origin_work.fanout(before, drained, 2)
         with self.assertRaises(ValueError):
             origin_work.fanout(drained, before, 0)
+
+    def test_wal_volume_cannot_invent_checkpoint_or_image_observations(self):
+        def point(bytes_written, images):
+            cycle = dict.fromkeys(creation_cycles.SETTINGS, 'fixed')
+            cycle.update(dict.fromkeys(creation_cycles.COUNTERS, 0), w_epoch='a', c_epoch='b')
+            cycle.update(fpi_bytes=images, done=2)
+            return dict(cluster_wal_bytes=str(2**54 + bytes_written), cycle=cycle)
+
+        first, last = point(0, 200), point(101, 250)
+        result = creation_cycles.pressure([first, last], 3)
+        self.assertEqual(result['wal_bytes'], 101)
+        self.assertEqual(result['done'], 0)
+        self.assertEqual(result['other_bytes_per_birth'], 17)
+        for key in ('c_epoch', 'w_epoch', 'compression', 'max_wal'):
+            mismatch = dict(last, cycle={**last['cycle'], key: 'changed'})
+            with self.assertRaises(ValueError):
+                creation_cycles.pressure([first, mismatch], 3)
+        with self.assertRaises(ValueError):
+            creation_cycles.pressure([first, point(101, 302)], 3)
+        last.pop('cycle')
+        with self.assertRaises(ValueError):
+            creation_cycles.pressure([first, last], 3)
+        first.pop('cycle')
+        historical = creation_cycles.pressure([first, last], 3)
+        self.assertIsNone(historical['done'])
+        self.assertIsNone(historical['other_bytes_per_birth'])
 
     def test_wal_sync_cost_excludes_background_and_refuses_resets(self):
         initial = dict(backend_type='client backend', context='normal', writes=1, fsyncs=1,

@@ -18,12 +18,16 @@ COUNTERS = ('timed', 'requested', 'done', 'write_ms', 'sync_ms', 'written', 'fpi
 
 
 def increments(samples, key):
-    values = [float(r[key]) for r in samples]
-    if (any(not math.isfinite(x) or x < 0 for x in values)
+    elapsed = key.endswith('_ms')
+    raw = [r[key] for r in samples]
+    if not elapsed and any(type(x) is not int and not (isinstance(x, str) and x.isdecimal()) for x in raw):
+        raise ValueError(f'Invalid count {key}')
+    values = list(map(float if elapsed else int, raw))
+    if (not values or any(not math.isfinite(x) or x < 0 for x in values)
             or any(a > b for a, b in zip(values, values[1:]))):
         raise ValueError(f'Invalid or decreasing {key}')
     difference = values[-1] - values[0]
-    return round(difference, 3) if key.endswith('_ms') else int(difference)
+    return round(difference, 3) if elapsed else difference
 
 
 def pressure(points, births):
