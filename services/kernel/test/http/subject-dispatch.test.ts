@@ -7,6 +7,8 @@ import { DEFAULT_BODY_LIMIT } from '../../src/http/body.ts';
 
 const env = { KERNEL_HTTP_WORKERS: '4', KERNEL_HTTP_PLACEMENT: 'subjects' };
 const limits = { permits: 32, connections: 16, reserved: 4, bearer: 4, normalQueue: 32 };
+const paired = { ...env, KERNEL_HTTP_WORKERS: '5' };
+const pairedLimits = { ...limits, reserved: 5, bearer: 5 };
 
 function fixture() {
   const [entry] = planHttpListeners(env, limits);
@@ -35,6 +37,69 @@ function post(path: string, signal?: AbortSignal) {
     body: '{ "語" : 1 }',
   });
 }
+
+test.skipIf(process.platform !== 'linux')(
+  'Two writers share the transfer limit and the same outstanding counts',
+  async () => {
+    const plan = planHttpListeners(paired, pairedLimits);
+    expect(plan.map((p) => p.placement)).toEqual(['entry', 'entry', 'search', 'create', 'create']);
+    expect(plan.map((p) => p.limits.connections)).toEqual([4, 4, 4, 2, 2]);
+    expect(plan.map((p) => p.limits.permits)).toEqual([6, 6, 16, 2, 2]);
+    expect(plan.map((p) => p.limits.queue)).toEqual([4, 4, 14, 5, 5]);
+    const hints = plan[0]!.commandLoad!;
+    expect(plan[1]!.commandLoad?.shared).toBe(hints.shared);
+    const load = new Int32Array(hints.shared);
+    const channels = Array.from({ length: 6 }, () => new MessageChannel());
+    const listeners = plan
+      .slice(0, 2)
+      .map((p, i) => subjectDispatch({ ...p, port: 0, ports: channels.slice(3 * i, 3 * i + 3).map((c) => c.port1) }));
+    const received: { port: MessageChannel['port2']; id: number }[] = [];
+    try {
+      for (const { port2 } of channels) port2.on('message', ({ id }) => received.push({ port: port2, id }));
+      const pending = [listeners[0]!(post(''))!, listeners[1]!(post(''))!];
+      expect([...load]).toEqual([1, 1]);
+      for (let i = 1; i < 32; i++) pending.push(listeners[0]!(post(''))!);
+      expect(load[0]! + load[1]!).toBe(33);
+      expect((await listeners[0]!(post(''))!).status).toBe(503);
+      const deadline = Date.now() + 1000;
+      while (received.length < 33 && Date.now() < deadline) await Bun.sleep(1);
+      expect(received).toHaveLength(33);
+      for (const { port, id } of received) {
+        port.postMessage({ lost: id });
+        port.postMessage({ lost: id });
+      }
+      const replies = await Promise.all(pending);
+      for (const response of replies) expect(await response.json()).toMatchObject({ effect_status: 'unknown' });
+      expect([...load]).toEqual([0, 0]);
+      expect(new Int32Array(plan[0]!.ingressBody.shared)[0]).toBe(0);
+      const bad = post('');
+      bad.headers.set('content-length', String(DEFAULT_BODY_LIMIT + 1));
+      expect((await listeners[1]!(bad)!).status).toBe(413);
+      expect([...load]).toEqual([0, 0]);
+    } finally {
+      for (const { port1, port2 } of channels) {
+        port1.close();
+        port2.close();
+      }
+    }
+  },
+);
+
+test.skipIf(process.platform !== 'linux')('A fifth executor cannot increase any declared admission budget', () => {
+  expect(() => planHttpListeners(paired, limits)).toThrow();
+  for (const total of [5, 6, 7, 8, 15, 17, 24, 32, 99]) {
+    for (let normalQueue = 0; normalQueue <= 32; normalQueue++) {
+      const requested = { ...pairedLimits, normalQueue, permits: total, connections: total };
+      const plan = planHttpListeners(paired, requested);
+      for (const key of Object.keys(requested) as (keyof typeof requested)[]) {
+        expect(plan.reduce((sum, p) => sum + p.limits[key]!, 0)).toBe(requested[key]);
+      }
+      expect(
+        plan.every((p) => p.limits.connections && p.limits.permits && p.limits.normalQueue! <= p.limits.queue),
+      ).toBe(true);
+    }
+  }
+});
 test.skipIf(process.platform !== 'linux')(
   'Subject placement partitions admission once and rejects two competing splits',
   () => {

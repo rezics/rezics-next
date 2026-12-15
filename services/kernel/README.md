@@ -340,9 +340,9 @@ The launcher announces the address once every listener has opened its pools and 
 shutdown signal or a listener failure. The publication worker remains a separate service.
 
 `KERNEL_HTTP_PLACEMENT` defaults to `shared`. The experimental `subjects` setting
-requires four workers, shared local pools and no separate Search permit setting.
+requires four or five workers, shared local pools and no separate Search permit setting.
 Two listeners bind the public address. For ordinary JSON POSTs they pass Subject
-Search and facets to one private executor and Subject creation to another.
+Search and facets to one private executor and Subject creation to one or two writers.
 All other routes remain local. Both entries compile every public route.
 Each [private executor](src/http/subject-kernel.ts)
 compiles its native route group. During startup the first entry sends its complete
@@ -357,9 +357,21 @@ checks the body, rate, authority, disclosure and admission. No bearer decision
 or grant crosses this boundary. The bounded transfer holds its body reservation
 until the executor replies or disconnects. A lost creation reply can follow a
 commit and yields an unknown effect. The listener never resubmits the command.
-With 32 permits and 32 waiting places the [plan](src/http/listeners.ts) gives
-the four workers 6/6/16/4 permits and 4/4/14/10 waiting places, with both
-reserved returns on Search. Test this split against the actual route mix.
+With 32 permits, 32 waiting places and 16 foreground connections the
+[plan](src/http/listeners.ts) gives four workers 6/6/16/4 permits,
+4/4/14/10 waiting places and 4/4/4/4 connections. Both reserved returns
+stay on Search. A fifth worker splits the last allocation between two
+writers. Each gets two permits, five waiting places and two connections.
+Budget at least five health connections and five bearer permits for this
+mode. For an uneven split the first writer receives the extra place.
+
+With two writers the entries compare outstanding command transfers per
+usable writer slot, including incomplete request bodies. Concurrent choices
+can see different counts. The count is advisory. Both command ports share
+one transfer bound per entry. Each selected writer still admits the request
+locally, and a timeout retains its transfer charge until reply or detachment.
+The same home can be selected on both writers. Only the native transaction
+can decide conflicts and receipt replay. Measure both costs under the actual mix.
 
 Commerce settings are optional and all or nothing: `STRIPE_SECRET_KEY`, `STRIPE_MANAGED_PAYMENTS`,
 `CHECKOUT_SUCCESS_URL` and `CHECKOUT_CANCEL_URL` are required when enabled; the API also requires

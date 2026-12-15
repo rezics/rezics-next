@@ -20,6 +20,8 @@ export type HttpListener = {
   limits: ListenerLimits;
   ingressBody: { permits: number; queue: number; shared: SharedArrayBuffer };
   writerHomes?: SharedArrayBuffer;
+  /** Outstanding command transfers from both socket listeners. Scheduling advice only. */
+  commandLoad?: { shared: SharedArrayBuffer; width: readonly [number, number] };
   placement?: 'entry' | 'search' | 'create';
   ports?: MessagePort[];
   /** Startup declarations from the first complete entry, separate from untrusted request bytes. */
@@ -32,7 +34,7 @@ const dedicated = (listener: Pick<HttpListener, 'placement'>) =>
 function checkPlacement(env: NodeJS.ProcessEnv) {
   if (env.KERNEL_HTTP_PLACEMENT === undefined || env.KERNEL_HTTP_PLACEMENT === 'shared') return false;
   if (env.KERNEL_HTTP_PLACEMENT !== 'subjects') throw new ConfigError('KERNEL_HTTP_PLACEMENT');
-  if (env.KERNEL_HTTP_WORKERS !== '4') throw new ConfigError('KERNEL_HTTP_WORKERS');
+  if (env.KERNEL_HTTP_WORKERS !== '4' && env.KERNEL_HTTP_WORKERS !== '5') throw new ConfigError('KERNEL_HTTP_WORKERS');
   if (env.KERNEL_HTTP_SEARCH_PERMITS !== undefined) throw new ConfigError('KERNEL_HTTP_SEARCH_PERMITS');
   if ((env.KERNEL_HTTP_POOL_POLICY ?? 'shared') !== 'shared') throw new ConfigError('KERNEL_HTTP_POOL_POLICY');
   return true;
@@ -174,29 +176,42 @@ export function planHttpListeners(env: NodeJS.ProcessEnv, limits: Omit<ListenerL
     writerHomes,
   }));
   if (subjects) {
-    // Two direct listeners own ordinary requests. Keep one executor for
-    // each independent Subject queue. Divide the existing limits once.
+    // Keep the ranked window on one executor. Independent commands may
+    // divide the writer allocation without splitting the read catalogues.
+    const paired = count === 5;
     const divide = (total: number, ranking: number, writing: number) => {
       const reads = total - ranking - writing;
-      return [Math.ceil(reads / 2), Math.floor(reads / 2), ranking, writing];
+      const direct = [Math.ceil(reads / 2), Math.floor(reads / 2), ranking];
+      return paired ? [...direct, Math.ceil(writing / 2), Math.floor(writing / 2)] : [...direct, writing];
     };
     const waits = (n: number) => {
       const ranking = Math.ceil((n * 7) / 16);
       return divide(n, ranking, Math.floor(((n - ranking) * 5) / 9));
     };
-    const permits = divide(
-      limits.permits,
-      Math.min(limits.permits - 3, Math.floor(limits.permits / 2)),
-      Math.max(1, Math.floor(limits.permits / 8)),
-    );
-    const roles = ['entry', 'entry', 'search', 'create'] as const;
+    // Every executor needs at least one active permit and one connection.
+    const allocation = (total: number, rankShare: number, writeShare: number) => {
+      const writing = Math.max(count - 3, Math.floor(total / writeShare));
+      return divide(total, Math.min(total - writing - 2, Math.floor(total / rankShare)), writing);
+    };
+    const permits = allocation(limits.permits, 2, 8);
+    const connections = paired ? allocation(limits.connections, 4, 4) : undefined;
+    const roles = ['entry', 'entry', 'search', 'create', 'create'] as const;
     for (const [i, item] of plan.entries()) {
       item.placement = roles[i]!;
       item.limits.permits = permits[i]!;
+      if (connections) item.limits.connections = connections[i]!;
       item.limits.queue = waits(ADMISSION_LIMITS.queue)[i]!;
       if (limits.normalQueue !== undefined)
         item.limits.normalQueue = Math.min(item.limits.queue, waits(limits.normalQueue)[i]!);
       item.limits.returning = item.placement === 'search' ? ADMISSION_RETURN_LIMIT : 0;
+    }
+    if (paired) {
+      const width = (index: number) => Math.min(plan[index]!.limits.connections, plan[index]!.limits.permits);
+      const commandLoad = {
+        shared: new SharedArrayBuffer(2 * Int32Array.BYTES_PER_ELEMENT),
+        width: [width(3), width(4)] as const,
+      };
+      for (const item of plan) if (item.placement === 'entry') item.commandLoad = commandLoad;
     }
   }
   return plan;
