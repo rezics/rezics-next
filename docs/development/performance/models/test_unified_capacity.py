@@ -15,6 +15,7 @@ import native_screen
 import offer_screen
 import parallel_service
 import publication_work
+import repair_routing
 import shared_demand
 import window_service
 from book_schedule import recurring_peaks, replay
@@ -155,6 +156,24 @@ class TestDemand(unittest.TestCase):
         with self.assertRaises(ValueError):
             capacity_service.service([rows[0], point(1100, 501, 201, 101)], 100, 1100)
 
+    def test_quantity_cannot_explain_a_higher_per_call_charge_or_a_missing_switch(self):
+        # A change to the number of cheap rollbacks need not explain an
+        # increase in statement time. Retain both contributions with signs.
+        quantity, duration = repair_routing.split(4, 4, 2, 6)
+        self.assertEqual((quantity, duration), (-4, 6))
+        self.assertEqual(repair_routing.split(2, 6, 4, 4), (4, -6))
+        self.assertEqual(repair_routing.split(0, 0, 4, 8), (8, 0))
+        with self.assertRaises(ValueError):
+            repair_routing.split(0, 2, 4, 8)
+        common = {key: 1 for key in repair_routing.CONTROLS}
+        arms = [dict(**common, rate=105, stable=1, drained=1,
+                     proof=dict(order='BAAB', index=i, width=n))
+                for i, n in enumerate((None, 16, 4, 4, 16))]
+        repair_routing.check_order(arms, 'BAAB')
+        for last in ([], [arms[1]], [dict(arms[4], rate=100)], [dict(arms[4], drained=0)]):
+            with self.assertRaises(ValueError):
+                repair_routing.check_order(arms[:4] + last, 'BAAB')
+
     def test_publisher_charges_only_whole_intervals_and_detects_restarts(self):
         def sample(t, cpu):
             return dict(time=t, usage=dict(user=cpu, system=500),
@@ -173,7 +192,11 @@ class TestDemand(unittest.TestCase):
         # The coarser relay SQL category used to hide competing receivers.
         for lane in ('semantic_links', 'semantic_subject_page_publication', 'effects'):
             points[2]['observations'][lane + '/commit'] = dict(calls=1, ms=3, conflicts=1)
-        split = publication_work.publisher(points, 1020, 2910)
+        parts = Counter()
+        split = publication_work.publisher(points, 1020, 2910, parts=parts)
+        self.assertEqual(parts['subject', 'sql', 'ms'], 18)
+        self.assertEqual(parts['links', 'commit', 'ms'], 3)
+        self.assertEqual(parts['page', 'commit', 'conflicts'], 1)
         self.assertEqual((split['relay_sql'], split['conflicts']), (3, 5))
         self.assertEqual([split[role + '_conflicts'] for role in
                           ('subject', 'discovery', 'links', 'page', 'other')], [2, 0, 1, 1, 1])

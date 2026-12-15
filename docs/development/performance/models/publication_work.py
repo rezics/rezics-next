@@ -6,6 +6,7 @@ on this database and may lag application observations.
 """
 import csv
 import json
+import math
 import sys
 from collections import Counter
 from pathlib import Path
@@ -23,7 +24,7 @@ def snapshots(path):
     return rows
 
 
-def publisher(points, start, end, sites=None):
+def publisher(points, start, end, sites=None, parts=None):
     a, b = [min(range(len(points)), key=lambda i: abs(points[i]['time'] - at)) for at in (start, end)]
     errors = [points[a]['time'] - start, points[b]['time'] - end]
     if a >= b or max(map(abs, errors)) > 2100:
@@ -49,6 +50,12 @@ def publisher(points, start, end, sites=None):
                 raise ValueError('Invalid serialization conflict count')
             attribution = {'subject': 'subject', 'discovery': 'discovery', 'semantic_links': 'links',
                            'semantic_subject_page_publication': 'page'}.get(owner, 'other')
+            if parts is not None:
+                if (type(charges['calls']) is not int or charges['calls'] <= 0 or
+                        not math.isfinite(charges['ms']) or charges['ms'] < 0):
+                    raise ValueError('Invalid completed worker charge')
+                for key in ('calls', 'ms', 'conflicts'):
+                    parts[attribution, kind, key] += charges[key]
             if sites is not None:
                 counts = charges.get('sites', {})
                 if sum(counts.values()) != charges['conflicts']:

@@ -421,3 +421,68 @@ negative. At the mixed price of 8.93 cores for 889.6 timely visits/s,
 adding 57.5 writes/s at that marginal cost would need about 12.32 cores
 before accounting for missing reads. This is a rejection of fixed-price
 scaling on eleven cores. Test whether the service price itself falls.
+
+### Why fewer Subject retries can coincide with lower capacity
+
+The [Subject repair revision](../../../services/kernel/src/search/README.md)
+orders changes to each writer against winner selection. Four independent
+homes can land on the same revision. More destinations should reduce
+collisions. The original forecast implicitly assumed that a retry costs
+close to the entire publication, and that freed work is on the limiting
+path. Test both claims. The [previous comparison](indexing-and-relays.md#what-the-previous-increase-to-sixteen-physical-lanes-established)
+also changed the way readers folded counters.
+
+The paired series pricedDestB and widerSubjectB offered 30 s each at 65 and
+105 writes/s then 600 and 1,000 mixed visits/s. Each had two listeners,
+16 data sessions, 240 eligible writers, ten shared worker sessions and
+the same foreground policy. The latter series also classified the point
+at which the worker received a serialization error. Its [site counts](models/worker_conflicts.csv)
+at 105/s include 153 Subject concurrent writes at the revision update,
+262 Links dependency failures at the partition fence and 130 Page and
+119 Links concurrent updates at the freshness projection. The site marks
+detection, which may be far from a conflicting dependency. PostgreSQL's
+[serializable protocol](https://www.vldb.org/pvldb/vol5/p1850_danrkports_vldb2012.pdf)
+can abort an operation before its expensive downstream work.
+
+| B offers/s | Timely/s, earlier / later | Subject conflicts per 1,000 commits | Change from number of calls, ms | Change from time per call, ms | CPU full during offer, % |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 65 writes | 55.00 / 58.83 | 573 / 230 | −4.32 | +21.53 | 1.09 / 2.09 |
+| 105 writes | 89.77 / 75.40 | 390 / 141 | −0.57 | +18.49 | 1.57 / 3.91 |
+| 600 mixed | 598.87 / 587.20 | 455 / 109 | −1.96 | +29.93 | 1.87 / 4.23 |
+| 1,000 mixed | 833.80 / 693.93 | 313 / 94 | −4.92 | +44.42 | 3.35 / 11.35 |
+
+Use [repair_routing.py](models/repair_routing.py) on the two returned
+directories in that order. Count all completed worker calls through the
+nearest sample to drain, including failed attempts. For each owner and
+kind (begin, statement, commit, rollback), multiply the change in calls
+per durable original by the mean of the two elapsed times per call.
+Multiply the change in time per call by the mean of the two call counts.
+The sum is exactly the change in [elapsed charges](models/repair_cost.csv)
+per original. A missing category on one side contributes only a count
+change. Within a category the statement mix can still change. Elapsed
+calls can overlap and include time waiting to regain the executor.
+Neither part directly measures CPU or the critical path.
+
+At 105/s the Subject worker executed 20.31 and 19.57 calls per commit.
+Fewer calls there saved 0.54 ms at the average prices, against a 4.53 ms
+increase from price. The rise affected every owner, including Discovery
+which had zero serialization failures in either arm. Total worker grant
+time rose from 83.05 to 105.70 ms per commit. At the latter price a
+100/s publisher would require 10.57 of nine active grants.
+All commits in the comparison reached both indexes within 15 s.
+
+One additional native check began on B during the second warm-up and
+overlapped the remaining offers. The [pressure measurements](models/capacity_pressure.csv)
+use the check slice's CPU full counter. [Linux PSI](https://docs.kernel.org/accounting/psi.html)
+reports simultaneous stalls of the active tasks in a group. It cannot
+identify the competing task. Do not assign the increase to routing or
+to the overlapping check from those observations alone.
+
+For a controlled [switchback](https://arxiv.org/abs/2009.00148), keep all
+sixteen revisions in every witness and change only the destination of
+the increment in a disposable database. The [fixture](../../../scripts/performance/README.md)
+changes the procedure at every boundary after drain. Compare adjacent
+offers in both directions. Symmetric order balances a linear trend in
+ordinal position. Longer carryover, changing populations and variable
+time between offers can still bias the effect. Inspect each pair and the
+unmodified co-resident owners. Keep these observations out of qualification.
