@@ -951,6 +951,9 @@ test.serial('a content write has constant participation cost as unrelated Realms
   const report = await checkGrowth(db, {
     name: 'content write participation with unrelated Realms, members and bans',
     rule: 'series',
+    // Both independently timed authority checks contribute to the same
+    // operation. Retain their full costs without storing duplicate plans.
+    captureMode: 'cost-folded',
     scales: [256, 1024, 4096],
     bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
     repetitions: 3,
