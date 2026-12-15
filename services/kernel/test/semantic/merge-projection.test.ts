@@ -1,24 +1,31 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createPool } from '../../src/database/pool.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { LINKS_CHANGED, SUBJECT_MERGED } from '../../src/semantic/events.ts';
+import { itemFacts } from '../../src/semantic/item.ts';
 import { linkProjection, listSubjectLinks } from '../../src/semantic/links.ts';
 import { subjectLinksCovered } from '../../src/semantic/link-freshness.ts';
 import { redirectOf } from '../../src/semantic/merges.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
+import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = createPool(databaseUrl);
+configureTestReceiptKeys(pool);
 const projection = linkProjection(pool);
 const tokens: KeyRing = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(5)]]) };
+beforeAll(async () => {
+  expect(await bootstrapRelease(pool, bundledRelease)).toBe(bundledDigest);
+});
 afterAll(() => pool.end());
 let nextRoute = (2000 + Math.floor(Math.random() * 1000)) * 16;
 const partition = (id: string) => partitionOf(routeOf(id)!);
-const testRelease = `sha256:${'0'.repeat(64)}`;
 
 async function subjects(count: number) {
   const ids: string[] = [];
@@ -28,13 +35,14 @@ async function subjects(count: number) {
     const id = newId(route);
     await runCommand(pool, { partition: partitionOf(route) }, async (tx, { transactionId }) => {
       await tx.query(
-        "INSERT INTO semantic.subject (route, subject_id, type, recorded_transaction_id) VALUES ($1, $2, 'schema:Person', $3)",
-        [route, id, transactionId],
+        `INSERT INTO semantic.subject (route, subject_id, type, current_release, recorded_transaction_id)
+         VALUES ($1, $2, 'schema:Person', $3, $4)`,
+        [route, id, bundledDigest, transactionId],
       );
       await tx.query(
         `INSERT INTO semantic.revision(route,subject_id,revision,kind,release,recorded_transaction_id)
          VALUES ($1,$2,1,'create',$3,$4)`,
-        [route, id, testRelease, transactionId],
+        [route, id, bundledDigest, transactionId],
       );
       return { value: null, events: [{ type: 'com.rezics.subject.created.v1', subject: id, data: { id } }] };
     });
@@ -53,7 +61,7 @@ async function merge(id: string, survivor: string) {
     await tx.query(
       `INSERT INTO semantic.revision(route,subject_id,revision,kind,release,recorded_transaction_id)
        VALUES ($1,$2,$3,'merge',$4,$5)`,
-      [routeOf(id), id, Number(previous?.revision ?? 1) + 1, previous?.release ?? testRelease, transactionId],
+      [routeOf(id), id, Number(previous?.revision ?? 1) + 1, previous?.release ?? bundledDigest, transactionId],
     );
     await tx.query(
       'INSERT INTO semantic.redirect (route, subject_id, sequence, target, recorded_transaction_id) VALUES ($1, $2, 1, $3, $4)',
@@ -63,16 +71,57 @@ async function merge(id: string, survivor: string) {
   });
 }
 
+// Inbound rows locate statements. Keep each native assertion pointed at the original
+// author so a read through the survivor must resolve the redirect.
+async function seedSources(id: string, route: number, count: number) {
+  const property = 'schema:author';
+  const author = { property: { id: property }, value: { type: 'value', content: id }, qualifiers: [], references: [] };
+  const rows = Array.from({ length: count }, () => {
+    const source = newId(route);
+    const [fact] = itemFacts(source, { statements: { [property]: [author] } }, 'schema:Book', bundledRelease);
+    if (!fact?.statement_id) throw new Error('Expected a routed author statement');
+    return { source, statement: fact.statement_id, slot: fact.slot_id, body: fact.body };
+  });
+  await runCommand(pool, { partition: partitionOf(route) }, async (tx, { transactionId }) => {
+    const values = [route, rows.map(({ source }) => source), bundledDigest, transactionId];
+    await tx.query(
+      `INSERT INTO semantic.subject (route, subject_id, type, current_facts, current_release, recorded_transaction_id)
+       SELECT $1, source, 'schema:Book', 1, $3, $4 FROM unnest($2::uuid[]) AS source`,
+      values,
+    );
+    await tx.query(
+      `INSERT INTO semantic.revision (route, subject_id, revision, kind, release, recorded_transaction_id)
+       SELECT $1, source, 1, 'create', $3, $4 FROM unnest($2::uuid[]) AS source`,
+      values,
+    );
+    await tx.query(
+      `INSERT INTO semantic.fact
+       (route, subject_id, slot_id, log_seq, operation, kind, property, statement_id, body, release, relation, recorded_transaction_id)
+       SELECT $1, source, slot, 1, 'assert', 'statement', $3, statement, body, $4, true, $5
+       FROM jsonb_to_recordset($2::jsonb) r(source uuid, statement uuid, slot uuid, body jsonb)`,
+      [route, JSON.stringify(rows), property, bundledDigest, transactionId],
+    );
+    return {
+      value: null,
+      events: rows.map(({ source }) => ({
+        type: 'com.rezics.subject.created.v1',
+        subject: source,
+        data: { id: source },
+      })),
+    };
+  });
+  return rows.map(({ source, statement }) => ({ source, statement }));
+}
+
 async function seedLinks(id: string, count: number) {
-  const rows = Array.from({ length: count }, () => ({
-    source: newId(nextRoute),
-    statement: randomUUID(),
-  }));
+  const route = nextRoute;
+  nextRoute += 16;
+  const rows = await seedSources(id, route, count);
   await runCommand(pool, { partition: partition(id) }, async (tx, { transactionId }) => {
     await tx.query(
       `INSERT INTO semantic.inbound_link
-       (route, subject_id, property, source_subject_id, statement_id, source_revision, present, recorded_transaction_id)
-       SELECT $1, $2, 'schema:author', r.source, r.statement, 1, true, $3
+       (route, subject_id, property, source_subject_id, statement_id, source_type, source_revision, present, recorded_transaction_id)
+       SELECT $1, $2, 'schema:author', r.source, r.statement, 'schema:Book', 1, true, $3
        FROM jsonb_to_recordset($4::jsonb) r(source uuid, statement uuid)`,
       [routeOf(id), id, transactionId, JSON.stringify(rows)],
     );
@@ -254,10 +303,14 @@ test('a survivor merged while its event is in flight forwards the move and repoi
 });
 
 test('link changes reaching a redirected target are forwarded and a newer removal wins over a copied link', async () => {
-  const [survivor, id, source] = (await subjects(3)) as [string, string, string];
+  const [survivor, id] = (await subjects(2)) as [string, string];
   const [seeded] = await seedLinks(id, 1);
+  const [added] = await seedSources(id, routeOf(seeded!.source)!, 1);
+  const { source, statement } = added!;
+  expect((await links(id)).links).toEqual([
+    { subject: seeded!.source, property: 'schema:author', statement: seeded!.statement },
+  ]);
   await merge(id, survivor);
-  const statement = randomUUID();
   await runCommand(pool, { partition: partition(source) }, async () => ({
     value: null,
     events: [
