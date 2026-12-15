@@ -62,14 +62,49 @@ def proposed(name, root=Path(__file__).parent):
                    births=births, timely=timely, **bounds(6, 4, births, timely, paid, bodies))
 
 
-def actual(name, root):
+def split_price(a_count, a_paid, a_total, b_count, b_paid, b_total):
+    """Price the change in body residence per original in either order.
+
+    >>> split_price(10, 50, 10, 15, 90, 10)
+    (2.75, 1.25)
+    >>> split_price(15, 90, 10, 10, 50, 10)
+    (-2.75, -1.25)
+    >>> split_price(10, 50, 10, 15, 75, 15)
+    (0.0, 0.0)
+    """
+    if min(a_total, b_total, a_count, b_count, a_paid, b_paid) <= 0:
+        raise ValueError('Empty body or missing cohort')
+    ac, bc = a_count / a_total, b_count / b_total
+    ap, bp = a_paid / a_count, b_paid / b_count
+    return (bc - ac) * (ap + bp) / 2, (bp - ap) * (ac + bc) / 2
+
+
+def owner_overlap(s, n):
+    """Earlier owner calls must settle even on an aborted attempt."""
+    out = dict(overlap=None, ready=None, staged=None, issued=None, rejected=None,
+               discarded=None, outstanding_at_join=None, compose_ms=None, submit_ms=None)
+    if 'ownerReady' not in s:
+        return out
+    ready, staged, issued = (s[k] for k in ('ownerReady', 'ownerStaged', 'ownerIssued'))
+    failed, early, pending = (s[k] for k in ('ownerFailed', 'ownerEarlyDiscard', 'ownerStillOpen'))
+    if (not 0 <= pending <= staged <= ready or not 0 <= failed <= issued or
+            issued != s['ownerDone'] or issued != (ready if s['overlap'] else 0) or
+            issued != early + (staged if s['overlap'] else 0) or
+            not 0 <= s['ownerDuringComposeMs'] <= s['composeMs'] + .001):
+        raise ValueError('Missing or unaccounted owner submission')
+    return dict(overlap=int(s['overlap']), ready=ready, staged=staged, issued=issued,
+                rejected=failed, discarded=early, outstanding_at_join=pending,
+                compose_ms=round(s['composeMs'] / n, 5), submit_ms=round(s['ownerIssueMs'] / n, 5))
+
+
+def actual(name, root, *, diagnostic=False):
     """Counters come from one create executor. A COMMIT error can be uncertain."""
     arms = sorted((*score(name, f.parent), f.parent) for f in root.glob('book-*/proof.json'))
     if len(arms) != 5:
         raise ValueError('Need the warmup and both orders')
     for i, (_, a, path) in enumerate(arms):
         s = read(path / 'writer-width.json')
-        if (a['wrong'] or a['missed'] or not a['stable'] or not a['drained'] or
+        if (a['wrong'] or (a['missed'] and not diagnostic) or not a['stable'] or not a['drained'] or
                 a['profile'] != ('book-journey' if i else 'create-only') or
                 s['arm'] != i or s['index'] != 2 * i + 1):
             raise ValueError('Wrong arm or unreconciled offer')
@@ -91,15 +126,19 @@ def actual(name, root):
         if (not 0 <= wait <= paid - bodies or not 0 <= final <= paid or
                 not math.isclose(bodies, s['msCommitBody'] + s['msAbortBody'], abs_tol=1e-4)):
             raise ValueError('Invalid phase charges')
+        prices = bounds(outer, inner, n, timely, paid, bodies)
+        if a['missed'] or a['both_15'] != n:
+            # Keep censoring visible. Never extrapolate a capacity for this arm.
+            prices.update(outer_room_ms=None, inner_room_ms=None, ceiling_s=None)
         yield dict(series=name, arm=i, outer=outer, inner=inner, seconds=a['seconds'],
-                   births=n, timely=timely, both=a['both_15'], requests=s['total'],
+                   births=n, timely=timely, both=a['both_15'], missed=a['missed'], requests=s['total'],
                    transitions=s['entries'], rollbacks=s['passedAbort'], errors=s['failedCommits'],
                    reported=s['clean'] + s['retried'], conflicts=s['conflicts'],
                    waited=s['queued'], expired=s['expired'], wait_ms=round(wait / n, 5),
                    final_ms=round(final / n, 5), body_abort_ms=round(s['msAbortBody'] / n, 5),
                    other_ms=round((paid - wait - bodies) / n, 5), detail=a['subject_rps'],
-                   search=a['search_rps'], create=a['create_rps'],
-                   **bounds(outer, inner, n, timely, paid, bodies))
+                   search=a['search_rps'], create=a['create_rps'], pre_body_ms=round(s['before'] / n, 5),
+                   **prices, **owner_overlap(s, n))
 
 
 if __name__ == '__main__':
@@ -107,11 +146,11 @@ if __name__ == '__main__':
     for arg in sys.argv[2:]:
         if sys.argv[1] == 'project':
             rows = proposed(arg)
-        elif sys.argv[1] == 'observe':
+        elif sys.argv[1] in ('observe', 'diagnose'):
             name, directory = arg.split('=', 1)
-            rows = actual(name, Path(directory))
+            rows = actual(name, Path(directory), diagnostic=sys.argv[1] == 'diagnose')
         else:
-            raise ValueError('Choose project or observe')
+            raise ValueError('Choose project, observe or diagnose')
         for row in rows:
             if out is None:
                 out = csv.DictWriter(sys.stdout, row.keys(), lineterminator='\n')

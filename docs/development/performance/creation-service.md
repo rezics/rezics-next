@@ -994,6 +994,60 @@ offer. Use `python3 -B models/creation_stages.py observe NAME=DIRECTORY`
 to compare observed waits, body occupancy, conflicts, failed submissions,
 timely responses and dual publication against the fixed-price prediction.
 
+### What happened to the fixed-price prediction?
+
+Run `stageFirstB` at `fc768f85fb1a3`. On B use a 30 s creation warmup
+then four 30 s mixed offers in 4/4, 6/4, 6/4, 4/4 order. Keep the same
+six writer sessions in both configurations. Divide the sum of every
+attempt's charge by the number of physical originals in the two windows.
+
+| Outer / inner | Originals | Detail / Search / timely Create per second | Outer ms | Before body ms | Inner queue ms | Body ms | Commit ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 / 4 | 4,356 | 761.02 / 143.22 / 72.20 | 54.56 | 6.48 | 0.00 | 34.93 | 6.73 |
+| 6 / 4 | 4,631 | 763.97 / 139.85 / 76.65 | 77.48 | 9.33 | 5.14 | 44.98 | 7.75 |
+
+All 8,987 originals reached both physical indexes by 2.204 s. No arrivals
+were dropped and no wrong result was returned. Retain 8,424 failures and
+162 late replies. The two changes bought 4.45 additional timely creates/s
+at a loss of 3.37 complete ranked visits/s. Total CPU through drain rose
+from 527.23 to 550.30 core seconds. The additional occupied request time
+includes more than the new queue. The table's clocks overlap at COMMIT
+submission and exclude some surrounding work.
+
+Let A be body entries per physical original and P mean body ms per entry.
+The change in A × P equals the change in A times the mean of the two P
+values plus the change in P times the mean of the two A values. Apply
+[`split_price`](models/creation_stages.py) to the [observed bodies](models/creation_occupancy.csv).
+With 4,874 and 5,364 entries respectively, additional attempts account for
+1.38 ms of the 10.05 ms increase. The other 8.67 ms reflects more time
+per entry. That component is 8.65 and 8.72 ms in the two orders. Removing
+the additional retries alone cannot restore the projection. Entry times
+still include runnable waits, consumer interference and different mixes
+of successes and aborts.
+
+### Can early Grants and Identity hide this interval?
+
+Measure the interval between having two fully authorized operations and
+joining the remaining install on the same writer. Start both, in their
+normal order, after the original receipt miss. Charge another local
+statement timeout and drain both on every path. On C at `c38738540625b`
+the first fixture failed during account activation. The completed retry
+`stageOwnerC` used 6/4 in all five 30 s arms, with the middle two mixed
+arms submitting early. Ordinary composition exposed 0.473 and 0.499 ms
+per original, even assuming perfect overlap.
+
+| Earlier minus ordinary, by order | Body ms | Request ms | Commit ms | Timely Create/s | Earlier dual by 15 s | Ordinary dual by 15 s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 minus 1 | +0.79 | +4.48 | +2.69 | −3.27 | 2,411 / 2,811 | 2,904 / 2,904 |
+| 3 minus 4 | +0.08 | +3.77 | +1.55 | −5.37 | 2,020 / 2,340 | 2,508 / 2,508 |
+
+All 6,634 early submissions settled, including 60 rejections. There were
+no early discards. One arrival was lost in arm 3. The last dual bounds
+reached 17.739 and 19.335 s. The controls reached 12.045 and 13.088 s.
+Neither order recovered the small interval. Work following the overlap
+grew more expensive. Keep the original sequence and reject a capacity
+claim on this host.
+
 ## What price moves with the database connection?
 
 The network control `meterWireA` at `86e74bce68bb3` offered 105 creates/s
@@ -1007,3 +1061,55 @@ records 770.23 Detail, 142.76 Search and 68.90 timely creations/s over
 240 seconds. All 16,602 physical originals reached both engines within
 2.217 s. Only 16,536 creations earned timely durable replies. Preserve
 the 16,097 failures and 250 late responses across all operations.
+
+Use `meterPortA` at `291ec2988d3d9` for the matched socket observation.
+Keep the same durable cluster options and authentication. The database
+and runner share a private socket directory only for this disposable run.
+Each mixed snapshot found 33–40 local clients and zero network clients.
+The four offers delivered 766.22 Detail, 138.62 Search and 66.24 timely
+creates/s. Creation fell from 70.65 and 70.80/s in the first two windows
+to 68.02 and 55.48/s. All 15,958 physical creations reached both indexes
+by 2.229 s. There were 15,897 timely durable acknowledgements, 18,748
+failures and 194 late responses with no wrong or missing arrivals. Median
+fixed-work CPU took 5.70–6.03 ms. This ordered pair rules out treating
+transport replacement alone as sufficient. It cannot establish a causal
+slowdown from the socket. Retain the normal database transport.
+
+## How much of a writer's wait belongs to CPU scheduling?
+
+Count the live writer listener thread separately from PostgreSQL. For
+each private database connection in the experiment, bind one stable slot
+to its backend lifetime and application role. Census the scoped backends
+alongside the existing one-second measurements. Read CPU time, runnable
+queue time and timeslices. Charge only increments between consecutive
+observations of the same lifetime. A restart begins with a new baseline.
+Report unmatched intervals and database CPU outside this sum. Keep the
+collection cost in the full service bill. Both scheduling clocks can run
+for multiple overlapping requests. They cannot be subtracted independently
+from each request's elapsed time. See [the measurement rationale](engineering-precedents.md#cpu-scheduling-and-completion).
+
+`bodyRateB` reversed the order on B at `bf7f8ea9c0271` with the scheduler
+observer. The first mixed window lost 322 arrivals. Exclude this entire
+series from fixed-offer capacity comparisons. All 5,046 physical originals
+still reached both indexes. Use the [counters](models/creation_schedule.csv)
+to diagnose the failure. The adjacent 4/4 arms spent 22.15 and 21.77 ms
+of writer database CPU per physical creation. Their database runnable
+waits were 34.08 and 23.69 ms, listener runnable waits 12.08 and 8.19 ms
+and whole-request residence 95.82 and 74.51 ms. Writer database waits
+were 50.57 and 54.47 ms under 6/4. More admitted writers can increase
+waiting for all of them. These observations require an isolated repeat
+before assigning causality to width.
+
+From this directory, with E naming the returned evidence directory, run
+
+```sh
+python3 -B models/creation_stages.py diagnose stageFirstB="$E/stageFirstB/data" \
+  stageOwnerC="$E/stageOwnerC/data" bodyRateB="$E/bodyRateB/data"
+python3 -B models/creation_schedule.py --diagnose bodyRateB="$E/bodyRateB/data"
+```
+
+The default observation rejects a missing arrival. Diagnostic output
+retains that count. A missed arrival or incomplete dual publication clears
+the projected ceiling for the affected window. Every mode still requires
+complete drain and balanced admissions. A fixed-price ceiling is a
+sensitivity, never an acceptance verdict.
