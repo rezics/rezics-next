@@ -16,6 +16,7 @@ import offer_screen
 import parallel_service
 import publication_work
 import repair_routing
+import scheduled_service
 import shared_demand
 import window_service
 from book_schedule import recurring_peaks, replay
@@ -27,6 +28,22 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_sweep_observations_do_not_turn_absent_counters_into_free_maintenance(self):
+        prices = {k: 10 for k in scheduled_service.COUNTERS}
+        with self.assertRaises(ValueError):
+            scheduled_service.native({'tables': []})
+        workers = [{'schemaname': 'dbos', 'relname': table[5:], col: '5'}
+                   for table, col in scheduled_service.COUNTERS.values() if table.startswith('dbos.')]
+        self.assertEqual(scheduled_service.native({'tables': workers})['installed'], 0)
+        with self.assertRaises(ValueError):
+            scheduled_service.native({'tables': [*workers, workers[0]]})
+        with self.assertRaises(ValueError):
+            scheduled_service.changes(prices, dict(prices, installed=9))
+        self.assertEqual(scheduled_service.changes(prices, dict(prices, steps=12))['steps'], 2)
+        with self.assertRaises(KeyError):
+            scheduled_service.heads({}, False)
+        self.assertEqual(scheduled_service.heads({}, True), [0, 0, 0])
+
     def test_zero_sequential_scans_require_a_unique_counter(self):
         relation = dict(schemaname='semantic', relname='subject', seq_scan='0', seq_tup_read='0',
                         idx_scan='451', idx_tup_fetch='360')
@@ -35,6 +52,13 @@ class TestDemand(unittest.TestCase):
         for rows in ([], [relation, relation], [dict(relation, schemaname='other')]):
             with self.assertRaises(ValueError):
                 measure({'tables': rows}, 'semantic.subject')
+
+    def test_idle_handoff_cannot_borrow_from_a_later_opening_or_a_different_listener(self):
+        model = parallel_service.handoff
+        self.assertEqual(model({1: [0, 1, 9], 2: [1]}, 12), (3, 3.5, 11))
+        self.assertEqual(model({1: [0, 1, 9]}, 12, width=2), (2, 8/3, 8))
+        self.assertEqual(model({1: [0, 1, 99]}, 1000), (3, 40/3, 20))
+        self.assertEqual(model({1: [0, 15, 30]}, 10), (3, 0, 0))
 
     def test_rank_service_avoids_nested_double_counting_and_detects_eviction(self):
         def capture(calls, evictions):

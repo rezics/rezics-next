@@ -277,6 +277,35 @@ def rank_statements(before, after):
     return totals
 
 
+def handoff(demand, service_ms, max_wait=20, width=8):
+    """Replay an optimistic common slot per listener at the frozen paid mean.
+
+    No access, replacement, abandonment or queue eligibility can be inferred
+    from timestamps. An idle slot starts at once. Busy demand may meet only
+    before its own dispatch. The newest grant may overlap a slow predecessor.
+    """
+    if not math.isfinite(service_ms) or service_ms <= 0 or max_wait < 0 or width < 1:
+        raise ValueError('Invalid handoff budget')
+    count, waits = 0, []
+    for lane in demand.values():
+        times = sorted(lane)
+        first, free = 0, 0
+        while first < len(times):
+            start = times[first]
+            close = max(start, min(start + max_wait, free))
+            stop = first + 1
+            while stop < min(len(times), first + width) and times[stop] <= close:
+                stop += 1
+            if stop - first == width:
+                close = times[stop - 1]
+            count += 1
+            waits.extend(close - t for t in times[first:stop])
+            first, free = stop, close + service_ms
+    if not waits:
+        raise ValueError('Missing handoff demand')
+    return count, sum(waits) / len(waits), sorted(waits)[math.ceil(0.95 * len(waits)) - 1]
+
+
 def rank_prices(series, path):
     trace = read(path / 'visits.json')
     if len(set(trace['fields'])) != len(trace['fields']):
@@ -285,16 +314,26 @@ def rank_prices(series, path):
     arms = sorted((score(series, p.parent), p.parent) for p in path.glob('book-*/proof.json'))
     for ordinal, ((start, arm), directory) in enumerate(arms):
         costs = Counter()
+        demand = {}
         stop = start + arm['seconds'] * 1000
         for r in rows:
             if not start <= r['at'] < stop or r['kind'] not in ('first', 'next', 'rank', 'probe'):
                 continue
             reused = any(step.endswith('/session_reused') for step in (r['decisions'] or []))
             lane = 'warm' if reused else 'remaining'
+            if reused:
+                demand.setdefault(r['listener'], []).append(r['at'])
             costs[lane] += 1
             costs[lane + '_paid'] += int(r['data'] > 0)
             costs[lane + '_data'] += r['data']
             costs[lane + '_calls'] += r['calls']
+            costs[lane + '_normal'] += r['normal']
+            costs[lane + '_grants'] += sum(n for key, n in (r['grants'] or {}).items() if key.startswith('normal/'))
+            for decision in r['decisions'] or ():
+                if decision == 'book_rank/first/pit_opened':
+                    costs['opened'] += 1
+                if decision == 'book_rank/next/session_sealed':
+                    costs['sealed'] += 1
             clock = r.get('rankClock')
             if clock:
                 if (not 0 < clock['calls'] <= r['calls'] or clock['elapsed'] < 0
@@ -307,13 +346,21 @@ def rank_prices(series, path):
         if arm['statements'] and 'rankClock' in trace['fields']:
             pg = rank_statements(*(read(directory / ('tables-' + name + '.json'))['statements']
                                    for name in ('before', 'drained')))
+        forecast = None
+        if costs['warm_paid']:
+            forecast = handoff(demand, costs['warm_data'] / costs['warm_paid'])
         yield dict(series=series, arm=ordinal, rate=arm['rate'], seconds=arm['seconds'],
                    **{k: costs[k] for k in ('warm', 'warm_paid', 'warm_calls', 'remaining', 'remaining_paid',
                                             'remaining_calls')},
                    **{k + '_slots': round(costs[k + '_data'] / (1000 * arm['seconds']), 5)
                       for k in ('warm', 'remaining')},
+                   **{k + '_permits': round(costs[k + '_normal'] / (1000 * arm['seconds']), 5)
+                      for k in ('warm', 'remaining')},
+                   **{k: costs[k] for k in ('warm_grants', 'remaining_grants', 'opened', 'sealed')},
                    **{k: round(costs[k], 3) if 'rankClock' in trace['fields'] else ''
                       for k in ('calls', 'elapsed', 'afterSample')},
+                   **{k: round(forecast[i], 3) if forecast else ''
+                      for i, k in enumerate(('model_groups', 'model_wait_ms', 'model_p95_ms'))},
                    **{'pg_' + k: round(pg[k], 3) if pg else ''
                       for k in ('calls', 'planning', 'execution', 'hits', 'custom', 'generic')})
 

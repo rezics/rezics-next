@@ -487,6 +487,33 @@ ordinal position. Longer carryover, changing populations and variable
 time between offers can still bias the effect. Inspect each pair and the
 unmodified co-resident owners. Keep these observations out of qualification.
 
+The first controlled B run offered 105 creations/s for 30 s in the order
+4, 16, 16, 4 after warm-up. There was no change in the complete reader.
+Read the first pair forward and the second backward.
+
+| 4 → 16 | Timely/s | Revision conflicts per 1,000 commits | Subject calls per commit | Subject ms from call count / price | CPU full % |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 → 2 | 85.10 → 90.57 | 299 → 61 | 20.48 → 19.53 | −0.75 / +0.58 | 1.74 → 1.64 |
+| 4 → 3 | 96.13 → 98.13 | 300 → 84 | 20.46 → 19.81 | −0.46 / −1.76 | 1.59 → 1.62 |
+
+In [laneCostB2](models/repair_cost.csv) each eliminated Subject conflict
+corresponded to about 3.7 and 3.2 fewer Subject calls, using the change in
+**all** Subject conflicts in the denominator. A completed original costs
+about twenty such calls. Saving one failed reservation cannot remove the
+transport, launch and acknowledgement that a successful publication still
+needs. Keep the wider routing and price the reservation itself. All 11,155
+commits reached both indexes within 15 s. The four maxima in order rose from
+7.085 to 8.024, 10.883 and 12.037 s. Reversing the order did not reset the
+system. Do not extrapolate the last 30 s to sustained operation.
+Read the [reverse mixed crossover](parallel-diagnosis.md) together with
+the scheduled Review maintenance that coincided with its final arm.
+
+The [foreground census](models/foreground_conflicts.csv) includes the
+65/s warm-up. Of 4,982 errors, 4,965 reported read/write dependencies and 17
+reported concurrent updates. The worker revision counter cannot explain
+these by itself. Keep the attempted transaction's occupied data time
+through the error separate from the wait and the successful retry.
+
 ### Why six writer connections still delivered 42 writes/s
 
 On A, allocationA dedicated four connections to ordinary reads and six
@@ -525,3 +552,41 @@ contradicts an explanation based only on extra cold openings. Compare the
 top-level disclosure execution with the client duration on the same run.
 Keep data occupancy distinct from listener work. Compare four listeners
 at the original 16 sessions before spending additional sessions.
+
+### What did four listeners parallelize?
+
+In listenerSpreadA, every listener had one Search connection, one write
+connection and two ordinary connections. On the 1,000/s offer, the four
+Search occupancies were 0.938, 0.960, 0.955 and 0.960. A free ordinary
+connection could not serve that queue. Total timely throughput fell to
+691.92/s with 561.65 Detail, 93.55 Search and 36.72 Create. There were
+18,431 failures, 54 late successes and 2,230 durable originals. Both indexes
+covered all of them within 15 s. The [offer CPU](models/capacity_service.csv)
+was 9.42 cores versus 8.93 with two listeners in pricedThreadA.
+
+Two effects are visible in the [native ranking observations](models/rank_service.csv).
+Visits with reuse fell from 16,225 to 10,818. Their listener-local Normal
+grants fell from 9,496 to 8,033, so fewer visitors shared each permit.
+Time held per grant rose from 23.6 to 52.5 ms while their data occupancy
+fell from 2.82 to 2.01 slots. This is consistent with more waiting inside
+admission. The remaining Search calls include new openings, peers and
+refusals. They drew 0.79 → 1.80 data slots, opened 150 → 329 point-in-time
+readers and sealed 49 → 118 page pairs. All Search Normal occupancy
+rose from 4.86 to 10.66. A warm visitor need not own any of the measured
+grants, and a single grant can serve multiple visitors. Do not add a sum
+of peer response times to permit occupancy.
+The [same-listener timing check](listener-overlap.md) distinguishes long
+Search holds from a lack of Detail connections. Neither overlapping visits
+nor spare connections identify the cause of an individual refusal.
+
+Replay actual warm arrival times with `parallel_service.py ranks`. Assume
+one compatible entry per listener, fixed mean paid service, no refusals
+and a maximum of eight participants. Dispatch the first arrival on an
+idle entry. While a predecessor is active, admit peers for at most 20 ms,
+stopping early on release or a full roster. Close before observing.
+Under those assumptions pricedThreadA would pay for 5,527 groups instead
+of 8,542 with a 9.64 ms mean wait. In allocationA the estimate is 4,218
+instead of 7,032 with a 12.11 ms wait. The four-listener replay gives
+6,231 against 5,039 actual payments. The existing queue already gathers
+some larger rosters. Admission, per-role checks, deadlines and cuts can
+all change the result. Test the complete visitor journey with two listeners.
