@@ -15,6 +15,7 @@ stopping rules. The earlier single-A studies below supply evidence and independe
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | [Journey status](journey-status.md) | Find each of the 17 product and capacity decisions, the latest measured harm and the next acceptance evidence |
 | [One knowledge change](knowledge-change.md) | Relate the user action to durable positions, receiver work, foreground service, recovery and the capacity gate. |
+| [Creation under load](creation-service.md) | Compare whole-command time with the two Search schedules and the shared CPU budget. |
 | [Public revisions](public-revisions.md) and [lookahead](search-lookahead.md) | Price the reads a new presentation witness or an extra result page can displace after sharing the same cut. |
 | [Parallel work](parallel-creation.md) and [failed predictions](parallel-diagnosis.md) | Locate serial dependencies, price changes in throughput, and separate scheduling effects from cheaper successful visits |
 | [Detail during Link lag](detail-span.md) and [Search publication](projection-span.md) | Compare conditional checks, projection input sharing and actual checkpoint scans under increasing histories |

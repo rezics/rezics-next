@@ -21,6 +21,7 @@ import parallel_service
 import receiver_offers
 import relation_turns
 import split_workers
+import publication_windows
 import publication_work
 import repair_routing
 import scheduled_service
@@ -144,6 +145,19 @@ class TestDemand(unittest.TestCase):
         with self.assertRaises(ValueError):
             relation_turns.turns(interval(5), 0, 5000, 6)
 
+    def test_window_members_do_not_multiply_sends_or_cross_schedule_changes(self):
+        reply = dict(calls=1, members=8, ms=320, single=40, max=40, failed=1)
+        trace = [dict(time=0), dict(time=1000, arm=2, gap=48, windows={'subject/send': reply})]
+        _, rows = publication_windows.completions(trace, 0, 1000, 2, 48)
+        counted = rows['subject/send']
+        self.assertEqual((counted['members'], counted['ms'], counted['single']), (8, 320, 40))
+        with self.assertRaises(ValueError):
+            publication_windows.completions(trace, 0, 1000, 2, 0)
+        for invalid in [dict(reply, members=9), dict(reply, single=39), dict(reply, failed=9),
+                        dict(reply, calls=2, ms=319), dict(reply, ms=float('inf'))]:
+            with self.assertRaises(ValueError):
+                publication_windows.validate('discovery/send', invalid)
+
     def test_empty_or_repeated_owners_cannot_pay_for_a_second_executor(self):
         links = dict(owner='semantic_links', active=1, page=0)
         page = dict(owner='semantic_subject_page_publication', active=0, page=1)
@@ -152,6 +166,28 @@ class TestDemand(unittest.TestCase):
                         [links, page, dict(links, owner='subject')]):
             with self.assertRaises(ValueError):
                 split_workers.inventory('relation', workers)
+
+    def test_shifted_subject_still_pays_its_own_contended_worker_thread(self):
+        original = dict(relation_sessions=7, worker_sessions=18)
+        for sessions, label, decision in [(7, 'S', (6, False)), (10, 'S', (9, True)), (4, 'P', (3, False))]:
+            self.assertEqual(split_workers.allocation(dict(original, relation_sessions=sessions), label), decision)
+        for sessions, label in [(7, 'S'), (10, 'P'), (4, 'S')]:
+            with self.assertRaises(ValueError):
+                split_workers.allocation(dict(original, relation_sessions=sessions), label, placement=True)
+        base = dict(series='test', arm=0, period='through', mode='S', births=100, span_ms=1200,
+                    cpu_ms=500, runqueue_ms=50, grant_ms=20, subject_busy='', discovery_busy='',
+                    links_busy='', page_busy='')
+        child = dict(base, executor='relation', subject_busy=.4, subject_ordinary=10, subject_visibility=15,
+                     links_busy=.2, page_busy=.1, cpu_ms=700, runqueue_ms=450)
+        parent = dict(base, executor='publisher', discovery_busy=.5, discovery_ordinary=8, discovery_visibility=8)
+        measured = split_workers.serving_limits([parent, child])
+        self.assertEqual(measured['subject_ms'], 120)
+        self.assertEqual(measured['joint'], round(1000 / 11.5, 3))
+        self.assertEqual(measured['without_runnable_delay'], round(1000 / (120/14), 3))
+        for wrong in [[child, child], [child, dict(parent, subject_busy=1)],
+                      [dict(child, runqueue_ms=-1), parent], [dict(child, births=91), parent]]:
+            with self.assertRaises(ValueError):
+                split_workers.serving_limits(wrong)
 
     def test_sender_returns_outlive_retained_holders_but_are_absent_in_old_reports(self):
         empty = dict(births=2, confirmations=2, holders=0, both=0)

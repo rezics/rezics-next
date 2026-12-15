@@ -86,7 +86,7 @@ def phase_rows(name, root):
         release = read(path / 'release.json')
         record = read(path / 'settlements.json')
         copies = record['installed_at_origin']
-        if (release['mode'] != row['mode'] or row['mode'] not in ('H', 'L', 'D', 'K', 'T') or release['index'] != i
+        if (release['mode'] != row['mode'] or row['mode'] not in ('H', 'L', 'D', 'K', 'T', 'P', 'S') or release['index'] != i
                 or record['births'] != row['births'] or not 0 <= copies <= record['holders'] <= row['births']
                 or not 0 <= snap['installed'] <= snap['admitted'] or (row['mode'] == 'H' and (copies or snap['admitted']))):
             raise ValueError('Unpriced origin copy')

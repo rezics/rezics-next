@@ -6,6 +6,7 @@ from pathlib import Path
 from parallel_service import occupied
 from publication_work import snapshots
 from scheduled_service import heads
+from split_workers import allocation
 from window_service import read, score
 
 RECEIVERS = {'links': 'semantic_links', 'page': 'semantic_subject_page_publication'}
@@ -37,7 +38,10 @@ def turns(points, lo, hi, width):
             result[f'{short}_{key}'] = sum(entered)
             result[f'{short}_{key}_busy'] = row.get(state, 0)
             busy += row.get(state, 0)
-    if not 0 <= busy <= width + 0.03:
+    # Subject may own a share of this thread. Charge it against the ceiling,
+    # but retain only Link and Page occupancy in the two-receiver series.
+    shared = sum(r['active'] + r['page'] for r in rows)
+    if not 0 <= busy <= shared + 0.0001 or shared > width + 0.03:
         raise ValueError('Observed work exceeds the relation budget')
     result['busy'] = round(busy, 5)
     return result
@@ -49,10 +53,11 @@ def reduce(name, source):
     if not arms:
         raise ValueError('No complete offers')
     for i, (start, arm, path) in enumerate(arms):
-        if arm['relation_sessions'] != 7 or arm['seconds'] % 5 or not arm['stable'] or not arm['drained']:
-            raise ValueError('Expected a settled seven-session relation run')
+        if arm['seconds'] % 5 or not arm['stable'] or not arm['drained']:
+            raise ValueError('Expected a settled relation run')
         sample = read(path / 'samples.json')
         trial = read(path / 'release.json')
+        width, _ = allocation(arm, trial['mode'])
         if trial['index'] != i:
             raise ValueError('Different order')
         for offset in range(0, arm['seconds'], 5):
@@ -72,7 +77,7 @@ def reduce(name, source):
             yield dict(series=name, arm=i, rate=arm['rate'], mode=trial['mode'], offset=offset,
                        host_start_offset=a['time']-lo, host_ms=b['time']-a['time'],
                        observed_births=counts[0], subject=counts[1], discovery=counts[2],
-                       **debt, **turns(worker, lo, hi, 6))
+                       **debt, **turns(worker, lo, hi, width))
 
 
 if __name__ == '__main__':

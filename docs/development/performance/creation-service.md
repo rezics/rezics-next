@@ -1,0 +1,141 @@
+# Which work keeps a new original waiting?
+
+One durable creation produces one new authorized identity. It does not buy one
+turn per reader. Charge [all first-public operations](../../goals/performance.md#workloads-and-scoring),
+the private copies they actually use, and both physical Search results. A
+miss includes a refusal to start. An exhausted window, an unavailable exact
+result or a late commit cannot substitute for a successful visit.
+
+## Separating two constraints
+
+After [narrowing the receipt read](knowledge-change.md#keep-the-physical-address-inside-one-original),
+try two schedules on the real publishers. Keep 18 sessions, 16 active grants
+and 62 admitted Search homes. Price each serving thread independently.
+P gives Discovery and Subject thirteen active grants in the main worker.
+Links and Page share three in the second. S places Subject with Links and
+Page, allocating seven grants to the main thread and nine to the second.
+Both give Subject fourteen ordinary and twenty-two additional visibility homes,
+Discovery fifteen and eleven. The main worker owns catalogue, generation
+control and other jobs. Each projection retains its own guard, attempt,
+recovery, verification, receipt and checkpoint. Keep the parent's control
+requests live through an acknowledged child drain.
+
+Use e42a082fd6a62 with the receipt version changes recorded in 86d1968930f18.
+Both trials use disposable placement and observation code. Keep four HTTP
+listeners, sixteen HTTP sessions including four writers, shared policy, 240
+writers, 400 issuing users, one primary shard per index, 256 MiB shared buffers
+and durable PostgreSQL. Offer 105 writes/s followed by four 1,050/s mixed
+offers on the same growing database, sixty seconds each. The two hosts
+cannot establish a placement effect against each other.
+
+| Series | Detail / Search / Create per second | Failed / late | Both by 15 s / created | Last upper bound, s | Useful fixed mix/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| slotSplitA S1 | 756.82 / 143.15 / 70.05 | 4,770 / 29 | 4,218 / 4,218 | 3.100 | 700.50 |
+| S2 | 773.50 / 145.08 / 75.17 | 3,338 / 37 | 4,525 / 4,525 | 5.099 | 751.67 |
+| S3 | 779.02 / 148.48 / 73.78 | 2,838 / 85 | 4,443 / 4,443 | 4.115 | 737.83 |
+| S4 | 781.07 / 152.63 / 69.32 | 2,776 / 43 | 4,172 / 4,172 | 4.070 | 693.17 |
+| slotShiftB P1 | 775.93 / 149.20 / 96.10 | 1,707 / 19 | 5,772 / 5,774 | 15.269 | 960.67 |
+| P2 | 784.48 / 153.40 / 100.55 | 674 / 20 | 6,042 / 6,044 | 15.062 | 1,005.17 |
+| P3 | 785.40 / 155.02 / 96.98 | 724 / 32 | 5,833 / 5,834 | 15.054 | 969.67 |
+| P4 | 783.80 / 155.03 / 92.02 | 1,122 / 27 | 5,535 / 5,535 | 13.019 | 920.17 |
+
+Every [offer](models/window_service.csv) drained with zero wrong results and
+zero dropped arrivals. The warmups delivered 93.68/s on A and 58.70/s on B.
+P2 misses two publication deadlines even though its HTTP rates exceed all
+three floors. B cannot qualify A. S3 and S4 exceed 1,000 aggregate HTTP
+successes/s while lacking at least a quarter of the required creations.
+
+## Price the foreground first
+
+[Permit timing](models/writer_admission.csv) divides all held time by the
+new durable cohort. At four always busy writers, 100/s requires at most
+40 ms. Reaching all 105/s would require 38.10 ms before any operating
+margin. A clean command has zero contention retries.
+
+| A | Permit ms per birth | Unretried ms | Clean transaction body / commit ms | Cores | CPU / memory pressure, % |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Writes only | 35.78 | 28.74 | 19.51 / 2.89 | 6.4 | 17.9 / 0.0 |
+| S1 | 56.94 | 53.52 | 34.21 / 5.73 | 9.1 | 49.5 / 0.0 |
+| S2 | 52.94 | 49.96 | 31.96 / 6.14 | 8.9 | 46.5 / 0.1 |
+| S3 | 53.95 | 50.60 | 32.22 / 6.67 | 8.8 | 45.7 / 0.0 |
+| S4 | 56.82 | 53.79 | 33.61 / 7.85 | 8.7 | 44.4 / 0.2 |
+
+Inspect [command phases](models/writer_phases.csv) alongside
+[host CPU](models/capacity_service.csv) and [pressure](models/capacity_pressure.csv).
+Pressure is the fraction of time at least one job waited for that resource.
+It includes other jobs. Giving every writer all such time back would greatly
+overstate direct savings. S1 has only three application major faults. At the
+unrounded 0.0255% memory pressure, even overlapping that entire offer stall
+with all four writers buys at most 0.015 ms per original. In S4 the clean
+body and commit alone take 41.47 ms. Removing an authorization exchange
+or removing backoff cannot qualify that case in isolation.
+
+Use [session samples](models/session_states.csv) to localize the loss.
+The four writing sessions spent an estimated 19.72 ms per birth running
+or ready to run inside PostgreSQL in the write-only arm, 28.78 in S1.
+Open transactions waiting on the client rose from 4.24 to 8.68. These
+intervals partially explain the [same service](models/writer_phases.csv).
+Adding them to the measured permit cost would double count. Hold the
+arrival rate of creation constant, vary Detail and Search independently
+on the same host and compare clean body time, retries, runnable delay
+and total core demand. Carry every resulting original through delivery.
+
+## Why the next packet might be late
+
+For each original, [integrate](models/split_workers.py) each active and
+parked grant through the final observation. Divide each demand by the
+available places. A publisher thread also owes its own CPU time plus
+time runnable on that thread. The [joint screen](models/serving_limits.csv)
+takes the most restrictive rate at the observed prices, allowing visibility
+to spill into ordinary places. Overlapping grants or threads cannot be
+summed as serial service time. This is a sensitivity to unchanged work
+and waiting, with no guarantee about the next load.
+
+In P1–P4 Subject ordinary service alone consumes 154.78–161.83 ms per
+original against fourteen places. That prices 86.51–90.45/s, even with
+instant CPU scheduling. The worker has sixteen to seventeen queued or
+active Subject visibility and readmission homes per 100/s at the same prices
+(164.29–170.35 ms of such work per original). A free visibility place
+cannot launch an ordinary attempt. A higher foreground rate here can
+accumulate debt every second.
+
+[Worker interval observations](models/publication_windows.csv) identify
+a different opportunity from sharing another reader. The Subject owner
+spends 50.56–51.52 member ms per birth gathering the next group and
+116.67–121.42 in transport including the refresh wait. The latter costs
+only 11.19–11.74 ms per birth when timing each physical packet once.
+Those values measure the same operations. Discovery's later observation
+has its own refresh barrier. A completed Source read has no authority
+over a later selection, disclosure or release. A second owner cannot use
+a retained value as evidence of current visibility.
+
+Try sending ready, independently committed Subject entries before a
+previous visibility wait completes. Keep the first immediate, preserve
+early release on a reply, and compare the original 100 ms collection
+limit with a deadline 48 ms from the **previous launch**, two allocation
+ticks. Keep the alias, home, ID, size, bound of 32 and per-item receipt
+tests. Pay for additional packets, readmission, physical refresh and
+verification. A lower dwell time that only raises the send wait is
+insufficient. Check foreground service and demand on both Search owners.
+
+### Observation contract
+
+Use the [paired prices](models/publication_windows.py) with the
+[worker budgets](models/serving_limits.csv). At the two publisher samplers,
+record only the completed calls, members, members affected by failures,
+sum of elapsed ms, member-weighted elapsed ms and maximum by fixed stage.
+Worker intervals contain no payload or member identity. Count an original
+by its durable receipt, regardless of the number of sends. Issued physical
+groups alone can exclude scalar fallback, and a boundary can cut a group.
+Keep the differences. Count dwell from joining through dispatch. End
+transport at physical return, then measure the independent check and
+settlement. The worker samples are approximate. The joined native clocks
+in [window service](models/window_service.csv) own publication acceptance.
+
+```sh
+cd docs/development/performance/models
+python3 -B split_workers.py --placement slotSplitA="$E/slotSplitA/data"
+python3 -B publication_windows.py slotSplitA="$E/slotSplitA/data"
+python3 -B writer_admission.py --phases slotSplitA="$E/slotSplitA/data"
+python3 -B session_states.py slotSplitA="$E/slotSplitA/data"
+```
