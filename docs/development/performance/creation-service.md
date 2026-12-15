@@ -48,6 +48,71 @@ Rebuild both ledgers from the three returned directories with
 `python3 -B models/window_service.py retainedGateA=DIR` and
 `python3 -B models/creation_frontier.py retainedGateA=DIR`.
 
+### Would more waiting space be sufficient?
+
+At each cut count started visits A and successful final steps F. Count a
+ranked visit once, from First to the linked Detail. Counting a successful
+First or Next as a departure would make a busy issuer look idle. With V
+issuer seats, keeping the same starts and losing no one needs at least
+`max(0, A − F − V)` **additional successful finishes by the cut**. This
+is an optimistic requirement. It ignores time before the first and after
+the last measured step. A 503 frees a seat in the observation. It cannot
+do so in the comparison. Changing admission can change service prices.
+The bound says how much they must change even with free server waiting.
+
+| Window | Starts / finishes at 2 s | Additional needed at 2 / 10 / 60 s | 503 starting before / from 2 s | Create 503 overall |
+| --- | --- | --- | --- | --- |
+| retainedGateA mixed 1 | 2,100 / 1,202 | 498 / 1,017 / 2,802 | 823 / 2,351 | 1,592 |
+| retainedGateA mixed 2 | 2,100 / 1,887 | 0 / 153 / 1,320 | 185 / 1,505 | 1,097 |
+| twinBasisB mixed 1 | 2,099 / 1,436 | 263 / 337 / 575 | 597 / 360 | 65 |
+| twinBasisB mixed 2 | 2,099 / 2,019 | 0 / 0 / 0 | 60 / 275 | 119 |
+
+Use the start of the failing step for its 503 bucket. The [step ledger](models/visit_balance.csv)
+uses 400 seats. A start just beyond the window does not enter the 60 s
+balance. The second B offer has room in this test and still loses 335
+visits. The [issuer](../../../scripts/performance/mixed-api.js) requires
+all visits valid. Keep that check alongside throughput and publication.
+
+In twinBasisB at `5665a62b79e56` with an experimental split, two independent
+command executors shared the same four writer sessions and permits, using
+two each. Entry and ranked reads retained eight and four sessions. Keep
+the 32 Normal permits and 32 total waiters. Health and bearer each used
+five places. B returned 779.12 / 150.77 / 103.85 and 784.82 / 156.33 /
+102.93 timely operations/s. All 6,239 and 6,185 physical originals reached
+both indexes by 2.154 and 3.144 s respectively. Both offers failed. The host
+and topology changed from retainedGateA so this cannot establish a gain.
+
+### Can fewer simultaneous deliveries free foreground service?
+
+In grantPriceA keep the same four listeners as retainedGateA, 18 worker
+sessions and two pools. Change only the number of active shared relay
+grants from 7 + 9 to 4 + 5 and back. Preserve transport seats and normal
+scans. Count every attempt to acquire a shared grant, including denied
+attempts. Time the size of the waiting set from the opening marker through
+the closing marker around each offer and drain. Divide both by all births.
+
+| Mixed order | Active ceilings | Births | Grant attempts | Waiting member ms per birth | Writer backend CPU / runnable ms per birth | Timely creates/s |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 7 + 9 | 4,971 | 69,632 | 1.08 | 18.66 / 10.99 | 82.55 |
+| 2 | 4 + 5 | 4,501 | 109,027 | 11.16 | 19.92 / 12.75 | 74.72 |
+| 3 | 4 + 5 | 4,956 | 121,207 | 10.88 | 18.92 / 10.96 | 82.35 |
+| 4 | 7 + 9 | 5,026 | 71,148 | 1.22 | 18.65 / 10.24 | 83.55 |
+
+At one missed start in arm 3 and 503s throughout, none qualifies. Every
+physical original reached both destinations by 15 s. The smaller limit
+increased attempts per birth from 14.01–14.16 to 24.22–24.46. The
+[scheduler](../../../services/kernel/src/events/relays.ts) yields at a
+batch boundary under contention. A repeated request for the same waiting
+scheduler is also an attempt. These counts do not identify extra SQL
+or extra completed deliveries. Neither order improved writer runnable
+wait. Keep the original ceiling.
+
+Rebuild the [visit ledger](models/visit_balance.py) with one
+`label=returned-directory` argument per series. Use
+`python3 -B models/creation_schedule.py --diagnose grantPriceA=DIR`
+for writer prices. Sum `requests` and `waiting` over the two shared
+slot observations in each returned `writer-width.json`.
+
 ## Separating two constraints
 
 After [narrowing the receipt read](knowledge-change.md#keep-the-physical-address-inside-one-original),
