@@ -107,6 +107,17 @@ class TestDemand(unittest.TestCase):
         observed, unknown = list(admission_observations.rooms([(v, sample), (v._replace(kind='birth'), None)]))
         self.assertEqual([observed[k] for k in ('held_unknown', 'following_write', 'held_search')], [1, 2, 1])
         self.assertEqual((unknown['source'], unknown['followers']), ('unsampled', ''))
+        # The original leader may have returned while its roster is still
+        # executing. Two listeners can issue the same local ordinal.
+        snapshot = dict(sample, search=[[7, True]])
+        first = v._replace(kind='first', grants={'normal/entry': 1}, decisions=['book_rank/first/pit_opened'])
+        peer = first._replace(listener=2, decisions=['book_rank/first/session_reused'])
+        arrivals = {(1, 7): first, (2, 7): peer}
+        row, = admission_observations.rooms([(v, snapshot)], arrivals)
+        self.assertEqual((observed['returned_opened'], row['returned_opened'], row['live_reused']), ('', 1, 0))
+        for bad in ([], [[7, False], [7, False]], [[8, False]], [[7, 1]]):
+            with self.assertRaises(ValueError):
+                list(admission_observations.rooms([(v, dict(sample, search=bad))], arrivals))
         for invalid in (dict(reason='bad'), dict(returning=0), dict(following={'birth': 3}), dict(active=3)):
             with self.assertRaises(ValueError):
                 list(admission_observations.rooms([(v, {**sample, **invalid})]))

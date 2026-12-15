@@ -19,6 +19,7 @@ const leases = new WeakMap();
 const sessions = new WeakMap();
 const backend = { opened: 0, closed: 0 };
 let overflow;
+let arrival = 0;
 
 // Cleanup can inherit the request context after the response was recorded.
 // Its operations are outside the measured interval, including its bounds.
@@ -183,6 +184,7 @@ function attach(pool, listener, record) {
             : 'other';
     const row = {
       kind,
+      arrival: ++arrival,
       closed: false,
       grants: {},
       refusals: {},
@@ -246,13 +248,21 @@ const occupants = new WeakMap();
 function track(owner, row, counter) {
   let counts = occupants.get(owner);
   if (!counts) {
-    counts = { active: {}, followers: {} };
+    counts = { active: {}, followers: {}, search: new Set() };
     occupants.set(owner, counts);
   }
   const kind = row.kind;
   const bucket = counts[counter];
   count(bucket, kind);
-  return () => bucket[kind]--;
+  if (counter !== 'active' || !['first', 'next', 'rank', 'probe'].includes(kind)) return () => bucket[kind]--;
+  // A roster can still hold the permit after its first member has
+  // returned. One token per live grant, including a funded re-entry.
+  const grant = { row };
+  counts.search.add(grant);
+  return () => {
+    bucket[kind]--;
+    counts.search.delete(grant);
+  };
 }
 function snapshot(owner, source) {
   const counts = occupants.get(owner);
@@ -263,6 +273,9 @@ function snapshot(owner, source) {
     normalCapacity: owner.limits.normalQueue ?? owner.limits.queue,
     active: owner.active.normal,
     held: { ...counts?.active },
+    // Listener-local ordinals only. Join to the eventual outcome after
+    // sealing, retaining the response state at this capacity decision.
+    search: counts ? Array.from(counts.search, ({ row }) => [row.arrival, row.closed]) : [],
     followers: owner.normalFollowersWaiting,
     following: { ...counts?.followers },
     waiting: owner.queues.normal.size,
@@ -370,6 +383,7 @@ const fields = [
   'rankRoster',
   'placement',
   'room',
+  'arrival',
 ];
 const ms = (v) => Math.round(v * 1000) / 1000;
 
@@ -423,6 +437,7 @@ export async function serve(plan, listener, signal, ready) {
         row.rankRoster,
         row.placement,
         row.status === 503 && row.room?.reason === row.rejection ? row.room : undefined,
+        row.arrival,
       ]) + '\n';
     if (buffer.length >= 256 * 1024) flush();
   }

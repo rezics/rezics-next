@@ -2,10 +2,10 @@
 import csv
 import math
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
-from listener_overlap import visits, reused, SEARCH
+from listener_overlap import visits, reused, SEARCH, PIT
 from window_service import read, score
 
 
@@ -63,10 +63,31 @@ def placements(records):
                    total_ms=round(sum(v.data for v, _, _ in items), 3))
 
 
-def rooms(records):
+def search_grants(listener, room, arrivals):
+    """Count actual grants at the decision, classified by the issuing visit's eventual observations."""
+    kinds, counts, result = Counter(), Counter(), Counter()
+    for ordinal, closed in room['search']:
+        if type(ordinal) is not int or ordinal < 1 or type(closed) is not bool:
+            raise ValueError('Bad search grant')
+        v = arrivals.get((listener, ordinal))
+        if not v or v.kind not in SEARCH:
+            raise ValueError('Missing local Search visit')
+        kinds[v.kind] += 1
+        counts[ordinal] += 1
+        if counts[ordinal] > sum(n for key, n in v.grants.items() if key.startswith('normal/')):
+            raise ValueError('Grant count exceeds issuing visit')
+        path = 'reused' if reused(v) else 'opened' if PIT in (v.decisions or []) else 'remaining'
+        result[('returned_' if closed else 'live_') + path] += 1
+    if kinds != Counter({k: room['held'].get(k, 0) for k in SEARCH}):
+        raise ValueError('Incomplete Search grant snapshot')
+    return result
+
+
+def rooms(records, arrivals=None):
     """Price capacity decisions only. A displaced job did not encounter a full queue on arrival."""
     keys = ('active', 'followers', 'waiting', 'continuing', 'other', 'returning')
     categories = ('write', 'read', 'search', 'unknown')
+    grants = [state + '_' + path for state in ('live', 'returned') for path in ('reused', 'opened', 'remaining')]
     groups = defaultdict(list)
     for visit, room in records:
         reason = visit.rejection or ''
@@ -97,11 +118,14 @@ def rooms(records):
                         sum(parts.get(k, 0) for k in SEARCH))
             for kind, n in zip(categories, (*observed, room[total] - sum(observed)), strict=True):
                 totals[bucket + '_' + kind] = n
+        if arrivals is not None:
+            totals.update(search_grants(visit.listener, room, arrivals))
         groups[role, reason, source, width, cap, normal].append(totals)
     for (role, reason, source, width, cap, normal), items in sorted(groups.items()):
         columns = [*keys, *(b + '_' + k for b in ('held', 'following') for k in categories)]
         yield dict(role=role, reason=reason, source=source, permits=width, capacity=cap, normal_capacity=normal,
-                   visits=len(items), **{k: sum(row[k] for row in items) if width else '' for k in columns})
+                   visits=len(items), **{k: sum(row[k] for row in items) if width else '' for k in columns},
+                   **{k: sum(row.get(k, 0) for row in items) if width and arrivals is not None else '' for k in grants})
 
 
 def aggregate(label, root, mode):
@@ -114,6 +138,14 @@ def aggregate(label, root, mode):
     if mode == 'room':
         i = trace['fields'].index('room')
         records = [(v, r[i]) for v, r in zip(rows, trace['rows'], strict=True)]
+        arrivals = None
+        if 'arrival' in trace['fields']:
+            j = trace['fields'].index('arrival')
+            arrivals = {}
+            for v, r in zip(rows, trace['rows'], strict=True):
+                if type(r[j]) is not int or r[j] < 1 or (v.listener, r[j]) in arrivals:
+                    raise ValueError('Invalid local arrival')
+                arrivals[v.listener, r[j]] = v
     arms = sorted(score(label, p.parent) for p in root.glob('book-*/proof.json'))
     for n, (start, arm) in enumerate(arms):
         if arm['listeners'] != len(trace['listeners']):
@@ -122,8 +154,8 @@ def aggregate(label, root, mode):
         if mode == 'tails':
             raw = tails(v for v in rows if start <= v.at < end)
         else:
-            reducer = placements if mode == 'placement' else rooms
-            raw = reducer(r for r in records if start <= r[0].at < end)
+            active = (r for r in records if start <= r[0].at < end)
+            raw = placements(active) if mode == 'placement' else rooms(active, arrivals)
         for row in raw:
             yield dict(series=label, arm=n, rate=arm['rate'], seconds=arm['seconds'], **row)
 

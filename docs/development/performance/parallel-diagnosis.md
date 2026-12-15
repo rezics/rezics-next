@@ -397,3 +397,41 @@ dispatcher actually grants the third writer per listener and what each
 new attempt costs. Measure full queues at the decision itself. Waiting
 until an exception reaches the observer can attribute a later vacancy to
 an earlier refusal.
+
+### Why moving two Detail sessions to creation failed
+
+SixHomesA assigned each listener three ordinary, two Search and three
+write connections. Compare HomeA at four, two and two. The two runs
+shared worker budgets, request schedule and writer feedback. Of 2,755
+successful writers, 1,690 started at a ceiling of three. They incurred
+794 conflicts. At ceilings of one and two, the other 1,065 incurred
+318. Feedback selects these populations. A ceiling is not an observation
+of the number of occupied seats.
+
+At 1,000/s the [writer ledger](models/writer_rate.csv) shows an increase
+from 3.17 to 4.11 occupied sessions. Each HTTP 201 cost 89.49 writer ms,
+up from 63.46. Higher occupancy alone would add 12.59/s. Longer
+unretried completions cost 9.60/s, higher retry excess 5.87/s and
+all other work 1.22/s. Clean price rose even at 360/s. On the
+isolated 105/s arm writer rate also fell, with 4,621 commits covered
+by both indexes within 10.458 s. Retain the original pool split.
+
+The [mixed arm](models/window_service.csv) delivered 690.53 Detail,
+130.37 complete ranked visits and 45.50 creations/s. Of 60,000 arrivals
+7,936 failed and 80 finished late, with none missed or incorrectly
+accepted. All 2,755 originals reached both indexes within 3.168 s.
+[At refusal](models/admission_room.csv) the 3,298 denied Detail and
+selected-result entries with a full Normal room saw 16 active permits.
+On average 10.05 held a Search visit, 2.35 a read, 1.24 a writer and
+2.36 lacked an observed holder, including pending handoffs. Of 16 waiting
+places 12.19 were followers, including 5.37 writers. This is conditional
+on rejection and does not represent the full minute.
+
+A [grant](../../../scripts/performance/native-listener.mjs) can outlive
+the HTTP visit that began a shared computation. For new traces join
+the listener's local ordinal to its sealed visit. Keep the response state
+observed at the decision itself. `returned` means that the originating
+member has left. Other members may still be entitled to that grant. Reuse
+takes precedence over an observed PIT opening. The remaining bucket
+proves neither. Blank fields denote an unobserved population. Reproduce
+with `python3 -B models/admission_observations.py room RUN=DATA`.
