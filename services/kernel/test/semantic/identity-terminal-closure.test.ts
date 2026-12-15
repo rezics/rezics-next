@@ -287,7 +287,7 @@ for (const boundary of [
     const db = await isolatedDeployment();
     try {
       const ids = await seedChain(db, 2);
-      const [a, , terminal] = ids as [string, string, string];
+      const [a, successor, terminal] = ids as [string, string, string];
       await db.install();
       const lost = new Error(`test loses committed ${boundary} result`);
       let injections = 0;
@@ -324,11 +324,23 @@ for (const boundary of [
             WHEN $2::text='export' THEN EXISTS (
               SELECT 1 FROM semantic.identity_epoch_bootstrap_page b
               WHERE b.partition_no=n.partition_no AND b.transaction_id=n.transaction_id AND b.xmin=n.xmin)
-            WHEN $2::text IN ('hold','install','ack') THEN EXISTS (
+            WHEN $2::text='hold' THEN EXISTS (
+              SELECT 1 FROM semantic.identity_epoch_mapping m
+              JOIN semantic.identity_epoch_mapping_generation g
+                ON g.partition_no=n.partition_no AND g.generation=m.closure_ticket_reservation
+                  AND g.job_id=g.generation AND g.closure_source_pool AND g.closure_copies>0 AND g.xmin=n.xmin
+              JOIN semantic.identity_epoch_mapping a
+                ON a.route=$6 AND a.original=$3 AND a.closure_enrollment=m.closure_successor_ticket
+                  AND a.closure_immediate=m.original AND a.closure_state='exporting'
+              JOIN semantic.identity_epoch_native_commit h
+                ON h.partition_no=a.route/16 AND h.transaction_id=a.closure_hold_transaction
+                  AND h.purpose='bootstrap' AND h.xmin::text=a.closure_hold_xid AND h.epoch=a.owner_epoch
+              WHERE m.route=$5 AND m.original=$4 AND m.route/16=n.partition_no AND m.owner_epoch=n.epoch
+                AND m.closure_successor_original=a.original AND m.xmin=n.xmin)
+            WHEN $2::text IN ('install','ack') THEN EXISTS (
               SELECT 1 FROM semantic.identity_epoch_mapping m
               WHERE m.route BETWEEN n.partition_no*16 AND n.partition_no*16+15
                 AND m.original=$3 AND m.xmin=n.xmin AND CASE $2::text
-                  WHEN 'hold' THEN m.closure_hold_transaction=n.transaction_id
                   WHEN 'install' THEN m.closure_install_transaction=n.transaction_id
                   WHEN 'ack' THEN m.closure_ack_transaction=n.transaction_id END)
             WHEN $2::text IN ('receive','promote') THEN EXISTS (
@@ -341,7 +353,7 @@ for (const boundary of [
          FROM semantic.identity_epoch_native_commit n JOIN core.partition p
            ON (p.partition_no,p.epoch,p.position)=(n.partition_no,n.epoch,n.position)
          WHERE n.partition_no=$1 AND n.purpose='bootstrap'`,
-        [failure.partition, boundary, a],
+        [failure.partition, boundary, a, successor, routeOf(successor), routeOf(a)],
       );
       expect(committed.rows).toHaveLength(1);
       const native = committed.rows[0]!;
@@ -437,7 +449,9 @@ test('cancelled first fill releases its successor ticket from the changed origin
     const replacement = await seedLegacyRoot(db, 0x73a0);
     await db.install();
     let cancelledEnrollment: string | null = null;
-    await atBoundary(
+    // The original page still describes h. The peer below withdraws that
+    // exporting Source and dirties h+1 before this ACK can accept custody.
+    const cut = atBoundary(
       db,
       'hold',
       'after-commit',
@@ -451,13 +465,33 @@ test('cancelled first fill releases its successor ticket from the changed origin
         ).rows[0]!;
         expect(held.closure_successor_original).toBe(a);
         cancelledEnrollment = held.closure_successor_ticket;
+        // The exact generation must still reject a refund without a native origin.
+        await expect(
+          db.admin.query(
+            `UPDATE semantic.identity_epoch_mapping_generation g SET closure_copies=closure_copies-1
+            FROM semantic.identity_epoch_mapping m
+            WHERE m.route=$1 AND m.original=$2 AND m.closure_enrollment=$3 AND m.closure_state='exporting'
+              AND g.partition_no=m.route/16 AND g.generation=m.closure_source_reservation`,
+            [routeOf(a), a, cancelledEnrollment],
+          ),
+        ).rejects.toMatchObject({
+          code: 'P0001',
+          message: 'identity_epoch_unavailable',
+          where: expect.stringContaining('semantic.capture_identity_epoch_mapping_state_erasure'),
+        });
         await appendEdge(db, a, replacement);
         expect(
           (
             await db.admin.query(
-              `SELECT closure_cancelled_successor FROM semantic.identity_epoch_mapping
-        WHERE route=$1 AND original=$2`,
-              [routeOf(a), a],
+              `SELECT m.closure_cancelled_successor FROM semantic.identity_epoch_mapping m
+              JOIN semantic.identity_epoch_native_commit n ON n.partition_no=m.route/16
+                AND n.transaction_id=m.closure_withdraw_transaction AND n.purpose='bootstrap'
+                AND n.xmin::text=m.closure_withdraw_xid AND n.epoch=m.owner_epoch
+              JOIN semantic.redirect r ON (r.route,r.subject_id)=(m.route,m.original)
+                AND r.recorded_transaction_id=n.transaction_id AND r.xmin=n.xmin AND r.target=$4
+              WHERE m.route=$1 AND m.original=$2 AND m.closure_enrollment=$3
+                AND m.closure_source_reservation IS NULL AND m.closure_state='withdrawn'`,
+              [routeOf(a), a, cancelledEnrollment, replacement],
             )
           ).rows,
         ).toEqual([{ closure_cancelled_successor: true }]);
@@ -470,7 +504,27 @@ test('cancelled first fill releases its successor ticket from the changed origin
       home(b),
       a,
     );
+    await expect(cut).rejects.toMatchObject({
+      code: 'identity_epoch_unavailable',
+      message: 'Bootstrap owner or native custody unavailable',
+    });
     expect(cancelledEnrollment).not.toBeNull();
+    expect(
+      (
+        await db.admin.query(
+          `SELECT 1 FROM semantic.identity_epoch_bootstrap_row r
+        JOIN semantic.identity_epoch_bootstrap_page p USING(partition_no,transaction_id)
+        JOIN semantic.identity_epoch_dirty d USING(route,original)
+        JOIN semantic.identity_epoch_mapping m USING(route,original)
+        WHERE r.route=$1 AND r.original=$2 AND r.closure_enrollment=$3
+          AND NOT p.acknowledged AND NOT r.closure_complete
+          AND d.revision>r.source_revision AND d.revision>d.captured_revision
+          AND m.closure_enrollment=r.closure_enrollment AND m.closure_state='withdrawn'
+          AND m.closure_cancelled_successor AND m.closure_ack_transaction IS NULL`,
+          [routeOf(a), a, cancelledEnrollment],
+        )
+      ).rowCount,
+    ).toBe(1);
     // Only A is driven here. B's native command is reached by A's retained
     // cancellation; it does not depend on a separate B worker invocation.
     await stepIdentityEpochBootstrap(db.pool, home(a));

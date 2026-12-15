@@ -1124,7 +1124,12 @@ async function cancelUnpublished(tx: CommandTransaction, current: Source, claim:
     WHERE route=$1 AND original=$2`,
     [current.route, current.original, claim, command.transactionId],
   );
-  if (current.closure_source_reservation) await releaseCopies(tx, current.closure_source_reservation, 1);
+  if (current.closure_source_reservation) {
+    // The deferred generation capture needs this cancelling command's native
+    // origin even for a producer that adds no account roles of its own.
+    bindSemanticProducerRoles(tx, []);
+    await releaseCopies(tx, current.closure_source_reservation, 1);
+  }
   await tx.query(
     `UPDATE semantic.identity_epoch_bootstrap_home SET needs_work=true,sealed_generation=NULL,
     sealed_transaction_id=NULL,sealed_epoch=NULL,sealed_position=NULL WHERE partition_no=$1`,
