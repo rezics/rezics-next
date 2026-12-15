@@ -4490,6 +4490,12 @@ cannot be associated with an account after migration; they contain no identifier
   reservation, one target-home ticket transaction and one board activation transaction. The legacy hash handoff
   adds at most one actor point read/update/delete. The normal command then uses its existing target-home Access,
   receipt and write path.
+- Realm participation costs one `realm:participate` evaluation per posting attempt at the same authoritative
+  time as its live `thread:create` or `post:create` check. A fresh opening or reply uses two attempts, one for
+  receipt preflight and one for the write. Even at zero interval, admission fences a concurrent policy change.
+  An existing receipt ends the request after the first attempt. Each transaction retry requires fresh evidence.
+  [Realm participation coverage](../../test/content/realm-participation.test.ts) checks these time identities
+  on creation and replay and repeats the opening bound as unrelated Realms, memberships and bans grow.
 - Bound: at most 20 slow-protocol statements over three sequential checkouts, plus the existing bounded Access
   evidence/formula and command executor work; at most one selected actor, one permit and one ticket. The legacy
   handoff may inspect two actor keys. No thread, account, permit-history or board enumeration; indexed blocks are
