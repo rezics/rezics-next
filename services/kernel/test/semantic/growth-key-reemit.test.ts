@@ -462,7 +462,14 @@ async function checkDirection(direction: 'holder' | 'target') {
           },
           { from: previous, to: scale },
         );
-        await seedSemanticPopulation(db, unrelated.population, { from: previous * 500, to: scale * 500 });
+        // Report only completed loads. Keep the seeder's 1,000-ordinal batch boundaries
+        // and restore the counters once for the entire scale before checkGrowth settles it.
+        const range = { from: previous * 500, to: scale * 500 };
+        const { finish, ...population } = unrelated.population;
+        const progressInterval = 256_000;
+        for (let from = range.from; from < range.to; from += progressInterval)
+          await seedSemanticPopulation(db, population, { from, to: Math.min(from + progressInterval, range.to) });
+        await finish?.(db.admin, range);
         // Two fixed filter rows per link fill a 100-row page even at degree 64. The qualifier fanout
         // stays two and the mirror partition count stays one at every scale; no small-page allowance.
         degree = scale;
