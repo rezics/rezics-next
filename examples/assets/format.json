@@ -1,0 +1,4 @@
+{
+  "property": { "id": "schema:encodingFormat" },
+  "value": { "type": "value", "content": "glTF" }
+}
