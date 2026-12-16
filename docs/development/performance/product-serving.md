@@ -292,8 +292,8 @@ columns charge the complete drain per second of offered traffic.
 
 After recording all three offers per deployment, run
 `python3 -B models/mixed_floors.py --placement liveSplitB verifiedSplitB`
-from this directory. It requires a matched host, logical CPU count and
-quota and reports the second run minus the first. Check the actual masks,
+from this directory. It requires a matched host, logical CPU set and
+quota and reports the second run minus the first. Check service settings,
 population and revision separately before attributing a difference to
 placement. The [eligibility rule](models/mixed_floors.py) applies to each
 offer independently. Preserve the two deployment outcomes when a repeat

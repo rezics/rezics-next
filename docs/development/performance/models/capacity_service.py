@@ -145,6 +145,7 @@ def role_service(rows, start, end, cost):
     # Cgroup clocks are read consecutively. The signed reconciliation can be
     # slightly negative. Do not clamp or assign the difference to the engine.
     return dict(cpu_count=cores, primary_count=len(primary), publisher_count=len(publisher),
+                primary_mask=first['primary'], publisher_mask=first['publisher'],
                 worker=worker, engine=engine, primary=cost['total'] - worker - engine,
                 postgres=cost['postgres'], total=cost['total'], residual=cost['remaining'] - engine,
                 api=api, other_app=cost['application'] - worker - api)
@@ -205,7 +206,7 @@ def reduce_arm(name, path, resource_report=False, role_report=False):
             # seconds would make a slower recovery appear cheaper.
             divisor = elapsed if period == 'offer' else 1000 * arm['seconds']
             for key, value in role_service(usage, start, stop, delta).items():
-                if key.endswith('_count'):
+                if key.endswith(('_count', '_mask')):
                     row[key] = value
                 else:
                     row[period + '_' + key + '_cores'] = round(value / (1000 * divisor), 4)

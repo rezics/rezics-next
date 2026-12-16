@@ -92,24 +92,30 @@ def deployment(name):
     limits = [r for r in read('shared_cpu') if r['series'] == name and r['phase'] == 'offer']
     if len(trials) != 3:
         raise ValueError(f'Expected three live offers for {name}')
+    if len({(c['primary_mask'], c['publisher_mask']) for c in costs}) != 1:
+        raise ValueError(f'Changed placement within {name}')
     for index, ((host, arm, w, p), c, limit) in enumerate(zip(trials, costs, limits, strict=True)):
         if (arm != index or str(arm) != limit['arm'] or limit['births'] != w['births']
                 or any(w[k] != c[k] for k in w.keys() & c.keys())
                 or w['seconds'] != '90' or w['rate'] != '1010'):
             raise ValueError(f'Unmatched live placement {name} offer {arm}')
-        fixed = (host, c['cpu_count'], limit['shared_quota_us'], limit['period_us'])
+        masks = [frozenset(map(int, c[f'{role}_mask'].split(','))) for role in ('primary', 'publisher')]
+        cpus = masks[0] | masks[1]
+        if len(cpus) != int(c['cpu_count']) or min(cpus) < 0:
+            raise ValueError(f'Inconsistent CPU set in {name}')
+        fixed = (host, cpus, limit['shared_quota_us'], limit['period_us'])
         yield fixed, c, w, qualified(w, p)
 
 
 def compare(first, second):
-    """Compare only equal CPU counts and bandwidth on one host.
+    """Compare the same logical CPUs and bandwidth on one host.
 
-    The operator must also verify the revision, population, CPU identities,
-    service configuration and duration from the deployment records.
+    The operator must also verify the revision, population and service
+    configuration from the deployment records.
     """
     a, b = (list(deployment(n)) for n in (first, second))
     if len({row[0] for row in a + b}) != 1:
-        raise ValueError('Changed host, processor count or CPU limit')
+        raise ValueError('Changed host, processors or CPU limit')
     for name, rows in ((first, a), (second, b)):
         print(name, 'qualified', sum(r[3] for r in rows), '/', len(rows),
               'failed', sum(int(r[2]['failed']) for r in rows))
