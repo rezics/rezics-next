@@ -1889,16 +1889,25 @@ Assign 600 ms bins by their end, bound each offer by the nearest starting
 sample and its settled drain, and keep the sampling costs. A backend lost
 in flight leaves its class unpriced. Its CPU remains in the machine totals.
 These nested costs and application callbacks can overlap. In particular
-the writer's database intervals also include account work before acquisition.
+the writer's database CPU includes account work before acquisition.
+
+For runnable time only, separate all initial account checks. In a later B
+run six such groups showed 127,566 ms of runnable increments across just
+28.56 ms elapsed after the read controls. Smaller violations also occurred on
+A. The counters cannot price those intervals. Preserve the raw account
+increments, elapsed totals and number of inconsistent bins separately.
+Do not infer the source of a delay from this counter. The
+[reducer](models/command_service.py) rejects a CPU overrun in either
+population or run plus wait above elapsed in the remaining groups.
 
 | Run and arm | Timely creates/s | Aborts per original | Held ms | Writer PG CPU ms | Of which install ms | Writer PG runnable ms | Worker PG CPU ms | In-offer CPU pressure |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Phase, writes | 98.43 | 0.178 | 33.35 | 18.37 | 12.35 | 3.87 | 17.25 | 18.55% |
-| Phase, mixed 1 | 83.68 | 0.078 | 47.53 | 18.37 | 12.35 | 11.42 | 18.19 | 45.53% |
-| Phase, mixed 4 | 86.47 | 0.088 | 46.03 | 18.23 | 12.28 | 10.49 | 18.16 | 43.03% |
-| Point, writes | 94.97 | 0.180 | 38.27 | 20.20 | 13.52 | 4.69 | 19.23 | 21.57% |
-| Point, mixed 1 | 76.67 | 0.074 | 51.91 | 19.23 | 12.91 | 13.34 | 20.02 | 47.51% |
-| Point, mixed 4 | 82.52 | 0.074 | 47.85 | 18.49 | 12.46 | 11.30 | 18.94 | 44.35% |
+| Phase, writes | 98.43 | 0.178 | 33.35 | 18.37 | 12.35 | 3.75 | 17.25 | 18.55% |
+| Phase, mixed 1 | 83.68 | 0.078 | 47.53 | 18.37 | 12.35 | 11.15 | 18.19 | 45.53% |
+| Phase, mixed 4 | 86.47 | 0.088 | 46.03 | 18.23 | 12.28 | 10.27 | 18.16 | 43.03% |
+| Point, writes | 94.97 | 0.180 | 38.27 | 20.20 | 13.52 | 4.53 | 19.23 | 21.57% |
+| Point, mixed 1 | 76.67 | 0.074 | 51.91 | 19.23 | 12.91 | 13.01 | 20.02 | 47.51% |
+| Point, mixed 4 | 82.52 | 0.074 | 47.85 | 18.49 | 12.46 | 11.03 | 18.94 | 44.35% |
 
 Times are per physical original, including failed attempts. Pressure is
 the fraction of the in-offer sample interval with at least one runnable
@@ -1909,10 +1918,10 @@ remained below 0.1%. See the [raw totals](models/command_service.csv).
 The prediction from C failed on A. Even granting each avoided retry the
 cost of a whole average original would recover less than 0.7 occupied
 ms per original in either mixed comparison. The first mixed window used
-0.86 more writer PG CPU ms, 1.92 more writer runnable ms and 1.83 more
+0.86 more writer PG CPU ms, 1.86 more writer runnable ms and 1.83 more
 worker PG CPU ms. The first difference was already larger in the writes
 control. The paired read prices stayed close. In the second mixed window
-the respective increases were 0.26, 0.81 and 0.78 ms. This distinguishes
+the respective increases were 0.26, 0.76 and 0.78 ms. This distinguishes
 the narrow dependency removed on C from a change in the service price
 of surviving work. Independent deployments cannot assign all those
 differences to the predicate.
@@ -1956,3 +1965,43 @@ Recompute with `python3 -B models/command_service.py NAME=RETURNED_DIRECTORY`
 for each complete series. Use the same arguments to
 `python3 -B models/rank_rebuilds.py` to count the [physical openings and
 successful pairs](models/rank_rebuilds.csv) in the same offers.
+
+## Can the whole service meet the floor at the same time?
+
+Use three separate tests. With N active writers and measured ms per
+physical creation H, require 100 H / 1,000 ≤ N for the mean alone.
+Reprice the entire machine including rejected attempts and recovery.
+Finally, trace arrivals minus successful completions over short intervals.
+The waiting and active jobs have to fit in physical places, on their
+original clocks. A quiet machine can still fail the last condition.
+
+For the disposable `elasticPriceB` check, keep the ranked replacement
+policy and the same private observations. Fund 48 active jobs split
+9/9/24/6 across the two public entries, Search and creation, with 18
+data connections split 4/4/4/6. Divide 256 waiting positions as
+32/32/112/80. Allow up to 96 outstanding transfers from each entry
+to each destination, retaining the original shared body limit.
+Keep four bearer and four health permits, two funded returns and
+18 worker sessions including 10 for relations. The
+[64-position comparison](models/visit_balance.csv) remains a sensitivity.
+
+Offer 101 creations/s, then 1,010 mixed, 909 reads twice, and 1,010
+mixed. Each window lasts 60 s on one deployment with a growing population.
+This offer leaves one percent for work completing after the window.
+Keep the same absolute class floors, all public checks, no missed arrivals
+and zero errors. Changing the offer and budget together tests feasibility.
+It cannot isolate a speedup or establish single-A capacity.
+
+| B mixed window | Timely Detail / Search / Create per s | Refused | Finished late | Held ms per physical original | In-offer cores | Both by 15 s | Matched probes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before reads | 755.95 / 151.32 / 100.95 | 85 | 22 | 34.71 | 9.38 | 6,070 | 9/9 |
+| After reads | 757.38 / 151.20 / 100.85 | 0 | 34 | 35.29 | 9.22 | 6,070 | 9/9 |
+
+Both read offers passed. The second mixed offer passed with 6,051 timely
+durable acknowledgements. The first failed. All 85 refused visits were
+primary Detail arrivals in the first 400 ms. The creation-only offer
+also lost 165 originals. [Physical delivery](models/window_service.csv)
+finished within 2.123 and 2.108 s in the mixed offers. Remaining risks
+include first use, sustained service without read controls and different
+CPU prices on the target host. Score an independent deployment starting
+with mixed traffic, including the first window.

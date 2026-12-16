@@ -107,7 +107,8 @@ def measure(label, path):
     for phase, lo, hi in (('opening', 0, 50), ('remaining', 50, arm['seconds'] * 10)):
         for name, counts in (('issued', originals), ('answered', replies), ('refused', refused)):
             out[f'{phase}_{name}'] = sum(n for t, n in counts.items() if lo <= t < hi)
-        # Two entries, at most 32 outstanding command transfers apiece.
+        # Fixed reference of 32 transfers at each of two entries. This is
+        # a sensitivity even for deployments with more physical places.
         size, time = pressure(originals, replies, lo, hi, 64, 20)
         out[f'{phase}_need_64'] = size
         out[f'{phase}_need_2s'] = time

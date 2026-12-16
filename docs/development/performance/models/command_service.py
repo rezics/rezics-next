@@ -39,6 +39,31 @@ def family(role, name):
     raise ValueError('Unknown listener')
 
 
+def writer_counter(name, cpu, wait, elapsed):
+    """Keep account checks separate even when their raw counter looks plausible.
+
+    The first account call on a previously idle connection can absorb a
+    runnable increment longer than its entire observation. Do not clip it
+    or charge it to the command. Preserve the raw bill and its support.
+
+    >>> writer_counter('local/access.account', 420000, 128000000000, 3.4)
+    'account'
+    >>> writer_counter('local/access.account', 420000, 150000, 3.4)
+    'account'
+    >>> writer_counter('local/set', 420000, 3000000, 3.4)
+    Traceback (most recent call last):
+        ...
+    ValueError: Unpriced writer scheduling interval
+    """
+    if cpu > elapsed * 1e6:
+        raise ValueError('Unpriced writer CPU interval')
+    if name == 'local/access.account':
+        return 'account'
+    if cpu + wait > elapsed * 1e6:
+        raise ValueError('Unpriced writer scheduling interval')
+    return 'writer'
+
+
 def permits(observations, births):
     """Use the quiet interval between offers to include setup births.
 
@@ -115,7 +140,11 @@ def measure(label, root):
                 bill['groups'] += groups
                 bill['sends'] += sends
                 if b['role'] == 'create':
-                    bill['writer_wait'] += wait
+                    kind = writer_counter(name, cpu, wait, elapsed)
+                    bill[kind + '_wait'] += wait
+                    if kind == 'account':
+                        bill['account_elapsed'] += elapsed
+                        bill['account_overruns'] += int(cpu + wait > elapsed * 1e6)
                     bill['flight_ms'] += elapsed
         if any(counts[k] for k in ('extra', 'lost', 'unmatched', 'missed')):
             raise ValueError('Missing backend or invalid observation')
@@ -146,6 +175,9 @@ def measure(label, root):
                    outside_ms=round(counts['outsideNs']/1e6, 3),
                    **{k+'_ms': '' if k in missing else round(bill[k]/1e6, 3) for k in categories},
                    writer_wait_ms='' if 'writer' in missing else round(bill['writer_wait']/1e6, 3),
+                   account_raw_wait_ms='' if 'writer' in missing else round(bill['account_wait']/1e6, 3),
+                   account_elapsed_ms='' if 'writer' in missing else round(bill['account_elapsed'], 3),
+                   account_overruns=bill['account_overruns'],
                    flight_ms='' if 'writer' in missing else round(bill['flight_ms'], 3),
                    **pressure(samples, start, arm['seconds']))
 
