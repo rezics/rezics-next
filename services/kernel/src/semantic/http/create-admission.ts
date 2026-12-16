@@ -1,5 +1,5 @@
 import { channel } from 'node:diagnostics_channel';
-import { requireLiveJob, type Admission, type AdmissionYield, type JobContext } from '../../http/admission.ts';
+import { requireEntry, type Admission, type AdmissionYield, type JobContext } from '../../http/admission.ts';
 import { AdmissionRefusal } from '../../http/problem-error.ts';
 
 type Waiter = {
@@ -98,17 +98,16 @@ class Writers {
   }
 
   private enter(context: JobContext, home: number | undefined) {
-    requireLiveJob(context);
+    const until = requireEntry(context, 'normal');
     if (this.active < this.limit) return this.start(home, 0, 0);
     // Leave queue space for readers and their continuations under a write burst.
     this.constrained = true;
     const release = this.queue.size < this.admission.normalWaitShare && this.admission.reserveNormalFollower(context);
     if (!release) throw new AdmissionRefusal({ lane: 'normal', stage: 'entry', reason: 'lane_queue_full' });
-    // A full queue can otherwise spend every grant starting a command at its
-    // deadline. Leave a quarter of the remaining budget for actual service.
-    // A promoted original keeps its full deadline, including on a retry.
+    // Mounted requests already paid for verification. Only direct callers
+    // without an arrival budget start their allowance at this queue.
     const now = Date.now();
-    const startBy = context.deadline - Math.ceil((context.deadline - now) / 4);
+    const startBy = context.admitBy === undefined ? until - Math.ceil((until - now) / 4) : until;
     return new Promise<ReturnType<Writers['start']>>((resolve, reject) => {
       const expired = () => waiter.fail(new AdmissionRefusal({ lane: 'normal', stage: 'entry', reason: 'deadline' }));
       const aborted = () =>

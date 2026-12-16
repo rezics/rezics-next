@@ -384,11 +384,12 @@ Only the four-worker `subjects` placement accepts the following two controls.
   The single shared body budget uses at most 32 permit and 32 queue
   contributions plus the same two large bodies, regardless of queue size.
   Neither transfer nor admission resets the original request deadline.
-  A Book waiting for an active writer can spend at most three quarters of
-  its remaining request budget in that queue. The timer and grant handoff
-  both enforce the cutoff. A late handoff releases the place and reports
-  overload before write preflight. An immediately admitted or promoted
-  command keeps its original deadline through contention and retry.
+  Subject creation reserves the last quarter of the original HTTP budget
+  for execution. Verification, waiting for a Book writer and entering
+  Normal share one cutoff. Each checks it when a place becomes available
+  and before work starts, even if the expiry timer is late. A late handoff
+  releases the place and reports overload before write preflight. After
+  entry the command keeps its full deadline through contention and retry.
 
 For example, 48 permits, 19 data sessions, six writers and `32,112,80`
 fund 9/9/24/6 active jobs, 4/4/4/7 sessions and 32/32/112/80 waiters.

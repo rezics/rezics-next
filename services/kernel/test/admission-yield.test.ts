@@ -105,6 +105,60 @@ test('a late Book promotion leaves the grant to a viable writer without changing
   }
 });
 
+test('a signed original spends one entry window across verification and writing, including delayed timers', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, bearer: 1, queue: 6 });
+  const clock = spyOn(Date, 'now').mockReturnValue(10_000);
+  const older = { deadline: 12_000, admitBy: 11_500 };
+  const fresh = { deadline: 13_000, admitBy: 12_500 };
+  const entered = gate();
+  const hold = gate();
+  const writing = gate();
+  const calls: string[] = [];
+  const verify = (job: JobContext, name: string) =>
+    admission.verify(job, true, async () => {
+      calls.push(name);
+    });
+  const create = (job: JobContext, name: string) =>
+    runSubjectCreation(admission, job, 'schema:Book', 1, async (permit) => {
+      calls.push(name);
+      if (name === 'active') {
+        entered.open();
+        await writing.opened;
+        // A contention retry belongs to the already admitted original.
+        await permit(async () => {}, { reserveReturn: true });
+        calls.push('returned');
+      }
+      return { replayed: false };
+    });
+  try {
+    const bearer = admission.verify(older, true, () => hold.opened);
+    const active = create(older, 'active');
+    await entered.opened;
+    const stale = verify(older, 'too late').catch((e: unknown) => e);
+    const next = verify(fresh, 'verified');
+    clock.mockReturnValue(11_400);
+    const queued = create(older, 'late write').catch((e: unknown) => e);
+    clock.mockReturnValue(11_500);
+    hold.open();
+    writing.open();
+    const [, , rejected, , refused] = await Promise.all([bearer, active, stale, next, queued]);
+    expect(rejected).toMatchObject({ admission: { lane: 'bearer', reason: 'deadline' } });
+    expect(refused).toMatchObject({ admission: { lane: 'normal', reason: 'deadline' } });
+    await expect(create(older, 'late direct')).rejects.toMatchObject({ admission: { reason: 'deadline' } });
+    const stalled = verify({ deadline: 13_000, admitBy: 11_501 }, 'stalled');
+    clock.mockReturnValue(11_501);
+    await expect(stalled).rejects.toMatchObject({ admission: { lane: 'bearer', reason: 'deadline' } });
+    await create(fresh, 'fresh');
+    expect(calls.sort()).toEqual(['active', 'fresh', 'returned', 'verified']);
+    expect([admission.waiting, admission.running.normal, admission.running.bearer]).toEqual([0, 0, 0]);
+    expect(older.deadline).toBe(12_000);
+  } finally {
+    hold.open();
+    writing.open();
+    clock.mockRestore();
+  }
+});
+
 test('conflicted Book writers wait before checkout, release aborted slots and grow again after clean commits', async () => {
   const admission = new Admission({ permits: 8, reserved: 1, queue: 12 });
   const birth = (work: (conflict: () => void) => Promise<void>, context: JobContext = later()) =>

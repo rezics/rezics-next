@@ -6,7 +6,12 @@ export const ADMISSION_RETURN_LIMIT = 2;
 const CONTINUATION_INTERVAL = 4;
 
 export type AdmissionLane = 'normal' | 'reserved';
-export type JobContext = { deadline: number; signal?: AbortSignal };
+export type JobContext = {
+  deadline: number;
+  signal?: AbortSignal;
+  /** Last entry time across queues. A funded return keeps the original deadline. */
+  admitBy?: number;
+};
 
 type AdmissionWork = AdmissionLane | 'bearer';
 
@@ -24,6 +29,7 @@ type Waiter = {
   queue: WaitQueue;
   stage: AdmissionRefusalDetails['stage'];
   context: JobContext;
+  until: number;
   resolve: (release: () => void) => void;
   reject: (reason: unknown) => void;
   timer: ReturnType<typeof setTimeout>;
@@ -54,6 +60,14 @@ function abortReason(signal: AbortSignal): unknown {
 export function requireLiveJob(context: JobContext): void {
   if (context.signal?.aborted) throw abortReason(context.signal);
   if (context.deadline <= Date.now()) throw overloaded();
+}
+
+export function requireEntry(context: JobContext, lane: AdmissionWork): number {
+  requireLiveJob(context);
+  if (context.admitBy === undefined) return context.deadline;
+  const until = Math.min(context.admitBy, context.deadline);
+  if (!(until > Date.now())) throw new AdmissionRefusal({ lane, stage: 'entry', reason: 'deadline' });
+  return until;
 }
 
 export class Admission {
@@ -282,6 +296,8 @@ export class Admission {
     };
     if (held) this.normalJobs.set(yieldPermit, held);
     try {
+      // An immediately available permit can still resume behind queued work.
+      if (stage === 'entry' && context.admitBy !== undefined) requireEntry(context, lane);
       return await job(yieldPermit);
     } finally {
       finished = true;
@@ -299,7 +315,8 @@ export class Admission {
     context: JobContext,
     stage: AdmissionRefusalDetails['stage'],
   ): Promise<() => void> {
-    requireLiveJob(context);
+    const until = stage === 'entry' ? requireEntry(context, lane) : context.deadline;
+    if (stage !== 'entry') requireLiveJob(context);
     const available = this.available(lane);
     if (available) {
       this.active[lane]++;
@@ -322,13 +339,14 @@ export class Admission {
     }
 
     return new Promise((resolve, reject) => {
-      const remaining = Math.max(0, context.deadline - Date.now());
+      const remaining = Math.max(0, until - Date.now());
       const queue = continuation ? this.continuations : this.queues[lane];
       const waiter: Waiter = {
         lane,
         queue,
         stage,
         context,
+        until,
         resolve,
         reject,
         timer: setTimeout(
@@ -405,7 +423,7 @@ export class Admission {
         waiter.reject(abortReason(waiter.context.signal));
         continue;
       }
-      if (waiter.context.deadline <= Date.now()) {
+      if (waiter.until <= Date.now()) {
         waiter.reject(new AdmissionRefusal({ lane, stage: waiter.stage, reason: 'deadline' }));
         continue;
       }
