@@ -10,7 +10,12 @@ Tune a component only when it can close a measured gap on a complete visit.
 
 ## Can one machine sustain the product?
 
-**A has not passed the mixed gate.** Count an original once after an authorised,
+**Keep separate concurrency budgets on shared CPUs. Neither host has
+established repeatable capacity.** The full B deployment passed once.
+Its repeat refused creations under sustained load. A missed the creation
+floor with both placements. Keep the acceptance target on A.
+
+Count an original once after an authorised,
 durable answer. Charge the same deployment for both deliveries, current disclosure
 and recovery. Score the three useful rates in the same interval. The least of
 Detail / 0.75, complete Search / 0.15 and timely Create / 0.10 limits the mix.
@@ -31,7 +36,9 @@ an earlier lost visit.
 | B, [`liveSplitB`](#can-a-live-catalogue-sustain-all-three-rates), live population on 11 plus 4 CPUs | 90 | 100.94 / 100.93 / 100.80 | 151.36 | 3/3 |
 | B, `verifiedSplitB`, repeat on 11 plus 4 CPUs | 90 | 100.84 / 96.66 / 100.39 | 151.31 | 1/3 |
 | B, [`verifiedFullB`](#should-publication-own-four-cpus), same 15 CPUs shared | 90 | 100.96 / 100.81 / 100.53 | 151.23 | 3/3 |
+| B, `releaseFullB`, 15 shared with the single-page proof | 90 | 100.94 / 100.94 / 96.98 | 151.34 | 2/3 |
 | A, `verifiedShareA`, same live population on all 12 CPUs | 90 | 78.88 / 81.89 / 77.96 | 149.61 | 0/3 |
+| A, `verifiedSplitA`, same 12 CPUs split 10 plus 2 | 90 | 64.96 / 55.52 / 53.76 | 129.27 | 0/3 |
 
 All rows offered 1,010 visits/s. [Visit ledger](models/window_service.csv) ·
 [Public probes](models/public_discovery.csv) · [Whole service](models/capacity_service.csv).
@@ -200,7 +207,34 @@ The worker and engine used 1.39 of their four assigned CPUs on average in
 the split interval. The primary could never use their remaining capacity.
 The pressure clock covers all tasks. It cannot identify which writer
 waited. Separate deployments also leave time and background load uncontrolled.
-Keep the shared configuration as the repeat candidate.
+
+With the [single-page proof](search-service.md#why-can-the-only-matching-work-still-be-missing)
+at `e83b4ea6e9b83`, `releaseFullB` kept this CPU set and all 18 service
+and workload settings. All 27,043 physical creations met both deadlines
+within 7.168 seconds. All 34 probes succeeded. The third offer refused
+264 creations. Its Create p95 was 1,177 ms after 455 and 176 ms.
+During that offer the database processed fewer transactions than in
+`verifiedFullB`. At the mean price that accounted for −0.158 core,
+while the change in average cost added 0.399 core. The whole check
+consumed an additional 0.433 core. A successful query and a timely
+physical copy each leave the refused creations unresolved.
+
+The third offer's first refused Create started in the 45.5–45.6 s bin
+in `steps.json`. The 264 refusals took 2,740 ms in total and at most
+125 ms each. At 30, 40 and 50 seconds the accumulated difference
+between started and finished Create requests was 6, 27 and 94.
+The Book writer can reserve [half the waiting room](../../../services/kernel/src/http/admission.ts),
+96 of 192 places here. Outstanding HTTP calls also include active work,
+verification and transport. A refusal at this point needs no full request
+timeout. An extra place cannot pay for a missing completion.
+
+The [pressure ledger](models/capacity_pressure.csv) shows 42,202 major
+faults in this interval. During seconds 50–60 the oldest pending Subject
+reached five seconds at the closing sample. Even the successful
+`verifiedFullB` saw substantial reclaim. Check one larger working set
+allowance on this B revision with the same processors. If reclaim falls
+without a complete service recovery, reject extra memory as a sufficient
+remedy. Low memory pressure already accompanied severe failures on A.
 
 The difference was present **before the scored readers arrived**.
 The same [online intake](../../../services/kernel/test/performance/support/signed-book-population.ts)
@@ -216,11 +250,13 @@ To test whether this is a useful warning, divide intake time by the
 876 groups. Compare the result with the six-position allowance of
 59.41 ms at 101/s. The first two complete deployments on B took 55.82
 and 58.03 ms/group. The other B deployments took 67.36 and 67.98
-ms/group. This is a retrospective separation. For the pending fresh
-deployment on B and the other A placement, predict three complete
-offers below that line and at least one miss above. Reject the predictor
-on a counterexample. A slowest-of-four statistic on a different shape
-cannot replace measurement of the actual service.
+ms/group. This is a retrospective separation. Before reading the next
+returns, predict three complete offers below that line and at least one
+miss above. The B repeat took 73.88 ms/group and missed the third offer.
+The split on A took 79.06 and missed all three. Both fit that warning.
+The A split was faster during intake than A shared and markedly worse
+under mixed load. The warning cannot rank placements. Reject it on a
+counterexample. Keep the actual mixed service test.
 
 ### What must change on A?
 
@@ -237,6 +273,42 @@ seconds. Only 17 of 20 acknowledged probes became publicly discoverable
 in time. The three missing reads require a correction even if creation
 recovers. A correction confined to these probes cannot pay for the
 5,475 refusals.
+
+On the identical A revision, set aside CPUs 10 and 11 for publication.
+[The split](models/publication_cpu.csv) raised failed visits from 5,627
+to 15,433, with 49 missed arrivals. Its 11,293 refused creations include
+4,156 on the last offer. All 15,991 physical originals reached both
+destinations within 13.149 seconds. Eight further probe creations failed
+and only five of the 13 acknowledged probes reached both public surfaces
+in time. The last offer had 1,956 database transactions/s against 2,566
+when shared. Mean database CPU ms per transaction rose from 1.82 to
+2.28. The whole offer consumed 0.316 more cores. Splitting the existing
+capacity cannot carry the launch at these measured costs.
+
+**How big a change would justify another implementation?** On A the
+two [`widthControlA` read controls](models/capacity_service.csv) delivered
+the 909/s read mix with zero failed or missed arrivals. Their through-drain
+prices R were 4.208 and 4.494 cores. They come from another deployment
+and give two sensitivities. Let C include the complete mixed drain per
+offered second and x count timely creations/s. Hold R fixed and scale
+the remainder at its observed price per timely creation. At 100/s this
+costs `R + (C − R) × 100 / x` cores. Preserving the observed budget C
+would require `10 × (C − R) × (100 / x − 1)` fewer CPU ms per creation.
+
+| Shared A | Measured C | Projected cores at 100/s | CPU ms to remove per timely creation at C |
+| --- | ---: | ---: | ---: |
+| Opening | 9.48 | 10.82–10.90 | 13.36–14.13 |
+| Second | 9.32 | 10.38–10.45 | 10.67–11.30 |
+| Third | 9.26 | 10.60–10.69 | 13.47–14.28 |
+
+The price fits under the nominal 11-core ceiling with little margin.
+It exceeds the observed service in every interval. The calculation
+cannot establish that the additional CPU is schedulable, cover missed
+read results or guarantee the 60 ms writer allowance. It counts any
+change in reader cost as part of the incremental bill. Test a structural
+proposal only when it can remove that much work across the signed write
+and both deliveries, or explain how it obtains the missing service and
+shortens the occupied time. Keep the same read mix, disclosure and drain.
 
 ### How to repeat the placement comparison
 
