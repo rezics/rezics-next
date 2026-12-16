@@ -6,6 +6,9 @@ the private copies they actually use, and both physical Search results. A
 miss includes a refusal to start. An exhausted window, an unavailable exact
 result or a late commit cannot substitute for a successful visit.
 
+See [which offers passed](#which-offers-passed) for the host comparison and
+the cost of the work still repeated after an overloaded queue recovers.
+
 ## Which constraint survived integration?
 
 The [command and listener comparison](#does-the-faster-predicate-give-the-writer-enough-time)
@@ -2314,3 +2317,65 @@ with 3,500 additional Books. Readiness took 1,254.909 s. Its first
 40-second mixed offer passed at 757.40 / 151.28 / 100.93 per second,
 including both deadlines for 4,047 physical originals and all six
 public probes. This predates the cutoff and uses a different host.
+
+### Which offers passed?
+
+The [database controls](shared-subject-journeys.md#capacity-controls)
+passed on A. For the complete service, run
+`python3 -B models/mixed_floors.py` from this directory. The
+[reducer](models/mixed_floors.py) joins every mixed offer of at least
+1,000 visits/s to its own physical and public records. It counts a
+complete window only with native receipt evidence, the three timely
+floors, zero errors or missed starts, both physical deadlines, stable
+drain and a successful public observation for every attempted probe.
+It reports late visits separately. They cannot contribute to the floors.
+Series labels carry the host. Window numbers start at zero and include
+any preceding controls.
+
+Through `reserveA`, B cleared all three rate floors in 36 windows.
+Eight also met the remaining checks. These included 46,537 physical
+originals and 69 public probes. On the ordinary service in
+`elasticServiceB`, the opening minute failed 591 scheduled visits. The
+next **two consecutive minutes** served 757.38 / 151.33 / 100.95
+and 757.42 / 151.37 / 100.93 timely visits/s. All 12,140 physical
+originals reached both copies and all 18 probes succeeded. The other
+six windows include instrumented deployments. None of the A or C
+offers in that census reached all three floors. These are historical
+measurements across different builds and catalogues. Neither the
+fraction of passing windows nor the fastest window estimates reliability.
+
+### What remains after the queue recovers?
+
+In `reserveA` at `63e3a5fc8b5dc`, use the ordinary application on A with
+six active creators, a seventh session for account work, two entry
+listeners and one ranked listener. Start with 24 Books and 240 signing
+accounts. Offer 1,010/s for three minutes scored separately with drain
+between them. Compare the final 40 seconds of each minute with the
+[original deadline failures](#can-a-busy-creation-queue-stop-completing-originals).
+
+| Minute | Timely Detail / Search / Create per s | Scheduled failures | Create successes / deadline replies in last 40 s | CPU s through drain per offered s | Both within 15 s / physical | Publicly found / acknowledged / attempted |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 757.37 / 150.40 / 56.72 | 2,610 | 2,565 / 9 | 9.66 | 3,511 / 3,511 | 4 / 4 / 6 |
+| 2 | 757.42 / 149.60 / 67.85 | 1,916 | 2,812 / 0 | 9.74 | 4,177 / 4,177 | 4 / 4 / 7 |
+| 3 | 757.37 / 151.00 / 78.02 | 1,293 | 3,112 / 0 | 9.66 | 4,788 / 4,788 | 3 / 4 / 5 |
+
+The [deadline ledger](models/writer_deadline.csv) retains earlier
+refusals when there is insufficient time left to start. All three
+minutes still failed. The first and third used almost the same
+[total CPU](models/capacity_service.csv) to serve 3,403 and 4,681
+timely scheduled creations. The difference cannot be attributed to
+the cutoff from this sequence. The catalogue, connection and CPU
+conditions can all change between offers.
+
+The measurements separate two causes of low service. Granting
+expiring requests can consume a full pool without returning useful
+answers. The [one-writer reversal](#does-leaving-time-for-service-prevent-the-collapse)
+isolates this feedback. In the [six-writer A control](#what-does-another-active-writer-buy)
+with no interrupted creator connections, occupied time alone exceeded
+the six-place budget by 11.38 ms per timely reply. Use the **same**
+cohort to price attempts per useful original, CPU per attempt and
+waiting while holding each place. More simultaneous work can increase
+all three. The [whole machine](#would-a-hundredfold-speedup-of-the-writers-entire-database-work-suffice)
+must also pay for readers and both deliveries. A change that only
+frees seats cannot fix a saturated CPU, and one that only shortens
+the wait after commit cannot restore an earlier missed reply.
