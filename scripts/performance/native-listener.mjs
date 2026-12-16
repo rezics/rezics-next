@@ -128,7 +128,7 @@ function attach(pool, listener, record) {
         end(finished);
         // The rank query already returns a disclosure clock. Sample it in
         // the disposable listener without changing the plan or the payload.
-        if (!error && statement === 'search_public_book_session_v3') {
+        if (!error && statement === 'search_public_book_session_v4') {
           const at = result?.rows?.[0]?.atMs;
           if (Number.isSafeInteger(at)) {
             const span = (row.rankClock ??= { calls: 0, elapsed: 0, afterSample: 0 });

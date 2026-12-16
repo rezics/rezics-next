@@ -859,23 +859,9 @@ $$;
 --
 
 CREATE FUNCTION semantic.bump_title_input_home_revision(home integer) RETURNS void
-    LANGUAGE plpgsql
+    LANGUAGE sql
     AS $$
-DECLARE
-  writer xid8 := pg_current_xact_id();
-BEGIN
-  IF home IS NULL OR home < 0 OR home > 4095 THEN
-    RAISE EXCEPTION 'Invalid Semantic title-input home %', home USING ERRCODE = '23514';
-  END IF;
-  -- A restored stamp or an independently written tuple cannot suppress a change.
-  -- A tuple made by a subtransaction can conservatively advance again.
-  IF EXISTS (SELECT FROM semantic.title_input_home_revision h WHERE h.partition_no=home
-             AND h.writer_xid=writer AND h.xmin=writer::xid) THEN RETURN; END IF;
-  INSERT INTO semantic.title_input_home_revision(partition_no,revision,writer_xid)
-  VALUES(home,1,writer)
-  ON CONFLICT(partition_no) DO UPDATE
-    SET revision=semantic.title_input_home_revision.revision+1,writer_xid=EXCLUDED.writer_xid;
-END;
+  SELECT semantic.touch_title_input_home(home,NULL);
 $$;
 
 
@@ -889,8 +875,11 @@ CREATE FUNCTION semantic.bump_title_input_revision_all_homes() RETURNS trigger
 DECLARE
   writer xid8 := pg_current_xact_id();
 BEGIN
-  UPDATE semantic.title_input_home_revision SET revision=revision+1,writer_xid=writer
-    WHERE writer_xid IS DISTINCT FROM writer OR xmin<>writer::xid;
+  -- Truncation also covers a home touched by an earlier insert in this transaction.
+  UPDATE semantic.title_input_home_revision
+    SET revision=CASE WHEN writer_xid=writer AND xmin=writer::xid THEN revision ELSE revision+1 END,
+        writer_xid=writer,initial_subject=NULL,prior_revision=NULL
+    WHERE writer_xid IS DISTINCT FROM writer OR xmin<>writer::xid OR initial_subject IS NOT NULL;
   RETURN NULL;
 END;
 $$;
@@ -921,6 +910,12 @@ BEGIN
   -- A native self mapping inserts one home. Moves still visit every
   -- distinct old/new source and control in the same lock order.
   IF TG_OP = 'INSERT' AND new_source = new_control THEN
+    IF TG_TABLE_SCHEMA='semantic' AND TG_TABLE_NAME='identity_epoch_mapping' THEN
+      IF NEW.original=NEW.terminal AND NEW.original=NEW.control_group THEN
+        PERFORM semantic.touch_title_input_home(new_source,NEW.original);
+        RETURN NEW;
+      END IF;
+    END IF;
     PERFORM semantic.bump_title_input_home_revision(new_source);
     RETURN NEW;
   END IF;
@@ -993,6 +988,19 @@ BEGIN
   IF TG_ARGV[0] IS DISTINCT FROM 'partition_no' THEN
     RAISE EXCEPTION 'Unexpected Semantic title input key' USING ERRCODE='23514';
   END IF;
+  IF TG_OP='INSERT' AND TG_TABLE_SCHEMA='semantic' THEN
+    IF TG_TABLE_NAME='identity_epoch_group' THEN
+      IF NEW.observed_count=1 THEN
+        PERFORM semantic.touch_title_input_home(NEW.partition_no,NEW.terminal);
+        RETURN NEW;
+      END IF;
+    ELSIF TG_TABLE_NAME='identity_epoch_original' THEN
+      IF NEW.original=NEW.terminal AND NEW.source_partition=NEW.partition_no THEN
+        PERFORM semantic.touch_title_input_home(NEW.partition_no,NEW.original);
+        RETURN NEW;
+      END IF;
+    END IF;
+  END IF;
   IF TG_TABLE_NAME = 'identity_epoch_original' AND TG_OP = 'DELETE' THEN
     -- The generation switch already changed the live title input.
     IF EXISTS (
@@ -1032,6 +1040,31 @@ BEGIN
   -- Subject, Fact or identity row into JSON just to locate its home.
   IF TG_ARGV[0] IS DISTINCT FROM 'route' THEN
     RAISE EXCEPTION 'Unexpected Semantic title input key' USING ERRCODE='23514';
+  END IF;
+  -- Only these typed, one-original writes can extend a fresh Subject.
+  -- Any other change, including a key move within a home, is conservative.
+  IF TG_TABLE_SCHEMA='semantic' THEN
+    IF TG_OP='INSERT' AND TG_TABLE_NAME IN ('subject','revision','fact','term_head','candidate','record_lifecycle') THEN
+      -- A caller supplying an ID cannot assert freshness. Only an actual
+      -- native insert establishes the exception, after the route and key
+      -- constraints and before any child input. A missing clock or a prior
+      -- write in this transaction takes the ordinary path below.
+      IF TG_RELID='semantic.subject'::regclass AND TG_WHEN='AFTER' THEN
+        UPDATE semantic.title_input_home_revision AS h
+           SET revision=h.revision+1,writer_xid=pg_current_xact_id(),
+               initial_subject=NEW.subject_id,prior_revision=coalesce(h.prior_revision,h.revision)
+         WHERE h.partition_no=NEW.route/16
+           AND (h.writer_xid IS DISTINCT FROM pg_current_xact_id() OR h.xmin<>pg_current_xact_id()::xid);
+        IF FOUND THEN RETURN NEW; END IF;
+      END IF;
+      PERFORM semantic.touch_title_input_home(NEW.route/16,NEW.subject_id);
+      RETURN NEW;
+    ELSIF TG_TABLE_NAME='identity_epoch_dirty' AND TG_OP<>'DELETE' THEN
+      IF TG_OP='INSERT' OR (OLD.route,OLD.original)=(NEW.route,NEW.original) THEN
+        PERFORM semantic.touch_title_input_home(NEW.route/16,NEW.original);
+        RETURN NEW;
+      END IF;
+    END IF;
   END IF;
   IF TG_OP <> 'INSERT' THEN
     old_home := OLD.route / 16;
@@ -9430,6 +9463,46 @@ $$;
 
 
 --
+-- Name: touch_title_input_home(integer, uuid); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.touch_title_input_home(home integer, member uuid) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  writer xid8 := pg_current_xact_id();
+  fresh uuid;
+BEGIN
+  IF home IS NULL OR home < 0 OR home > 4095 THEN
+    RAISE EXCEPTION 'Invalid Semantic title-input home %', home USING ERRCODE='23514';
+  END IF;
+
+  -- Only a row owned by this full transaction can continue its initial
+  -- Subject. A second key or a general mutation retires the exception
+  -- without advancing the full clock twice. Rollback restores both.
+  SELECT h.initial_subject INTO fresh FROM semantic.title_input_home_revision h
+    WHERE h.partition_no=home AND h.writer_xid=writer AND h.xmin=writer::xid;
+  IF FOUND THEN
+    IF fresh IS NOT NULL AND fresh IS DISTINCT FROM member THEN
+      UPDATE semantic.title_input_home_revision
+        SET initial_subject=NULL,prior_revision=NULL WHERE partition_no=home;
+    END IF;
+    RETURN;
+  END IF;
+
+  UPDATE semantic.title_input_home_revision
+     SET revision=revision+1,writer_xid=writer,initial_subject=NULL,prior_revision=NULL
+   WHERE partition_no=home;
+  -- All 4,096 homes are seeded before source writes. Recreating a lost
+  -- clock here could make an old observation current again.
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Missing Semantic title-input home %', home USING ERRCODE='23514';
+  END IF;
+END;
+$$;
+
+
+--
 -- Name: truncate_identity_basis_source(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -15410,8 +15483,11 @@ CREATE TABLE semantic.title_input_home_revision (
     partition_no integer NOT NULL,
     revision bigint DEFAULT 0 NOT NULL,
     writer_xid xid8,
+    initial_subject uuid,
+    prior_revision bigint,
     CONSTRAINT title_input_home_revision_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
-    CONSTRAINT title_input_home_revision_revision_check CHECK ((revision >= 0))
+    CONSTRAINT title_input_home_revision_revision_check CHECK ((revision >= 0)),
+    CONSTRAINT title_input_initial_witness CHECK ((((initial_subject IS NULL) = (prior_revision IS NULL)) AND ((prior_revision IS NULL) OR ((prior_revision >= 0) AND (prior_revision < revision)))))
 );
 
 
@@ -19738,6 +19814,13 @@ CREATE TRIGGER adoption_immutable_truncate BEFORE TRUNCATE ON semantic.adoption 
 
 
 --
+-- Name: subject birth_title_input_revision_subject; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER birth_title_input_revision_subject AFTER INSERT OR DELETE OR UPDATE ON semantic.subject FOR EACH ROW EXECUTE FUNCTION semantic.bump_title_input_revision_route('route');
+
+
+--
 -- Name: candidate candidate_erasure_capture; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
@@ -22868,13 +22951,6 @@ CREATE TRIGGER title_input_revision_statement_disclosure AFTER INSERT OR DELETE 
 --
 
 CREATE TRIGGER title_input_revision_statement_disclosure_truncate AFTER TRUNCATE ON semantic.statement_disclosure FOR EACH STATEMENT EXECUTE FUNCTION semantic.bump_title_input_revision_all_homes();
-
-
---
--- Name: subject title_input_revision_subject; Type: TRIGGER; Schema: semantic; Owner: -
---
-
-CREATE TRIGGER title_input_revision_subject AFTER INSERT OR DELETE OR UPDATE ON semantic.subject FOR EACH ROW EXECUTE FUNCTION semantic.bump_title_input_revision_route('route');
 
 
 --

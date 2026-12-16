@@ -16,9 +16,12 @@ export function publicLinkInputSql(route: string, id: string) {
 /** Caller supplies trusted SQL operands, a bounded roster, the current
  * activation, restore lineage and a fresh Access decision for every ID.
  * Require covered for any use of the Subject's anchored Link projection. */
-export function publicSubjectPointSql(route: string, id: string) {
+export function publicSubjectPointSql(route: string, id: string, scope: 'home' | 'verified-singleton' = 'home') {
+  // This exception requires the caller to reprove an existing self mapping
+  // and its one-member group, including the associated positive targets.
+  const revision = scope === 'verified-singleton' ? 'coalesce(title.prior_revision,title.revision)' : 'title.revision';
   return `SELECT s.subject_id::text AS id, s.type, s.current_release AS release, home.epoch,
-    home.position::text AS position, title.revision::text AS revision,
+    home.position::text AS position, ${revision}::text AS revision,
     EXISTS (SELECT FROM core.consumer_checkpoint c
       WHERE c.partition_no=home.partition_no AND c.consumer='semantic_links'
         AND c.epoch=home.epoch AND c.position>=home.position) AS covered,

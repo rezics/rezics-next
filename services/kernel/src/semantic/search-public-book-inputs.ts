@@ -6,6 +6,9 @@ import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
  * The home revision includes term heads, statements, hidden facts, disclosure,
  * retractions, adoptions, revisions and identity. Search-selected rows and the
  * anchored Global link range are separate inputs, including negative evidence.
+ * All keys must remain visible self identities with one original. No missing
+ * target can gain a value through a different Subject's first installation.
+ * Rank membership is checked independently, including new matching Books.
  * A new property family must pay for its complete dependency set first. */
 export function publicBookInputs(ids: readonly string[], positions: readonly string[], keyword: string) {
   if (positions.length !== ids.length) return;
@@ -28,7 +31,7 @@ export function publicBookInputs(ids: readonly string[], positions: readonly str
       -- title revision and the List owner's latest editorial write. Unrelated
       -- maintenance can advance this home between two page disclosures.
       SELECT k.id,k.tag,to_jsonb(point)-'position'-'covered' AS point,selection.witness,identity_guard,latest
-      FROM required k CROSS JOIN LATERAL (${publicSubjectPointSql('k.route', 'k.id')}) point
+      FROM required k CROSS JOIN LATERAL (${publicSubjectPointSql('k.route', 'k.id', 'verified-singleton')}) point
       CROSS JOIN LATERAL (
         SELECT g.generation,g.closure_incarnation,o.closure_state,n.transaction_id,
                m.epoch,m.source_revision,d.revision AS source_dirty,d.captured_revision

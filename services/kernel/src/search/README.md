@@ -2900,6 +2900,13 @@ Next request succeeds. Both native closing snapshots must agree on their complet
 [Semantic input set](../semantic/search-public-book-inputs.ts). Every raw hit must appear
 in the same order in the two disclosed pages. Omitted or hidden rows, a refill, different
 language or properties, private fields and unsupported relationships exclude this path.
+For each Book and its direct keyword, require a visible singleton and
+the [current owner inputs](../semantic/README.md#semantic-label-policy).
+An independent new original in the same home can leave the existing
+title unchanged. This exception only addresses the selected positive
+inputs. A fresh First must still account for new matching originals
+through the ordinary stock check. A signed Next retains the original
+order, expiration and current disclosure requirements.
 The provisional and complete pools each hold at most 64 entries, 4 MiB total and
 192 KiB per entry including input identities. They store no signed visitor tokens,
 authorization verdicts or grants. Timeouts, capacity eviction and process loss return

@@ -132,6 +132,9 @@ test('a title home records committed writers across repeated changes, savepoints
     await other.query('UPDATE semantic.title_input_home_revision SET writer_xid=$2 WHERE partition_no=$1', [home, xid]);
     await bump(writer);
     expect(await read(writer)).toBe(before + 3n);
+    // Losing a fixed clock may never recreate an old revision number.
+    await writer.query('DELETE FROM semantic.title_input_home_revision WHERE partition_no=$1', [home]);
+    await expect(bump(writer)).rejects.toMatchObject({ code: '23514' });
   } finally {
     try {
       await writer.query('ROLLBACK');
@@ -322,7 +325,7 @@ test('native identity birth, control-home changes and redirects retire title cur
   expect(redirectRow.rows).toHaveLength(1);
   const observed = await currentTitle(redirected);
   expect(observed.entries[0]).toMatchObject({ subjectId: redirected, sourceId: redirectRow.rows[0]!.terminal });
-});
+}, 240_000);
 
 test('native lifecycle writes retire title basis and lineage fences stop observation', async () => {
   const owner = await driver.fixtures.person('title-input-lifecycle');

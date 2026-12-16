@@ -158,7 +158,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     if (
       loseFreshCutAt !== undefined &&
       typeof query === 'object' &&
-      query.name === 'search_public_book_session_v3' &&
+      query.name === 'search_public_book_session_v4' &&
       query.values?.[loseFreshCutAt] === true
     ) {
       loseFreshCutAt = undefined;
@@ -172,7 +172,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     if (
       loseNextStampAt !== undefined &&
       typeof query === 'object' &&
-      query.name === 'search_public_book_session_v3' &&
+      query.name === 'search_public_book_session_v4' &&
       query.values?.[loseNextStampAt] === false
     ) {
       loseNextStampAt = undefined;
@@ -1168,7 +1168,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries('stock_book_rank_opening_v2')).toHaveLength(0);
     expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(0);
     expect(queries(sharedOpeningRead)).toHaveLength(2);
-    const sessionName = 'search_public_book_session_v3';
+    const sessionName = 'search_public_book_session_v4';
     const checks = sql.mock.calls.flatMap(([query]: readonly unknown[]) => {
       const plan = query as { text?: string; values?: unknown[] };
       return plan?.text?.includes('search:public-book-session') && plan.values

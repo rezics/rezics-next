@@ -559,9 +559,11 @@ They cannot be counted as unique changes or as guaranteed savings.
 On C, hold two real signed Books and their direct keyword fixed after
 Links settlement. A failed original in one Book's home leaves both the
 full clock and the public input digest unchanged. A distinct successful
-original in that same home changes both. Test any narrower dependency
-against a change to an existing member, a mixed transaction, current
-identity and a withdrawal. Keep the general observer for populations,
+original in that same home changed both in the reference build. In the
+[narrower comparison](../../../services/kernel/src/semantic/search-public-book-inputs.ts),
+the full clock advances and the selected inputs stay equal. A second
+member's dirty write in that same transaction retires the exception.
+Keep the general observer for populations,
 absence, aliases and arbitrary relationships. A membership change can
 still affect Search even when no displayed holder changes.
 

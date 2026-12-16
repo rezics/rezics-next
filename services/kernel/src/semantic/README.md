@@ -173,6 +173,24 @@ Truncation is covered by a bounded update of the fixed 4,096 revision rows. The 
 IDs and uses no sampled maximum, process cache or relayed projection. Any missing or inactive owner or title clock
 prevents a current observation.
 
+The [public Book input check](search-public-book-inputs.ts) can also use
+the revision immediately before an uninterrupted sequence of new originals.
+It does so only for positively rechecked, visible, singleton self identities,
+including the direct keyword. It rechecks each identity, group, original,
+dirty head, selection and covered link range in the same observation.
+The population basis, missing keys and callers that can observe a new
+relationship keep the complete revision.
+
+The [clock triggers](../../db/semantic/migrations/20261216004800_distinguish_new_title_inputs.sql)
+retain one predecessor and one current writer key in each fixed home.
+Only an actual Subject insertion can start this exception. Compatible
+first-state rows may extend it for that key in the same transaction.
+Another member in that transaction, a move, an ordinary mutation or
+truncation clears it. The full revision still advances for a fresh key.
+A rollback restores both observations and a missing seeded home fails
+the write. The work per key is independent of the number of originals
+that have entered its home.
+
 Each observer takes two complete basis snapshots around its batch. The batch itself reads current identity mappings,
 visible Subject state, labels and `schema:inLanguage` facts in one shared repeatable-read snapshot. It preserves the
 exact original ID while resolving one current terminal; a missing or redirected terminal stays unavailable. The label

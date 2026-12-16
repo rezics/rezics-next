@@ -214,7 +214,7 @@ export class PublicBookSessions {
         const {
           rows: [row],
         } = await client.query<{ stamp: string }>({
-          name: 'search_public_book_session_inputs_v1',
+          name: 'search_public_book_session_inputs_v2',
           text: plan.text,
           values: plan.values,
         });
@@ -416,7 +416,7 @@ export class PublicBookSessions {
           {
             text,
             values,
-            name: 'search_public_book_session_v3',
+            name: 'search_public_book_session_v4',
           },
           dispatch,
         );

@@ -14,6 +14,7 @@ import { openIsolatedDatabase } from '../support/isolated-database.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { publicBookInputs } from '../../src/semantic/search-public-book-inputs.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import {
   admitIdentityTerminalCapture,
@@ -517,6 +518,21 @@ test('simultaneous signed Book births settle independent receipts and replay the
         await pool.query('DROP TRIGGER tamper_birth_holder ON semantic.ordinary_link_delivery');
       }
     }
+    // Hold two exact public inputs after both Links checkpoints. A failed
+    // birth, and then a different successful one in the first Book's home,
+    // must preserve the signed rank inputs. Full title observers still move.
+    const ids = first.slice(0, 2).map(({ bytes }) => JSON.parse(bytes).subject.id as string);
+    const inputs = publicBookInputs(ids, ['1', '1'], tag)!;
+    const stamp = async () => {
+      const { rows } = await pool.query<{ digest: string }>(inputs);
+      expect(rows).toHaveLength(1);
+      return rows[0]!.digest;
+    };
+    const full = async () =>
+      (await pool.query('SELECT revision FROM semantic.title_input_home_revision WHERE partition_no=$1', [empty.home]))
+        .rows[0]!.revision;
+    const beforeStamp = await stamp();
+    const beforeRevision = await full();
     const prior = await state(empty.home);
     await pool.query(`CREATE FUNCTION public.refuse_birth_ack() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN RETURN NULL; END $$;
@@ -524,6 +540,8 @@ test('simultaneous signed Book births settle independent receipts and replay the
         FOR EACH ROW EXECUTE FUNCTION public.refuse_birth_ack()`);
     expect((await create(empty.writer, empty.next)).status).toBe(500);
     expect(await state(empty.home)).toEqual(prior);
+    expect(await full()).toBe(beforeRevision);
+    expect(await stamp()).toBe(beforeStamp);
     await pool.query('DROP TRIGGER refuse_birth_ack ON semantic.partition_subjects');
     expect((await create(empty.writer, empty.next)).status).toBe(201);
     expect(await state(empty.home)).toEqual({
@@ -535,6 +553,16 @@ test('simultaneous signed Book births settle independent receipts and replay the
       revision: 5,
       receipts: 2,
     });
+
+    expect(await full()).not.toBe(beforeRevision);
+    expect(await stamp()).toBe(beforeStamp);
+    // Rewriting an existing input in this home must still retire the stamp.
+    const existing = await pool.query(
+      'UPDATE semantic.identity_epoch_dirty SET captured_revision=captured_revision WHERE route=$1 AND original=$2',
+      [routeOf(ids[0]!), ids[0]],
+    );
+    expect(existing.rowCount).toBe(1);
+    expect(await stamp()).not.toBe(beforeStamp);
 
     // One real scored row, one unfinished rebuild and one unannounced change.
     // None may be acknowledged by the next independent original in that home.
@@ -555,6 +583,18 @@ test('simultaneous signed Book births settle independent receipts and replay the
        WHERE partition_no=$1`,
       [items[3]!.home],
     );
+    // A second input in the same transaction must invalidate an older
+    // member even though it was the new Subject that first advanced the home.
+    const priorMember = await stamp();
+    await pool.query(`CREATE FUNCTION public.modify_existing_input() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        UPDATE semantic.identity_epoch_dirty SET captured_revision=captured_revision
+          WHERE route=${routeOf(ids[1]!)} AND original='${ids[1]!}'::uuid;
+        IF NOT FOUND THEN RAISE EXCEPTION 'Missing first identity input'; END IF;
+        RETURN NEW;
+      END $$;
+      CREATE TRIGGER modify_existing_input AFTER INSERT ON semantic.subject
+      FOR EACH ROW WHEN (NEW.route/16=${items[1]!.home}) EXECUTE FUNCTION public.modify_existing_input()`);
     for (const { home, writer, next } of items.slice(1)) {
       const before = await state(home);
       expect((await create(writer, next)).status).toBe(201);
@@ -564,6 +604,8 @@ test('simultaneous signed Book births settle independent receipts and replay the
         receipts: 2,
       });
     }
+    await pool.query('DROP TRIGGER modify_existing_input ON semantic.subject');
+    expect(await stamp()).not.toBe(priorMember);
     // Seven labels and two statements must keep the entire opening scalar.
     const wide = await create('2', 'full-page-overflow', { de: 'Buch', pt: 'Livro' });
     expect(wide.status).toBe(201);
