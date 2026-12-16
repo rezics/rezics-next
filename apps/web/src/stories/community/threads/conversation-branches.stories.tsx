@@ -161,22 +161,22 @@ type Story = StoryObj<typeof meta>;
 
 async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
-  const origin = canvasElement.querySelector<HTMLElement>(`#post-${rows[4]!.id}`)!;
-  const parent = canvasElement.querySelector<HTMLElement>(`#post-${rows[3]!.id}`)!;
-  const unrelated = canvasElement.querySelector<HTMLElement>('[data-conversation-row="1"]')!;
   const editor = await waitFor(() => {
     const element = canvas.getByRole('textbox', { name: m.thread_reply_label() });
     expect(element).toHaveClass('ProseMirror');
     return element;
   });
+  const origin = canvasElement.querySelector<HTMLElement>(`#post-${rows[4]!.id}`)!;
+  const parent = canvasElement.querySelector<HTMLElement>(`#post-${rows[3]!.id}`)!;
+  const unrelated = canvasElement.querySelector<HTMLElement>('[data-conversation-row="1"]')!;
   const displayOrder = () =>
     Array.from(canvasElement.querySelectorAll<HTMLElement>('[data-conversation-row]'), (row) =>
       Number(row.dataset.conversationRow),
     );
   await expect(displayOrder().slice(0, 6)).toEqual([0, 2, 3, 4, 6, 10]);
-  await expect(
-    origin.closest('[data-conversation-row]')!.querySelector('[data-elbow="true"][data-continues="true"]'),
-  ).toBeVisible();
+  const lines = canvasElement.querySelector<SVGPathElement>('.reply-lines path')!;
+  await waitFor(() => expect(lines.getTotalLength()).toBeGreaterThan(0));
+  const expandedPath = lines.getAttribute('d');
   await userEvent.click(editor);
   await userEvent.type(editor, 'Unsent writing stays mounted while following this page.');
   const sort = canvas.getByRole('button', { name: `${m.sort_page()} ${m.sort_best()}` });
@@ -197,6 +197,8 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   collapse.focus();
   await userEvent.keyboard('{ArrowLeft}');
   await expect(origin).not.toBeVisible();
+  await expect(collapse).toHaveTextContent(m.thread_branch_replies({ count: 8 }));
+  await expect(lines.getAttribute('d')).not.toBe(expandedPath);
   await expect(unrelated).toBeVisible();
   await expect(editor).toHaveTextContent('Unsent writing stays mounted');
   const controlled = collapse.getAttribute('aria-controls')!.split(' ');
@@ -217,7 +219,8 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   await expect(canvasElement.querySelectorAll('[data-conversation-row]')).toHaveLength(12);
   canvas.getByRole('button', { name: m.conversation_write_reply() }).scrollIntoView({ block: 'start' });
 }
-export const BranchJourney: Story = { play: journey };
+export const BranchJourney: Story = {};
+export const BranchInteraction: Story = { tags: ['interaction'], play: journey };
 
 export const BoundedAndUnavailable: Story = {
   args: { boundaryStates: true },

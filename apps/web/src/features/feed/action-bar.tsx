@@ -225,7 +225,11 @@ function ActionVisit({
   const signIn = websiteSignInHref(href ?? `/${locale}`);
   const shareHref = shareUnavailable ? undefined : (publicShareHref ?? href);
   const activeOverflow = layout === 'detail' || signedIn || allowGuestOverflow ? overflow : undefined;
-  const shareLabel = m.thread_reading_share({}, options);
+  const shareLabel = comment ? (
+    <span className="@max-[28rem]/conversation:sr-only">{m.thread_reading_share({}, options)}</span>
+  ) : (
+    m.thread_reading_share({}, options)
+  );
   const guardDestination = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!current()) event.preventDefault();
   };

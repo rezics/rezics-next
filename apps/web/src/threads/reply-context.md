@@ -90,8 +90,11 @@ composer and stay disabled while a reply is pending or personal controls are sti
 The opening stays first. Replies to the opening and standalone comments share the top level. Within the current
 page, group each admitted child under its parent. The Best order compares supplied upvotes minus downvotes
 within each sibling group. Missing counts contribute zero. New and Oldest compare creation dates with undated
-items last. Ties keep supplied order. Original post numbers and exact anchors stay stable. A continuous rail
-connects each parent to the last sibling, with a curved turn at each child. Restart indentation after eight
+items last. Ties keep supplied order. Original post numbers and exact anchors stay stable. When a reply has multiple
+ancestors, include its own number in the path menu. Draw each rail as one continuous path from below the
+parent avatar to the last child.
+Intermediate curves meet the rail tangentially. A folded branch ends at its page reply count.
+Remeasure the visible anchors on reflow, including edits, text wrapping and image loads. Restart indentation after eight
 steps or a hidden parent. Keep every keyed Post mounted through sorting and collapse. Collapse never changes
 moderation, native disclosure, command state or unsent writing. Unrelated rows remain visible. The controls expose
 expanded state and the IDs of the actual affected wrappers, and support Enter/Space and Left/Right.

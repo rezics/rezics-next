@@ -199,7 +199,7 @@ function ReadingVisit({
       <div
         ref={(element) => position.setControls(element)}
         data-slot="post-reading-controls"
-        className={`mb-3 w-fit max-w-full rounded-xl bg-background p-1 [&:has(>div:empty)]:hidden${pinDocumentTools ? ' sticky top-24 z-10' : ''}`}
+        className={`mb-3 w-fit max-w-full rounded-xl bg-background p-1${pinDocumentTools ? ' sticky top-24 z-10' : ''}`}
         lang={locale}
       >
         <div className="flex max-w-full flex-wrap items-center gap-1">

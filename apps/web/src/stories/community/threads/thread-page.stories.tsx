@@ -185,13 +185,23 @@ export const ResumeDraftInteraction: Story = {
     await userEvent.keyboard('I missed that pause until our second reading.');
     await userEvent.tab();
     const tools = within(canvasElement.querySelector<HTMLElement>('[data-slot="conversation-comments"]')!);
-    const search = tools.getByLabelText(m.gapreplysearch_title(), { selector: 'summary' });
-    await expect(search).toHaveTextContent(/^$/);
-    await userEvent.click(search);
+    const search = tools.queryByRole('button', { name: m.gapreplysearch_title() });
+    const sort = tools.getByRole('button', { name: `${m.sort_page()} ${m.sort_best()}` });
+    const tree = post.closest('.conversation-tree')!;
+    const postTop = () => post.getBoundingClientRect().top - tree.getBoundingClientRect().top;
+    const before = postTop();
+    if (search) await userEvent.click(search);
     const field = await tools.findByRole('searchbox', { name: m.gapreplysearch_field() });
+    if (!search) {
+      await expect(field.getBoundingClientRect().left).toBeGreaterThan(sort.getBoundingClientRect().right);
+      await userEvent.click(field);
+    }
     await waitFor(() => expect(field).toHaveFocus());
+    await expect(postTop()).toBe(before);
     await userEvent.keyboard('{Escape}');
-    await expect(search).toHaveFocus();
+    await waitFor(() => expect(search ?? field).toHaveFocus());
+    await expect(postTop()).toBe(before);
+    await expect(tools.queryByRole('button', { name: m.header_search_close() })).toBeNull();
     await userEvent.click(tools.getByLabelText(m.conversation_scope(), { selector: 'summary' }));
     await userEvent.click(tools.getByRole('link', { name: m.rw_discussion_last_reply() }));
     await expect(canvasElement.querySelector(`#post-${conversationDiscussionReplies.at(-1)!.id}`)).toHaveFocus();

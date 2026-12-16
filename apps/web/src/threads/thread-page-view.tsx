@@ -1377,6 +1377,7 @@ export function ThreadReadingPost({
         <Byline
           author={author}
           size={target.kind === 'thread' ? 'default' : 'sm'}
+          compact={target.kind === 'post'}
           createdAt={post.createdAt}
           revisedAt={post.revisedAt}
           now={now}

@@ -1,15 +1,12 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { SearchIcon } from 'lucide-react';
+import { SearchIcon, XIcon } from 'lucide-react';
 import { useCallback, useId, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { m } from '../paraglide/messages.js';
-import { ConversationTool } from './conversation-tool';
 import { readReplyPage, replySearchTerm } from './reply-search-page';
 import { ReplySearchResults, type ReplyPage, type ReplyPosition } from './reply-search-results';
 
 type Props = {
-  group: string;
   thread: { id: string; title: string | null };
   viewerId: string | null;
   locale: string;
@@ -20,20 +17,14 @@ type Props = {
 };
 
 const first: ReplyPosition = { cursor: null, previous: [] };
-const control = 'ui-control';
+const control = 'ui-touch-target size-9 shrink-0 rounded-full text-muted-foreground';
 
 /** One explicitly requested page. The parent keys the disclosure by conversation and reader visit. */
-export function ReplySearch({
-  group,
-  thread,
-  viewerId,
-  locale,
-  isCurrent,
-  placeReturn,
-  pollReturn,
-  subjectReturn,
-}: Props) {
+export function ReplySearch({ thread, viewerId, locale, isCurrent, placeReturn, pollReturn, subjectReturn }: Props) {
   const id = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const summary = useRef<HTMLParagraphElement>(null);
   const pending = useRef<AbortController | null>(null);
@@ -65,7 +56,12 @@ export function ReplySearch({
   }, [reset]);
 
   useLayoutEffect(() => {
-    if (open && current.current()) input.current?.focus();
+    if (open && current.current()) input.current?.focus({ preventScroll: true });
+    if (!open && restoreFocus.current) {
+      restoreFocus.current = false;
+      const target = trigger.current?.getClientRects().length ? trigger.current : input.current;
+      target?.focus({ preventScroll: true });
+    }
   }, [open]);
   useLayoutEffect(() => {
     if (open && !denied && !isCurrent()) retire();
@@ -73,22 +69,33 @@ export function ReplySearch({
   useLayoutEffect(() => {
     if (!open) return;
     function depart() {
-      // A frozen document may be restored before React can commit the cleared result.
-      const disclosure = input.current?.closest('details');
-      if (disclosure) disclosure.open = false;
+      setOpen(false);
       retire();
     }
+    function outside(event: Event) {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) {
+        setOpen(false);
+        reset('');
+      }
+    }
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('focusin', outside, true);
     window.addEventListener('pagehide', depart);
     return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('focusin', outside, true);
       window.removeEventListener('pagehide', depart);
       cancel();
     };
-  }, [open, cancel, retire]);
+  }, [open, cancel, reset, retire]);
 
-  // Native details closes before its toggle event. No late completion can reopen a hidden result.
+  function close() {
+    restoreFocus.current = true;
+    reset('');
+    setOpen(false);
+  }
   function active() {
-    const field = input.current;
-    return !!field && field.value === text && field.closest('details')?.open && current.current();
+    return open && input.current?.value === text && current.current();
   }
   function guard(event: SyntheticEvent) {
     if (active() && !pending.current) return;
@@ -120,73 +127,116 @@ export function ReplySearch({
   }
 
   return (
-    <ConversationTool
-      icon={SearchIcon}
-      label={m.gapreplysearch_title()}
-      group={group}
-      onOpenChange={(value) => {
-        reset('');
-        setOpen(value);
+    <div
+      ref={root}
+      className="reply-search"
+      data-open={open}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && open && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          event.stopPropagation();
+          close();
+        }
       }}
     >
-      {open && denied ? (
-        <p role="alert">{m.gapreplysearch_denied()}</p>
-      ) : open ? (
-        <div className="min-w-0 space-y-2">
-          <form
-            role="search"
-            aria-label={m.gapreplysearch_title()}
-            method="post"
-            autoComplete="off"
-            className="flex min-w-0 flex-wrap items-end gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void read(first);
-            }}
+      <Button
+        ref={trigger}
+        type="button"
+        size="icon"
+        variant="ghost"
+        className={control}
+        aria-label={m.gapreplysearch_title()}
+        aria-controls={id + '-form'}
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      >
+        <SearchIcon aria-hidden />
+      </Button>
+      <form
+        id={id + '-form'}
+        role="search"
+        aria-label={m.gapreplysearch_title()}
+        method="post"
+        autoComplete="off"
+        className="items-center rounded-full border bg-background focus-within:ring-2 focus-within:ring-ring"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void read(first);
+        }}
+      >
+        <Button
+          type="submit"
+          variant="ghost"
+          size="icon"
+          className={control}
+          aria-label={m.search_submit()}
+          disabled={busy || invalid || !query || denied}
+          focusableWhenDisabled
+        >
+          <SearchIcon aria-hidden />
+        </Button>
+        <Input
+          ref={input}
+          id={id}
+          type="search"
+          aria-label={m.gapreplysearch_field()}
+          placeholder={m.thread_search_replies()}
+          className="min-w-0 flex-1 rounded-full border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent [&::-webkit-search-cancel-button]:hidden"
+          dir="auto"
+          readOnly={denied}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={256}
+          aria-invalid={invalid}
+          aria-describedby={open && !denied ? id + '-scope ' + id + '-status' : undefined}
+          value={text}
+          onClick={() => setOpen(true)}
+          onChange={(event) => {
+            setOpen(true);
+            reset(event.currentTarget.value);
+          }}
+        />
+        {open && (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className={control}
+            aria-label={m.header_search_close()}
+            onClick={close}
           >
-            <Field className="min-w-0 flex-[1_1_14rem] gap-1">
-              <FieldLabel className="sr-only" htmlFor={id}>
-                {m.gapreplysearch_field()}
-              </FieldLabel>
-              <Input
-                ref={input}
-                id={id}
-                type="search"
-                placeholder={m.gapreplysearch_field()}
-                dir="auto"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                maxLength={256}
-                aria-invalid={invalid}
-                aria-describedby={id + '-scope ' + id + '-status'}
-                value={text}
-                onChange={(event) => reset(event.currentTarget.value)}
+            <XIcon aria-hidden />
+          </Button>
+        )}
+      </form>
+      {open && (
+        <div className="absolute inset-x-0 top-full z-30 mt-2 max-h-[min(55dvh,28rem)] space-y-2 overflow-y-auto overscroll-contain rounded-xl border bg-popover p-3 text-sm text-popover-foreground shadow-lg">
+          {denied ? (
+            <p role="alert">{m.gapreplysearch_denied()}</p>
+          ) : (
+            <>
+              <p id={id + '-scope'} className="max-w-prose text-xs leading-relaxed text-muted-foreground">
+                {m.gapreplysearch_scope()}
+              </p>
+              <ReplySearchResults
+                thread={thread}
+                locale={locale}
+                page={page}
+                placeReturn={placeReturn}
+                pollReturn={pollReturn}
+                subjectReturn={subjectReturn}
+                guard={guard}
+                navigate={navigate}
+                statusId={id + '-status'}
+                invalid={invalid}
+                summaryRef={summary}
               />
-            </Field>
-            <Button type="submit" className={control} disabled={busy || invalid || !query} focusableWhenDisabled>
-              {m.search_submit()}
-            </Button>
-          </form>
-          <p id={id + '-scope'} className="max-w-prose text-xs leading-relaxed text-muted-foreground">
-            {m.gapreplysearch_scope()}
-          </p>
-          <ReplySearchResults
-            thread={thread}
-            locale={locale}
-            page={page}
-            placeReturn={placeReturn}
-            pollReturn={pollReturn}
-            subjectReturn={subjectReturn}
-            guard={guard}
-            navigate={navigate}
-            statusId={id + '-status'}
-            invalid={invalid}
-            summaryRef={summary}
-          />
+            </>
+          )}
         </div>
-      ) : null}
-    </ConversationTool>
+      )}
+    </div>
   );
 }
