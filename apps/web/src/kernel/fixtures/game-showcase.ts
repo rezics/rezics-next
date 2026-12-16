@@ -425,6 +425,7 @@ export const lanternVersion = subject(
     gameStatement('rezics:usesAsset', gameId(403)),
     gameStatement('rezics:assetSubtype', 'Prop'),
     gameStatement('rezics:usesMaterial', gameId(408)),
+    gameStatement('rezics:hasFile', gameId(415)),
     gameStatement('rezics:animatedBy', gameId(409)),
     measurement('triangleCount', 30048),
     measurement('vertexCount', 20419),
@@ -469,6 +470,7 @@ export const quayPackRelease = subject(
     gameStatement('rezics:includesAsset', gameId(403)),
     gameStatement('rezics:includesAsset', gameId(407)),
     gameStatement('rezics:requires', gameId(406), [gameSnak('rezics:versionConstraint', '>=1.4')]),
+    gameStatement('rezics:recommends', gameId(418)),
   ],
   'Models, effects and status icons for the harbour lights.',
 );
@@ -518,6 +520,13 @@ const gameAssets = [
     gameStatement('rezics:realizes', gameId(402)),
     gameStatement('schema:encodingFormat', 'WAV'),
     gameStatement('rezics:audioCodec', 'PCM'),
+    ...['north-quay.example', 'mirror.north-quay.example'].map((host) =>
+      gameStatement('schema:contentUrl', 'https://' + host + '/chime.wav', [
+        gameSnak('schema:encodingFormat', 'WAV'),
+        gameSnak('schema:sha256', '9365a40874745b18e3d5842a8e0bdd9cf46e8b840a8c22b99555d5e83ac71b85'),
+        gameSnak('wdt:P3575', { amount: '+768044', unit: 'http://www.wikidata.org/entity/Q8799' }),
+      ]),
+    ),
     measurement('sampleRate', 48000),
     measurement('bitDepth', 16),
     measurement('audioChannels', 2),
@@ -533,9 +542,77 @@ const gameAssets = [
     measurement('frameRate', 10),
     measurement('frameCount', 8),
   ]),
+  ...['1.4.3', '1.3', '2.0'].map((version, index) =>
+    subject([412, 413, 422][index]!, 'rezics:PackageRelease', 'Quay lighting runtime · ' + version, [
+      gameStatement('rezics:releaseOfPackage', gameId(406)),
+      gameStatement('rezics:packageKind', 'runtime'),
+      gameStatement('rezics:versionLabel', version),
+      gameStatement('rezics:requires', game.id),
+      ...(version === '2.0' ? [gameStatement('rezics:conflictsWith', quayPack.id)] : []),
+    ]),
+  ),
+  subject(414, 'rezics:AssetVersion', 'North Quay lantern · 1.1', [
+    gameStatement('rezics:versionOfAsset', lantern.id),
+    gameStatement('rezics:assetKind', 'model'),
+    gameStatement('rezics:versionLabel', '1.1'),
+    gameStatement('schema:encodingFormat', 'OBJ'),
+    measurement('triangleCount', 46080),
+    measurement('meshCount', 77),
+    measurement('materialCount', 8),
+  ]),
+  subject(415, 'schema:MediaObject', 'Harbour lantern · GLB', [
+    gameStatement('schema:encodingFormat', 'model/gltf-binary'),
+    gameStatement('wdt:P4092', 'ff44d8be0ed6c18a1c52d2c6b10cc00fde911dd756bab05a05f238d2ccce5e45', [
+      gameSnak('rezics:hashAlgorithm', 'SHA-256'),
+    ]),
+    gameStatement('wdt:P3575', { amount: '+913208', unit: 'http://www.wikidata.org/entity/Q8799' }),
+    gameStatement(
+      'schema:contentUrl',
+      'https://github.com/rezics-example/harbour-lights/releases/download/v1.2/lantern.glb',
+    ),
+    gameStatement('schema:contentUrl', 'https://north-quay.example/lantern.glb'),
+  ]),
+  subject(416, 'rezics:Package', 'Festival lights', [
+    gameStatement('rezics:packageKind', 'mod'),
+    gameStatement('rezics:packagesWork', game.id),
+  ]),
+  subject(417, 'rezics:PackageRelease', 'Festival lights · 1.0', [
+    gameStatement('rezics:packageKind', 'mod'),
+    gameStatement('rezics:releaseOfPackage', gameId(416)),
+    gameStatement('rezics:versionLabel', '1.0'),
+    gameStatement('rezics:replacesAsset', gameId(414)),
+    gameStatement('rezics:requires', quayPack.id, [gameSnak('rezics:versionConstraint', '^2.0')]),
+  ]),
+  subject(418, 'rezics:Package', 'The lantern walk', [
+    gameStatement('rezics:packageKind', 'dlc'),
+    gameStatement('rezics:packagesWork', game.id),
+  ]),
+  subject(419, 'rezics:PackageRelease', 'The lantern walk · 1.0', [
+    gameStatement('rezics:packageKind', 'dlc'),
+    gameStatement('rezics:releaseOfPackage', gameId(418)),
+    gameStatement('rezics:versionLabel', '1.0'),
+    gameStatement('rezics:requires', game.id),
+    gameStatement('rezics:includesAsset', gameId(410)),
+    gameStatement('rezics:distributedOn', gameId(423), [
+      gameSnak('rezics:platformItemId', 'lantern-walk'),
+      gameSnak('rezics:purchaseUrl', 'https://north-quay.example/shop/lantern-walk'),
+    ]),
+  ]),
+  subject(420, 'rezics:GameElement', 'Send a signal', [
+    gameStatement('rezics:elementKind', 'skill'),
+    gameStatement('rezics:elementOf', game.id),
+    gameStatement('rezics:elementCharacter', gameId(50)),
+    gameStatement('rezics:usesElement', gameId(402)),
+  ]),
+  subject(421, 'rezics:GameElement', 'Festival lantern', [
+    gameStatement('rezics:elementKind', 'item'),
+    gameStatement('rezics:elementOf', game.id),
+    gameStatement('rezics:elementVariantOf', gameId(402)),
+  ]),
 ];
 export const gameSubjects = [
   ...gameAssets,
+  subject(423, 'rezics:Platform', 'North Quay Store'),
   primary,
   sparse,
   ...people,

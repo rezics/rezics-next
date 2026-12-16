@@ -207,7 +207,17 @@ the controls and exported images stay out of the Subject and its search index.
 A package lists direct requirements with any version expressions preserved as written. In Global,
 expansion requests two outgoing levels of required dependencies. The graph supplies no additional
 version constraints. Optional dependencies, conflicts, compatibility and package contents remain distinct.
-The reader neither evaluates constraints nor installs files.
+
+Run the [package planner](../apps/web/src/features/pages/package-plan.tsx) on demand to evaluate
+the visible release declarations. Confirm available works and their versions, pin a candidate,
+choose optional dependencies or allow replacements. The [solver](../packages/distribution/README.md)
+explains the selected versions, missing prerequisites, conflicts, cycles and skipped alternatives.
+A successful plan offers an exact version lock. The page never installs a file.
+
+[Compare versions](../apps/web/src/features/pages/asset-version-comparison.md) on an asset or
+revision to inspect changes in reported formats, terms and technical details. Direct file locations
+show the host and any declared digest and length. Open a linked file for its own evidence. The local
+verification control computes a selected file's digest on the device. A match alone grants no rights.
 
 The [public projection](../apps/web/src/features/pages/asset-publication.ts) uses the same disclosed facts
 for Global JSON-LD, including the exact type, public video destinations and content encodings. It omits

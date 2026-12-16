@@ -1,0 +1,20 @@
+# Compare published asset versions
+
+Open **Compare versions** in the Overview of an asset or a version. The [reader](asset-version-comparison-read.ts)
+starts with the current version when possible. The selectors offer a page of visible sibling versions and
+retain the selected pair across pages. Swap the columns, show only differences or follow either linked
+version to its evidence. The two columns share a full-width property heading even on narrow screens.
+
+Each side supplies its own label, format, cited licence and [technical facts](asset-technical.ts).
+An absent value means the visible selection did not report it. No facts come from the parent, a sibling
+or a linked file. Values compare as unordered sets. Quantities use the complete unit identity, decimal
+amount and bounds. For example, `+1.2` and `+1.20` in the same unit compare equal while the original
+precision remains visible. Local files can be inspected separately in the [preview tools](../asset-tools/README.md).
+
+The [action](asset-version-comparison-actions.ts) binds to the requesting reader and performs private,
+uncached reads on demand. Each request reopens the source Overview in the same Realm and verifies
+the Context, Subject, revision and active release before and after the comparison. It reads one incoming
+page of up to 24 `rezics:versionOfAsset` links and checks the visible forward parent of both selected
+versions. Only two columns are read, including choices retained across continuation pages.
+The response is limited to 256 KiB. A failed read withdraws the earlier result. Changing the source,
+reader, locale or preferences retires the visit and cancels pending work.

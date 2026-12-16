@@ -1,5 +1,8 @@
 import { afterEach, expect, test } from 'bun:test';
 import { createKernelClient, type SubjectLinksResponse } from '@rezics/client';
+import { readPackagePlan } from '@rezics/distribution/catalogue';
+import { kernelCatalogue } from '@rezics/distribution/kernel';
+import { distributionManifest } from '@rezics/distribution/manifest';
 import { planReads, platformRegistry, type CompositionDocument, type View } from '@rezics/composition';
 import {
   game,
@@ -194,6 +197,23 @@ test('a kit constraint belongs to its direct assertion, never a replacement edge
   expect(levels.get(id)).toEqual([direct]);
   expect(levels.get(runtime)?.map(({ id, version }) => [id, version])).toEqual([[game.id, undefined]]);
   expect(dependencyLevels(id, data, [{ ...direct, statement: 'superseded' }]).get(id)?.[0]?.version).toBeUndefined();
+});
+
+test('the current Mod can resolve a compatible runtime and optional DLC without treating shipped files as dependencies', async () => {
+  const source = kernelCatalogue(kernel(), { optional: 'recommended', release: gameDigest });
+  const plan = await readPackagePlan(source, {
+    ids: [gameId(417)],
+    optional: 'recommended',
+    external: [{ packageId: game.id }],
+  });
+  expect(plan.result.lock?.releases.map((row) => row.releaseId)).toEqual([412, 419, 405, 417].map(gameId));
+  const manifest = await distributionManifest(source, plan);
+  expect(manifest.partial).toBe(false);
+  expect(manifest.nodes.find((row) => row.id === gameId(419))?.rights.listings[0]?.platformId).toBe(gameId(423));
+  const file = manifest.nodes.find((row) => row.id === gameId(415))!;
+  expect(file.artifacts[0]?.mirrors).toHaveLength(1);
+  expect(file.rights.licenses).toEqual([]);
+  expect(manifest.nodes.find((row) => row.id === lanternVersion.id)?.rights.licenses).toHaveLength(1);
 });
 
 test('a reusable model publishes terms only for its exact version and public previews', () => {

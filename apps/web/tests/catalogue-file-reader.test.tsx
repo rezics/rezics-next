@@ -169,6 +169,50 @@ test('ordinary Subject separates file facts from its directed episode relation a
   expect(html).not.toContain('data-slot="catalogue-file-reader-ownership"');
 });
 
+test('the ordinary file page offers matching current locations and an inverse file search without comparing retired claims', async () => {
+  const result = await catalogueFileProfileFixture('ready').read('forward:schema:encodesCreativeWork');
+  if (!result.ok) throw new Error('Expected the admitted file read');
+  const read = structuredClone(result.public);
+  const rows = read.subject.statements;
+  const hash = rows['wdt:P4092']![0]!;
+  hash.value = { type: 'value', content: 'a'.repeat(64) };
+  rows['wdt:P3575']![0]!.value = {
+    type: 'value',
+    content: { amount: '+15', unit: 'http://www.wikidata.org/entity/Q8799' },
+  };
+  rows['schema:contentUrl'] = [
+    'https://github.com/example/harbour/releases/download/v1/lantern.glb',
+    'https://files.example/lantern.glb',
+  ].map((url, index) => ({
+    ...hash,
+    id: '00000000-0000-4000-8000-00000000a24' + index,
+    qualifiers: [],
+    property: { id: 'schema:contentUrl', data_type: 'url' as const },
+    value: { type: 'value' as const, content: url },
+  }));
+  const render = () => renderSubject(ordinaryPage(read), read, result.release, result.digest);
+  const page = render();
+  expect(page).toContain('data-slot="file-sources"');
+  expect(page).toContain('GitHub · example/harbour · v1 · lantern.glb');
+  expect(page).toContain(m.file_source_alternatives());
+  expect(page).toContain(m.file_source_compare());
+  expect(page).toContain('f.rezics%3AhasFile=' + catalogueFile);
+  hash.rezics = { ...hash.rezics, release: 'sha256:retired' };
+  expect(render()).not.toContain(m.file_source_compare());
+});
+
+test('a browser file comparison uses the selected bytes and respects cancellation', async () => {
+  const { localFileDigest } = await import('../src/features/catalogue/local-file-digest');
+  const input = new Blob([new Uint8Array(1024 * 1024), 'lantern']);
+  const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await input.arrayBuffer())), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+  const controller = new AbortController();
+  const result = await localFileDigest(input, controller.signal, () => {});
+  expect(result).toEqual({ size: input.size, sha256: digest });
+  await expect(localFileDigest(input, controller.signal, () => controller.abort())).rejects.toThrow();
+});
+
 test('retired associations cannot add a destination return, and unsupported file types keep ordinary facts', async () => {
   const current = await catalogueFileProfileFixture('ready').read('forward:schema:encodesCreativeWork');
   if (!current.ok) throw new Error('Expected the current file read');

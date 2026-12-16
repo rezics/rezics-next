@@ -9,6 +9,9 @@ import { galleryCopy } from '../catalogue/subject-gallery/copy';
 import { projectSubjectGallery } from '../catalogue/subject-gallery/model';
 import { SubjectGallery } from '../catalogue/subject-gallery/view';
 import { AssetToolEntry } from '../asset-tools/entry';
+import { CatalogueFileSources } from '../catalogue/catalogue-file-sources';
+import { AssetVersionComparison } from './asset-version-comparison';
+import { PackagePlan } from './package-plan';
 import { assetTechnicalFields, measurementFilter, previewSettings, type TechnicalField } from './asset-technical';
 import { assetFields, type AssetField } from './asset-publication';
 import { FactRow, FactRows, FactValue } from './fact-rows';
@@ -33,8 +36,23 @@ const action = buttonVariants({
 });
 const inverse = {
   asset: ['rezics:versionOfAsset', 'rezics:variantOf', 'rezics:includesAsset', 'rezics:usesAsset'],
-  package: ['rezics:releaseOfPackage', 'rezics:includesPackage', 'rezics:requires'],
-  element: ['rezics:realizes', 'rezics:depicts', 'rezics:partOfElement'],
+  package: [
+    'rezics:releaseOfPackage',
+    'rezics:includesPackage',
+    'rezics:requires',
+    'rezics:recommends',
+    'rezics:suggests',
+    'rezics:conflictsWith',
+    'rezics:provides',
+    'rezics:replacesPackage',
+  ],
+  element: [
+    'rezics:realizes',
+    'rezics:depicts',
+    'rezics:partOfElement',
+    'rezics:elementVariantOf',
+    'rezics:usesElement',
+  ],
   game: ['rezics:assetUsedIn', 'rezics:elementOf', 'rezics:packagesWork'],
   character: ['rezics:depicts', 'rezics:elementCharacter'],
 };
@@ -219,9 +237,9 @@ export function AssetOverview({
     fields.find((field) => field.property === 'schema:encodingFormat')?.rows.map((row) => row.content) ?? [];
   const requirements = fields.find((field) => field.property === 'rezics:requires');
   const preview = projectSubjectGallery({ subject, definitions, locale, reader });
-  const compact = fields.filter((field) => field.group !== 'connection');
+  const compact = fields.filter((field) => field.group !== 'connection' && field.property !== 'schema:contentUrl');
   const connections = fields.filter((field) => field.group === 'connection' && field !== requirements);
-  const rights = compact.some(({ property }) =>
+  const rights = fields.some(({ property }) =>
     ['schema:license', 'rezics:licenseName', 'schema:contentUrl', 'schema:acquireLicensePage'].includes(property),
   );
   const options = { locale: locale as never };
@@ -256,7 +274,10 @@ export function AssetOverview({
         />
       )}
       {technical.length > 0 && <TechnicalDetails fields={technical} locale={locale} realm={realm} />}
-      {(compact.length > 0 || connections.length > 0 || (preview.length > 0 && galleryHref)) && (
+      {['rezics:CreativeAsset', 'rezics:AssetVersion'].includes(subject.type) && (
+        <AssetVersionComparison {...props} viewer={viewer} />
+      )}
+      {(rights || compact.length > 0 || connections.length > 0 || (preview.length > 0 && galleryHref)) && (
         <OverviewSection
           title={
             subject.type === 'rezics:GameElement' ? m.subject_details({}, options) : m.subject_asset_reuse({}, options)
@@ -278,12 +299,16 @@ export function AssetOverview({
           }
         >
           {compact.length > 0 && <AssetRows {...props} fields={compact} />}
+          <CatalogueFileSources {...props} viewer={viewer} />
           {rights && <p className="text-sm text-muted-foreground">{m.subject_asset_rights({}, options)}</p>}
           {connections.length > 0 && <AssetRows {...props} fields={connections} />}
         </OverviewSection>
       )}
       {['rezics:Package', 'rezics:PackageRelease'].includes(subject.type) && (
-        <PackageDependencies {...props} field={requirements} viewer={viewer} />
+        <>
+          <PackageDependencies {...props} field={requirements} viewer={viewer} />
+          <PackagePlan {...props} viewer={viewer} />
+        </>
       )}
       <AssetDiscovery {...props} assetKind={kind} />
     </div>

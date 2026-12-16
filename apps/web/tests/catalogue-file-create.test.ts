@@ -68,6 +68,27 @@ test('file and group creation offers released grains, grouped fields and the ord
   expect(catalogueFileCreateFields(release, 'schema:Book')).toEqual([]);
   const fields = catalogueFileCreateFields(release, fileType);
   expect(fields.length).toBeGreaterThan(0);
+  expect(catalogueFileCreateFields(bundledRelease, fileType)).toEqual(
+    expect.arrayContaining(['schema:contentUrl', 'schema:encodingFormat']),
+  );
+  const original = fact('release-file', 'schema:contentUrl', [1]);
+  original.statement.qualifiers = [
+    { property: { id: 'schema:sha256' }, value: { type: 'value', content: 'a'.repeat(64) } },
+    {
+      property: { id: 'wdt:P3575' },
+      value: { type: 'value', content: { amount: '+31', unit: 'http://www.wikidata.org/entity/Q8799' } },
+    },
+  ];
+  const mirror = fact('mirror-file', 'schema:contentUrl', [1]);
+  const draft = catalogueFileCreateDraft(bundledRelease, { type: fileType, labels: { en: 'Mirrored file' } }, [
+    original,
+    mirror,
+  ]);
+  expect(draft.errors).toEqual([]);
+  expect(draft.item.statements['schema:contentUrl']?.map((row) => row.qualifiers)).toEqual([
+    original.statement.qualifiers,
+    [],
+  ]);
   expect(fields.every((id) => release.types[fileType]!.properties.includes(id))).toBe(true);
   expect(fields.some((id) => id === 'wdt:P4092' || id === 'rezics:codec' || id === 'schema:sameAs')).toBe(true);
   const grouped = catalogueFileCreateFieldGroups(release, fileType, 'en').flatMap((group) => group.properties);

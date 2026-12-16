@@ -17,6 +17,9 @@ import { m } from '../../../paraglide/messages.js';
 import { languageName } from '../../../subject/language';
 import { subjectHref } from '../../../subject/subject-href';
 import { CatalogueFileProfileEntry } from '../catalogue-file-profile/entry';
+import { CatalogueFileSources } from '../catalogue-file-sources';
+import { subjectCatalogueTagDefinitions } from '../../pages/subject-catalogue-metadata/index';
+import { subjectPageRealm } from '../../pages/subject-page-summary';
 import { fileScalarFields } from '../catalogue-file-profile/model';
 import {
   catalogueFileCorrectionReturnHref,
@@ -872,6 +875,7 @@ function InspectionPanel({
 
 export function CatalogueFileReader({
   visit,
+  fileSources,
   link = PlainLink,
   source = visit.public,
   descriptor,
@@ -883,6 +887,7 @@ export function CatalogueFileReader({
   correctionAvailability?: 'allowed' | 'denied' | 'unavailable' | undefined;
   readerSpoiler?: number | undefined;
   visit: CatalogueFileReaderVisit;
+  fileSources?: ReactNode;
   link?: PageLink;
   source?: object;
   descriptor?: string;
@@ -1141,6 +1146,7 @@ export function CatalogueFileReader({
                 />
               </EvidenceGate>
             )}
+            {fileSources}
             {(['identifiers', 'technical', 'language', 'facts', 'group', 'credits'] as const).map((group) =>
               visit.groups[group].length ? (
                 <section key={group} className="min-w-0 space-y-3" data-slot={`catalogue-file-reader-${group}`}>
@@ -1266,6 +1272,19 @@ export function CatalogueFileReaderOverview({
   return (
     <CatalogueFileReader
       visit={visit}
+      fileSources={
+        publicRead.subject.type === 'schema:MediaObject' &&
+        publicRead.subject.id === page.subject &&
+        (!page.context || publicRead.subject.context === page.context.id) && (
+          <CatalogueFileSources
+            subject={publicRead.subject}
+            definitions={subjectCatalogueTagDefinitions(publicRead.subject, page.catalogue)}
+            locale={locale}
+            realm={subjectPageRealm(page)}
+            viewer={page.requestedReader}
+          />
+        )
+      }
       readerSpoiler={readerSpoiler}
       correctionAvailability={viewer?.actions.statementPropose}
       link={link}

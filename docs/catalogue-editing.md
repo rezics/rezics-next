@@ -1621,7 +1621,15 @@ Decision: the current bundled vocabulary emits no Place, Event, AdministrativeAr
 
 `/{locale}/catalogue/file` creates one released catalogue file or release group. Generic catalogue creation and the existing file/group companion entry link to this localized visit. Subject file URLs stay the ordinary reader. The page reads one successful active immutable release and offers only Types admitted by `isCatalogueFileType` or `isReleaseGroupType`, including emitted structural bases. A Type that matches both is a file. Labels are not admission. An unavailable definition read is an error; a release with no admitted Type shows that absence without inventing a profile.
 
-The contributor chooses the file grain or the release-group grain and sees what that identity describes. Public catalogue identity stays separate from a personal copy, ownership, download availability or a verified physical file. No upload, filesystem hashing, source fetching, AniDB, MyList or Library writer follows. The selected Type's exact emitted identifier, size, codec, language, quality and other admitted properties, grouped by the existing fileGroups, drive initial statement controls. A supplied hash is shown as a catalogue assertion with its evidence; it is not a verified match, identity equality, encoding normalization or automatic merge.
+The contributor chooses the file grain or the release-group grain and sees what that identity describes. Public catalogue identity stays separate from a personal copy, ownership, download availability or a verified physical file. The selected Type's exact emitted identifier, size, codec, language, quality and other admitted properties, grouped by the existing fileGroups, drive initial statement controls. A published hash remains an assertion with its own evidence.
+
+For a file, asset or package, add a separate content URL for each source. Paste a published HTTPS location
+or use the GitHub Release helper on an empty URL. Enter the owner, repository, release tag and exact
+filename and review the generated address. Each URL keeps its own format, digest, size and references.
+You can select a local file to compute its SHA-256 and byte count in the browser. Only the explicit add
+action copies those two measurements into an unmeasured URL draft. The editor leaves existing measurements
+intact. No upload, source fetch or Library write follows. Review the [source comparison rules](../apps/web/src/features/catalogue/catalogue-file-reader/README.md#open-and-compare-file-sources)
+before reporting several mirrors of the same file.
 
 Native editors keep nested type:value discriminators, date precision, quantities, languages, exact relation-target UUIDs, qualifiers, independent reference groups and normal rank. Target-valued statements use current allowed target Types and explicit readable UUID choices; titles, paths and neighbouring releases never infer an episode, publication or group. Untouched scaffolds are omitted. A malformed entered value remains an error. A reference group can be deliberately reviewed and copied to at most 16 eligible local facts; the copy is independent evidence and grants no rights, identity, publication or acceptance. Terms and aliases remain multilingual subject terms, separate from statement evidence.
 

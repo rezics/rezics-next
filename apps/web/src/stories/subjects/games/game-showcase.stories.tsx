@@ -42,7 +42,20 @@ function GameShowcase({
   artwork = 'show',
 }: {
   state?: GameShowcaseState;
-  entry?: 'work' | 'release' | 'visitor' | 'short' | 'lantern' | 'kit' | 'effect' | 'chime' | 'sprite';
+  entry?:
+    | 'work'
+    | 'release'
+    | 'visitor'
+    | 'short'
+    | 'lantern'
+    | 'kit'
+    | 'effect'
+    | 'chime'
+    | 'sprite'
+    | 'mod'
+    | 'dlc'
+    | 'skill'
+    | 'file';
   view?: View;
   artwork?: 'show' | 'blur';
 }) {
@@ -59,6 +72,10 @@ function GameShowcase({
     effect: gameId(403),
     chime: gameId(410),
     sprite: gameId(411),
+    mod: gameId(417),
+    dlc: gameId(419),
+    skill: gameId(420),
+    file: gameId(415),
   }[entry];
   const summary = gameSummary(id, locale);
   const address = subjectHref({ id, label: summary.label.value }, locale);
@@ -310,6 +327,10 @@ export const ReusableLantern: Story = {
 export const GlassGlow: Story = { name: 'Particle settings and interactive preview', args: { entry: 'effect' } };
 export const LanternChime: Story = { name: 'Sound effect and waveform', args: { entry: 'chime' } };
 export const LanternMoth: Story = { name: 'Sprite sheet with timing', args: { entry: 'sprite' } };
+export const FestivalMod: Story = { name: 'Mod with competing runtime versions', args: { entry: 'mod' } };
+export const LanternDLC: Story = { name: 'DLC with a store listing', args: { entry: 'dlc' } };
+export const SignalSkill: Story = { name: 'Skill, character and item', args: { entry: 'skill' } };
+export const LanternFile: Story = { name: 'GitHub and publisher sources for a GLB', args: { entry: 'file' } };
 
 export const LightingKit: Story = {
   name: 'Lighting kit and its prerequisites',

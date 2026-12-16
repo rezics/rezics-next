@@ -1,4 +1,5 @@
 import { catalogueDestinationUrl } from '@rezics/definitions/contract';
+import { catalogueFileSources } from '@rezics/distribution/catalogue-files';
 import { galleryVideoAddresses } from '@rezics/ui/gallery';
 import { assetTechnicalFields } from './asset-technical';
 import { defaultReader, type Reader } from '../../subject/reader';
@@ -30,6 +31,8 @@ const connections = [
   'rezics:elementOf',
   'rezics:elementCharacter',
   'rezics:partOfElement',
+  'rezics:elementVariantOf',
+  'rezics:usesElement',
   'rezics:packagesWork',
   'rezics:assetUsedIn',
   'rezics:depicts',
@@ -165,11 +168,29 @@ export function addAssetMetadata(
     const slot = definitions.properties[field.property]!;
     const key = field.property.startsWith('schema:') ? field.property.slice(7) : slot.iri;
     if (field.property === 'schema:contentUrl') {
-      node.encoding = field.rows.map(({ content, qualifiers }) => ({
-        '@type': 'MediaObject',
-        contentUrl: content,
-        ...(qualifiers.length ? { encodingFormat: qualifiers } : {}),
-      }));
+      const current = new Set(
+        (subject.statements[field.property] ?? [])
+          .filter((row) => row.rezics?.release === subject.release)
+          .map((row) => row.id),
+      );
+      const rows = field.rows.filter((row) => current.has(row.statement.id));
+      const files = new Map(
+        catalogueFileSources(
+          subject.type,
+          rows.map((row) => row.statement),
+        ).map((file) => [file.statement, file]),
+      );
+      if (!rows.length) continue;
+      node.encoding = rows.map(({ content, qualifiers, statement }) => {
+        const file = files.get(statement.id);
+        return {
+          '@type': 'MediaObject',
+          contentUrl: content,
+          ...(file?.sha256 && slot.qualifiers.includes('schema:sha256') ? { sha256: file.sha256 } : {}),
+          ...(file?.size && slot.qualifiers.includes('wdt:P3575') ? { contentSize: String(file.size) + ' B' } : {}),
+          ...(qualifiers.length ? { encodingFormat: qualifiers } : {}),
+        };
+      });
       continue;
     }
     const values = [];

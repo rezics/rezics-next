@@ -4,6 +4,26 @@ The reader projects admitted metadata from the current composed Subject page. It
 grouped facts, directed associations, existing source notes and the existing correction admission together. It does
 not fetch a file body, infer a copy or grant a mutation action.
 
+## Open and compare file sources
+
+The [file sources section](../catalogue-file-sources.tsx) reads the same Subject and pinned definitions.
+Use the inverse link to find assets and package releases that cite this file in the same search scope.
+Open an external link to visit a publisher. A GitHub Release link shows its exact repository, tag and
+asset name. The publisher controls availability. Check the licence separately.
+
+For an independent file, report one `wdt:P4092` checksum with the `rezics:hashAlgorithm` qualifier
+`SHA-256` and one `wdt:P3575` quantity in bytes. Each `schema:contentUrl` can also carry its own
+`schema:sha256`, byte count and `schema:encodingFormat` qualifiers. The
+[shared reader](../../../../../../packages/distribution/src/catalogue-files.ts) keeps all locations
+in statement order. Only an exact file supplies file-wide evidence. On an asset or package, one
+location never supplies another location's values. Missing, conflicting or inexact measurements
+cannot identify mirrors.
+
+The browser groups sources with the same complete declared SHA-256 and size. Open a comparison and
+choose a local file to check the bytes against that claim. The [local reader](../local-file-digest.tsx)
+hashes one MiB at a time. Cancellation, clearing the result and leaving the comparison discard its
+local state. The result makes no change to Catalogue statements, acquisition rights or Library entries.
+
 Select one assertion or association to inspect its supplied value, released property label, label language,
 statement provenance, historical status, qualifier group and reference parts. Each inspection resolves against the
 current visit; a replacement clears the selection and its focus receipt. All item and association links keep native direction and carry one validated source UUID with bounded address and selection keys. A return re-enters the existing Subject route with its original public realm selector and re-resolves the exact assertion in the current page. Changed, historical or unavailable evidence focuses its current group; a retired reading never replays the receipt.

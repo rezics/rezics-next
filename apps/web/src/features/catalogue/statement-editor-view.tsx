@@ -1,5 +1,6 @@
 import { SubjectArtworkEditor, artworkQualifiers } from '../../subject/artwork-editor';
 import { assetCodeLabel, assetCodeOptions } from './asset-codes';
+import { FileSourceFields } from './file-source-fields';
 import { firstStatementControl } from './statement-focus';
 import { FormActions } from '@rezics/ui/form-layout';
 import { SubjectEditHeading } from './subject-edit-layout';
@@ -1098,6 +1099,26 @@ export function StatementFields({
                     onChange={(value) => change({ ...draft, value })}
                   />
                 ))
+              )}
+              {draft.property.id === 'schema:contentUrl' && definition?.datatype === 'url' && (
+                <FileSourceFields
+                  locale={locale}
+                  draft={draft}
+                  allowDigest={
+                    definition.qualifiers.includes('schema:sha256') &&
+                    definition.qualifiers.includes('wdt:P3575') &&
+                    current.release.properties['schema:sha256']?.datatype === 'string' &&
+                    current.release.properties['wdt:P3575']?.units?.includes('http://www.wikidata.org/entity/Q8799') === true
+                  }
+                  useUrl={(url) => {
+                    if (lifetime.active()) change({ ...draft, value: { type: 'value', content: url } });
+                  }}
+                  append={(parts) => {
+                    if (!lifetime.active()) return;
+                    for (const part of parts) identity(part, true);
+                    change({ ...draft, qualifiers: [...(draft.qualifiers ?? []), ...parts] });
+                  }}
+                />
               )}
               <p className="text-sm text-muted-foreground">
                 {definition?.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}

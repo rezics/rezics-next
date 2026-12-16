@@ -95,6 +95,7 @@ export function fileGroups(release: Definitions, type: string): Record<FileGroup
   const hash = new Set([
     hashProperty(release, type),
     codecProperty(release, type),
+    'schema:encodingFormat',
     sizeProperty(release, type),
     qualityProperty(release, type),
   ]);
