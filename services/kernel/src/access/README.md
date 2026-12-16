@@ -2493,6 +2493,11 @@ authority in that transaction.
 
 Default Accounts work always registers `current-resource-roles-work.ts`. Each atomic maintenance call processes at
 most 100 source rows during finite installation, then at most 100 due boundaries through the due-time B-tree.
+The [native worker](../../db/access/migrations/20261216072930_seek_due_resource_role_boundaries.sql) prefers
+indexed plans for its ordered queue and exact resource and interval lookups. Plans chosen when the directory
+is small can otherwise read unrelated resources again at every boundary before statistics catch up. This
+preference ends when the function returns. The [cold growth check](../../test/access/current-resource-role-subjects.test.ts)
+opens an initial ballot and expires an adjacent grant on the same resource with 256 later peers present.
 Installation alone traverses the captured history by unique erasure-key cursor; requests never traverse it. All
 resources stay unavailable until that cut is complete. New writes are captured throughout installation. Afterward
 the directory is complete at `processed_at`; the first queued resource boundary is its exclusive validity horizon.

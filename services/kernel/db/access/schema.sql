@@ -276,6 +276,7 @@ END; $$;
 
 CREATE FUNCTION access.advance_current_resource_roles(p_at timestamp with time zone DEFAULT clock_timestamp()) RETURNS integer
     LANGUAGE plpgsql
+    SET enable_seqscan TO 'off'
     AS $$
 DECLARE install access.current_resource_role_install; subjects access.current_resource_role_subject_install;
   source access.resource_role_grant; item access.current_resource_role_due;

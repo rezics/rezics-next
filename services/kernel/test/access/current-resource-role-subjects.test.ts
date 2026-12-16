@@ -69,6 +69,65 @@ async function completeInstallation(instant: string, client: AccessClient = pool
   throw new Error('Resource role fixture has unfinished native installation');
 }
 
+test('one due ballot opening and grant expiry avoid unrelated resources after a cold start', async () => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SET LOCAL enable_seqscan = on');
+    await completeInstallation('2049-01-01', client);
+    const route = 0x7163;
+    const seed = async (size: number, boundary: string) => {
+      const ids = Array.from({ length: size }, () => newId(route));
+      const values = [route, ids, boundary, newId(route)];
+      await client.query(
+        `INSERT INTO access.resource_initialization
+           (route,resource_id,resource_type,ballot_role_at,ballot_role_key,ballot_role_transaction)
+         SELECT $1,id,'semantic.subject',$3,nextval('access.resource_role_grant_erasure_key_seq'),$4
+         FROM unnest($2::uuid[]) AS resources(id)`,
+        values,
+      );
+      await client.query(
+        `INSERT INTO access.resource_role_grant
+           (route,resource_id,subject_kind,subject_id,grant_role,valid,transaction_id)
+         SELECT $1,id,'active_accounts','00000000-0000-0000-0000-000000000000',
+                'semantic.subject.classification_ballot_standing',tstzrange(NULL,$3),$4
+         FROM unnest($2::uuid[]) AS resources(id)`,
+        values,
+      );
+      return ids;
+    };
+    // Populate the worker's plans while the stores are tiny, then grow them on
+    // the same route before another connection can refresh their statistics.
+    await seed(8, '2050-01-01');
+    await client.query(`ANALYZE access.resource_initialization, access.resource_role_grant,
+      access.current_resource_role_frontier, access.current_resource_role_key, access.current_resource_role_due`);
+    expect(await advance('2050-01-01', client)).toBe(16);
+    await seed(256, '2052-01-01');
+    const [target] = await seed(1, '2051-01-01');
+    const visits = async () =>
+      (
+        await client.query<{ visits: number }>(
+          `SELECT sum(seq_tup_read + coalesce(idx_tup_fetch,0))::int AS visits
+         FROM pg_stat_xact_user_tables WHERE schemaname='access' AND relname IN
+           ('resource_initialization','resource_role_grant','current_resource_role_frontier',
+            'current_resource_role_key','current_resource_role_due')`,
+        )
+      ).rows[0]!.visits;
+    const before = await visits();
+    expect(await advance('2051-01-01', client)).toBe(2);
+    expect((await visits()) - before).toBeLessThan(64);
+    expect((await client.query('SHOW enable_seqscan')).rows).toEqual([{ enable_seqscan: 'on' }]);
+    const current = await client.query(
+      'SELECT initial_ballot FROM access.current_resource_role_key WHERE route=$1 AND resource_id=$2',
+      [route, target],
+    );
+    expect(current.rows).toEqual([{ initial_ballot: true }]);
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
+});
+
 test('native subject-role candidates retain exact coverage through installation, intervals and replacement', async () => {
   const beforeDate = new Date(Date.now() + 60_000);
   const start = new Date(beforeDate.getTime() + 1_000);
