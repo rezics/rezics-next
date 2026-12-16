@@ -66,6 +66,46 @@ host with the existing design. A different time price, worker backlog or
 public failure can invalidate the transfer to A. A cheap steady average
 cannot establish on-time publication, public visibility or the arrival burst.
 
+### Can the foreground borrow the publication window?
+
+For each offer, measure the highest CPU seconds per second on the
+first span at least 15 s long from each sample still inside that offer.
+Call the maximum `K`. It describes observed service on overlapping spans.
+It cannot bound the hardware or establish that the service was available
+on demand. Charge a physical original for each arrival. This deliberately
+grants every physical original a timely reply.
+
+Let `P` be both worker pools' completed PG CPU per physical original
+through drain multiplied by 101 originals/s. Price the creator PG pool
+the same way. Keep all other work at its observed rate during the offer
+and give that other work a free drain. Call the sum `S`. For a second
+price include all remaining work through drain over the offer duration.
+Neither calculation adds an inner PG counter to a bill that includes it.
+Use `defer_publication` in [the model](models/contribution.py).
+
+| Sustained A offer | K | S | All other work through drain | P | Hypothetical oldest waiting age after 45 s | When it reaches 15 s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 9.33 | 9.60 | 9.74 | 1.90 | 6.32 s | 106.80 s |
+| 2 | 9.54 | 10.03 | 10.19 | 2.01 | 11.16 s | 60.48 s |
+| 3 | 9.46 | 9.91 | 10.04 | 2.03 | 9.93 s | 67.95 s |
+| 4 | 9.45 | 10.06 | 10.18 | 2.10 | 13.07 s | 51.64 s |
+
+Suppose the foreground gets its full price immediately. Only worker
+database work can wait. Give it uniform arrivals, first-in first-out
+service, perfect utilization and zero other latency. With `0 < S − K ≤ P`,
+the queue gains `S − K` CPU seconds per second. At time `t` the oldest
+unfinished item is `t × (S − K) / P` seconds old. If the gap exceeds
+`P` even the foreground cannot fit. A nonpositive gap leaves actual
+scheduling, acknowledgement and publication unproved.
+
+This is a sensitivity at the desired rate. The original A offers
+created fewer Books and met the two physical deadlines. B's four
+passing sustained offers fit both prices. Its failed opening also
+fits the more favorable price. For launch, **remove work per
+accepted contribution** and demonstrate stable service through
+the first burst and a continuous offer beyond the predicted debt
+horizon. Preserve all existing deadlines and check recovery.
+
 ### Pricing a different first revision
 
 Replacing the original can change **both** opening and installation. Let

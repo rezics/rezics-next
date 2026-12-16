@@ -93,6 +93,42 @@ def replacement(row, prices, *, coverage=.9, recovery=.5, attempts=1.03):
                 limit=available / (attempts * b))
 
 
+def defer_publication(row, target):
+    """What if foreground work always wins admission and only publication waits?
+
+    Charge one physical original for each arrival. Give all the other work
+    its active price, excluding its tail. The receipt price in budget() keeps
+    the loss on every late and missing acknowledgement separately.
+
+    >>> r = dict(seconds=45, births=4500, total_cpu_ms=450000, active_ms=45000,
+    ...          active_cpu_ms=405000, active_creation_pg_ms=135000, best_15_cores=9,
+    ...          create_pg_ms=90000, pub_pg_ms=45000, rel_pg_ms=45000)
+    >>> b = defer_publication(r, 100)
+    >>> b['age_seconds'], b['deadline_seconds'], b['publisher_cores']
+    (22.5, 30.0, 2.0)
+    >>> defer_publication(dict(r, best_15_cores=10), 100)['deadline_seconds'] is None
+    True
+    >>> defer_publication(dict(r, best_15_cores=7), 100)['foreground_short']
+    1
+    """
+    delivered = row['pub_pg_ms'] + row['rel_pg_ms']
+    work = row['create_pg_ms'] + delivered
+    capacity = row['best_15_cores']
+    base = (row['active_cpu_ms'] - row['active_creation_pg_ms']) / row['active_ms']
+    if not (0 < delivered < work <= row['total_cpu_ms'] and 0 < capacity
+            and 0 < target and 0 <= base and row['births'] > 0):
+        raise ValueError('Invalid publication charge')
+    rest = (row['total_cpu_ms'] - work) / (1000 * row['seconds'])
+    price = target / (1000 * row['births'])
+    publication = delivered * price
+    demand = base + work * price
+    delta = demand - capacity
+    growth = min(1, max(0, delta / publication))
+    return dict(best_15_cores=capacity, publisher_cores=publication, live_demand=demand,
+                through_demand=rest + work * price, foreground_short=int(delta > publication),
+                age_seconds=growth * row['seconds'], deadline_seconds=15 / growth if growth else None)
+
+
 def by_offer(rows):
     result = {}
     for row in rows:
@@ -138,7 +174,8 @@ if __name__ == '__main__':
             line = dict(series=label, arm=arm, first=int(arm == 0), interrupted=lost,
                         passed=int(qualified(window, probe)), births=window['births'],
                         timely=window['durable_acks'], target=rate,
-                        **{k: round(v, 4) if v is not None else None for k, v in (prices | bounds).items()})
+                       **{k: round(v, 4) if v is not None else None
+                          for k, v in (prices | bounds | defer_publication(row, rate)).items()})
             if table is None:
                 table = csv.DictWriter(sys.stdout, line, lineterminator='\n')
                 table.writeheader()

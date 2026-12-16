@@ -9,7 +9,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from capacity_service import interval, pressure, service
+from capacity_service import best_rate, interval, pressure, service
 from command_service import family, writer_counter
 from creation_frontier import reference
 from public_discovery import visible
@@ -103,6 +103,13 @@ def measure(label, root):
         finish = trace[-1]['time']
         errors, _, cpu = service(trace, start, finish)
         b = completed((r for r in bins if trace[lo]['time'] < r['time'] <= finish), g['gather'])
+        _, duration, active = service(trace, start, end)
+        flights = sum(v[2] for r in bins if trace[lo]['time'] < r['time'] <= trace[hi]['time']
+                      and r['role'] in ('create', 'pub', 'rel') for _, v in r['rows']) / 1e6
+        if not 0 < flights <= active['postgres'] / 1000:
+            raise ValueError('Invalid active PG charge')
+        b.update(active_ms=duration, active_cpu_ms=round(active['total'] / 1000, 3),
+                 active_creation_pg_ms=round(flights, 3), best_15_cores=round(best_rate(trace[lo:hi + 1], 15), 6))
         if b['create_lost'] != g['interrupted'] or finish < end:
             raise ValueError('Different writer or drain interval')
         public = visible(label, path)[1]

@@ -56,6 +56,31 @@ def service(rows, start, end):
     return errors, b['time'] - a['time'], delta
 
 
+def best_rate(rows, seconds):
+    """Highest observed CPU rate over the first full span from each sample.
+
+    The overlapping spans describe the same offer, including other work.
+
+    >>> best_rate([dict(time=t, cpuUs=dict(total=x)) for t,x in
+    ...            [(0,0), (600,1500000), (1000,2000000), (1800,2400000)]], 1)
+    2.0
+    """
+    rates = []
+    j = 0
+    for i, a in enumerate(rows):
+        while j < len(rows) and rows[j]['time'] - a['time'] < seconds * 1000:
+            j += 1
+        if j == len(rows):
+            break
+        b = rows[j]
+        if j <= i or a['cpuUs']['total'] > b['cpuUs']['total']:
+            raise ValueError('Invalid service observation')
+        rates.append((b['cpuUs']['total'] - a['cpuUs']['total']) / (b['time'] - a['time']) / 1000)
+    if not rates:
+        raise ValueError('No complete span')
+    return max(rates)
+
+
 def pressure(rows, start, end):
     """Separate sampled residency from reclaim and time actually stalled."""
     lo, hi, _ = interval(rows, start, end)
