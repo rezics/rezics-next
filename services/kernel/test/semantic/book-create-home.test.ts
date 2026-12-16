@@ -166,6 +166,7 @@ test('simultaneous signed Book births settle independent receipts and replay the
   const db = await openIsolatedDatabase();
   const pool = createPool(db.url, { pipeline: true });
   composeBirthCanonicalCoverage(pool);
+  const observer = createPool(db.url, { max: 2 });
   let ordered = 0;
   let guarded = 0;
   let forgetReceipt = false;
@@ -181,10 +182,15 @@ test('simultaneous signed Book births settle independent receipts and replay the
         return Promise.resolve(Reflect.apply(native, client, args)).then(async (result) => {
           // A shared queue leaf lets a distant writer invalidate an unrelated
           // predicate even when the two receipts both eventually succeed.
-          const locks = await client.query(`SELECT FROM pg_locks
-            WHERE pid=pg_backend_pid() AND mode='SIReadLock'
-              AND relation='semantic.partition_subjects_canonical_unannounced'::regclass`);
-          announcementReads.push(locks.rows.length);
+          // Observe independently. A later pipelined operation may have
+          // failed already. Sending a query to the aborted transaction
+          // would obscure its original error. Count only live predicates.
+          const locks = await observer.query<{ queue: boolean }>(
+            `SELECT relation='semantic.partition_subjects_canonical_unannounced'::regclass AS queue
+              FROM pg_locks WHERE pid=$1 AND mode='SIReadLock'`,
+            [(client as unknown as { processID: number }).processID],
+          );
+          if (locks.rows.length) announcementReads.push(locks.rows.filter((r) => r.queue).length);
           return result;
         });
       }
@@ -580,6 +586,7 @@ test('simultaneous signed Book births settle independent receipts and replay the
     expect(guarded).toBe(beforeRevocation);
     expect(ordered).toBe(installed);
   } finally {
+    await observer.end();
     await pool.end();
     await db.close();
   }
