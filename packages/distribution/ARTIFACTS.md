@@ -1,0 +1,59 @@
+# Multiple locations for one file
+
+The [portable reader](src/artifacts.ts) is shared by Catalogue consumers and curated Launcher downloads.
+An artifact has a positive integer byte count and the SHA-256 digest of those exact bytes. The first
+`url` is the publisher's preferred source. The optional `mirrors` array names one to four other
+locations in the order to try them. Keep different encodings, builds and versions separate.
+
+```ts
+import { githubReleaseUrl, groupArtifacts, downloadVerifiedBytes } from '@rezics/distribution/artifacts';
+
+const github = githubReleaseUrl({owner:'harbour', repo:'lights', tag:'v2.0', file:'lantern.glb'});
+const [artifact] = groupArtifacts([
+  {url:github, size, sha256},
+  {url:'https://files.example.org/lighting/lantern.glb', size, sha256},
+]);
+if (artifact) {
+  const {bytes,source} = await downloadVerifiedBytes(artifact, {signal});
+  // Offer the verified bytes to a local viewer and credit the selected source.
+}
+```
+
+Supply the size and checksum from a source you trust. Catalogue records can have multiple files,
+URLs without a digest and disputed values. Use [catalogueFileSources](src/catalogue-files.ts) on one
+disclosed Subject and keep only complete, unambiguous observations for verified transfer.
+`groupArtifacts` preserves first-seen source order, deduplicates equivalent URL spellings and rejects
+conflicting sizes for one digest, conflicting digests for one URL, or too many mirrors. Restrict the
+input to the file and origins you intend to use. Changing host does not change licence or access.
+
+## Locations
+
+`classifyArtifactSource` inspects a URL without making a request. A GitHub Release source embeds the
+owner, repository, tag and filename in an exact `github.com/…/releases/download/…` URL. Use
+`githubReleaseUrl` for escaping. Repository pages and latest-release links cannot identify that file.
+Other public HTTPS file hosts can serve a primary copy or mirror, including a project's own CDN.
+Published URLs have at most 2,048 characters. A Catalogue property may have a narrower bound.
+Credentials, fragments, local hostnames and IP literals are refused. Keep temporary access links
+and secrets out of public records.
+
+## Transfer and verification
+
+The reader downloads only on an explicit client operation. It sends no cookies, authorization or
+referrer. Each HTTPS source may redirect within the same origin. A GitHub Release may redirect to
+`release-assets.githubusercontent.com` or `objects.githubusercontent.com` on standard HTTPS.
+The client follows up to five redirects. Only the original approved source is returned. The request
+never exposes a signed redirect URL in its result or errors.
+
+The shared deadline is five minutes. When several sources are available, a 30-second wait for a
+response or the next chunk lets the next source proceed. A failed request, invalid redirect, size
+mismatch or failed digest check discards the attempt. Each retry starts at byte zero.
+Cancellation or a local write failure stops the operation. All sources share one reviewed digest.
+`downloadVerifiedBytes` admits 32 MiB by default and a caller can set a memory budget up to 256 MiB.
+The [Launcher staging writer](../launcher-core/src/artifact.ts) uses `consumeArtifact` and hashes
+the stream incrementally. Each callback must consume the whole file, verify its digest and reject
+content failures with `ArtifactVerificationError`. Keep unverified attempts out of the final destination.
+
+Use the transfer functions on the user's device with explicitly reviewed sources. URL parsing cannot
+establish trust, rights, DNS resolution or server network policy. The Kernel stores metadata only.
+A browser's origin policy may also prevent a direct read or hide a manual redirect. The public URL
+can still be opened in the browser or selected by an authorized local client.

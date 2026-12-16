@@ -70,6 +70,7 @@
         "@rezics/auth-contract": "workspace:*",
         "@rezics/client": "workspace:*",
         "@rezics/composition": "workspace:*",
+        "@rezics/distribution": "workspace:*",
         "@rezics/launcher-contract": "workspace:*",
         "@rezics/launcher-core": "workspace:*",
         "@rezics/ui": "workspace:*",
@@ -167,11 +168,13 @@
         "@inlang/paraglide-js": "3.2.2",
         "@inlang/plugin-json": "5.1.68",
         "@jsquash/webp": "1.5.0",
+        "@noble/hashes": "2.4.0",
         "@puckeditor/core": "0.24.2",
         "@resvg/resvg-wasm": "2.6.2",
         "@rezics/client": "workspace:*",
         "@rezics/composition": "workspace:*",
         "@rezics/definitions": "workspace:*",
+        "@rezics/distribution": "workspace:*",
         "@rezics/document": "workspace:*",
         "@rezics/editor": "workspace:*",
         "@rezics/filter": "workspace:*",
@@ -336,6 +339,18 @@
         "typebox-historical": "npm:typebox@1.4.3",
       },
     },
+    "packages/distribution": {
+      "name": "@rezics/distribution",
+      "dependencies": {
+        "@rezics/filter": "workspace:*",
+        "semver": "7.8.6",
+      },
+      "devDependencies": {
+        "@rezics/client": "workspace:*",
+        "@types/node": "26.6.11",
+        "@types/semver": "7.8.0",
+      },
+    },
     "packages/document": {
       "name": "@rezics/document",
       "version": "0.1.0",
@@ -407,6 +422,9 @@
     },
     "packages/launcher-contract": {
       "name": "@rezics/launcher-contract",
+      "dependencies": {
+        "@rezics/distribution": "workspace:*",
+      },
     },
     "packages/launcher-core": {
       "name": "@rezics/launcher-core",
@@ -414,6 +432,7 @@
         "@jitl/quickjs-singlefile-cjs-release-sync": "0.32.0",
         "@rezics/client": "workspace:*",
         "@rezics/composition": "workspace:*",
+        "@rezics/distribution": "workspace:*",
         "@rezics/launcher-contract": "workspace:*",
         "@xmcl/core": "2.15.1",
         "@xmcl/installer": "6.1.2",
@@ -575,6 +594,7 @@
         "@rezics/bounds": "workspace:*",
         "@rezics/composition": "workspace:*",
         "@rezics/definitions": "workspace:*",
+        "@rezics/distribution": "workspace:*",
         "@rezics/document": "workspace:*",
         "@rezics/editor": "workspace:*",
         "@rezics/filter": "workspace:*",
@@ -1484,6 +1504,8 @@
     "@rezics/definitions": ["@rezics/definitions@workspace:packages/definitions"],
 
     "@rezics/desktop": ["@rezics/desktop@workspace:apps/desktop"],
+
+    "@rezics/distribution": ["@rezics/distribution@workspace:packages/distribution"],
 
     "@rezics/document": ["@rezics/document@workspace:packages/document"],
 

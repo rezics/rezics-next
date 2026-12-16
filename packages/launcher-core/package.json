@@ -15,6 +15,7 @@
     "@jitl/quickjs-singlefile-cjs-release-sync": "0.32.0",
     "@rezics/client": "workspace:*",
     "@rezics/composition": "workspace:*",
+    "@rezics/distribution": "workspace:*",
     "@rezics/launcher-contract": "workspace:*",
     "@xmcl/core": "2.15.1",
     "@xmcl/installer": "6.1.2",

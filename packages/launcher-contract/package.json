@@ -7,6 +7,9 @@
     "./registry": "./src/registry.ts",
     "./extension.schema.json": "./extension.schema.json"
   },
+  "dependencies": {
+    "@rezics/distribution": "workspace:*"
+  },
   "scripts": {
     "check": "oxfmt --check . && tsc --noEmit -p tsconfig.json && bun test",
     "typecheck": "tsc --noEmit -p tsconfig.json"
