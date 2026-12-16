@@ -46,3 +46,14 @@ arm,series,profile,seconds,tail,grants,max_waiters,ok,ok_places,deadline,deadlin
 2,cohortCostB,book-journey,45,40,6,96,4035,4.131,0,0.0,0,0,0,0.0,0,0.0
 3,cohortCostB,book-journey,45,40,6,96,4042,6.948,0,0.0,0,0,0,0.0,0,0.0
 4,cohortCostB,book-journey,45,40,6,96,4023,6.854,0,0.0,0,0,0,0.0,0,0.0
+0,lockReleaseC,book-journey,40,40,6,96,3434,64.669,11,0.551,0,9,565,4.981,11,0.551
+1,lockReleaseC,book-journey,40,40,6,96,4010,15.358,0,0.0,0,0,0,0.0,0,0.0
+2,lockReleaseC,book-journey,40,40,6,96,3780,45.643,0,0.0,0,0,184,2.375,0,0.0
+3,lockReleaseC,book-journey,40,40,6,96,3631,36.414,7,0.865,0,6,300,6.577,0,0.011
+4,lockReleaseC,book-journey,40,40,6,96,3080,79.138,19,0.951,0,17,855,9.072,2,0.1
+0,ceilingA,book-journey,45,40,8,96,1822,72.509,44,2.03,0,9,2156,32.61,10,0.451
+1,ceilingA,book-journey,45,40,8,96,2863,103.891,18,0.751,0,8,1168,7.093,1,0.05
+2,ceilingA,book-journey,45,40,8,96,2807,97.472,5,0.253,0,3,1210,7.365,0,0.0
+3,ceilingA,book-journey,45,40,8,96,2606,96.877,0,0.0,0,0,1432,6.898,1,0.05
+4,ceilingA,book-journey,45,40,8,96,2372,92.034,28,1.41,0,7,1597,21.407,3,0.151
+0,firstWitnessB,book-journey,40,40,6,96,4037,8.947,0,0.0,0,0,0,0.0,0,0.0

@@ -7,6 +7,65 @@ A missed read, a missing receipt, stale disclosure or a growing delivery
 backlog spoils the result. The [mixed gate](../../goals/performance.md) charges
 all of those resources on the same machine.
 
+## How much work must a replacement remove?
+
+Follow the [product decision](product-serving.md#what-should-get-cheaper-as-the-index-grows).
+Use `python3 -B models/contribution.py` here. The
+[calculation](models/contribution.py) joins the [full offers](models/mixed_floors.py),
+the [paid places](models/writer_grants.csv) and the
+[completed database flights](models/cohort_service.csv). Each row retains the
+observed pass decision, first use and lost contacts. Request a budget for both
+100 timely originals/s and the more demanding 101/s offered. The latter prices
+the full arrival stream without assigning any benefit to late finishes.
+
+Count two different quantities for an interval of `s` seconds.
+
+- **Work.** Let `W` be completed PostgreSQL CPU ms on the creation listener and
+  both worker pools through drain. This includes other work in those pools.
+  Divide by every physical original to describe work done and by timely signed
+  acknowledgements `T` to price useful throughput. Holding the total observed CPU
+  and the rest of the bill fixed gives a budget of `W / (s × target)`. The rest
+  includes all application CPU, physical engine, two read paths, issuer and
+  unassigned database work. Moving an operation to another pool still incurs
+  its cost. Also show the sensitivity if *all* CPU scales per timely receipt.
+  Neither assumption measures spare CPU or an incremental cost.
+- **Time holding a place.** For six funded writers and total held milliseconds
+  `H`, compare `H / T` with `6,000 / target`. A faster common operation can
+  improve both clocks. Never add the savings. Removing a publisher statement
+  earns no direct saving on this clock. A shorter wait under reduced contention
+  needs its own observation.
+
+In `cohortCostA` the four post-opening offers had no lost creator or worker
+flights. The rest used 5.78–6.05 cores averaged over offered time, including
+drain. At 101/s the following are **required savings per timely creation**
+at those prices. The last columns ask what fraction of the initial installation
+would need to disappear if it were the only change to paid time.
+
+| Arm | Writer + receivers PG CPU ms per physical original | PG CPU ms per timely reply → budget | Paid ms to save | Saving only install CPU | Saving its CPU and half the proportional runnable wait | Saving the entire proportional elapsed span |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 20.36 + 18.78 | 40.08 → 36.21 | 7.20 | 51.8% | 36.4% | 25.1% |
+| 2 | 21.16 + 19.89 | 42.19 → 35.28 | 12.51 | 85.8% | 58.1% | 39.5% |
+| 3 | 20.81 + 20.12 | 42.01 → 36.21 | 10.59 | 73.8% | 50.6% | 34.5% |
+| 4 | 22.02 + 20.76 | 43.91 → 35.78 | 14.40 | 94.9% | 65.2% | 44.7% |
+
+Take arm 4. Even a free publisher at unchanged writer timing leaves 73.81 paid
+ms. At unchanged prices a half-cost install saves 7.59 CPU ms against the
+8.13 ms work deficit. Saving half of its entire elapsed span would meet the
+time condition alone. With only half the proportional runnable recovery it
+would save 11.05 paid ms. If 90% of the paid install work is eligible and
+fallback costs nothing extra, this last model requires a 72.4% reduction
+on that eligible work alone. At the release floor of 100/s the deficits
+are 7.78 CPU ms and 13.81 paid ms.
+
+First use is a separate decision. The opening arm lost 28 creator contacts
+and needed 42.15 fewer paid ms at 101/s. Even the measured 43.36 ms install
+span barely covers that deficit in an impossible free installation. Retain
+the failures. Rehearse service readiness, first use and recovery separately.
+The four complete B offers show that the contract is achievable on that
+host with the existing design. A different time price, worker backlog or
+public failure can invalidate the transfer to A. A cheap steady average
+cannot establish on-time publication, public visibility or the arrival burst.
+
 ## Which work must multiply?
 
 A Subject and a post are distinct kinds of knowledge. Their versions,

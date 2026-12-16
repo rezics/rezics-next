@@ -16,11 +16,18 @@ from window_service import read, score
 
 
 def limits(proof, plan):
-    if (proof['placement'] != 'subjects' or [x['connections'] for x in proof['admission']] != [4, 4, 4, 7]
-            or [x['permits'] for x in proof['admission']] != [9, 9, 24, 6]
-            or [x['queue'] for x in proof['admission']] != [112, 112, 96, 192]
-            or plan['slots'] not in range(7)):
+    # More funded writers move two Normal permits from entry. Charge the
+    # larger connection ceiling even when the offer parks two of its clients.
+    lanes = proof['admission']
+    placement = tuple((lane['connections'], lane['permits']) for lane in lanes)
+    allowed = {
+        ((4, 9), (4, 9), (4, 24), (7, 6)): range(7),
+        ((4, 8), (4, 8), (4, 24), (9, 8)): (6, 8),
+    }
+    if (proof['placement'] != 'subjects' or plan['slots'] not in allowed.get(placement, ())
+            or [x['queue'] for x in lanes] != [112, 112, 96, 192]):
         raise ValueError('Unmatched writer or audience budget')
+    return lanes[-1]['permits']
 
 
 def bands(c, kind):
@@ -44,7 +51,7 @@ def measure(label, root):
     last = 0
     for i, (start, arm, path) in enumerate(arms):
         plan = controls[i]
-        limits(read(path / 'proof.json'), plan)
+        funded = limits(read(path / 'proof.json'), plan)
         samples = read(path / 'samples.json')
         hi = samples[-1]['time']
         if not last < start < hi or not arm['stable'] or not arm['drained']:
@@ -57,7 +64,8 @@ def measure(label, root):
         n, conflicts, held = permits([c], c['fresh'])
         grants = [c[f'grantedBy{t}'] for t in (0, 50, 100, 250, 500, 1000, 1500, 1900, 2000, 9999)]
         if (n != c['grantedCount'] or sum(grants) != n or not 0 <= c['fresh'] <= arm['births']
-                or sum(c[f'width{w}'] for w in range(1, 7)) != n
+                or sum(v for k, v in c.items() if k.startswith('width')) != n
+                or sum(c[f'width{w}'] for w in range(1, funded + 1)) != n
                 or plan['slots'] and c[f'width{plan["slots"]}'] != n):
             raise ValueError('Invalid placement or grant counters')
         ok = bands(c, 'fresh')
@@ -65,7 +73,7 @@ def measure(label, root):
         tracked = bool(sum(ok) + sum(other))
         if tracked and (sum(ok) != c['fresh'] or sum(other) != n - c['fresh']):
             raise ValueError('Incomplete entry age outcomes')
-        yield dict(series=label, arm=i, width=plan['slots'] or 'adaptive', reserve=plan.get('reserve', ''),
+        yield dict(series=label, arm=i, funded=funded, width=plan['slots'] or 'adaptive', reserve=plan.get('reserve', ''),
                    gather=plan.get('collect', ''), seconds=arm['seconds'], grants=n, fresh=c['fresh'],
                    births=arm['births'], both_15=arm['both_15'], timely=arm['durable_acks'],
                    conflicts=conflicts, held_ms=held,

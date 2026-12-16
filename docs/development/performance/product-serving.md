@@ -8,6 +8,68 @@ Tune a component only when it can close a measured gap on a complete visit.
 [Product mix](../../goals/performance.capabilities.md#product-mix) ·
 [Release controls](../../goals/performance.md#acceptance) · [Unresolved outcomes](journey-status.md)
 
+## What should get cheaper as the index grows?
+
+The return on a [contribution](../../README.md#why-rezics-exists) grows when people
+can use it to answer more questions. A credit added to a recording can explain a
+scene in a game years later. A second language, a Realm discussion and an authorised
+player can use that same evidence. A second recording needs its own identity. The
+distinction determines both the product and the amount of work to pay for.
+
+**Fund a contribution through its last required use.** Count the first accepted
+revision, the destinations it actually changes and the visits that can safely use
+the result. Charge withdrawal, failed publication, recovery and the first edit to
+the design that created the obligation. Keep the [common index](../../architecture.md#reusing-the-common-index)
+independent of which interfaces ship first. Include licensed content in the
+product. Price a chapter read or stream separately from finding the work.
+
+Use three implementation decisions across owners.
+
+1. **Establish a fact once.** The authoritative operation creates a stable identity,
+   an attributable version, evidence, the actual relationship keys and a recoverable
+   answer. For a chapter shared by two Books, a text edit creates one Post revision.
+   Changing only its placement in one Book changes the corresponding relationship.
+   Publishing an independent translation has its own version and disclosure decision.
+2. **Pay for changed results.** For a version change identify which selections,
+   relations, aggregates and destinations depend on the changed fields. Produce a
+   bounded change from the original. Use it in each eligible receiver. A delivery
+   acknowledgement can discharge its own obligation without announcing a new edit.
+   Preserve fresh authority, independently recoverable destinations and the
+   [late-write boundary](projection-span.md#can-one-confirmation-replace-another-commit).
+3. **Share the answer between changes.** A public visit pays for its actual
+   question, current disclosure and page. Reuse the published selection, ordering
+   and versioned body where proof permits. Preserve the [window](../../goals/performance.md#consistency-inside-a-published-window)
+   through page turns. A withdrawal still blocks disclosure. A newly eligible
+   winner can require a new First. Count the cost of building and repairing
+   reusable results against the visits they serve.
+
+The design must bound work as **unrelated** population and history grow. It must
+also pay for **real** expansion. A popular credit can change thousands of results.
+Count the dependencies examined, effects, oldest unfinished delivery and total CPU
+through settlement. Increase actual fanout, distinct predicates, languages and
+withdrawals separately. A newly supported kind should add its intrinsic facts and
+effects while using the same classification, rating, discussion and indexing rules.
+
+### Which work warrants a replacement?
+
+Start with the [whole contribution budget](knowledge-change.md#how-much-work-must-a-replacement-remove).
+The current investment question is whether the first revision can supply its
+keyed facts, selections and change evidence directly to both the writer and its
+receivers. Test a bounded initial contribution against the **complete** existing
+operation. Use actual current keys, ordered events and independent receipts.
+Include the first incompatible edit, a shared relation, a denied read and a lost
+confirmation. A copy that needs the same full reconstruction for every destination
+has to pay for both representations. A proof that cannot establish a current
+selection falls back and pays for both attempts.
+
+Price both time holding an original's place and machine work through delivery
+before funding a replacement. Show the removed operations and what remains in
+each owner. Reject a candidate whose best case misses either budget. Keep
+correctness fixes and useful reusable parts with a narrower claim. Reopen a
+rejected approach only when a new mechanism changes the bound. For launch,
+require first use, sustained visits and recovery on A with the original gates.
+Keep the results from B and C as independent evidence about mechanisms.
+
 ## Which change could close the creation gap?
 
 Start from one new contribution arriving while someone reads, searches and follows a result.
@@ -571,16 +633,12 @@ alone and with discovery.
 Price [cold reads and clustered changes](../../research/knowledge-serving-codex.md#which-work-survives-a-change)
 at each owner before sharing results. Vary placement separately.
 
-Allow eleven working days. Spend one on contracts, two on attribution and precedents, two on
-models, five on prototypes and one on decisions. Stop disproved work early. At the limit record
-gaps and retain existing paths for unproved replacements.
-
 1. Freeze persona, revisions, workload, refusals, launch gates and [denominators](journey-status.md).
 2. Test Search and Next across unrelated births, new winners, repair, withdrawal, expiry,
    restart and cleanup. Test signed discussions across ancestor denial and purchase failure.
-3. Replay restored 20, 60 and 120/s blocks in both orders. Vary reader and admission separately.
-   Keep default workers and limits. Count issuance, completion, milestones, refusal classes, maintenance,
-   publication age and drain.
+3. Compare the eligible contribution and fallback with the existing service on the same host in
+   both orders. Include first use, complete mixed demand and recovery at the funded limits.
+   Count issuance, completion, milestones, refusal classes, maintenance, publication age and drain.
 4. Keep, revise or stop. Reject disclosure, durability and replay defects. Stop if eliminating the
    target cost still misses budget. Record local benefits separately. Require plausible joint costs
    and independent correctness evidence for capacity.
