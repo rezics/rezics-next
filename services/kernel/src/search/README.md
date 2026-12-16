@@ -2979,8 +2979,12 @@ predicates and continuations never join this issuer.
 The [warm reader](http/public-book-reads.ts) can group at most eight requests
 on one listener for the same entry and page role. Each follower spends a Normal
 queue position. One Normal permit funds the sealed group, retaining continuation
-priority for Next. An idle page starts immediately. While a read of the same page
-is active, the next group can gather for up to 10 ms including its admission wait.
+priority for Next. An isolated page starts immediately. While a read of the same
+page is active, the next group can gather for up to 10 ms. With two arrivals
+in the same lane in the preceding 20 ms, the group can gather for up to 20 ms
+even if those reads have finished. [Arrival history](../http/read-arrivals.ts)
+contains two monotonic times. The leader fixes the end at intake, including
+admission wait. A replacement issuer keeps its own original bound.
 Gathering holds no database lease. The First roster may choose a newer
 publication of the same predicate completed while queued. Freeze that exact
 slot for all members at grant. Next stays bound to the original slot and each

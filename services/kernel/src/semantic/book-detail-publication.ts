@@ -6,6 +6,7 @@ import { preparePublicSubjectObservation } from '../access/anonymous-subject-rea
 import { AccessUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';
 import { hasPretransactionReadSession, hasQueryAccounting } from '../database/pool.ts';
 import { requireLiveJob, type Admission, type JobContext } from '../http/admission.ts';
+import { ReadArrivals } from '../http/read-arrivals.ts';
 import { AdmissionRefusal } from '../http/problem-error.ts';
 import { observePublicBody, PublicRepresentations, type PublicRepresentation } from '../http/public-representation.ts';
 import type { Access, Actor } from '../request/access.ts';
@@ -60,7 +61,7 @@ type Roster = {
   wake?: () => void;
   live: number;
 };
-type Lane = { current?: Roster; running: number };
+type Lane = { current?: Roster; running: number; arrivals: ReadArrivals };
 const maxMembers = 16;
 const overlapMs = 6;
 
@@ -176,9 +177,13 @@ export class PublicBookDetails {
     if (!candidate) return;
     return async (admission: Admission, stage: 'entry' | 'continuation') => {
       requireLiveJob(job);
-      const lanes = this.lanes.get(admission) ?? { entry: { running: 0 }, continuation: { running: 0 } };
+      const lanes = this.lanes.get(admission) ?? {
+        entry: { running: 0, arrivals: new ReadArrivals() },
+        continuation: { running: 0, arrivals: new ReadArrivals() },
+      };
       this.lanes.set(admission, lanes);
       const lane: Lane = lanes[stage];
+      const until = lane.arrivals.observe(performance.now(), lane.running ? overlapMs : 0);
       const release = lane.current && admission.reserveNormalFollower(job);
       const member: Member = {
         job,
@@ -190,7 +195,7 @@ export class PublicBookDetails {
         }),
         close: AsyncLocalStorage.bind(open),
       };
-      const roster = (release && lane.current) || this.start(admission, lane, stage, job.deadline);
+      const roster = (release && lane.current) || this.start(admission, lane, stage, job.deadline, until);
       roster.members.push(member);
       if (release) roster.waiting.push(release);
       roster.live++;
@@ -224,15 +229,14 @@ export class PublicBookDetails {
     roster.wake?.();
   }
 
-  private start(admission: Admission, lane: Lane, stage: 'entry' | 'continuation', deadline: number) {
-    const until = performance.now() + (lane.running ? overlapMs : 0);
+  private start(admission: Admission, lane: Lane, stage: 'entry' | 'continuation', deadline: number, until: number) {
     const cancel = new AbortController();
     const complete = admission
       .run(
         'normal',
         { deadline, signal: cancel.signal },
         async () => {
-          // Count time already spent queued. A lone request waits only one turn.
+          // Count time already spent queued. An isolated request yields one turn.
           if (lane.current === roster) {
             const wait = Math.min(until - performance.now(), deadline - Date.now() - overlapMs);
             await new Promise<void>((resolve) => {

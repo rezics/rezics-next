@@ -3,6 +3,7 @@ import { withBookGlobalPeerRead } from '../../access/global-read-preparation.ts'
 import { classifyUnavailability } from '../../access/unavailable.ts';
 import { withBoundedIndependentReads, withBoundedReadConnection } from '../../database/pool.ts';
 import { requireLiveJob, type Admission, type AdmissionYield, type JobContext } from '../../http/admission.ts';
+import { ReadArrivals } from '../../http/read-arrivals.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import type { AccessClient } from '../../request/access.ts';
 import { observeAnonymousBookSearchOpening } from '../../semantic/eligibility.ts';
@@ -23,8 +24,7 @@ type Request<Prepared, Page> = {
   reply(permit: AdmissionYield, selection?: Selected, prepared?: Prepared): Promise<Page>;
 };
 
-// The first arrival under an idle page takes its normal permit immediately.
-// Only an overlapping group may spend the remaining part of this interval.
+// Short overlaps can gather even before a sustained stream develops.
 const overlapMs = 10;
 // Two reads form one disclosure. While the preceding disclosure is active
 // a second role can meet the first roster before either takes a connection.
@@ -57,7 +57,7 @@ export function createPublicBookReads<Prepared, Page>(
     dispatch?: AbortController;
     dispatched?: true;
   };
-  type Lane = { current?: Roster; running: number };
+  type Lane = { current?: Roster; running: number; arrivals: ReadArrivals };
   const queues = new WeakMap<Admission, WeakMap<object, Lane>>();
 
   type Participant = { member: Member; permit: AdmissionYield };
@@ -233,9 +233,10 @@ export function createPublicBookReads<Prepared, Page>(
     requireLiveJob(job);
     const queue = queues.get(admission) ?? new WeakMap<object, Lane>();
     queues.set(admission, queue);
-    const lane: Lane = queue.get(key) ?? { running: 0 };
+    const lane: Lane = queue.get(key) ?? { running: 0, arrivals: new ReadArrivals() };
     queue.set(key, lane);
     const { handoff } = request;
+    const until = lane.arrivals.observe(performance.now(), lane.running ? overlapMs : 0);
     if (handoff && (next || key !== handoff.key || (lane.current && handoff.until < lane.current.until))) return;
     // Before dispatch every original pays. Only a dispatched First roster
     // awaiting its issuer can enroll a late member on its own active grant.
@@ -247,7 +248,7 @@ export function createPublicBookReads<Prepared, Page>(
     if (!waiting && handoff && !turn) return;
     const roster: Roster = waiting ?? {
       members: [],
-      until: handoff?.until ?? performance.now() + (lane.running ? overlapMs : 0),
+      until: handoff?.until ?? until,
       ...(turn && { turn, dispatch: new AbortController() }),
     };
     const answer = Promise.withResolvers<Page>();
