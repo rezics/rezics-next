@@ -8,6 +8,7 @@ from collections import Counter
 import csv
 from pathlib import Path
 import re
+import sys
 
 
 def read(table):
@@ -62,7 +63,73 @@ def offers(windows, probes):
         raise ValueError(f'Orphaned probes for {list(by_offer)}')
 
 
+def pg_change(a, b):
+    """Split the change in database CPU/s into activity and cost per transaction.
+
+    At four transactions/s for two cores, then three per second for three
+    cores, fewer transactions account for -0.75 cores. Their higher average
+    cost accounts for +1.75. The decomposition includes transaction mix.
+
+    >>> a = dict(offer_ms='1000', offer_xact_commit='3', offer_xact_rollback='1', offer_postgres_cores='2')
+    >>> b = dict(a, offer_ms='2000', offer_xact_commit='5', offer_postgres_cores='3')
+    >>> pg_change(a, b), pg_change(b, a)
+    ((-0.75, 1.75), (0.75, -1.75))
+    """
+    def price(row):
+        rate = (int(row['offer_xact_commit']) + int(row['offer_xact_rollback'])) * 1000 / int(row['offer_ms'])
+        return rate, float(row['offer_postgres_cores']) / rate
+
+    q0, p0 = price(a)
+    q1, p1 = price(b)
+    return (q1 - q0) * (p1 + p0) / 2, (p1 - p0) * (q1 + q0) / 2
+
+
+def deployment(name):
+    """Join a complete live series in offer order, including the opening."""
+    windows = read('window_service')
+    trials = [(h, k[1], w, p) for h, k, w, p in offers(windows, read('public_discovery')) if k[0] == name]
+    costs = [r for r in read('publication_cpu') if r['series'] == name]
+    limits = [r for r in read('shared_cpu') if r['series'] == name and r['phase'] == 'offer']
+    if len(trials) != 3:
+        raise ValueError(f'Expected three live offers for {name}')
+    for index, ((host, arm, w, p), c, limit) in enumerate(zip(trials, costs, limits, strict=True)):
+        if (arm != index or str(arm) != limit['arm'] or limit['births'] != w['births']
+                or any(w[k] != c[k] for k in w.keys() & c.keys())
+                or w['seconds'] != '90' or w['rate'] != '1010'):
+            raise ValueError(f'Unmatched live placement {name} offer {arm}')
+        fixed = (host, c['cpu_count'], limit['shared_quota_us'], limit['period_us'])
+        yield fixed, c, w, qualified(w, p)
+
+
+def compare(first, second):
+    """Compare only equal CPU counts and bandwidth on one host.
+
+    The operator must also verify the revision, population, CPU identities,
+    service configuration and duration from the deployment records.
+    """
+    a, b = (list(deployment(n)) for n in (first, second))
+    if len({row[0] for row in a + b}) != 1:
+        raise ValueError('Changed host, processor count or CPU limit')
+    for name, rows in ((first, a), (second, b)):
+        print(name, 'qualified', sum(r[3] for r in rows), '/', len(rows),
+              'failed', sum(int(r[2]['failed']) for r in rows))
+    print('offer ΔCreate/s Δtotal ΔPG_activity ΔPG_mean_cost ΔAPI Δworker Δengine Δother_app Δresidual')
+    for i, ((_, x, w, _), (_, y, v, _)) in enumerate(zip(a, b, strict=True)):
+        def change(role):
+            key = f'offer_{role}_cores'
+            return float(y[key]) - float(x[key])
+
+        delta = [float(v['create_rps']) - float(w['create_rps']), change('total'), *pg_change(x, y)]
+        delta.extend(change(role) for role in ('api', 'worker', 'engine', 'other_app', 'residual'))
+        if abs(sum(delta[2:]) - delta[1]) > 0.0005:
+            raise ValueError('Unreconciled CPU service')
+        print(i, *(f'{x:+.4f}' for x in delta))
+
+
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--placement']:
+        compare(*sys.argv[2:])
+        sys.exit(0)
     totals = {h: Counter() for h in 'ABC'}
     for host, (series, arm), w, p in offers(read('window_service'), read('public_discovery')):
         c = totals[host]

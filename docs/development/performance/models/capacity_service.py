@@ -134,15 +134,43 @@ def role_service(rows, start, end, cost):
     for a, b in zip(observed, observed[1:]):
         if any(not (0 <= a[k] <= b[k]) for k in ('workerTicks', 'engineUs')):
             raise ValueError('Publisher counter reset')
-    worker = (last['workerTicks'] - first['workerTicks']) * 1_000_000 / first['hz']
+    hz = first['hz']
+    if type(hz) is not int or hz <= 0:
+        raise ValueError('Unknown tick frequency')
+    api = difference(rows[lo:hi + 1], 'ticks') * 1_000_000 / hz
+    worker = (last['workerTicks'] - first['workerTicks']) * 1_000_000 / hz
     engine = last['engineUs'] - first['engineUs']
-    if worker > cost['application'] or worker + engine > cost['total']:
+    if worker + api > cost['application'] or worker + engine > cost['total']:
         raise ValueError('Role costs exceed the enclosing check')
     # Cgroup clocks are read consecutively. The signed reconciliation can be
     # slightly negative. Do not clamp or assign the difference to the engine.
     return dict(cpu_count=cores, primary_count=len(primary), publisher_count=len(publisher),
                 worker=worker, engine=engine, primary=cost['total'] - worker - engine,
-                postgres=cost['postgres'], total=cost['total'], residual=cost['remaining'] - engine)
+                postgres=cost['postgres'], total=cost['total'], residual=cost['remaining'] - engine,
+                api=api, other_app=cost['application'] - worker - api)
+
+
+def difference(samples, counter):
+    """The engine returns decimal strings. Do not interpolate over a counter reset.
+
+    >>> difference([{'n': '15'}, {'n': 20}], 'n')
+    5
+    >>> difference([{'n': 1}, {'n': '0'}, {'n': 2}], 'n')
+    Traceback (most recent call last):
+        ...
+    ValueError: Missing or reset counter n
+    """
+    values = []
+    for sample in samples:
+        value = sample.get(counter)
+        if isinstance(value, str) and value.isascii() and value.isdecimal():
+            value = int(value)
+        if type(value) is not int or value < 0 or (values and value < values[-1]):
+            raise ValueError('Missing or reset counter ' + counter)
+        values.append(value)
+    if len(values) < 2:
+        raise ValueError('Incomplete series for ' + counter)
+    return values[-1] - values[0]
 
 
 def reduce_arm(name, path, resource_report=False, role_report=False):
@@ -181,6 +209,14 @@ def reduce_arm(name, path, resource_report=False, role_report=False):
                     row[key] = value
                 else:
                     row[period + '_' + key + '_cores'] = round(value / (1000 * divisor), 4)
+            if period == 'offer':
+                # All sessions, including reads and probes. Compare the CPU
+                # charge with these counts only on the same sampled interval.
+                lo, hi, _ = interval(usage, start, stop)
+                database = [s['engine'] for s in usage[lo:hi + 1]]
+                for key in ('xact_commit', 'xact_rollback', 'blks_hit', 'blks_read',
+                            'tup_inserted', 'tup_updated', 'tup_deleted'):
+                    row['offer_' + key] = difference(database, key)
             continue
         for key, cost in delta.items():
             row[period + '_' + key + '_cores'] = round(cost / (1000 * elapsed), 4)

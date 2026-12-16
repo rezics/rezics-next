@@ -29,6 +29,8 @@ an earlier lost visit.
 | A, [`renewLeaseA`](search-service.md#can-an-expired-window-be-rebuilt-under-load), live population and bounded replacement | 90 | 55.73 / 55.56 / 56.71 | 107.97 | 0/3 |
 | B, `liveScopeB`, live population on 11 shared CPUs | 90 | 91.70 / 96.78 / 95.09 | 151.24 | 0/3 |
 | B, [`liveSplitB`](#can-a-live-catalogue-sustain-all-three-rates), live population on 11 plus 4 CPUs | 90 | 100.94 / 100.93 / 100.80 | 151.36 | 3/3 |
+| B, `verifiedSplitB`, repeat on 11 plus 4 CPUs | 90 | 100.84 / 96.66 / 100.39 | 151.31 | 1/3 |
+| A, `verifiedShareA`, same live population on all 12 CPUs | 90 | 78.88 / 81.89 / 77.96 | 149.61 | 0/3 |
 
 All rows offered 1,010 visits/s. [Visit ledger](models/window_service.csv) ·
 [Public probes](models/public_discovery.csv) · [Whole service](models/capacity_service.csv).
@@ -39,7 +41,7 @@ That difference cannot isolate a code change. The older restored opening at
 Keep cold activation and live ingestion separate. The live B opening used the
 normal HTTP writer at width four, then checked the populated catalogue. The
 entry experiment charged verification and writer queueing to one cutoff.
-Neither B series sustained three qualifying offers.
+Both `catalogueFirstB` and `arrivalLedgerB` missed at least one offer.
 
 The [matched historical schedule](creation-service.md#how-much-of-the-original-deficit-is-gone)
 rose from 9.30 to 78.85 timely creations/s across builds, or 8.48×. The
@@ -88,7 +90,7 @@ a cross-machine link or changes A's acceptance result.
 
 ### Can a live catalogue sustain all three rates?
 
-**On B, yes.** At `4f55203ca8fa8` with the same placement and accounting
+**One deployment on B passed. A repeat failed.** At `4f55203ca8fa8` with the same placement and accounting
 overlay on both arms, serve the initial 24 Books. Add one Concept and 3,500
 Books online through ordinary signed HTTP at width four. Verify the
 population in both physical targets. Offer 1,010 visits/s for 90 seconds
@@ -99,8 +101,9 @@ throughout. Run the shared arrangement first, reversing the earlier order.
 | --- | ---: | --- | --- | ---: | ---: |
 | `liveScopeB` | 1,458 / 0 / 0 | 1,373 / 1,259 / 1,301 | 316 / 241 / 277 | 25,836 / 25,836 | 20 / 21 / 23 |
 | `liveSplitB` | 0 / 0 / 0 | 118 / 104 / 138 | 160 / 143 / 142 | 27,311 / 27,311 | 38 / 38 / 38 |
+| `verifiedSplitB` | 339 / 0 / 0 | 644 / 1,171 / 920 | 236 / 216 / 185 | 26,961 / 26,961 | 27 / 27 / 28 |
 
-The three split offers each delivered at least 757.37 Details, 151.35
+The three `liveSplitB` offers each delivered at least 757.37 Details, 151.35
 complete Search visits and 100.80 creations per second. Their 29, 28
 and 42 replies outside the scoring window stay out of timely throughput.
 The last upper bound on physical publication was at most 3.151 seconds.
@@ -123,12 +126,47 @@ Giving the publisher four additional logical CPUs lowered the fraction of
 time with runnable work waiting from 51–55% to 28–30%. Including drain, the
 primary consumed 7.28–7.39 cores and the two publication processes together
 1.27–1.45 cores per offered second on the split deployment. The combined
-bill fell from 8.95–9.24 to 8.56–8.83 cores. This deployment has spare
-execution capacity during bursts. A shared set of the same total size is
-a separate comparison.
+bill fell from 8.95–9.24 to 8.56–8.83 cores. The comparison changes both
+placement and available CPU count.
+
+At `0b478c255663d`, `verifiedSplitB` ran the committed launcher with the
+stronger registration and placement checks. The opening qualified. The
+next offers refused 291 and 48 creations. The final offer cleared the
+three rates despite its refusals. All 27 acknowledged probes were visible
+on time. One more probe failed to create. Last physical delivery took at
+most 8.121 seconds. The total through drain rose to 9.74–9.87 cores, with
+8.19–8.38 on the primary. There was no local quota throttling.
+This pair establishes a change in the service cost across deployments.
+Different revisions, host conditions and the work done on rejected
+requests preclude attributing it to the checks or to placement.
+
+For the second offer on each deployment, measure the [same sampled
+interval](models/publication_cpu.csv) for CPU and database activity.
+The clocks differ from the offer endpoints by at most 320 ms here.
+Count commits and rollbacks across all database clients. Let Q be their
+rate and P the whole database CPU seconds per counted transaction. The
+change in database CPU per second is exactly
+`ΔQ × mean(P) + ΔP × mean(Q)`. The second term includes changes in the
+workload mix and background work. It cannot identify CPU frequency.
+
+| Second offer on B | `liveSplitB` | `verifiedSplitB` |
+| --- | ---: | ---: |
+| Transactions/s | 3,113 | 3,013 |
+| Database CPU ms/transaction | 1.440 | 1.693 |
+| Database commits / physical creation | 30.46 | 30.46 |
+| Shared page hits / physical creation | 4,674 | 4,597 |
+| Total CPU seconds/s during offer | 8.42 | 9.62 |
+
+The lower transaction rate accounts for −0.158 core and the higher mean
+cost for +0.775. Listener CPU rose by 0.212 core, worker by 0.091,
+engine by 0.082 and remaining application processes including the issuer
+and observer by 0.194. The increase spans several processes. A change
+that only removes the extra transaction count has no budget here.
+Keep rejected requests, both publishers and the entire drain in the
+qualification comparison.
 
 The worker still submitted 2,666–2,704 PostgreSQL exchanges per second
-across its sessions on the split run. Private application stream counters
+across its sessions on `liveSplitB`. Private application stream counters
 recorded 29.1–30.2 Mbit/s combined in both directions. For an added
 0.5 ms per independent exchange, budget about 1.34 extra occupied sessions
 on average if those waits cannot overlap within a session. Keep session
@@ -136,17 +174,34 @@ limits and individual critical paths separate. The estimate excludes
 transport headers, foreground engine requests, queuing and opening spikes.
 The local run makes no claim about service across a physical network.
 
+### What must change on A?
+
+At `82722942ca81a`, `verifiedShareA` kept 12 logical CPUs under the
+11-core shared limit. Of 5,627 failed visits, [5,475 were creations](models/visit_balance.csv).
+The opening also lost 97 First and 55 Next requests. The second and third
+offers cleared both read floors without a failed read, yet still refused
+1,617 and 1,969 creations. The primary consumed 7.86–7.89 cores through
+drain and the complete run 9.26–9.48. Observed CPU use does not measure
+the extra service available to a blocked writer.
+
+All 21,819 originals reached both physical destinations within 5.027
+seconds. Only 17 of 20 acknowledged probes became publicly discoverable
+in time. The three missing reads require a correction even if creation
+recovers. A correction confined to these probes cannot pay for the
+5,475 refusals.
+
 ### How to repeat the placement comparison
 
 Use the same [managed check and capacity schedule](creation-service.md#does-a-catalogue-grown-online-behave-like-a-restored-one)
 for both deployments. At the repository root, after the managed check's
 `env` arguments, replace the Kernel test command with the
 [placement launcher](../../../services/kernel/test/performance/support/place.py).
-Use a distinct `REZICS_CAPACITY_RUN` for each. On B the two commands are
+Use a distinct `REZICS_CAPACITY_RUN` for each. On B the three commands are
 
 ```sh
 python3 -B services/kernel/test/performance/support/place.py --primary 0-10 --publisher 0-10
 python3 -B services/kernel/test/performance/support/place.py --primary 0-10 --publisher 12-15
+python3 -B services/kernel/test/performance/support/place.py --primary 0-10,12-15 --publisher 0-10,12-15
 ```
 
 To test contention without adding or removing CPUs, compare `--reserve 0`
@@ -170,6 +225,15 @@ primary side, which retains PostgreSQL, the issuer and the observer.
 The residual is the signed difference between the other children and
 the engine. The reads of those clocks are consecutive. For the through
 columns charge the complete drain per second of offered traffic.
+
+After recording all three offers per deployment, run
+`python3 -B models/mixed_floors.py --placement liveSplitB verifiedSplitB`
+from this directory. It requires a matched host, logical CPU count and
+quota and reports the second run minus the first. Check the actual masks,
+population and revision separately before attributing a difference to
+placement. The [eligibility rule](models/mixed_floors.py) applies to each
+offer independently. Preserve the two deployment outcomes when a repeat
+misses an offer.
 
 For deployment, run the [HTTP service and the existing worker](../../../services/kernel/README.md)
 as separate processes, each with its own CPU allocation. Keep the worker
