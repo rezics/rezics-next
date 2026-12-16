@@ -73,7 +73,7 @@ import {
 import { createDiscoveryProducerEntry } from './composition/discovery.ts';
 import { composeLibraryDomain } from './composition/library.ts';
 import { MAX_HTTP_BODY_LIMIT } from './http/body.ts';
-import { paceSubjectTransfers, receiveSubjects, subjectDispatch } from './http/subject-dispatch.ts';
+import { receiveSubjects, subjectDispatch } from './http/subject-dispatch.ts';
 import { ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './http/admission.ts';
 import {
   createListenerAdmission,
@@ -566,27 +566,18 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
     }
   }
   const forward = listener?.placement === 'entry' ? subjectDispatch(listener) : undefined;
-  function serve(request: Request, address?: string) {
-    if (!app) throw new Error('Kernel server is not ready');
-    if (address) peers.set(request, address);
-    const current = app;
-    return observeHttp ? observeHttp(request, () => current.fetch(request)) : current.fetch(request);
-  }
-  // Let one transfer prepare while the writer sessions are busy. Keep
-  // unstarted transfers inside the original request and shutdown lifetime.
-  const local =
-    listener?.placement === 'create' && admission.normalWaitShare > 0
-      ? paceSubjectTransfers(Math.min(listener.limits.connections, admission.normalConcurrency) + 1, serve)
-      : serve;
   async function handle(request: Request, address?: string) {
     let finish!: () => void;
     const active = new Promise<void>((resolve) => (finish = resolve));
     activeRequests.add(active);
     try {
       await boot;
+      if (!app) throw new Error('Kernel server is not ready');
       const remote = forward?.(request, address);
       if (remote) return await remote;
-      return await local(request, address);
+      if (address) peers.set(request, address);
+      const current = app;
+      return await (observeHttp ? observeHttp(request, () => current.fetch(request)) : current.fetch(request));
     } finally {
       activeRequests.delete(active);
       finish();

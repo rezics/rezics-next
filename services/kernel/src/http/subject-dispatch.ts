@@ -49,22 +49,10 @@ function failure(error: unknown, writing: boolean) {
   });
 }
 
-type Transfers = { active: number; load?: Int32Array };
-
-function sendTo(
-  port: MessagePort,
-  budget: IngressBodyBudget,
-  writing: boolean,
-  transfers: Transfers = { active: 0 },
-  lane = 0,
-) {
+function sendTo(port: MessagePort, budget: IngressBodyBudget, writing: boolean) {
   let seq = 0;
   let stopped = false;
-  function releaseTransfer(request: Request) {
-    transfers.active--;
-    if (transfers.load) Atomics.sub(transfers.load, lane, 1);
-    releaseIngressBody(request);
-  }
+  let active = 0;
   const pending = new Map<number, { job: PromiseWithResolvers<Reply>; request: Request }>();
   // A client timeout does not remove a queued message from the other end.
   // Keep the slot and the wire bytes until the executor replies or detaches.
@@ -72,7 +60,8 @@ function sendTo(
     const transfer = pending.get(id);
     if (!transfer) return;
     pending.delete(id);
-    releaseTransfer(transfer.request);
+    active--;
+    releaseIngressBody(transfer.request);
     if (reply) transfer.job.resolve(reply);
     else transfer.job.reject(new ProblemError('dependency_unavailable'));
   }
@@ -91,10 +80,9 @@ function sendTo(
   const send: Dispatch = async (request, address) => {
     if (stopped) return failure(new ProblemError('dependency_unavailable'), writing);
     // Bound even incomplete bodies and transfers which have no receiver grant yet.
-    if (transfers.active >= ADMISSION_LIMITS.queue)
+    if (active >= ADMISSION_LIMITS.queue)
       return failure(new ProblemError('overloaded', { headers: { 'retry-after': '1' } }), writing);
-    transfers.active++;
-    if (transfers.load) Atomics.add(transfers.load, lane, 1);
+    active++;
     const id = ++seq;
     const deadline = httpRequestDeadline(request, DEFAULT_REQUEST_DEADLINE_MS);
     let sent = false;
@@ -142,31 +130,13 @@ function sendTo(
     } finally {
       if (timer) clearTimeout(timer);
       request.signal.removeEventListener('abort', cancel);
-      if (!sent) releaseTransfer(request);
+      if (!sent) {
+        active--;
+        releaseIngressBody(request);
+      }
     }
   };
   return send;
-}
-
-function commandDispatch(listener: HttpListener, port: MessagePort, budget: IngressBodyBudget): Dispatch {
-  const peer = listener.ports?.[2];
-  const hints = listener.commandLoad;
-  if (!peer && !hints) return sendTo(port, budget, true);
-  if (!peer || !hints || listener.ports?.length !== 3) throw new Error('Incomplete Subject writer pair');
-  // A shared hint never grants capacity. Both ports consume the same local
-  // transfer limit, even when one request is still reading its body.
-  const load = new Int32Array(hints.shared);
-  const transfers = { active: 0, load };
-  const first = sendTo(port, budget, true, transfers);
-  const second = sendTo(peer, budget, true, transfers, 1);
-  const [left, right] = hints.width;
-  let alternate = false;
-  return (request, address) => {
-    const difference = Atomics.load(load, 0) * right - Atomics.load(load, 1) * left;
-    if (difference === 0) alternate = !alternate;
-    const send = difference > 0 || (difference === 0 && alternate) ? second : first;
-    return send(request, address);
-  };
 }
 
 /** Only the socket listener selects placement. No scheduler credit, actor,
@@ -179,7 +149,7 @@ export function subjectDispatch(listener: HttpListener) {
   // representations can exist. All four listeners use one byte budget.
   const budget = new IngressBodyBudget((permits + queue) * DEFAULT_BODY_LIMIT + 2 * MAX_BODY_LIMIT(), shared);
   const search = sendTo(queries, budget, false);
-  const create = commandDispatch(listener, commands, budget);
+  const create = sendTo(commands, budget, true);
   return (request: Request, address?: string) => {
     if (request.method !== 'POST') return;
     const mime = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
@@ -188,52 +158,6 @@ export function subjectDispatch(listener: HttpListener) {
     if (role === 'search') return search(request, address);
     if (role === 'create') return create(request, address);
     return;
-  };
-}
-
-/** The entries already bound the number and bytes of outstanding transfers.
- * Pull those transfers in arrival order on the writer, before opening any
- * body, credential or database work. Both ports feed the same window. */
-export function paceSubjectTransfers(
-  width: number,
-  dispatch: (request: Request, address?: string) => Response | Promise<Response>,
-): Dispatch {
-  if (!Number.isSafeInteger(width) || width < 1) throw new RangeError('Invalid Subject transfer width');
-  const pending = new Set<() => void>();
-  let active = 0;
-
-  function wait(signal: AbortSignal, deadline: number) {
-    return new Promise<boolean>((resolve) => {
-      const leave = (ready: boolean) => {
-        if (!pending.delete(resume)) return;
-        clearTimeout(timer);
-        signal.removeEventListener('abort', cancel);
-        resolve(ready);
-      };
-      const cancel = () => leave(false);
-      const resume = () => leave(true);
-      const timer = setTimeout(cancel, Math.max(1, deadline - Date.now()));
-      pending.add(resume);
-      signal.addEventListener('abort', cancel, { once: true });
-    });
-  }
-
-  return async (request, address) => {
-    const deadline = httpRequestDeadline(request, DEFAULT_REQUEST_DEADLINE_MS);
-    const expired = () => request.signal.aborted || Date.now() >= deadline;
-    const refuse = () => failure(new ProblemError('deadline_exceeded'), true);
-    if (expired()) return refuse();
-    if (active < width) active++;
-    else if (!(await wait(request.signal, deadline))) return refuse();
-    try {
-      if (expired()) return refuse();
-      return await dispatch(request, address);
-    } finally {
-      // Hand off the occupied place before another entry can take it.
-      const next = pending.values().next().value;
-      if (next) next();
-      else active--;
-    }
   };
 }
 

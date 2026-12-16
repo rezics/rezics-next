@@ -142,6 +142,10 @@ write offer and 77.45 / 74.72/s during the two mixed offers. The latter
 lost 3,311 / 2,635 visits and missed 0 / 2 starts. Removing the first
 five seconds still leaves a deficit of 1,409 / 1,564 answers against a
 64-place end-to-end design. Do not count pulling as a capacity win.
+Retain the four-listener service with one dedicated command executor
+and the original admission and transfer limits. The split and the
+queue remain diagnostic comparisons. [Public discovery](search-service.md#does-a-complete-visit-work-under-continuous-creation)
+also exercises the independent lexical change on this retained service.
 
 In audienceFillB, let a delayed reader reselect after a public rank is
 sealed or the same Detail representation is encoded. Keep the current

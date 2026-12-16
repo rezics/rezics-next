@@ -167,7 +167,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
       !Number.isSafeInteger(seconds) ||
       seconds < 5 ||
       seconds > 120 ||
-      (![1, 2, 4].includes(listeners) && !(listeners === 5 && placement === 'subjects'))
+      ![1, 2, 4].includes(listeners)
     )
       throw new Error('Invalid capacity schedule');
     if (
@@ -183,8 +183,8 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
       throw new Error('The Subject routing diagnostic requires a warm-up and four matching observed arms');
     const endpoint = process.env.OPENSEARCH_URL;
     const poolPolicy = readHttpPoolPolicy(process.env.KERNEL_HTTP_POOL_POLICY, sessions, listeners);
-    if (placement !== 'shared' && (placement !== 'subjects' || ![4, 5].includes(listeners) || poolPolicy !== 'shared'))
-      throw new Error('Subject placement requires four or five workers with shared local pools');
+    if (placement !== 'shared' && (placement !== 'subjects' || listeners !== 4 || poolPolicy !== 'shared'))
+      throw new Error('Subject placement requires four workers with shared local pools');
     if (!endpoint || process.env.KERNEL_CHECK_DURABLE_DATABASE !== '1')
       throw new Error('Need durable Kernel check and native OpenSearch');
     const driver = await createSemanticDriver(undefined, {
@@ -299,8 +299,8 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
             KERNEL_HTTP_PERMITS: '32',
             KERNEL_HTTP_POOL_SIZE: String(sessions),
             KERNEL_HTTP_POOL_POLICY: poolPolicy,
-            KERNEL_HTTP_BEARER_PERMITS: String(Math.max(listeners, 4)),
-            KERNEL_HTTP_HEALTH_PERMITS: String(Math.max(listeners, 4)),
+            KERNEL_HTTP_BEARER_PERMITS: '4',
+            KERNEL_HTTP_HEALTH_PERMITS: '4',
             KERNEL_NORMAL_QUEUE_LIMIT: '32',
             KERNEL_POOL_ACQUIRE_TIMEOUT_MS: '200',
             ...(trace && { REZICS_CAPACITY_COST_FILE: trace.prefix }),
