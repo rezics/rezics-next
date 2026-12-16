@@ -108,6 +108,7 @@ export declare function viewerActionsRoutes(app: ReturnType<typeof createApp>, d
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("./check.ts").AccountActor | {
             kind: 'anonymous';
@@ -471,6 +472,7 @@ export declare function viewerActionsRoutes(app: ReturnType<typeof createApp>, d
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("./check.ts").AccountActor | {
                 kind: 'anonymous';
@@ -503,6 +505,7 @@ export declare function viewerActionsRoutes(app: ReturnType<typeof createApp>, d
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("./check.ts").AccountActor | {
         kind: 'anonymous';

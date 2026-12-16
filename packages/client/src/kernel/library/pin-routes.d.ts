@@ -7794,6 +7794,7 @@ export declare function pinRoutes(app: ReturnType<typeof definitionRoutes>, deps
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -8235,6 +8236,7 @@ export declare function pinRoutes(app: ReturnType<typeof definitionRoutes>, deps
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -8268,6 +8270,7 @@ export declare function pinRoutes(app: ReturnType<typeof definitionRoutes>, deps
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';

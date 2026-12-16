@@ -42,7 +42,7 @@ export type BookSessionCapture = {
     start(rank: BookRankWindowCursor, hits: readonly DiscoveryEngineHit[], binding: SearchCursorBinding, state: DiscoveryCursorState, issued: number): void;
     resume(rank: BookRankWindowCursor, hits: readonly DiscoveryEngineHit[], proof: Closure): void;
     close(client: AccessClient, keyword?: string): Promise<void>;
-    finish(page: DiscoveryHttpPage): 'proposed' | undefined;
+    finish(page: DiscoveryHttpPage): 'proposed' | 'sealed' | undefined;
 };
 /** The complete page and the second page are captured only at their respective
  * native FINAL snapshots. An independent arrival gets its own policy decision,
@@ -57,6 +57,12 @@ export declare class PublicBookSessions {
     private runtime?;
     constructor(pool: Pool);
     capture(request: string, openedAt: First['openedAt']): BookSessionCapture;
+    previouslyPublished(request: string): boolean;
+    awaitingReplacement(request: string): boolean;
+    /** Only a confirmed protected page can retire an empty scheduling hint.
+     * A one-page or nonterminal second page cannot be the usual sealed pair.
+     * A concurrent real publication and every signed rank keep their own lifetimes. */
+    observeReplacementShape(request: string, role: 'first' | 'next', hasNext: boolean): void;
     group(request: string, issued?: string): object | undefined;
     lookup(request: string, cursor: string | undefined, issued: string | undefined, access: Access, actor: Actor, deadline: number, now: number): {
         id: string;

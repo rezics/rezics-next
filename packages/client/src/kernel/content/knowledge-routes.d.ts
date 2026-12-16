@@ -32565,6 +32565,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -33464,6 +33465,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -33504,6 +33506,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';

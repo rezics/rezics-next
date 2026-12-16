@@ -1179,6 +1179,7 @@ export declare function footprintRoutes(app: ReturnType<typeof createApp>, confi
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: AccountActor | {
             kind: 'anonymous';
@@ -1770,6 +1771,7 @@ export declare function footprintRoutes(app: ReturnType<typeof createApp>, confi
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: AccountActor | {
                 kind: 'anonymous';
@@ -1801,6 +1803,7 @@ export declare function footprintRoutes(app: ReturnType<typeof createApp>, confi
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: AccountActor | {
         kind: 'anonymous';

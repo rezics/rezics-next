@@ -433,6 +433,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                             size: number;
                                             sha256: string;
                                             url: string;
+                                            mirrors?: string[];
                                         };
                                         requires: {
                                             packageId: string;
@@ -455,6 +456,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                             size: number;
                                             sha256: string;
                                             url: string;
+                                            mirrors?: string[];
                                             platform: "linux" | "win32";
                                             arch: "arm64" | "x64";
                                         }[];
@@ -475,6 +477,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                             size: number;
                                             sha256: string;
                                             url: string;
+                                            mirrors?: string[];
                                         };
                                         requires: {
                                             packageId: string;
@@ -497,6 +500,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                             size: number;
                                             sha256: string;
                                             url: string;
+                                            mirrors?: string[];
                                             platform: "linux" | "win32";
                                             arch: "arm64" | "x64";
                                         }[];
@@ -1314,6 +1318,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                             size: number;
                                             sha256: string;
                                             url: string;
+                                            mirrors?: string[];
                                         };
                                         requires: {
                                             packageId: string;
@@ -1336,6 +1341,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                             size: number;
                                             sha256: string;
                                             url: string;
+                                            mirrors?: string[];
                                             platform: "linux" | "win32";
                                             arch: "arm64" | "x64";
                                         }[];
@@ -1441,6 +1447,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                             size: number;
                                             sha256: string;
                                             url: string;
+                                            mirrors?: string[];
                                         };
                                         requires: {
                                             packageId: string;
@@ -1463,6 +1470,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                             size: number;
                                             sha256: string;
                                             url: string;
+                                            mirrors?: string[];
                                             platform: "linux" | "win32";
                                             arch: "arm64" | "x64";
                                         }[];
@@ -1783,6 +1791,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                         size: number;
                                         sha256: string;
                                         url: string;
+                                        mirrors?: string[];
                                     };
                                     requires: {
                                         packageId: string;
@@ -1805,6 +1814,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                         size: number;
                                         sha256: string;
                                         url: string;
+                                        mirrors?: string[];
                                         platform: "linux" | "win32";
                                         arch: "arm64" | "x64";
                                     }[];
@@ -1834,6 +1844,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                         size: number;
                                         sha256: string;
                                         url: string;
+                                        mirrors?: string[];
                                     };
                                     requires: {
                                         packageId: string;
@@ -1856,6 +1867,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                         size: number;
                                         sha256: string;
                                         url: string;
+                                        mirrors?: string[];
                                         platform: "linux" | "win32";
                                         arch: "arm64" | "x64";
                                     }[];
@@ -1876,6 +1888,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                         size: number;
                                         sha256: string;
                                         url: string;
+                                        mirrors?: string[];
                                     };
                                     requires: {
                                         packageId: string;
@@ -1898,6 +1911,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                         size: number;
                                         sha256: string;
                                         url: string;
+                                        mirrors?: string[];
                                         platform: "linux" | "win32";
                                         arch: "arm64" | "x64";
                                     }[];
@@ -2016,6 +2030,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -2555,6 +2570,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -2587,6 +2603,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';

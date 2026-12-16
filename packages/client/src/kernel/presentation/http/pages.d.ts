@@ -55,6 +55,7 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -1848,6 +1849,7 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -1877,6 +1879,7 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../../request/access.ts").AccountActor | {
         kind: 'anonymous';
@@ -2267,6 +2270,7 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -3084,6 +3088,7 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -3113,6 +3118,7 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../../request/access.ts").AccountActor | {
         kind: 'anonymous';
@@ -3379,6 +3385,7 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -4248,6 +4255,7 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -4277,6 +4285,7 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../../request/access.ts").AccountActor | {
         kind: 'anonymous';

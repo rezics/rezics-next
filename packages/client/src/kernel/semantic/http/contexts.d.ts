@@ -7946,6 +7946,7 @@ declare function contextRoutes(app: ReturnType<typeof definitionRoutes>, depende
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: AccountActor | {
             kind: 'anonymous';
@@ -8219,6 +8220,7 @@ declare function contextRoutes(app: ReturnType<typeof definitionRoutes>, depende
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: AccountActor | {
                 kind: 'anonymous';
@@ -8248,6 +8250,7 @@ declare function contextRoutes(app: ReturnType<typeof definitionRoutes>, depende
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: AccountActor | {
         kind: 'anonymous';

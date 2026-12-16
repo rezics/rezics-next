@@ -659,6 +659,7 @@ export declare function recentSearchRoutes(app: ReturnType<typeof createApp>, co
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: AccountActor | {
             kind: 'anonymous';
@@ -1214,6 +1215,7 @@ export declare function recentSearchRoutes(app: ReturnType<typeof createApp>, co
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: AccountActor | {
                 kind: 'anonymous';
@@ -1245,6 +1247,7 @@ export declare function recentSearchRoutes(app: ReturnType<typeof createApp>, co
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: AccountActor | {
         kind: 'anonymous';

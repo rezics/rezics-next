@@ -8621,6 +8621,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -9268,6 +9269,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -9311,6 +9313,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';

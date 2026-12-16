@@ -22,6 +22,7 @@ export type ArtworkChoice = {
         }[];
     };
 };
+export declare function isArtworkProperty(property: unknown): boolean;
 export declare const previewSubjectsLimit = 32;
 export declare const artworkLimit = 7;
 /** A tagged avatar or banner cannot accidentally replace the catalogue cover. */

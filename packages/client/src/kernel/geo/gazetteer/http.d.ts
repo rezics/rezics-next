@@ -1179,6 +1179,7 @@ export declare function placeRoutes(app: ReturnType<typeof createApp>, ports?: P
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: AccountActor | {
             kind: 'anonymous';
@@ -1748,6 +1749,7 @@ export declare function placeRoutes(app: ReturnType<typeof createApp>, ports?: P
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: AccountActor | {
                 kind: 'anonymous';
@@ -1791,6 +1793,7 @@ export declare function placeRoutes(app: ReturnType<typeof createApp>, ports?: P
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: AccountActor | {
         kind: 'anonymous';

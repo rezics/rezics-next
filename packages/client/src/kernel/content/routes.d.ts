@@ -20516,6 +20516,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -20839,6 +20840,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -20868,6 +20870,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';
@@ -29141,6 +29144,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -29908,6 +29912,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -29946,6 +29951,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';
@@ -30502,6 +30508,7 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -30931,6 +30938,7 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -30960,6 +30968,7 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';

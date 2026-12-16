@@ -7680,6 +7680,7 @@ export declare function mediaModerationRoutes(app: ReturnType<typeof sourceFence
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -8329,6 +8330,7 @@ export declare function mediaModerationRoutes(app: ReturnType<typeof sourceFence
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -8362,6 +8364,7 @@ export declare function mediaModerationRoutes(app: ReturnType<typeof sourceFence
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';

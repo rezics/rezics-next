@@ -201,6 +201,7 @@ export declare function geoRoutes(app: ReturnType<typeof createApp>, reader?: Ge
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -642,6 +643,7 @@ export declare function geoRoutes(app: ReturnType<typeof createApp>, reader?: Ge
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -671,6 +673,7 @@ export declare function geoRoutes(app: ReturnType<typeof createApp>, reader?: Ge
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';

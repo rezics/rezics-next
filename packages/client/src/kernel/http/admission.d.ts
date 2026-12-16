@@ -9,6 +9,8 @@ export type AdmissionLane = 'normal' | 'reserved';
 export type JobContext = {
     deadline: number;
     signal?: AbortSignal;
+    /** Last entry time across queues. A funded return keeps the original deadline. */
+    admitBy?: number;
 };
 type AdmissionWork = AdmissionLane | 'bearer';
 type Limits = {
@@ -28,6 +30,7 @@ type AdmissionYieldOptions<T> = {
  */
 export type AdmissionYield = <T>(wait: () => Promise<T>, options?: AdmissionYieldOptions<T>) => Promise<T>;
 export declare function requireLiveJob(context: JobContext): void;
+export declare function requireEntry(context: JobContext, lane: AdmissionWork): number;
 export declare class Admission {
     readonly search?: Admission | undefined;
     private readonly limits;
@@ -40,7 +43,9 @@ export declare class Admission {
     private normalFollowersWaiting;
     private readonly normalJobs;
     private reservedNormalReturns;
-    constructor(limits?: Limits, search?: Admission | undefined);
+    private publishing;
+    readonly publicationReserved: boolean;
+    constructor(limits?: Limits, search?: Admission | undefined, dedicatedSearch?: boolean);
     get running(): Readonly<Record<AdmissionWork, number>>;
     get waiting(): number;
     get normalConcurrency(): number;
@@ -61,8 +66,11 @@ export declare class Admission {
     runNormalMember<T>(permit: AdmissionYield, context: JobContext, work: () => Promise<T>): Promise<T>;
     /** At a caller-owned suspension point, let peers prepare serially on the same permit. */
     pauseNormalMember<T>(permit: AdmissionYield, context: JobContext, work: () => Promise<T>): Promise<T>;
-    run<T>(lane: AdmissionWork, context: JobContext, job: (yieldPermit: AdmissionYield) => T | Promise<T>, stage?: 'entry' | 'owner_readiness' | 'continuation'): Promise<T>;
+    run<T>(lane: AdmissionWork, context: JobContext, job: (yieldPermit: AdmissionYield) => T | Promise<T>, stage?: 'entry' | 'owner_readiness' | 'continuation' | 'publication'): Promise<T>;
     private acquire;
+    /** One position inside the dedicated Search listener's Normal limit.
+     * Returns and ordinary continuations stay inside the ordinary allowance. */
+    private publication;
     private available;
     private release;
     private clear;

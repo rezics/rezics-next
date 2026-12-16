@@ -7454,6 +7454,7 @@ export declare function communityPollDirectoryRoutes(app: ReturnType<typeof defi
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -7879,6 +7880,7 @@ export declare function communityPollDirectoryRoutes(app: ReturnType<typeof defi
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -7912,6 +7914,7 @@ export declare function communityPollDirectoryRoutes(app: ReturnType<typeof defi
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';

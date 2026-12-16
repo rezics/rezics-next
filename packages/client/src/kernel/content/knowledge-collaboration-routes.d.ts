@@ -34113,6 +34113,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: AccountActor | {
             kind: 'anonymous';
@@ -34832,6 +34833,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: AccountActor | {
                 kind: 'anonymous';
@@ -34865,6 +34867,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: AccountActor | {
         kind: 'anonymous';

@@ -7980,6 +7980,7 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -8567,6 +8568,7 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -8598,6 +8600,7 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';

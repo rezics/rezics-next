@@ -21865,6 +21865,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -23042,6 +23043,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -23074,6 +23076,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';
@@ -45856,6 +45859,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -46679,6 +46683,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -46713,6 +46718,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';

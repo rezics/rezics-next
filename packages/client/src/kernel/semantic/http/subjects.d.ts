@@ -5457,6 +5457,7 @@ declare function subjectRoutes(app: ReturnType<typeof createApp>, { pool, routeK
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: AccountActor | {
             kind: 'anonymous';
@@ -5804,6 +5805,7 @@ declare function subjectRoutes(app: ReturnType<typeof createApp>, { pool, routeK
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: AccountActor | {
                 kind: 'anonymous';
@@ -5833,6 +5835,7 @@ declare function subjectRoutes(app: ReturnType<typeof createApp>, { pool, routeK
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: AccountActor | {
         kind: 'anonymous';

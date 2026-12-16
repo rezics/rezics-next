@@ -7631,6 +7631,7 @@ export declare function yearlyCompletionGoalRoutes(app: ReturnType<typeof defini
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -8088,6 +8089,7 @@ export declare function yearlyCompletionGoalRoutes(app: ReturnType<typeof defini
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -8122,6 +8124,7 @@ export declare function yearlyCompletionGoalRoutes(app: ReturnType<typeof defini
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';

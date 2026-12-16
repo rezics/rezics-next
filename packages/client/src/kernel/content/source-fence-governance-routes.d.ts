@@ -7548,6 +7548,7 @@ export declare function sourceFenceGovernanceRoutes(app: ReturnType<typeof sourc
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -8245,6 +8246,7 @@ export declare function sourceFenceGovernanceRoutes(app: ReturnType<typeof sourc
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -8279,6 +8281,7 @@ export declare function sourceFenceGovernanceRoutes(app: ReturnType<typeof sourc
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';

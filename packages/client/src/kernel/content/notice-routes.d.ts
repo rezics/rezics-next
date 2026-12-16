@@ -8473,6 +8473,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: AccountActor | {
             kind: 'anonymous';
@@ -8956,6 +8957,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: AccountActor | {
                 kind: 'anonymous';
@@ -8988,6 +8990,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: AccountActor | {
         kind: 'anonymous';

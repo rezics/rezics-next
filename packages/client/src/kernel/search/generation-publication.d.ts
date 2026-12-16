@@ -28,6 +28,7 @@ export type SearchGenerationPublication = Readonly<{
         job: GenerationPublicationJob;
         cost: SearchPublicFilterCost;
         sourceAdvanced?: boolean;
+        allowColdContinuation?: true;
         additionalEnrollmentCosts?: readonly SearchPublicFilterCost[];
     } | (PublicFilterConsumerUnavailable & {
         additionalEnrollmentCosts?: readonly SearchPublicFilterCost[];
@@ -49,6 +50,7 @@ export type SearchGenerationPublication = Readonly<{
         next?: 'step' | 'activate';
         advanced?: boolean;
         sourceAdvanced?: boolean;
+        allowColdContinuation?: true;
         additionalSourceCosts?: readonly SearchPublicFilterCost[];
     } | PublicFilterConsumerUnavailable>;
     close(): Promise<void>;

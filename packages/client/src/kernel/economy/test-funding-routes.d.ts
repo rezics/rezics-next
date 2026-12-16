@@ -300,6 +300,7 @@ export declare function economyTestFundingRoutes(app: ReturnType<typeof createAp
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -803,6 +804,7 @@ export declare function economyTestFundingRoutes(app: ReturnType<typeof createAp
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -832,6 +834,7 @@ export declare function economyTestFundingRoutes(app: ReturnType<typeof createAp
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';

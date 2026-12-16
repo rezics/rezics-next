@@ -382,6 +382,7 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -853,6 +854,7 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -882,6 +884,7 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';
@@ -1398,6 +1401,7 @@ declare function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler): im
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -1875,6 +1879,7 @@ declare function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler): im
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -1906,6 +1911,7 @@ declare function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler): im
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';
@@ -2196,6 +2202,7 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -2617,6 +2624,7 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -2646,6 +2654,7 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../request/access.ts").AccountActor | {
         kind: 'anonymous';

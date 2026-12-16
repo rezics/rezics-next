@@ -2463,6 +2463,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -3268,6 +3269,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -3300,6 +3302,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../../request/access.ts").AccountActor | {
         kind: 'anonymous';
@@ -3643,6 +3646,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
         readonly job: {
             deadline: number;
             signal: AbortSignal;
+            admitBy?: number;
         };
         readonly actor: import("../../request/access.ts").AccountActor | {
             kind: 'anonymous';
@@ -4096,6 +4100,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
+                admitBy?: number;
             };
             readonly actor: import("../../request/access.ts").AccountActor | {
                 kind: 'anonymous';
@@ -4128,6 +4133,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
     readonly job: {
         deadline: number;
         signal: AbortSignal;
+        admitBy?: number;
     };
     readonly actor: import("../../request/access.ts").AccountActor | {
         kind: 'anonymous';
