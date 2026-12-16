@@ -104,6 +104,11 @@ class Writers {
     this.constrained = true;
     const release = this.queue.size < this.admission.normalWaitShare && this.admission.reserveNormalFollower(context);
     if (!release) throw new AdmissionRefusal({ lane: 'normal', stage: 'entry', reason: 'lane_queue_full' });
+    // A full queue can otherwise spend every grant starting a command at its
+    // deadline. Leave a quarter of the remaining budget for actual service.
+    // A promoted original keeps its full deadline, including on a retry.
+    const now = Date.now();
+    const startBy = context.deadline - Math.ceil((context.deadline - now) / 4);
     return new Promise<ReturnType<Writers['start']>>((resolve, reject) => {
       const expired = () => waiter.fail(new AdmissionRefusal({ lane: 'normal', stage: 'entry', reason: 'deadline' }));
       const aborted = () =>
@@ -119,7 +124,7 @@ class Writers {
         home,
         passed: 0,
         ready: (skipped, nearHead) => {
-          if (context.signal?.aborted || context.deadline <= Date.now()) {
+          if (context.signal?.aborted || startBy <= Date.now()) {
             if (context.signal?.aborted) aborted();
             else expired();
             return false;
@@ -133,7 +138,7 @@ class Writers {
         },
       };
       this.queue.add(waiter);
-      const timer = setTimeout(expired, Math.max(1, context.deadline - Date.now()));
+      const timer = setTimeout(expired, Math.max(1, startBy - Date.now()));
       context.signal?.addEventListener('abort', aborted, { once: true });
     });
   }

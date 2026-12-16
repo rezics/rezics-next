@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { Admission, type JobContext } from '../src/http/admission.ts';
 import { runSubjectCreation, shareSubjectWriterHomes } from '../src/semantic/http/create-admission.ts';
 
@@ -52,6 +52,44 @@ test('Book writers see other listeners without blocking a neighbor or letting it
     await active;
   }
   expect([...new Int32Array(shared)]).toEqual([0, 0]);
+});
+
+test('a late Book promotion leaves the grant to a viable writer without changing either deadline', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 4 });
+  const hold = gate();
+  const started = gate();
+  const clock = spyOn(Date, 'now').mockReturnValue(10_000);
+  const order: string[] = [];
+  const submit = (name: string, job: JobContext) =>
+    runSubjectCreation(admission, job, 'schema:Book', 1, async () => {
+      order.push(name);
+      if (name === 'first') {
+        started.open();
+        await hold.opened;
+      }
+      return { replayed: false };
+    });
+  try {
+    const first = submit('first', { deadline: 12_000 });
+    await started.opened;
+    const stale = { deadline: 12_000 };
+    const refused = submit('stale', stale).catch((error: unknown) => error);
+    clock.mockReturnValue(10_004);
+    const viable = { deadline: 12_000 };
+    const next = submit('next', viable);
+    expect(admission.waitingNormal).toBe(2);
+    // Simulate a late timer. Both original deadlines are still in the future.
+    clock.mockReturnValue(11_500);
+    hold.open();
+    const [, error] = await Promise.all([first, refused, next]);
+    expect(error).toMatchObject({ code: 'overloaded', admission: { reason: 'deadline' } });
+    expect(order).toEqual(['first', 'next']);
+    expect([stale.deadline, viable.deadline]).toEqual([12_000, 12_000]);
+    expect([admission.waiting, admission.running.normal]).toEqual([0, 0]);
+  } finally {
+    hold.open();
+    clock.mockRestore();
+  }
 });
 
 test('conflicted Book writers wait before checkout, release aborted slots and grow again after clean commits', async () => {
