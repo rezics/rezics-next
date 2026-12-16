@@ -2,10 +2,12 @@ import { useNavigate } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 import {
   AppWindow,
+  AudioLines,
   Box,
   Package,
   Shapes,
   Sparkles,
+  Wrench,
   BookOpen,
   Boxes,
   Clapperboard,
@@ -141,9 +143,13 @@ export function BrowseByType({ occupations }: { occupations: Occupations }) {
           heading={m.rw_catalogue_assets()}
           items={[
             { title: m.rw_catalogue_asset(), icon: Shapes, href: browseAssets() },
+            { title: m.asset_tool_all(), icon: Wrench, href: root + '/catalogue/tools' },
             { title: m.rw_catalogue_code_model(), icon: Box, href: browseAssets('model') },
+            { title: m.rw_catalogue_code_animation(), icon: Clapperboard, href: browseAssets('animation') },
+            { title: m.rw_catalogue_code_material(), icon: Palette, href: browseAssets('material') },
             { title: m.rw_catalogue_code_vfx(), icon: Sparkles, href: browseAssets('vfx') },
             { title: m.rw_catalogue_code_ui(), icon: PanelsTopLeft, href: browseAssets('ui') },
+            { title: m.rw_catalogue_code_audio(), icon: AudioLines, href: browseAssets('audio') },
             { title: m.rw_catalogue_element(), icon: Gamepad2, href: search('rezics:GameElement') },
             {
               title: m.rw_catalogue_package(),

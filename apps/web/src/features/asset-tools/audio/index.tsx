@@ -1,0 +1,378 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Input } from '@rezics/ui/shadcn/input';
+import { Slider } from '@rezics/ui/shadcn/slider';
+import { Skeleton } from '@rezics/ui/shadcn/skeleton';
+import { Pause, Play, Repeat, RotateCcw } from 'lucide-react';
+import { m } from '../../../paraglide/messages.js';
+import { readTrack, selection, type Region, type Track } from './signal';
+
+type Props = {
+  locale: string;
+  file: File | null;
+  settings?: { frameRate?: number; spriteColumns?: number; spriteRows?: number } | undefined;
+};
+
+export default function AudioTool({ file, locale }: Props) {
+  const o = { locale: locale as never };
+  const [track, setTrack] = useState<Track | 'error' | null>(null);
+  useEffect(() => {
+    const request = new AbortController();
+    setTrack(null);
+    void readTrack(file, request.signal).then(
+      (result) => {
+        if (!request.signal.aborted) setTrack(result);
+      },
+      () => {
+        if (!request.signal.aborted) setTrack('error');
+      },
+    );
+    return () => request.abort();
+  }, [file]);
+  if (track === 'error') return <p role="alert">{m.asset_media_bad_audio({}, o)}</p>;
+  if (!track)
+    return (
+      <div role="status">
+        <span className="sr-only">{m.asset_media_loading({}, o)}</span>
+        <Skeleton className="h-60 w-full motion-reduce:animate-none" />
+      </div>
+    );
+  return <Player track={track} locale={locale} demo={!file} />;
+}
+
+function usePlayback(samples: AudioBuffer, region: Region, loop: boolean, rate: number) {
+  const [state, setState] = useState<'idle' | 'starting' | 'playing' | 'error'>('idle');
+  const [position, setPosition] = useState(0);
+  const [volume, setVolume] = useState(65);
+  const output = useRef<{ context: AudioContext; gain: GainNode } | null>(null);
+  const mark = useRef(0);
+  const ticket = useRef(0);
+
+  useEffect(
+    () => () => {
+      ticket.current++;
+      if (output.current) void output.current.context.close().catch(() => {});
+      output.current = null;
+    },
+    [],
+  );
+  function seek(value: number) {
+    ticket.current++;
+    mark.current = value;
+    setPosition(value);
+    setState('idle');
+  }
+  async function toggle() {
+    if (state === 'playing' || state === 'starting') {
+      seek(position);
+      return;
+    }
+    const current = ++ticket.current;
+    setState('starting');
+    try {
+      if (!output.current) {
+        const context = new AudioContext();
+        const gain = context.createGain();
+        gain.connect(context.destination);
+        output.current = { context, gain };
+      }
+      output.current.gain.gain.value = volume / 100;
+      await output.current.context.resume();
+      if (ticket.current === current) setState('playing');
+    } catch {
+      if (ticket.current === current) setState('error');
+    }
+  }
+  useEffect(() => {
+    if (output.current)
+      output.current.gain.gain.setTargetAtTime(volume / 100, output.current.context.currentTime, 0.01);
+  }, [volume]);
+
+  useEffect(() => {
+    if (state !== 'playing' || !output.current) return;
+    const { context, gain } = output.current;
+    const { start, end } = region;
+    const offset = mark.current >= start && mark.current < end ? mark.current : start;
+    const source = context.createBufferSource();
+    source.buffer = samples;
+    source.loop = loop;
+    source.loopStart = start;
+    source.loopEnd = end;
+    source.playbackRate.value = rate;
+    source.connect(gain);
+    const origin = context.currentTime;
+    const token = ticket.current;
+    const update = () => {
+      if (ticket.current !== token) return;
+      const cursor = offset + (context.currentTime - origin) * rate;
+      mark.current = loop ? start + ((cursor - start) % (end - start)) : Math.min(cursor, end);
+      setPosition(mark.current);
+    };
+    source.onended = () => {
+      if (ticket.current === token) seek(end);
+    };
+    source.start(origin, offset);
+    if (!loop) source.stop(origin + (end - offset) / rate);
+    update();
+    const timer = window.setInterval(update, 32);
+    return () => {
+      window.clearInterval(timer);
+      source.onended = null;
+      source.stop();
+      source.disconnect();
+    };
+  }, [state, region, samples, loop, rate]);
+  return { state, position, seek, toggle, volume, setVolume };
+}
+
+function TimeField({
+  label,
+  value,
+  min,
+  max,
+  onCommit,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  onCommit: (value: number) => void;
+}) {
+  const id = useId();
+  const [draft, setDraft] = useState<string>();
+  return (
+    <Field className="min-w-24 flex-1 gap-1">
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input
+        id={id}
+        type="number"
+        min={min}
+        max={max}
+        step={0.001}
+        value={draft ?? value.toFixed(3)}
+        onChange={(event) => setDraft(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            event.currentTarget.blur();
+          }
+        }}
+        onBlur={(event) => {
+          const number = event.currentTarget.valueAsNumber;
+          if (draft !== undefined && Number.isFinite(number)) onCommit(Math.max(min, Math.min(max, number)));
+          setDraft(undefined);
+        }}
+      />
+    </Field>
+  );
+}
+
+function Control({
+  label,
+  value,
+  locale,
+  min,
+  max,
+  step,
+  change,
+  text,
+}: {
+  label: string;
+  value: number;
+  locale: string;
+  min: number;
+  max: number;
+  step: number;
+  change: (value: number) => void;
+  text: string;
+}) {
+  const id = useId();
+  return (
+    <div className="min-w-0 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span id={id}>{label}</span>
+        <span className="text-muted-foreground tabular-nums" dir="ltr">
+          {text}
+        </span>
+      </div>
+      <Slider
+        min={min}
+        max={max}
+        step={step}
+        locale={locale}
+        thumbProps={{ 'aria-labelledby': id, 'aria-valuetext': text }}
+        value={[value]}
+        onValueChange={(v) => change(Array.isArray(v) ? v[0]! : v)}
+      />
+    </div>
+  );
+}
+
+function Player({ track, locale, demo }: { track: Track; locale: string; demo: boolean }) {
+  const o = { locale: locale as never };
+  const { samples, waves, peak } = track;
+  const { duration } = samples;
+  const [loop, setLoop] = useState(false);
+  const [rate, setRate] = useState(1);
+  const [region, setRegion] = useState<Region>({ start: 0, end: duration });
+  const player = usePlayback(samples, region, loop, rate);
+  const drag = useRef<{ id: number; time: number } | null>(null);
+  const [pending, setPending] = useState<Region>();
+  const visible = pending ?? region;
+  const playing = player.state === 'playing' || player.state === 'starting';
+  const time = (element: HTMLElement, x: number) => {
+    const rect = element.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (x - rect.left) / rect.width)) * duration;
+  };
+  function choose(next: Region) {
+    player.seek(next.start);
+    setRegion(next);
+  }
+  return (
+    <div className="@container space-y-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        {demo && <span className="text-sm font-medium text-foreground">{m.asset_media_chime({}, o)}</span>}
+        <span>{duration.toFixed(3)} s</span>
+        <span>
+          {m.asset_media_decoded({}, o)} {samples.sampleRate} Hz ·{' '}
+          {samples.numberOfChannels === 1 ? m.asset_media_mono({}, o) : m.asset_media_stereo({}, o)}
+        </span>
+        <span>
+          {m.asset_media_peak({}, o)} {peak > 0 ? (20 * Math.log10(peak)).toFixed(1) : '−∞'} dBFS
+        </span>
+      </div>
+      <div
+        className="relative flex h-56 touch-pan-y cursor-crosshair flex-col justify-center gap-2 overflow-hidden rounded-xl bg-[#111c2d] py-3 select-none"
+        role="img"
+        aria-label={m.asset_media_waveform({}, o)}
+        onPointerDown={(event) => {
+          if (!event.isPrimary || event.button !== 0) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.current = { id: event.pointerId, time: time(event.currentTarget, event.clientX) };
+          player.seek(player.position);
+        }}
+        onPointerMove={(event) => {
+          const start = drag.current;
+          if (!start || start.id !== event.pointerId) return;
+          setPending(selection(start.time, time(event.currentTarget, event.clientX), duration));
+        }}
+        onLostPointerCapture={() => {
+          drag.current = null;
+          setPending(undefined);
+        }}
+        onPointerUp={(event) => {
+          const start = drag.current;
+          if (!start || start.id !== event.pointerId) return;
+          const end = time(event.currentTarget, event.clientX);
+          if (Math.abs(start.time - end) * event.currentTarget.clientWidth >= 3 * duration)
+            choose(selection(start.time, end, duration));
+          else {
+            if (end < region.start || end > region.end) setRegion({ start: 0, end: duration });
+            player.seek(end);
+          }
+          drag.current = null;
+          setPending(undefined);
+        }}
+      >
+        {waves.map((wave, i) => (
+          <svg
+            aria-hidden
+            key={i}
+            className="pointer-events-none min-h-0 w-full flex-1"
+            viewBox="0 0 1200 100"
+            preserveAspectRatio="none"
+          >
+            {Array.from({ length: 11 }, (_, n) => (
+              <path key={n} d={'M' + (n + 1) * 100 + ' 0v100'} stroke="#334155" strokeWidth={1} />
+            ))}
+            <path d="M0 50H1200" stroke="#64748b" />
+            <path d={wave} stroke={i ? '#8bcdf9' : '#67e8c3'} strokeWidth={1.15} fill="none" />
+          </svg>
+        ))}
+        <div
+          className="pointer-events-none absolute inset-y-0 border-x-2 border-teal-200 bg-teal-300/10 shadow-[0_0_0_100vw_rgba(0,0,0,.42)]"
+          style={{
+            left: (visible.start / duration) * 100 + '%',
+            width: ((visible.end - visible.start) / duration) * 100 + '%',
+          }}
+        />
+        <div
+          className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-amber-300"
+          style={{ left: (player.position / duration) * 100 + '%' }}
+        />
+      </div>
+      <p className="text-xs text-muted-foreground">{m.asset_media_wave_help({}, o)}</p>
+      <Control
+        locale={locale}
+        label={m.asset_media_position({}, o)}
+        value={player.position}
+        min={region.start}
+        max={region.end}
+        step={0.001}
+        text={player.position.toFixed(3) + ' / ' + duration.toFixed(3) + ' s'}
+        change={player.seek}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" onClick={player.toggle}>
+          {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
+          {playing ? m.asset_media_pause({}, o) : m.asset_media_play({}, o)}
+        </Button>
+        <Button
+          type="button"
+          variant={loop ? 'secondary' : 'outline'}
+          aria-pressed={loop}
+          onClick={() => setLoop(!loop)}
+        >
+          <Repeat aria-hidden />
+          {m.asset_media_loop({}, o)}
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => choose({ start: 0, end: duration })}>
+          <RotateCcw aria-hidden />
+          {m.asset_media_reset({}, o)}
+        </Button>
+      </div>
+      {player.state === 'error' && <p role="alert">{m.asset_media_audio_error({}, o)}</p>}
+      <div className="grid items-center gap-5 @2xl:grid-cols-2">
+        <div className="flex flex-wrap gap-2">
+          <TimeField
+            label={m.asset_media_start({}, o)}
+            value={region.start}
+            min={0}
+            max={Math.max(0, region.end - 0.001)}
+            onCommit={(start) => choose(selection(start, region.end, duration))}
+          />
+          <TimeField
+            label={m.asset_media_end({}, o)}
+            value={region.end}
+            min={Math.min(duration, region.start + 0.001)}
+            max={duration}
+            onCommit={(end) => choose(selection(region.start, end, duration))}
+          />
+        </div>
+        <div className="grid gap-4 @sm:grid-cols-2">
+          <Control
+            label={m.asset_media_speed({}, o)}
+            locale={locale}
+            value={rate}
+            min={0.25}
+            max={2}
+            step={0.05}
+            change={setRate}
+            text={rate.toFixed(2) + '×'}
+          />
+          <Control
+            label={m.asset_media_volume({}, o)}
+            locale={locale}
+            value={player.volume}
+            min={0}
+            max={100}
+            step={1}
+            change={player.setVolume}
+            text={player.volume + '%'}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
