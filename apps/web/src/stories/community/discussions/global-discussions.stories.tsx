@@ -188,7 +188,7 @@ export const ExpiredRestartInteraction: Story = {
     await canvas.findByText(m.rw_discussion_expired());
     await userEvent.click(canvas.getByRole('link', { name: m.board_directory_restart() }));
     await canvas.findByRole('region', { name: m.board_pin_section_heading() });
-    await expect(canvas.getByRole('link', { name: m.board_sort_hot() })).toHaveAttribute('aria-current', 'page');
+    await expect(canvas.getByRole('button', { name: `${m.board_sort_label()} ${m.board_sort_hot()}` })).toBeVisible();
     await expect(canvasElement.querySelector('ol [data-content-item-link="discussion"]')).toHaveAccessibleName(
       otherAuthorsQuestionThread.title!,
     );
@@ -211,21 +211,20 @@ export const SortAndReturnInteraction: Story = {
   args: { prepareFixture: directory('delayed') },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const sort = within(await canvas.findByRole('navigation', { name: m.board_sort_label() }));
-    const hotLink = sort.getByRole('link', { name: m.board_sort_hot() });
+    const sort = await canvas.findByRole('button', { name: `${m.board_sort_label()} ${m.board_sort_new()}` });
+    await userEvent.click(sort);
+    const hotLink = await within(canvasElement.ownerDocument.body).findByRole('menuitem', { name: m.board_sort_hot() });
     await userEvent.click(hotLink);
     await waitFor(() => expect(releaseHot).toBeDefined());
     try {
-      await expect(hotLink).toHaveFocus();
-      await expect(hotLink).not.toHaveAttribute('aria-current');
+      await waitFor(() => expect(sort).toHaveFocus());
       await waitFor(() => expect(canvasElement.querySelector('[data-slot="loading-feedback"]')).toBeVisible());
-      await expect(sort.getByRole('link', { name: m.board_sort_new() })).toHaveAttribute('aria-current', 'page');
+      await expect(sort).toHaveTextContent(m.board_sort_new());
       await expect(canvas.getByRole('link', { name: largeConversationThread.title! })).toBeVisible();
     } finally {
       releaseHot?.();
     }
-    await waitFor(() => expect(hotLink).toHaveAttribute('aria-current', 'page'));
-    await expect(sort.getByRole('link', { name: m.board_sort_new() })).not.toHaveAttribute('aria-current');
+    await waitFor(() => expect(sort).toHaveTextContent(m.board_sort_hot()));
     await waitFor(() =>
       expect(canvasElement.querySelector('ol [data-content-item-link="discussion"]')).toHaveAccessibleName(
         otherAuthorsQuestionThread.title!,
@@ -252,6 +251,6 @@ export const SortAndReturnInteraction: Story = {
     await expect(back).toHaveAttribute('href', `${origin}#discussion-${questionThread.id}`);
     await userEvent.click(back);
     await waitFor(() => expect(canvas.getByRole('link', { name: questionThread.title! })).toHaveFocus());
-    await expect(canvas.getByRole('link', { name: m.board_sort_hot() })).toHaveAttribute('aria-current', 'page');
+    await expect(canvas.getByRole('button', { name: `${m.board_sort_label()} ${m.board_sort_hot()}` })).toBeVisible();
   },
 };

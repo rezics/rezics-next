@@ -78,8 +78,8 @@ The exact off-page destination is a native anchor. It carries the parent ID in b
 the post fragment, independently of the optional preview. Opening the preview never replaces that anchor.
 
 Each projection follows at most eight admitted parent links. The next exact parent at the bound remains a link.
-The index uses O(N) time and space; bounded paths, related-row lists and total rendering use O(8N). Counts always mean
-related replies on this page within that bound, never global reply totals or complete descendants. Native page caps
+The index uses O(N) time and space. Bounded paths and related-row lists use O(8N). Sorting sibling groups takes
+at most O(N log N). Counts always mean related replies on this page within that bound, never global reply totals or complete descendants. Native page caps
 remain authoritative. No index operation invokes `ReplyParentReader` or walks another page.
 
 The opening post keeps the public comments link separate from the signed-in reply button.
@@ -87,7 +87,12 @@ Other posts use the reply action in the action bar. Both reply actions select th
 composer and stay disabled while a reply is pending or personal controls are still preparing.
 
 `ConversationBranches` wraps the passed Post component, preserving its existing actions, body and reply callback.
-Every Post remains mounted in native order, including while a related branch is locally hidden. Collapse never changes
+The opening stays first. Replies to the opening and standalone comments share the top level. Within the current
+page, group each admitted child under its parent. The Best order compares supplied upvotes minus downvotes
+within each sibling group. Missing counts contribute zero. New and Oldest compare creation dates with undated
+items last. Ties keep supplied order. Original post numbers and exact anchors stay stable. A continuous rail
+connects each parent to the last sibling, with a curved turn at each child. Restart indentation after eight
+steps or a hidden parent. Keep every keyed Post mounted through sorting and collapse. Collapse never changes
 moderation, native disclosure, command state or unsent writing. Unrelated rows remain visible. The controls expose
 expanded state and the IDs of the actual affected wrappers, and support Enter/Space and Left/Right.
 The nearest-first parent path wraps within the phone measure; indentation never exceeds eight steps.

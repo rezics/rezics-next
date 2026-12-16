@@ -59,9 +59,12 @@ export const ContinueFromHome: Story = {
     await expect(await canvas.findByRole('heading', { level: 1, name: fourth.title })).toBeVisible();
     current!.router.history.back();
     await waitFor(() => expect(canvas.getByRole('link', { name: fourth.title })).toHaveFocus());
-    await userEvent.click(canvas.getByRole('link', { name: m.board_sort_hot() }));
+    await userEvent.click(canvas.getByRole('button', { name: `${m.board_sort_label()} ${m.board_sort_new()}` }));
+    await userEvent.click(
+      await within(context.canvasElement.ownerDocument.body).findByRole('menuitem', { name: m.board_sort_hot() }),
+    );
     await waitFor(() =>
-      expect(canvas.getByRole('link', { name: m.board_sort_hot() })).toHaveAttribute('aria-current', 'page'),
+      expect(canvas.getByRole('button', { name: `${m.board_sort_label()} ${m.board_sort_hot()}` })).toBeVisible(),
     );
   },
 };

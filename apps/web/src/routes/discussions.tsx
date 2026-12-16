@@ -1,3 +1,5 @@
+import { SortOption } from '@rezics/ui/sort-selector';
+import { DiscussionSort, type DiscussionOrder } from '../threads/discussion-sort';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -5,15 +7,7 @@ import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useLinkProps, useLocation } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
-import {
-  ActivityIcon,
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ClockIcon,
-  FlameIcon,
-  GlobeIcon,
-  HistoryIcon,
-} from 'lucide-react';
+import { ArrowLeftIcon, ArrowRightIcon, GlobeIcon } from 'lucide-react';
 import { useContext, useEffect, useRef, useSyncExternalStore } from 'react';
 import { kernelClient } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
@@ -71,23 +65,17 @@ export const Route = createFileRoute('/discussions')({
   component: GlobalDiscussions,
 });
 
-const orders = [
-  { option: 'new', Icon: ClockIcon, label: () => m.board_sort_new() },
-  { option: 'hot', Icon: FlameIcon, label: () => m.board_sort_hot() },
-  { option: 'active', Icon: ActivityIcon, label: () => m.board_sort_active() },
-  { option: 'oldest', Icon: HistoryIcon, label: () => m.board_sort_oldest() },
-] as const;
-
 function DiscussionSortLink({
-  order,
+  option,
+  label,
   selected,
   filters,
 }: {
-  order: (typeof orders)[number];
+  option: DiscussionOrder;
+  label: string;
   selected: boolean;
   filters: DiscussionFiltersValue;
 }) {
-  const { option, Icon, label } = order;
   const link = useLinkProps({
     to: '/discussions',
     search: option === 'new' ? filters : { sort: option, ...filters },
@@ -96,18 +84,9 @@ function DiscussionSortLink({
   });
   // Keep only the committed order current, even when filter values match across sort links.
   return (
-    <a
-      {...link}
-      aria-current={selected ? 'page' : undefined}
-      className={buttonVariants({
-        variant: 'ghost',
-        className:
-          'ui-control rounded-none border-b-2 border-transparent text-muted-foreground aria-[current=page]:border-b-primary aria-[current=page]:text-foreground',
-      })}
-    >
-      <Icon aria-hidden="true" />
-      {label()}
-    </a>
+    <SortOption link={<a {...link} />} selected={selected}>
+      {label}
+    </SortOption>
   );
 }
 
@@ -249,11 +228,17 @@ function GlobalWindow() {
       ) : null}
       {state !== 'closed' ? (
         <div className="flex flex-wrap items-center justify-between gap-x-4 border-b">
-          <nav aria-label={m.board_sort_label()} className="flex min-w-0 flex-wrap gap-1">
-            {orders.map((order) => (
-              <DiscussionSortLink key={order.option} order={order} selected={order.option === sort} filters={filters} />
-            ))}
-          </nav>
+          <DiscussionSort order={sort}>
+            {(option, label) => (
+              <DiscussionSortLink
+                key={option}
+                option={option}
+                label={label}
+                selected={option === sort}
+                filters={filters}
+              />
+            )}
+          </DiscussionSort>
           {state === 'ready' && page.state === 'ready' && page.rankRefreshedAt ? (
             <time
               dateTime={page.rankRefreshedAt}

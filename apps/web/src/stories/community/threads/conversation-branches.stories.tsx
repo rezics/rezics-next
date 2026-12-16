@@ -16,24 +16,45 @@ import { threadHref } from '../../../threads/thread-href';
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const first = recording.thread.firstPost;
 const author = accounts.accounts[0]!;
-const rows = Array.from({ length: 12 }, (_, index) => ({
+const readers = [
+  author,
+  { ...author, id: id(101), displayName: 'An Lin', handle: 'lin' },
+  { ...author, id: id(102), displayName: 'Jon Bell', handle: 'jonbell' },
+  { ...author, id: id(103), displayName: 'Sofia Reyes', handle: 'sofiareyes' },
+];
+const lines = [
+  [0, null, 0, 'When a poem crosses languages, which detail do you try to carry over first?'],
+  [1, 0, 4, 'I start with the sound. I read both versions aloud on the walk home.'],
+  [2, null, 18, 'The pause at the end of a line. It tells me where the reader should breathe.'],
+  [3, 2, 12, 'What if the sentence ends halfway through the next line?'],
+  [2, 3, 9, 'I let the thought run over. A pause can be as short as lifting your hand from a piano key.'],
+  [0, 3, 6, 'I tried a line break after “snow” and suddenly the street felt empty.'],
+  [1, 4, 3, 'That might be why the recording sounds so different from the printed page.'],
+  [3, 5, 5, 'What came after the break?'],
+  [0, 7, 3, 'Just two words. “Still falling.”'],
+  [2, 5, 2, 'The blank space does some of the translating for you.'],
+  [0, 4, 1, 'I’m going to try that with the last stanza.'],
+  [1, 3, 4, 'Sometimes a comma in the translation is enough.'],
+] as const;
+const postId = (index: number) => (index === 0 ? first.id : id(300 + index));
+const rows = lines.map(([speaker, parent, upvote, text], index) => ({
   ...first,
-  id: index === 0 ? first.id : id(300 + index),
+  id: postId(index),
   threadId: recording.thread.id,
-  parentId: index === 0 || index === 2 ? null : index === 1 ? first.id : id(299 + index),
+  parentId: parent === null ? null : postId(parent),
   availability: 'available' as const,
   visibility: 'published' as const,
-  authorId: author.id,
+  authorId: readers[speaker]!.id,
+  createdAt: new Date(Date.parse(first.createdAt) + index * 60000).toISOString(),
+  revisedAt: null,
+  reactions: { upvote },
   mediaIds: [],
-  body: fromPlainText(
-    `Prepared supplied post ${index + 1}. ` +
-      'A careful reader follows one disclosed parent at a time and keeps the native page order. '.repeat(3),
-    'blocks',
-  ),
+  body: fromPlainText(text, 'blocks'),
 }));
 const page: ThreadReadingPage = {
   thread: {
     ...recording.thread,
+    title: 'Translating the silence between lines',
     placeId: PAGE_GLOBAL_CONTEXT,
     kind: 'discussion',
     availability: 'available',
@@ -41,7 +62,25 @@ const page: ThreadReadingPage = {
     firstPost: rows[0]!,
   },
   posts: { posts: rows, next: 'prepared-opaque-page-cursor' },
+  authors: Object.fromEntries(
+    readers.map((reader) => [reader.id, { ...reader, kind: 'actor' as const, state: 'active' as const }]),
+  ),
+  subjects: [],
+  provenanceSubjects: [],
+  mentions: {},
+  verification: { sitekey: '', scriptUrl: '' },
+  conversationActivity: {
+    state: 'current',
+    count: { kind: 'exact', value: 16 },
+    lastActivityAt: rows.at(-1)!.createdAt,
+  },
+  now: rows.at(-1)!.createdAt,
+};
+const boundaries: ThreadReadingPage = {
+  ...page,
+  conversationActivity: { state: 'withheld' },
   authors: {
+    ...page.authors,
     [author.id]: {
       ...author,
       kind: 'actor',
@@ -49,18 +88,15 @@ const page: ThreadReadingPage = {
       displayName: 'A reader with a deliberately long name '.repeat(3),
     },
   },
-  subjects: [],
-  provenanceSubjects: [],
-  mentions: {},
-  verification: { sitekey: '', scriptUrl: '' },
-  now: first.createdAt,
-};
-const boundaries: ThreadReadingPage = {
-  ...page,
   posts: {
     ...page.posts,
     posts: [
       ...rows,
+      ...Array.from({ length: 9 }, (_, index) => ({
+        ...rows[1]!,
+        id: id(500 + index),
+        parentId: index ? id(499 + index) : rows[1]!.id,
+      })),
       { ...rows[1]!, id: id(400), parentId: id(401) },
       { ...rows[1]!, id: id(401), parentId: id(400) },
       { ...rows[1]!, id: id(402), parentId: id(402) },
@@ -78,10 +114,7 @@ function PreparedReading({ boundaryStates = false }: { boundaryStates?: boolean 
   const viewerId = client.getQueryData(sessionQuery.queryKey)?.subject ?? null;
   const supplied = boundaryStates ? boundaries : page;
   return (
-    <div className="min-h-screen bg-background p-3 text-foreground sm:p-6">
-      <p className="mx-auto mb-4 max-w-3xl text-sm text-muted-foreground">
-        Prepared reply-branch fixture — supplied rows only
-      </p>
+    <div className="mx-auto min-h-screen max-w-3xl bg-background p-3 text-foreground sm:p-6">
       <ThreadReading
         page={supplied}
         Post={ThreadReadingPost}
@@ -91,7 +124,7 @@ function PreparedReading({ boundaryStates = false }: { boundaryStates?: boolean 
         }
         returnTo="/"
         signedOut={null}
-        renderHeader={() => <h1 className="text-2xl font-semibold">Prepared bounded conversation</h1>}
+        renderHeader={() => <h1 className="text-2xl font-semibold">{supplied.thread.title}</h1>}
         onMutation={async () => {}}
         onPageRefresh={async () => supplied}
       />
@@ -118,7 +151,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Prepared interactions compose the real ThreadReading, passed Post and reply composer. Long bylines and wrapping controls are intentional. These stories make no native or rendered acceptance claim. Existing Thread reading / ExistingReplyRelationship and SelectedParent remain companion scenarios.',
+          'Prepared interactions compose the real ThreadReading, passed Post and reply composer. The boundary example also covers deep paths and long bylines. These stories make no native or rendered acceptance claim. Existing Thread reading / ExistingReplyRelationship and SelectedParent remain companion scenarios.',
       },
     },
   },
@@ -136,8 +169,24 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
     expect(element).toHaveClass('ProseMirror');
     return element;
   });
+  const displayOrder = () =>
+    Array.from(canvasElement.querySelectorAll<HTMLElement>('[data-conversation-row]'), (row) =>
+      Number(row.dataset.conversationRow),
+    );
+  await expect(displayOrder().slice(0, 6)).toEqual([0, 2, 3, 4, 6, 10]);
+  await expect(
+    origin.closest('[data-conversation-row]')!.querySelector('[data-elbow="true"][data-continues="true"]'),
+  ).toBeVisible();
   await userEvent.click(editor);
   await userEvent.type(editor, 'Unsent writing stays mounted while following this page.');
+  const sort = canvas.getByRole('button', { name: `${m.sort_page()} ${m.sort_best()}` });
+  await userEvent.click(sort);
+  await userEvent.click(
+    await within(canvasElement.ownerDocument.body).findByRole('menuitem', { name: m.board_sort_new() }),
+  );
+  await expect(displayOrder().slice(0, 4)).toEqual([0, 2, 3, 11]);
+  await userEvent.click(sort);
+  await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('menuitem', { name: m.sort_best() }));
   await userEvent.click(within(origin).getByRole('button', { name: m.thread_reply_to_post() }));
   await expect(editor).toHaveTextContent('Unsent writing stays mounted');
   const parentLink = within(origin).getByRole('link', { name: m.thread_reply_parent() });
@@ -166,6 +215,7 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   await expect(box.width).toBeGreaterThanOrEqual(44);
   await expect(box.height).toBeGreaterThanOrEqual(44);
   await expect(canvasElement.querySelectorAll('[data-conversation-row]')).toHaveLength(12);
+  canvas.getByRole('button', { name: m.conversation_write_reply() }).scrollIntoView({ block: 'start' });
 }
 export const BranchJourney: Story = { play: journey };
 
