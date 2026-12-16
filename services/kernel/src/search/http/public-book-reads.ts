@@ -8,6 +8,7 @@ import type { AccessClient } from '../../request/access.ts';
 import { observeAnonymousBookSearchOpening } from '../../semantic/eligibility.ts';
 import type { PublicBookSessions } from '../public-book-session.ts';
 import { STOCK_BOOK_RANK_GROUP_LIMIT } from '../stock-book-rank-window.ts';
+import type { BookHandoff } from './public-book-issuers.ts';
 import type { DeferBookOpeningCheck } from './stock-book-rank-openings.ts';
 import type { Pool } from 'pg';
 
@@ -18,6 +19,7 @@ type Check = (client?: AccessClient) => Promise<void>;
 type Request<Prepared, Page> = {
   select(): Promise<Selected | undefined>;
   prepare(permit: AdmissionYield, opening: Opening, defer?: DeferBookOpeningCheck): Promise<Prepared>;
+  handoff?: BookHandoff;
   reply(permit: AdmissionYield, selection?: Selected, prepared?: Prepared): Promise<Page>;
 };
 
@@ -47,7 +49,14 @@ export function createPublicBookReads<Prepared, Page>(
     check?: Check;
     released?: { answer: Page };
   };
-  type Roster = { members: Member[]; wake?: () => void; until: number };
+  type Roster = {
+    members: Member[];
+    wake?: () => void;
+    until: number;
+    turn?: NonNullable<ReturnType<BookHandoff['reserve']>>;
+    dispatch?: AbortController;
+    dispatched?: true;
+  };
   type Lane = { current?: Roster; running: number };
   const queues = new WeakMap<Admission, WeakMap<object, Lane>>();
 
@@ -226,11 +235,20 @@ export function createPublicBookReads<Prepared, Page>(
     queues.set(admission, queue);
     const lane: Lane = queue.get(key) ?? { running: 0 };
     queue.set(key, lane);
-    const release = lane.current && admission.reserveNormalFollower(job);
-    const waiting = release && lane.current;
-    const roster: Roster = waiting || {
+    const { handoff } = request;
+    if (handoff && (next || key !== handoff.key || (lane.current && handoff.until < lane.current.until))) return;
+    // Before dispatch every original pays. Only a dispatched First roster
+    // awaiting its issuer can enroll a late member on its own active grant.
+    const paid = handoff && lane.current?.dispatched;
+    const release = lane.current && !paid ? admission.reserveNormalFollower(job) : undefined;
+    const waiting = paid || release ? lane.current : undefined;
+    if (handoff && lane.current && !waiting) return;
+    const turn = !waiting && handoff?.reserve();
+    if (!waiting && handoff && !turn) return;
+    const roster: Roster = waiting ?? {
       members: [],
-      until: performance.now() + (lane.running ? overlapMs : 0),
+      until: handoff?.until ?? performance.now() + (lane.running ? overlapMs : 0),
+      ...(turn && { turn, dispatch: new AbortController() }),
     };
     const answer = Promise.withResolvers<Page>();
     const member: Member = {
@@ -251,6 +269,11 @@ export function createPublicBookReads<Prepared, Page>(
       clearTimeout(timer);
       job.signal?.removeEventListener('abort', abort);
       release?.();
+      if (roster.turn && !roster.members.some(live)) {
+        if (lane.current === roster) delete lane.current;
+        if (!roster.dispatched) roster.dispatch?.abort();
+        roster.turn.wake();
+      }
     });
     roster.members.push(member);
     const seal = () => {
@@ -263,13 +286,19 @@ export function createPublicBookReads<Prepared, Page>(
       void admission
         .run(
           'normal',
-          { deadline: job.deadline },
+          { deadline: job.deadline, ...(roster.dispatch && { signal: roster.dispatch.signal }) },
           async (permit) => {
+            if (roster.turn) {
+              roster.dispatched = true;
+              for (const m of roster.members) m.release?.();
+              await roster.turn.wait;
+              roster.turn.release();
+            }
             const remaining = Math.min(
               roster.until - performance.now(),
               ...roster.members.map((m) => m.job.deadline - Date.now() - overlapMs),
             );
-            if (lane.current === roster && remaining > 0)
+            if (!roster.turn && lane.current === roster && remaining > 0)
               await new Promise<void>((resolve) => {
                 const wake = setTimeout(resolve, remaining);
                 roster.wake = () => {
@@ -288,6 +317,7 @@ export function createPublicBookReads<Prepared, Page>(
         })
         .finally(() => {
           seal();
+          roster.turn?.release();
           lane.running--;
           for (const m of roster.members) if (m.released) m.answer.resolve(m.released.answer);
         });

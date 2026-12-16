@@ -75,7 +75,7 @@ export type BookSessionCapture = {
   ): void;
   resume(rank: BookRankWindowCursor, hits: readonly DiscoveryEngineHit[], proof: Closure): void;
   close(client: AccessClient, keyword?: string): Promise<void>;
-  finish(page: DiscoveryHttpPage): 'proposed' | undefined;
+  finish(page: DiscoveryHttpPage): 'proposed' | 'sealed' | undefined;
 };
 const keyOf = (request: string) => createHash('sha256').update(request).digest('hex');
 const identityOf = (rank: BookRankWindowCursor) =>
@@ -166,7 +166,9 @@ export class PublicBookSessions {
   private readonly sessions = new PublicRepresentations<Complete>(limits);
   // A new publication only moves the First locator. Each in-flight read
   // and signed Next keeps its own immutable cut in the same bounded pool.
-  private readonly latest = new Map<string, string>();
+  // An empty locator remembers a previously publishable predicate for
+  // scheduling only. It cannot select either page or extend a lifetime.
+  private readonly latest = new Map<string, string | undefined>();
   private readonly renewal = new WeakMap<object, 'visited' | 'claimed'>();
   private readonly members = new WeakMap<BookGlobalCompanion, Member>();
   private runtime?: Runtime;
@@ -286,8 +288,13 @@ export class PublicBookSessions {
           rankRole: 'next',
           result: 'session_sealed',
         });
+        return 'sealed';
       },
     };
+  }
+
+  previouslyPublished(request: string) {
+    return this.latest.has(keyOf(request));
   }
 
   group(request: string, issued?: string): object | undefined {
@@ -358,7 +365,7 @@ export class PublicBookSessions {
         if (opening && row.fresh !== true) {
           // The retained order can still serve a signed Next. Stop proposing
           // this cut to independent visitors without removing a newer First.
-          if (this.latest.get(key) === id) this.latest.delete(key);
+          if (this.latest.get(key) === id) this.latest.set(key, undefined);
           report('session_stock');
           report('session_changed');
           return;
@@ -452,7 +459,7 @@ export class PublicBookSessions {
                           : 'session_owner',
             );
           this.sessions.drop(id, entry);
-          if (this.latest.get(key) === id) this.latest.delete(key);
+          if (this.latest.get(key) === id) this.latest.set(key, undefined);
           report('session_changed');
         }
       };

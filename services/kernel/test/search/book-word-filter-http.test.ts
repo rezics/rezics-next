@@ -1621,6 +1621,51 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       expect(queries(sessionName)).toHaveLength(1);
       if (!loseFresh) expect(queries(sharedOpeningRead)).toHaveLength(1);
     }
+    // The previous First retired the latest locator. Once the next stock
+    // roster seals, four single waits fill this issuer's queue share.
+    // The two extra visitors must not open a second physical PIT.
+    {
+      const closing = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
+      const from = observations.length;
+      const overflow = spyOn(PublicBookSessions.prototype, 'previouslyPublished');
+      pauseFinal = closing;
+      const opening = send(1, undefined, 'distinct', receiver);
+      let following: Promise<Awaited<ReturnType<typeof send>>[]>;
+      try {
+        await reach(closing.reached.promise, 'Missing replacement First closing read', 2_000);
+        following = Promise.all(Array.from({ length: 6 }, () => send(1, undefined, 'distinct', receiver)));
+        const until = performance.now() + 500;
+        while (overflow.mock.calls.length < 2 && performance.now() < until) await Bun.sleep(1);
+        expect(overflow.mock.calls).toHaveLength(2);
+      } finally {
+        overflow.mockRestore();
+        closing.released.resolve();
+      }
+      const opened = await opening;
+      expect(opened.response.status, opened.detail).toBe(200);
+      expect(opened.body.next).toEqual(expect.any(String));
+      const end = await send(1, opened.body.next!, 'distinct', receiver);
+      expect(end.response.status, end.detail).toBe(200);
+      expect(end.body.next).toBeNull();
+      expect(end.body.bookDisclosureChecked).toBeTrue();
+      const followers = await following;
+      const events = observations.slice(from).map(({ observation }) => observation);
+      expect(events.filter((o) => o.result === 'pit_opened')).toHaveLength(1);
+      expect(events.filter((o) => o.result === 'session_sealed')).toHaveLength(1);
+      expect(events.filter((o) => o.result === 'session_reused' && o.rankRole === 'first')).toHaveLength(6);
+      expect(new Set([opened, ...followers].map((r) => r.body.next)).size).toBe(7);
+      for (const visitor of followers) {
+        expect(visitor.response.status, visitor.detail).toBe(200);
+        expect(visitor.body.bookDisclosureChecked).toBeTrue();
+        expect(visitor.body.hits).toEqual(firstIssued.hits);
+        expect(visitor.body.as_of).toBe(opened.body.as_of);
+        expect(visitor.body.next).toEqual(expect.any(String));
+        const own = await send(1, visitor.body.next!, 'distinct', receiver);
+        expect(page(own, selected.generation).hits).toEqual(end.body.hits!);
+        expect(own.body.next).toBeNull();
+        expect(own.body.as_of).toBe(opened.body.as_of);
+      }
+    }
     // Preserve the actual OpenSearch order across non-identical titles.
     const distinctStarted = performance.now();
     const distinctFirst = await send(1, undefined, 'distinct');

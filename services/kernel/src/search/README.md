@@ -2924,17 +2924,36 @@ facets for the replacement page.
 
 The [issuer](http/public-book-issuers.ts) lets the first stock roster enroll as
 usual. Further identical anonymous Firsts on that listener may wait for the
-real issuer's signed Next. Each waiting original takes a Normal queue position,
-with at most half the Normal waiting room shared across all issuers. The wait
-holds no permit or database connection and costs at most 700 ms or half the
-remaining request budget, whichever is smaller. Only an actual provisional
+real issuer's signed Next. Each original waiting before admission takes a Normal
+queue position, with at most half the Normal waiting room shared across all
+issuers. This wait holds no permit. All issuer waits hold no database connection
+and cost at most 700 ms or half the remaining request budget including any
+admission delay, whichever is smaller. Only an actual provisional
 capture with waiters leaves a handoff open after First returns. Its own
 single-use credit must return within 50 ms to keep that handoff alive.
 No opening, authority check, token or result comes from the wait itself.
 A failed or abandoned issuer releases those positions. On wake a live
 visitor selects a complete publication or takes the ordinary opening.
-Missing room also takes the ordinary path. The original deadline applies
-throughout. Other listeners, predicates and continuations do not wait.
+A successful promotion by any real reader of the same request on that
+listener can also wake these originals. A wake-up conveys no proof.
+
+When there is no single waiting position, a previously published predicate
+may use a First roster on its own Normal grant. The bounded First directory
+can remember an empty locator after retirement for this scheduling choice.
+It cannot select the retired pair. At most floor((Normal concurrency − 1) / 2)
+such rosters can reserve this wait across the listener's issuers, including
+rosters still in admission. Before dispatch each additional original pays its
+own queue position. On dispatch release those positions. The grant can enroll
+up to eight originals in total until the issuer wakes the roster. A tighter
+joining wait bound takes the ordinary opening. Filling the roster stops
+enrollment without waking it. The last cancellation ends its wait.
+
+Seal before selecting the complete slot and running the ordinary warm
+reader on that roster's own grant. Each original still needs its own fresh
+opening, Access decision and signed state under the warm reader rules.
+A miss releases the grant before ordinary reentry. Missing room takes the
+ordinary path. The original deadline applies throughout. Other listeners,
+predicates and continuations never join this issuer.
 
 The [warm reader](http/public-book-reads.ts) can group at most eight requests
 on one listener for the same entry and page role. Each follower spends a Normal

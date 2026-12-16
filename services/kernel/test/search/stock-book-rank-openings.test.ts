@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import type { Pool } from 'pg';
+import { createPublicBookReads } from '../../src/search/http/public-book-reads.ts';
 import type { AuthoritativeTime } from '../../src/command/command.ts';
 import type { AccessClient } from '../../src/request/access.ts';
 import { createPublicBookIssuers } from '../../src/search/http/public-book-issuers.ts';
@@ -667,6 +669,108 @@ test('an unacknowledged Book FINAL sends its peer through independent admission'
     { status: 'fulfilled', value: 'independent' },
   ]);
   expect(peerPreparations).toBe(2);
+});
+
+test('a replacement First roster pays for dispatch and observes only after the real issuer wakes it', async () => {
+  const admission = new Admission({ permits: 3, reserved: 1, queue: 2 });
+  const enter = createPublicBookIssuers();
+  const reads = createPublicBookReads<never, undefined>({} as Pool, () => new Date(), ['search', 'search_advanced']);
+  const job = { deadline: Date.now() + 2_000 };
+  const issuer = enter(admission, 'same', job);
+  const waiting = enter(admission, 'same', job);
+  if (!issuer || !('issue' in issuer) || !waiting || !('wait' in waiting)) throw new Error('Missing issuer');
+  expect(enter(admission, 'same', job)).toBeUndefined();
+  const release = admission.reserveNormalFollower(job);
+  if (!release) throw new Error('Missing ordinary queue position');
+  const selected: number[] = [];
+  const checked: number[] = [];
+  const open = (id: number, signal?: AbortSignal) => {
+    const original = { ...job, ...(signal && { signal }) };
+    const handoff = enter.handoff(admission, 'same', original);
+    if (!handoff) throw new Error('Missing handoff');
+    return reads(admission, original, handoff.key, false, {
+      handoff,
+      async select() {
+        selected.push(id);
+        // Simulate a second retirement before this member can open.
+        return undefined;
+      },
+      async prepare() {
+        throw new Error('No selection can prepare an opening');
+      },
+      async reply(permit) {
+        checked.push(await admission.prepare(original, async () => admission.running.normal, permit));
+        return undefined;
+      },
+    });
+  };
+  const first = open(0);
+  if (!first) throw new Error('No paid roster');
+  const unblock = await holdNormalPermit(admission, job);
+  const cancelled = new AbortController();
+  const aborted = open(1, cancelled.signal);
+  if (!aborted) throw new Error('No late enrollment');
+  cancelled.abort();
+  await expect(aborted).rejects.toBe(cancelled.signal.reason);
+  const members = Array.from({ length: 6 }, (_, i) => open(i + 2));
+  expect(members.every(Boolean)).toBeTrue();
+  expect(open(8)).toBeUndefined();
+  expect(admission.running.normal).toBe(2);
+  expect(admission.waiting).toBe(2);
+  const credit = issuer.issue.proposed();
+  issuer.issue.finished();
+  const finish = credit.resume();
+  expect(selected).toEqual([]);
+  enter.published(new Admission(), 'same');
+  enter.published(admission, 'other');
+  await Promise.resolve();
+  expect(selected).toEqual([]);
+  enter.published(admission, 'same');
+  await waiting.wait;
+  await Promise.all([first, ...members]);
+  expect(selected).toEqual([0, 2, 3, 4, 5, 6, 7]);
+  expect(checked).toEqual(Array(7).fill(2));
+  expect(admission.running.normal).toBe(1);
+  expect(admission.waiting).toBe(1);
+  finish();
+  release();
+  await unblock();
+  expect(admission.running.normal).toBe(0);
+});
+
+test('an abandoned replacement roster releases every charge before dispatch', async () => {
+  const admission = new Admission({ permits: 3, reserved: 1, queue: 4 });
+  const enter = createPublicBookIssuers();
+  const reads = createPublicBookReads<never, undefined>({} as Pool, () => new Date(), ['search', 'search_advanced']);
+  const job = { deadline: Date.now() + 2_000 };
+  const holds = await Promise.all(Array.from({ length: 3 }, () => holdNormalPermit(admission, job)));
+  const issuer = enter(admission, 'same', job);
+  if (!issuer || !('issue' in issuer)) throw new Error('Missing issuer');
+  const waiters = Array.from({ length: 2 }, () => {
+    const waiter = enter(admission, 'same', job);
+    if (!waiter || !('wait' in waiter)) throw new Error('Missing ordinary issuer wait');
+    return waiter.wait;
+  });
+  const cancel = new AbortController();
+  const original = { ...job, signal: cancel.signal };
+  const declined = async (): Promise<never> => {
+    throw new Error('An abandoned member ran');
+  };
+  const handoff = enter.handoff(admission, 'same', original);
+  if (!handoff) throw new Error('Missing handoff');
+  const member = () =>
+    reads(admission, original, handoff.key, false, { handoff, select: declined, prepare: declined, reply: declined });
+  const group = Promise.allSettled([member(), member()]);
+  expect(admission.waiting).toBe(4);
+  expect(member()).toBeUndefined();
+  cancel.abort();
+  expect(await group).toEqual(Array(2).fill({ status: 'rejected', reason: cancel.signal.reason }));
+  expect(admission.waiting).toBe(2);
+  issuer.issue.finished();
+  await Promise.all(waiters);
+  await Promise.all(holds.map((release) => release()));
+  expect(admission.waiting).toBe(0);
+  expect(admission.running.normal).toBe(0);
 });
 
 test('a cold Book pair funds waiting originals but never a speculative continuation', async () => {

@@ -77,7 +77,7 @@ import {
   type DeferBookOpeningCheck,
 } from './stock-book-rank-openings.ts';
 import type { StockBookRankOpening } from '../stock-book-rank-window.ts';
-import { createPublicBookIssuers, type BookIssue } from './public-book-issuers.ts';
+import { createPublicBookIssuers, type BookHandoff, type BookIssue } from './public-book-issuers.ts';
 import { createPublicBookReads } from './public-book-reads.ts';
 import { PublicBookSessions } from '../public-book-session.ts';
 import type { GeoClusterPage } from '@rezics/geo-contract';
@@ -873,7 +873,8 @@ export function searchRoutes<App>(
           if (emptyRecovery !== undefined && !emptyRecoveryCheck().Check(emptyRecovery))
             throw new ProblemError('index_not_ready');
           if (bookDisclosure.state === 'confirmed') opening?.share?.confirm(authorized);
-          const proposed = bookDisclosure.state === 'confirmed' && session?.finish(page) === 'proposed';
+          const capture = bookDisclosure.state === 'confirmed' && session?.finish(page);
+          if (capture === 'sealed' && rankRequest) publicBookIssuers.published(admission, rankRequest);
           if (rankRequest && continuedRank && page.next === continuedRank && bookDisclosure.state === 'confirmed')
             bookRankContinuations.issue(
               admission,
@@ -881,7 +882,7 @@ export function searchRoutes<App>(
               continuedRank,
               opening?.share?.group,
               undefined,
-              proposed ? issue?.proposed() : undefined,
+              capture === 'proposed' ? issue?.proposed() : undefined,
             );
           if (rankRequest && body.cursor && bookDisclosure.state === 'confirmed') detailCredit(page, body.cursor);
           return {
@@ -952,12 +953,13 @@ export function searchRoutes<App>(
             };
             // Re-select the First cut only after queueing. A Next credit selects its
             // own candidate, and never replaces signature and exact-state checks.
-            const published = (request: string) => {
+            const published = (request: string, handoff?: BookHandoff) => {
               if (!includeEligibility || (cursor && !credit?.session)) return;
-              const key = publicBooks.group(request, credit?.session);
+              const key = handoff?.key ?? publicBooks.group(request, credit?.session);
               const access = key && routeAccess();
               if (!access || !key) return;
               return publicBookReads(admission, job, key, !!cursor, {
+                ...(handoff && { handoff }),
                 async select() {
                   const session = publicBooks.lookup(
                     request,
@@ -1008,7 +1010,12 @@ export function searchRoutes<App>(
             const cold = async () => {
               if (!includeEligibility || bookRankOpenings.enrolling(admission, request)) return openRank(request);
               const position = publicBookIssuers(admission, request, job);
-              if (!position) return openRank(request);
+              if (!position) {
+                if (!publicBooks.previouslyPublished(request)) return openRank(request);
+                const handoff = publicBookIssuers.handoff(admission, request, job);
+                if (!handoff) return openRank(request);
+                return (await published(request, handoff)) ?? openRank(request);
+              }
               if ('wait' in position) {
                 await position.wait;
                 return (await published(request)) ?? openRank(request);
