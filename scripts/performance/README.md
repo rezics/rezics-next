@@ -551,6 +551,17 @@ and refusals, including any loss in transit. The default placement is
 consumer before the first reference request. This check does not change
 the publication deadline or recover a stalled Link receiver.
 
+To measure another admitted [Subject split](../../services/kernel/README.md),
+set `REZICS_CAPACITY_HTTP_PERMITS`, `REZICS_CAPACITY_SUBJECT_WRITERS` and
+`REZICS_CAPACITY_SUBJECT_QUEUES`. The last two require Subject placement.
+When no custom queue split is specified, the fixture keeps its aggregate
+32-place limit. The host applies the ordinary listener planner. Each score
+and proof records the requested total permits and the planned worker budgets,
+including per-entry transfer bounds and the shared body allowance in slots.
+These are ceilings. Use separate observations to measure occupied positions.
+The 240 signing accounts in a run with `REZICS_CAPACITY_WRITERS=240` are
+independent of the number of active writers.
+
 The default fixture has 100 signed writers. Set `REZICS_CAPACITY_WRITERS` from 1 to 400
 to size the contributor population independently of the HTTP session budget. A sustained
 105 writes/s over 60 s would cost each of 100 new accounts 63 writes, above its

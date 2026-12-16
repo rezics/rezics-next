@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { Pool } from 'pg';
 import { newId } from '../../src/route/route.ts';
 import { readHttpPoolPolicy } from '../../src/database/pool-settings.ts';
+import { planHttpListeners, readHttpBudgets } from '../../src/http/listeners.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createSemanticDriver, type SemanticOutcomeDriver } from '../semantic/outcome-driver.ts';
@@ -23,6 +24,7 @@ const seconds = Number(process.env.REZICS_CAPACITY_SECONDS ?? 20);
 const listeners = Number(process.env.REZICS_CAPACITY_LISTENERS ?? 1);
 const placement = process.env.REZICS_CAPACITY_PLACEMENT ?? 'shared';
 const sessions = Number(process.env.REZICS_CAPACITY_SESSIONS ?? 40);
+const subjectQueues = process.env.REZICS_CAPACITY_SUBJECT_QUEUES;
 const writers = Number(process.env.REZICS_CAPACITY_WRITERS ?? 100);
 const workerSessions = Number(process.env.KERNEL_WORKER_POOL_SIZE ?? 10);
 const relationSessions = Number(process.env.KERNEL_WORKER_RELATION_SESSIONS ?? 0);
@@ -273,6 +275,32 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
       }
       const profiles = join(output, 'profiles');
       if (profile) mkdirSync(profiles, { recursive: true, mode: 0o700 });
+      const http = {
+        KERNEL_HTTP_WORKERS: String(listeners),
+        KERNEL_HTTP_PLACEMENT: placement,
+        KERNEL_HTTP_PERMITS: process.env.REZICS_CAPACITY_HTTP_PERMITS ?? '32',
+        KERNEL_HTTP_POOL_SIZE: String(sessions),
+        KERNEL_HTTP_POOL_POLICY: poolPolicy,
+        KERNEL_HTTP_BEARER_PERMITS: '4',
+        KERNEL_HTTP_HEALTH_PERMITS: '4',
+        KERNEL_HTTP_SUBJECT_WRITERS: process.env.REZICS_CAPACITY_SUBJECT_WRITERS,
+        KERNEL_HTTP_SUBJECT_QUEUES: subjectQueues,
+        KERNEL_NORMAL_QUEUE_LIMIT: subjectQueues === undefined ? '32' : undefined,
+        KERNEL_HTTP_SEARCH_PERMITS: undefined,
+      };
+      const budgets = readHttpBudgets(http);
+      const admission = planHttpListeners(http, {
+        permits: budgets.httpPermits,
+        connections: sessions,
+        reserved: budgets.httpHealthPermits,
+        bearer: budgets.httpBearerPermits,
+        ...(subjectQueues === undefined && { normalQueue: 32 }),
+      }).map(({ placement, limits, ingressBody, subjectTransfers }) => ({
+        placement,
+        ...limits,
+        ingressSlots: ingressBody.permits + ingressBody.queue,
+        ...(placement === 'entry' && { transfers: subjectTransfers ?? 32 }),
+      }));
       cli = Bun.spawn(
         [
           process.execPath,
@@ -294,14 +322,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
             KERNEL_WRITE_RATE_SECRET: randomUUID(),
             KERNEL_HOSTNAME: '127.0.0.1',
             KERNEL_PORT: '0',
-            KERNEL_HTTP_WORKERS: String(listeners),
-            KERNEL_HTTP_PLACEMENT: placement,
-            KERNEL_HTTP_PERMITS: '32',
-            KERNEL_HTTP_POOL_SIZE: String(sessions),
-            KERNEL_HTTP_POOL_POLICY: poolPolicy,
-            KERNEL_HTTP_BEARER_PERMITS: '4',
-            KERNEL_HTTP_HEALTH_PERMITS: '4',
-            KERNEL_NORMAL_QUEUE_LIMIT: '32',
+            ...http,
             KERNEL_POOL_ACQUIRE_TIMEOUT_MS: '200',
             ...(trace && { REZICS_CAPACITY_COST_FILE: trace.prefix }),
           }),
@@ -343,6 +364,8 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
           seconds,
           listeners,
           sessions,
+          httpPermits: budgets.httpPermits,
+          admission,
           poolPolicy,
           workerSessions,
           relationSessions,

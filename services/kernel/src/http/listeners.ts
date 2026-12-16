@@ -20,6 +20,8 @@ export type HttpListener = {
   limits: ListenerLimits;
   ingressBody: { permits: number; queue: number; shared: SharedArrayBuffer };
   writerHomes?: SharedArrayBuffer;
+  /** Outstanding transfers per entry and destination, including incomplete bodies. */
+  subjectTransfers?: number;
   placement?: 'entry' | 'search' | 'create';
   ports?: MessagePort[];
   /** Startup declarations from the first complete entry, separate from untrusted request bytes. */
@@ -30,12 +32,40 @@ const dedicated = (listener: Pick<HttpListener, 'placement'>) =>
   listener.placement === 'search' || listener.placement === 'create';
 
 function checkPlacement(env: NodeJS.ProcessEnv) {
-  if (env.KERNEL_HTTP_PLACEMENT === undefined || env.KERNEL_HTTP_PLACEMENT === 'shared') return false;
+  if (env.KERNEL_HTTP_PLACEMENT === undefined || env.KERNEL_HTTP_PLACEMENT === 'shared') {
+    if (env.KERNEL_HTTP_SUBJECT_WRITERS !== undefined) throw new ConfigError('KERNEL_HTTP_SUBJECT_WRITERS');
+    if (env.KERNEL_HTTP_SUBJECT_QUEUES !== undefined) throw new ConfigError('KERNEL_HTTP_SUBJECT_QUEUES');
+    return false;
+  }
   if (env.KERNEL_HTTP_PLACEMENT !== 'subjects') throw new ConfigError('KERNEL_HTTP_PLACEMENT');
   if (env.KERNEL_HTTP_WORKERS !== '4') throw new ConfigError('KERNEL_HTTP_WORKERS');
   if (env.KERNEL_HTTP_SEARCH_PERMITS !== undefined) throw new ConfigError('KERNEL_HTTP_SEARCH_PERMITS');
   if ((env.KERNEL_HTTP_POOL_POLICY ?? 'shared') !== 'shared') throw new ConfigError('KERNEL_HTTP_POOL_POLICY');
   return true;
+}
+
+// Both public entries have the same capacity. Size the three independent
+// waits from burst demand, and the active writers from measured hold time.
+// An explicit writer takes one existing Normal permit and one data session.
+function subjectBudgets(env: NodeJS.ProcessEnv, permits: number, connections: number) {
+  const writers =
+    env.KERNEL_HTTP_SUBJECT_WRITERS === undefined
+      ? undefined
+      : readHttpLimit(
+          env.KERNEL_HTTP_SUBJECT_WRITERS,
+          'KERNEL_HTTP_SUBJECT_WRITERS',
+          1,
+          Math.min(permits, connections) - 3,
+        );
+  const setting = env.KERNEL_HTTP_SUBJECT_QUEUES;
+  if (setting === undefined) return { writers };
+  const match = /^(\d{1,3}),(\d{1,3}),(\d{1,3})$/.exec(setting);
+  if (!match || env.KERNEL_NORMAL_QUEUE_LIMIT !== undefined) throw new ConfigError('KERNEL_HTTP_SUBJECT_QUEUES');
+  const entry = Number(match[1]);
+  const search = Number(match[2]);
+  const create = Number(match[3]);
+  if (2 * entry + search + create > 512) throw new ConfigError('KERNEL_HTTP_SUBJECT_QUEUES');
+  return { writers, queues: [entry, entry, search, create] };
 }
 
 export function readHttpLimit(value: string | number | undefined, name: string, fallback: number, max: number): number {
@@ -47,9 +77,10 @@ export function readHttpLimit(value: string | number | undefined, name: string, 
 }
 
 export function readHttpBudgets(env: NodeJS.ProcessEnv) {
-  checkPlacement(env);
+  const subjects = checkPlacement(env);
   const httpPermits = readHttpLimit(env.KERNEL_HTTP_PERMITS, 'KERNEL_HTTP_PERMITS', ADMISSION_LIMITS.permits, 128);
   const httpPoolSize = readHttpLimit(env.KERNEL_HTTP_POOL_SIZE, 'KERNEL_HTTP_POOL_SIZE', KERNEL_POOL_MAX, 100);
+  if (subjects) subjectBudgets(env, httpPermits, httpPoolSize);
   const httpHealthPermits = readHttpLimit(
     env.KERNEL_HTTP_HEALTH_PERMITS,
     'KERNEL_HTTP_HEALTH_PERMITS',
@@ -150,7 +181,8 @@ export function planHttpListeners(env: NodeJS.ProcessEnv, limits: Omit<ListenerL
   ] as const) {
     if (amount < count) throw new ConfigError(`${setting} must cover KERNEL_HTTP_WORKERS`);
   }
-  const share = (amount: number, index: number) => Math.floor(amount / count) + Number(index < amount % count);
+  const share = (amount: number, index: number, owners = count) =>
+    Math.floor(amount / owners) + Number(index < amount % owners);
   const ingressBody = {
     permits: limits.permits,
     queue: ADMISSION_LIMITS.queue,
@@ -184,16 +216,27 @@ export function planHttpListeners(env: NodeJS.ProcessEnv, limits: Omit<ListenerL
       const ranking = Math.ceil((n * 7) / 16);
       return divide(n, ranking, Math.floor(((n - ranking) * 5) / 9));
     };
+    const { writers, queues } = subjectBudgets(env, limits.permits, limits.connections);
+    if (queues && limits.normalQueue !== undefined) throw new ConfigError('KERNEL_HTTP_SUBJECT_QUEUES');
+    const writing = writers ?? Math.max(1, Math.floor(limits.permits / 8));
     const permits = divide(
       limits.permits,
-      Math.min(limits.permits - 3, Math.floor(limits.permits / 2)),
-      Math.max(1, Math.floor(limits.permits / 8)),
+      Math.min(limits.permits - writing - 2, Math.floor(limits.permits / 2)),
+      writing,
     );
+    const slots = queues ?? waits(ADMISSION_LIMITS.queue);
+    // Repartition waiting places without buying extra bytes. A single
+    // shared budget still covers both the entry and receiver copies.
+    if (queues) ingressBody.permits = Math.min(ingressBody.permits, ADMISSION_LIMITS.queue);
     const roles = ['entry', 'entry', 'search', 'create'] as const;
     for (const [i, item] of plan.entries()) {
       item.placement = roles[i]!;
       item.limits.permits = permits[i]!;
-      item.limits.queue = waits(ADMISSION_LIMITS.queue)[i]!;
+      item.limits.queue = slots[i]!;
+      if (writers !== undefined)
+        item.limits.connections = i === 3 ? writers : share(limits.connections - writers, i, 3);
+      if (queues && item.placement === 'entry')
+        item.subjectTransfers = Math.max(ADMISSION_LIMITS.queue, Math.ceil((slots[2]! + slots[3]!) / 2));
       if (limits.normalQueue !== undefined)
         item.limits.normalQueue = Math.min(item.limits.queue, waits(limits.normalQueue)[i]!);
       item.limits.returning = item.placement === 'search' ? ADMISSION_RETURN_LIMIT : 0;

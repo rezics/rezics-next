@@ -49,7 +49,7 @@ function failure(error: unknown, writing: boolean) {
   });
 }
 
-function sendTo(port: MessagePort, budget: IngressBodyBudget, writing: boolean) {
+function sendTo(port: MessagePort, budget: IngressBodyBudget, writing: boolean, transfers: number) {
   let seq = 0;
   let stopped = false;
   let active = 0;
@@ -80,7 +80,7 @@ function sendTo(port: MessagePort, budget: IngressBodyBudget, writing: boolean) 
   const send: Dispatch = async (request, address) => {
     if (stopped) return failure(new ProblemError('dependency_unavailable'), writing);
     // Bound even incomplete bodies and transfers which have no receiver grant yet.
-    if (active >= ADMISSION_LIMITS.queue)
+    if (active >= transfers)
       return failure(new ProblemError('overloaded', { headers: { 'retry-after': '1' } }), writing);
     active++;
     const id = ++seq;
@@ -148,8 +148,9 @@ export function subjectDispatch(listener: HttpListener) {
   // Charge both the wire and the receiver's separate parser while both
   // representations can exist. All four listeners use one byte budget.
   const budget = new IngressBodyBudget((permits + queue) * DEFAULT_BODY_LIMIT + 2 * MAX_BODY_LIMIT(), shared);
-  const search = sendTo(queries, budget, false);
-  const create = sendTo(commands, budget, true);
+  const transfers = listener.subjectTransfers ?? ADMISSION_LIMITS.queue;
+  const search = sendTo(queries, budget, false, transfers);
+  const create = sendTo(commands, budget, true, transfers);
   return (request: Request, address?: string) => {
     if (request.method !== 'POST') return;
     const mime = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();

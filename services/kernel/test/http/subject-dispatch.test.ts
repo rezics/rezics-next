@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { MessageChannel } from 'node:worker_threads';
-import { planHttpListeners } from '../../src/http/listeners.ts';
+import { planHttpListeners, readHttpBudgets } from '../../src/http/listeners.ts';
 import { receiveSubjects, subjectDispatch } from '../../src/http/subject-dispatch.ts';
 import { bindDispatchDeadline, httpRequestDeadline } from '../../src/request/deadline.ts';
 import { DEFAULT_BODY_LIMIT } from '../../src/http/body.ts';
@@ -8,8 +8,8 @@ import { DEFAULT_BODY_LIMIT } from '../../src/http/body.ts';
 const env = { KERNEL_HTTP_WORKERS: '4', KERNEL_HTTP_PLACEMENT: 'subjects' };
 const limits = { permits: 32, connections: 16, reserved: 4, bearer: 4, normalQueue: 32 };
 
-function fixture() {
-  const [entry] = planHttpListeners(env, limits);
+function fixture(plan = planHttpListeners(env, limits)) {
+  const [entry] = plan;
   const query = new MessageChannel();
   const create = new MessageChannel();
   const dispatch = subjectDispatch({ ...entry!, port: 0, ports: [query.port1, create.port1] });
@@ -64,6 +64,83 @@ test.skipIf(process.platform !== 'linux')(
       { KERNEL_HTTP_SEARCH_PERMITS: '4' },
     ])
       expect(() => planHttpListeners({ ...env, ...options }, limits)).toThrow(/KERNEL_HTTP_/);
+  },
+);
+
+test.skipIf(process.platform !== 'linux')(
+  'Subject writers need real sessions and a paid queue keeps the ingress byte budget fixed',
+  () => {
+    const settings = {
+      ...env,
+      KERNEL_HTTP_SUBJECT_QUEUES: '32,112,80',
+      KERNEL_HTTP_SUBJECT_WRITERS: '6',
+    };
+    const budget = { permits: 48, connections: 18, reserved: 4, bearer: 4 };
+    const plan = planHttpListeners(settings, budget);
+    expect(plan.map(({ limits }) => [limits.permits, limits.connections, limits.queue])).toEqual([
+      [9, 4, 32],
+      [9, 4, 32],
+      [24, 4, 112],
+      [6, 6, 80],
+    ]);
+    for (const listener of plan) {
+      expect(listener.ingressBody.shared).toBe(plan[0]!.ingressBody.shared);
+      expect(listener.ingressBody.permits + listener.ingressBody.queue).toBe(64);
+      expect(listener.subjectTransfers).toBe(listener.placement === 'entry' ? 96 : undefined);
+    }
+    for (const total of [9, 10, 11, 19, 40]) {
+      const sized = planHttpListeners(settings, { ...budget, connections: total, permits: total });
+      for (const key of ['permits', 'connections'] as const) {
+        expect(sized[3]!.limits[key]).toBe(6);
+        expect(sized.every((listener) => listener.limits[key] > 0)).toBe(true);
+        expect(sized.reduce((sum, listener) => sum + listener.limits[key], 0)).toBe(total);
+      }
+    }
+    for (const options of [
+      { KERNEL_HTTP_PLACEMENT: 'shared' },
+      { KERNEL_HTTP_SUBJECT_WRITERS: '16' },
+      { KERNEL_HTTP_SUBJECT_WRITERS: '0' },
+      { KERNEL_HTTP_SUBJECT_QUEUES: '128,128,129' },
+      { KERNEL_HTTP_SUBJECT_QUEUES: '30,10' },
+      { KERNEL_HTTP_SUBJECT_QUEUES: '-1,2,3' },
+      { KERNEL_NORMAL_QUEUE_LIMIT: '4' },
+    ])
+      expect(() => planHttpListeners({ ...settings, ...options }, budget)).toThrow(/KERNEL_HTTP_SUBJECT_/);
+    expect(() => planHttpListeners(settings, { ...budget, permits: 8 })).toThrow('KERNEL_HTTP_SUBJECT_WRITERS');
+    expect(() => readHttpBudgets({ ...settings, KERNEL_HTTP_POOL_SIZE: '8', KERNEL_HTTP_PERMITS: '48' })).toThrow(
+      'KERNEL_HTTP_SUBJECT_WRITERS',
+    );
+  },
+);
+
+test.skipIf(process.platform !== 'linux')(
+  'An expanded Subject transfer limit holds only the funded originals until each executor replies',
+  async () => {
+    const f = fixture(
+      planHttpListeners(
+        { ...env, KERNEL_HTTP_SUBJECT_QUEUES: '32,112,80' },
+        { permits: 48, connections: 18, reserved: 4, bearer: 4 },
+      ),
+    );
+    const pending: Promise<Response>[] = [];
+    const start = () => {
+      const request = post('');
+      request.headers.set('content-length', String(new TextEncoder().encode('{ "語" : 1 }').byteLength));
+      return f.dispatch(request)!;
+    };
+    try {
+      for (let i = 0; i < 96; i++) pending.push(start());
+      const overflow = await start();
+      expect(overflow.status).toBe(503);
+      expect(await overflow.json()).toMatchObject({ code: 'overloaded', effect_status: 'not_applied' });
+      receiveSubjects([f.create], async () => new Response(null, { status: 201 }));
+      expect((await Promise.all(pending)).every((reply) => reply.status === 201)).toBe(true);
+      expect((await start()).status).toBe(201);
+      expect(Atomics.load(f.bytes, 0)).toBe(0);
+    } finally {
+      f.close();
+      await Promise.allSettled(pending);
+    }
   },
 );
 

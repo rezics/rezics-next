@@ -266,7 +266,7 @@ PostgreSQL pool size (default 10, range 1–100). Before serving, the server ope
 `KERNEL_HTTP_HEALTH_PERMITS` connections for health probes (default 2, range 1–8). Budget these connections alongside
 worker, Auth and operational clients. `KERNEL_HTTP_PERMITS` sets concurrent native HTTP jobs (default 8, range 1–128).
 `KERNEL_HTTP_BEARER_PERMITS` sets the independent bearer verification limit (default 4, range 1–32).
-Admission has at most 32 queued waiters across lanes. A signed request for a gated route, rate-charged
+Admission defaults to at most 32 queued waiters across lanes. A signed request for a gated route, rate-charged
 route or marked native read returns `503 overloaded` before its account lookup if normal work can neither start
 nor enter the queue. Normal and health work can displace a queued bearer. Subject Search uses one normal permit
 for its opening platform gates and sequential Access preparation. Subject Create uses its normal permit for
@@ -360,6 +360,34 @@ commit and yields an unknown effect. The listener never resubmits the command.
 With 32 permits and 32 waiting places the [plan](src/http/listeners.ts) gives
 the four workers 6/6/16/4 permits and 4/4/14/10 waiting places, with both
 reserved returns on Search. Test this split against the actual route mix.
+
+Only the four-worker `subjects` placement accepts the following two controls.
+
+- `KERNEL_HTTP_SUBJECT_WRITERS` assigns that many existing Normal permits and
+  database sessions to the creation executor. Leave at least three of each
+  for Search and both entries. Remaining sessions divide evenly with any
+  extras going to entries first. Search receives up to half the Normal
+  permits while leaving at least one per entry. Actual simultaneous Book
+  transactions still respond to measured contention.
+- `KERNEL_HTTP_SUBJECT_QUEUES` sets waiting places for **each** public entry,
+  Search and creation, in that order. Use three comma-separated nonnegative
+  integers with at most 512 places in total, counting both entries.
+  Omit `KERNEL_NORMAL_QUEUE_LIMIT` when using this split. The three lanes
+  on a listener share its local limit. A waiting member pays for a place
+  until dispatch, cancellation or expiry. Each entry can hold up to half
+  the combined executor queue sizes, rounded up with a minimum of 32,
+  separately for each destination. Transferring requests still pay for
+  their wire bytes until the reply or disconnection, even on timeout.
+  The single shared body budget uses at most 32 permit and 32 queue
+  contributions plus the same two large bodies, regardless of queue size.
+  Neither transfer nor admission resets the original request deadline.
+
+For example, 48 permits, 18 data sessions, six writers and `32,112,80`
+fund 9/9/24/6 active jobs, 4/4/4/6 sessions and 32/32/112/80 waiters.
+The transfer limit is 96 per destination at each entry. Budget memory
+for headers, waiting job state and outstanding replies separately. Check
+the first burst, p95/p99, refusals and sustained drain with the intended
+traffic before selecting a deployment budget.
 
 Commerce settings are optional and all or nothing: `STRIPE_SECRET_KEY`, `STRIPE_MANAGED_PAYMENTS`,
 `CHECKOUT_SUCCESS_URL` and `CHECKOUT_CANCEL_URL` are required when enabled; the API also requires
