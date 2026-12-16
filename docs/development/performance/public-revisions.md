@@ -8,6 +8,58 @@ Transferring the native savings to a mixed arm on A would buy roughly 2–4%
 of total CPU under favorable assumptions. It would also put a new write on
 the Links path.
 
+## Should people wait for the next ranked reader?
+
+**Keep the current checkout bound.** On A, combining more readers nearly
+halved renewal CPU per enrolled page in the pair with comparable demand.
+It also increased complete Search p95 by 114 ms, and 335 fewer creations
+finished on time. In the other order the old service had already lost
+most of its Search traffic. Serving those missing readers was worthwhile
+but did not establish enough creation capacity to warrant the longer wait.
+
+At `5c041d1cf772f`, use the [same offer](creation-service.md#does-the-check-host-withhold-the-missing-service)
+at 1,010/s. Hold the grant limit at six with the usual seventh data session.
+Keep separate First and signed Next grants, ordinary Detail grouping,
+both publishers and fresh opening and closing observations. The private
+treatment changed only pending checkout on the same immutable two-page
+slot. After three funded rosters in 40 ms, a new checkout could take up to
+16 members and gather up to 60 ms from the earliest original arrival.
+Ordinary checkout takes up to eight and waits at most 20 ms for a predecessor.
+Neither case admits a visitor after the first database grant.
+
+Each deployment begins with an ordinary opening. Compare the following
+four intervals in both orders. The table always reads ordinary → extended.
+The [ledger](models/paid_disclosure.csv) charges completed renewal CPU per
+enrolled member and the entire service through drain per offered second.
+
+| Host, arms | Members per checkout | Renewal PG ms/member | Total CPU s/s | Search p95 ms | Timely Create/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A 1 → 2 | 6.36 → 10.08 | 1.89 → 1.02 | 9.89 → 9.49 | 2,007 → 859 | 58.02 → 70.42 |
+| A 4 → 3 | 4.17 → 10.06 | 2.05 → 1.04 | 9.33 → 9.52 | 476 → 590 | 72.02 → 66.43 |
+| B 2 → 1 | 3.36 → 13.44 | 2.03 → 0.56 | 9.70 → 8.74 | 142 → 179 | 100.76 → 100.91 |
+| B 3 → 4 | 3.26 → 13.18 | 2.04 → 0.61 | 9.59 → 9.06 | 156 → 184 | 100.76 → 100.89 |
+
+A used 60 s per arm. Arm 1 lost 100 Search pool contacts and enrolled
+only 4,650 members against 17,368 in arm 2. Arms 4 and 3 enrolled 18,165
+and 18,176. Their completed Search pool CPU fell by 14.86 s. Application
+CPU rose by 14.91 s and both writer pools still had to deliver every
+physical original. Across all five arms A missed 433 starts, failed
+23,161 journeys and delivered 19,499/19,499 originals to both indexes
+by 15 s. Only 14 of 19 acknowledged public probes found both results
+and ten further probes were rejected. The activation test passed on B
+at 45 s per arm, where all four post-opening offers already met the
+full gate. Its opening failed 187 journeys. The changing catalogues,
+instrumentation and host prices preclude attributing the entire rate
+difference to grouping.
+
+Run [paid_disclosure.py](models/paid_disclosure.py) with
+`fundedCutA=RETURNED_DIRECTORY fundedCutB=RETURNED_DIRECTORY`. Reconcile
+the five assignments, grants and actual group histogram before pricing.
+Use [mixed_floors.py](models/mixed_floors.py) for acceptance. One B
+rollback bin reported more running plus runnable time than elapsed.
+Exclude creator scheduling estimates from this comparison. Retain the
+complete CPU bill and all lost contacts.
+
 ## Can a reader prove that a released answer still applies?
 
 Retain the ordinary [closure](../../../services/kernel/src/search/public-book-session.ts).

@@ -2621,3 +2621,18 @@ The profiled offer qualified along with the preceding and following
 ones. The opening failed 171 visits. Retain the current driver.
 Reopen that decision if a protocol replaces more work across both
 ends of the connection or another deployment shows a larger share.
+
+### Can an unrelated grant make the first contribution more expensive?
+
+A worker that started with small stores could keep a plan that revisited
+unrelated resources. On C the [single-boundary regression](../../../services/kernel/test/access/current-resource-role-subjects.test.ts)
+visited 4,952 tuples across five Access stores for one opening ballot and
+one expiring grant. At `5ec0f56486469` the native schema check and all seven
+role index, subject and held-growth tests passed on B, including the
+fewer-than-64 bound and the caller's unchanged planner setting. The
+[worker](../../../services/kernel/src/access/README.md) prefers indexed
+paths within its own scope. Keep checking examined rows as data grows.
+Two sustained A offers had no sequential reads of those stores and still
+lost creations. This fix bounds a particular source of wasted work.
+The [ranked checkout trial](public-revisions.md#should-people-wait-for-the-next-ranked-reader)
+also failed to address the whole creation deficit.
