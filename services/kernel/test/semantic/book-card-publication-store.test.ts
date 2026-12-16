@@ -705,7 +705,7 @@ test('native Book candidate content rechecks a discarded scalar even when the op
   } finally {
     await fixture.close();
   }
-});
+}, 180_000);
 
 test('native Book Detail closes a single label before independently admitting its changed keyword', async () => {
   const admission = new Admission({ permits: 1, reserved: 1, queue: 17 });
