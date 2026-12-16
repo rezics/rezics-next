@@ -583,3 +583,28 @@ and the inputs differ between deployments. The measured reduction in
 rebuilds needs a paired comparison on A and separate startup evidence.
 Across all three offers, [both public indexes](models/public_discovery.csv)
 served all 24 probes with timely acknowledgements. The API still failed.
+
+### Does the same replacement policy hold on A?
+
+Repeat the Point schedule on A with the same observer and the new
+replacement roster alone. Keep the 105/s creation offer, 1,050 mixed,
+945 reads twice, then 1,050 mixed, each for 60 seconds. The schedules
+ran in separate deployments from the same base at `6b58180776d56`.
+
+| Mixed pair | PITs | Sealed | First and Next refusals in first 2 s / later | Timely Detail / Search / Create per s |
+| --- | ---: | ---: | ---: | ---: |
+| Point 1 | 113 | 56 | 243 / 774 | 759.10 / 138.25 / 76.67 |
+| Roster 1 | 53 | 20 | 216 / 286 | 762.65 / 146.73 / 80.07 |
+| Point 4 | 77 | 47 | 144 / 336 | 780.15 / 148.07 / 82.52 |
+| Roster 4 | 48 | 17 | 25 / 116 | 781.65 / 153.53 / 83.95 |
+
+Fewer groups used the engine on both sides of the read controls.
+A read-only offer still lost 51 and then 64 visitors, including a
+combined 113 Detail refusals counting the selected destination.
+A [writer](models/command_service.csv) occupied a position for 49.76 and
+47.24 ms per physical original. The two mixed offers still refused
+2,742 creations between them. Both indexes received all 9,874 originals
+on time. A public lookup succeeded for each of the 14 acknowledged
+probes, and one further probe lost its creation. Keep the difference
+between reducing [rebuild work](models/rank_rebuilds.csv) and delivering
+[complete visits](models/visit_balance.csv).
