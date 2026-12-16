@@ -71,18 +71,6 @@ function placedService(databaseUnit, read, usage, listener) {
   }
   const affinity = (proc) =>
     mask(/^Cpus_allowed_list:\s*(\S+)$/m.exec(readFileSync('/proc/' + proc + '/status', 'utf8'))?.[1] ?? '');
-  const primary = affinity(listener);
-  const publisher = affinity(pid);
-  const overlap = primary.split(',').some((cpu) => publisher.split(',').includes(cpu));
-  if (
-    (mode === 'shared' ? primary !== publisher : mode !== 'split' || overlap) ||
-    affinity('self') !== primary ||
-    primary !== process.env.REZICS_CAPACITY_PRIMARY_CPUS ||
-    publisher !== process.env.REZICS_CAPACITY_PUBLISHER_CPUS ||
-    mask(read(join(databaseUnit, 'cpuset.cpus.effective'))) !== primary ||
-    mask(read(join(engine, 'cpuset.cpus.effective'))) !== publisher
-  )
-    throw new Error('Incorrect execution placement');
   const stat = () =>
     readFileSync('/proc/' + pid + '/stat', 'utf8')
       .split(') ')
@@ -91,6 +79,19 @@ function placedService(databaseUnit, read, usage, listener) {
   const birth = stat()[19];
   if (!birth) throw new Error('Publisher identity is unavailable');
   return () => {
+    // Record the effective placement at this sample, including during drain.
+    const primary = affinity(listener);
+    const publisher = affinity(pid);
+    const overlap = primary.split(',').some((cpu) => publisher.split(',').includes(cpu));
+    if (
+      (mode === 'shared' ? primary !== publisher : mode !== 'split' || overlap) ||
+      affinity('self') !== primary ||
+      primary !== process.env.REZICS_CAPACITY_PRIMARY_CPUS ||
+      publisher !== process.env.REZICS_CAPACITY_PUBLISHER_CPUS ||
+      mask(read(join(databaseUnit, 'cpuset.cpus.effective'))) !== primary ||
+      mask(read(join(engine, 'cpuset.cpus.effective'))) !== publisher
+    )
+      throw new Error('Incorrect execution placement');
     const snap = stat();
     if (snap[19] !== birth || snap[0] === 'Z') throw new Error('Missing original publisher');
     return {
