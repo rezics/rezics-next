@@ -1,16 +1,18 @@
 import { requireLiveJob, type Admission, type JobContext } from '../../http/admission.ts';
+import { BookTurns, type BookTurn } from './book-turn.ts';
 
 // The first published page is not a reusable answer. Only a real reader can
 // supply the signed continuation and complete the second native disclosure.
 export type BookIssue = {
   current(): boolean;
+  reserve(job: JobContext): Promise<BookTurn | undefined>;
   proposed(): BookReturn;
   finished(): void;
 };
-export type BookReturn = { resume(): () => void };
+export type BookReturn = { current(): boolean; resume(): (() => void) & { recovery?: BookTurn }; protected(): boolean };
 type Nominate = (start: () => BookIssue) => boolean;
 type Attempt = { wake: Map<() => void, Nominate | undefined>; complete(published?: true): void };
-type Lane = { attempts: Map<string, Attempt>; waiting: number; rosters: number };
+type Lane = { attempts: Map<string, Attempt>; waiting: number; rosters: number; turns: BookTurns };
 
 export type BookHandoff = {
   key: object;
@@ -33,7 +35,7 @@ export function createPublicBookIssuers(vacant?: (admission: Admission, request:
     job: JobContext,
   ): { wait: Promise<BookIssue | undefined> } | { issue: BookIssue } | undefined {
     requireLiveJob(job);
-    const lane: Lane = lanes.get(admission) ?? { attempts: new Map(), waiting: 0, rosters: 0 };
+    const lane: Lane = lanes.get(admission) ?? { attempts: new Map(), waiting: 0, rosters: 0, turns: new BookTurns() };
     lanes.set(admission, lane);
     const prior = lane.attempts.get(request);
     if (prior) {
@@ -88,9 +90,16 @@ export function createPublicBookIssuers(vacant?: (admission: Admission, request:
     let offered = false;
     let resumed = false;
     let gap: ReturnType<typeof setTimeout> | undefined;
+    let pending: AbortController | undefined;
+    let turn: BookTurn | undefined;
+    let returnBy = Infinity;
+    const current = () => lane.attempts.get(request) === attempt;
     function complete(published?: true) {
-      if (lane.attempts.get(request) !== attempt) return;
+      if (!current()) return;
       if (gap) clearTimeout(gap);
+      pending?.abort();
+      turn?.release();
+      turn = undefined;
       // Give one live First the opening on an early unsealed exit. All
       // other originals keep their own charges, grants and original timers.
       if (
@@ -108,23 +117,49 @@ export function createPublicBookIssuers(vacant?: (admission: Admission, request:
       for (const wake of attempt.wake.keys()) wake();
     }
     return {
-      current() {
-        return lane.attempts.get(request) === attempt;
+      current,
+      async reserve(job) {
+        if (!admission.publicationReserved || !current() || pending || !vacant?.(admission, request)) return;
+        pending = new AbortController();
+        const signal = job.signal ? AbortSignal.any([job.signal, pending.signal]) : pending.signal;
+        // A successor has already waited. It can take a free grant, never
+        // another waiting interval. A contested first issuer pays one charge.
+        const now = Date.now();
+        const until = prior ? now : now + Math.min(maxWaitMs, Math.floor((job.deadline - now) / 2));
+        const held = await lane.turns.enter(admission, { ...job, signal }, until);
+        if (!held) return;
+        if (signal.aborted || job.deadline <= Date.now() || !current() || !vacant(admission, request)) {
+          held.release();
+          return;
+        }
+        return (turn = held);
       },
       proposed() {
         offered = true;
         return {
+          current,
+          protected() {
+            return !!turn && !resumed && current() && performance.now() < returnBy;
+          },
           resume() {
+            if (resumed || !current()) return () => {};
+            if (performance.now() >= returnBy) {
+              complete();
+              return () => {};
+            }
             resumed = true;
             if (gap) clearTimeout(gap);
-            return complete;
+            return turn ? Object.assign(complete, { recovery: turn }) : complete;
           },
         };
       },
       finished() {
         if (resumed) return;
-        if (!offered || !attempt.wake.size) complete();
-        else gap = setTimeout(complete, returnGapMs);
+        if (!offered || (!attempt.wake.size && !turn)) complete();
+        else {
+          returnBy = performance.now() + returnGapMs;
+          gap = setTimeout(complete, returnGapMs);
+        }
       },
     };
   }

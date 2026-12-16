@@ -244,6 +244,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
       ...(config.normalQueueLimit === undefined ? {} : { normalQueue: config.normalQueueLimit }),
       ...(config.httpSearchPermits === undefined ? {} : { searchPermits: config.httpSearchPermits }),
     },
+    listener?.placement === 'search',
   );
   if (listener?.writerHomes) shareSubjectWriterHomes(admission, listener.writerHomes);
   composeRatingDependencies();

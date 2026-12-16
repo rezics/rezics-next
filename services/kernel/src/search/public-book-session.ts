@@ -303,6 +303,16 @@ export class PublicBookSessions {
     return id ? !this.sessions.get(id) : this.latest.has(key);
   }
 
+  /** Only a confirmed protected page can retire an empty scheduling hint.
+   * A one-page or nonterminal second page cannot be the usual sealed pair.
+   * A concurrent real publication and every signed rank keep their own lifetimes. */
+  observeReplacementShape(request: string, role: 'first' | 'next', hasNext: boolean) {
+    if (role === 'first' ? hasNext : !hasNext) return;
+    const key = keyOf(request);
+    const id = this.latest.get(key);
+    if (!id || !this.sessions.get(id)) this.latest.delete(key);
+  }
+
   group(request: string, issued?: string): object | undefined {
     const key = keyOf(request);
     const id = issued ?? this.latest.get(key);

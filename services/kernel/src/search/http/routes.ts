@@ -72,11 +72,13 @@ import { readEmptyRecovery, type EmptyRecoveryAction, type EmptyRecoveryCandidat
 import { EmptyRecoveryActionsSchema, EmptyRecoverySchema } from './empty-recovery-schemas.ts';
 import { searchHttpExecute, searchHttpPrincipal } from './search.ts';
 import {
+  bookSessionAvailable,
   createBookRankContinuations,
   createStockBookRankOpenings,
   type DeferBookOpeningCheck,
 } from './stock-book-rank-openings.ts';
 import type { StockBookRankOpening } from '../stock-book-rank-window.ts';
+import type { BookTurn } from './book-turn.ts';
 import { createPublicBookIssuers, type BookHandoff, type BookIssue } from './public-book-issuers.ts';
 import { createPublicBookReads } from './public-book-reads.ts';
 import { PublicBookSessions } from '../public-book-session.ts';
@@ -254,7 +256,9 @@ export function searchRoutes<App>(
   const bookRankContinuations = createBookRankContinuations();
   const publicBooks = new PublicBookSessions(pool);
   const publicBookIssuers = createPublicBookIssuers(
-    (admission, request) => !bookRankOpenings.enrolling(admission, request) && publicBooks.awaitingReplacement(request),
+    (admission, request) =>
+      (admission.publicationReserved || !bookRankOpenings.enrolling(admission, request)) &&
+      publicBooks.awaitingReplacement(request),
   );
   type MixedPage = DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage;
   type PendingBookPage = { page: DiscoveryHttpPage; publish(): boolean; reopen(): Promise<MixedPage> };
@@ -760,6 +764,7 @@ export function searchRoutes<App>(
           stock?: StockBookRankOpening,
           rankRequest?: string,
           issue?: BookIssue,
+          keepGrant = false,
         ): Promise<DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage> {
           if (body.kindPage?.metadataOnly) {
             if (!discoveryKinds) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
@@ -788,7 +793,9 @@ export function searchRoutes<App>(
           let continuedRank: string | undefined;
           const opening = stock?.kind === 'borrow' ? undefined : stock;
           const waitForBookOwner: AdmissionYield = (work, options) =>
-            stock?.kind === 'borrow' || (opening?.kind === 'open' ? opening.members.length : opening?.share)
+            keepGrant ||
+            stock?.kind === 'borrow' ||
+            (opening?.kind === 'open' ? opening.members.length : opening?.share)
               ? (options?.ifUnfunded ?? work)()
               : permit(work, options);
           let authorized = new Set<string>();
@@ -920,21 +927,38 @@ export function searchRoutes<App>(
             const request = rankRequest;
             const cursor = body.cursor;
             const credit = cursor ? bookRankContinuations.claim(admission, request, cursor) : undefined;
-            const openRank = (request: string, options?: { issue?: BookIssue; reentry?: true }) => {
+            const openRank = (
+              request: string,
+              options?: { issue?: BookIssue; reentry?: true; recovery?: BookTurn; reselect?: true },
+            ) => {
               // Only locally issued siblings can propose the same retained rank.
               // A visitor that already used its preference rejoins at ordinary
               // priority, apart from fresh continuations and First requests.
-              const group = credit?.session
-                ? (options?.reentry ? 'recheck:' : 'continue:session:') + credit.session + ':' + request
-                : credit?.group
-                  ? 'continue:' + credit.group
-                  : request;
+              const limited =
+                !cursor &&
+                !options?.recovery &&
+                admission.publicationReserved &&
+                publicBooks.awaitingReplacement(request);
+              const group = limited
+                ? (options?.reselect ? 'vacant:' : 'stock:') + request
+                : credit?.session
+                  ? (options?.reentry ? 'recheck:' : 'continue:session:') + credit.session + ':' + request
+                  : credit?.group
+                    ? 'continue:' + credit.group
+                    : request;
               return bookRankOpenings(group, admission, job, {
                 ...(cursor && { cursor }),
                 ...(options?.reentry && { reentry: true }),
+                ...(options?.recovery && { recovery: options.recovery }),
+                ...(limited && {
+                  limited: {
+                    key: request,
+                    ...(options?.reselect && { published: () => !publicBooks.awaitingReplacement(request) }),
+                  },
+                }),
                 joinDuringCapture: true,
                 prepare: prepareMixed,
-                read: (permit, prepared, stock) => readMixed(permit, prepared, stock, request, options?.issue),
+                read: (permit, prepared, stock) => readMixed(permit, prepared, stock, request, options?.issue, limited),
                 share: {
                   check: async ({ needsAdvanced, check }, client, time) => needsAdvanced && (await check(client, time)),
                   reply(page, { next, kindsNext }, group) {
@@ -998,7 +1022,19 @@ export function searchRoutes<App>(
             };
             if (cursor !== undefined) {
               const finish = credit?.pending?.resume();
+              const recovery = finish?.recovery;
               const retained = async () => {
+                if (recovery) {
+                  const page = await recovery.run(job, async (permit) => {
+                    const prepared = await prepareMixed(permit);
+                    requireLiveJob(job);
+                    return readMixed(permit, prepared, undefined, request);
+                  });
+                  requireLiveJob(job);
+                  if (credit?.pending?.current() && 'hits' in page && page.bookDisclosureChecked)
+                    publicBooks.observeReplacementShape(request, 'next', page.next !== null);
+                  return page;
+                }
                 const held = published(request);
                 if (held) {
                   const page = await held;
@@ -1009,6 +1045,17 @@ export function searchRoutes<App>(
               };
               return finish ? retained().finally(finish) : retained();
             }
+            const fallback = async () => {
+              try {
+                return await openRank(request, { reselect: true });
+              } catch (error) {
+                if (error !== bookSessionAvailable) throw error;
+                requireLiveJob(job);
+                // One ordinary re-selection, followed by a final normal
+                // opening on a miss. The original deadline never restarts.
+                return (await published(request)) ?? openRank(request);
+              }
+            };
             const cold = async () => {
               if (!includeEligibility) return openRank(request);
               // Give a replacement issuer the first chance to complete the
@@ -1018,18 +1065,31 @@ export function searchRoutes<App>(
                 enrolling &&
                 publicBookIssuers.replacing(admission, request) &&
                 publicBooks.previouslyPublished(request);
-              if (enrolling && !replacing) return openRank(request);
+              if (
+                enrolling &&
+                !replacing &&
+                !(admission.publicationReserved && publicBooks.awaitingReplacement(request))
+              )
+                return openRank(request);
               const position = publicBookIssuers(admission, request, job);
               if (!position) {
                 if (!replacing && !publicBooks.previouslyPublished(request)) return openRank(request);
                 const handoff = publicBookIssuers.handoff(admission, request, job);
-                if (!handoff) return openRank(request);
-                return (await published(request, handoff)) ?? openRank(request);
+                if (!handoff) return fallback();
+                return (await published(request, handoff)) ?? fallback();
               }
               const issue = 'wait' in position ? await position.wait : position.issue;
-              if (!issue?.current()) return (await published(request)) ?? openRank(request);
+              if (!issue?.current()) return (await published(request)) ?? fallback();
               try {
-                return await openRank(request, { issue });
+                const recovery =
+                  admission.publicationReserved && publicBooks.awaitingReplacement(request)
+                    ? await issue.reserve(job)
+                    : undefined;
+                if (!issue.current()) return (await published(request)) ?? fallback();
+                const page = await openRank(request, { issue, ...(recovery && { recovery }) });
+                if (recovery && issue.current() && 'hits' in page && page.bookDisclosureChecked)
+                  publicBooks.observeReplacementShape(request, 'first', page.next !== null);
+                return page;
               } finally {
                 issue.finished();
               }

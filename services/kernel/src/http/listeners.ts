@@ -133,8 +133,11 @@ export function requireSearchBudget(permits: number, bearer: number, search: num
 }
 
 /** Split once at startup. Every acquisition, follower and funded return stays on its own scheduler. */
-export function createListenerAdmission({ searchPermits, ...limits }: Omit<ListenerLimits, 'connections'>) {
-  if (searchPermits === undefined) return new Admission(limits);
+export function createListenerAdmission(
+  { searchPermits, ...limits }: Omit<ListenerLimits, 'connections'>,
+  dedicatedSearch = false,
+) {
+  if (searchPermits === undefined) return new Admission(limits, undefined, dedicatedSearch);
   requireSearchBudget(limits.permits, limits.bearer, searchPermits);
   // A single waiting or return position stays with ordinary requests.
   const share = (total: number) => (total < 2 ? 0 : Math.max(1, Math.floor((total * searchPermits) / limits.permits)));

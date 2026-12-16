@@ -81,11 +81,15 @@ export class Admission {
   private normalFollowersWaiting = 0;
   private readonly normalJobs = new WeakMap<AdmissionYield, HeldNormalJob>();
   private reservedNormalReturns = 0;
+  private publishing = false;
+  readonly publicationReserved: boolean;
 
   constructor(
     limits: Limits = ADMISSION_LIMITS,
     readonly search?: Admission,
+    dedicatedSearch = false,
   ) {
+    this.publicationReserved = dedicatedSearch && limits.permits >= 3;
     this.limits = {
       ...limits,
       bearer: limits.bearer ?? ADMISSION_LIMITS.bearer,
@@ -231,11 +235,14 @@ export class Admission {
     lane: AdmissionWork,
     context: JobContext,
     job: (yieldPermit: AdmissionYield) => T | Promise<T>,
-    stage: 'entry' | 'owner_readiness' | 'continuation' = 'entry',
+    stage: 'entry' | 'owner_readiness' | 'continuation' | 'publication' = 'entry',
   ): Promise<T> {
-    let release = await measurePostHistoryPhase(lane === 'reserved' ? 'reserved_admission' : 'normal_admission', () =>
-      this.acquire(lane, context, stage),
-    );
+    let release =
+      stage === 'publication'
+        ? this.publication(lane, context)
+        : await measurePostHistoryPhase(lane === 'reserved' ? 'reserved_admission' : 'normal_admission', () =>
+            this.acquire(lane, context, stage),
+          );
     let active = true;
     let finished = false;
     const held: HeldNormalJob | undefined = lane === 'normal' ? { context } : undefined;
@@ -245,6 +252,12 @@ export class Admission {
     ) => {
       if (finished || !active) throw new Error('Admission permit is no longer active');
       if (held?.pending) throw new Error('Cannot yield during Access preparation');
+      // A publication keeps its own Normal position through explicit waits.
+      // No return debt or new queue charge may delay the matching continuation.
+      if (stage === 'publication') {
+        requireLiveJob(context);
+        return (options?.ifUnfunded ?? wait)();
+      }
       const reserveReturn = options?.reserveReturn === true;
       if (reserveReturn) {
         requireLiveJob(context);
@@ -368,8 +381,22 @@ export class Admission {
     });
   }
 
+  /** One position inside the dedicated Search listener's Normal limit.
+   * Returns and ordinary continuations stay inside the ordinary allowance. */
+  private publication(lane: AdmissionWork, context: JobContext) {
+    requireEntry(context, lane);
+    if (lane !== 'normal' || !this.publicationReserved || this.publishing) throw overloaded();
+    this.publishing = true;
+    this.active.normal++;
+    return () => {
+      this.publishing = false;
+      this.active.normal--;
+    };
+  }
+
   private available(lane: AdmissionWork): boolean {
-    return this.active[lane] < this.limits[lane === 'normal' ? 'permits' : lane];
+    if (lane !== 'normal') return this.active[lane] < this.limits[lane];
+    return this.active.normal - Number(this.publishing) < this.limits.permits - Number(this.publicationReserved);
   }
 
   private release(lane: AdmissionWork): () => void {

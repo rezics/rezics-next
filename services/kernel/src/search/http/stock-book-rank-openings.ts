@@ -9,6 +9,7 @@ import {
   type JobContext,
 } from '../../http/admission.ts';
 import { ProblemError } from '../../http/problem-error.ts';
+import { BookTurns, type BookTurn } from './book-turn.ts';
 import type { BookReturn } from './public-book-issuers.ts';
 import type { AccessClient } from '../../request/access.ts';
 import {
@@ -20,6 +21,9 @@ import {
   type StockBookRankOpening,
 } from '../stock-book-rank-window.ts';
 
+/** This signal can only send an unprepared First back to ordinary selection. */
+export const bookSessionAvailable = Symbol('published Book');
+
 type OpeningCheck = (client?: AccessClient) => Promise<void>;
 export type DeferBookOpeningCheck = (check: OpeningCheck) => void;
 
@@ -27,6 +31,8 @@ type Opening<Prepared, Page, GroupOpening> = {
   cursor?: string;
   reentry?: true;
   joinDuringCapture?: boolean;
+  recovery?: BookTurn;
+  limited?: { key: string; published?: () => boolean };
   prepare(permit: AdmissionYield, groupOpening?: GroupOpening, deferCheck?: DeferBookOpeningCheck): Promise<Prepared>;
   read(permit: AdmissionYield, prepared: Prepared, stock?: StockBookRankOpening): Promise<Page>;
   share?: Readonly<{
@@ -50,8 +56,18 @@ export function createBookRankContinuations() {
     ) {
       const credits = listeners.get(admission) ?? new Map<string, Credit>();
       listeners.set(admission, credits);
+      // At most one actual First per listener holds a publication turn.
+      // Other traffic cannot evict that exact credit during its return gap.
+      if (credits.get(cursor)?.pending?.protected()) return;
       credits.delete(cursor);
-      if (credits.size >= ADMISSION_LIMITS.queue) credits.delete(credits.keys().next().value!);
+      if (credits.size >= ADMISSION_LIMITS.queue) {
+        for (const [prior, credit] of credits) {
+          if (credit.pending?.protected()) continue;
+          credits.delete(prior);
+          break;
+        }
+        if (credits.size >= ADMISSION_LIMITS.queue) return;
+      }
       credits.set(cursor, {
         request,
         expires: Date.now() + DEFAULT_REQUEST_DEADLINE_MS,
@@ -83,7 +99,9 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
     beforeDispatch: boolean;
     release?: () => void;
   };
-  type Group = { members: Member[]; dispatched: boolean };
+  type Group = { members: Member[]; dispatched: boolean; dispatch?: AbortController };
+  const turns = new WeakMap<Admission, Map<string, BookTurns>>();
+  const saturated = () => new ProblemError('overloaded', { headers: { 'retry-after': '1' } });
   const queues = new WeakMap<Admission, Map<string, Group>>();
 
   const stage = ({ cursor, reentry }: Opening<Prepared, Page, GroupOpening>) =>
@@ -92,10 +110,16 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
     admission.run('normal', job, async (permit) => opening.read(permit, await opening.prepare(permit)), stage(opening));
 
   async function serve(admission: Admission, group: Group, close: () => void) {
+    let publication: { page: Page } | undefined;
     const fallback: Member[] = [];
+    const first = group.members[0]!;
+    const limit = first.limited;
+    let turn: BookTurn | undefined;
+    let lane: BookTurns | undefined;
     try {
       const dispatch = async (permit: AdmissionYield) => {
         group.dispatched = true;
+        if (limit?.published?.()) throw bookSessionAvailable;
         // This permit now owns the dispatched originals. A member that needs an
         // independent retry must acquire its own queue position again.
         for (const member of group.members) member.release?.();
@@ -118,6 +142,7 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
             leader = { member, prepared, index };
             break;
           } catch (error) {
+            if (member.recovery) throw error;
             member.answer.reject(error);
           }
         }
@@ -277,8 +302,10 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
             member.read(permit, prepared, opening),
           );
           primary = { page };
-          member.answer.resolve(page);
+          if (member.recovery) publication = primary;
+          else member.answer.resolve(page);
         } catch (error) {
+          if (leader.member.recovery) throw error;
           failure = error;
           leader.member.answer.reject(error);
         } finally {
@@ -335,13 +362,51 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
             else member.answer.reject(error);
           }
         }
+        if (limit) {
+          // Every live retry already belongs to the dispatched, paid roster.
+          // A failed rank cannot fan out into seven concurrent native reads.
+          // Each original still prepares, authorizes and reads independently.
+          for (const member of fallback.splice(0)) {
+            if (member.settled) continue;
+            try {
+              if (member.limited?.published?.()) throw bookSessionAvailable;
+              const page = await admission.runNormalMember(permit, member.job, async () =>
+                member.read(permit, await member.prepare(permit)),
+              );
+              member.answer.resolve(page);
+            } catch (error) {
+              member.answer.reject(error);
+            }
+          }
+        }
       };
-      const first = group.members[0]!;
-      await admission.run('normal', { deadline: first.job.deadline }, dispatch, stage(first));
+      const context = { deadline: first.job.deadline, ...(group.dispatch && { signal: group.dispatch.signal }) };
+      if (limit) {
+        // Each exact vacancy gets one ordinary fallback roster in addition
+        // to the dedicated publisher. Both queued leaders and followers pay.
+        const entries = turns.get(admission) ?? new Map<string, BookTurns>();
+        turns.set(admission, entries);
+        lane = entries.get(limit.key) ?? new BookTurns();
+        entries.set(limit.key, lane);
+        const granted = lane.enter(admission, context);
+        turn = granted instanceof Promise ? await granted : granted;
+        if (!turn) throw saturated();
+        if (limit.published?.()) throw bookSessionAvailable;
+      }
+      if (first.recovery) {
+        // Even an immediate real Next must find the First grant released.
+        await first.recovery.run(first.job, dispatch);
+        if (publication) first.answer.resolve(publication.page);
+      } else await admission.run('normal', context, dispatch, stage(first));
     } catch (error) {
       for (const member of group.members) member.answer.reject(error);
     } finally {
       close();
+      turn?.release();
+      if (limit && lane?.idle) {
+        const entries = turns.get(admission);
+        if (entries?.get(limit.key) === lane) entries.delete(limit.key);
+      }
       for (const member of fallback) {
         if (!member.settled) member.answer.resolve(individually(admission, member.job, member));
       }
@@ -352,18 +417,27 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
     requireLiveJob(job);
     const queue = queues.get(admission) ?? new Map<string, Group>();
     queues.set(admission, queue);
-    const waiting = queue.get(key);
+    // A protected issuer opens its own real stock rank. No late peer or
+    // stale ordinary opening may take over its publication grant.
+    const waiting = opening.recovery ? undefined : queue.get(key);
     const beforeDispatch = !waiting?.dispatched;
     const release = waiting && beforeDispatch ? admission.reserveNormalFollower(job) : undefined;
-    if (waiting && beforeDispatch && !release) return individually(admission, job, opening);
+    if (waiting && beforeDispatch && !release)
+      return opening.limited ? Promise.reject<Page>(saturated()) : individually(admission, job, opening);
 
-    const group = waiting ?? { members: [], dispatched: false };
+    const group: Group = waiting ?? {
+      members: [],
+      dispatched: false,
+      ...(opening.limited && { dispatch: new AbortController() }),
+    };
     const answer = Promise.withResolvers<Page>();
     const member: Member = {
       job,
       rankMember: { id: randomUUID(), deadline: job.deadline },
       answer,
       ...(opening.cursor && { cursor: opening.cursor }),
+      ...(opening.recovery && { recovery: opening.recovery }),
+      ...(opening.limited && { limited: opening.limited }),
       ...(opening.reentry && { reentry: true }),
       prepare: AsyncLocalStorage.bind(opening.prepare),
       read: AsyncLocalStorage.bind(opening.read),
@@ -386,6 +460,10 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
       clearTimeout(timer);
       job.signal?.removeEventListener('abort', abort);
       release?.();
+      if (group.dispatch && !group.dispatched && group.members.every((m) => m.settled)) {
+        close();
+        group.dispatch.abort();
+      }
     });
 
     const close = () => {
@@ -393,7 +471,7 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
     };
     group.members.push(member);
     if (!waiting) {
-      queue.set(key, group);
+      if (!opening.recovery) queue.set(key, group);
       void serve(admission, group, close);
     }
     if (group.members.length === STOCK_BOOK_RANK_GROUP_LIMIT) close();

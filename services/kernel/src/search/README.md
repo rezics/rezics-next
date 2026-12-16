@@ -2949,20 +2949,40 @@ real issuer's signed Next. Each original waiting before admission takes a Normal
 queue position, with at most half the Normal waiting room shared across all
 issuers. This wait holds no permit. All issuer waits hold no database connection
 and cost at most 700 ms or half the remaining request budget including any
-admission delay, whichever is smaller. Only an actual provisional
-capture with waiters leaves a handoff open after First returns. Its own
+admission delay, whichever is smaller. An actual provisional capture
+with waiters or a reserved replacement can leave a handoff open after
+First returns. Its own
 single-use credit must return within 50 ms to keep that handoff alive.
 No opening, authority check, token or result comes from the wait itself.
 If an issuer fails or is abandoned, one live First waiting in the queue
 may open its own replacement. This requires at least three Normal permits,
-a previously published predicate with no retained First, no enrolling
-stock roster and more than 50 ms left on that original wait. The nominee
+a previously published predicate with no retained First and more than
+50 ms left on that original wait. Outside the dedicated Search listener
+there must also be no enrolling stock roster. The nominee
 releases its position before its own stock admission. All peers keep
 their existing payments and timers. A second failure releases them all.
 On wake a live visitor selects a complete publication or takes the
 ordinary opening.
 A successful promotion by any real reader of the same request on that
 listener can also wake these originals. A wake-up conveys no proof.
+
+On a dedicated Search listener with at least three Normal positions,
+keep one within the existing total for [replacement](http/book-turn.ts).
+One real First for a vacant, previously published request can use it.
+Its signed Next must present the matching credit within the same 50 ms.
+The scheduler cannot create either read. Ordinary work stays within the
+remaining positions. Database connections still come from the existing
+pool. Each competing issuer pays a waiting position. A successor can
+only take an immediately free turn. All admissions keep their deadlines.
+
+For that vacancy, dispatch at most one ordinary fallback group for the
+exact request alongside the replacement. Run independent retries from
+that group in sequence under its grant. A queued group can reselect a
+new publication before doing native work. Expiry or cancellation removes
+only the caller's own waiting record. A current, disclosed First with
+no Next, or a current second page with more results, retires the empty
+scheduling hint. No signed continuation or newer publication is removed.
+See the [recovery trial](../../../../docs/development/performance/search-service.md#can-an-expired-window-be-rebuilt-under-load).
 
 When there is no single waiting position, a previously published predicate
 may use a First roster on its own Normal grant. The bounded First directory
@@ -3449,12 +3469,12 @@ bulk, settlement and checkpoint order, with matching physical IDs and versions. 
 always entered the collector. The reversed comparison included the lone nominee bypass. The reference
 in both runs was `423c297516636`. Widths count native sends of one, two, three and four Books.
 
-| Run and arm | Entered collector | Widths | SQL submissions | Ready to intent, mean / p95 ms | Pending, mean / p95 ms | Create reply to checkpoint return, mean / p95 ms |
-| --- | ---: | --- | ---: | --- | --- | --- |
-| `mxneuyxl-9444b879` reference | 16 | 20 / 2 / 0 / 2 | 588 | 9.01 / 15.43 | 166.06 / 301.14 | 404.21 / 661.73 |
-| First candidate | 32 | 10 / 7 / 0 / 2 | 564 | 7.26 / 11.10 | 162.99 / 215.56 | 364.12 / 565.70 |
-| `mxnf1pmr-31f2cb53` candidate | 31 | 7 / 5 / 1 / 3 | 556 | 5.05 / 10.48 | 141.41 / 155.87 | 300.90 / 516.94 |
-| Reversed reference | 14 | 22 / 2 / 2 / 0 | 592 | 7.04 / 13.33 | 127.60 / 165.51 | 308.35 / 480.95 |
+| Run and arm                   | Entered collector | Widths         | SQL submissions | Ready to intent, mean / p95 ms | Pending, mean / p95 ms | Create reply to checkpoint return, mean / p95 ms |
+| ----------------------------- | ----------------: | -------------- | --------------: | ------------------------------ | ---------------------- | ------------------------------------------------ |
+| `mxneuyxl-9444b879` reference |                16 | 20 / 2 / 0 / 2 |             588 | 9.01 / 15.43                   | 166.06 / 301.14        | 404.21 / 661.73                                  |
+| First candidate               |                32 | 10 / 7 / 0 / 2 |             564 | 7.26 / 11.10                   | 162.99 / 215.56        | 364.12 / 565.70                                  |
+| `mxnf1pmr-31f2cb53` candidate |                31 | 7 / 5 / 1 / 3  |             556 | 5.05 / 10.48                   | 141.41 / 155.87        | 300.90 / 516.94                                  |
+| Reversed reference            |                14 | 22 / 2 / 2 / 0 |             592 | 7.04 / 13.33                   | 127.60 / 165.51        | 308.35 / 480.95                                  |
 
 Readiness starts at the collector eligibility check, or dispatch for the first candidate. Pending spans
 the successful intent reply through the settlement reply. Each arm used eight refreshes. The last column
