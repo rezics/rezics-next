@@ -10,3 +10,14 @@ arm,series,profile,seconds,tail,grants,max_waiters,ok,ok_places,deadline,deadlin
 2,openingGrantA,book-journey,60,40,6,96,3225,101.426,1,0.05,0,1,813,0.529,0,0.0
 0,coldRouteB,book-journey,60,40,6,96,4042,3.458,0,0.0,0,0,0,0.0,0,0.0
 1,coldRouteB,book-journey,60,40,6,96,4035,3.859,0,0.0,0,0,0,0.0,0,0.0
+0,widthControlC,book-journey,40,40,6,96,1187,38.565,1085,56.742,0,98,1671,0.38,0,0.0
+1,widthControlC,book-journey,40,40,6,96,3274,83.841,74,3.963,0,70,594,0.032,0,0.0
+2,widthControlC,book-journey,40,40,6,96,3921,39.337,0,0.0,0,0,35,0.002,0,0.0
+3,widthControlC,book-journey,40,40,6,96,3851,72.086,1,0.05,0,1,101,0.005,0,0.0
+4,widthControlC,book-journey,40,40,6,96,2126,72.991,427,22.759,0,86,1385,0.081,2,0.1
+0,widthControlA,book-reads,45,40,6,96,0,0.0,0,0.0,0,0,0,0.0,0,0.0
+1,widthControlA,book-journey,45,40,6,96,2071,73.688,579,28.699,0,104,1382,1.248,7,0.315
+2,widthControlA,book-journey,45,40,6,96,3232,99.253,0,0.0,0,0,806,0.306,0,0.0
+3,widthControlA,book-journey,45,40,6,96,3354,98.829,0,0.0,0,0,684,0.203,0,0.0
+4,widthControlA,book-journey,45,40,6,96,3375,96.328,0,0.0,0,0,606,0.253,0,0.0
+5,widthControlA,book-reads,45,40,6,96,0,0.0,0,0.0,0,0,0,0.0,0,0.0

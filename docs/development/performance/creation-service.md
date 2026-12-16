@@ -2239,3 +2239,46 @@ destinations in its first two seconds. The second passed at
 757.42 / 151.20 / 100.87 per second. All 12,140 physical creations
 and all 18 acknowledged probes passed their respective checks.
 This observation does not qualify A or establish large-data capacity.
+
+### What does another active writer buy?
+
+Start at `3e37908580255` with the preceding budgets, 24 initial Books
+and 240 signed writers. In a diagnostic build set the active ceiling
+only when the writer is idle. Keep six permits and seven HTTP sessions
+funded at creation, holding two sessions unused for the four-active
+case. On A bracket the four mixed offers with 909 read visits/s.
+On C start with a separate adaptive mixed offer. Keep 1,010 mixed
+visits/s, including all failures. The [service bill](models/capacity_service.csv)
+below divides total CPU through observed drain by **offered seconds**.
+The [placement bill](models/writer_grants.csv) divides all active
+writer time, including probes and failed attempts, by scheduled timely
+durable acknowledgements. These clocks overlap.
+
+| Host and seconds | Active limit | Timely Create/s | Paid ms per timely creation | Grants with ≤250 ms left | Connections ended in flight | CPU s per offered s | Both in 15 s / physical |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A 45 | 6 | 47.82 | 127.72 | 897 | 592 | 9.67 | 2,272 / 2,272 |
+| A 45 | 4 | 80.53 | 50.47 | 0 | 0 | 9.14 | 3,730 / 3,730 |
+| A 45 | 4 | 82.49 | 49.29 | 15 | 0 | 9.04 | 3,821 / 3,821 |
+| A 45 | 6 | 85.20 | 71.38 | 0 | 0 | 9.61 | 3,943 / 3,943 |
+| C 40 | Adaptive | 29.68 | 71.99 | 1,317 | 786 | 7.94 | 1,193 / 1,193 |
+| C 40 | 4 | 81.85 | 51.27 | 174 | 98 | 10.83 | 1,889 / 3,353 |
+| C 40 | 6 | 98.03 | 57.00 | 0 | 0 | 11.67 | 866 / 4,009 |
+| C 40 | 6 | 96.28 | 63.25 | 0 | 1 | 12.08 | 517 / 3,938 |
+| C 40 | 4 | 53.15 | 78.64 | 652 | 454 | 9.32 | 1,298 / 2,202 |
+
+On A's first mixed offer, only one of 122 original starts with ≤50 ms
+left returned fresh. Of 787 with ≤200 ms left, 147 returned fresh.
+The listener attached 711 backends. The following three offers needed
+no new attachments. These are counters, without a per-connection join.
+The two read offers passed. All 19 acknowledged probes passed, one
+probe creation failed, and **every mixed offer failed**. At fixed prices
+using either read control, the last six-writer offer needs 10.50–10.55
+cores at 100/s. It still needs 11.38 ms less active time per timely
+creation. Test changes to pressure and repeated work together.
+
+On C the first six-writer offer fits 60 ms on average while still
+refusing requests. The second missed 49 arrivals. Neither can pay
+for both publications in time. Keep the complete [original outcomes](models/window_service.csv)
+and [public probes](models/public_discovery.csv) with the
+[grant reducer](models/writer_grants.py). Neither host isolates width
+from the evolving catalogue or the state of its first mixed offer.
