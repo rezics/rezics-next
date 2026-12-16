@@ -2033,3 +2033,72 @@ more completions at an early cut even with unlimited places. The remaining
 all throughput and error gates. Do not average away the first failure.
 Separate the effect of a previously populated catalogue from conditioning
 the application by running another real offer.
+
+### Would a hundredfold speedup of the writer's entire database work suffice?
+
+In the [failed A repeat](search-service.md#what-happens-when-the-next-publication-never-arrives),
+count all CPU through drain, including interrupted calls. Take the
+adjacent read control's bill in cores R. Divide the additional CPU by
+all physical originals to obtain W ms per original. To favor a local
+intervention, assign the writer **all** PostgreSQL time except completed
+reader and publisher groups unambiguously inside the mixed interval.
+Leave uncertain groups and backend background work in the allowance M.
+Assume perfect timeliness. At frozen prices the projected cost at
+100/s after a factor k reduction is `R + (W − M × (1 − 1/k)) / 10` cores.
+
+| Last mixed offer | R | W ms | M ms | Cores at current / 100× / free writer PG | Missing timely Search visits vs control |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| rosterCostA | 3.78 | 59.06 | 19.93 | 9.68 / 7.71 / 7.69 | 219 |
+| elasticPriceA | 4.64 | 103.95 | 37.02 | 15.04 / 11.37 / 11.33 | 5,197 |
+| elasticPriceB | 3.44 | 59.01 | 19.91 | 9.34 / 7.37 / 7.35 | 12 |
+
+The stressed A offer already exceeds the 11-core budget with free writer
+database work and thousands of absent Search completions. This rejects
+a writer-only proposal at those prices. A change could still work by
+removing repeated attempts, preserving connections or reducing several
+owners' service costs at once. Measure that effect. The lower prices of
+other offers leave a separate question of simultaneous availability,
+especially on first use. A ceiling cannot guarantee sustained supply.
+
+The [calculation](models/creation_increment.py) accepts
+`--writer-limit series=directory` on the private observer returns.
+The [two orders](models/writer_limit.csv) retain missed arrivals, lost
+connections and changes in useful Search visits. This sensitivity uses
+the whole machine bill even when writer replies fail to reconcile with
+commits. Keep those runs out of per-permit estimates.
+
+Account verification first competes for a data connection. The signed
+Book queue then allows at most half of the shared waiting room, including
+40 of the 80 places on the six-writer executor. The first stressed
+minute interrupted 1,007 writer flights. Compare six and seven available
+connections for six simultaneous writers. Measure the remaining deadline
+at both queues and charge every refusal. Retain the same checks, permits,
+physical publication and two-second request lifetime.
+
+### Does an existing population cover the first burst?
+
+On B at `083fd38a6e441`, install 3,500 ordinary signed background
+Books before starting publication. This took 84.012 s plus 1.218 s for
+statistics. Admit the reader after both physical checks and the named
+view are ready. View preparation alone took 2,050.4 s. Keep this price
+separate from the HTTP offers. Start the service with the same grants
+as elasticServiceB and no private listener observations. The first
+reference still exercises the application before timing.
+
+| paidPopulationB | Timely Detail / Search / Create per s | Refused / late | Physical originals in both indexes by 15 s | Public probes |
+| --- | ---: | ---: | ---: | ---: |
+| First minute | 753.45 / 150.97 / 100.10 | 313 / 16 | 6,020 / 6,020 | 9/9 |
+| Second minute | 757.37 / 151.37 / 100.93 | 0 / 20 | 6,071 / 6,071 | 10/10 |
+
+The first minute reached all three rates and failed. Of the 313
+[refusals](models/visit_balance.csv), 240 were direct Detail, 23 the
+selected destination and 50 creation. 304 started in the first two
+seconds. At 1.3 s the issuer had started 440 more original visits than
+had finished successfully. Even 400 issuer positions would require
+40 additional completions by then to preserve the arrivals without
+refusals. Growing a queue could help only if the new enrollment also
+lets the server complete more work. The observed stream of creation
+replies alone would need at least 97 positions at one early cut.
+Compare a different division of the waiting room with fixed grants,
+connections and deadlines. Check adoption on the same population before
+attributing a difference to the division.

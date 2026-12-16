@@ -24,6 +24,58 @@ def fixed_mix(timely, creates, seconds):
     return rate(min(timely['subject'] / .75, timely['search'] / .15, creates / .10), seconds)
 
 
+def verify_admission(proof):
+    """Reconcile the finite listener budgets before crediting a capacity run.
+
+    The two entries and their executors share one ingress reservation. Only
+    the grants, sessions and waiting places can be added across listeners.
+
+    >>> lane = dict(permits=2, connections=3, bearer=2, reserved=2, returning=1, queue=16, ingressSlots=36)
+    >>> case = dict(admission=[lane, lane], httpPermits=4, listeners=2, sessions=6, placement='shared')
+    >>> verify_admission(case)
+    >>> verify_admission(dict(case, sessions=5))
+    Traceback (most recent call last):
+        ...
+    ValueError: Inconsistent connections budget
+    >>> verify_admission(dict(case, admission=[lane, dict(lane, ingressSlots=72)]))
+    Traceback (most recent call last):
+        ...
+    ValueError: Inconsistent shared ingress budget
+    """
+    if 'admission' not in proof and 'httpPermits' not in proof:
+        return  # Historical captures do not prove an individual allocation.
+    lanes = proof.get('admission')
+    permits = proof.get('httpPermits')
+    if type(permits) is not int or not 1 <= permits <= 128 or not isinstance(lanes, list):
+        raise ValueError('Missing listener budget')
+    if proof['listeners'] == 1 and not lanes and proof['placement'] == 'shared':
+        return  # No worker split.
+    if not lanes or len(lanes) != proof['listeners'] or not all(isinstance(lane, dict) for lane in lanes):
+        raise ValueError('Missing listeners')
+    totals = dict(permits=permits, connections=proof['sessions'], bearer=4, reserved=4, returning=2)
+    for name, total in totals.items():
+        minimum = 0 if name == 'returning' else 1
+        if (any(type(lane.get(name)) is not int or lane[name] < minimum for lane in lanes)
+                or sum(lane[name] for lane in lanes) != total):
+            raise ValueError(f'Inconsistent {name} budget')
+    ingress = lanes[0].get('ingressSlots')
+    if type(ingress) is not int or not 32 < ingress <= permits + 32 or any(
+            lane.get('ingressSlots') != ingress for lane in lanes):
+        raise ValueError('Inconsistent shared ingress budget')
+    if any(type(lane.get('queue')) is not int or lane['queue'] < 0 for lane in lanes) or sum(
+            lane['queue'] for lane in lanes) > 512:
+        raise ValueError('Inconsistent queue budget')
+    if proof['placement'] == 'subjects':
+        if [lane.get('placement') for lane in lanes] != ['entry', 'entry', 'search', 'create']:
+            raise ValueError('Missing Subject executor')
+        if [lane['returning'] for lane in lanes] != [0, 0, 2, 0]:
+            raise ValueError('Inconsistent Search return grants')
+        if any(type(lane.get('transfers')) is not int or lane['transfers'] < 1 for lane in lanes[:2]):
+            raise ValueError('Missing entry transfer budget')
+    elif proof['placement'] != 'shared':
+        raise ValueError('Unrecognized listener placement')
+
+
 def acknowledged(issued, delivered, originals, matched=None):
     """Old samples retain only margins. New observations match both native addresses."""
     lower, upper = max(0, issued + delivered - originals), min(issued, delivered)
@@ -93,6 +145,7 @@ def score(label, path):
     sessions = proof.get('sessions', 40)
     if type(sessions) is not int or not proof['listeners'] <= sessions <= 40:
         raise ValueError('Invalid aggregate session count')
+    verify_admission(proof)
     policy = proof.get('poolPolicy', 'unrecorded')
     if policy not in ('shared', 'separate', 'unrecorded') or (policy == 'separate' and sessions < 4 * proof['listeners']):
         raise ValueError('Invalid HTTP pool policy')
