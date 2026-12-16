@@ -396,7 +396,10 @@ fund 9/9/24/6 active jobs, 4/4/4/7 sessions and 32/32/112/80 waiters.
 The transfer limit is 96 per destination at each entry. Budget memory
 for headers, waiting job state and outstanding replies separately. Check
 the first burst, p95/p99, refusals and sustained drain with the intended
-traffic before selecting a deployment budget.
+traffic before selecting a deployment budget. The [live Book deployment](../../docs/development/performance/product-serving.md#should-publication-own-four-cpus)
+keeps separate listener and publisher limits on a shared CPU set. Its
+[process settings and reproduction](../../docs/development/performance/product-serving.md#how-to-repeat-the-placement-comparison)
+include the worker, database placement and both publication deadlines.
 
 Commerce settings are optional and all or nothing: `STRIPE_SECRET_KEY`, `STRIPE_MANAGED_PAYMENTS`,
 `CHECKOUT_SUCCESS_URL` and `CHECKOUT_CANCEL_URL` are required when enabled; the API also requires

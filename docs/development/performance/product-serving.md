@@ -30,6 +30,7 @@ an earlier lost visit.
 | B, `liveScopeB`, live population on 11 shared CPUs | 90 | 91.70 / 96.78 / 95.09 | 151.24 | 0/3 |
 | B, [`liveSplitB`](#can-a-live-catalogue-sustain-all-three-rates), live population on 11 plus 4 CPUs | 90 | 100.94 / 100.93 / 100.80 | 151.36 | 3/3 |
 | B, `verifiedSplitB`, repeat on 11 plus 4 CPUs | 90 | 100.84 / 96.66 / 100.39 | 151.31 | 1/3 |
+| B, [`verifiedFullB`](#should-publication-own-four-cpus), same 15 CPUs shared | 90 | 100.96 / 100.81 / 100.53 | 151.23 | 3/3 |
 | A, `verifiedShareA`, same live population on all 12 CPUs | 90 | 78.88 / 81.89 / 77.96 | 149.61 | 0/3 |
 
 All rows offered 1,010 visits/s. [Visit ledger](models/window_service.csv) ·
@@ -90,7 +91,7 @@ a cross-machine link or changes A's acceptance result.
 
 ### Can a live catalogue sustain all three rates?
 
-**One deployment on B passed. A repeat failed.** At `4f55203ca8fa8` with the same placement and accounting
+**One split deployment on B passed. A repeat failed.** At `4f55203ca8fa8` with the same placement and accounting
 overlay on both arms, serve the initial 24 Books. Add one Concept and 3,500
 Books online through ordinary signed HTTP at width four. Verify the
 population in both physical targets. Offer 1,010 visits/s for 90 seconds
@@ -174,6 +175,53 @@ limits and individual critical paths separate. The estimate excludes
 transport headers, foreground engine requests, queuing and opening spikes.
 The local run makes no claim about service across a physical network.
 
+### Should publication own four CPUs?
+
+**Share the assigned CPU set on B. Keep separate admission and session
+budgets.** Use `python3 -B models/mixed_floors.py --placement verifiedSplitB verifiedFullB`.
+Both deployments used `0b478c255663d`, CPUs 0–10 and 12–15, a 15-core
+parent limit, 8 GiB for the check and the same live ingestion and offer
+sequence. The split ran first. The shared deployment passed all three
+offers. The [public reader](models/public_discovery.csv) found 36/36
+originals on both surfaces. All 27,309 originals reached both indexes
+within 7.063 seconds. The 30, 39 and 83 late visits stay out of timely
+throughput.
+
+| Offer | During offer, CPU seconds/s, split → shared | Time with runnable work waiting | Create p95, ms | Refused creations |
+| --- | ---: | ---: | ---: | ---: |
+| Opening | 9.65 → 8.92 | 37% → 25% | 644 → 126 | 0 → 0 |
+| Second | 9.62 → 9.31 | 39% → 28% | 1,171 → 128 | 291 → 0 |
+| Third | 9.60 → 9.63 | 39% → 30% | 920 → 264 | 48 → 0 |
+
+On the last offer the total rose by 0.025 core, yet the shared configuration
+finished all issued visits successfully. CPU demand averaged over 90 seconds
+cannot predict whether a runnable request gets service before its cutoff.
+The worker and engine used 1.39 of their four assigned CPUs on average in
+the split interval. The primary could never use their remaining capacity.
+The pressure clock covers all tasks. It cannot identify which writer
+waited. Separate deployments also leave time and background load uncontrolled.
+Keep the shared configuration as the repeat candidate.
+
+The difference was present **before the scored readers arrived**.
+The same [online intake](../../../services/kernel/test/performance/support/signed-book-population.ts)
+with both publishers active took 59.549 seconds on the split deployment
+and 50.830 on the shared one. Individual signed HTTP p95 fell from
+81.26 to 69.23 ms. A's shared intake took 71.168 seconds with p95
+94.62 ms. These measurements include no offer traffic. The whole intake
+includes credential renewal, one Concept, 875 consecutive groups of four
+Books and the wait for the last reply of each group. The per-request
+timer excludes renewal. Neither is a direct measure of a writer permit.
+
+To test whether this is a useful warning, divide intake time by the
+876 groups. Compare the result with the six-position allowance of
+59.41 ms at 101/s. The first two complete deployments on B took 55.82
+and 58.03 ms/group. The other B deployments took 67.36 and 67.98
+ms/group. This is a retrospective separation. For the pending fresh
+deployment on B and the other A placement, predict three complete
+offers below that line and at least one miss above. Reject the predictor
+on a counterexample. A slowest-of-four statistic on a different shape
+cannot replace measurement of the actual service.
+
 ### What must change on A?
 
 At `82722942ca81a`, `verifiedShareA` kept 12 logical CPUs under the
@@ -192,19 +240,35 @@ recovers. A correction confined to these probes cannot pay for the
 
 ### How to repeat the placement comparison
 
-Use the same [managed check and capacity schedule](creation-service.md#does-a-catalogue-grown-online-behave-like-a-restored-one)
-for both deployments. At the repository root, after the managed check's
-`env` arguments, replace the Kernel test command with the
-[placement launcher](../../../services/kernel/test/performance/support/place.py).
-Use a distinct `REZICS_CAPACITY_RUN` for each. On B the three commands are
+Use the [mounted workload and pinned issuer](../../../scripts/performance/README.md#native-book-capacity-run)
+and the [live setup](creation-service.md#does-a-catalogue-grown-online-behave-like-a-restored-one).
+From a frozen checkout at the repository root, run the full B candidate
+with a fresh alphanumeric name. Keep the private output directory outside Git.
+
+```sh
+run="liveb$(date +%s)"
+bun scripts/remote-check.ts --allowed-hosts b --slots 4 --memory-gib 8 --bind-source \
+    --estimate-ms 4090000 --max-ms 7390000 --returns ".temp/book-capacity-$run" . -- env \
+    REZICS_CAPACITY_RUN="$run" REZICS_CAPACITY_RATE=1010,1010,1010 REZICS_CAPACITY_SECONDS=90 \
+    REZICS_CAPACITY_POPULATION=3500 REZICS_CAPACITY_LIVE_WIDTH=4 REZICS_CAPACITY_WRITERS=240 \
+    REZICS_CAPACITY_LISTENERS=4 REZICS_CAPACITY_SESSIONS=19 REZICS_CAPACITY_HTTP_PERMITS=48 \
+    REZICS_CAPACITY_PLACEMENT=subjects REZICS_CAPACITY_SUBJECT_WRITERS=6 \
+    REZICS_CAPACITY_SUBJECT_QUEUES=112,96,192 KERNEL_SEARCH_PRIMARY_SHARDS=1 \
+    KERNEL_WORKER_POOL_SIZE=18 KERNEL_WORKER_RELATION_SESSIONS=10 KERNEL_WORKER_SUBJECT_PLACEMENT=relations \
+    KERNEL_CHECK_CONCURRENCY=1 KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CAPACITY_BUFFERS=1 \
+    python3 -B services/kernel/test/performance/support/place.py --primary 0-10,12-15 --publisher 0-10,12-15
+```
+
+For the 11-CPU control or the split deployment on B, replace only the
+[launcher](../../../services/kernel/test/performance/support/place.py)
+line and choose a new run name for each.
 
 ```sh
 python3 -B services/kernel/test/performance/support/place.py --primary 0-10 --publisher 0-10
 python3 -B services/kernel/test/performance/support/place.py --primary 0-10 --publisher 12-15
-python3 -B services/kernel/test/performance/support/place.py --primary 0-10,12-15 --publisher 0-10,12-15
 ```
 
-To test contention without adding or removing CPUs, compare `--reserve 0`
+For A, change the host to `a` and request two slots. Compare `--reserve 0`
 with `--reserve 2` in place of both explicit CPU lists. The first shares
 the full assignment. The second sets aside two logical CPUs for publication
 and uses every other assigned CPU for the primary. Report the actual masks,
@@ -236,9 +300,9 @@ offer independently. Preserve the two deployment outcomes when a repeat
 misses an offer.
 
 For deployment, run the [HTTP service and the existing worker](../../../services/kernel/README.md)
-as separate processes, each with its own CPU allocation. Keep the worker
-and search engine together. Keep one active writing authority for each
-home and retain the same active generation and worker identity through
+as separate processes with independent admission on a common CPU set.
+Keep one active writing authority for each home and retain the same
+active generation and worker identity through
 the offer. Observe publisher database time and the public application's
 search traffic across the actual link before choosing an inter-host
 layout. A busy secondary cannot be replaced by an ever-growing backlog.
@@ -247,8 +311,10 @@ fails, even when the writer queue recovers.
 
 On an isolated Linux host with B's topology and the existing authorized
 service environments, the corresponding process settings are below.
-Configure the database on 0–10 and the search engine on 12–15 in their
-own supervisors. Use separate process units with independent shutdown.
+In the respective supervisors give PostgreSQL and OpenSearch the same
+0–10,12–15 CPU set as the HTTP server and worker. Use separate process
+units with independent shutdown. On other machines use the CPUs actually
+assigned to the service.
 Keep the [server and worker prerequisites](../../../services/kernel/README.md)
 including the durable database, active keys and distinct executor identity.
 Leave the global Normal queue and separate Search permit overrides unset.
@@ -258,16 +324,16 @@ Use a single primary shard as in this exercise.
 cd services/kernel
 env KERNEL_HTTP_WORKERS=4 KERNEL_HTTP_PLACEMENT=subjects \
     KERNEL_HTTP_PERMITS=48 KERNEL_HTTP_POOL_SIZE=19 KERNEL_HTTP_POOL_POLICY=shared \
-    KERNEL_HTTP_BEARER_PERMITS=4 KERNEL_HTTP_HEALTH_PERMITS=4 \
+    KERNEL_HTTP_BEARER_PERMITS=4 KERNEL_HTTP_HEALTH_PERMITS=4 KERNEL_POOL_ACQUIRE_TIMEOUT_MS=200 \
     KERNEL_HTTP_SUBJECT_WRITERS=6 KERNEL_HTTP_SUBJECT_QUEUES=112,96,192 \
-    taskset -c 0-10 bun run start
+    taskset -c 0-10,12-15 bun run start
 ```
 
 ```sh
 cd services/kernel
 env KERNEL_WORKER_POOL_SIZE=18 KERNEL_WORKER_RELATION_SESSIONS=10 \
     KERNEL_WORKER_SUBJECT_PLACEMENT=relations \
-    taskset -c 12-15 bun run worker
+    taskset -c 0-10,12-15 bun run worker
 ```
 
 ## What should get cheaper as the index grows?
