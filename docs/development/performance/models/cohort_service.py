@@ -52,6 +52,8 @@ def completed(rows, gather):
                 bill.update(renewals=n, renewal_cpu=cpu / 1e6, renewal_wait=wait / 1e6)
             if role != 'create' or writer_counter(name, cpu, wait, ms) == 'account':
                 continue
+            if name == 'local/access.account+access.erasure':
+                bill.update(rate_checks=n, rate_cpu=cpu / 1e6)
             bill.update(writer_cpu=cpu / 1e6, writer_wait=wait / 1e6, writer_elapsed=ms)
             part = family(role, name)
             if part == 'opening':
@@ -80,6 +82,7 @@ def completed(rows, gather):
     # statements and cannot tell us which groups reached this point.
     if not 0 < out['renewals'] <= out['rank_groups']:
         raise ValueError('Invalid number of completed public rank checks')
+    out.update(rate_checks=bill['rate_checks'], rate_cpu_ms=round(bill['rate_cpu'], 3))
     return out
 
 

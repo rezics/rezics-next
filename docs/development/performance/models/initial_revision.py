@@ -94,6 +94,21 @@ def write(rows):
         out.writerow(row)
 
 
+def common_credit(row, affected):
+    """Exclude HTTP write-rate work absent in both signed command blocks.
+
+    >>> common_credit(dict(create_pg_ms=120, installs=10, rate_cpu_ms=10, rate_checks=9), 8)
+    3.0
+    >>> common_credit(dict(create_pg_ms=120, installs=10, rate_cpu_ms=10, rate_checks=0), 8)
+    Traceback (most recent call last):
+        ...
+    ValueError: Unpriced HTTP rate checks
+    """
+    if row['rate_checks'] <= 0 or not 0 < row['rate_cpu_ms'] < row['create_pg_ms']:
+        raise ValueError('Unpriced HTTP rate checks')
+    return (row['create_pg_ms'] - row['rate_cpu_ms']) / row['installs'] - affected
+
+
 def comparisons(rows):
     offers = [(i, r, replacement(r, budget(r, places, 101)))
               for _, (name, i), _, _, r, lost, places in report() if name == 'cohortCostA' and i and not lost]
@@ -103,15 +118,16 @@ def comparisons(rows):
         for arm, r, b in offers:
             fraction = b['limit'] / b['install_equivalent']
             price = shared_price(before, after, fraction)
-            # Give every other creator PG operation the same price in both
-            # trials, even the rate check absent in the isolated study.
-            outside = r['create_pg_ms'] / r['installs'] - b['install_equivalent']
+            # Even this allowance grants both trials every other completed
+            # creator operation at the mixed price despite differing retries.
+            outside = common_credit(r, b['install_equivalent'])
             if not 0 <= outside < min(before, after):
                 raise ValueError('Outside credit exceeds observed block')
             cost = b['install_equivalent'] * (after - outside) / (before - outside)
             yield dict(series=old['series'], width=old['width'], order=old['order'], arm=arm,
                        before=round(before, 4), after=round(after, 4), fraction=round(fraction, 4),
                        common_needed=None if price is None else round(price, 4),
+                       rate_excluded=round(r['rate_cpu_ms'] / r['installs'], 4),
                        outside=round(outside, 4), projected=round(cost, 4),
                        room=round(b['limit'] - cost, 4),
                        observed_retry_room=round(b['per_birth'] / attempts - cost, 4))

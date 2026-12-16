@@ -173,11 +173,16 @@ For whole PG prices per attempt `U` and `V`, suppose both contain the same
 unchanged cost `K`. Transfer only the ratio `(V − K) / (U − K)` to the
 opening and installation. For the 6.94 / 15.75 limit, the six-writer
 blocks require at least 1.18 and 4.22 ms of common cost respectively
-before paying for any missing owner. Give both blocks all 3.64 ms from
-the other creator PG work per install in mixed A offer 4, including rate
-work absent here. With 1.03 attempts the resulting margins are +1.22
-and −0.50 ms. At each treatment's observed retry frequency they fall to
-+0.15 and −1.08 ms. This sensitivity depends on transfer of relative
+before paying for any missing owner. Mixed A offer 4 spent 3.64 ms per
+installation on other creator PG work. Of this, 3,802
+[HTTP rate checks](../../../services/kernel/src/access/write-rate-counter.sql)
+cost 1,558 PG CPU ms over 4,316 installations. Neither private command
+performed that check. Exclude its 0.361 ms from the credit while keeping
+the cost in the mixed service. Even granting both private commands all
+the remaining 3.28 ms gives 5.92 and 7.72 ms per affected attempt. At
+1.03 attempts per original the resulting margins are +1.02 and −0.78 ms.
+At each treatment's observed retry frequency both miss the allowance
+by 0.05 and 1.36 ms respectively. This sensitivity depends on transfer of relative
 costs between different workloads. It cannot prove a physical lower bound.
 
 The existing Identity birth requires the actual Subject, Revision, mapping,
