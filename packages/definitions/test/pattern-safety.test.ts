@@ -171,6 +171,8 @@ test('a fixed SHA-256 suffix has a deterministic structural proof', async () => 
   const suffix = '$(?![\\s\\S])';
   const digest = `${prefix}[0-9a-f]{64}${suffix}`;
   expect(analyzePattern(digest)).toEqual({ safe: true, steps: 0, proof: 'fixed-hex-digest' });
+  expect(analyzePattern(`^[0-9A-Fa-f]{64}${suffix}`)).toEqual({ safe: true, steps: 0, proof: 'fixed-hex-digest' });
+  expect(safePattern(`^[0-9A-Fa-f]{65}${suffix}`)).toBe(false);
   expect(safePattern(`${prefix}[0-9a-f]{63}${suffix}`)).toBe(false);
   expect(safePattern(`^other.unversioned:sha256:[0-9a-f]{64}${suffix}`)).toBe(false);
 });

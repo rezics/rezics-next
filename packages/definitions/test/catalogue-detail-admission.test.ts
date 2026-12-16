@@ -15,6 +15,40 @@ function input(type: string, property: string, content: string, sources = refere
   };
 }
 
+test('each file URL binds one SHA-256 and an exact positive number of bytes', () => {
+  const hash = value('schema:sha256', 'Ab'.repeat(32));
+  const bytes = (amount: string) => ({
+    property: { id: 'wdt:P3575' },
+    value: { type: 'value', content: { amount, unit: 'http://www.wikidata.org/entity/Q8799' } },
+  });
+  const location = (host: string, qualifiers: unknown[]) => ({
+    ...value('schema:contentUrl', 'https://' + host + '.example/file'),
+    qualifiers,
+    references,
+  });
+  const check = (...qualifiers: unknown[]) =>
+    checkStatementInput(location('main', qualifiers), bundledRelease).violations;
+  const valid = [hash, bytes('+128')];
+  expect(
+    checkSubjectInput(
+      {
+        type: 'schema:MediaObject',
+        labels: { en: 'File' },
+        statements: { 'schema:contentUrl': [location('main', valid), location('mirror', valid)] },
+      },
+      bundledRelease,
+    ).violations,
+  ).toEqual([]);
+  for (const other of valid)
+    expect(check(...valid, other)).toContainEqual({
+      pointer: '/statement/qualifiers/2/property/id',
+      code: 'out_of_range',
+    });
+  for (const amount of ['+0', '+1.5', '+9007199254740992'])
+    expect(check(hash, bytes(amount)).length).toBeGreaterThan(0);
+  expect(check(value('schema:sha256', 'g'.repeat(64))).length).toBeGreaterThan(0);
+});
+
 test('the catalogue admits external Gallery videos on the supported Subject types', () => {
   for (const type of ['schema:VideoGame', 'schema:Movie', 'schema:SoftwareApplication']) {
     expect(checkSubjectInput(input(type, video, 'https://youtu.be/M7lc1UVf-VE'), bundledRelease).violations).toEqual(

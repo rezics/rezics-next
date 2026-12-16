@@ -64,6 +64,8 @@ classes:
     slots:
       - author
       - checksum
+      - contentUrl
+      - encodingFormat
       - fileSize
       - fileCodec
       - inLanguage
@@ -71,6 +73,7 @@ classes:
       - releaseGroup
       - encodesCreativeWork
     annotations:
+      facets: encodingFormat fileSize checksum
       schema_org_type: https://schema.org/MediaObject
   TVSeries:
     is_a: CreativeWorkSeries

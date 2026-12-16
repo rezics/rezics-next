@@ -12,6 +12,9 @@ types:
   schema:Country: '国家'
   schema:Event: '活动'
 properties:
+  schema:sha256: "SHA-256"
+  schema:contentUrl: "内容网址"
+  schema:encodingFormat: "文件格式"
   rezics:operatedBy: '运营方'
   rezics:clientOf: '连接平台'
   rezics:distributedOn: '上架平台'
@@ -142,6 +145,8 @@ typeDescriptions:
   schema:Country: '以行政区表示的具名国家。'
   schema:Event: '具有自身身份和时间范围的事件，与地点及参与者分别识别。'
 propertyDescriptions:
+  schema:contentUrl: "公开发布的内容地址。链接本身不授予使用权。"
+  schema:encodingFormat: "发布的格式名称或媒体类型，如 glTF 或 image/png。"
   rezics:operatedBy: '负责运营此平台的组织。'
   rezics:clientOf: '此客户端应用连接的服务。'
   rezics:distributedOn: '提供该作品、版本或发行版的平台。'

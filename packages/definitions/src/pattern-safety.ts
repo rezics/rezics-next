@@ -181,8 +181,9 @@ function iriCompositionProof(source: string): boolean {
   );
 }
 
-/** Prove one fixed-size lowercase hexadecimal SHA-256 suffix after an ASCII identifier prefix. */
+/** Exactly 64 independent hex digits, either a bare digest or lowercase after a literal ASCII prefix. */
 function fixedHexDigestProof(source: string): boolean {
+  if (source === '^[0-9A-Fa-f]{64}$(?![\\s\\S])') return true;
   const suffix = '[0-9a-f]{64}$(?![\\s\\S])';
   if (!source.startsWith('^') || !source.endsWith(suffix)) return false;
   const prefix = source.slice(1, source.length - suffix.length);

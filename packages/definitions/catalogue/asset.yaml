@@ -1,6 +1,6 @@
 id: https://rezics.com/catalogue/asset
 name: asset
-version: 1.1.0
+version: 1.2.0
 description: Reusable creative assets, game elements, distributable packages and their versions.
 prefixes:
   linkml: https://w3id.org/linkml/
@@ -102,7 +102,7 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [rezics:assetKind, rezics:licenseName, schema:encodingFormat, schema:author]
-      facets: assetKind licenseName encodingFormat keywords author contributor assetUsedIn depicts realizes usesAsset variantOf isBasedOn compatibleWith datePublished inLanguage distributedOn genre partOfSeries assetSubtype creationTool triangleCount vertexCount meshCount materialCount boneCount morphTargetCount lodLevel uvSetCount skinningMethod pixelWidth pixelHeight colorSpace bitDepth textureChannel alphaMode textureCompression shaderLanguage renderPipeline shadingModel frameRate frameCount clipDuration loopMode spriteColumns spriteRows maxParticles particleLifetime emissionRate simulationSpace blendMode sampleRate audioChannels audioCodec uiFramework fontFamily fontWeight scriptLanguage projectionMode usesRig usesTexture usesMaterial usesShader animatedBy replacesAsset
+      facets: assetKind licenseName encodingFormat keywords author contributor assetUsedIn depicts realizes usesAsset variantOf isBasedOn compatibleWith datePublished inLanguage distributedOn genre partOfSeries assetSubtype creationTool triangleCount vertexCount meshCount materialCount boneCount morphTargetCount lodLevel uvSetCount skinningMethod pixelWidth pixelHeight colorSpace bitDepth textureChannel alphaMode textureCompression shaderLanguage renderPipeline shadingModel frameRate frameCount clipDuration loopMode spriteColumns spriteRows maxParticles particleLifetime emissionRate simulationSpace blendMode sampleRate audioChannels audioCodec uiFramework fontFamily fontWeight scriptLanguage projectionMode usesRig usesTexture usesMaterial usesShader animatedBy replacesAsset hasFile
       schema_org_type: https://schema.org/CreativeWork
   AssetVersion:
     is_a: AssetRecord
@@ -115,7 +115,7 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [rezics:assetKind, rezics:versionLabel, schema:encodingFormat, rezics:licenseName]
-      facets: encodingFormat versionLabel assetKind licenseName versionOfAsset keywords author contributor assetUsedIn depicts realizes usesAsset variantOf isBasedOn compatibleWith datePublished inLanguage distributedOn assetSubtype creationTool triangleCount vertexCount meshCount materialCount boneCount morphTargetCount lodLevel uvSetCount skinningMethod pixelWidth pixelHeight colorSpace bitDepth textureChannel alphaMode textureCompression shaderLanguage renderPipeline shadingModel frameRate frameCount clipDuration loopMode spriteColumns spriteRows maxParticles particleLifetime emissionRate simulationSpace blendMode sampleRate audioChannels audioCodec uiFramework fontFamily fontWeight scriptLanguage projectionMode usesRig usesTexture usesMaterial usesShader animatedBy replacesAsset
+      facets: encodingFormat versionLabel assetKind licenseName versionOfAsset keywords author contributor assetUsedIn depicts realizes usesAsset variantOf isBasedOn compatibleWith datePublished inLanguage distributedOn assetSubtype creationTool triangleCount vertexCount meshCount materialCount boneCount morphTargetCount lodLevel uvSetCount skinningMethod pixelWidth pixelHeight colorSpace bitDepth textureChannel alphaMode textureCompression shaderLanguage renderPipeline shadingModel frameRate frameCount clipDuration loopMode spriteColumns spriteRows maxParticles particleLifetime emissionRate simulationSpace blendMode sampleRate audioChannels audioCodec uiFramework fontFamily fontWeight scriptLanguage projectionMode usesRig usesTexture usesMaterial usesShader animatedBy replacesAsset hasFile
       schema_org_type: https://schema.org/CreativeWork
   PackageRecord:
     abstract: true
@@ -140,7 +140,7 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [rezics:packageKind, rezics:licenseName, schema:author]
-      facets: packageKind licenseName keywords packagesWork includesAsset includesPackage requires compatibleWith provides conflictsWith encodingFormat author contributor datePublished inLanguage distributedOn genre partOfSeries replacesAsset
+      facets: packageKind licenseName keywords packagesWork includesAsset includesPackage requires compatibleWith provides conflictsWith encodingFormat author contributor datePublished inLanguage distributedOn genre partOfSeries replacesAsset hasFile recommends suggests replacesPackage
       schema_org_type: https://schema.org/CreativeWork
   PackageRelease:
     is_a: PackageRecord
@@ -153,7 +153,7 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [rezics:releaseOfPackage, rezics:versionLabel, schema:datePublished]
-      facets: versionLabel releaseOfPackage packageKind keywords packagesWork includesAsset includesPackage requires compatibleWith provides conflictsWith licenseName encodingFormat author contributor datePublished inLanguage distributedOn replacesAsset
+      facets: versionLabel releaseOfPackage packageKind keywords packagesWork includesAsset includesPackage requires compatibleWith provides conflictsWith licenseName encodingFormat author contributor datePublished inLanguage distributedOn replacesAsset hasFile recommends suggests replacesPackage
       schema_org_type: https://schema.org/CreativeWork
   GameElement:
     is_a: Thing
@@ -164,6 +164,8 @@ classes:
       - elementOf
       - elementCharacter
       - partOfElement
+      - elementVariantOf
+      - usesElement
       - keywords
       - alternateName
       - abstract
@@ -173,7 +175,7 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [rezics:elementKind, rezics:elementOf]
-      facets: elementKind elementOf keywords elementCharacter partOfElement
+      facets: elementKind elementOf keywords elementCharacter partOfElement elementVariantOf usesElement
       schema_org_type: https://schema.org/Thing
 slots:
   assetKind:
@@ -192,13 +194,6 @@ slots:
     slot_uri: rezics:elementKind
     description: The role of this element within a game.
     pattern: '^(item|equipment|costume|skill|quest|location|level|mechanic|other)$'
-    annotations:
-      datatype: string
-  encodingFormat:
-    slot_uri: schema:encodingFormat
-    description: The published file format or media type, such as glTF or image/png.
-    multivalued: true
-    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
     annotations:
       datatype: string
   licenseName:
@@ -234,14 +229,6 @@ slots:
     range: uri
     annotations:
       datatype: url
-  contentUrl:
-    slot_uri: schema:contentUrl
-    description: An explicitly published location of the actual content. This claim grants no access or permission.
-    multivalued: true
-    range: uri
-    annotations:
-      datatype: url
-      qualifiers: encodingFormat
   assetUsedIn:
     slot_uri: rezics:assetUsedIn
     description: A work or release where this asset is actually used. Compatibility alone is insufficient.
@@ -381,6 +368,7 @@ slots:
     multivalued: true
     any_of:
       - range: PackageRecord
+      - range: Concept
       - range: SoftwareApplication
       - range: SoftwareRelease
       - range: VideoGame
@@ -398,6 +386,7 @@ slots:
     multivalued: true
     any_of:
       - range: PackageRecord
+      - range: Concept
       - range: SoftwareApplication
       - range: SoftwareRelease
       - range: VideoGame
@@ -415,6 +404,7 @@ slots:
     multivalued: true
     any_of:
       - range: PackageRecord
+      - range: Concept
       - range: SoftwareApplication
       - range: SoftwareRelease
       - range: VideoGame
@@ -432,6 +422,7 @@ slots:
     multivalued: true
     any_of:
       - range: PackageRecord
+      - range: Concept
       - range: SoftwareApplication
       - range: SoftwareRelease
       - range: VideoGame
@@ -877,3 +868,25 @@ slots:
       inverse: rezics:elementParts
       relation_order: name
       acyclic: true
+
+  elementVariantOf:
+    slot_uri: rezics:elementVariantOf
+    description: The original item, appearance or ability represented by this in-game variant.
+    multivalued: true
+    range: GameElement
+    annotations:
+      datatype: wikibase-item
+      relation_group: derivation
+      inverse: rezics:elementVariants
+      relation_order: name
+      acyclic: true
+  usesElement:
+    slot_uri: rezics:usesElement
+    description: A named game element used by this ability, quest or other game element.
+    multivalued: true
+    range: GameElement
+    annotations:
+      datatype: wikibase-item
+      relation_group: association
+      inverse: rezics:elementUsedBy
+      relation_order: name

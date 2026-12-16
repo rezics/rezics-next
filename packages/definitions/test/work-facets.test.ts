@@ -88,6 +88,7 @@ const relatedRecordFacets: Record<string, string[]> = {
     'rezics:usesShader',
     'rezics:animatedBy',
     'rezics:replacesAsset',
+    'rezics:hasFile',
   ],
   'rezics:PackageRelease': [
     'rezics:versionLabel',
@@ -109,8 +110,12 @@ const relatedRecordFacets: Record<string, string[]> = {
     'schema:inLanguage',
     'rezics:distributedOn',
     'rezics:replacesAsset',
+    'rezics:hasFile',
+    'rezics:recommends',
+    'rezics:suggests',
+    'rezics:replacesPackage',
   ],
-  'schema:MediaObject': [],
+  'schema:MediaObject': ['schema:encodingFormat', 'wdt:P3575', 'wdt:P4092'],
   'schema:MusicRelease': [
     'schema:releaseOf',
     'schema:datePublished',

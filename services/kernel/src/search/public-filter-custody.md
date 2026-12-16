@@ -22,7 +22,7 @@ Consumer, Source configuration, release identity, expanded input and compiler de
 An exact replay reads the active registration, current target incarnation and retained definition in one snapshot.
 A missing or different binding enters the publication-fenced registration transaction.
 
-Definitions use `RELEASE_LIMITS` to admit at most 1024 types, 4096 properties, 96 properties and 64
+Definitions use `RELEASE_LIMITS` to admit at most 1024 types, 4096 properties, 96 properties and 96
 facets per type, and **4 MiB of JSON**. That is the release body alone, before capture, dependency keys or custody's
 tagged encoding. Existing inline registrations remain readable within the **1 MiB** text ceiling. For an installed
 release, custody retains the complete capture, configuration, meaning type, release digest and dependency keys, replacing only the

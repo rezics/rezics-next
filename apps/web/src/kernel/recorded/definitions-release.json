@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:6932e5d01171d2759cb1ab917747c1012a8fbb0847edd46c29b2858b24341fe5",
+  "digest": "sha256:34ba55cb36425d0cc0b270d127a7601ac91786f07f554f19b45c7b7833152cf5",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -1891,8 +1891,10 @@
           "rezics:storyArc",
           "rezics:summaryOf",
           "schema:author",
+          "schema:contentUrl",
           "schema:contributor",
           "schema:encodesCreativeWork",
+          "schema:encodingFormat",
           "schema:genre",
           "schema:image",
           "schema:inLanguage",
@@ -1906,7 +1908,7 @@
           "wdt:P361",
           "wdt:P4092"
         ],
-        "facets": [],
+        "facets": ["schema:encodingFormat", "wdt:P3575", "wdt:P4092"],
         "coverRatio": "5:7",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
         "schemaOrgType": "https://schema.org/MediaObject",
@@ -2670,7 +2672,8 @@
           "rezics:usesMaterial",
           "rezics:usesShader",
           "rezics:animatedBy",
-          "rezics:replacesAsset"
+          "rezics:replacesAsset",
+          "rezics:hasFile"
         ],
         "coverRatio": "5:7",
         "listPresentation": {
@@ -2863,7 +2866,8 @@
           "rezics:usesMaterial",
           "rezics:usesShader",
           "rezics:animatedBy",
-          "rezics:replacesAsset"
+          "rezics:replacesAsset",
+          "rezics:hasFile"
         ],
         "coverRatio": "5:7",
         "listPresentation": {
@@ -2901,9 +2905,11 @@
           "rezics:elementCharacter",
           "rezics:elementKind",
           "rezics:elementOf",
+          "rezics:elementVariantOf",
           "rezics:galleryImage",
           "rezics:galleryVideo",
           "rezics:partOfElement",
+          "rezics:usesElement",
           "schema:abstract",
           "schema:alternateName",
           "schema:image",
@@ -2917,7 +2923,9 @@
           "rezics:elementOf",
           "schema:keywords",
           "rezics:elementCharacter",
-          "rezics:partOfElement"
+          "rezics:partOfElement",
+          "rezics:elementVariantOf",
+          "rezics:usesElement"
         ],
         "coverRatio": "5:7",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": ["rezics:elementKind", "rezics:elementOf"] },
@@ -3019,7 +3027,11 @@
           "rezics:distributedOn",
           "schema:genre",
           "wdt:P179",
-          "rezics:replacesAsset"
+          "rezics:replacesAsset",
+          "rezics:hasFile",
+          "rezics:recommends",
+          "rezics:suggests",
+          "rezics:replacesPackage"
         ],
         "coverRatio": "5:7",
         "listPresentation": {
@@ -3127,7 +3139,11 @@
           "schema:datePublished",
           "schema:inLanguage",
           "rezics:distributedOn",
-          "rezics:replacesAsset"
+          "rezics:replacesAsset",
+          "rezics:hasFile",
+          "rezics:recommends",
+          "rezics:suggests",
+          "rezics:replacesPackage"
         ],
         "coverRatio": "5:7",
         "listPresentation": {
@@ -3824,7 +3840,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.23" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.24" },
     "generator": { "name": "@neverblink/linkml", "version": "0.17.2" },
     "properties": {
       "wdt:P31": {
@@ -8013,7 +8029,12 @@
         "datatype": "string",
         "multivalued": true,
         "qualifiers": ["rezics:hashAlgorithm"],
-        "value": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+        },
         "descriptions": {
           "de": "Exakter Prüfsummentext. Der Hashalgorithmus wird separat gespeichert; gleiche Werte identifizieren oder vereinen keine Dateien.",
           "en": "Exact checksum text. The hash algorithm is stored separately; equality does not identify or merge files.",
@@ -10806,6 +10827,7 @@
           "rezics:SoftwareRelease",
           "schema:SoftwareApplication",
           "schema:VideoGame",
+          "skos:Concept",
           "wd:Q20631656",
           "wd:Q209163"
         ],
@@ -10835,7 +10857,7 @@
         "mappings": [],
         "datatype": "url",
         "multivalued": true,
-        "qualifiers": ["schema:encodingFormat"],
+        "qualifiers": ["schema:encodingFormat", "schema:sha256", "wdt:P3575"],
         "value": { "type": "string", "maxLength": 1500, "pattern": "^https?://[^\\s]+$" },
         "descriptions": {
           "de": "Veröffentlichte Adresse des Inhalts. Der Link allein erteilt keine Nutzungserlaubnis.",
@@ -11444,6 +11466,7 @@
           "rezics:SoftwareRelease",
           "schema:SoftwareApplication",
           "schema:VideoGame",
+          "skos:Concept",
           "wd:Q20631656",
           "wd:Q209163"
         ],
@@ -11586,6 +11609,7 @@
           "rezics:SoftwareRelease",
           "schema:SoftwareApplication",
           "schema:VideoGame",
+          "skos:Concept",
           "wd:Q20631656",
           "wd:Q209163"
         ],
@@ -11638,6 +11662,7 @@
           "rezics:SoftwareRelease",
           "schema:SoftwareApplication",
           "schema:VideoGame",
+          "skos:Concept",
           "wd:Q20631656",
           "wd:Q209163"
         ],
@@ -13233,6 +13258,94 @@
         "descriptions": {
           "en": "Number of vertices for this representation, retaining the source measurement convention."
         }
+      },
+      "rezics:elementVariantOf": {
+        "iri": "https://rezics.com/vocab/elementVariantOf",
+        "labels": {
+          "de": "Variante von Spielelement",
+          "en": "Variant of element",
+          "es": "Variante del elemento",
+          "fr": "Variante de l’élément",
+          "ja": "派生元のゲーム要素",
+          "ko": "기본 게임 요소",
+          "zh-Hans": "原型游戏元素",
+          "zh-Hant": "原型遊戲元素"
+        },
+        "mappings": [],
+        "datatype": "wikibase-item",
+        "multivalued": true,
+        "qualifiers": [],
+        "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "relation": {
+          "group": "derivation",
+          "order": "name",
+          "inverse": "rezics:elementVariants",
+          "acyclic": true,
+          "inverseLabels": {
+            "de": "Varianten des Spielelements",
+            "en": "Element variants",
+            "es": "Variantes del elemento",
+            "fr": "Variantes de l’élément",
+            "ja": "派生したゲーム要素",
+            "ko": "파생 게임 요소",
+            "zh-Hans": "衍生游戏元素",
+            "zh-Hant": "衍生遊戲元素"
+          }
+        },
+        "targets": ["rezics:GameElement"]
+      },
+      "rezics:usesElement": {
+        "iri": "https://rezics.com/vocab/usesElement",
+        "labels": {
+          "de": "Nutzt Spielelement",
+          "en": "Uses element",
+          "es": "Usa el elemento",
+          "fr": "Utilise l’élément",
+          "ja": "使用するゲーム要素",
+          "ko": "사용하는 게임 요소",
+          "zh-Hans": "使用的游戏元素",
+          "zh-Hant": "使用的遊戲元素"
+        },
+        "mappings": [],
+        "datatype": "wikibase-item",
+        "multivalued": true,
+        "qualifiers": [],
+        "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "relation": {
+          "group": "association",
+          "order": "name",
+          "inverse": "rezics:elementUsedBy",
+          "inverseLabels": {
+            "de": "Von Spielelementen verwendet",
+            "en": "Used by elements",
+            "es": "Elementos que lo usan",
+            "fr": "Éléments qui l’utilisent",
+            "ja": "使用先のゲーム要素",
+            "ko": "이 요소를 사용하는 게임 요소",
+            "zh-Hans": "使用此元素的游戏元素",
+            "zh-Hant": "使用此元素的遊戲元素"
+          }
+        },
+        "targets": ["rezics:GameElement"]
+      },
+      "schema:sha256": {
+        "iri": "http://schema.org/sha256",
+        "labels": {
+          "de": "SHA-256",
+          "en": "SHA-256",
+          "es": "SHA-256",
+          "fr": "SHA-256",
+          "ja": "SHA-256",
+          "ko": "SHA-256",
+          "zh-Hans": "SHA-256",
+          "zh-Hant": "SHA-256"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": { "type": "string", "minLength": 1, "maxLength": 1500, "pattern": "^[0-9A-Fa-f]{64}$(?![\\s\\S])" },
+        "descriptions": { "en": "SHA-256 checksum for this file location, expressed as 64 hexadecimal digits." }
       }
     },
     "libraryProfiles": {

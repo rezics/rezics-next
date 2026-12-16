@@ -12,6 +12,9 @@ types:
   schema:Country: '國家'
   schema:Event: '活動'
 properties:
+  schema:sha256: "SHA-256"
+  schema:contentUrl: "內容網址"
+  schema:encodingFormat: "檔案格式"
   rezics:operatedBy: '營運者'
   rezics:clientOf: '連接平台'
   rezics:distributedOn: '上架平台'
@@ -131,6 +134,8 @@ inverseProperties:
   rezics:releaseGroup: '此發佈組的檔案'
   schema:containedInPlace: '包含地點'
 propertyDescriptions:
+  schema:contentUrl: "公開發布的內容位址。連結本身不授予使用權。"
+  schema:encodingFormat: "發布的格式名稱或媒體類型，例如 glTF 或 image/png。"
   rezics:operatedBy: '負責營運此平台的組織。'
   rezics:clientOf: '此用戶端應用程式連接的服務。'
   rezics:distributedOn: '提供這部作品、版本或發行版的平台。'

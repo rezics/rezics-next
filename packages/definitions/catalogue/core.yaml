@@ -317,6 +317,27 @@ slots:
       - wd:P582
     annotations:
       datatype: time
+  encodingFormat:
+    slot_uri: schema:encodingFormat
+    description: The published file format or media type, such as glTF or image/png.
+    multivalued: true
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  contentUrl:
+    slot_uri: schema:contentUrl
+    description: An explicitly published location of the actual content. This claim grants no access or permission.
+    multivalued: true
+    range: uri
+    annotations:
+      datatype: url
+      qualifiers: encodingFormat sha256 fileSize
+  sha256:
+    slot_uri: schema:sha256
+    description: The SHA-256 digest of the bytes served by this location, in hexadecimal.
+    pattern: '^[0-9A-Fa-f]{64}$(?![\s\S])'
+    annotations:
+      datatype: string
   hashAlgorithm:
     slot_uri: rezics:hashAlgorithm
     description: The exact source code naming a checksum's algorithm.
@@ -334,6 +355,7 @@ slots:
       datatype: string
   checksum:
     slot_uri: wdt:P4092
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
     description: An exact checksum value with its algorithm stated separately.
     multivalued: true
     annotations:

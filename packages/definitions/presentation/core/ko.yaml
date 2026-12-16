@@ -12,6 +12,9 @@ types:
   schema:Country: '국가'
   schema:Event: '행사'
 properties:
+  schema:sha256: "SHA-256"
+  schema:contentUrl: "콘텐츠 URL"
+  schema:encodingFormat: "파일 형식"
   rezics:operatedBy: '운영사'
   rezics:clientOf: '연결 플랫폼'
   rezics:distributedOn: '유통 플랫폼'
@@ -131,6 +134,8 @@ inverseProperties:
   rezics:releaseGroup: '이 릴리스 그룹의 파일'
   schema:containedInPlace: '포함하는 장소'
 propertyDescriptions:
+  schema:contentUrl: "공개된 콘텐츠 위치입니다. 링크 자체로 사용이 허가되지는 않습니다."
+  schema:encodingFormat: "공개된 파일 형식이나 미디어 유형입니다. 예를 들어 glTF 또는 image/png를 씁니다."
   rezics:operatedBy: '이 플랫폼을 운영하는 조직입니다.'
   rezics:clientOf: '이 앱이 연결되는 서비스입니다.'
   rezics:distributedOn: '이 작품이나 판본을 제공하는 플랫폼입니다.'

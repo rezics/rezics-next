@@ -39,7 +39,7 @@ export const RELEASE_LIMITS = {
   types: 1024,
   properties: 4096,
   propertiesPerType: 96,
-  facetsPerType: 64,
+  facetsPerType: 96,
   contexts: 256,
   defaultsPerContext: 64,
   bytes: 4 * 1024 * 1024,

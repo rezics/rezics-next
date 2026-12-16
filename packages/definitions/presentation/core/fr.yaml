@@ -12,6 +12,9 @@ types:
   schema:Country: 'pays'
   schema:Event: 'événement'
 properties:
+  schema:sha256: "SHA-256"
+  schema:contentUrl: "URL du contenu"
+  schema:encodingFormat: "Format de fichier"
   rezics:operatedBy: 'Exploitant'
   rezics:clientOf: 'Client de'
   rezics:distributedOn: 'Disponible sur'
@@ -142,6 +145,8 @@ typeDescriptions:
   schema:Country: 'Un pays nommé représenté comme une zone administrative.'
   schema:Event: 'Un événement délimité doté de sa propre identité, distinct de son lieu et de ses participants.'
 propertyDescriptions:
+  schema:contentUrl: "Adresse publiée du contenu. Le lien seul ne confère aucun droit d’utilisation."
+  schema:encodingFormat: "Format publié ou type de média, par exemple glTF ou image/png."
   rezics:operatedBy: 'Organisme qui gère cette plateforme.'
   rezics:clientOf: 'Service auquel cette application se connecte.'
   rezics:distributedOn: 'Plateforme qui propose cette œuvre, cette édition ou cette version.'

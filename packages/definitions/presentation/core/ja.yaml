@@ -12,6 +12,9 @@ types:
   schema:Country: '国'
   schema:Event: 'イベント'
 properties:
+  schema:sha256: "SHA-256"
+  schema:contentUrl: "コンテンツのURL"
+  schema:encodingFormat: "ファイル形式"
   rezics:operatedBy: '運営元'
   rezics:clientOf: '接続先'
   rezics:distributedOn: '取扱プラットフォーム'
@@ -131,6 +134,8 @@ inverseProperties:
   rezics:releaseGroup: 'このリリースグループのファイル'
   schema:containedInPlace: '含まれる場所'
 propertyDescriptions:
+  schema:contentUrl: "公開されたコンテンツの場所です。リンクだけでは利用許諾を得られません。"
+  schema:encodingFormat: "公開されているファイル形式やメディアタイプ。例は glTF、image/png です。"
   rezics:operatedBy: 'このプラットフォームを運営する組織。'
   rezics:clientOf: 'このアプリが接続するサービス。'
   rezics:distributedOn: 'この作品や版を取り扱うプラットフォーム。'

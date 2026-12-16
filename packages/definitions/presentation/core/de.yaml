@@ -12,6 +12,9 @@ types:
   schema:Country: 'Land'
   schema:Event: 'Ereignis'
 properties:
+  schema:sha256: "SHA-256"
+  schema:contentUrl: "Inhalts-URL"
+  schema:encodingFormat: "Dateiformat"
   rezics:operatedBy: 'Betreiber'
   rezics:clientOf: 'Client für'
   rezics:distributedOn: 'Erhältlich auf'
@@ -142,6 +145,8 @@ typeDescriptions:
   schema:Country: 'Ein benanntes Land, das als Verwaltungsgebiet dargestellt wird.'
   schema:Event: 'Ein zeitlich bestimmtes Ereignis mit eigener Identität, getrennt von Ort und Beteiligten.'
 propertyDescriptions:
+  schema:contentUrl: "Veröffentlichte Adresse des Inhalts. Der Link allein erteilt keine Nutzungserlaubnis."
+  schema:encodingFormat: "Veröffentlichtes Dateiformat oder Medientyp wie glTF oder image/png."
   rezics:operatedBy: 'Organisation, die diese Plattform betreibt.'
   rezics:clientOf: 'Dienst, mit dem sich diese Anwendung verbindet.'
   rezics:distributedOn: 'Plattform, die dieses Werk oder diese Ausgabe anbietet.'

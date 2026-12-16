@@ -680,6 +680,17 @@ unknown codes for review; language remains `schema:inLanguage`. Directed `schema
 group identities separate and retain their source references. None proves possession, download rights,
 playback availability, entitlement or watched progress.
 
+An exact file may carry several `schema:contentUrl` statements and its own `schema:encodingFormat`.
+Search a MediaObject by `wdt:P4092`, format or byte quantity. Keep the algorithm qualifier on the
+checksum. Use `rezics:hasFile` from a creative asset, version, package or release to identify the
+file independently of its hosts. This relation also supports incoming discovery.
+
+On a direct HTTPS location use `schema:encodingFormat` for its encoding, a single `schema:sha256`
+for 64 hexadecimal digits and a single `wdt:P3575` for exact positive whole bytes in Q8799 within
+the safe integer range. These qualifiers apply to that URL only. File-wide facts can supply the
+digest and length on a MediaObject. A [client](../distribution/ARTIFACTS.md) can try multiple
+locations for the same verified bytes, including a pinned GitHub Release asset.
+
 ### Creative assets and packages
 
 The [asset vocabulary](catalogue/asset.yaml) keeps reusable work independent of its distribution.
@@ -705,8 +716,15 @@ and to a source work with `schema:isBasedOn`. A package declares what ships thro
 `rezics:includesAsset` and `rezics:includesPackage`. Use `rezics:requires` for prerequisites.
 Recommendations, suggestions, conflicts, provisions, replacements and compatibility each have separate
 properties. Keep at most one publisher expression in `rezics:versionConstraint` on an eligible edge.
-Constraints are verbatim catalogue evidence. Shared dependencies and cycles are possible. Clients can
-traverse the directed graph with bounded windows and a visited set. Installation decisions belong to a client.
+Constraints are verbatim catalogue evidence. A release can provide a capability identified by
+`skos:Concept`. Declare the required capability on the consumer and the advertised version on the
+provider. The [shared solver](../distribution/README.md) evaluates release-level declarations with
+caller-supplied constraints and environment facts. A package identity cannot supply a missing
+release declaration. Installation decisions belong to a client.
+
+For in-game links, `rezics:elementVariantOf` points from a costume or variant to its base element
+and `rezics:usesElement` can connect a skill to an item. Neither relation implies an installation
+requirement. Link visual representations and implementations to those elements separately.
 
 On each identity, cite the creator, format and applicable terms independently. Both `rezics:licenseName`
 and `schema:license` require a `schema:url` reference. A licence page, a rights request page
@@ -917,7 +935,7 @@ Source conventions:
   release definition. That fourth kind is a code: an identifier such as a language
   tag. A `string` without a pattern, and every other datatype, is refused at the
   same pointer and code as any other unfilterable facet. A slot may appear only
-  once in the inheritance chain. A type admits at most 96 properties and 64 facets. Historical release bytes and pins
+  once in the inheritance chain. A type admits at most 96 properties and 96 facets. Historical release bytes and pins
   remain unchanged. The type
   itself is always a facet and is not listed in this annotation.
 - A type's `bases` list contains its `is_a` ancestors that declare `class_uri`,

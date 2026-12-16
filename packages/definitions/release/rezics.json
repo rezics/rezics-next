@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.23"
+    "version": "1.0.24"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -275,8 +275,10 @@
         "rezics:storyArc",
         "rezics:summaryOf",
         "schema:author",
+        "schema:contentUrl",
         "schema:contributor",
         "schema:encodesCreativeWork",
+        "schema:encodingFormat",
         "schema:genre",
         "schema:image",
         "schema:inLanguage",
@@ -290,7 +292,11 @@
         "wdt:P361",
         "wdt:P4092"
       ],
-      "facets": [],
+      "facets": [
+        "schema:encodingFormat",
+        "wdt:P3575",
+        "wdt:P4092"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
@@ -829,7 +835,8 @@
         "rezics:usesMaterial",
         "rezics:usesShader",
         "rezics:animatedBy",
-        "rezics:replacesAsset"
+        "rezics:replacesAsset",
+        "rezics:hasFile"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -1032,7 +1039,8 @@
         "rezics:usesMaterial",
         "rezics:usesShader",
         "rezics:animatedBy",
-        "rezics:replacesAsset"
+        "rezics:replacesAsset",
+        "rezics:hasFile"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -1079,9 +1087,11 @@
         "rezics:elementCharacter",
         "rezics:elementKind",
         "rezics:elementOf",
+        "rezics:elementVariantOf",
         "rezics:galleryImage",
         "rezics:galleryVideo",
         "rezics:partOfElement",
+        "rezics:usesElement",
         "schema:abstract",
         "schema:alternateName",
         "schema:image",
@@ -1095,7 +1105,9 @@
         "rezics:elementOf",
         "schema:keywords",
         "rezics:elementCharacter",
-        "rezics:partOfElement"
+        "rezics:partOfElement",
+        "rezics:elementVariantOf",
+        "rezics:usesElement"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -1206,7 +1218,11 @@
         "rezics:distributedOn",
         "schema:genre",
         "wdt:P179",
-        "rezics:replacesAsset"
+        "rezics:replacesAsset",
+        "rezics:hasFile",
+        "rezics:recommends",
+        "rezics:suggests",
+        "rezics:replacesPackage"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -1323,7 +1339,11 @@
         "schema:datePublished",
         "schema:inLanguage",
         "rezics:distributedOn",
-        "rezics:replacesAsset"
+        "rezics:replacesAsset",
+        "rezics:hasFile",
+        "rezics:recommends",
+        "rezics:suggests",
+        "rezics:replacesPackage"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -4744,6 +4764,7 @@
         "rezics:SoftwareRelease",
         "schema:SoftwareApplication",
         "schema:VideoGame",
+        "skos:Concept",
         "wd:Q20631656",
         "wd:Q209163"
       ],
@@ -4756,40 +4777,6 @@
         "ko": "이 패키지가 충돌한다고 명시한 대상입니다.",
         "zh-Hans": "此软件包明确声明有冲突的对象。",
         "zh-Hant": "此套件明確宣告有衝突的對象。"
-      }
-    },
-    "schema:contentUrl": {
-      "iri": "http://schema.org/contentUrl",
-      "labels": {
-        "de": "Inhalts-URL",
-        "en": "Content URL",
-        "es": "URL del contenido",
-        "fr": "URL du contenu",
-        "ja": "コンテンツのURL",
-        "ko": "콘텐츠 URL",
-        "zh-Hans": "内容网址",
-        "zh-Hant": "內容網址"
-      },
-      "mappings": [],
-      "datatype": "url",
-      "multivalued": true,
-      "qualifiers": [
-        "schema:encodingFormat"
-      ],
-      "value": {
-        "type": "string",
-        "maxLength": 1500,
-        "pattern": "^https?://[^\\s]+$"
-      },
-      "descriptions": {
-        "de": "Veröffentlichte Adresse des Inhalts. Der Link allein erteilt keine Nutzungserlaubnis.",
-        "en": "An explicitly published location of the actual content. This claim grants no access or permission.",
-        "es": "Ubicación publicada del contenido. El enlace por sí solo no concede derechos de uso.",
-        "fr": "Adresse publiée du contenu. Le lien seul ne confère aucun droit d’utilisation.",
-        "ja": "公開されたコンテンツの場所です。リンクだけでは利用許諾を得られません。",
-        "ko": "공개된 콘텐츠 위치입니다. 링크 자체로 사용이 허가되지는 않습니다.",
-        "zh-Hans": "公开发布的内容地址。链接本身不授予使用权。",
-        "zh-Hant": "公開發布的內容位址。連結本身不授予使用權。"
       }
     },
     "rezics:creationTool": {
@@ -4995,6 +4982,46 @@
         "zh-Hant": "包含此元素的遊戲、追加內容或特定發行版。"
       }
     },
+    "rezics:elementVariantOf": {
+      "iri": "https://rezics.com/vocab/elementVariantOf",
+      "labels": {
+        "de": "Variante von Spielelement",
+        "en": "Variant of element",
+        "es": "Variante del elemento",
+        "fr": "Variante de l’élément",
+        "ja": "派生元のゲーム要素",
+        "ko": "기본 게임 요소",
+        "zh-Hans": "原型游戏元素",
+        "zh-Hant": "原型遊戲元素"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "derivation",
+        "order": "name",
+        "inverse": "rezics:elementVariants",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Varianten des Spielelements",
+          "en": "Element variants",
+          "es": "Variantes del elemento",
+          "fr": "Variantes de l’élément",
+          "ja": "派生したゲーム要素",
+          "ko": "파생 게임 요소",
+          "zh-Hans": "衍生游戏元素",
+          "zh-Hant": "衍生遊戲元素"
+        }
+      },
+      "targets": [
+        "rezics:GameElement"
+      ]
+    },
     "rezics:emissionRate": {
       "iri": "https://rezics.com/vocab/emissionRate",
       "labels": {
@@ -5044,39 +5071,6 @@
       "minimum": 0,
       "descriptions": {
         "en": "The continuous emission rate in particles per second, independent of bursts."
-      }
-    },
-    "schema:encodingFormat": {
-      "iri": "http://schema.org/encodingFormat",
-      "labels": {
-        "de": "Dateiformat",
-        "en": "File format",
-        "es": "Formato de archivo",
-        "fr": "Format de fichier",
-        "ja": "ファイル形式",
-        "ko": "파일 형식",
-        "zh-Hans": "文件格式",
-        "zh-Hant": "檔案格式"
-      },
-      "mappings": [],
-      "datatype": "string",
-      "multivalued": true,
-      "qualifiers": [],
-      "value": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 1500,
-        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
-      },
-      "descriptions": {
-        "de": "Veröffentlichtes Dateiformat oder Medientyp wie glTF oder image/png.",
-        "en": "The published file format or media type, such as glTF or image/png.",
-        "es": "Formato publicado o tipo de medio, como glTF o image/png.",
-        "fr": "Format publié ou type de média, par exemple glTF ou image/png.",
-        "ja": "公開されているファイル形式やメディアタイプ。例は glTF、image/png です。",
-        "ko": "공개된 파일 형식이나 미디어 유형입니다. 예를 들어 glTF 또는 image/png를 씁니다.",
-        "zh-Hans": "发布的格式名称或媒体类型，如 glTF 或 image/png。",
-        "zh-Hant": "發布的格式名稱或媒體類型，例如 glTF 或 image/png。"
       }
     },
     "rezics:fontFamily": {
@@ -6232,6 +6226,7 @@
         "rezics:SoftwareRelease",
         "schema:SoftwareApplication",
         "schema:VideoGame",
+        "skos:Concept",
         "wd:Q20631656",
         "wd:Q209163"
       ],
@@ -6458,6 +6453,7 @@
         "rezics:SoftwareRelease",
         "schema:SoftwareApplication",
         "schema:VideoGame",
+        "skos:Concept",
         "wd:Q20631656",
         "wd:Q209163"
       ],
@@ -6777,6 +6773,7 @@
         "rezics:SoftwareRelease",
         "schema:SoftwareApplication",
         "schema:VideoGame",
+        "skos:Concept",
         "wd:Q20631656",
         "wd:Q209163"
       ],
@@ -6964,6 +6961,45 @@
         "zh-Hans": "制作时使用的组件，如模型的骨骼或着色器的贴图。",
         "zh-Hant": "製作時使用的元件，例如模型的骨架或著色器的貼圖。"
       }
+    },
+    "rezics:usesElement": {
+      "iri": "https://rezics.com/vocab/usesElement",
+      "labels": {
+        "de": "Nutzt Spielelement",
+        "en": "Uses element",
+        "es": "Usa el elemento",
+        "fr": "Utilise l’élément",
+        "ja": "使用するゲーム要素",
+        "ko": "사용하는 게임 요소",
+        "zh-Hans": "使用的游戏元素",
+        "zh-Hant": "使用的遊戲元素"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "rezics:elementUsedBy",
+        "inverseLabels": {
+          "de": "Von Spielelementen verwendet",
+          "en": "Used by elements",
+          "es": "Elementos que lo usan",
+          "fr": "Éléments qui l’utilisent",
+          "ja": "使用先のゲーム要素",
+          "ko": "이 요소를 사용하는 게임 요소",
+          "zh-Hans": "使用此元素的游戏元素",
+          "zh-Hant": "使用此元素的遊戲元素"
+        }
+      },
+      "targets": [
+        "rezics:GameElement"
+      ]
     },
     "rezics:usesMaterial": {
       "iri": "https://rezics.com/vocab/usesMaterial",
@@ -9717,7 +9753,8 @@
       "value": {
         "type": "string",
         "minLength": 1,
-        "maxLength": 1500
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
       },
       "descriptions": {
         "de": "Exakter Prüfsummentext. Der Hashalgorithmus wird separat gespeichert; gleiche Werte identifizieren oder vereinen keine Dateien.",
@@ -9865,6 +9902,42 @@
         "ko": "이 장소를 직접 포함하는 장소입니다. 예를 들어 행정 구역을 기록합니다.",
         "zh-Hans": "直接包含此地点的上级地点，例如其所属行政区。",
         "zh-Hant": "直接包含此地點的上級地點，例如其所屬行政區。"
+      }
+    },
+    "schema:contentUrl": {
+      "iri": "http://schema.org/contentUrl",
+      "labels": {
+        "de": "Inhalts-URL",
+        "en": "Content URL",
+        "es": "URL del contenido",
+        "fr": "URL du contenu",
+        "ja": "コンテンツのURL",
+        "ko": "콘텐츠 URL",
+        "zh-Hans": "内容网址",
+        "zh-Hant": "內容網址"
+      },
+      "mappings": [],
+      "datatype": "url",
+      "multivalued": true,
+      "qualifiers": [
+        "schema:encodingFormat",
+        "schema:sha256",
+        "wdt:P3575"
+      ],
+      "value": {
+        "type": "string",
+        "maxLength": 1500,
+        "pattern": "^https?://[^\\s]+$"
+      },
+      "descriptions": {
+        "de": "Veröffentlichte Adresse des Inhalts. Der Link allein erteilt keine Nutzungserlaubnis.",
+        "en": "An explicitly published location of the actual content. This claim grants no access or permission.",
+        "es": "Ubicación publicada del contenido. El enlace por sí solo no concede derechos de uso.",
+        "fr": "Adresse publiée du contenu. Le lien seul ne confère aucun droit d’utilisation.",
+        "ja": "公開されたコンテンツの場所です。リンクだけでは利用許諾を得られません。",
+        "ko": "공개된 콘텐츠 위치입니다. 링크 자체로 사용이 허가되지는 않습니다.",
+        "zh-Hans": "公开发布的内容地址。链接本身不授予使用权。",
+        "zh-Hant": "公開發布的內容位址。連結本身不授予使用權。"
       }
     },
     "schema:contributor": {
@@ -10524,6 +10597,39 @@
       ],
       "descriptions": {
         "en": "A person or organization credited with editing, with the precise source role retained on the credit."
+      }
+    },
+    "schema:encodingFormat": {
+      "iri": "http://schema.org/encodingFormat",
+      "labels": {
+        "de": "Dateiformat",
+        "en": "File format",
+        "es": "Formato de archivo",
+        "fr": "Format de fichier",
+        "ja": "ファイル形式",
+        "ko": "파일 형식",
+        "zh-Hans": "文件格式",
+        "zh-Hant": "檔案格式"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      },
+      "descriptions": {
+        "de": "Veröffentlichtes Dateiformat oder Medientyp wie glTF oder image/png.",
+        "en": "The published file format or media type, such as glTF or image/png.",
+        "es": "Formato publicado o tipo de medio, como glTF o image/png.",
+        "fr": "Format publié ou type de média, par exemple glTF ou image/png.",
+        "ja": "公開されているファイル形式やメディアタイプ。例は glTF、image/png です。",
+        "ko": "공개된 파일 형식이나 미디어 유형입니다. 예를 들어 glTF 또는 image/png를 씁니다.",
+        "zh-Hans": "发布的格式名称或媒体类型，如 glTF 或 image/png。",
+        "zh-Hant": "發布的格式名稱或媒體類型，例如 glTF 或 image/png。"
       }
     },
     "schema:endDate": {
@@ -12480,6 +12586,32 @@
         "ko": "각본 담당으로 기재된 사람이나 조직입니다.",
         "zh-Hans": "被署名为编剧的个人或组织。",
         "zh-Hant": "被署名為編劇的個人或組織。"
+      }
+    },
+    "schema:sha256": {
+      "iri": "http://schema.org/sha256",
+      "labels": {
+        "de": "SHA-256",
+        "en": "SHA-256",
+        "es": "SHA-256",
+        "fr": "SHA-256",
+        "ja": "SHA-256",
+        "ko": "SHA-256",
+        "zh-Hans": "SHA-256",
+        "zh-Hant": "SHA-256"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[0-9A-Fa-f]{64}$(?![\\s\\S])"
+      },
+      "descriptions": {
+        "en": "SHA-256 checksum for this file location, expressed as 64 hexadecimal digits."
       }
     },
     "rezics:sideStoryOf": {

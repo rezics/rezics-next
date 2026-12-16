@@ -12,6 +12,9 @@ types:
   schema:Country: 'country'
   schema:Event: 'event'
 properties:
+  schema:sha256: "SHA-256"
+  schema:contentUrl: "Content URL"
+  schema:encodingFormat: "File format"
   rezics:operatedBy: 'Operated by'
   rezics:clientOf: 'Client of'
   rezics:distributedOn: 'Available on'
@@ -131,6 +134,9 @@ inverseProperties:
   rezics:releaseGroup: 'files from this release group'
   schema:containedInPlace: 'Contains places'
 propertyDescriptions:
+  schema:sha256: "SHA-256 checksum for this file location, expressed as 64 hexadecimal digits."
+  schema:contentUrl: "An explicitly published location of the actual content. This claim grants no access or permission."
+  schema:encodingFormat: "The published file format or media type, such as glTF or image/png."
   rezics:operatedBy: 'An organization that runs this platform.'
   rezics:clientOf: 'A service this application connects to.'
   rezics:distributedOn: 'A platform that lists this work, edition or release.'

@@ -531,8 +531,8 @@ export function checkSubjectRelease(
         if (!cited) add(`${pointer}/references`, 'required');
       }
       if (Array.isArray(statement.qualifiers)) {
-        // A listing identifies one platform item in one market. Ambiguous links cannot be promoted to Buy.
-        const listing = id === 'rezics:distributedOn' ? new Set<string>() : undefined;
+        // Keep each listing unambiguous and each file location bound to at most one digest and size.
+        const singular = new Set<string>();
         let constrained = false;
         statement.qualifiers.forEach((qualifier, j) => {
           const path = `${pointer}/qualifiers/${j}`;
@@ -541,13 +541,35 @@ export function checkSubjectRelease(
             if (constrained) add(`${path}/property/id`, 'out_of_range');
             constrained = true;
           }
-          if (!listing) return;
           const key = propertyId(qualifier);
-          if (!key) return;
-          if (listing.has(key)) add(`${path}/property/id`, 'out_of_range');
-          listing.add(key);
+          if (
+            !key ||
+            (id !== 'rezics:distributedOn' &&
+              !(id === 'schema:contentUrl' && ['schema:sha256', 'wdt:P3575'].includes(key)))
+          )
+            return;
+          if (singular.has(key)) add(`${path}/property/id`, 'out_of_range');
+          singular.add(key);
           if (record(qualifier) && record(qualifier.value) && qualifier.value.type !== 'value')
             add(`${path}/value`, 'required');
+          if (
+            id === 'schema:contentUrl' &&
+            key === 'wdt:P3575' &&
+            record(qualifier) &&
+            record(qualifier.value) &&
+            qualifier.value.type === 'value'
+          ) {
+            const quantity = qualifier.value.content;
+            if (
+              !record(quantity) ||
+              typeof quantity.amount !== 'string' ||
+              !/^\+[1-9][0-9]*(?:\.0+)?$/.test(quantity.amount) ||
+              !Number.isSafeInteger(Number(quantity.amount)) ||
+              'lowerBound' in quantity ||
+              'upperBound' in quantity
+            )
+              add(`${path}/value/content`, 'out_of_range');
+          }
         });
       }
       if (Array.isArray(statement.references))
