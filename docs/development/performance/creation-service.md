@@ -2138,3 +2138,59 @@ allocation](../../../services/kernel/README.md). Keep a single shared pool,
 the same Normal ceiling, preflight and per-original deadlines. Recheck
 the effect on A with the ordinary service. Compare how many originals
 reach **both** physical copies before increasing concurrency again.
+
+### Which shortage survives the opening?
+
+Run three separate deployments with four Subject listeners, 48 Normal
+grants, 18 HTTP data sessions, six writers, 18 worker sessions including
+ten for relations, 240 signing accounts and no private listener clocks.
+Keep the same 1,010/s mixed offer for 60 seconds. The first offer follows
+the ordinary reference. Each later offer retains the catalogue and waits
+for settlement. The two population runs installed 3,500 extra originals
+before publication. A used 96.591 s for the insertions, 1.246 s for
+statistics and 2,151.548 s for view preparation.
+
+| Series and minute | Timely Detail / Search / Create per s | First / Next / Create refusals | Missed starts | CPU cores during offer | CPU pressure, some |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| openingSeatsB 1 | 756.53 / 151.30 / 98.43 | 0 / 0 / 148 | 0 | 9.60 | 26.0% |
+| openingSeatsB 2 | 757.43 / 151.37 / 100.95 | 0 / 0 / 0 | 0 | 8.51 | 20.0% |
+| openingSeatsB 3 | 757.42 / 151.32 / 100.88 | 0 / 0 / 0 | 0 | 9.46 | 25.7% |
+| paidPopulationB 1 | 753.45 / 150.97 / 100.10 | 0 / 0 / 50 | 0 | 8.87 | 22.5% |
+| paidPopulationB 2 | 757.37 / 151.37 / 100.93 | 0 / 0 / 0 | 0 | 8.53 | 20.5% |
+| paidPopulationA 1 | 751.60 / 3.00 / 62.58 | 8,839 / 8 / 2,252 | 32 | 9.57 | 56.5% |
+| paidPopulationA 2 | 757.40 / 21.77 / 64.25 | 7,761 / 9 / 2,135 | 0 | 9.57 | 57.0% |
+| paidPopulationA 3 | 757.07 / 106.32 / 65.22 | 2,695 / 4 / 2,078 | 0 | 9.45 | 55.4% |
+
+The [CPU bill](models/capacity_service.csv) includes the issuer and
+engines. [Pressure](models/capacity_pressure.csv) counts wall time with
+at least one runnable task waiting. A large percentage can coexist with
+CPU service below a quota. These deployments differ in machine, growing
+population and code. The percentages cannot identify the cause.
+
+On B at `e32b2080a9ccf` use 112 places at **each** entry, 96 at Search
+and 192 at creation. Of the first 204 refusals, 55 were Detail and one
+was the destination. With the observed [departure times](models/visit_balance.csv)
+the writer needs 37 extra completions to preserve its first five seconds
+even with unlimited places and a two-second lifetime. After that it has
+enough completions for this necessary condition yet refuses ten more
+creations. Both later minutes passed. All 18,060 physical originals
+settled in time and all 25 acknowledged probes succeeded.
+
+On A at `cc2cf2f962883`, return to 32 / 112 / 80 like paidPopulationB.
+This precedes the change to [replacement enrollment](search-service.md#what-happens-when-the-next-publication-never-arrives).
+Even after giving away the first five seconds and starting empty each
+time, the remaining writer deadlines still require **1,774, 1,814 and
+1,759** more completions. All three minutes failed. All 11,725 physical
+originals reached both indexes by 3.217 s, yet [six of ten acknowledged
+probes](models/public_discovery.csv) failed the public check. Three other
+probes never obtained a successful acknowledgement. Keep both clocks.
+Compare completed First and Next pairs, opening attempts, work per
+original and actual simultaneous service at the same funded limit.
+
+At deployment the [HTTP host](../../../services/kernel/src/server-host.ts)
+reads and verifies the stored base selected by Semantic setup before
+admitting concurrent requests. The immutable body belongs to the same
+bounded digest cache as a normal read. Startup cannot supply a later
+request's active head or its local interpretation. This addresses
+duplicate validation during the first wave. It has no predicted effect
+on the sustained deficit above.
