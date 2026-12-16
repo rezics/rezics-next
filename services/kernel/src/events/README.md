@@ -44,6 +44,16 @@ compares each original checkpoint and current active epoch under lock. A racing 
 can win any subset. No new cursor, coverage inferred from time or process-local success
 survives a restart.
 
+An independent [single-home read](read-log.sql) or [ready group](read-log-cohort.sql)
+locks checkpoint rows only while collecting the original envelopes. PostgreSQL
+[can write the tuple lock to disk](https://www.postgresql.org/docs/19/explicit-locking.html#LOCKING-ROWS).
+On an idle checkout these two statements may defer flushing that lock using a
+[transaction-local setting](https://www.postgresql.org/docs/19/functions-admin.html#FUNCTIONS-ADMIN-SET).
+They have no lasting changes to recover. Enrollment, receiving commands, progress
+and confirmation retain their own commit policy. A transactional `readBatch`
+can advance a checkpoint in the same transaction and always preserves its
+caller's policy. Recheck this boundary before adding any effect to either SELECT.
+
 For an affected home a [validated page](validated-log.ts) can feed the
 first individual grant synchronously. It must reach the observed head.
 Only an owner without a pending probe or page receiver can offer this read.

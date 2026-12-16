@@ -1,7 +1,10 @@
 WITH input AS NOT MATERIALIZED (
   SELECT :partition_no::integer AS partition_no, :consumer::text AS consumer, :envelopes::integer AS envelopes
 ), checkpoint AS MATERIALIZED (
-  SELECT c.epoch, c.position
+  -- Only a released projection reads this lock in its own implicit transaction.
+  -- A transactional receiver can advance the checkpoint on this same client.
+  SELECT c.epoch, c.position,
+         CASE WHEN :released::boolean THEN set_config('synchronous_commit','off',true) END AS lock_only
   FROM core.consumer_checkpoint AS c, input
   WHERE c.partition_no = input.partition_no AND c.consumer = input.consumer
   FOR UPDATE OF c SKIP LOCKED

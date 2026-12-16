@@ -4,7 +4,13 @@ import { createPool, withoutQueryAccounting, withQueryAccounting } from '../src/
 import advance from '../src/events/advance-scheduled-checkpoints.sql';
 import { settleChangePage } from '../src/events/change-page.ts';
 import { createRelayDiscovery } from '../src/events/relay-discovery.ts';
-import { createProjectionIntake, projectBatch, type ProjectionTrace, type RelayIntake } from '../src/events/log.ts';
+import {
+  createProjectionIntake,
+  projectBatch,
+  readBatch,
+  type ProjectionTrace,
+  type RelayIntake,
+} from '../src/events/log.ts';
 import { advanceProjectedCheckpoint, withScheduledRelay } from '../src/events/scheduled-checkpoints.ts';
 import { SEARCH_IDENTITY_WRITER_CHANGED } from '../src/search/identity-epoch-participant-events.ts';
 import { createBookBirthAdmission, type BookBirthWrite } from '../src/search/discovery-book-dispatch.ts';
@@ -424,6 +430,71 @@ test('projectBatch reads an affected suffix without a transaction wrapper', asyn
   expect(result).toEqual({ status: 'read', envelopes: 1, position });
   expect(await checkpoint(consumer, partition)).toBe(String(position));
   expect(statements.filter((text) => /^(?:BEGIN|COMMIT|ROLLBACK)\b/i.test(text))).toEqual([]);
+});
+
+test('releasing checkpoint locks keeps enrollment, receiving and progress synchronous on a reused session', async () => {
+  const worker = createPool(databaseUrl!, { max: 1 });
+  const consumer = freshConsumer();
+  const homes = [988, 989];
+  const intake = createProjectionIntake(worker, consumer);
+  let active: pg.PoolClient | undefined;
+  worker.on('acquire', (client) => {
+    active = client;
+  });
+  worker.on('release', () => {
+    active = undefined;
+  });
+  const captures: string[] = [];
+  const monitor = {
+    connection: <T>(run: () => Promise<T>) => run(),
+    async query<T>(sql: string, args: readonly unknown[], run: () => Promise<T>) {
+      if (sql.includes("set_config('synchronous_commit'")) captures.push(String(args.at(-1)));
+      return run();
+    },
+  };
+  try {
+    await worker.query("SET synchronous_commit = 'on'");
+    const current = async () => (await worker.query('SHOW synchronous_commit')).rows[0].synchronous_commit;
+    for (const partition of homes) {
+      const position = await append(partition);
+      const result = await withQueryAccounting(monitor, () =>
+        projectBatch(worker, {
+          consumer,
+          partition,
+          apply: async () => {
+            expect(await current()).toBe('on');
+          },
+        }),
+      );
+      expect(result).toEqual({ status: 'read', envelopes: Number(position), position });
+      expect(await current()).toBe('on');
+    }
+    // Missing checkpoint followed by enrollment and a fresh capture on each home.
+    expect(captures.splice(0)).toEqual(['true', 'true', 'true', 'true']);
+    for (const partition of homes) await append(partition);
+    const selected = await withQueryAccounting(monitor, () =>
+      withScheduledRelay(worker, () => Promise.all(homes.map((home) => intake(home, 4)))),
+    );
+    expect(selected.map((page) => page?.envelopes.length)).toEqual([1, 1]);
+    expect(await current()).toBe('on');
+    expect(captures.splice(0)).toEqual(['true']);
+    const received = await withQueryAccounting(monitor, () =>
+      readBatch(worker, {
+        consumer,
+        partition: homes[0]!,
+        async apply() {
+          // The receiver still owns the only backend inside its write transaction.
+          expect(active?.getTransactionStatus()).toBe('T');
+          expect((await active!.query('SHOW synchronous_commit')).rows[0].synchronous_commit).toBe('on');
+        },
+      }),
+    );
+    expect(received.status).toBe('read');
+    expect(captures).toEqual(['false']);
+    expect(await current()).toBe('on');
+  } finally {
+    await worker.end();
+  }
 });
 
 test('the projection checkpoint covers only the applied prefix before paused work', async () => {

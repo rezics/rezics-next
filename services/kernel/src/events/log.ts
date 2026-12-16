@@ -263,9 +263,9 @@ export function createProjectionIntake(pool: Pool, consumer: string): RelayIntak
     try {
       const { rows } = await withConnection(pool, (client) =>
         client.query<CohortLogRow>({
-          name: 'events_read_ready_log_cohort_v1',
+          name: 'events_read_ready_log_cohort_v2',
           text: readLogCohort.sql,
-          values: [[...cohort.keys()], consumer, limit, COHORT_EVENTS_PER_HOME],
+          values: [[...cohort.keys()], consumer, limit, COHORT_EVENTS_PER_HOME, client.getTransactionStatus() === 'I'],
         }),
       );
       const homes = Map.groupBy(rows, (row) => row.partition_no);
@@ -327,14 +327,16 @@ async function enrollCheckpoint(client: PoolClient, key: { partition_no: number;
 
 async function readCheckpointLog(client: PoolClient, consumer: string, partition: number, limit: number) {
   const key = { partition_no: partition, consumer };
-  const params = { ...key, envelopes: limit };
-  const reader = preparedStatementClient(client, readLog['~standard'].query.text, 'events_checkpoint_log_v1');
-  let rows = await readLog.run(reader, params);
+  const reader = preparedStatementClient(client, readLog['~standard'].query.text, 'events_checkpoint_log_v2');
+  // The only effect of this SELECT is a temporary tuple lock. Never carry
+  // its local commit policy into enrollment, application or progress.
+  const read = () => readLog.run(reader, { ...key, envelopes: limit, released: client.getTransactionStatus() === 'I' });
+  let rows = await read();
   if (rows.length === 0) {
     // A competing insert can commit after the first statement's snapshot.
     // Enroll if needed, then observe its committed position or a still-locked row.
     if (!(await enrollCheckpoint(client, key))) return;
-    rows = await readLog.run(reader, params);
+    rows = await read();
   }
   return captureCheckpointLog(rows, partition);
 }
@@ -422,6 +424,7 @@ export async function readBatch(
         partition_no: options.partition,
         consumer: options.consumer,
         envelopes: limit,
+        released: false,
       });
       const first = rows[0];
       if (!first) {

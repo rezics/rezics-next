@@ -6,7 +6,8 @@ WITH homes AS (
   SELECT $4::integer+1 AS rows_per_home
 ), claimed AS MATERIALIZED (
   SELECT c.partition_no, c.epoch AS checkpoint_epoch, c.position AS checkpoint_position,
-         h.epoch AS head_epoch, h.position AS through
+         h.epoch AS head_epoch, h.position AS through,
+         CASE WHEN $5::boolean THEN set_config('synchronous_commit','off',true) END AS lock_only
   FROM homes
   JOIN core.consumer_checkpoint c ON (c.partition_no,c.consumer)=(homes.home,$2::text)
   JOIN core.partition h ON h.partition_no=c.partition_no
