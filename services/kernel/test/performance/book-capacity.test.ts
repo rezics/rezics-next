@@ -272,6 +272,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
         rmSync(trace.destination, { force: true });
         rmSync(trace.destination + '.failure', { force: true });
       }
+      let populationRegistration: unknown;
       async function confirmPopulation(
         load: Awaited<ReturnType<typeof seedSignedBookPopulation>> & {
           receipts?: { count: number; p95Ms: number; maxMs: number };
@@ -279,7 +280,8 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
         activeMs?: number,
       ) {
         const { ids, writeMs, analyzeMs, stats, receipts } = load;
-        const proof = await verifySignedBookPublication(pool, search, runtime.searchPrefix, ids);
+        const { registration, proof } = await verifySignedBookPublication(pool, search, runtime.searchPrefix, ids);
+        populationRegistration = registration;
         const rollout = {
           schedule: liveWidth ? 'live' : 'before-worker',
           width: liveWidth || 1,
@@ -379,7 +381,9 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
           JSON.stringify({ accounts: actors.map(({ accountId, bearer }) => ({ id: accountId, bearer })) }),
           { mode: 0o600 },
         );
+        if (population && !populationRegistration) throw new Error('Missing verified population registration');
         const result = await nativeCapacity({
+          populationRegistration,
           ...(routing && { repairTrial: { order: routing, index, width: repairLanes ?? null } }),
           arm: arms[index],
           root,

@@ -2,11 +2,11 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import type { Subject } from '../../../../../specs/semantic-driver.ts';
 import { RATE_LIMIT_V1 } from '../../../src/access/write-rate-budgets.ts';
-import { routeOf } from '../../../src/route/route.ts';
+import { partitionOf, routeOf } from '../../../src/route/route.ts';
 import { readBookReadiness } from '../../../src/search/book-readiness.ts';
 import { assertCompleteSearch, exactSearchWindow } from '../../../src/search/complete-search.ts';
 import { readIdentityIndexIncarnation } from '../../../src/search/identity-epoch-participant-physical.ts';
-import { discoveryIndexName } from '../../../src/search/indices.ts';
+import { discoveryIndexName, discoveryIndexUuid } from '../../../src/search/indices.ts';
 import type { OpenSearch } from '../../../src/search/opensearch.ts';
 import type { SemanticOutcomeDriver } from '../../semantic/outcome-driver.ts';
 
@@ -231,12 +231,15 @@ export async function verifySignedBookPublication(
     const discovery = discoveryIndexName(prefix, lanes.discovery.generation);
     const [subjectUuid, discoveryUuid] = await Promise.all([
       readIdentityIndexIncarnation(search, lanes.subject.indexName),
-      readIdentityIndexIncarnation(search, discovery),
+      discoveryIndexUuid(search, discovery),
     ]);
     if (lanes.subject.uuid !== subjectUuid || lanes.discovery.uuid !== discoveryUuid)
       throw new Error('Unexpected catalogue index incarnation');
     return lanes;
   };
+  const { wireId } = await import(
+    new URL('../../../../../scripts/performance/book-publication-observer.mjs', import.meta.url).href
+  );
   const targets = await placement();
   const before = await current();
   const index = discoveryIndexName(prefix, before.generation);
@@ -247,12 +250,30 @@ export async function verifySignedBookPublication(
     for (const lane of ['discovery', 'subject'] as const) {
       const physical = lane === 'subject' ? targets.subject.indexName : index;
       const expected = new Map(batch.map((id, j) => [id, label(i + j)]));
-      const { body } = await search.request<{
-        hits: { total: unknown; hits: { _index: string; _id: string; _source: { id: string; names: string[] } }[] };
+      const { body, status } = await search.request<{
+        _shards: { total: number };
+        hits: {
+          total: unknown;
+          hits: {
+            _index: string;
+            _id: string;
+            _version: number;
+            _source: {
+              id: string;
+              names: string[];
+              partition: number;
+              type?: string;
+              owner?: string;
+              kind?: string;
+              source_position?: string;
+            };
+          }[];
+        };
       }>('POST', '/' + physical + '/_search', {
         size: batch.length,
         track_total_hits: true,
-        _source: ['id', 'names'],
+        version: true,
+        _source: ['id', 'names', 'partition', 'type', 'owner', 'kind', 'source_position'],
         query:
           lane === 'subject'
             ? { ids: { values: batch } }
@@ -267,12 +288,23 @@ export async function verifySignedBookPublication(
               },
       });
       assertCompleteSearch(body);
-      if (!exactSearchWindow(body.hits.total, batch.length)) throw new Error('Incomplete indexed Book population');
-      for (const { _id, _index, _source: source } of body.hits.hits) {
+      if (status !== 200 || !body._shards.total || !exactSearchWindow(body.hits.total, batch.length))
+        throw new Error('Incomplete indexed Book population');
+      for (const { _id, _index, _version, _source: source } of body.hits.hits) {
         const title = expected.get(source.id);
+        const route = routeOf(source.id);
         if (
           _index !== physical ||
-          (lane === 'subject' && _id !== source.id) ||
+          _id !== wireId(lane, source.id) ||
+          route === null ||
+          source.partition !== partitionOf(route) ||
+          !Number.isSafeInteger(_version) ||
+          _version < 1 ||
+          (lane === 'subject'
+            ? source.type !== 'schema:Book'
+            : source.owner !== 'semantic' ||
+              source.kind !== 'schema:Book' ||
+              String(source.source_position) !== String(_version)) ||
           !title ||
           !Array.isArray(source.names) ||
           !source.names.includes(title)
@@ -291,5 +323,8 @@ export async function verifySignedBookPublication(
   )
     throw new Error('Book generation changed during signed population verification');
   if (!isDeepStrictEqual(await placement(), targets)) throw new Error('Catalogue changed during checks');
-  return { generation: after.generation, subjectGeneration: targets.subject.generation, confirmed: ids.length };
+  return {
+    registration: targets,
+    proof: { generation: after.generation, subjectGeneration: targets.subject.generation, confirmed: ids.length },
+  };
 }

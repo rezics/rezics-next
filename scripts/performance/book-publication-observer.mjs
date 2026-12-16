@@ -9,7 +9,7 @@ const verify = (condition, message) => {
 };
 
 // Keep the physical reference independent from the production serializer.
-const wireId = (lane, id) => (lane === 'subject' ? id : 'discovery-v1:schema%3ABook:' + id);
+export const wireId = (lane, id) => (lane === 'subject' ? id : 'discovery-v1:schema%3ABook:' + id);
 
 // Both input sets come from native verification. Only the membership bit
 // crosses the diagnostic boundary, including when the HTTP reply was lost.

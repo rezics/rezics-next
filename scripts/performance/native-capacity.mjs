@@ -320,6 +320,7 @@ export async function nativeCapacity({
   pid,
   settings,
   repairTrial,
+  populationRegistration,
 }) {
   const consumers = await import('../../services/kernel/src/search/consumer-name.ts');
   const capture = 'book-' + randomUUID();
@@ -333,6 +334,10 @@ export async function nativeCapacity({
   const logFile = join(scratch, run + '-issuer.log');
   const lanes = await targets(pool, prefix, consumers);
   if (!lanes.subject || !lanes.discovery) throw new Error('Missing active publication');
+  // The physical observer checks these registrations and actual UUIDs throughout
+  // this offer. A change before or between offers also invalidates the seed.
+  if (populationRegistration !== undefined && !isDeepStrictEqual(lanes, populationRegistration))
+    throw new Error('Verified catalogue changed before the offer');
   const monitored = {
     ...lanes,
     effects: { consumer: 'effects' },
