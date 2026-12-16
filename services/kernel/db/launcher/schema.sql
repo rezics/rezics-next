@@ -82,6 +82,7 @@ CREATE TABLE launcher.release (
     extension jsonb,
     revoked_at timestamp with time zone,
     reason text,
+    artifact_mirrors jsonb,
     CONSTRAINT release_artifact_kind_check CHECK (
 CASE (compatibility ->> 'kind'::text)
     WHEN 'native-game'::text THEN ((artifact_url IS NULL) AND (artifact_size IS NULL) AND (artifact_sha256 IS NULL) AND (provenance IS NOT NULL) AND (jsonb_typeof(provenance) = 'object'::text) AND
@@ -91,6 +92,7 @@ CASE (compatibility ->> 'kind'::text)
     END AND (requirements = '[]'::jsonb))
     ELSE ((artifact_url IS NOT NULL) AND (artifact_size IS NOT NULL) AND (artifact_sha256 IS NOT NULL) AND (provenance IS NULL) AND (artifacts IS NULL))
 END),
+    CONSTRAINT release_artifact_mirrors_check CHECK (((artifact_mirrors IS NULL) OR ((artifact_url IS NOT NULL) AND (extension IS NULL) AND (jsonb_typeof(artifact_mirrors) = 'array'::text) AND ((jsonb_array_length(artifact_mirrors) >= 1) AND (jsonb_array_length(artifact_mirrors) <= 4))))),
     CONSTRAINT release_artifact_sha256_check CHECK ((artifact_sha256 ~ '^[a-f0-9]{64}$'::text)),
     CONSTRAINT release_artifact_size_check CHECK (((artifact_size >= 1) AND (artifact_size <= '2147483648'::bigint))),
     CONSTRAINT release_extension_check CHECK (((((compatibility ->> 'kind'::text) = 'workbench-extension'::text) = (extension IS NOT NULL)) AND ((revoked_at IS NULL) = (reason IS NULL)) AND ((extension IS NOT NULL) OR (revoked_at IS NULL))))

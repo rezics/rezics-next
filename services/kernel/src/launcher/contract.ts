@@ -1,3 +1,4 @@
+import { maxArtifactMirrors } from '@rezics/distribution/artifacts';
 import type { ExtensionRelease } from '@rezics/launcher-contract/registry';
 import { t } from 'elysia';
 import type { Static, TSchema } from 'typebox';
@@ -56,6 +57,10 @@ const artifactFields = {
   url: t.String({ minLength: 9, maxLength: 2048, pattern: `^https://[^\\u0000-\\u0020\\u007f]+${end}` }),
   ...artifactIdentityFields,
 };
+const downloadFields = {
+  ...artifactFields,
+  mirrors: t.Optional(t.Array(artifactFields.url, { minItems: 1, maxItems: maxArtifactMirrors, uniqueItems: true })),
+};
 const nativeBuildFields = {
   platform: t.Union([t.Literal('linux'), t.Literal('win32')]),
   arch: t.Union([t.Literal('x64'), t.Literal('arm64')]),
@@ -66,7 +71,7 @@ const addonRelease = t.Object(
   {
     ...releaseFields,
     compatibility,
-    artifact: t.Object(artifactFields, closed),
+    artifact: t.Object(downloadFields, closed),
     requires: t.Array(releaseReference, { maxItems: LAUNCHER_REQUIRED_RELEASE_LIMIT }),
   },
   closed,
@@ -99,7 +104,7 @@ const nativeGameRelease = t.Object(
     artifacts: t.Array(
       t.Object(
         {
-          ...artifactFields,
+          ...downloadFields,
           ...nativeBuildFields,
         },
         closed,

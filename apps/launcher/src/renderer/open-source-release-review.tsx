@@ -1,3 +1,4 @@
+import { artifactSources } from '@rezics/distribution/artifacts';
 import type {
   Instance,
   OpenSourceArtifact,
@@ -8,7 +9,7 @@ import { ExternalLink } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, type ReactNode } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pending, useAction, useRemote } from './actions';
-import { PackageInstallControls } from './package-install-review';
+import { DownloadOrigins, PackageInstallControls } from './package-install-review';
 
 export type OpenSourceReviewApi = Pick<
   DesktopApi,
@@ -117,6 +118,9 @@ export function OpenSourceReleaseReviewView({
             >
               Open source commit <ExternalLink aria-hidden="true" data-icon="inline-end" />
             </Button>
+          </ReviewDetail>
+          <ReviewDetail label="Download locations" wide>
+            <DownloadOrigins origins={artifactSources(reviewed.artifact).map((source) => new URL(source.url).origin)} />
           </ReviewDetail>
           <ReviewDetail label="Artifact SHA-256" wide>
             <code>{reviewed.artifact.sha256}</code>

@@ -510,6 +510,7 @@ test('REZICS shows the Fabric game requirement and verifies the review identity 
           requires: [],
           size: artifact.size,
           sha256: artifact.sha256,
+          sourceOrigins: [new URL(artifact.url).origin, 'https://github.com'],
         },
       ],
     };
@@ -526,6 +527,7 @@ test('REZICS shows the Fabric game requirement and verifies the review identity 
     expect(button('Incompatible')?.disabled).toBe(true);
     await click('Review release right');
     expect(text()).toContain(artifact.sha256);
+    expect(text()).toContain('Mirror 1 · https://github.com');
     await click('Confirm install');
     expect(installReviewedCatalogPackage).toHaveBeenCalledWith(
       { packageId: 'oak', releaseId: 'right' },

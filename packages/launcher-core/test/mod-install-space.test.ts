@@ -34,6 +34,7 @@ test('reviews and rechecks the target volume before fetching a single new mod', 
       requires: [],
       artifact: {
         url: 'https://artifact.example.invalid/one.jar',
+        mirrors: ['https://github.com/example/mirror/releases/download/v1/one.jar'],
         size: artifact.length,
         sha256: createHash('sha256').update(artifact).digest('hex'),
       },
@@ -42,6 +43,10 @@ test('reviews and rechecks the target volume before fetching a single new mod', 
     const fetcher = (async (input) => {
       const url = new URL(String(input));
       if (url.href === release.artifact.url) {
+        downloads++;
+        return new Response(new Uint8Array(artifact.length));
+      }
+      if (url.href === release.artifact.mirrors[0]) {
         downloads++;
         return new Response(new Uint8Array(artifact));
       }
@@ -77,8 +82,21 @@ test('reviews and rechecks the target volume before fetching a single new mod', 
     expect(await readdir(ledger)).toEqual([]);
 
     targetBlocks = 3n;
-    await packages.installCatalog(store, ref, target, review);
-    expect(downloads).toBe(1);
+    expect(review.changes[0]?.sourceOrigins).toEqual(['https://artifact.example.invalid', 'https://github.com']);
+    const mirror = release.artifact.mirrors[0]!;
+    release.artifact.mirrors[0] = 'https://other.example.invalid/one.jar';
+    await expect(packages.installCatalog(store, ref, target, review)).rejects.toThrow('Preview the installation again');
+    expect(downloads).toBe(0);
+    release.artifact.mirrors[0] = mirror;
+    const verified: string[] = [];
+    await packages.installCatalog(store, ref, target, {
+      ...review,
+      report: (event) => {
+        if (event.phase === 'verifying' && event.sourceOrigin) verified.push(event.sourceOrigin);
+      },
+    });
+    expect(downloads).toBe(2);
+    expect(verified).toEqual(['https://artifact.example.invalid', 'https://github.com']);
     expect(await store.list()).toMatchObject([{ id: packageId, releaseId }]);
     const installed = (await readdir(mods)).find((name) => name.endsWith('.jar'));
     expect(await readFile(join(mods, installed!))).toEqual(artifact);

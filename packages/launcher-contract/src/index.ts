@@ -1,3 +1,4 @@
+import type { PublishedArtifact } from '@rezics/distribution/artifacts';
 import type { InstallPlatform, InstallSource } from './install-source.ts';
 export * from './install-source.ts';
 import type {
@@ -360,7 +361,7 @@ export type AddonCatalogRelease = CatalogReleaseIdentity & {
   compatibility:
     | { kind: 'overlay-panel'; launcherRange: string }
     | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric' };
-  artifact: { url: string; size: number; sha256: string };
+  artifact: PublishedArtifact;
   requires: ReleaseRef[];
 };
 export const openSourceLicenses = [
@@ -393,7 +394,7 @@ export type OpenSourceReleaseReview = {
   artifact: OpenSourceArtifact;
 };
 
-export type OpenSourceArtifactIdentity = Omit<OpenSourceArtifact, 'url'>;
+export type OpenSourceArtifactIdentity = Omit<OpenSourceArtifact, 'url' | 'mirrors'>;
 export type OpenSourceReplacement = Pick<OpenSourceRelease, 'id' | 'version' | 'provenance'> & {
   publisher: CatalogPackage['publisher'];
   artifact: OpenSourceArtifactIdentity;
@@ -416,6 +417,7 @@ export type PackageInstallProgress =
       total: number;
       bytes: number;
       totalBytes: number;
+      sourceOrigin?: string;
     };
 export type PackageInstallControl = {
   signal?: AbortSignal;
@@ -438,6 +440,8 @@ export type CatalogInstallPreview = ReleaseRef & {
     enables?: true;
     size: number;
     sha256: string;
+    /** In attempt order, without URL paths, signed query strings or redirect targets. */
+    sourceOrigins: string[];
     requires: ReleaseRef[];
   })[];
 };

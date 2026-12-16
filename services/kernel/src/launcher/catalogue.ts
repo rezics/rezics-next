@@ -68,7 +68,7 @@ function packageView(row: PackageRow, visibleSubjects: ReadonlySet<string>): Lau
   };
 }
 
-function releaseView(row: ReleaseRow): LauncherRelease {
+function releaseView(row: ReleaseRow & { artifact_mirrors: string | null }): LauncherRelease {
   const identity = { id: row.id, packageId: row.package_id, version: row.version };
   const compatibility = JSON.parse(row.compatibility) as LauncherRelease['compatibility'];
   if (compatibility.kind === 'workbench-extension') return storedExtension(row);
@@ -88,7 +88,12 @@ function releaseView(row: ReleaseRow): LauncherRelease {
   return {
     ...identity,
     compatibility,
-    artifact: { url: row.artifact_url, size: Number(row.artifact_size), sha256: row.artifact_sha256 },
+    artifact: {
+      url: row.artifact_url,
+      size: Number(row.artifact_size),
+      sha256: row.artifact_sha256,
+      ...(row.artifact_mirrors === null ? {} : { mirrors: JSON.parse(row.artifact_mirrors) as string[] }),
+    },
     requires: JSON.parse(row.requirements) as LauncherRelease['requires'],
   };
 }

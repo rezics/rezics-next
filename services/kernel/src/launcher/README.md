@@ -10,7 +10,7 @@ The Launcher catalogue owns curated, versioned download metadata. It exposes ano
 | `GET /v1/launcher/packages?kind=overlay-panel&q=guide`       | One page of public packages. The required kind is `overlay-panel`, `minecraft-mod`, `native-game` or `workbench-extension`. Omit `q` to browse by package ID or use a normalized title prefix.                        |
 | `GET /v1/launcher/packages/{packageId}`                      | The package and its optional currently visible Subject link.                                                                                                                                                          |
 | `GET /v1/launcher/packages/{packageId}/releases`             | The newest published releases first.                                                                                                                                                                                  |
-| `GET /v1/launcher/packages/{packageId}/releases/{releaseId}` | The exact version, kind-specific compatibility and required release IDs. Each artifact has an HTTPS URL, byte size and SHA-256. Native game releases include source provenance and a platform-specific artifact list. |
+| `GET /v1/launcher/packages/{packageId}/releases/{releaseId}` | The exact version, kind-specific compatibility and required release IDs. Each artifact has a preferred HTTPS URL, optional mirrors, byte size and SHA-256. Native game releases include source provenance and a platform-specific artifact list. |
 
 Pages return at most 25 items with an optional next cursor. Continue with the same kind and query or the same
 package ID. Reads use current state and the client verifies the artifact against the exact release metadata.
@@ -38,6 +38,21 @@ withdrawal use the ordinary `launcher_distribution` exposure gate, native comman
 withdrawal state retains the identity, so another publish cannot assign new bytes to it. The kernel records
 where to download an artifact of up to 2 GiB, with a 16 KiB limit for an Overlay panel. The external host serves
 the bytes directly.
+
+### Publish the same file at several locations
+
+For an Overlay panel or a Minecraft mod, set `release.artifact.url` to the preferred public file
+location. Add `release.artifact.mirrors` for one to four ordered alternative URLs. For a native game,
+choose locations independently on each item of `release.artifacts`. Every URL for one artifact shares
+its exact byte size and SHA-256 digest. A different build needs its own identity. The Kernel validates
+all URLs and rejects duplicate locations, including the preferred URL repeated as a mirror.
+
+The [artifact contract](../../../../packages/distribution/ARTIFACTS.md) describes the GitHub Release and
+HTTPS forms. Each source URL is bounded to 2,048 characters. A native release contains at most 20 URLs
+across four builds. Order and identity are immutable and replay preserves the submitted choices.
+Exact and browse reads expose the same metadata. Handoff tickets bind just the platform build identity.
+The client reviews actual origins before installing. Kernel makes no requests to the file hosts.
+Signed workbench extensions retain their separate GitHub identity and signature protocol.
 
 ## Publish a workbench extension
 

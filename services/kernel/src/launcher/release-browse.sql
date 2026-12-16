@@ -1,5 +1,6 @@
 -- unbound: one Global catalogue page in release_visible.
 SELECT package_id, id, version, compatibility::text AS compatibility, artifact_url,
+       artifact_mirrors::text AS artifact_mirrors,
        artifact_size::text AS artifact_size, artifact_sha256, requirements::text AS requirements,
        provenance::text AS provenance, artifacts::text AS artifacts, extension::text AS extension,
        published_at::text AS published_at

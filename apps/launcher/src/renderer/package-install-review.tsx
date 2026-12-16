@@ -18,6 +18,7 @@ type PackageReviewChange = Pick<
   releaseId: string;
   size?: number;
   sha256?: string;
+  sourceOrigins?: string[];
   requires?: CatalogInstallPreview['changes'][number]['requires'];
 };
 type PackageReview = { revision: string; changes: PackageReviewChange[]; space?: ModInstallSpace };
@@ -152,6 +153,18 @@ function InstallSpace({ space, refresh }: { space: ModInstallSpace; refresh: () 
   );
 }
 
+export function DownloadOrigins({ origins }: { origins: string[] }) {
+  return (
+    <div className="grid gap-0.5 text-xs wrap-anywhere">
+      {origins.map((origin, index) => (
+        <div key={index}>
+          {index ? 'Mirror ' + index : 'Download'} · <bdi className="select-text">{origin}</bdi>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function InstallProgress({ progress }: { progress: PackageInstallProgress | undefined }) {
   if (progress?.phase !== 'downloading' && progress?.phase !== 'verifying') {
     return <Pending>{progress ? phaseLabel[progress.phase] : 'Waiting to check reviewed releases…'}</Pending>;
@@ -163,6 +176,12 @@ function InstallProgress({ progress }: { progress: PackageInstallProgress | unde
       <Pending>
         <span className="min-w-0 wrap-anywhere">
           {phaseLabel[phase]} {title} ({position} of {total})
+          {progress.sourceOrigin && (
+            <>
+              {' '}
+              · <bdi>{progress.sourceOrigin}</bdi>
+            </>
+          )}
         </span>
       </Pending>
       <Progress
@@ -235,7 +254,7 @@ function PackageInstallReview({
                 <span className="wrap-anywhere">{change.title}</span>
                 {version && <span className="text-muted-foreground wrap-anywhere">{version}</span>}
                 {change.enables && <span className="text-muted-foreground">Enables this package</span>}
-                {target && (
+                {(target || change.sha256) && (
                   <div className="w-full text-xs text-muted-foreground wrap-anywhere">
                     <code className="select-text">
                       {change.key} · {change.releaseId}
@@ -249,6 +268,7 @@ function PackageInstallReview({
                           .join(', ')}
                       </p>
                     )}
+                    {!!change.sourceOrigins?.length && <DownloadOrigins origins={change.sourceOrigins} />}
                     {change.sha256 && (
                       <NativeDisclosure label="SHA-256">
                         <code className="select-text text-xs">{change.sha256}</code>

@@ -1,3 +1,4 @@
+import { artifactSources, type PublishedArtifact } from '@rezics/distribution/artifacts';
 import type { ExtensionSubmission } from '@rezics/launcher-contract/registry';
 import { newId, routeOf } from '../route/route.ts';
 import { verifyExtensionSubmission } from './extension-verification.ts';
@@ -73,24 +74,14 @@ function releaseEvent(
   };
 }
 
-function validateArtifactUrl(artifactUrl: string) {
-  let url: URL;
+function validateArtifact(artifact: PublishedArtifact) {
   try {
-    url = new URL(artifactUrl);
+    artifactSources(artifact);
   } catch {
-    throw new ProblemError('invalid_request', { detail: 'Invalid artifact URL.' });
-  }
-  if (
-    url.protocol !== 'https:' ||
-    url.username ||
-    url.password ||
-    url.hash ||
-    artifactUrl.includes('\\') ||
-    !url.hostname
-  )
     throw new ProblemError('invalid_request', {
-      detail: 'Use a public HTTPS artifact URL without credentials or a fragment.',
+      detail: 'Use one to five distinct public HTTPS file locations with a common size and SHA-256.',
     });
+  }
 }
 
 function validatePublication(packageId: string, input: { package: LauncherPackage; release: LauncherRelease }) {
@@ -106,18 +97,19 @@ function validatePublication(packageId: string, input: { package: LauncherPackag
     throw new ProblemError('invalid_request', { detail: 'The normalized package title is too large.' });
   if ('artifacts' in release) {
     const targets = new Set<string>();
-    for (const { platform, arch, url } of release.artifacts) {
+    for (const artifact of release.artifacts) {
+      const { platform, arch } = artifact;
       const target = `${platform}/${arch}`;
       if (targets.has(target))
         throw new ProblemError('invalid_request', { detail: 'Supply one artifact per platform and architecture.' });
       targets.add(target);
-      validateArtifactUrl(url);
+      validateArtifact(artifact);
     }
     return titleKey;
   }
   if (pkg.kind === 'overlay-panel' && release.artifact.size > 16_384)
     throw new ProblemError('invalid_request', { detail: 'Overlay panel artifacts must fit within 16 KiB.' });
-  validateArtifactUrl(release.artifact.url);
+  validateArtifact(release.artifact);
   const seen = new Set<string>();
   for (const requirement of release.requires) {
     if (seen.has(requirement.packageId) || requirement.packageId === packageId)
@@ -194,6 +186,7 @@ export function publishLauncherRelease(
       version: release.version,
       compatibility: JSON.stringify(release.compatibility),
       artifact_url: artifact?.url ?? null,
+      artifact_mirrors: artifact && 'mirrors' in artifact && artifact.mirrors ? jsonParameter(artifact.mirrors) : null,
       artifact_size: artifact ? BigInt(artifact.size) : null,
       artifact_sha256: artifact?.sha256 ?? null,
       provenance: native ? jsonParameter(native.provenance) : null,

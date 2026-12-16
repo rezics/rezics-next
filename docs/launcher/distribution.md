@@ -16,6 +16,19 @@ See the [capability inventory](workbench.md#capabilities-and-gaps) for remaining
 The Launcher renderer ties each catalogue result and continuation to the requested selection and cursor.
 Changing either starts a fresh read. Retrying the same read can retain the last result for those operands.
 
+## Download locations
+
+Review the preferred download origin and any ordered mirror origins for every selected add-on or
+native game build. The shared [artifact reader](../../packages/distribution/ARTIFACTS.md) supports an
+exact GitHub Release and other public HTTPS file hosts. Reordering, adding or removing locations
+changes the installation revision. Confirming an old revision requires a fresh review.
+
+The transfer progress names the active origin. If the first copy is unavailable or its bytes fail
+verification, Launcher starts again from the next reviewed location. All attempts share the published
+size and SHA-256. Only a verified file can move from staging to the selected installation. Cancelling
+stops further attempts. No temporary redirect URLs appear in the review or progress.
+Modrinth packs and signed workbench extensions keep their own provider checks.
+
 ## Open-source games
 
 A curator can publish an exact native-game release with a declared source licence, a public GitHub repository,

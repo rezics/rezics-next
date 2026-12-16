@@ -428,6 +428,55 @@ test.skipIf(process.platform === 'win32')('does not inspect linked mod archives 
   await expect(launcher.minecraftModFolder(instance.id)).rejects.toThrow('The instance mods folder');
 });
 
+test('a curated preview shares one exact dependency and refuses a competing release at installation', async () => {
+  const ref = (packageId: string, releaseId = 'one') => ({ packageId, releaseId });
+  const root = ref('fixture.root');
+  const base = ref('fixture.base');
+  const graph: Record<string, (typeof root)[]> = {
+    [root.packageId]: [ref('fixture.left'), ref('fixture.right')],
+    'fixture.left': [base],
+    'fixture.right': [base],
+  };
+  const reads: string[] = [];
+  let downloads = 0;
+  const fetcher = (async (input: URL) => {
+    const url = new URL(input);
+    if (url.hostname !== 'catalog.example.invalid') {
+      downloads++;
+      throw new Error('Unexpected transfer');
+    }
+    const [, , , , packageId, , releaseId] = url.pathname.split('/');
+    if (!packageId) throw new Error('Missing package');
+    const kind = 'overlay-panel';
+    if (!releaseId) return Response.json({ id: packageId, title: packageId, publisher: 'Fixture', summary: '', kind });
+    reads.push(packageId);
+    return Response.json({
+      packageId,
+      id: releaseId,
+      version: releaseId,
+      compatibility: { kind, launcherRange: '>=0.1.0' },
+      requires: graph[packageId] ?? [],
+      artifact: { url: 'https://artifact.example.invalid/panel', size: 30, sha256: 'a'.repeat(64) },
+    });
+  }) as typeof fetch;
+  const { launcher } = await fixture(fetcher);
+  const { revision, changes } = await launcher.previewCatalogInstall(root);
+  expect(reads.filter((id) => id === base.packageId)).toHaveLength(1);
+  expect(changes.map(({ packageId }) => packageId)).toEqual([
+    base.packageId,
+    'fixture.left',
+    'fixture.right',
+    root.packageId,
+  ]);
+  expect(changes.slice(1, 3).map(({ requires }) => requires)).toEqual([[base], [base]]);
+  graph['fixture.right'] = [ref(base.packageId, 'two')];
+  await expect(launcher.installReviewedCatalogPackage(root, { revision })).rejects.toThrow(
+    'conflicting release versions',
+  );
+  expect(downloads).toBe(0);
+  expect(await launcher.listOverlayExtensions()).toEqual([]);
+});
+
 test('installs exact published artifacts, updates atomically, isolates instances, and toggles a mod', async () => {
   const mod = { id: 'fixture.mod', kind: 'minecraft-mod', title: 'Fixture Mod', summary: '', publisher: 'Fixture' };
   const panel = {

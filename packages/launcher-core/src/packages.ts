@@ -10,6 +10,7 @@ import {
   type PackageInstallControl,
   type ReleaseRef,
 } from '@rezics/launcher-contract';
+import { solvePackages } from '@rezics/distribution/solver';
 import { createHash } from 'node:crypto';
 import { copyFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
@@ -20,6 +21,7 @@ import {
   installedOverlayPanel,
   maxArtifactSize,
   overlayPanelDigest,
+  publishedDownload,
   readMinecraftMod,
   readOverlayPanel,
   type Artifact,
@@ -64,8 +66,7 @@ async function stageOverlayPanel(
 }
 
 function catalogArtifact(release: AddonCatalogRelease): Artifact {
-  const { url, size, sha256: digest } = release.artifact;
-  return { algorithm: 'sha256', url, size, digest };
+  return publishedDownload(release.artifact);
 }
 
 function modrinthArtifact(version: ModVersion): Artifact {
@@ -211,7 +212,7 @@ async function installPlan(
     const path = join(stage, `artifact-${index}`);
     const onTransfer =
       control?.report &&
-      ((phase: 'downloading' | 'verifying', bytes: number) =>
+      ((phase: 'downloading' | 'verifying', bytes: number, sourceOrigin?: string) =>
         reportPackageInstall(control, {
           phase,
           title: record.title.slice(0, 160),
@@ -219,6 +220,7 @@ async function installPlan(
           total: plan.length,
           bytes,
           totalBytes: artifact.size,
+          ...(sourceOrigin && { sourceOrigin }),
         }));
     onTransfer?.('downloading', 0);
     if (format === 'panel') {
@@ -292,16 +294,12 @@ export class Packages {
       string,
       Omit<Candidate, 'requires'> & { requires: { id: string; releaseId: string }[] }
     >();
-    const selected = new Map<string, string>();
     async function visit(this: Packages, item: ReleaseRef) {
       signal?.throwIfAborted();
-      const previous = selected.get(item.packageId);
-      if (previous) {
-        if (previous !== item.releaseId) throw new Error('The package requires conflicting release versions.');
-        return;
-      }
-      if (selected.size >= dependencyLimit) throw new Error('This package requires too many releases.');
-      selected.set(item.packageId, item.releaseId);
+      // Every curated edge pins a release. Keep the first exact read per package and give the
+      // solver every incoming edge, including repeats, diamonds and competing release IDs.
+      if (candidates.has(item.packageId)) return;
+      if (candidates.size >= dependencyLimit) throw new Error('This package requires too many releases.');
       const [release, pkg] = await Promise.all([
         this.catalog.exact(item, signal),
         this.catalog.package(item.packageId, signal),
@@ -313,7 +311,6 @@ export class Packages {
         throw new Error('The Overlay panel exceeds the supported size.');
       }
       if (release.artifact.size > maxArtifactSize) throw new Error('The package exceeds the supported size.');
-      for (const required of release.requires) await visit.call(this, required);
       candidates.set(item.packageId, {
         id: item.packageId,
         releaseId: release.id,
@@ -324,10 +321,21 @@ export class Packages {
         conflicts: [],
         artifact: catalogArtifact(release),
       });
+      for (const required of release.requires) await visit.call(this, required);
     }
     await visit.call(this, ref);
     signal?.throwIfAborted();
-    const plan = [...candidates.values()];
+    const resolution = solvePackages({
+      roots: [ref],
+      candidates: [...candidates.values()].map(({ id, releaseId, requires }) => ({
+        packageId: id,
+        releaseId,
+        requires: requires.map(({ id, releaseId }) => ({ packageId: id, releaseId })),
+      })),
+    });
+    if (resolution.status === 'limit') throw new Error('This package requires too many releases.');
+    if (resolution.status !== 'resolved') throw new Error('The package requires conflicting release versions.');
+    const plan = resolution.selected.map(({ packageId }) => candidates.get(packageId)!);
     verifyInstalled(replaceInstalled(installed, plan.map(installRecord)));
     const installedById = new Map(installed.map((record) => [record.id, record]));
     const changes = plan.map(({ id: packageId, releaseId, title, version, artifact, requires }) => {
@@ -357,6 +365,7 @@ export class Packages {
         action,
         size: artifact.size,
         sha256: artifact.digest,
+        sourceOrigins: [artifact.url, ...(artifact.mirrors ?? [])].map((url) => new URL(url).origin),
         requires: requires.map(({ id, releaseId }) => ({ packageId: id, releaseId })),
         ...(existing && { installedVersion: existing.version }),
         ...(action === 'replace' && existing?.enabled === false && { enables: true as const }),

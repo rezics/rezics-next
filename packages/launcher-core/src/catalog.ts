@@ -1,3 +1,4 @@
+import { artifactSources, maxArtifactMirrors, type PublishedArtifact } from '@rezics/distribution/artifacts';
 import {
   openSourceLicenses,
   type CatalogPackage,
@@ -22,8 +23,17 @@ const identifier = v.object({
   subjectId: v.exactOptional(v.string()),
 });
 const releaseIdentity = { id: releaseId, packageId, version: v.string() };
+function validSources(artifact: PublishedArtifact) {
+  try {
+    artifactSources(artifact);
+    return true;
+  } catch {
+    return false;
+  }
+}
 const artifact = {
   url,
+  mirrors: v.exactOptional(v.pipe(v.array(url), v.minLength(1), v.maxLength(maxArtifactMirrors))),
   size: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
   sha256: v.pipe(v.string(), v.regex(/^[a-fA-F0-9]{64}$/u)),
 };
@@ -33,7 +43,7 @@ const addonRelease = v.object({
     v.object({ kind: v.literal('overlay-panel'), launcherRange: v.string() }),
     v.object({ kind: v.literal('minecraft-mod'), gameVersion: v.string(), loader: v.literal('fabric') }),
   ]),
-  artifact: v.object(artifact),
+  artifact: v.pipe(v.object(artifact), v.check(validSources)),
   requires: v.pipe(v.array(releaseRef), v.maxLength(64)),
 });
 export const openSourceArtifactSchema = v.strictObject({
@@ -74,7 +84,12 @@ const openSourceRelease = v.strictObject({
     license: v.picklist(openSourceLicenses),
   }),
   artifacts: v.pipe(
-    v.array(openSourceArtifactSchema),
+    v.array(
+      v.pipe(
+        openSourceArtifactSchema,
+        v.check((build) => validSources(build)),
+      ),
+    ),
     v.minLength(1),
     v.maxLength(4),
     v.check((builds) => new Set(builds.map(({ platform, arch }) => `${platform}:${arch}`)).size === builds.length),

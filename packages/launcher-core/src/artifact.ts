@@ -1,15 +1,24 @@
+import {
+  ArtifactVerificationError,
+  consumeArtifact,
+  type ArtifactSource,
+  type PublishedArtifact,
+} from '@rezics/distribution/artifacts';
 import { minecraftLoaderNames, type MinecraftLoader, type OverlayPanel } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
-import { constants, createWriteStream } from 'node:fs';
+import { constants } from 'node:fs';
 import { open, readFile } from 'node:fs/promises';
-import { Readable, Transform } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
+import { Readable } from 'node:stream';
 import { parse as parseToml } from 'smol-toml';
 import * as v from 'valibot';
 import { readZipEntry, withZipFile } from './zip-read.ts';
 
 export type ArtifactFingerprint = { size: number; digest: string; algorithm: 'sha256' | 'sha512' };
-export type Artifact = ArtifactFingerprint & { url: string; sha1?: string };
+export type Artifact = ArtifactFingerprint & { url: string; sha1?: string; catalogue?: true; mirrors?: string[] };
+
+export function publishedDownload({ url, mirrors, size, sha256 }: PublishedArtifact): Artifact {
+  return { catalogue: true, algorithm: 'sha256', url, size, digest: sha256, ...(mirrors && { mirrors }) };
+}
 export const maxArtifactSize = 2_147_483_648;
 
 export async function hashArtifactFile(
@@ -50,7 +59,7 @@ export async function downloadArtifact(
   artifact: Artifact,
   target: string,
   cancellation?: AbortSignal,
-  onTransfer?: (phase: 'downloading' | 'verifying', bytes: number) => void,
+  onTransfer?: (phase: 'downloading' | 'verifying', bytes: number, sourceOrigin?: string) => void,
 ) {
   if (
     !Number.isSafeInteger(artifact.size) ||
@@ -62,10 +71,76 @@ export async function downloadArtifact(
     throw new Error('The package has invalid artifact metadata.');
   }
 
-  let url = checkedUrl(artifact.url);
-  const expectedSha1 = artifact.sha1?.toLowerCase();
-  const timeout = AbortSignal.timeout(300_000);
-  const signal = cancellation ? AbortSignal.any([cancellation, timeout]) : timeout;
+  cancellation?.throwIfAborted();
+  // Only this exclusive staging descriptor receives attempts. A retry never opens an existing target.
+  const handle = await open(target, 'wx', 0o600);
+  let attempted = false;
+  async function verify(chunks: AsyncIterable<Uint8Array>, signal: AbortSignal, source?: ArtifactSource) {
+    signal.throwIfAborted();
+    const origin = source ? new URL(source.url).origin : undefined;
+    if (attempted) {
+      await handle.truncate(0);
+    }
+    if (origin) onTransfer?.('downloading', 0, origin);
+    attempted = true;
+    const digest = createHash(artifact.algorithm);
+    const sha1 = artifact.sha1 ? createHash('sha1') : undefined;
+    let size = 0;
+    let lastReport = -Infinity;
+    for await (const chunk of chunks) {
+      signal.throwIfAborted();
+      if (size + chunk.byteLength > artifact.size)
+        throw new ArtifactVerificationError('The artifact is larger than the published size.');
+      let offset = 0;
+      while (offset < chunk.byteLength) {
+        signal.throwIfAborted();
+        const { bytesWritten } = await handle.write(chunk, offset, chunk.byteLength - offset, size + offset);
+        if (!bytesWritten) throw new Error('Unable to write the staged artifact.');
+        offset += bytesWritten;
+      }
+      size += chunk.byteLength;
+      digest.update(chunk);
+      sha1?.update(chunk);
+      if (onTransfer && performance.now() - lastReport >= 125) {
+        lastReport = performance.now();
+        onTransfer('downloading', size, origin);
+      }
+    }
+    signal.throwIfAborted();
+    onTransfer?.('verifying', size, origin);
+    if (size !== artifact.size || digest.digest('hex') !== artifact.digest.toLowerCase())
+      throw new ArtifactVerificationError('The artifact does not match the published size and digest.');
+    if (sha1 && sha1.digest('hex') !== artifact.sha1!.toLowerCase())
+      throw new ArtifactVerificationError('The artifact does not match the published SHA-1 digest.');
+    await handle.sync();
+    signal.throwIfAborted();
+  }
+  try {
+    if (artifact.catalogue) {
+      if (artifact.algorithm !== 'sha256') throw new Error('Catalogue artifacts require SHA-256.');
+      await consumeArtifact(
+        {
+          url: artifact.url,
+          ...(artifact.mirrors && { mirrors: artifact.mirrors }),
+          size: artifact.size,
+          sha256: artifact.digest,
+        },
+        { fetcher, signal: cancellation },
+        verify,
+      );
+    } else {
+      const timeout = AbortSignal.timeout(300_000);
+      const signal = cancellation ? AbortSignal.any([cancellation, timeout]) : timeout;
+      await verify(await providerStream(fetcher, artifact.url, signal), signal);
+    }
+  } finally {
+    await handle.close();
+  }
+}
+
+// Provider adapters retain their own redirect and origin policies for every request.
+async function providerStream(fetcher: typeof fetch, address: string, signal: AbortSignal) {
+  let url = checkedUrl(address);
   for (let hop = 0; hop < 6; hop++) {
     signal.throwIfAborted();
     const response = await fetcher(url, { redirect: 'manual', signal });
@@ -80,40 +155,7 @@ export async function downloadArtifact(
       await response.body?.cancel();
       throw new Error(`Artifact download failed (${response.status}).`);
     }
-    const digest = createHash(artifact.algorithm);
-    const sha1 = expectedSha1 ? createHash('sha1') : undefined;
-    let size = 0;
-    let lastReport = -Infinity;
-    const check = new Transform({
-      transform(chunk: Buffer, _encoding, callback) {
-        size += chunk.length;
-        if (size > artifact.size) return callback(new Error('The artifact is larger than the published size.'));
-        digest.update(chunk);
-        sha1?.update(chunk);
-        if (onTransfer) {
-          const now = performance.now();
-          if (now - lastReport >= 125) {
-            lastReport = now;
-            onTransfer('downloading', size);
-          }
-        }
-        callback(null, chunk);
-      },
-    });
-    await pipeline(
-      Readable.from(response.body),
-      check,
-      createWriteStream(target, { flags: 'wx', mode: 0o600, flush: true }),
-      { signal },
-    );
-    onTransfer?.('verifying', size);
-    if (size !== artifact.size || digest.digest('hex') !== artifact.digest.toLowerCase()) {
-      throw new Error('The artifact does not match the published size and digest.');
-    }
-    if (sha1 && sha1.digest('hex') !== expectedSha1) {
-      throw new Error('The artifact does not match the published SHA-1 digest.');
-    }
-    return;
+    return Readable.from(response.body);
   }
   throw new Error('The artifact download redirected too many times.');
 }

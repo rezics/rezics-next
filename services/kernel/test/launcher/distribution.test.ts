@@ -115,7 +115,15 @@ const guide = {
   id: 'guide-1',
   version: '1.0.0',
   compatibility: { kind: 'overlay-panel', launcherRange: '^1.0.0' },
-  artifact: { url: 'https://example.test/guide.json', size: 123, sha256: 'a'.repeat(64) },
+  artifact: {
+    url: 'https://example.test/guide.json',
+    mirrors: [
+      'https://github.com/example/guide/releases/download/v1/guide.json',
+      'https://backup.example.test/guide.json',
+    ],
+    size: 123,
+    sha256: 'a'.repeat(64),
+  },
   requires: [],
 };
 
@@ -140,6 +148,24 @@ test('curated releases use native authorization, immutable publish, exact read a
     400,
     'invalid_request',
   );
+
+  for (const mirrors of [
+    [guide.artifact.url],
+    ['https://EXAMPLE.test:443/guide.json'],
+    ['https://user:password@example.test/panel'],
+    ['http://fallback.example.test/panel'],
+    ['https://github.com/example/panel/releases/latest'],
+    Array.from({ length: 5 }, (_, index) => 'https://backup.example.test/' + index),
+  ]) {
+    await status(
+      await fixture.send('steward', 'POST', releases, {
+        package: pkg,
+        release: { ...guide, artifact: { ...guide.artifact, mirrors } },
+      }),
+      400,
+      'invalid_request',
+    );
+  }
 
   const key = randomUUID();
   expect(await status(await fixture.send('steward', 'POST', releases, body, key), 201)).toEqual(guide);
@@ -242,6 +268,7 @@ test('publishes and reads an exact native game release with two verified build i
         platform: 'win32',
         arch: 'arm64',
         url: 'https://example.test/puzzle-windows.exe',
+        mirrors: ['https://github.com/example/fixture-puzzle/releases/download/v1.0.0/puzzle-windows.exe'],
         size: 240,
         sha256: 'c'.repeat(64),
       },
@@ -256,6 +283,7 @@ test('publishes and reads an exact native game release with two verified build i
     { ...release, provenance: { ...release.provenance, license: 'CC-BY-NC-4.0' } },
     { ...release, artifacts: [release.artifacts[0], { ...release.artifacts[1], platform: 'linux', arch: 'x64' }] },
     { ...release, artifacts: [{ ...release.artifacts[0], url: 'https://user@example.test/puzzle' }] },
+    { ...release, artifacts: [{ ...release.artifacts[0], mirrors: ['https://example.test/puzzle-linux'] }] },
     { ...release, requires: [{ packageId: pkg.id, releaseId: guide.id }] },
     { ...release, packageId: pkg.id },
   ]) {

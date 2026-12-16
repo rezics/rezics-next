@@ -15,7 +15,7 @@ import { constants } from 'node:fs';
 import { chmod, copyFile, mkdir, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import * as v from 'valibot';
-import { downloadArtifact, hashArtifactFile, maxArtifactSize } from '../artifact.ts';
+import { downloadArtifact, hashArtifactFile, maxArtifactSize, publishedDownload } from '../artifact.ts';
 import { CatalogRequestError, openSourceArtifactSchema, type Catalog } from '../catalog.ts';
 import { instanceFolder } from '../instance-files.ts';
 import { reportPackageInstall } from '../installed.ts';
@@ -239,7 +239,7 @@ export class OpenSourceGames {
       : await this.confirm(ref, signal);
     if (activation && expected) requireActivationReview(activation, review, expected);
     const { artifact, release, package: pkg } = review;
-    const onTransfer = (phase: 'downloading' | 'verifying', bytes: number) =>
+    const onTransfer = (phase: 'downloading' | 'verifying', bytes: number, sourceOrigin?: string) =>
       reportPackageInstall(control, {
         phase,
         title: pkg.title,
@@ -247,6 +247,7 @@ export class OpenSourceGames {
         total: 1,
         bytes,
         totalBytes: artifact.size,
+        ...(sourceOrigin && { sourceOrigin }),
       });
     return this.instances.installOpenSourceGame(
       instanceId(ref, artifact),
@@ -344,13 +345,7 @@ export class OpenSourceGames {
     signal?: AbortSignal,
     onTransfer?: Parameters<typeof downloadArtifact>[4],
   ) {
-    await downloadArtifact(
-      this.fetcher,
-      { url: artifact.url, size: artifact.size, algorithm: 'sha256', digest: artifact.sha256 },
-      file,
-      signal,
-      onTransfer,
-    );
+    await downloadArtifact(this.fetcher, publishedDownload(artifact), file, signal, onTransfer);
     signal?.throwIfAborted();
   }
 }
