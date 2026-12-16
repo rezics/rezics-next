@@ -96,6 +96,13 @@ python3 -B services/kernel/test/performance/support/place.py --primary 0-10 --pu
 python3 -B services/kernel/test/performance/support/place.py --primary 0-10 --publisher 12-15
 ```
 
+To test contention without adding or removing CPUs, compare `--reserve 0`
+with `--reserve 2` in place of both explicit CPU lists. The first shares
+the full assignment. The second sets aside two logical CPUs for publication
+and uses every other assigned CPU for the primary. Report the actual masks,
+the shared quota and the two observed CPU bills, including through drain.
+Holding the machine fixed can expose a loss of foreground capacity.
+
 Use only CPUs already assigned to the managed run. The launcher rejects
 partial overlap and splitting physical siblings between roles. The
 [sampler](../../../scripts/performance/native-capacity.mjs) checks actual CPU sets
