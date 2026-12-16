@@ -512,3 +512,74 @@ which exact membership and rank evidence are needed.
 The [reducer](models/seal_prices.py) requires the original observation and
 source digests. Run `python3 seal_prices.py CONTROL/commands-32c29d0-seal --out .`
 in the models directory on the original return.
+
+## When does a new original force another physical search?
+
+Measure a failed proof, the number of visitors encountering it, the
+physical point-in-time searches (PITs) opened and the number of pairs
+sealed. Each measures different work. One new original can move a shared
+clock. Several visitors can encounter that change and commission several
+replacements. Many of these compete for the same first-page position.
+Signed Next must continue on its original cut or take the existing
+restart path. Each request still needs a current disclosure decision.
+
+Use the [same instrumented windows](creation-service.md#does-the-faster-predicate-give-the-writer-enough-time).
+On one listener count PIT opens, pairs reaching the final seal, and
+confirmed uses by page. Include attempts that subsequently lost custody.
+Use the issuer's 100 ms bins for refusals by page start. Count a failed
+destination with Detail in the [complete visit record](models/visit_balance.csv).
+Each offer lasts 60 s. The [listener data](models/rank_rebuilds.csv) include
+ordinary renewal of the five-second reuse interval.
+
+| A arm | PITs | Sealed | Page 503s in first 2 s / later | Input change observations |
+| --- | ---: | ---: | ---: | ---: |
+| Phase, mixed 1 | 118 | 50 | 255 / 550 | 6 |
+| Phase, reads 2 and 3 | 22 / 20 | 22 / 20 | 15 / 0 and 0 / 0 | 0 / 0 |
+| Phase, mixed 4 | 81 | 46 | 79 / 185 | 4 |
+| Point, mixed 1 | 113 | 56 | 243 / 774 | 6 |
+| Point, reads 2 and 3 | 20 / 20 | 20 / 20 | 2 / 0 and 0 / 0 | 0 / 0 |
+| Point, mixed 4 | 77 | 47 | 144 / 336 | 5 |
+
+### Is the title clock the only changed input?
+
+In `shadowCostB`, calculate a second digest in the same SQL observation,
+removing only `point.revision` from each holder and the direct keyword.
+Keep the complete digest in the decision. Count comparisons where stock
+and parent still qualify but a stamp differs. A title-only difference
+requires an identical second digest and an identical independent rating
+digest. The observations include concurrent calls on one shared slot.
+They cannot be counted as unique changes or as guaranteed savings.
+
+| B mixed window | Title alone / all changed comparisons | PITs | Sealed | First or Next 503s after 2 s |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 15 / 19 | 118 | 73 | 208 |
+| 2 | 8 / 8 | 74 | 39 | 128 |
+| 3 | 11 / 16 | 104 | 67 | 243 |
+
+On C, hold two real signed Books and their direct keyword fixed after
+Links settlement. A failed original in one Book's home leaves both the
+full clock and the public input digest unchanged. A distinct successful
+original in that same home changes both. Test any narrower dependency
+against a change to an existing member, a mixed transaction, current
+identity and a withdrawal. Keep the general observer for populations,
+absence, aliases and arbitrary relationships. A membership change can
+still affect Search even when no displayed holder changes.
+
+### Can the visitors arriving during replacement share the wait?
+
+In `rosterCostB` keep the complete prior input comparison without the
+second diagnostic digest. A previously published request can put at
+most eight matching arrivals behind one existing First issuer. Each
+group needs a Normal grant. Charge each extra request a waiting position
+before dispatch. On wake every visitor reopens an eligible publication
+or takes the ordinary path. No response or cursor belongs to another
+visitor. The first-ever opening and unrelated predicates remain separate.
+
+Over three B mixed windows there were 196 PIT opens and 67 seals. Page
+refusals after the first two seconds totaled 210, compared with 579 in
+the digest study. The first two seconds still lost 266 requests across
+the three windows. The second digest adds work to the earlier series
+and the inputs differ between deployments. The measured reduction in
+rebuilds needs a paired comparison on A and separate startup evidence.
+Across all three offers, [both public indexes](models/public_discovery.csv)
+served all 24 probes with timely acknowledgements. The API still failed.

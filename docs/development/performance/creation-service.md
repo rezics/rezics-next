@@ -8,6 +8,10 @@ result or a late commit cannot substitute for a successful visit.
 
 ## Which constraint survived integration?
 
+The [command and listener comparison](#does-the-faster-predicate-give-the-writer-enough-time)
+separates client occupancy, PostgreSQL execution, time runnable and the
+work added by a new original under the same read arrival rate.
+
 At `8851ca1128e5f`, run the ordinary service on A without the price
 observers. Retain S placement, four writers, 16 HTTP sessions, 18 worker
 sessions, durable PostgreSQL with 256 MiB of shared buffers and both
@@ -1862,3 +1866,93 @@ python3 -B models/creation_cohorts.py initial bindFirstC="$E/bindFirstC/data"
 python3 -B models/creation_cohorts.py visitors burstMixB="$E/burstMixB/data"
 python3 -B models/creation_cohorts.py checkpoint terminalRollB="$E/terminalRollB/data"
 ```
+
+## Does the faster predicate give the writer enough time?
+
+On A at `62ad8f5691ae6`, compare the ordinary population predicate
+(`phaseCostA`) with the [keyed check](parallel-diagnosis.md#does-that-dependency-matter-without-a-forced-conflict)
+in `pointCostA`. Each fresh deployment keeps four listeners, four writer
+positions, 16 foreground database sessions, 18 worker sessions and the
+two physical indexes. On the same growing database run 60 s each of 105
+creates/s, 1,050 mixed arrivals/s, two controls of 945 reads/s and another
+1,050 mixed arrivals/s. The controls preserve the requested Detail and ranked
+journeys, including the destinations. They do not restore displaced successes.
+
+Charge every writer permit through release. For the diagnostic only, bind
+each application's client to its own database backend by private check
+membership and namespace PID. Hold its scheduling counters open for that
+lifetime. Charge one uninterrupted interval from submission to final ready
+for overlapping queries. Count the initial grant and installation group
+together. Use the listener role for requests and the delivery role for
+workers. No partition, actor, SQL text or payload enters the aggregate.
+Assign 600 ms bins by their end, bound each offer by the nearest starting
+sample and its settled drain, and keep the sampling costs. A backend lost
+in flight leaves its class unpriced. Its CPU remains in the machine totals.
+These nested costs and application callbacks can overlap. In particular
+the writer's database intervals also include account work before acquisition.
+
+| Run and arm | Timely creates/s | Aborts per original | Held ms | Writer PG CPU ms | Of which install ms | Writer PG runnable ms | Worker PG CPU ms | In-offer CPU pressure |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Phase, writes | 98.43 | 0.178 | 33.35 | 18.37 | 12.35 | 3.87 | 17.25 | 18.55% |
+| Phase, mixed 1 | 83.68 | 0.078 | 47.53 | 18.37 | 12.35 | 11.42 | 18.19 | 45.53% |
+| Phase, mixed 4 | 86.47 | 0.088 | 46.03 | 18.23 | 12.28 | 10.49 | 18.16 | 43.03% |
+| Point, writes | 94.97 | 0.180 | 38.27 | 20.20 | 13.52 | 4.69 | 19.23 | 21.57% |
+| Point, mixed 1 | 76.67 | 0.074 | 51.91 | 19.23 | 12.91 | 13.34 | 20.02 | 47.51% |
+| Point, mixed 4 | 82.52 | 0.074 | 47.85 | 18.49 | 12.46 | 11.30 | 18.94 | 44.35% |
+
+Times are per physical original, including failed attempts. Pressure is
+the fraction of the in-offer sample interval with at least one runnable
+task waiting. No interval recorded local CPU throttling. In the first
+matched pair file refaults rose from 602 to 3,111, while memory pressure
+remained below 0.1%. See the [raw totals](models/command_service.csv).
+
+The prediction from C failed on A. Even granting each avoided retry the
+cost of a whole average original would recover less than 0.7 occupied
+ms per original in either mixed comparison. The first mixed window used
+0.86 more writer PG CPU ms, 1.92 more writer runnable ms and 1.83 more
+worker PG CPU ms. The first difference was already larger in the writes
+control. The paired read prices stayed close. In the second mixed window
+the respective increases were 0.26, 0.81 and 0.78 ms. This distinguishes
+the narrow dependency removed on C from a change in the service price
+of surviving work. Independent deployments cannot assign all those
+differences to the predicate.
+
+Subtract the adjacent read control's full CPU through drain before
+dividing by physical births. At the same prices and perfect timeliness,
+100/s would need the following cores including those reads.
+
+| Mixed arm | Adjacent read cores | Incremental CPU ms | Cores at 100/s | Held ms above 40 |
+| --- | ---: | ---: | ---: | ---: |
+| Phase 1 | 3.948 | 60.23 | 9.97 | 7.53 |
+| Phase 4 | 3.850 | 57.48 | 9.60 | 6.03 |
+| Point 1 | 3.968 | 67.83 | 10.75 | 11.91 |
+| Point 4 | 3.860 | 60.58 | 9.92 | 7.85 |
+
+Keep the earlier [higher-price stress cases](#what-must-change-together-for-creation-to-reach-the-floor).
+At 105/s the per-position budget falls to 38.10 ms. At 51.91 ms
+and 100/s at least 5.19 positions are occupied on average, with no
+allowance for bursts. A six-position experiment has to keep the new
+price below 60 ms while serving all reads, funding every queue, and
+settling every physical copy. Wider admission alone cannot meet the
+target if that joint price rises too far.
+
+The four mixed [windows](models/window_service.csv) delivered all 19,828
+physical originals to both indexes on time. All 23 acknowledged
+[public probes](models/public_discovery.csv) found both, with seven other
+probes rejected at creation. All four windows failed the API requirement.
+Every read control also had refusals. Count these explicitly in the
+[visit balance](models/visit_balance.csv).
+
+### Would retaining every database plan change the decision?
+
+Repeat on B with an ordinary 105/s creation offer then two mixed windows.
+Force generic plans for the private application and worker connections in
+`planCostB` only. Compared with `phaseCostB`, whole CPU ms per physical
+original including reads went from 92.84 to 88.23 and 86.59 to 89.29.
+Permit ms went from 32.26 to 29.66 and 30.47 to 31.99. Refusals went
+from 952 to 796 and 267 to 322. Keep normal plan selection.
+
+Recompute with `python3 -B models/command_service.py NAME=RETURNED_DIRECTORY`
+for each complete series. Use the same arguments to
+`python3 -B models/rank_rebuilds.py` to count the [physical openings and
+successful pairs](models/rank_rebuilds.csv) in the same offers.

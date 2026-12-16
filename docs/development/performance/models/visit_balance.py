@@ -58,7 +58,7 @@ def pressure(starts, finishes, lo, hi, places, horizon):
 def measure(label, path):
     start, arm = score(label, path)
     report = read(path / 'report.json')
-    if (arm['profile'] not in ('book-journey', 'create-only') or arm['wrong']
+    if (arm['profile'] not in ('book-journey', 'book-reads', 'create-only') or arm['wrong']
             or report['unfinished'] or report['clientFailureRetries'] or arm['seconds'] < 10):
         raise ValueError('Require settled, exact visits without retries')
     starts, finishes, failures, steps, valid = (Counter() for _ in range(5))
