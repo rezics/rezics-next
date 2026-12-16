@@ -38,8 +38,8 @@ export const RELEASE_FORMAT = 'https://rezics.com/definitions/release/1';
 export const RELEASE_LIMITS = {
   types: 1024,
   properties: 4096,
-  propertiesPerType: 64,
-  facetsPerType: 18,
+  propertiesPerType: 96,
+  facetsPerType: 64,
   contexts: 256,
   defaultsPerContext: 64,
   bytes: 4 * 1024 * 1024,

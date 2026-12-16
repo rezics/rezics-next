@@ -2358,7 +2358,7 @@ A B-tree point probe examines O(1) rows and O(log size) blocks; range retrieval 
 The table gives the supported indexed access shape, not a promise that PostgreSQL always chooses it; a possible partition scan is identified explicitly.
 Fact indexes have size up to N times F, so write `L = log(N(1 + F))`; with bounded F this is O(log N).
 Command history can grow without new subjects: let H count receipts/outbox/write-basis rows and `C = log(2 + H)`; it cannot honestly be bounded by N alone.
-For variable-size subject payloads add B shared blocks, where B is the total payload blocks read or written (including the receipt); growth checks hold B fixed. Structural validation caps decimal strings at 127 characters and time years at 16 digits, so every value has a fixed maximum size. Bounds assume fixed payload sizes; definition validation enforces a 4 MiB release limit before publishing, with 1,024 types, 4,096 properties and 64 properties per type, and validates cold reads too. A cold read is linear in the release's canonical bytes and happens once per digest per process. A warm cache, keyed by digest, serves later requests from the validated body. Those requests touch the subject's type and the properties on its facts; they do not iterate the release. Their rows, blocks and statements are constant in M.
+For variable-size subject payloads add B shared blocks, where B is the total payload blocks read or written (including the receipt); growth checks hold B fixed. Structural validation caps decimal strings at 127 characters and time years at 16 digits, so every value has a fixed maximum size. Bounds assume fixed payload sizes; definition validation enforces a 4 MiB release limit before publishing, with 1,024 types, 4,096 properties and 96 properties per type, and validates cold reads too. A cold read is linear in the release's canonical bytes and happens once per digest per process. A warm cache, keyed by digest, serves later requests from the validated body. Those requests touch the subject's type and the properties on its facts; they do not iterate the release. Their rows, blocks and statements are constant in M.
 Each write command refuses more than 512 submitted facts before SQL. The subject's `current_facts` cap counts descriptive facts only. Each slot's `log_seq` stops at 33, and only an expand row may use 33. Term corrections allocate fresh immutable
 slots and use indexed current heads, so current reads do not fold old term history. Head pointers and revision
 field/language support locators contain no text; term text retains the existing fact producer/minimizer plumbing.
@@ -3783,7 +3783,7 @@ current or historical roots' directory entries.
   indexed seeks, each examining at most `q` candidate edges, with no catalogue-wide
   filtering or sort. Ordinary short label/ID tuples occupy one edge, so a page
   uses one range seek. Body fill uses at most 20 entry points; the cursor adds one.
-  Exact reads use one entry point and at most 64 property points, independent of
+  Exact reads use one entry point and at most 96 property points, independent of
   total Releases, Types and history. Transferred bodies are at most `(21 + 64)B`
   for these conservative composed bounds; summaries contain no property bodies.
 - Native directory continuation: one progress lock, one 65-row member range,
@@ -3830,16 +3830,16 @@ No definitions, detail reader, relation writer or index are added here.
 
 ### Qualified list work context Cost
 
-For k <= 100 raw original keys, immutable Type admission bounds each subject to 64 properties. The existing ordered
+For k <= 100 raw original keys, immutable Type admission bounds each subject to 96 properties. The existing ordered
 Global outbound range seeks `(route, subject_id, property, context_id, filter_value)` and reads LIMIT 4 per relation
-property, at most 256 locators per hit. Its checkpoint must cover that source's write position, and each locator must
+property, at most 384 locators per hit. Its checkpoint must cover that source's write position, and each locator must
 match current source revision/security. These rows are locators, never qualifier authority. Across the whole hit,
 only four creator and four association candidate locators open selected slots; generic facts independently retain
-three locators for each of four configured properties (at most 12). All time/descriptive slots add at most 64 more
-addresses, giving a conservative ceiling of 84 slot resolutions per hit per observation. Each 256-slot batch reads
+three locators for each of four configured properties (at most 12). All time/descriptive slots add at most 96 more
+addresses, giving a conservative ceiling of 116 slot resolutions per hit per observation. Each 256-slot batch reads
 the current heads and compact histories together. Candidate and disclosure queries accept up to 256 selected entries
-at a time. Each resolver retains the existing 33 compact log / 32 selection bound (2,772 compact log rows or
-2,688 selected rows per hit). Exact provenance reads
+at a time. Each resolver retains the existing 33 compact log / 32 selection bound (3,828 compact log rows or
+3,712 selected rows per hit). Exact provenance reads
 are grouped by native home and chunked at 256 candidate/revision keys. No history or degree-dependent scan occurs.
 
 Only four statements per category reach related preparation: at most 12 mains plus 48 qualifier item keys, plus

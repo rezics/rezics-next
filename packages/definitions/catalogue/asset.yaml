@@ -1,9 +1,10 @@
 id: https://rezics.com/catalogue/asset
 name: asset
-version: 1.0.0
+version: 1.1.0
 description: Reusable creative assets, game elements, distributable packages and their versions.
 prefixes:
   linkml: https://w3id.org/linkml/
+  wd: http://www.wikidata.org/entity/
   schema: http://schema.org/
   rezics: https://rezics.com/vocab/
 default_range: string
@@ -16,6 +17,7 @@ imports:
   - game
   - software
   - anime
+  - character
 classes:
   ReusableWork:
     abstract: true
@@ -40,6 +42,52 @@ classes:
     is_a: ReusableWork
     slots:
       - assetKind
+      - assetSubtype
+      - creationTool
+      - triangleCount
+      - vertexCount
+      - meshCount
+      - materialCount
+      - boneCount
+      - morphTargetCount
+      - lodLevel
+      - uvSetCount
+      - skinningMethod
+      - pixelWidth
+      - pixelHeight
+      - colorSpace
+      - bitDepth
+      - textureChannel
+      - alphaMode
+      - textureCompression
+      - shaderLanguage
+      - renderPipeline
+      - shadingModel
+      - frameRate
+      - frameCount
+      - clipDuration
+      - loopMode
+      - spriteColumns
+      - spriteRows
+      - maxParticles
+      - particleLifetime
+      - emissionRate
+      - simulationSpace
+      - blendMode
+      - sampleRate
+      - audioChannels
+      - audioCodec
+      - uiFramework
+      - fontFamily
+      - fontWeight
+      - scriptLanguage
+      - projectionMode
+      - usesRig
+      - usesTexture
+      - usesMaterial
+      - usesShader
+      - animatedBy
+      - replacesAsset
       - assetUsedIn
       - depicts
       - realizes
@@ -54,7 +102,7 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [rezics:assetKind, rezics:licenseName, schema:encodingFormat, schema:author]
-      facets: assetKind licenseName encodingFormat keywords author contributor assetUsedIn depicts realizes usesAsset variantOf isBasedOn compatibleWith datePublished inLanguage distributedOn genre partOfSeries
+      facets: assetKind licenseName encodingFormat keywords author contributor assetUsedIn depicts realizes usesAsset variantOf isBasedOn compatibleWith datePublished inLanguage distributedOn genre partOfSeries assetSubtype creationTool triangleCount vertexCount meshCount materialCount boneCount morphTargetCount lodLevel uvSetCount skinningMethod pixelWidth pixelHeight colorSpace bitDepth textureChannel alphaMode textureCompression shaderLanguage renderPipeline shadingModel frameRate frameCount clipDuration loopMode spriteColumns spriteRows maxParticles particleLifetime emissionRate simulationSpace blendMode sampleRate audioChannels audioCodec uiFramework fontFamily fontWeight scriptLanguage projectionMode usesRig usesTexture usesMaterial usesShader animatedBy replacesAsset
       schema_org_type: https://schema.org/CreativeWork
   AssetVersion:
     is_a: AssetRecord
@@ -67,13 +115,14 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [rezics:assetKind, rezics:versionLabel, schema:encodingFormat, rezics:licenseName]
-      facets: encodingFormat versionLabel assetKind licenseName versionOfAsset keywords author contributor assetUsedIn depicts realizes usesAsset variantOf isBasedOn compatibleWith datePublished inLanguage distributedOn
+      facets: encodingFormat versionLabel assetKind licenseName versionOfAsset keywords author contributor assetUsedIn depicts realizes usesAsset variantOf isBasedOn compatibleWith datePublished inLanguage distributedOn assetSubtype creationTool triangleCount vertexCount meshCount materialCount boneCount morphTargetCount lodLevel uvSetCount skinningMethod pixelWidth pixelHeight colorSpace bitDepth textureChannel alphaMode textureCompression shaderLanguage renderPipeline shadingModel frameRate frameCount clipDuration loopMode spriteColumns spriteRows maxParticles particleLifetime emissionRate simulationSpace blendMode sampleRate audioChannels audioCodec uiFramework fontFamily fontWeight scriptLanguage projectionMode usesRig usesTexture usesMaterial usesShader animatedBy replacesAsset
       schema_org_type: https://schema.org/CreativeWork
   PackageRecord:
     abstract: true
     is_a: ReusableWork
     slots:
       - packageKind
+      - replacesAsset
       - packagesWork
       - includesAsset
       - includesPackage
@@ -91,7 +140,7 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [rezics:packageKind, rezics:licenseName, schema:author]
-      facets: packageKind licenseName keywords packagesWork includesAsset includesPackage requires compatibleWith provides conflictsWith encodingFormat author contributor datePublished inLanguage distributedOn genre partOfSeries
+      facets: packageKind licenseName keywords packagesWork includesAsset includesPackage requires compatibleWith provides conflictsWith encodingFormat author contributor datePublished inLanguage distributedOn genre partOfSeries replacesAsset
       schema_org_type: https://schema.org/CreativeWork
   PackageRelease:
     is_a: PackageRecord
@@ -104,7 +153,7 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [rezics:releaseOfPackage, rezics:versionLabel, schema:datePublished]
-      facets: versionLabel releaseOfPackage packageKind keywords packagesWork includesAsset includesPackage requires compatibleWith provides conflictsWith licenseName encodingFormat author contributor datePublished inLanguage distributedOn
+      facets: versionLabel releaseOfPackage packageKind keywords packagesWork includesAsset includesPackage requires compatibleWith provides conflictsWith licenseName encodingFormat author contributor datePublished inLanguage distributedOn replacesAsset
       schema_org_type: https://schema.org/CreativeWork
   GameElement:
     is_a: Thing
@@ -113,6 +162,8 @@ classes:
     slots:
       - elementKind
       - elementOf
+      - elementCharacter
+      - partOfElement
       - keywords
       - alternateName
       - abstract
@@ -122,7 +173,7 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [rezics:elementKind, rezics:elementOf]
-      facets: elementKind elementOf keywords
+      facets: elementKind elementOf keywords elementCharacter partOfElement
       schema_org_type: https://schema.org/Thing
 slots:
   assetKind:
@@ -449,3 +500,380 @@ slots:
       relation_group: membership
       inverse: rezics:gameElements
       relation_order: name
+  assetSubtype:
+    slot_uri: rezics:assetSubtype
+    description: A specific form such as HUD, terrain, blend shape or concept art. Use the terminology of the source.
+    multivalued: true
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  creationTool:
+    slot_uri: rezics:creationTool
+    description: Software used to create the work. Compatibility with a target runtime is a separate statement.
+    multivalued: true
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  triangleCount:
+    slot_uri: rezics:triangleCount
+    description: Triangles after triangulation for this representation only. Quads and source faces are different counts.
+    range: integer
+    minimum_value: 0
+    annotations:
+      datatype: quantity
+      units: '1'
+  vertexCount:
+    slot_uri: rezics:vertexCount
+    description: Number of vertices for this representation, retaining the source measurement convention.
+    range: integer
+    minimum_value: 0
+    annotations:
+      datatype: quantity
+      units: '1'
+  meshCount:
+    slot_uri: rezics:meshCount
+    description: Meshes for this exact asset or revision, as reported by the source.
+    range: integer
+    minimum_value: 0
+    annotations:
+      datatype: quantity
+      units: '1'
+  materialCount:
+    slot_uri: rezics:materialCount
+    description: Materials for this exact asset or revision, as reported by the source.
+    range: integer
+    minimum_value: 0
+    annotations:
+      datatype: quantity
+      units: '1'
+  boneCount:
+    slot_uri: rezics:boneCount
+    description: Bones for this exact asset or revision, as reported by the source.
+    range: integer
+    minimum_value: 0
+    annotations:
+      datatype: quantity
+      units: '1'
+  morphTargetCount:
+    slot_uri: rezics:morphTargetCount
+    description: Morph targets for this exact asset or revision, as reported by the source.
+    range: integer
+    minimum_value: 0
+    annotations:
+      datatype: quantity
+      units: '1'
+  lodLevel:
+    slot_uri: rezics:lodLevel
+    description: The publisher’s detail level index for this representation. Do not combine measurements across levels.
+    range: integer
+    minimum_value: 0
+    annotations:
+      datatype: quantity
+      units: '1'
+  uvSetCount:
+    slot_uri: rezics:uvSetCount
+    description: UV sets for this exact asset or revision, as reported by the source.
+    range: integer
+    minimum_value: 0
+    annotations:
+      datatype: quantity
+      units: '1'
+  skinningMethod:
+    slot_uri: rezics:skinningMethod
+    description: Skinning method for this exact asset or revision, as reported by the source.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  pixelWidth:
+    slot_uri: rezics:pixelWidth
+    description: Pixel width for this exact asset or revision, as reported by the source.
+    range: integer
+    minimum_value: 1
+    annotations:
+      datatype: quantity
+      units: rezics:pixel
+  pixelHeight:
+    slot_uri: rezics:pixelHeight
+    description: Pixel height for this exact asset or revision, as reported by the source.
+    range: integer
+    minimum_value: 1
+    annotations:
+      datatype: quantity
+      units: rezics:pixel
+  colorSpace:
+    slot_uri: rezics:colorSpace
+    description: Color space for this exact asset or revision, as reported by the source.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  bitDepth:
+    slot_uri: rezics:bitDepth
+    description: Bits per audio sample or per image channel, independent of channel count.
+    range: integer
+    minimum_value: 1
+    annotations:
+      datatype: quantity
+      units: rezics:bit
+  textureChannel:
+    slot_uri: rezics:textureChannel
+    description: The purpose of this texture or map, such as normal, roughness, base color or a packed ORM map.
+    multivalued: true
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  alphaMode:
+    slot_uri: rezics:alphaMode
+    description: Alpha mode for this exact asset or revision, as reported by the source.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  textureCompression:
+    slot_uri: rezics:textureCompression
+    description: Texture compression for this exact asset or revision, as reported by the source.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  shaderLanguage:
+    slot_uri: rezics:shaderLanguage
+    description: Shader language for this exact asset or revision, as reported by the source.
+    multivalued: true
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  renderPipeline:
+    slot_uri: rezics:renderPipeline
+    description: Render pipeline for this exact asset or revision, as reported by the source.
+    multivalued: true
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  shadingModel:
+    slot_uri: rezics:shadingModel
+    description: Shading model for this exact asset or revision, as reported by the source.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  frameRate:
+    slot_uri: rezics:frameRate
+    description: Frames per second for this clip or sprite sequence.
+    range: decimal
+    minimum_value: 0
+    annotations:
+      datatype: quantity
+      units: rezics:framesPerSecond
+      minimum_exclusive: true
+  frameCount:
+    slot_uri: rezics:frameCount
+    description: Frame count for this exact asset or revision, as reported by the source.
+    range: integer
+    minimum_value: 1
+    annotations:
+      datatype: quantity
+      units: '1'
+  clipDuration:
+    slot_uri: rezics:clipDuration
+    description: Length of one pass through the clip in seconds, including fractional seconds.
+    range: decimal
+    minimum_value: 0
+    annotations:
+      datatype: quantity
+      units: wd:Q11574
+      minimum_exclusive: true
+  loopMode:
+    slot_uri: rezics:loopMode
+    description: Loop mode for this exact asset or revision, as reported by the source.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  spriteColumns:
+    slot_uri: rezics:spriteColumns
+    description: Sprite sheet columns for this exact asset or revision, as reported by the source.
+    range: integer
+    minimum_value: 1
+    annotations:
+      datatype: quantity
+      units: '1'
+  spriteRows:
+    slot_uri: rezics:spriteRows
+    description: Sprite sheet rows for this exact asset or revision, as reported by the source.
+    range: integer
+    minimum_value: 1
+    annotations:
+      datatype: quantity
+      units: '1'
+  maxParticles:
+    slot_uri: rezics:maxParticles
+    description: The upper bound on particles alive at once, independent of emission rate.
+    range: integer
+    minimum_value: 1
+    annotations:
+      datatype: quantity
+      units: '1'
+  particleLifetime:
+    slot_uri: rezics:particleLifetime
+    description: Time from emission to expiry in seconds.
+    range: decimal
+    minimum_value: 0
+    annotations:
+      datatype: quantity
+      units: wd:Q11574
+      minimum_exclusive: true
+  emissionRate:
+    slot_uri: rezics:emissionRate
+    description: The continuous emission rate in particles per second, independent of bursts.
+    range: decimal
+    minimum_value: 0
+    annotations:
+      datatype: quantity
+      units: rezics:particlesPerSecond
+  simulationSpace:
+    slot_uri: rezics:simulationSpace
+    description: Simulation space for this exact asset or revision, as reported by the source.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  blendMode:
+    slot_uri: rezics:blendMode
+    description: Blend mode for this exact asset or revision, as reported by the source.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  sampleRate:
+    slot_uri: rezics:sampleRate
+    description: Audio samples per second per channel.
+    range: integer
+    minimum_value: 1
+    annotations:
+      datatype: quantity
+      units: rezics:hertz
+  audioChannels:
+    slot_uri: rezics:audioChannels
+    description: Audio channels for this exact asset or revision, as reported by the source.
+    range: integer
+    minimum_value: 1
+    annotations:
+      datatype: quantity
+      units: '1'
+  audioCodec:
+    slot_uri: rezics:audioCodec
+    description: Audio codec for this exact asset or revision, as reported by the source.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  uiFramework:
+    slot_uri: rezics:uiFramework
+    description: UI framework for this exact asset or revision, as reported by the source.
+    multivalued: true
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  fontFamily:
+    slot_uri: rezics:fontFamily
+    description: Font family for this exact asset or revision, as reported by the source.
+    multivalued: true
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  fontWeight:
+    slot_uri: rezics:fontWeight
+    description: Numeric weight on the 1 to 1000 font weight scale.
+    range: integer
+    minimum_value: 1
+    maximum_value: 1000
+    annotations:
+      datatype: quantity
+      units: '1'
+  scriptLanguage:
+    slot_uri: rezics:scriptLanguage
+    description: Scripting language for this exact asset or revision, as reported by the source.
+    multivalued: true
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  projectionMode:
+    slot_uri: rezics:projectionMode
+    description: Projection mode for this exact asset or revision, as reported by the source.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  usesRig:
+    slot_uri: rezics:usesRig
+    description: A specific rig or revision used in this creation.
+    multivalued: true
+    range: AssetRecord
+    annotations:
+      datatype: wikibase-item
+      relation_group: membership
+      inverse: rezics:rigUsedBy
+      relation_order: name
+  usesTexture:
+    slot_uri: rezics:usesTexture
+    description: A specific texture or revision used in this creation.
+    multivalued: true
+    range: AssetRecord
+    annotations:
+      datatype: wikibase-item
+      relation_group: membership
+      inverse: rezics:textureUsedBy
+      relation_order: name
+  usesMaterial:
+    slot_uri: rezics:usesMaterial
+    description: A specific material or revision used in this creation.
+    multivalued: true
+    range: AssetRecord
+    annotations:
+      datatype: wikibase-item
+      relation_group: membership
+      inverse: rezics:materialUsedBy
+      relation_order: name
+  usesShader:
+    slot_uri: rezics:usesShader
+    description: A specific shader or revision used in this creation.
+    multivalued: true
+    range: AssetRecord
+    annotations:
+      datatype: wikibase-item
+      relation_group: membership
+      inverse: rezics:shaderUsedBy
+      relation_order: name
+  animatedBy:
+    slot_uri: rezics:animatedBy
+    description: An animation or animation revision used by this model, rig or other asset.
+    multivalued: true
+    range: AssetRecord
+    annotations:
+      datatype: wikibase-item
+      relation_group: association
+      inverse: rezics:animatesAsset
+      relation_order: name
+  replacesAsset:
+    slot_uri: rezics:replacesAsset
+    description: An original asset or revision substituted by this asset or package.
+    multivalued: true
+    range: AssetRecord
+    annotations:
+      datatype: wikibase-item
+      relation_group: association
+      inverse: rezics:assetReplacedBy
+      relation_order: name
+  elementCharacter:
+    slot_uri: rezics:elementCharacter
+    description: A character associated with this ability, item or costume in the game.
+    multivalued: true
+    range: FictionalCharacter
+    annotations:
+      datatype: wikibase-item
+      relation_group: association
+      inverse: rezics:characterElement
+      relation_order: name
+  partOfElement:
+    slot_uri: rezics:partOfElement
+    description: The larger game element that contains this component.
+    multivalued: true
+    range: GameElement
+    annotations:
+      datatype: wikibase-item
+      relation_group: membership
+      inverse: rezics:elementParts
+      relation_order: name
+      acyclic: true

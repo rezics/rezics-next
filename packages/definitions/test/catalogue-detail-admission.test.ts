@@ -120,6 +120,40 @@ test('an asset version can be found by format and cited terms without granting r
   });
 });
 
+test('asset measurements share native quantity and code filters while keeping distinct units', () => {
+  const violations = (property: string, content: unknown) =>
+    checkStatementInput({ property: { id: 'rezics:' + property }, value: { type: 'value', content } }, bundledRelease)
+      .violations;
+  for (const type of ['rezics:CreativeAsset', 'rezics:AssetVersion']) {
+    expect(bundledRelease.types[type]?.facets).toEqual(
+      expect.arrayContaining([
+        'rezics:triangleCount',
+        'rezics:usesRig',
+        'rezics:usesTexture',
+        'rezics:particleLifetime',
+        'rezics:frameRate',
+        'rezics:sampleRate',
+        'rezics:uiFramework',
+        'rezics:fontFamily',
+      ]),
+    );
+  }
+  const seconds = 'http://www.wikidata.org/entity/Q11574';
+  expect(violations('triangleCount', { amount: '+30048', unit: '1' })).toEqual([]);
+  expect(violations('triangleCount', { amount: '+3.5', unit: '1' })).not.toHaveLength(0);
+  expect(violations('particleLifetime', { amount: '+3.8', unit: seconds })).toEqual([]);
+  expect(violations('particleLifetime', { amount: '+0', unit: seconds })).not.toHaveLength(0);
+  expect(violations('particleLifetime', { amount: '+3.8', unit: '1' })).not.toHaveLength(0);
+  expect(violations('uiFramework', 'UI Toolkit')).toEqual([]);
+  expect(violations('uiFramework', '  ')).not.toHaveLength(0);
+  expect(bundledRelease.properties['rezics:usesMaterial']?.targets).toEqual([
+    'rezics:AssetVersion',
+    'rezics:CreativeAsset',
+  ]);
+  expect(bundledRelease.types['rezics:PackageRelease']?.facets).toContain('rezics:replacesAsset');
+  expect(bundledRelease.types['rezics:GameElement']?.facets).toContain('rezics:partOfElement');
+});
+
 test('package requirements can constrain one exact dependency, independently of contents', () => {
   const target = '0193cb00-0001-7000-8000-000000000001';
   const qualifier = value('rezics:versionConstraint', '>=1.4 <2');

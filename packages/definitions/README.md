@@ -717,6 +717,35 @@ Use existing cover, gallery image and video statements for previews with their o
 See [editing](../../docs/catalogue-editing.md#assets-and-packages) and
 [agent discovery](../../examples/assets/README.md) for the end-to-end example.
 
+### Technical asset facts
+
+Keep the broad `rezics:assetKind` stable across tools. Record a more precise source term such as
+HUD, terrain or footstep in `rezics:assetSubtype` and the authoring application in
+`rezics:creationTool`. Both allow multiple values. An asset kind guides the order of the fields.
+Hybrids such as an animated UI sheet can use any applicable field on the Type.
+
+| For this representation | Useful facts |
+| --- | --- |
+| Model or rig | Triangle, vertex, mesh, material, bone, morph target and UV set counts, LOD index and skinning method |
+| Texture, material or shader | Dimensions, bit depth, colour space, channel, compression, alpha mode, shading model, pipeline and shader language |
+| Animation, clip or sprite | Frame rate and count, duration, loop mode and sheet columns and rows |
+| Effect | Simultaneous particle limit, continuous emission rate, lifetime, simulation space and blend mode |
+| Sound or voice | Sample rate, channels, codec, bit depth, duration and loop mode |
+| Interface, font, scene or script | UI framework, font family and weight, projection mode and script language |
+
+Keep measured counts and settings on the exact version they describe. For example, report a triangulated
+mesh using `rezics:triangleCount` with amount `+30048` and unit `1`. A range filter on that property
+uses the same unit and decimal bounds. Counts are integers. Durations use seconds (`wd:Q11574`).
+Other unit identities are `rezics:pixel`, `rezics:bit`, `rezics:hertz`, `rezics:framesPerSecond` and
+`rezics:particlesPerSecond`. Use expanded unit IRIs in statements. Code filters match the reported text.
+Keep missing measurements absent. A preview's renderer, resampling or defaults cannot supply them.
+
+Link the consumer to its component with `rezics:usesRig`, `rezics:usesMaterial`, `rezics:usesTexture`,
+`rezics:usesShader` or `rezics:animatedBy`. Use `rezics:replacesAsset` for an override and
+`rezics:requires` on a package for an installation prerequisite. A game element may identify a character
+with `rezics:elementCharacter` or a larger element with `rezics:partOfElement`. The same released
+properties supply direct facts, inverse discovery and native filters for interactive and programmatic clients.
+
 ### Recipe diet and cooking time
 
 Adopt `schema:suitableForDiet` as the required released Concept-valued Recipe
@@ -888,7 +917,7 @@ Source conventions:
   release definition. That fourth kind is a code: an identifier such as a language
   tag. A `string` without a pattern, and every other datatype, is refused at the
   same pointer and code as any other unfilterable facet. A slot may appear only
-  once in the inheritance chain, and a current type may have at most 18 facets. Historical release bytes and pins
+  once in the inheritance chain. A type admits at most 96 properties and 64 facets. Historical release bytes and pins
   remain unchanged. The type
   itself is always a facet and is not listed in this annotation.
 - A type's `bases` list contains its `is_a` ancestors that declare `class_uri`,
@@ -1667,7 +1696,7 @@ Publication does not enlarge the Release contract. Kernel stages immutable,
 root-keyed directory entries in resumable pages of at most 64 Type members, reading
 at most 65, then switches the head after completion. Label-prefix reads use bounded
 128-byte radix-edge B-tree ranges (21-key lookahead); exact descriptors use one
-Type point and at most 64 property points. The full admitted-ID depth and composed
+Type point and at most 96 property points. The full admitted-ID depth and composed
 read/write ceilings are derived in [Semantic's directory Cost section](../../services/kernel/src/semantic/README.md#type-directory-read-and-lifecycle-cost).
 Neither read enumerates Release membership or transfers whole Releases; a lifecycle
 step never rewrites the entire catalogue. Historical Releases and stored pins retain

@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.22"
+    "version": "1.0.23"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -669,35 +669,81 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:alphaMode",
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
+        "rezics:animatedBy",
         "rezics:artbookCounterpart",
         "rezics:assetKind",
+        "rezics:assetSubtype",
         "rezics:assetUsedIn",
+        "rezics:audioChannels",
+        "rezics:audioCodec",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
+        "rezics:bitDepth",
+        "rezics:blendMode",
+        "rezics:boneCount",
+        "rezics:clipDuration",
         "rezics:collaborationWith",
+        "rezics:colorSpace",
         "rezics:compatibleWith",
+        "rezics:creationTool",
         "rezics:crossMediaCounterpart",
         "rezics:depicts",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
+        "rezics:emissionRate",
         "rezics:expansionCounterpart",
+        "rezics:fontFamily",
+        "rezics:fontWeight",
+        "rezics:frameCount",
+        "rezics:frameRate",
         "rezics:galleryImage",
         "rezics:galleryVideo",
         "rezics:hasFile",
         "rezics:licenseName",
+        "rezics:lodLevel",
+        "rezics:loopMode",
+        "rezics:materialCount",
+        "rezics:maxParticles",
+        "rezics:meshCount",
+        "rezics:morphTargetCount",
+        "rezics:particleLifetime",
+        "rezics:pixelHeight",
+        "rezics:pixelWidth",
+        "rezics:projectionMode",
         "rezics:realizes",
+        "rezics:renderPipeline",
+        "rezics:replacesAsset",
         "rezics:sameCharacters",
         "rezics:sameSetting",
+        "rezics:sampleRate",
+        "rezics:scriptLanguage",
+        "rezics:shaderLanguage",
+        "rezics:shadingModel",
         "rezics:sideStoryOf",
+        "rezics:simulationSpace",
+        "rezics:skinningMethod",
         "rezics:spinOffOf",
+        "rezics:spriteColumns",
+        "rezics:spriteRows",
         "rezics:storyArc",
         "rezics:summaryOf",
+        "rezics:textureChannel",
+        "rezics:textureCompression",
+        "rezics:triangleCount",
+        "rezics:uiFramework",
         "rezics:usesAsset",
+        "rezics:usesMaterial",
+        "rezics:usesRig",
+        "rezics:usesShader",
+        "rezics:usesTexture",
+        "rezics:uvSetCount",
         "rezics:variantOf",
         "rezics:versionLabel",
         "rezics:versionOfAsset",
+        "rezics:vertexCount",
         "schema:abstract",
         "schema:acquireLicensePage",
         "schema:alternateName",
@@ -737,7 +783,53 @@
         "rezics:compatibleWith",
         "schema:datePublished",
         "schema:inLanguage",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "rezics:assetSubtype",
+        "rezics:creationTool",
+        "rezics:triangleCount",
+        "rezics:vertexCount",
+        "rezics:meshCount",
+        "rezics:materialCount",
+        "rezics:boneCount",
+        "rezics:morphTargetCount",
+        "rezics:lodLevel",
+        "rezics:uvSetCount",
+        "rezics:skinningMethod",
+        "rezics:pixelWidth",
+        "rezics:pixelHeight",
+        "rezics:colorSpace",
+        "rezics:bitDepth",
+        "rezics:textureChannel",
+        "rezics:alphaMode",
+        "rezics:textureCompression",
+        "rezics:shaderLanguage",
+        "rezics:renderPipeline",
+        "rezics:shadingModel",
+        "rezics:frameRate",
+        "rezics:frameCount",
+        "rezics:clipDuration",
+        "rezics:loopMode",
+        "rezics:spriteColumns",
+        "rezics:spriteRows",
+        "rezics:maxParticles",
+        "rezics:particleLifetime",
+        "rezics:emissionRate",
+        "rezics:simulationSpace",
+        "rezics:blendMode",
+        "rezics:sampleRate",
+        "rezics:audioChannels",
+        "rezics:audioCodec",
+        "rezics:uiFramework",
+        "rezics:fontFamily",
+        "rezics:fontWeight",
+        "rezics:scriptLanguage",
+        "rezics:projectionMode",
+        "rezics:usesRig",
+        "rezics:usesTexture",
+        "rezics:usesMaterial",
+        "rezics:usesShader",
+        "rezics:animatedBy",
+        "rezics:replacesAsset"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -782,33 +874,79 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:alphaMode",
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
+        "rezics:animatedBy",
         "rezics:artbookCounterpart",
         "rezics:assetKind",
+        "rezics:assetSubtype",
         "rezics:assetUsedIn",
+        "rezics:audioChannels",
+        "rezics:audioCodec",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
+        "rezics:bitDepth",
+        "rezics:blendMode",
+        "rezics:boneCount",
+        "rezics:clipDuration",
         "rezics:collaborationWith",
+        "rezics:colorSpace",
         "rezics:compatibleWith",
+        "rezics:creationTool",
         "rezics:crossMediaCounterpart",
         "rezics:depicts",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
+        "rezics:emissionRate",
         "rezics:expansionCounterpart",
+        "rezics:fontFamily",
+        "rezics:fontWeight",
+        "rezics:frameCount",
+        "rezics:frameRate",
         "rezics:galleryImage",
         "rezics:galleryVideo",
         "rezics:hasFile",
         "rezics:licenseName",
+        "rezics:lodLevel",
+        "rezics:loopMode",
+        "rezics:materialCount",
+        "rezics:maxParticles",
+        "rezics:meshCount",
+        "rezics:morphTargetCount",
+        "rezics:particleLifetime",
+        "rezics:pixelHeight",
+        "rezics:pixelWidth",
+        "rezics:projectionMode",
         "rezics:realizes",
+        "rezics:renderPipeline",
+        "rezics:replacesAsset",
         "rezics:sameCharacters",
         "rezics:sameSetting",
+        "rezics:sampleRate",
+        "rezics:scriptLanguage",
+        "rezics:shaderLanguage",
+        "rezics:shadingModel",
         "rezics:sideStoryOf",
+        "rezics:simulationSpace",
+        "rezics:skinningMethod",
         "rezics:spinOffOf",
+        "rezics:spriteColumns",
+        "rezics:spriteRows",
         "rezics:storyArc",
         "rezics:summaryOf",
+        "rezics:textureChannel",
+        "rezics:textureCompression",
+        "rezics:triangleCount",
+        "rezics:uiFramework",
         "rezics:usesAsset",
+        "rezics:usesMaterial",
+        "rezics:usesRig",
+        "rezics:usesShader",
+        "rezics:usesTexture",
+        "rezics:uvSetCount",
         "rezics:variantOf",
+        "rezics:vertexCount",
         "schema:abstract",
         "schema:acquireLicensePage",
         "schema:alternateName",
@@ -848,7 +986,53 @@
         "schema:inLanguage",
         "rezics:distributedOn",
         "schema:genre",
-        "wdt:P179"
+        "wdt:P179",
+        "rezics:assetSubtype",
+        "rezics:creationTool",
+        "rezics:triangleCount",
+        "rezics:vertexCount",
+        "rezics:meshCount",
+        "rezics:materialCount",
+        "rezics:boneCount",
+        "rezics:morphTargetCount",
+        "rezics:lodLevel",
+        "rezics:uvSetCount",
+        "rezics:skinningMethod",
+        "rezics:pixelWidth",
+        "rezics:pixelHeight",
+        "rezics:colorSpace",
+        "rezics:bitDepth",
+        "rezics:textureChannel",
+        "rezics:alphaMode",
+        "rezics:textureCompression",
+        "rezics:shaderLanguage",
+        "rezics:renderPipeline",
+        "rezics:shadingModel",
+        "rezics:frameRate",
+        "rezics:frameCount",
+        "rezics:clipDuration",
+        "rezics:loopMode",
+        "rezics:spriteColumns",
+        "rezics:spriteRows",
+        "rezics:maxParticles",
+        "rezics:particleLifetime",
+        "rezics:emissionRate",
+        "rezics:simulationSpace",
+        "rezics:blendMode",
+        "rezics:sampleRate",
+        "rezics:audioChannels",
+        "rezics:audioCodec",
+        "rezics:uiFramework",
+        "rezics:fontFamily",
+        "rezics:fontWeight",
+        "rezics:scriptLanguage",
+        "rezics:projectionMode",
+        "rezics:usesRig",
+        "rezics:usesTexture",
+        "rezics:usesMaterial",
+        "rezics:usesShader",
+        "rezics:animatedBy",
+        "rezics:replacesAsset"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -892,10 +1076,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:elementCharacter",
         "rezics:elementKind",
         "rezics:elementOf",
         "rezics:galleryImage",
         "rezics:galleryVideo",
+        "rezics:partOfElement",
         "schema:abstract",
         "schema:alternateName",
         "schema:image",
@@ -907,7 +1093,9 @@
       "facets": [
         "rezics:elementKind",
         "rezics:elementOf",
-        "schema:keywords"
+        "schema:keywords",
+        "rezics:elementCharacter",
+        "rezics:partOfElement"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -969,6 +1157,7 @@
         "rezics:packagesWork",
         "rezics:provides",
         "rezics:recommends",
+        "rezics:replacesAsset",
         "rezics:replacesPackage",
         "rezics:requires",
         "rezics:sameCharacters",
@@ -1016,7 +1205,8 @@
         "schema:inLanguage",
         "rezics:distributedOn",
         "schema:genre",
-        "wdt:P179"
+        "wdt:P179",
+        "rezics:replacesAsset"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -1083,6 +1273,7 @@
         "rezics:provides",
         "rezics:recommends",
         "rezics:releaseOfPackage",
+        "rezics:replacesAsset",
         "rezics:replacesPackage",
         "rezics:requires",
         "rezics:sameCharacters",
@@ -1131,7 +1322,8 @@
         "schema:contributor",
         "schema:datePublished",
         "schema:inLanguage",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "rezics:replacesAsset"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -4005,6 +4197,72 @@
         "zh-Hant": "可申請或取得使用權的網頁。"
       }
     },
+    "rezics:alphaMode": {
+      "iri": "https://rezics.com/vocab/alphaMode",
+      "labels": {
+        "de": "Alphamodus",
+        "en": "Alpha mode",
+        "es": "Modo alfa",
+        "fr": "Mode alpha",
+        "ja": "アルファモード",
+        "ko": "알파 모드",
+        "zh-Hans": "透明度模式",
+        "zh-Hant": "透明度模式"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "rezics:animatedBy": {
+      "iri": "https://rezics.com/vocab/animatedBy",
+      "labels": {
+        "de": "Verwendete Animation",
+        "en": "Animated by",
+        "es": "Animación utilizada",
+        "fr": "Animation utilisée",
+        "ja": "適用アニメーション",
+        "ko": "적용 애니메이션",
+        "zh-Hans": "使用动作",
+        "zh-Hant": "使用動作"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "rezics:animatesAsset",
+        "inverseLabels": {
+          "de": "Animierte Assets",
+          "en": "Animated assets",
+          "es": "Recursos animados",
+          "fr": "Ressources animées",
+          "ja": "このアニメーションを使用する素材",
+          "ko": "이 애니메이션을 사용하는 소재",
+          "zh-Hans": "使用此动作的素材",
+          "zh-Hant": "使用此動作的素材"
+        }
+      },
+      "targets": [
+        "rezics:AssetVersion",
+        "rezics:CreativeAsset"
+      ],
+      "descriptions": {
+        "en": "An animation or animation revision used by this model, rig or other asset."
+      }
+    },
     "rezics:assetKind": {
       "iri": "https://rezics.com/vocab/assetKind",
       "labels": {
@@ -4036,6 +4294,32 @@
         "ko": "주요 유형을 선택하고 세부 사항은 태그로 표시합니다.",
         "zh-Hans": "选择主要类型，用标签补充用途或风格。",
         "zh-Hant": "選擇主要類型，以標籤補充用途或風格。"
+      }
+    },
+    "rezics:assetSubtype": {
+      "iri": "https://rezics.com/vocab/assetSubtype",
+      "labels": {
+        "de": "Untertyp",
+        "en": "Specific form",
+        "es": "Subtipo",
+        "fr": "Sous-type",
+        "ja": "詳細分類",
+        "ko": "세부 유형",
+        "zh-Hans": "细分类型",
+        "zh-Hant": "細分類型"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      },
+      "descriptions": {
+        "en": "A specific form such as HUD, terrain, blend shape or concept art. Use the terminology of the source."
       }
     },
     "rezics:assetUsedIn": {
@@ -4088,6 +4372,274 @@
         "ko": "소재의 실제 사용이 확인된 작품 또는 릴리스입니다.",
         "zh-Hans": "实际使用这份素材的作品或发行版，需要有使用证据。",
         "zh-Hant": "實際使用這份素材的作品或發行版，需有使用證據。"
+      }
+    },
+    "rezics:audioChannels": {
+      "iri": "https://rezics.com/vocab/audioChannels",
+      "labels": {
+        "de": "Audiokanäle",
+        "en": "Audio channels",
+        "es": "Canales de audio",
+        "fr": "Canaux audio",
+        "ja": "音声チャンネル数",
+        "ko": "오디오 채널 수",
+        "zh-Hans": "声道数",
+        "zh-Hant": "聲道數"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "1"
+            ]
+          }
+        }
+      },
+      "units": [
+        "1"
+      ],
+      "minimum": 1
+    },
+    "rezics:audioCodec": {
+      "iri": "https://rezics.com/vocab/audioCodec",
+      "labels": {
+        "de": "Audiocodec",
+        "en": "Audio codec",
+        "es": "Códec de audio",
+        "fr": "Codec audio",
+        "ja": "音声コーデック",
+        "ko": "오디오 코덱",
+        "zh-Hans": "音频编解码器",
+        "zh-Hant": "音訊編解碼器"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "rezics:bitDepth": {
+      "iri": "https://rezics.com/vocab/bitDepth",
+      "labels": {
+        "de": "Bits pro Sample oder Kanal",
+        "en": "Bits per sample or channel",
+        "es": "Bits por muestra o canal",
+        "fr": "Bits par échantillon ou canal",
+        "ja": "サンプルまたはチャンネルあたりのビット数",
+        "ko": "샘플 또는 채널당 비트 수",
+        "zh-Hans": "每采样或通道位深",
+        "zh-Hant": "每取樣或通道位元數"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "https://rezics.com/vocab/bit"
+            ]
+          }
+        }
+      },
+      "units": [
+        "https://rezics.com/vocab/bit"
+      ],
+      "minimum": 1,
+      "descriptions": {
+        "en": "Bits per audio sample or per image channel, independent of channel count."
+      }
+    },
+    "rezics:blendMode": {
+      "iri": "https://rezics.com/vocab/blendMode",
+      "labels": {
+        "de": "Mischmodus",
+        "en": "Blend mode",
+        "es": "Modo de fusión",
+        "fr": "Mode de fusion",
+        "ja": "ブレンドモード",
+        "ko": "블렌드 모드",
+        "zh-Hans": "混合模式",
+        "zh-Hant": "混合模式"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "rezics:boneCount": {
+      "iri": "https://rezics.com/vocab/boneCount",
+      "labels": {
+        "de": "Knochen",
+        "en": "Bones",
+        "es": "Huesos",
+        "fr": "Os",
+        "ja": "ボーン数",
+        "ko": "본 수",
+        "zh-Hans": "骨骼数",
+        "zh-Hant": "骨骼數"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "1"
+            ]
+          }
+        }
+      },
+      "units": [
+        "1"
+      ],
+      "minimum": 0
+    },
+    "rezics:clipDuration": {
+      "iri": "https://rezics.com/vocab/clipDuration",
+      "labels": {
+        "de": "Cliplänge",
+        "en": "Clip duration",
+        "es": "Duración del clip",
+        "fr": "Durée de l’extrait",
+        "ja": "クリップの長さ",
+        "ko": "클립 길이",
+        "zh-Hans": "片段时长",
+        "zh-Hant": "片段長度"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "unit": {
+            "enum": [
+              "http://www.wikidata.org/entity/Q11574"
+            ]
+          }
+        }
+      },
+      "units": [
+        "http://www.wikidata.org/entity/Q11574"
+      ],
+      "minimum": 0,
+      "minimumExclusive": true,
+      "descriptions": {
+        "en": "Length of one pass through the clip in seconds, including fractional seconds."
+      }
+    },
+    "rezics:colorSpace": {
+      "iri": "https://rezics.com/vocab/colorSpace",
+      "labels": {
+        "de": "Farbraum",
+        "en": "Color space",
+        "es": "Espacio de color",
+        "fr": "Espace colorimétrique",
+        "ja": "色空間",
+        "ko": "색 공간",
+        "zh-Hans": "色彩空间",
+        "zh-Hant": "色彩空間"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
       }
     },
     "rezics:compatibleWith": {
@@ -4240,6 +4792,32 @@
         "zh-Hant": "公開發布的內容位址。連結本身不授予使用權。"
       }
     },
+    "rezics:creationTool": {
+      "iri": "https://rezics.com/vocab/creationTool",
+      "labels": {
+        "de": "Erstellungssoftware",
+        "en": "Creation software",
+        "es": "Software de creación",
+        "fr": "Logiciel de création",
+        "ja": "制作ソフト",
+        "ko": "제작 도구",
+        "zh-Hans": "制作软件",
+        "zh-Hant": "製作軟體"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      },
+      "descriptions": {
+        "en": "Software used to create the work. Compatibility with a target runtime is a separate statement."
+      }
+    },
     "rezics:depicts": {
       "iri": "https://rezics.com/vocab/depicts",
       "labels": {
@@ -4289,6 +4867,48 @@
         "ko": "소재에서 묘사한 대상입니다.",
         "zh-Hans": "素材描绘的人物、物体或其他主题。",
         "zh-Hant": "素材描繪的人物、物件或其他主題。"
+      }
+    },
+    "rezics:elementCharacter": {
+      "iri": "https://rezics.com/vocab/elementCharacter",
+      "labels": {
+        "de": "Zugehörige Figur",
+        "en": "Associated character",
+        "es": "Personaje asociado",
+        "fr": "Personnage associé",
+        "ja": "関連キャラクター",
+        "ko": "관련 캐릭터",
+        "zh-Hans": "关联角色",
+        "zh-Hant": "相關角色"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "rezics:characterElement",
+        "inverseLabels": {
+          "de": "Spielelemente der Figur",
+          "en": "Character’s game elements",
+          "es": "Elementos del personaje",
+          "fr": "Éléments de jeu du personnage",
+          "ja": "キャラクター関連のゲーム要素",
+          "ko": "캐릭터 관련 게임 요소",
+          "zh-Hans": "角色相关游戏元素",
+          "zh-Hant": "角色相關遊戲元素"
+        }
+      },
+      "targets": [
+        "wd:Q95074"
+      ],
+      "descriptions": {
+        "en": "A character associated with this ability, item or costume in the game."
       }
     },
     "rezics:elementKind": {
@@ -4375,6 +4995,57 @@
         "zh-Hant": "包含此元素的遊戲、追加內容或特定發行版。"
       }
     },
+    "rezics:emissionRate": {
+      "iri": "https://rezics.com/vocab/emissionRate",
+      "labels": {
+        "de": "Partikel pro Sekunde",
+        "en": "Particles emitted per second",
+        "es": "Partículas emitidas por segundo",
+        "fr": "Particules émises par seconde",
+        "ja": "毎秒の放出数",
+        "ko": "초당 방출 수",
+        "zh-Hans": "每秒发射粒子数",
+        "zh-Hant": "每秒發射粒子數"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "unit": {
+            "enum": [
+              "https://rezics.com/vocab/particlesPerSecond"
+            ]
+          }
+        }
+      },
+      "units": [
+        "https://rezics.com/vocab/particlesPerSecond"
+      ],
+      "minimum": 0,
+      "descriptions": {
+        "en": "The continuous emission rate in particles per second, independent of bursts."
+      }
+    },
     "schema:encodingFormat": {
       "iri": "http://schema.org/encodingFormat",
       "labels": {
@@ -4406,6 +5077,181 @@
         "ko": "공개된 파일 형식이나 미디어 유형입니다. 예를 들어 glTF 또는 image/png를 씁니다.",
         "zh-Hans": "发布的格式名称或媒体类型，如 glTF 或 image/png。",
         "zh-Hant": "發布的格式名稱或媒體類型，例如 glTF 或 image/png。"
+      }
+    },
+    "rezics:fontFamily": {
+      "iri": "https://rezics.com/vocab/fontFamily",
+      "labels": {
+        "de": "Schriftfamilie",
+        "en": "Font family",
+        "es": "Familia tipográfica",
+        "fr": "Famille de polices",
+        "ja": "フォントファミリー",
+        "ko": "글꼴 패밀리",
+        "zh-Hans": "字体家族",
+        "zh-Hant": "字型家族"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "rezics:fontWeight": {
+      "iri": "https://rezics.com/vocab/fontWeight",
+      "labels": {
+        "de": "Schriftstärke",
+        "en": "Font weight",
+        "es": "Grosor de fuente",
+        "fr": "Graisse de police",
+        "ja": "フォントウェイト",
+        "ko": "글꼴 굵기",
+        "zh-Hans": "字重",
+        "zh-Hant": "字重"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "1"
+            ]
+          }
+        }
+      },
+      "units": [
+        "1"
+      ],
+      "minimum": 1,
+      "maximum": 1000,
+      "descriptions": {
+        "en": "Numeric weight on the 1 to 1000 font weight scale."
+      }
+    },
+    "rezics:frameCount": {
+      "iri": "https://rezics.com/vocab/frameCount",
+      "labels": {
+        "de": "Bildanzahl",
+        "en": "Frame count",
+        "es": "Número de fotogramas",
+        "fr": "Nombre d’images",
+        "ja": "フレーム数",
+        "ko": "프레임 수",
+        "zh-Hans": "总帧数",
+        "zh-Hant": "總影格數"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "1"
+            ]
+          }
+        }
+      },
+      "units": [
+        "1"
+      ],
+      "minimum": 1
+    },
+    "rezics:frameRate": {
+      "iri": "https://rezics.com/vocab/frameRate",
+      "labels": {
+        "de": "Bildrate",
+        "en": "Frame rate",
+        "es": "Fotogramas por segundo",
+        "fr": "Cadence d’images",
+        "ja": "フレームレート",
+        "ko": "프레임 속도",
+        "zh-Hans": "帧率",
+        "zh-Hant": "影格率"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "unit": {
+            "enum": [
+              "https://rezics.com/vocab/framesPerSecond"
+            ]
+          }
+        }
+      },
+      "units": [
+        "https://rezics.com/vocab/framesPerSecond"
+      ],
+      "minimum": 0,
+      "minimumExclusive": true,
+      "descriptions": {
+        "en": "Frames per second for this clip or sprite sequence."
       }
     },
     "rezics:hasFile": {
@@ -4673,6 +5519,275 @@
         "zh-Hant": "此條目適用的授權名稱或識別碼。預覽媒體的授權另計。"
       }
     },
+    "rezics:lodLevel": {
+      "iri": "https://rezics.com/vocab/lodLevel",
+      "labels": {
+        "de": "LOD-Stufe",
+        "en": "Level of detail index",
+        "es": "Índice de nivel de detalle",
+        "fr": "Indice de niveau de détail",
+        "ja": "LOD レベル",
+        "ko": "LOD 단계",
+        "zh-Hans": "细节层级编号",
+        "zh-Hant": "細節層級編號"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "1"
+            ]
+          }
+        }
+      },
+      "units": [
+        "1"
+      ],
+      "minimum": 0,
+      "descriptions": {
+        "en": "The publisher’s detail level index for this representation. Do not combine measurements across levels."
+      }
+    },
+    "rezics:loopMode": {
+      "iri": "https://rezics.com/vocab/loopMode",
+      "labels": {
+        "de": "Schleifenmodus",
+        "en": "Loop mode",
+        "es": "Modo de bucle",
+        "fr": "Mode de boucle",
+        "ja": "ループ方式",
+        "ko": "반복 방식",
+        "zh-Hans": "循环方式",
+        "zh-Hant": "循環方式"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "rezics:materialCount": {
+      "iri": "https://rezics.com/vocab/materialCount",
+      "labels": {
+        "de": "Materialien",
+        "en": "Materials",
+        "es": "Materiales",
+        "fr": "Matériaux",
+        "ja": "マテリアル数",
+        "ko": "머티리얼 수",
+        "zh-Hans": "材质数",
+        "zh-Hant": "材質數"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "1"
+            ]
+          }
+        }
+      },
+      "units": [
+        "1"
+      ],
+      "minimum": 0
+    },
+    "rezics:maxParticles": {
+      "iri": "https://rezics.com/vocab/maxParticles",
+      "labels": {
+        "de": "Maximal aktive Partikel",
+        "en": "Maximum live particles",
+        "es": "Máximo de partículas activas",
+        "fr": "Particules actives maximales",
+        "ja": "最大同時パーティクル数",
+        "ko": "최대 활성 파티클 수",
+        "zh-Hans": "最大同时存活粒子数",
+        "zh-Hant": "最大同時存活粒子數"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "1"
+            ]
+          }
+        }
+      },
+      "units": [
+        "1"
+      ],
+      "minimum": 1,
+      "descriptions": {
+        "en": "The upper bound on particles alive at once, independent of emission rate."
+      }
+    },
+    "rezics:meshCount": {
+      "iri": "https://rezics.com/vocab/meshCount",
+      "labels": {
+        "de": "Meshes",
+        "en": "Meshes",
+        "es": "Mallas",
+        "fr": "Maillages",
+        "ja": "メッシュ数",
+        "ko": "메시 수",
+        "zh-Hans": "网格数",
+        "zh-Hant": "網格數"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "1"
+            ]
+          }
+        }
+      },
+      "units": [
+        "1"
+      ],
+      "minimum": 0
+    },
+    "rezics:morphTargetCount": {
+      "iri": "https://rezics.com/vocab/morphTargetCount",
+      "labels": {
+        "de": "Morph-Ziele",
+        "en": "Morph targets",
+        "es": "Objetivos de deformación",
+        "fr": "Cibles de morphing",
+        "ja": "モーフターゲット数",
+        "ko": "모프 타깃 수",
+        "zh-Hans": "变形目标数",
+        "zh-Hant": "變形目標數"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "1"
+            ]
+          }
+        }
+      },
+      "units": [
+        "1"
+      ],
+      "minimum": 0
+    },
     "rezics:packageKind": {
       "iri": "https://rezics.com/vocab/packageKind",
       "labels": {
@@ -4756,6 +5871,220 @@
         "ko": "독립된 추가 콘텐츠 등 이 패키지로 배포하는 작품입니다.",
         "zh-Hans": "通过该软件包发行的作品，包括可独立识别的追加内容。",
         "zh-Hant": "套件用來發行的作品，包括可獨立辨識的追加內容。"
+      }
+    },
+    "rezics:partOfElement": {
+      "iri": "https://rezics.com/vocab/partOfElement",
+      "labels": {
+        "de": "Teil eines Spielelements",
+        "en": "Part of game element",
+        "es": "Parte del elemento de juego",
+        "fr": "Partie d’un élément de jeu",
+        "ja": "所属するゲーム要素",
+        "ko": "상위 게임 요소",
+        "zh-Hans": "所属游戏元素",
+        "zh-Hant": "所屬遊戲元素"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "name",
+        "inverse": "rezics:elementParts",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Bestandteile",
+          "en": "Component elements",
+          "es": "Componentes",
+          "fr": "Éléments constitutifs",
+          "ja": "構成要素",
+          "ko": "구성 요소",
+          "zh-Hans": "组成元素",
+          "zh-Hant": "組成元素"
+        }
+      },
+      "targets": [
+        "rezics:GameElement"
+      ],
+      "descriptions": {
+        "en": "The larger game element that contains this component."
+      }
+    },
+    "rezics:particleLifetime": {
+      "iri": "https://rezics.com/vocab/particleLifetime",
+      "labels": {
+        "de": "Partikellebensdauer",
+        "en": "Particle lifetime",
+        "es": "Vida de las partículas",
+        "fr": "Durée de vie des particules",
+        "ja": "パーティクルの寿命",
+        "ko": "파티클 수명",
+        "zh-Hans": "粒子寿命",
+        "zh-Hant": "粒子壽命"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "unit": {
+            "enum": [
+              "http://www.wikidata.org/entity/Q11574"
+            ]
+          }
+        }
+      },
+      "units": [
+        "http://www.wikidata.org/entity/Q11574"
+      ],
+      "minimum": 0,
+      "minimumExclusive": true,
+      "descriptions": {
+        "en": "Time from emission to expiry in seconds."
+      }
+    },
+    "rezics:pixelHeight": {
+      "iri": "https://rezics.com/vocab/pixelHeight",
+      "labels": {
+        "de": "Höhe in Pixeln",
+        "en": "Pixel height",
+        "es": "Alto en píxeles",
+        "fr": "Hauteur en pixels",
+        "ja": "高さ（ピクセル）",
+        "ko": "높이(픽셀)",
+        "zh-Hans": "像素高度",
+        "zh-Hant": "像素高度"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "https://rezics.com/vocab/pixel"
+            ]
+          }
+        }
+      },
+      "units": [
+        "https://rezics.com/vocab/pixel"
+      ],
+      "minimum": 1
+    },
+    "rezics:pixelWidth": {
+      "iri": "https://rezics.com/vocab/pixelWidth",
+      "labels": {
+        "de": "Breite in Pixeln",
+        "en": "Pixel width",
+        "es": "Ancho en píxeles",
+        "fr": "Largeur en pixels",
+        "ja": "幅（ピクセル）",
+        "ko": "너비(픽셀)",
+        "zh-Hans": "像素宽度",
+        "zh-Hant": "像素寬度"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "https://rezics.com/vocab/pixel"
+            ]
+          }
+        }
+      },
+      "units": [
+        "https://rezics.com/vocab/pixel"
+      ],
+      "minimum": 1
+    },
+    "rezics:projectionMode": {
+      "iri": "https://rezics.com/vocab/projectionMode",
+      "labels": {
+        "de": "Projektionsart",
+        "en": "Projection mode",
+        "es": "Modo de proyección",
+        "fr": "Mode de projection",
+        "ja": "投影方式",
+        "ko": "투영 방식",
+        "zh-Hans": "投影方式",
+        "zh-Hant": "投影方式"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
       }
     },
     "rezics:provides": {
@@ -4967,6 +6296,72 @@
         "zh-Hant": "這個發行版所屬的套件。"
       }
     },
+    "rezics:renderPipeline": {
+      "iri": "https://rezics.com/vocab/renderPipeline",
+      "labels": {
+        "de": "Renderpipeline",
+        "en": "Render pipeline",
+        "es": "Canal de renderizado",
+        "fr": "Pipeline de rendu",
+        "ja": "レンダーパイプライン",
+        "ko": "렌더 파이프라인",
+        "zh-Hans": "渲染管线",
+        "zh-Hant": "渲染管線"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "rezics:replacesAsset": {
+      "iri": "https://rezics.com/vocab/replacesAsset",
+      "labels": {
+        "de": "Ersetzt Asset",
+        "en": "Replaces asset",
+        "es": "Sustituye al recurso",
+        "fr": "Remplace la ressource",
+        "ja": "置き換える素材",
+        "ko": "교체 대상 소재",
+        "zh-Hans": "替换素材",
+        "zh-Hant": "替換素材"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "rezics:assetReplacedBy",
+        "inverseLabels": {
+          "de": "Ersetzt durch",
+          "en": "Replaced by",
+          "es": "Sustituido por",
+          "fr": "Remplacé par",
+          "ja": "この素材を置き換える項目",
+          "ko": "이 소재를 대체하는 항목",
+          "zh-Hans": "替换此素材的条目",
+          "zh-Hant": "替換此素材的項目"
+        }
+      },
+      "targets": [
+        "rezics:AssetVersion",
+        "rezics:CreativeAsset"
+      ],
+      "descriptions": {
+        "en": "An original asset or revision substituted by this asset or package."
+      }
+    },
     "rezics:replacesPackage": {
       "iri": "https://rezics.com/vocab/replacesPackage",
       "labels": {
@@ -5077,6 +6472,268 @@
         "zh-Hant": "缺少時無法使用的依賴。已知確切版本時，請連結該發行版。"
       }
     },
+    "rezics:sampleRate": {
+      "iri": "https://rezics.com/vocab/sampleRate",
+      "labels": {
+        "de": "Audio-Abtastrate",
+        "en": "Audio sample rate",
+        "es": "Frecuencia de muestreo de audio",
+        "fr": "Fréquence d’échantillonnage audio",
+        "ja": "音声サンプリング周波数",
+        "ko": "오디오 샘플링 주파수",
+        "zh-Hans": "音频采样率",
+        "zh-Hant": "音訊取樣率"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "https://rezics.com/vocab/hertz"
+            ]
+          }
+        }
+      },
+      "units": [
+        "https://rezics.com/vocab/hertz"
+      ],
+      "minimum": 1,
+      "descriptions": {
+        "en": "Audio samples per second per channel."
+      }
+    },
+    "rezics:scriptLanguage": {
+      "iri": "https://rezics.com/vocab/scriptLanguage",
+      "labels": {
+        "de": "Skriptsprache",
+        "en": "Scripting language",
+        "es": "Lenguaje de script",
+        "fr": "Langage de script",
+        "ja": "スクリプト言語",
+        "ko": "스크립트 언어",
+        "zh-Hans": "脚本语言",
+        "zh-Hant": "腳本語言"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "rezics:shaderLanguage": {
+      "iri": "https://rezics.com/vocab/shaderLanguage",
+      "labels": {
+        "de": "Shader-Sprache",
+        "en": "Shader language",
+        "es": "Lenguaje de sombreado",
+        "fr": "Langage de shader",
+        "ja": "シェーダー言語",
+        "ko": "셰이더 언어",
+        "zh-Hans": "着色器语言",
+        "zh-Hant": "著色器語言"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "rezics:shadingModel": {
+      "iri": "https://rezics.com/vocab/shadingModel",
+      "labels": {
+        "de": "Schattierungsmodell",
+        "en": "Shading model",
+        "es": "Modelo de sombreado",
+        "fr": "Modèle d’ombrage",
+        "ja": "シェーディングモデル",
+        "ko": "셰이딩 모델",
+        "zh-Hans": "着色模型",
+        "zh-Hant": "著色模型"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "rezics:simulationSpace": {
+      "iri": "https://rezics.com/vocab/simulationSpace",
+      "labels": {
+        "de": "Simulationsraum",
+        "en": "Simulation space",
+        "es": "Espacio de simulación",
+        "fr": "Espace de simulation",
+        "ja": "シミュレーション空間",
+        "ko": "시뮬레이션 공간",
+        "zh-Hans": "模拟空间",
+        "zh-Hant": "模擬空間"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "rezics:skinningMethod": {
+      "iri": "https://rezics.com/vocab/skinningMethod",
+      "labels": {
+        "de": "Skinning-Verfahren",
+        "en": "Skinning method",
+        "es": "Método de deformación de malla",
+        "fr": "Méthode de skinning",
+        "ja": "スキニング方式",
+        "ko": "스키닝 방식",
+        "zh-Hans": "蒙皮方式",
+        "zh-Hant": "蒙皮方式"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "rezics:spriteColumns": {
+      "iri": "https://rezics.com/vocab/spriteColumns",
+      "labels": {
+        "de": "Sprite-Spalten",
+        "en": "Sprite sheet columns",
+        "es": "Columnas de sprites",
+        "fr": "Colonnes de sprites",
+        "ja": "スプライトシートの列数",
+        "ko": "스프라이트 시트 열 수",
+        "zh-Hans": "精灵图列数",
+        "zh-Hant": "精靈圖欄數"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "1"
+            ]
+          }
+        }
+      },
+      "units": [
+        "1"
+      ],
+      "minimum": 1
+    },
+    "rezics:spriteRows": {
+      "iri": "https://rezics.com/vocab/spriteRows",
+      "labels": {
+        "de": "Sprite-Zeilen",
+        "en": "Sprite sheet rows",
+        "es": "Filas de sprites",
+        "fr": "Lignes de sprites",
+        "ja": "スプライトシートの行数",
+        "ko": "스프라이트 시트 행 수",
+        "zh-Hans": "精灵图行数",
+        "zh-Hant": "精靈圖列數"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "1"
+            ]
+          }
+        }
+      },
+      "units": [
+        "1"
+      ],
+      "minimum": 1
+    },
     "rezics:suggests": {
       "iri": "https://rezics.com/vocab/suggests",
       "labels": {
@@ -5134,6 +6791,129 @@
         "zh-Hant": "可選用的額外功能或擴充。"
       }
     },
+    "rezics:textureChannel": {
+      "iri": "https://rezics.com/vocab/textureChannel",
+      "labels": {
+        "de": "Texturfunktion",
+        "en": "Texture map role",
+        "es": "Función de textura",
+        "fr": "Rôle de texture",
+        "ja": "テクスチャの用途",
+        "ko": "텍스처 용도",
+        "zh-Hans": "贴图用途",
+        "zh-Hant": "貼圖用途"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      },
+      "descriptions": {
+        "en": "The purpose of this texture or map, such as normal, roughness, base color or a packed ORM map."
+      }
+    },
+    "rezics:textureCompression": {
+      "iri": "https://rezics.com/vocab/textureCompression",
+      "labels": {
+        "de": "Texturkompression",
+        "en": "Texture compression",
+        "es": "Compresión de textura",
+        "fr": "Compression de texture",
+        "ja": "テクスチャ圧縮",
+        "ko": "텍스처 압축",
+        "zh-Hans": "贴图压缩格式",
+        "zh-Hant": "貼圖壓縮格式"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "rezics:triangleCount": {
+      "iri": "https://rezics.com/vocab/triangleCount",
+      "labels": {
+        "de": "Dreiecke",
+        "en": "Triangles",
+        "es": "Triángulos",
+        "fr": "Triangles",
+        "ja": "三角形数",
+        "ko": "삼각형 수",
+        "zh-Hans": "三角面数",
+        "zh-Hant": "三角面數"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "1"
+            ]
+          }
+        }
+      },
+      "units": [
+        "1"
+      ],
+      "minimum": 0,
+      "descriptions": {
+        "en": "Triangles after triangulation for this representation only. Quads and source faces are different counts."
+      }
+    },
+    "rezics:uiFramework": {
+      "iri": "https://rezics.com/vocab/uiFramework",
+      "labels": {
+        "de": "UI-Framework",
+        "en": "UI framework",
+        "es": "Framework de interfaz",
+        "fr": "Cadriciel d’interface",
+        "ja": "UI フレームワーク",
+        "ko": "UI 프레임워크",
+        "zh-Hans": "界面框架",
+        "zh-Hant": "介面框架"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
     "rezics:usesAsset": {
       "iri": "https://rezics.com/vocab/usesAsset",
       "labels": {
@@ -5184,6 +6964,214 @@
         "zh-Hans": "制作时使用的组件，如模型的骨骼或着色器的贴图。",
         "zh-Hant": "製作時使用的元件，例如模型的骨架或著色器的貼圖。"
       }
+    },
+    "rezics:usesMaterial": {
+      "iri": "https://rezics.com/vocab/usesMaterial",
+      "labels": {
+        "de": "Verwendetes Material",
+        "en": "Uses material",
+        "es": "Material utilizado",
+        "fr": "Matériau utilisé",
+        "ja": "使用マテリアル",
+        "ko": "사용 머티리얼",
+        "zh-Hans": "使用材质",
+        "zh-Hant": "使用材質"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "name",
+        "inverse": "rezics:materialUsedBy",
+        "inverseLabels": {
+          "de": "Nutzt dieses Material",
+          "en": "Material used by",
+          "es": "Recursos que usan este material",
+          "fr": "Ressources utilisant ce matériau",
+          "ja": "このマテリアルを使用する素材",
+          "ko": "이 머티리얼을 사용하는 소재",
+          "zh-Hans": "使用此材质的素材",
+          "zh-Hant": "使用此材質的素材"
+        }
+      },
+      "targets": [
+        "rezics:AssetVersion",
+        "rezics:CreativeAsset"
+      ]
+    },
+    "rezics:usesRig": {
+      "iri": "https://rezics.com/vocab/usesRig",
+      "labels": {
+        "de": "Verwendetes Rig",
+        "en": "Uses rig",
+        "es": "Esqueleto utilizado",
+        "fr": "Squelette utilisé",
+        "ja": "使用リグ",
+        "ko": "사용 리그",
+        "zh-Hans": "使用骨架",
+        "zh-Hant": "使用骨架"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "name",
+        "inverse": "rezics:rigUsedBy",
+        "inverseLabels": {
+          "de": "Nutzt dieses Rig",
+          "en": "Rig used by",
+          "es": "Recursos que usan este esqueleto",
+          "fr": "Ressources utilisant ce squelette",
+          "ja": "このリグを使用する素材",
+          "ko": "이 리그를 사용하는 소재",
+          "zh-Hans": "使用此骨架的素材",
+          "zh-Hant": "使用此骨架的素材"
+        }
+      },
+      "targets": [
+        "rezics:AssetVersion",
+        "rezics:CreativeAsset"
+      ]
+    },
+    "rezics:usesShader": {
+      "iri": "https://rezics.com/vocab/usesShader",
+      "labels": {
+        "de": "Verwendeter Shader",
+        "en": "Uses shader",
+        "es": "Sombreador utilizado",
+        "fr": "Shader utilisé",
+        "ja": "使用シェーダー",
+        "ko": "사용 셰이더",
+        "zh-Hans": "使用着色器",
+        "zh-Hant": "使用著色器"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "name",
+        "inverse": "rezics:shaderUsedBy",
+        "inverseLabels": {
+          "de": "Nutzt diesen Shader",
+          "en": "Shader used by",
+          "es": "Recursos que usan este sombreador",
+          "fr": "Ressources utilisant ce shader",
+          "ja": "このシェーダーを使用する素材",
+          "ko": "이 셰이더를 사용하는 소재",
+          "zh-Hans": "使用此着色器的素材",
+          "zh-Hant": "使用此著色器的素材"
+        }
+      },
+      "targets": [
+        "rezics:AssetVersion",
+        "rezics:CreativeAsset"
+      ]
+    },
+    "rezics:usesTexture": {
+      "iri": "https://rezics.com/vocab/usesTexture",
+      "labels": {
+        "de": "Verwendete Textur",
+        "en": "Uses texture",
+        "es": "Textura utilizada",
+        "fr": "Texture utilisée",
+        "ja": "使用テクスチャ",
+        "ko": "사용 텍스처",
+        "zh-Hans": "使用贴图",
+        "zh-Hant": "使用貼圖"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "name",
+        "inverse": "rezics:textureUsedBy",
+        "inverseLabels": {
+          "de": "Nutzt diese Textur",
+          "en": "Texture used by",
+          "es": "Recursos que usan esta textura",
+          "fr": "Ressources utilisant cette texture",
+          "ja": "このテクスチャを使用する素材",
+          "ko": "이 텍스처를 사용하는 소재",
+          "zh-Hans": "使用此贴图的素材",
+          "zh-Hant": "使用此貼圖的素材"
+        }
+      },
+      "targets": [
+        "rezics:AssetVersion",
+        "rezics:CreativeAsset"
+      ]
+    },
+    "rezics:uvSetCount": {
+      "iri": "https://rezics.com/vocab/uvSetCount",
+      "labels": {
+        "de": "UV-Sätze",
+        "en": "UV sets",
+        "es": "Conjuntos UV",
+        "fr": "Jeux d’UV",
+        "ja": "UV セット数",
+        "ko": "UV 세트 수",
+        "zh-Hans": "UV 集数量",
+        "zh-Hant": "UV 集數量"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "1"
+            ]
+          }
+        }
+      },
+      "units": [
+        "1"
+      ],
+      "minimum": 0
     },
     "rezics:variantOf": {
       "iri": "https://rezics.com/vocab/variantOf",
@@ -5350,6 +7338,57 @@
         "ko": "이 개정판의 원본 소재입니다.",
         "zh-Hans": "此修订所属的素材。",
         "zh-Hant": "此修訂所屬的素材。"
+      }
+    },
+    "rezics:vertexCount": {
+      "iri": "https://rezics.com/vocab/vertexCount",
+      "labels": {
+        "de": "Eckpunkte",
+        "en": "Vertices",
+        "es": "Vértices",
+        "fr": "Sommets",
+        "ja": "頂点数",
+        "ko": "정점 수",
+        "zh-Hans": "顶点数",
+        "zh-Hant": "頂點數"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "1"
+            ]
+          }
+        }
+      },
+      "units": [
+        "1"
+      ],
+      "minimum": 0,
+      "descriptions": {
+        "en": "Number of vertices for this representation, retaining the source measurement convention."
       }
     },
     "schema:exampleOfWork": {

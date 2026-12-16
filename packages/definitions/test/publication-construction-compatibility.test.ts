@@ -101,7 +101,7 @@ test('crowded malformed children preserve the pinned eight-node diagnostic budge
 
 test('cheap collection limits preserve original precedence over uniqueness and unsafe patterns', () => {
   const cheap = constructionFixture();
-  cheap.types['grow:Root']!.properties = Array(65).fill('grow:code');
+  cheap.types['grow:Root']!.properties = Array(97).fill('grow:code');
   cheap.properties['grow:code']!.value = { type: 'string', pattern: '^(a+)+$' };
   expect(validateRelease(cheap)).toEqual(oracle.validate(cheap));
 });
