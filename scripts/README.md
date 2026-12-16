@@ -472,6 +472,22 @@ Use `bun scripts/check-run-settlement.ts maintain [--cursor <invocation-id>] [--
 
 Before Git worktree removal, `--apply` verifies the real repository `.temp/check-run-*` scratch directory, exact `workspace` child, shared Git repository identity, frozen revision and absence of pending Git publication journals. The recorded candidate must match when present or when the run had declared returns. The pass uses existing records and local Git state. A successful command with returned files stays held even after delivery, preserving its possible repair source. Every record, source digest, final result and existing failure detail remains durable after removal.
 
+For a retired caller whose checkout is gone, review one retained run with
+`bun scripts/check-run-settlement.ts retire-reviewed-snapshot <invocation-id>`. Supply the original
+`--state-dir <absolute-dir>` when applicable. This manual path requires verified remote cleanup. It accepts
+a cancelled run or preparation abort with both transports reaped, an interrupted upload with the original
+private `--upload-log <absolute-path>` proving rsync exited before command launch, or a verified final with
+changed source and all outputs missing. A legacy cancellation may lack a custody marker. Existing output
+fingerprints in the retired caller's receipt describe prior files. Any returned entry, staged output, source
+output, publication journal or surviving caller blocks removal.
+
+The detached revision must be in `origin/dev` history and its index unchanged. Supply up to 16
+`--published-at <full-commit-id>` arguments to cover up to 128 working paths with exact published modes
+and bytes at the same paths. Review the reported workspace and retain any needed run evidence outside the
+scratch directory. Repeat the command with `--apply <digest> --abandon-returns` to recheck the inputs under
+the invocation lock, remove that scratch checkout and mark its custody removed. The digest binds the record,
+coverage commits and upload transcript. The original result and remote cleanup observations remain unchanged.
+
 For one verified `cancelled-before-command` snapshot, select its page with `--limit 1` and supply
 `--published-replay-base <full-commit-id>`. This must be the last published replay of the frozen commit sequence,
 before publication of any overlay. Maintenance matches at most 16 single-parent commits by their complete raw path,

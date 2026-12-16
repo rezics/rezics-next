@@ -16,6 +16,7 @@ import {
   unlinkSync,
   writeSync,
 } from 'node:fs';
+import { parseArgs } from 'node:util';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { CHECK_HOST_NAME_PATTERN } from './check-placement.ts';
@@ -3508,6 +3509,89 @@ function historicalSlotTakeTimeoutMatches(
   }
 }
 
+function failedUploadEnded(lines: string[], noCommandStart: boolean, host: string, frozen: string, failure: string) {
+  // The launcher prints the transfer duration only after awaiting rsync and draining its output.
+  const transfer =
+    /^remote-check: rsync \d+\.\d{3} s on (\S+)(?:, \d+ bytes sent)?, \d+ files, (?:overlay after GitHub fetch|checksum copy-dest|full tree)$/.exec(
+      lines.at(-3) ?? '',
+    );
+  const exit = /^rsync error: .+ \(code (?:10|12|30|35|255)\) at \S+ \[\S+\]$/.test(lines.at(-4) ?? '');
+  return noCommandStart && exit && transfer?.[1] === host && lines.at(-2) === frozen && lines.at(-1) === failure;
+}
+
+function assertRetiredRunEvidence(record: CheckRunInvocationRecord, transcript?: string): string | undefined {
+  const { physical, physicalCleanup, final, finalCustody, snapshot, failure } = record;
+  if (
+    record.phase !== 'unknown' ||
+    !physical ||
+    !snapshot ||
+    !record.candidateWorkspace ||
+    (record.snapshotCustody !== 'owned' && record.snapshotCustody !== null) ||
+    record.historicalSnapshotRetirement ||
+    record.preparedExecution ||
+    record.preparationIntent ||
+    jsonSha256(record.returns) !== record.binding.returnsSha256
+  )
+    throw new Error('check-run-settlement: expected an inactive retained physical snapshot');
+
+  if (final) {
+    if (
+      !transcript &&
+      record.snapshotCustody === 'owned' &&
+      finalCustody &&
+      !validateFinalCustodyIdentity(record, finalCustody) &&
+      final.invocationId === record.invocationId &&
+      final.nonce === record.nonce &&
+      record.native &&
+      jsonSha256(record.native) === jsonSha256(final.native) &&
+      ['delivered', 'received', 'reconciled', 'not-required'].includes(finalCustody.delivery) &&
+      final.cleanup.failures.length === 0 &&
+      final.failures.cleanup.length === 0 &&
+      final.cleanup.remote === 'verified' &&
+      final.cleanup.transportChild === 'reaped' &&
+      final.cleanup.localWorktree === 'retained' &&
+      final.cleanup.source === 'changed' &&
+      final.preparedInputs.status === 'verified' &&
+      final.preparedInputs.sourceSha256 === snapshot.sourceSha256 &&
+      final.returns.status === 'missing' &&
+      final.returns.entries.length === 0 &&
+      final.returns.declarationsSha256 === record.binding.returnsSha256 &&
+      jsonSha256([...final.returns.missing].sort()) === jsonSha256([...record.returns].sort())
+    )
+      return;
+    throw new Error('check-run-settlement: final does not prove cleanup and entirely missing outputs');
+  }
+  if (record.native || finalCustody || !physicalCleanup?.reconciliationTransportChildReaped)
+    throw new Error('check-run-settlement: missing terminal reconciliation');
+  if (transcript) {
+    const bytes = readPrivateFile(transcript, CHECK_RUN_SETTLEMENT_MAX_BYTES, 'upload log');
+    const lines = bytes.toString('utf8')
+      .split(/\r\n|\r|\n/)
+      .filter(Boolean);
+    const frozen = `check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${snapshot.workspace} source-sha256=${snapshot.sourceSha256}`;
+    if (
+      !record.transportChild &&
+      physicalCleanup.transportIdentity === 'unknown' &&
+      failure === `remote-check: connection to ${physical.host} failed during workspace upload before a result` &&
+      failedUploadEnded(
+        lines,
+        !lines.some((line) => line.startsWith('remote-check: running on ')),
+        physical.host,
+        frozen,
+        failure,
+      )
+    )
+      return createHash('sha256').update(bytes).digest('hex');
+  } else if (
+    record.transportChild &&
+    physicalCleanup.transportChildReaped &&
+    (record.cancellation.requested ||
+      failure === 'remote-check: infrastructure preparation aborted before command start')
+  )
+    return;
+  throw new Error('check-run-settlement: original transport termination is unproven');
+}
+
 function historicalPreCommandTransportFailureMatches(
   record: CheckRunInvocationRecord,
   decision: CheckRunHistoricalSnapshotRetirement,
@@ -3565,19 +3649,7 @@ function historicalPreCommandTransportFailureMatches(
     record.failure ===
     `remote-check: connection to ${decision.physical.host} failed during workspace upload before a result`
   ) {
-    // The launcher prints the transfer duration only after awaiting rsync and draining its output.
-    const transfer =
-      /^remote-check: rsync \d+\.\d{3} s on (\S+)(?:, \d+ bytes sent)?, \d+ files, (?:overlay after GitHub fetch|checksum copy-dest|full tree)$/.exec(
-        lines.at(-3) ?? '',
-      );
-    const exit = /^rsync error: .+ \(code (?:10|12|30|35|255)\) at \S+ \[\S+\]$/.test(lines.at(-4) ?? '');
-    return (
-      noCommandStart &&
-      exit &&
-      transfer?.[1] === decision.physical.host &&
-      lines.at(-2) === frozen &&
-      lines.at(-1) === record.failure
-    );
+    return failedUploadEnded(lines, noCommandStart, decision.physical.host, frozen, record.failure);
   }
   if (!baseLookup && !slotTake && reaped?.[1] !== decision.physical.host) return false;
   if (baseLookup || slotTake) {
@@ -3727,6 +3799,7 @@ function usage(): string {
     '  bun scripts/check-run-settlement.ts reconcile <invocation-id> [--cleanup-only] [--hosts <absolute-hosts-json>] [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts reconcile --descriptor <absolute-private-json> [--hosts <absolute-hosts-json>] [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts maintain [--cursor <invocation-id>] [--limit 1-64] [--published-replay-base <full-commit-id>] [--apply] [--max-removals 0-2] [--state-dir <absolute-dir>]',
+    '  bun scripts/check-run-settlement.ts retire-reviewed-snapshot <invocation-id> [--upload-log <private-path>] [--published-at <commit>]... [--state-dir <absolute-dir>] [--apply <review-digest> --abandon-returns]',
     '  bun scripts/check-run-settlement.ts discard-failed-snapshot <invocation-id> --nonce <original-nonce> --abandon-returns [--published-source <full-commit-id>] [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts retire-cancelled-snapshot --decision <absolute-private-json> [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts retire-upload-failed-snapshot --decision <absolute-private-json> --transcript <absolute-private-file> [--state-dir <absolute-dir>]',
@@ -3833,6 +3906,52 @@ async function main(): Promise<void> {
         ? { invocationId: retired.invocationId, snapshotCustody: retired.snapshotCustody }
         : retired;
       process.stdout.write(`${JSON.stringify(result)}\n`);
+    } else if (operation === 'retire-reviewed-snapshot') {
+      const { values, positionals } = parseArgs({
+        args,
+        allowPositionals: true,
+        strict: true,
+        options: {
+          'state-dir': { type: 'string' },
+          'upload-log': { type: 'string' },
+          'published-at': { type: 'string', multiple: true },
+          'abandon-returns': { type: 'boolean' },
+          apply: { type: 'string' },
+        },
+      });
+      const [id] = positionals;
+      const commits = values['published-at'] ?? [];
+      const log = values['upload-log'];
+      const state = values['state-dir'];
+      if (
+        !id ||
+        positionals.length !== 1 ||
+        !UUID.test(id) ||
+        (state !== undefined && !isAbsolute(state)) ||
+        (log !== undefined && !isAbsolute(log)) ||
+        (values.apply !== undefined) !== Boolean(values['abandon-returns']) ||
+        commits.length > 16 ||
+        commits.some((commit) => !REVISION.test(commit))
+      )
+        throw new Error('check-run-settlement: invalid snapshot review arguments');
+      const { retireReviewedSnapshot } = await import('./check-run.ts');
+      const result = await mutateRecord(id, state ? { stateDirectory: state } : {}, async (directory, record) => {
+        if (record.invocationId !== id) throw new Error('check-run-settlement: invocation identity mismatch');
+        const uploadDigest = assertRetiredRunEvidence(record, log);
+        const digest = jsonSha256({ record, commits, uploadDigest });
+        if (values.apply !== undefined && values.apply !== digest)
+          throw new Error('check-run-settlement: review the current invocation before applying');
+        const apply = values.apply !== undefined;
+        await retireReviewedSnapshot(record, commits, apply);
+        if (apply) await updateRecord(directory, record, { snapshotCustody: 'removed' });
+        return {
+          invocationId: id,
+          workspace: record.snapshot!.workspace,
+          digest,
+          disposition: apply ? 'removed' : 'ready',
+        };
+      });
+      process.stdout.write(JSON.stringify(result) + '\n');
     } else if (operation === 'discard-failed-snapshot') {
       const selected = stateAt < 0 ? args : [...args.slice(0, stateAt), ...args.slice(stateAt + 2)];
       const publishedSource = selected[5];

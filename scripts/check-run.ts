@@ -1835,7 +1835,7 @@ export async function retireRegisteredHistoricalCheckRunSnapshot(
   );
 }
 
-function assertMissingWorkdirReturns(record: CheckRunInvocationRecord): void {
+function assertMissingWorkdirReturns(record: CheckRunInvocationRecord, retiredCaller = false): void {
   const { scratch, sourceSha256, workspace } = record.snapshot!;
   const callerState = readOutputTreeFile(scratch, 'caller-return-state.json', 64 * 1024).toString('utf8');
   const outputs = callerReturnState(
@@ -1847,7 +1847,9 @@ function assertMissingWorkdirReturns(record: CheckRunInvocationRecord): void {
   );
   const staged = readdirSync(scratch).filter((path) => path !== 'workspace' && path !== 'caller-return-state.json');
   if (
-    outputs.some((entry) => entry.source || entry.fingerprint !== null || entry.content !== null) ||
+    outputs.some(
+      (entry) => entry.source || (!retiredCaller && (entry.fingerprint !== null || entry.content !== null)),
+    ) ||
     record.returns.some((path) => existsSync(safeOutputTreePath(workspace, path))) ||
     staged.some(
       (path) =>
@@ -1855,6 +1857,70 @@ function assertMissingWorkdirReturns(record: CheckRunInvocationRecord): void {
     )
   )
     throw new CheckRunUnavailable('check-run: original missing workdir returns have source or retained output custody');
+}
+
+/** Called under the original invocation fence after verifying terminal evidence. */
+export async function retireReviewedSnapshot(record: CheckRunInvocationRecord, commits: string[], apply: boolean) {
+  const { workspace, scratch } = record.snapshot!;
+  const { sourceRevision, indexTree, sourceSha256 } = record.binding;
+  const assertInactive = () => {
+    assertExactSnapshotWorktree(record, { allowMissingCandidate: true });
+    if (
+      !directoryIsAbsent(record.candidateWorkspace!) ||
+      gitResult(workspace, ['symbolic-ref', '-q', 'HEAD']).exitCode !== 1 ||
+      hasCheckGitPublicationJournals(workspace)
+    )
+      throw new CheckRunUnavailable('check-run: expected a detached snapshot with a retired caller and no publication');
+    assertMissingWorkdirReturns(record, true);
+    if (!record.returns.length) {
+      const receipt = readOutputTreeFile(scratch, 'caller-return-state.json', 64 * 1024);
+      const expected = {
+        version: 1,
+        root: record.candidateWorkspace,
+        sourceHash: sourceSha256,
+        declarations: [],
+        outputs: [],
+      };
+      if (!receipt.equals(Buffer.from(JSON.stringify(expected))))
+        throw new CheckRunUnavailable('check-run: retired caller receipt differs from its original binding');
+    }
+    const ignored = sourceReplayPaths(workspace, ['ls-files', '--others', '--ignored', '--exclude-standard', '-z']);
+    if (ignored.some((path) => path !== `.temp/remote-check/receipts/${record.physical!.run}/physical-resources.json`))
+      throw new CheckRunUnavailable('check-run: unreviewed ignored files remain in the snapshot');
+  };
+  assertInactive();
+  const dev = ['rev-parse', '--verify', 'refs/remotes/origin/dev^{commit}'];
+  const published = git(workspace, dev, sourceReplayGitEnv);
+  if (
+    git(workspace, ['rev-parse', `${sourceRevision}^{tree}`], sourceReplayGitEnv) !== indexTree ||
+    [sourceRevision, ...commits].some(
+      (commit) =>
+        gitResult(workspace, ['merge-base', '--is-ancestor', commit, published], sourceReplayGitEnv).exitCode !== 0,
+    )
+  )
+    throw new CheckRunUnavailable('check-run: source and coverage must be published with an unchanged index');
+  const paths = () => [
+    ...frozenWorkingSourcePaths(workspace, indexTree, true),
+    ...sourceReplayPaths(workspace, ['ls-files', '--others', '--exclude-standard', '-z']),
+  ];
+  const working = paths();
+  if (
+    working.length > CHECK_RUN_SOURCE_REPLAY_MAX_PATHS ||
+    working.some((path) => !commits.some((commit) => hasPublishedWorkingPaths(workspace, commit, [path])))
+  )
+    throw new CheckRunUnavailable('check-run: every working file needs exact published coverage');
+  if (
+    (await inputFingerprint(workspace, workspaceFiles(workspace), outputTreeInputExclusions(record.returns))) !==
+      sourceSha256 ||
+    !sameSourcePaths(paths(), working) ||
+    git(workspace, dev, sourceReplayGitEnv) !== published
+  )
+    throw new CheckRunUnavailable('check-run: frozen inputs or publication changed during review');
+  assertInactive();
+  if (!apply) return;
+  cleanupWorktree(workspace, scratch);
+  if (existsSync(workspace) || existsSync(scratch))
+    throw new CheckRunUnavailable('check-run: reviewed snapshot removal was not verified');
 }
 
 /** Retire only the failed original snapshot after the caller explicitly abandons return recovery. */
