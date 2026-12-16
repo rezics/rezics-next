@@ -12,6 +12,7 @@ bun examples/assets/catalogue.ts --api "$API" --kind ui --language zh-Hant
 bun examples/assets/catalogue.ts --api "$API" --scope package --kind asset-pack
 bun examples/assets/catalogue.ts --api "$API" --scope package --kind dlc
 bun examples/assets/catalogue.ts --api "$API" --scope element --kind item --text lantern
+bun examples/assets/catalogue.ts --api "$API" --scope file --checksum "$CHECKSUM"
 ```
 
 Use `--condition` for any native Catalogue filter. For example, these searches find models up to
@@ -71,7 +72,7 @@ Subject readable with `galleryStatus` set to `unavailable`.
 
 ## Inspect the lighting kit offline
 
-Run the following from the workspace root with dependencies installed. It prints twelve JSON Lines records
+Run the following from the workspace root with dependencies installed. It prints 23 JSON Lines records
 from the same invented Harbour Lights catalogue used by the Website stories. It needs no server or account.
 
 ```sh
@@ -99,6 +100,47 @@ These records are examples only. When adapting them, replace the fictitious clai
 references such as the game, engine and creator. Create missing targets first and use their returned
 UUIDs. Review the current definition digest and use an independent idempotency key for each write.
 The generator sends no requests.
+
+## Choose releases and inspect files
+
+Use the same [solver](../../packages/distribution/SOLVER.md) as other clients. These offline commands
+start with the Festival lights mod. The first reports a missing game and exits with status 2.
+The second confirms the game, includes the recommended DLC and prints a review manifest. The last
+shows the lantern's own direct location and the linked GLB file with two sources.
+
+```sh
+bun examples/assets/distribution.ts --demo
+bun examples/assets/distribution.ts --demo --optional recommended --present 0193d000-0000-7000-8000-000000000001 --manifest
+bun examples/assets/distribution.ts --demo --files
+```
+
+The runtime at 2.0 conflicts with the kit and 1.3 falls below the minimum. The plan selects 1.4.3.
+The lock contains four exact releases. The manifest follows contents separately and records the
+DLC's store page alongside its own terms. File locations in the fixture are illustrative.
+
+For live public reads supply a Kernel origin and repeat `--id` for each root. Use `--present UUID`
+or `--present UUID=VERSION` for each confirmed external work. The default includes only requirements.
+Use `--optional recommended` or `--optional all` to include recommendations or suggestions too.
+`--replacements` permits explicitly declared replacements. To reproduce a selection, save
+`result.lock` to a JSON file and repeat the same request with `--locked PATH`. The CLI checks the
+entire chosen set. A lock supplies no rights or assurance that the files have stayed the same.
+
+```sh
+bun examples/assets/distribution.ts --api "$API" --id "$MOD" --id "$PACK_RELEASE" --present "$GAME" --manifest
+bun examples/assets/distribution.ts --api "$API" --files --id "$FILE"
+bun examples/assets/distribution.ts --api "$API" --files --id "$FILE" --sha256 "$SHA256" --source "$URL" --source "$MIRROR" --output lantern.glb
+```
+
+The last command is a separate, explicit local download. Choose permitted public sources on one
+exact Subject. It verifies the declared byte count and the expected SHA-256 before creating a new
+file. It refuses partial reads, files above 256 MiB and existing destinations. It never runs the file.
+See [source selection](../../packages/distribution/ARTIFACTS.md) and
+[prepare a cited draft from a GitHub Release](../../packages/distribution/GITHUB.md).
+
+Use `bun examples/assets/distribution.ts --solve request.json` or `--solve -` for an independent
+[solver request](../../packages/distribution/SOLVER.md) from another catalogue. JSON input is capped
+at 4 MiB. Only a resolved plan includes a lock. A non-resolved solver result is printed with exit
+status 2 so automation can inspect its reasons.
 
 ## Prepare a cited contribution
 

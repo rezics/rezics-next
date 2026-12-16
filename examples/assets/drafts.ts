@@ -14,6 +14,7 @@ const records = gameSubjects.filter(({ type }) =>
     'rezics:Package',
     'rezics:PackageRelease',
     'rezics:GameElement',
+    'schema:MediaObject',
   ].includes(type),
 );
 for (const { id, type, labels, descriptions, statements } of records) {

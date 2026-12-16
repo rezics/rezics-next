@@ -19,6 +19,7 @@ const { values: options } = parseArgs({
     kind: option,
     format: option,
     license: option,
+    checksum: option,
     condition: option,
     id: option,
     incoming: option,
@@ -55,6 +56,7 @@ async function run() {
     kind,
     format,
     license,
+    checksum,
     condition,
     id,
     incoming,
@@ -76,18 +78,22 @@ async function run() {
   const page = { limit: 10, ...(cursor ? { cursor } : {}) };
   if (!id) {
     if (incoming || outgoing) throw new Error('Specify --id with a relation.');
-    if (scope !== undefined && !['asset', 'package', 'element'].includes(scope))
-      throw new Error('Choose --scope asset, package or element.');
+    if (scope !== undefined && !['asset', 'package', 'element', 'file'].includes(scope))
+      throw new Error('Choose --scope asset, package, element or file.');
+    if ((scope === 'file' && (kind || license)) || (scope !== 'file' && checksum))
+      throw new Error('Use --checksum with --scope file. Choose kind or license on the asset or package.');
     if (scope === 'element' && (format || license))
       throw new Error('Check format and license on a specific asset or package.');
     const [kindProperty, types] =
-      scope === 'package'
-        ? (['rezics:packageKind', ['rezics:Package', 'rezics:PackageRelease']] as const)
-        : scope === 'element'
-          ? (['rezics:elementKind', ['rezics:GameElement']] as const)
-          : (['rezics:assetKind', ['rezics:CreativeAsset', 'rezics:AssetVersion']] as const);
+      scope === 'file'
+        ? (['wdt:P4092', ['schema:MediaObject']] as const)
+        : scope === 'package'
+          ? (['rezics:packageKind', ['rezics:Package', 'rezics:PackageRelease']] as const)
+          : scope === 'element'
+            ? (['rezics:elementKind', ['rezics:GameElement']] as const)
+            : (['rezics:assetKind', ['rezics:CreativeAsset', 'rezics:AssetVersion']] as const);
     const clauses = [
-      [kindProperty, kind],
+      [kindProperty, scope === 'file' ? checksum : kind],
       ['schema:encodingFormat', format],
       ['rezics:licenseName', license],
     ] as const;
@@ -102,7 +108,12 @@ async function run() {
         languages: [language],
         filter,
         descriptions: true,
-        properties: scope === 'element' ? [kindProperty, 'rezics:elementOf'] : clauses.map(([property]) => property),
+        properties:
+          scope === 'file'
+            ? [kindProperty, 'schema:encodingFormat', 'wdt:P3575']
+            : scope === 'element'
+              ? [kindProperty, 'rezics:elementOf']
+              : clauses.map(([property]) => property),
         emptyRecovery: false,
       },
       { fetch },
@@ -125,7 +136,7 @@ async function run() {
     };
   }
 
-  if (!uuid.test(id) || text || kind || format || license || condition || scope)
+  if (!uuid.test(id) || text || kind || format || license || condition || scope || checksum)
     throw new Error('Use a Subject UUID without search filters.');
   const item = client.subjects({ id });
   if (outgoing) {
