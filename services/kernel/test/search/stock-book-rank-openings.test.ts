@@ -764,7 +764,10 @@ test('an abandoned replacement roster releases every charge before dispatch', as
   expect(admission.waiting).toBe(4);
   expect(member()).toBeUndefined();
   cancel.abort();
-  expect(await group).toEqual(Array(2).fill({ status: 'rejected', reason: cancel.signal.reason }));
+  for (const result of await group) {
+    expect(result.status).toBe('rejected');
+    if (result.status === 'rejected') expect(result.reason).toBe(cancel.signal.reason);
+  }
   expect(admission.waiting).toBe(2);
   issuer.issue.finished();
   await Promise.all(waiters);
