@@ -2539,3 +2539,85 @@ these offers, [the full join](models/mixed_floors.py) covers 166 A, 123 B and
 101 probes. They include `firstWitnessB`, a separate 40 s mixed check
 after 1,410.552 s of preparation with 3,500 additional originals. No A or C
 window passes all checks. The long preparation remains a separate cost.
+
+### Does the check host withhold the missing service?
+
+Keep the original service and issuer active together. Start on 24 Books
+with 240 signed writers. Use four listeners with 4/4/4/7 data sessions,
+9/9/24/6 Normal permits and 112/112/96/192 waiting places. Keep the
+adaptive creator limit at six, 18 worker sessions including ten on the
+relation side, one primary per physical destination and 256 MiB shared
+buffers. Offer three minutes at 1,010/s and a fourth at 1,050/s, settling
+between minutes. `launchPriceA` used `0d97b672f1bb0`. The two
+`serviceCurve` runs at `5c041d1cf772f` add enclosing CPU observations.
+The application is identical across these deployments.
+
+| Offer     | Timely Detail / Search / Create per s | Failed / late | Both on time / physical | Last upper bound | Rejected probes / both found |
+| --------- | ------------------------------------- | ------------- | ----------------------- | ---------------- | ---------------------------- |
+| A opening | 757.23 / 151.07 / 71.58               | 1,688 / 119   | 4,379 / 4,379           | 2.123 s          | 3 / 5                        |
+| A second  | 757.27 / 151.17 / 94.65               | 290 / 125     | 5,776 / 5,776           | 5.147 s          | 0 / 5                        |
+| A third   | 757.17 / 151.20 / 95.63               | 222 / 138     | 5,845 / 5,845           | 6.140 s          | 0 / 6                        |
+| A fourth  | 787.25 / 157.05 / 89.33               | 838 / 144     | 5,468 / 5,468           | 5.112 s          | 1 / 5                        |
+| B opening | 757.20 / 151.32 / 94.60               | 380 / 33      | 5,689 / 5,689           | 3.077 s          | 0 / 8                        |
+| B second  | 757.33 / 151.17 / 100.92              | 0 / 35        | 6,070 / 6,070           | 3.021 s          | 0 / 9                        |
+| B third   | 757.38 / 151.13 / 100.88              | 0 / 36        | 6,070 / 6,070           | 3.140 s          | 0 / 9                        |
+| B fourth  | 787.38 / 157.33 / 104.35              | 0 / 56        | 6,309 / 6,309           | 5.011 s          | 0 / 8                        |
+
+All starts issued. All [accepted public probes](models/public_discovery.csv)
+found both results. Each offer drained with zero wrong results. Count the
+222 failures in A's third minute separately from its 138 late visits across
+all routes. It delivered 5,738 timely original receipts, 262 short of the
+floor. Its 1,004.00/s total supported **956.33/s** at the required proportions.
+The [other A deployment](models/window_service.csv) reached 953.17/s in
+its third minute. In the [first five seconds](models/visit_balance.csv)
+of those minutes A completed 501 and 448 scheduled creations respectively.
+All 222 and 239 refused creation requests started later. Cold service alone
+cannot explain either deficit.
+
+Run `python3 -B models/shared_cpu.py serviceCurveA2="$E/serviceCurveA2/data" serviceCurveB="$E/serviceCurveB/data"`.
+The [sampler](../../../scripts/performance/native-capacity.mjs) reads the
+known check parent and owned scopes. Keep the run's clock separate from
+the enclosing [CPU bandwidth counters](https://docs.kernel.org/admin-guide/cgroup-v2.html#cpu).
+Across the four [observed intervals](models/shared_cpu.csv) A's parent
+reported throttling in 7 of 2,399 periods, 16,954 µs in total. The run
+itself reported zero periods throttled. B's parent reported zero too.
+Do not add the overlapping local counters or infer the wait of a specific
+command from a group clock. Parent and child CPU reads can straddle work.
+The residual on A varied from −0.00546 to +0.00009 cores.
+
+A delivered 9.06–9.17 CPU seconds per second against an 11-core limit,
+with at least one runnable task waiting for 48.2–50.6% of the time.
+B delivered 9.38–9.81 against 15 with [CPU pressure](https://docs.kernel.org/accounting/psi.html)
+of 25.2–28.1%. These counters give little reason to blame bandwidth
+enforcement. They leave the cost of simultaneous work, changing processor
+service and waits within the application open. Keep the hardware budget.
+Check work removed per contribution and held time on the same offer.
+
+### Would replacing the database driver repay its cost?
+
+On the same B build, use four 30 s offers at 1,010/s. In `lanesB` arm
+2 only, start sampling the six serving threads before the offer and
+stop after drain. The common interval was 34.070 s. Sample Bun stacks
+every 2 ms, classifying each by the first recognized module from the
+leaf. Within each thread, weight each class by its share of samples
+times that thread's running time from the scheduler. Divide by the
+30 s of arrivals, including the extra time in the bill. This models
+exposure to a change, with no assumption about recoverable work.
+
+| Thread             | Samples | CPU cores | Driver and its packages | Kernel database wrappers |
+| ------------------ | ------: | --------: | ----------------------: | -----------------------: |
+| Both entries       |   4,345 |     0.387 |                   0.034 |                    0.007 |
+| Ranked Search      |   6,383 |     0.541 |                   0.063 |                    0.017 |
+| Creator            |   6,720 |     0.570 |                   0.128 |                    0.058 |
+| Main publisher     |   4,132 |     0.319 |                   0.120 |                    0.015 |
+| Relation publisher |   3,535 |     0.272 |                   0.105 |                    0.021 |
+
+The 0.4505 and 0.1194 estimated driver and wrapper cores belong to
+the 2.089 measured cores. A half-core saving by this route would need
+to remove 87.7% of their combined price. Processing serialized data
+overlaps these categories. The six threads exclude helpers, issuer,
+database and engine. The profile itself can change the cost.
+The profiled offer qualified along with the preceding and following
+ones. The opening failed 171 visits. Retain the current driver.
+Reopen that decision if a protocol replaces more work across both
+ends of the connection or another deployment shows a larger share.
