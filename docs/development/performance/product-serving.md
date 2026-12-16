@@ -83,6 +83,42 @@ and Search rate floors. A single deployment order leaves host activity,
 cold plans and startup differences unresolved. Neither result measures
 a cross-machine link or changes A's acceptance result.
 
+### How to repeat the placement comparison
+
+Use the same [managed check and capacity schedule](creation-service.md#does-a-catalogue-grown-online-behave-like-a-restored-one)
+for both deployments. At the repository root, after the managed check's
+`env` arguments, replace the Kernel test command with the
+[placement launcher](../../../services/kernel/test/performance/support/place.py).
+Use a distinct `REZICS_CAPACITY_RUN` for each. On B the two commands are
+
+```sh
+python3 -B services/kernel/test/performance/support/place.py --primary 0-10 --publisher 0-10
+python3 -B services/kernel/test/performance/support/place.py --primary 0-10 --publisher 12-15
+```
+
+Use only CPUs already assigned to the managed run. The launcher rejects
+partial overlap and splitting physical siblings between roles. The
+[sampler](../../../scripts/performance/native-capacity.mjs) checks actual CPU sets
+on the API, worker and two database containers. Use
+`python3 -B models/capacity_service.py --placement NAME=RETURNED_DIRECTORY`
+from this directory. The worker's process ticks include the relation
+thread and are already inside the application total. Use the physical
+engine's own cgroup. Subtract both once from the total to price the
+primary side, which retains PostgreSQL, the issuer and the observer.
+The residual is the signed difference between the other children and
+the engine. The reads of those clocks are consecutive. For the through
+columns charge the complete drain per second of offered traffic.
+
+For deployment, run the [HTTP service and the existing worker](../../../services/kernel/README.md)
+as separate processes, each with its own CPU allocation. Keep the worker
+and search engine together. Keep one active writing authority for each
+home and retain the same active generation and worker identity through
+the offer. Observe publisher database time and the public application's
+search traffic across the actual link before choosing an inter-host
+layout. A busy secondary cannot be replaced by an ever-growing backlog.
+Retain the old placement if either physical deadline or public discovery
+fails, even when the writer queue recovers.
+
 ## What should get cheaper as the index grows?
 
 The return on a [contribution](../../README.md#why-rezics-exists) grows when people

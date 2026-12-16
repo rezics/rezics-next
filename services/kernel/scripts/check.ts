@@ -1045,6 +1045,9 @@ export function startPostgresContainer(
         '--rm',
         ...network,
         ...cgroupArgs(),
+        ...(process.env.REZICS_CAPACITY_PRIMARY_CPUS
+          ? ['--cpuset-cpus', process.env.REZICS_CAPACITY_PRIMARY_CPUS]
+          : []),
         '--label',
         `${KERNEL_CHECK_PID_LABEL}=${pid}`,
         '--label',
@@ -1125,6 +1128,9 @@ export function searchCheckRunArgs(image: string, nonce: string): string[] {
     'run',
     '-d',
     ...cgroupArgs(),
+    ...(process.env.REZICS_CAPACITY_PUBLISHER_CPUS
+      ? ['--cpuset-cpus', process.env.REZICS_CAPACITY_PUBLISHER_CPUS]
+      : []),
     '--label',
     `${KERNEL_CHECK_PID_LABEL}=${pid}`,
     '--label',
@@ -1367,6 +1373,11 @@ async function main(): Promise<void> {
       process.stdout.write('Kernel check database durability: fsync=on synchronous_commit=on full_page_writes=on\n');
     }
     url = postgresListen.url;
+    if (process.env.REZICS_CAPACITY_PRIMARY_CPUS) {
+      const actual = docker(['inspect', '-f', '{{.HostConfig.CpusetCpus}}', container]).trim();
+      if (actual !== process.env.REZICS_CAPACITY_PRIMARY_CPUS) throw new Error('Unexpected database placement');
+      console.info('Placement database ' + actual);
+    }
     process.env.KERNEL_DATABASE_CONTAINER = container;
     env = { ...process.env, DATABASE_URL: url, KERNEL_DATABASE_CONTAINER: container };
   });
@@ -1459,6 +1470,13 @@ async function main(): Promise<void> {
                   throw retainOriginalAndCleanupFailure(error, settlement.error, 'Kernel search create failed');
                 reportDockerSettlement(settlement, `Kernel search create nonce ${searchNonce}`);
                 throw error;
+              }
+              if (process.env.REZICS_CAPACITY_PUBLISHER_CPUS) {
+                const expected = process.env.REZICS_CAPACITY_PUBLISHER_CPUS;
+                const actual = docker(['inspect', '-f', '{{.HostConfig.CpusetCpus}}', searchContainer]).trim();
+                if (actual !== expected) throw new Error('Unexpected search placement');
+                analysisEnvironment.REZICS_CAPACITY_SEARCH_CONTAINER = searchContainer;
+                console.info('Placement search ' + actual);
               }
               const searchPortOutput = docker(['port', searchContainer, '9200/tcp']);
               const searchPortMatch = searchPortOutput.match(/127\.0\.0\.1:(\d+)/);

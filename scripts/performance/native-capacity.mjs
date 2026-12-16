@@ -41,9 +41,72 @@ function sharedCpu(read, application, postgres) {
   };
 }
 
+// The worker shares the application scope. Charge its process once and use the
+// actual search container counter instead of assigning all remaining CPU to it.
+function placedService(databaseUnit, read, usage, listener) {
+  const {
+    REZICS_CAPACITY_CPU_PROFILE: mode,
+    REZICS_CAPACITY_WORKER_PID: pid,
+    REZICS_CAPACITY_SEARCH_CONTAINER: search,
+    REZICS_CAPACITY_CLOCK_HZ: hz,
+  } = process.env;
+  if (!mode) return;
+  if (
+    !Number.isSafeInteger(listener) ||
+    listener <= 0 ||
+    !/^[1-9][0-9]*$/.test(pid ?? '') ||
+    !/^[1-9][0-9]*$/.test(hz ?? '') ||
+    !/^[a-f0-9]{64}$/.test(search ?? '')
+  )
+    throw new Error('Missing publisher accounting');
+  const engine = 'docker-' + search + '.scope';
+  function mask(list) {
+    const out = [];
+    for (const part of list.trim().split(',')) {
+      const [, a, b] = /^(\d+)(?:-(\d+))?$/.exec(part) ?? [];
+      if (!a || Number(b ?? a) < Number(a) || Number(b ?? a) > 65535) throw new Error('Invalid processor set');
+      for (let i = Number(a); i <= Number(b ?? a); i++) out.push(i);
+    }
+    return out.join(',');
+  }
+  const affinity = (proc) =>
+    mask(/^Cpus_allowed_list:\s*(\S+)$/m.exec(readFileSync('/proc/' + proc + '/status', 'utf8'))?.[1] ?? '');
+  const primary = affinity(listener);
+  const publisher = affinity(pid);
+  const overlap = primary.split(',').some((cpu) => publisher.split(',').includes(cpu));
+  if (
+    (mode === 'shared' ? primary !== publisher : mode !== 'split' || overlap) ||
+    affinity('self') !== primary ||
+    primary !== process.env.REZICS_CAPACITY_PRIMARY_CPUS ||
+    publisher !== process.env.REZICS_CAPACITY_PUBLISHER_CPUS ||
+    mask(read(join(databaseUnit, 'cpuset.cpus.effective'))) !== primary ||
+    mask(read(join(engine, 'cpuset.cpus.effective'))) !== publisher
+  )
+    throw new Error('Incorrect execution placement');
+  const stat = () =>
+    readFileSync('/proc/' + pid + '/stat', 'utf8')
+      .split(') ')
+      .at(-1)
+      .split(' ');
+  const birth = stat()[19];
+  if (!birth) throw new Error('Publisher identity is unavailable');
+  return () => {
+    const snap = stat();
+    if (snap[19] !== birth || snap[0] === 'Z') throw new Error('Missing original publisher');
+    return {
+      mode,
+      primary,
+      publisher,
+      hz: Number(hz),
+      workerTicks: Number(snap[11]) + Number(snap[12]),
+      engineUs: usage(engine),
+    };
+  };
+}
+
 // Read the verified run's cumulative service, including exited children.
 // A listener's process ticks omit the issuer, workers and both databases.
-export function capacityService() {
+export function capacityService(listener) {
   const database = process.env.KERNEL_DATABASE_CONTAINER;
   if (!/^[a-f0-9]{64}$/.test(database ?? '')) return;
   const current = readFileSync('/proc/self/cgroup', 'utf8').trim();
@@ -80,6 +143,7 @@ export function capacityService() {
         Number(n),
       ]),
     );
+  const placement = placedService(postgres, read, usage, listener);
   return () => {
     const cpuUs = { total: usage('.'), application: usage(match[2]), postgres: usage(postgres) };
     // The whole check competes for the same 8 GiB. A high-water reading alone
@@ -93,7 +157,7 @@ export function capacityService() {
       scheduling: scheduling(),
       ...(inCheckGroup && { sharedCpu: sharedCpu(read, match[2], postgres) }),
     };
-    return { cpuUs, resources };
+    return { cpuUs, resources, ...(placement && { placement: placement() }) };
   };
 }
 
@@ -276,7 +340,8 @@ export async function nativeCapacity({
     page: { consumer: 'semantic_subject_page_publication' },
   };
   const samples = [];
-  const service = capacityService();
+  const service = capacityService(pid);
+  if (process.env.REZICS_CAPACITY_CPU_PROFILE && !service) throw new Error('Missing placed CPU counters');
   let observer;
   const statements = process.env.KERNEL_CHECK_STATEMENTS === '1';
   const writeOnly = arm === 'write';

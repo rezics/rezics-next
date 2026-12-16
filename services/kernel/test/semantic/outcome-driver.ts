@@ -95,6 +95,9 @@ async function startManagedSemanticWorker(runtime: SemanticWorkerRuntime): Promi
   const trace = process.env.REZICS_CAPACITY_WORKER === '1' && !!process.env.REZICS_CAPACITY_RATE;
   const child = Bun.spawn(
     [
+      ...(process.env.REZICS_CAPACITY_PUBLISHER_CPUS
+        ? ['taskset', '-c', process.env.REZICS_CAPACITY_PUBLISHER_CPUS]
+        : []),
       process.execPath,
       ...(trace ? ['--preload', resolve(import.meta.dir, '../performance/support/native-publisher.mjs')] : []),
       fileURLToPath(new URL('../../src/worker.ts', import.meta.url)),
@@ -117,6 +120,7 @@ async function startManagedSemanticWorker(runtime: SemanticWorkerRuntime): Promi
       stderr: 'pipe',
     },
   );
+  if (process.env.REZICS_CAPACITY_PUBLISHER_CPUS) process.env.REZICS_CAPACITY_WORKER_PID = String(child.pid);
   let output = '';
   let errors = '';
   let ready = false;
@@ -173,6 +177,7 @@ async function startManagedSemanticWorker(runtime: SemanticWorkerRuntime): Promi
         await child.exited;
       }
       await drained;
+      if (process.env.REZICS_CAPACITY_WORKER_PID === String(child.pid)) delete process.env.REZICS_CAPACITY_WORKER_PID;
       if (streamFailure) throw streamFailure;
     })());
   const timeout = setTimeout(

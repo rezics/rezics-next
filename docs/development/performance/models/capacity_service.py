@@ -114,7 +114,38 @@ def pressure(rows, start, end):
     return row
 
 
-def reduce_arm(name, path, resource_report=False):
+def role_service(rows, start, end, cost):
+    """Separate measured service without adding a worker to its enclosing scope twice."""
+    lo, hi, _ = interval(rows, start, end)
+    observed = [r.get('placement') for r in rows[lo:hi + 1]]
+    if not all(observed):
+        raise ValueError('Missing role placement')
+    first, last = observed[0], observed[-1]
+    for current in observed:
+        if any(current[k] != first[k] for k in ('mode', 'primary', 'publisher', 'hz')):
+            raise ValueError('Role placement changed during the interval')
+    primary, publisher = (set(map(int, first[k].split(','))) for k in ('primary', 'publisher'))
+    if first['mode'] == 'split' and primary.isdisjoint(publisher):
+        cores = len(primary) + len(publisher)
+    elif first['mode'] == 'shared' and primary == publisher:
+        cores = len(primary)
+    else:
+        raise ValueError('Ambiguous role assignment')
+    for a, b in zip(observed, observed[1:]):
+        if any(not (0 <= a[k] <= b[k]) for k in ('workerTicks', 'engineUs')):
+            raise ValueError('Publisher counter reset')
+    worker = (last['workerTicks'] - first['workerTicks']) * 1_000_000 / first['hz']
+    engine = last['engineUs'] - first['engineUs']
+    if worker > cost['application'] or worker + engine > cost['total']:
+        raise ValueError('Role costs exceed the enclosing check')
+    # Cgroup clocks are read consecutively. The signed reconciliation can be
+    # slightly negative. Do not clamp or assign the difference to the engine.
+    return dict(cpu_count=cores, primary_count=len(primary), publisher_count=len(publisher),
+                worker=worker, engine=engine, primary=cost['total'] - worker - engine,
+                postgres=cost['postgres'], total=cost['total'], residual=cost['remaining'] - engine)
+
+
+def reduce_arm(name, path, resource_report=False, role_report=False):
     start, arm = score(name, path)
     trace = read(path / 'samples.json')
     usage, collector = samples(path.parent, trace)
@@ -140,6 +171,16 @@ def reduce_arm(name, path, resource_report=False):
         row[period + '_ms'] = elapsed
         if resource_report:
             row.update({period + '_' + k: v for k, v in pressure(usage, start, stop).items()})
+            continue
+        if role_report:
+            # Price the tail over the original offer. Spreading it over idle
+            # seconds would make a slower recovery appear cheaper.
+            divisor = elapsed if period == 'offer' else 1000 * arm['seconds']
+            for key, value in role_service(usage, start, stop, delta).items():
+                if key.endswith('_count'):
+                    row[key] = value
+                else:
+                    row[period + '_' + key + '_cores'] = round(value / (1000 * divisor), 4)
             continue
         for key, cost in delta.items():
             row[period + '_' + key + '_cores'] = round(cost / (1000 * elapsed), 4)
@@ -196,9 +237,10 @@ def main(inputs):
             writer.writerow(row)
         return
     resources = inputs[:1] == ['--pressure']
-    for arg in inputs[int(resources):]:
+    placement = inputs[:1] == ['--placement']
+    for arg in inputs[int(resources or placement):]:
         name, directory = arg.split('=', 1)
-        arms = sorted(reduce_arm(name, p.parent, resources) for p in Path(directory).glob('book-*/proof.json'))
+        arms = sorted(reduce_arm(name, p.parent, resources, placement) for p in Path(directory).glob('book-*/proof.json'))
         if not arms:
             raise ValueError('No finished arms in ' + name)
         for _, row in arms:
