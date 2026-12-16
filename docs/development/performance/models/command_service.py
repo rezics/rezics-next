@@ -20,6 +20,11 @@ def family(role, name):
 
     >>> family('create', 'local/set|access.resource_initialization+semantic.revision|other')
     'install'
+    >>> key = 'core.receipt+semantic.subject+semantic.account_agent_subject+semantic.identity_epoch_mapping'
+    >>> family('create', 'local/' + key + '|semantic.subject+semantic.revision+semantic.record_source_set')
+    'opening'
+    >>> family('create', 'local/' + key)
+    'writer'
     >>> family('rel', 'subject/search.subject_birth_launch')
     'subject'
     >>> family('pub', 'local/other')
@@ -29,7 +34,12 @@ def family(role, name):
     if role == 'create':
         if key.startswith('set|access.resource_initialization+semantic.revision'):
             return 'install'
-        if 'semantic.create_subject_and_revision' in key:
+        # Adding core.* to the four-name observer displaces the function
+        # name. Require the paired Source installation in that encoding.
+        if 'semantic.create_subject_and_revision' in key or key.startswith(
+            'core.receipt+semantic.subject+semantic.account_agent_subject+semantic.identity_epoch_mapping'
+            '|semantic.subject+semantic.revision+semantic.record_source_set'
+        ):
             return 'opening'
         return 'writer'
     if role in ('entry', 'search'):
