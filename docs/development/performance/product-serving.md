@@ -108,6 +108,15 @@ Each [public probe](models/public_discovery.csv) checked both public
 destinations independently. A physical delivery alone did not buy that
 result in the shared control.
 
+The initial live comparison checked both background IDs and titles,
+with the Subject wire ID and the Discovery source ID. Its timed observer
+checked physical identities and versions independently. The placement
+overlay sampled worker, observer and database masks at offer start.
+It cannot certify the listener mask, every later sample or an uninterrupted
+registration between background checks and offers. The repeat launcher
+below checks the background wire IDs, partitions, kinds, versions and
+both live index UUIDs. It binds each new offer to the same registrations.
+
 The [CPU bill](models/publication_cpu.csv) includes all PostgreSQL work on
 the primary. Peak allocation and average service answer different questions.
 Giving the publisher four additional logical CPUs lowered the fraction of
@@ -149,8 +158,10 @@ Holding the machine fixed can expose a loss of foreground capacity.
 
 Use only CPUs already assigned to the managed run. The launcher rejects
 partial overlap and splitting physical siblings between roles. The
-[sampler](../../../scripts/performance/native-capacity.mjs) checks actual CPU sets
-on the API, worker and two database containers. Use
+[sampler](../../../scripts/performance/native-capacity.mjs) checks effective CPU sets
+on the API and worker process leaders, observer and both database containers
+at each sample. This cannot detect changes between samples or different
+thread-specific assignments. Use
 `python3 -B models/capacity_service.py --placement NAME=RETURNED_DIRECTORY`
 from this directory. The worker's process ticks include the relation
 thread and are already inside the application total. Use the physical

@@ -739,3 +739,50 @@ The six writer positions averaged 105–107 ms per start, well above the
 time. All 15 [acknowledged probes](models/public_discovery.csv) found the
 Subject. Nine missed Discovery. Preserve live disclosure and the original expiry on
 every route, including when the proof costs a new observation.
+
+### Why can the only matching work still be missing?
+
+An anonymous reader may search for the title the creator just contributed.
+A result with one work exhausts its first page. There may never be a Next
+to share. In `renewLeaseA` the nine missed Discovery checks had at least
+`4 × (15 − 3.225) + 2 × (15 − 3.088) + 3 × (15 − 2.176) = 109.396`
+seconds in aggregate after physical delivery. Use the largest upper bound
+across every birth in the corresponding offer for each missed visitor.
+The two public lookups start together. They recorded 137 unavailable
+responses, eight transport failures and one missing result across 167
+polls, including the successful probes. This cannot assign each failure
+to a reader stage.
+
+The old exhausted seal required equality across four lane tips. An
+unrelated addition could send a correct result back through completion,
+another seal and then the [bounded resolver](../../../services/kernel/src/search/discovery-book-rank-delta.ts).
+That resolver prices up to 24 changed Books, subject to remaining inputs.
+It can require an additional physical query and a fresh final check.
+
+Consider a sensitivity with distinct new works arriving as a Poisson
+process at rate `r` and interval `t` seconds between opening and seal.
+One change per work gives mean `m = r × t`. The probability of equality
+is `exp(−m)`. At 100/s and 500 ms it is below 10⁻²¹. The probability
+that at most 24 works arrived is 0.00346%. Either control can work when
+the interval is short.
+
+With complete history, a predicate can sometimes prove that every
+intervening work lacked a required term. As an illustration, split the
+same changes uniformly over four lanes. Assume each previously absent
+work adds one independently uniform 12-bit term slot. A lane rules out
+the required term if either six-bit half is absent. Inclusion and exclusion
+give `(2 × exp(−m/256) − exp(−m × (1 − (63/64)²)/4))⁴` for all four
+lanes. At the same offer this is 87.24%. This estimates a proof opportunity.
+It cannot predict completed visits. Common terms, unknown images, missing
+history, real entrants and withdrawals can defeat it. Earlier claim or
+admission failures remain outside its reach.
+
+The [seal](../../../services/kernel/src/search/book-page-controls.ts) can
+use the same five-key proof as a retained First. An exhausted result has
+to pass **before** changing its dispatched execution. Pay from the existing
+meter, leave room for the keyword and closure checks, and keep the original
+fallback on insufficient evidence. The [native cases](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
+exercise both images, lost continuity and closure with a live sibling.
+To attribute a benefit, count moved cuts actually excluded, successful
+Source checks and public results inside the original deadline. A decline
+in fallback attempts alone cannot establish recovery.

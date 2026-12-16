@@ -6912,11 +6912,18 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               : deferWork
                 ? sealExhaustedBookFirstWindow
                 : completeStableBookFirstWindow;
+            // A fully consumed First has no cursor to retain. Fund a proof of
+            // unrelated movement only if its own close and keyword check still fit.
+            const mayExclude = lockWithWindow || deferWork;
+            const sealKeys = lockWithWindow ? 23 : 21;
+            const afterSealKeys = lockWithWindow
+              ? 17 + (shared ? shared.members.length : 0)
+              : 12 + (page.keywordPruning ? stockKeywordPoint.keys : 0);
             const historyKeys =
-              lockWithWindow &&
+              mayExclude &&
               page.bookRankCut === 'scoped' &&
               page.m.inputLimit - page.m.cost.inputKeys >=
-                23 + DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS + 17 + (shared ? shared.members.length : 0)
+                sealKeys + DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS + afterSealKeys
                 ? DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS
                 : 0;
             const sealed = firstWindow
@@ -6924,8 +6931,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                   await pageSql<ControlRow>(
                     page,
                     {
-                      points: lockWithWindow ? 11 + historyKeys : 10,
-                      keys: lockWithWindow ? 23 + historyKeys : 21,
+                      points: (lockWithWindow ? 11 : 10) + historyKeys,
+                      keys: sealKeys + historyKeys,
                       writes: deferWork ? 2 : 4,
                     },
                     completeWindow,
@@ -6947,7 +6954,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                       encodeNative(page.queried!),
                       page.queried!.consumer.physicalTarget,
                       page.bookRankCut === 'scoped',
-                      ...(lockWithWindow ? [historyKeys > 0] : []),
+                      ...(mayExclude ? [historyKeys > 0] : []),
                     ],
                   )
                 ).rows[0]

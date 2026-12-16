@@ -371,9 +371,11 @@ export const completeBookContinuationWindow = {
 };
 
 function stableBookFirstWindow(exhausted: boolean, retainStockRank = false) {
-  // A paid first window keeps its original PIT, score order and execution. If the
-  // lane tips moved, the same transaction must exclude every intervening image.
-  const rankMatches = retainStockRank
+  // Keep the original PIT, score order and execution. An exhausted page
+  // needs the entire proof before the first mutation. Only a retained
+  // window can complete its execution while leaving the rank unsealed.
+  const canExclude = retainStockRank || exhausted;
+  const rankMatches = canExclude
     ? `CASE WHEN i.rank_cut=i.current_cut THEN true
          WHEN i.allow_history AND i.scoped AND i.current_cut IS NOT NULL
            THEN search.discovery_book_pit_open_excludes(
@@ -417,11 +419,11 @@ function stableBookFirstWindow(exhausted: boolean, retainStockRank = false) {
       queried: 'text',
       physical_target: 'text',
       scoped: 'boolean',
-      ...(retainStockRank && { allow_history: 'boolean' }),
+      ...(canExclude && { allow_history: 'boolean' }),
     },
     `${rankOwner}${qualifyBookSeal(retainStockRank ? 'rank_owner' : 'input')}, locked AS MATERIALIZED (
       SELECT i.*,p.observation,o.book_rank_copy_cut AS rank_cut,
-        ${retainStockRank ? 'r.consumer AS rank_consumer,request.book_request_capture AS rank_capture,request.bootstrap AS rank_bootstrap,' : ''}
+        ${canExclude ? 'r.consumer AS rank_consumer,request.book_request_capture AS rank_capture,request.bootstrap AS rank_bootstrap,' : ''}
         CASE WHEN i.scoped THEN search.discovery_book_rank_registered_cut(
           i.physical_target,i.index_uuid,r.consumer,request.book_request_capture,o.book_rank_copy_cut->'demand',request.bootstrap)
           ELSE search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid) END AS current_cut
@@ -468,9 +470,9 @@ function stableBookFirstWindow(exhausted: boolean, retainStockRank = false) {
       FROM locked i WHERE (e.partition_no,e.observation,e.id,e.page_id)=(i.home,i.observation,i.execution,i.page)
         AND e.page_status='dispatched' AND e.consumer_window IS NULL AND e.page_engine_started
         AND e.page_size=i.raw+i.unused
-        ${retainStockRank ? '' : 'AND i.rank_cut=i.current_cut'}
+        ${retainStockRank ? '' : exhausted ? `AND (${rankMatches}) IS TRUE` : 'AND i.rank_cut=i.current_cut'}
       RETURNING e.partition_no,e.page_id,e.id,i.unused,i.work,i.consumed,i.rank_cut,i.book_release_head,true AS ready,
-        i.current_cut,${rankMatches} AS rank_matches
+        i.current_cut,${exhausted ? 'true' : rankMatches} AS rank_matches
     ), finished AS (
       UPDATE search.public_filter_coverage_page p SET state=CASE WHEN c.rank_matches THEN 'sealed' ELSE 'open' END,
         tail=c.id,tail_consumed=CASE WHEN c.rank_matches THEN c.consumed END,pending=NULL,
@@ -508,7 +510,7 @@ export const completeStableRetainedBookFirstWindow = {
 };
 
 export const sealExhaustedBookFirstWindow = {
-  name: 'search_page_seal_exhausted_book_first_window_v4',
+  name: 'search_page_seal_exhausted_book_first_window_v5',
   text: stableBookFirstWindow(true),
 };
 

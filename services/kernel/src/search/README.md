@@ -2893,6 +2893,18 @@ detailed history or leave the ordinary changed-rank checks in force. The origina
 physical PIT, its score order and its expiry stay fixed.
 [Physical allocation and lost demand](../../test/search/book-pit-rank-copy-cut.test.ts)
 
+For a [fully consumed first window](book-page-controls.ts) with no continuation,
+check the interval before completing the dispatched execution. Fund the five
+additional inputs only on a scoped rank with room for the original close
+and any keyword check. Preserve the exact visitor's definition, physical
+incarnation, proof of no relevant pending image and original scored cut.
+A missing tip, uncertain image or possible entrant leaves this execution
+untouched for the ordinary resolver. A successful seal still requires
+current disclosure and Source FINAL in the same repeatable-read transaction.
+Close only with that transaction, the original observation version and
+the caller's reference. A sibling keeps its reference. This proof creates
+no reusable page, extra time or replacement rank.
+
 ### Public Book rank publication
 
 The [public query contract](discovery-query.md#request-ordering-and-currentness) permits an

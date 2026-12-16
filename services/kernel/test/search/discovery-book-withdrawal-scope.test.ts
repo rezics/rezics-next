@@ -1591,7 +1591,9 @@ async function exerciseMixedCoverage(
         encode(page.queried),
         physicalTarget,
         true,
-        ...(statement === completeStableRetainedBookFirstWindow ? [history] : []),
+        ...(statement === completeStableRetainedBookFirstWindow || statement === sealExhaustedBookFirstWindow
+          ? [history]
+          : []),
       );
     const state = async () =>
       (
@@ -1751,6 +1753,24 @@ async function exerciseMixedCoverage(
         0,
       );
     };
+    // The exhausted branch must prove the same interval before touching the
+    // dispatched window. A miss must leave the ordinary resolver its original.
+    const tryExhausted = async (eligible: boolean, funded: boolean, cut: unknown) => {
+      await q('SAVEPOINT exhausted_interval');
+      const trial = await finish(0, true, target.prefix, sealExhaustedBookFirstWindow, funded);
+      if (eligible) {
+        assert.equal(trial.rowCount, 1);
+        assert.ok(trial.rows[0]?.observation_xmin);
+        assert.deepEqual(trial.rows[0]?.rank_seal_cut, cut);
+        assert.equal(trial.rows[0]?.rank_seal_execution, execution);
+        assert.equal((await state()).state, 'sealed');
+      } else {
+        assert.equal(trial.rowCount, 0);
+        assert.deepEqual(await state(), reservedFirstWindow);
+      }
+      await q('ROLLBACK TO exhausted_interval');
+      await q('RELEASE exhausted_interval');
+    };
     // The visitor uses unrelatedTag, unlike its retained registration. Qualify
     // a moved lane only from the complete interval on this visitor's capture.
     for (const scenario of ['disjoint', 'candidate', 'overrun', 'unfunded']) {
@@ -1762,6 +1782,7 @@ async function exerciseMixedCoverage(
           wordCount: [150, 150],
         });
       }
+      await tryExhausted(scenario === 'disjoint', scenario !== 'unfunded', opened.cut);
       const completed = (await finishRetained(scenario !== 'unfunded')).rows[0];
       assert.equal(completed.saved, true);
       assert.equal(completed.rank_seal_execution, execution);
@@ -1788,6 +1809,7 @@ async function exerciseMixedCoverage(
       );
       if (scenario === 'entrant') await recordRank(short, long);
       await recordRank(short, short, 12);
+      await tryExhausted(scenario === 'shortage', scenario !== 'unfunded', original);
       const completed = (await finishRetained(scenario !== 'unfunded')).rows[0];
       assert.equal(completed.saved, true);
       assert.equal(completed.rank_seal_execution, execution);
@@ -2027,13 +2049,49 @@ async function exerciseMixedCoverage(
       page.context.deadline,
     );
     const beforeExhausted = await custodyState();
+    // Even after the detailed history rolls over, the mandatory lexical
+    // slot may prove that no earlier or proposed image could have matched.
+    const slotMiss = { ...facets, terms: [2, 1], termSlots: [shore ^ 4095, shore ^ 4094, shore ^ 4093] };
+    const slotMatch = { ...facets, terms: [2, 1], termSlots: [shore, 7, 13] };
+    for (const scenario of ['entry', 'withdrawal', 'unknown', 'gap', 'wrong-demand', 'disjoint']) {
+      await q('SAVEPOINT exhausted_movement');
+      await recordRank(slotMiss, slotMiss);
+      const original = withDemand(await rankCut(visitorCapture, requestAttempt), shore);
+      await q(
+        'UPDATE search.public_filter_observation SET book_rank_copy_cut=$2 WHERE observation=$1',
+        page.obs,
+        scenario === 'wrong-demand' ? { ...original, demand: [2, 0, 'f'.repeat(64), shore] } : original,
+      );
+      if (scenario === 'entry') await recordRank(slotMiss, slotMatch);
+      if (scenario === 'withdrawal') await recordRank(slotMatch, slotMiss);
+      if (scenario === 'unknown') await recordRank(slotMiss, { ...facets, terms: [2, 1] });
+      if (scenario === 'gap') await q('SELECT search.advance_discovery_book_rank($1,0,true)', physicalTarget);
+      await recordRank(slotMiss, slotMiss, 25);
+      const before = await completionState();
+      const attempt = await finish(0, true, target.prefix, sealExhaustedBookFirstWindow, true);
+      assert.deepEqual(await custodyState(), beforeExhausted);
+      if (scenario === 'disjoint') {
+        const seal = attempt.rows[0];
+        assert.ok(seal?.observation_xmin);
+        assert.deepEqual(seal.rank_seal_cut, original);
+        assert.equal((await finishSealedPage(page.shared.start, seal)).status, 'observed');
+        assert.equal((await close(seal.rank_seal_transaction, seal.observation_xmin)).rowCount, 1);
+        assert.deepEqual((await custodyState()).references, [sibling]);
+      } else {
+        assert.equal(attempt.rowCount, 0, scenario);
+        assert.deepEqual(await state(), reservedFirstWindow);
+        assert.deepEqual(await completionState(), before);
+      }
+      await q('ROLLBACK TO exhausted_movement');
+      await q('RELEASE exhausted_movement');
+    }
     await q('SAVEPOINT before_exhausted_close');
     assert.equal((await finish(1, true)).rowCount, 0);
     const exhausted = (await finish(0, true)).rows[0];
     assert.ok(exhausted?.observation_xmin);
     assert.deepEqual(await custodyState(), beforeExhausted);
-    const close = (transactionId: string, xmin: string) =>
-      q(
+    function close(transactionId: string, xmin: string) {
+      return q(
         closeExhaustedBookFirstWindow.text,
         0,
         page.pageId,
@@ -2046,6 +2104,7 @@ async function exerciseMixedCoverage(
         xmin,
         'completed',
       );
+    }
     const xid = exhausted.rank_seal_transaction;
     const xmin = exhausted.observation_xmin;
     assert.deepEqual((await close(xid, xmin)).rows, []);
