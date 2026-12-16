@@ -537,3 +537,85 @@ outbound check normally acquired a source index page. For W and F,
 as a necessary or sufficient explanation. A short-lived proof about
 one write should be able to find exactly that write even when a full
 scan would look cheap.
+
+### Which read makes the next writer a serialization risk?
+
+Measure a direction before counting retries under load. On C at
+`62ad8f5691ae6`, start a fresh durable database with 3,500 signed Books
+for each [series](models/birth_edges.csv). Use independent accounts,
+different homes and one shared keyword. Use the same two plain statements
+as the mounted journey. The released-discovery fixture adds source references
+by default and would select a different installer. Leave workers stopped.
+
+1. Hold the first writing transaction R immediately before each named
+   submission after draining its earlier statements. Start a second
+   ordinary creation W. Just before its Subject operation W reads an
+   isolated marker. A third transaction commits a change to that marker
+   or an unrelated control row while R and W are open.
+2. In the first case W has an outgoing dependency to a committed writer.
+   A write by W that meets a predicate held by R can now reveal the
+   incoming edge through an immediate serialization failure. Calibrate
+   on isolated tables with both switches. Only a matching R read and
+   marker change together caused a failure during the write in each run.
+3. Record only the first such error on W before releasing R. Associate
+   the last row trigger notice with R's observed predicates. Let both
+   commands finish with ordinary retries and check replay for both.
+   A notice identifies a write boundary. Nested triggers, other predicates
+   and later failures can conceal other edges.
+
+There are eight pairs per home separation and hold point for each marker
+choice, reversing the reader assignment. All 200 controls per series got
+through W's first commit without this error. With the matching marker,
+these are the errors out of 40 pairs per hold point.
+
+| Population check | Before opening | Before grants | Before fence | Before immediate constraints | Before commit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pending predicate eligible for index lookup | 0 | 17 | 18 | 20 | 40 |
+| Materialize only the locked home first | 0 | 18 | 17 | 18 | 22 |
+
+With R stopped before commit, the first write boundary was
+`semantic.partition_subjects` with R holding a page predicate on the
+unannounced index in 24 of 40 pairs. The [keyed population read](../../../services/kernel/src/semantic/canonical-birth-coverage.ts)
+removed all 24 such observations without changing the transaction,
+generation, pending, empty-seed or delivery checks. The five groups went
+from eight errors each to 1 (unconstrained distinct), 8 (1–16 apart),
+6 (96–256), 5 (257–512) and 2 (at least 1,536). Ten remaining first
+boundaries involved `record_source_set`. The two distant ones involved
+`subject`. Removing a shared queue exposes the next dependency.
+
+Rebuild from both controlled logs with
+`python3 -B models/birth_edges.py directionC=BEFORE directionPointC=AFTER`.
+This induced dependency tests susceptibility. Only an unforced comparison
+can price natural retries, and only the mounted workload can establish the
+gain after charging reads and publication.
+
+### Does that dependency matter without a forced conflict?
+
+On C, remove all markers, holds, extra triggers and observations of
+predicates. Warm both versions with 48 originals apiece on a single
+3,500-Book database. Exchange the clients' prepared population checks
+under distinct statement names. Replay a key from each version on the
+other. Run 128 signed originals per [block](models/birth_predicates.csv)
+at widths 1, 4, 6, 8 with the queue eligible first. Reverse both orders.
+Use the shared keyword and word count without references. Count opening
+and certificate results. Every block opened once per original plus once
+per retry, returned at least one successful certificate per commit in
+aggregate and completed all 128. A successful check can still roll back.
+Exclude two preparatory runs that selected the referenced path and
+reported zero certificate executions.
+
+| Writers | Retries in 256, queue → key | PostgreSQL CPU ms per original | Whole check CPU ms per original | Queue originals/s in each order | Keyed originals/s in each order |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0 → 0 | 10.50 → 11.03 | 15.69 → 16.15 | 49.9 / 49.0 | 46.1 / 44.5 |
+| 4 | 66 → 19 | 15.23 → 13.59 | 20.52 → 18.16 | 131.7 / 66.4 | 142.9 / 99.4 |
+| 6 | 102 → 67 | 19.01 → 16.51 | 23.98 → 21.45 | 151.4 / 124.9 | 80.8 / 172.6 |
+| 8 | 117 → 76 | 21.35 → 18.03 | 26.81 → 23.76 | 168.9 / 171.6 | 187.4 / 192.1 |
+
+The keyed check costs more at width one and reduces retries and CPU at
+all three concurrent widths. Elapsed service can still reverse sign.
+Even at width four a 71% reduction in retries buys only 2.36 CPU ms per
+original here. These short blocks exclude HTTP demand and delivery.
+The [native regression](../../../services/kernel/test/semantic/book-create-home.test.ts)
+also observed the shared queue predicate in the previous version on B.
+The keyed version passed all nine birth, replay and generation delivery
+cases on the same host.

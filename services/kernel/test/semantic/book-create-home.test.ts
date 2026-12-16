@@ -169,12 +169,25 @@ test('simultaneous signed Book births settle independent receipts and replay the
   let ordered = 0;
   let guarded = 0;
   let forgetReceipt = false;
+  let checkPopulation = false;
+  const announcementReads: number[] = [];
   pool.on('connect', (client) => {
     const native = client.query;
     client.query = ((...args: unknown[]) => {
       const statement = args[0] as { name?: string } | undefined;
       if (statement?.name === 'core_open_subject_v1') guarded++;
       if (statement?.name === 'core_book_fence_v1') ordered++;
+      if (checkPopulation && statement?.name?.startsWith('semantic_book_birth_canonical_')) {
+        return Promise.resolve(Reflect.apply(native, client, args)).then(async (result) => {
+          // A shared queue leaf lets a distant writer invalidate an unrelated
+          // predicate even when the two receipts both eventually succeed.
+          const locks = await client.query(`SELECT FROM pg_locks
+            WHERE pid=pg_backend_pid() AND mode='SIReadLock'
+              AND relation='semantic.partition_subjects_canonical_unannounced'::regclass`);
+          announcementReads.push(locks.rows.length);
+          return result;
+        });
+      }
       if (forgetReceipt && statement?.name === 'semantic_prepare_birth_holder_v1') {
         return Promise.resolve(Reflect.apply(native, client, args)).then(async (result) => {
           // Lose only the transaction-local address, leaving the actual new
@@ -267,7 +280,11 @@ test('simultaneous signed Book births settle independent receipts and replay the
       'SELECT partition_no,visible::text FROM semantic.partition_subjects WHERE partition_no=ANY($1::int[])',
       [[...homes]],
     );
+    checkPopulation = true;
     const first = await Promise.all(items.map(({ writer, key }) => create(writer, key)));
+    checkPopulation = false;
+    expect(announcementReads.length).toBeGreaterThan(0);
+    expect(announcementReads.every((n) => n === 0)).toBe(true);
     expect(ordered).toBeGreaterThanOrEqual(items.length);
     expect(guarded).toBeGreaterThanOrEqual(items.length);
     const beforeReplay = ordered;

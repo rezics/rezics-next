@@ -12,10 +12,19 @@ const coverage = new WeakMap<Pool, string>();
 export function installBirthCanonicalCoverage(pool: Pool, certificate: string) {
   coverage.set(
     pool,
-    `WITH owned AS MATERIALIZED (
-    SELECT partition_no,canonical_generation,canonical_delivered_generation AS previous
+    `WITH birth_population AS MATERIALIZED (
+    -- Read the already locked home by its primary key. Looking it up in
+    -- the sparse announcement queue takes a serializable predicate on a
+    -- leaf shared by unrelated writers, even at opposite ends of the roster.
+    SELECT partition_no,canonical_generation,canonical_delivered_generation,
+           canonical_announced_generation,canonical_announcement_pending,
+           canonical_empty_seed,canonical_count,xmin AS writer
       FROM semantic.partition_subjects
-     WHERE partition_no=$1 AND xmin=pg_current_xact_id()::xid
+     WHERE partition_no=$1
+  ), owned AS MATERIALIZED (
+    SELECT partition_no,canonical_generation,canonical_delivered_generation AS previous
+      FROM birth_population
+     WHERE writer=pg_current_xact_id()::xid
        AND canonical_announcement_pending AND canonical_announced_generation=canonical_delivered_generation
        AND ((canonical_delivered_generation=0 AND canonical_empty_seed AND canonical_count=1
              AND canonical_generation-$2::bigint=1)
@@ -55,7 +64,7 @@ export function prepareBirthCanonicalCoverage(
   const { partition, transactionId } = currentCommand(tx);
   install.operations.canonicalCoverage = async () => {
     const result = await tx.query<{ valid: boolean }>({
-      name: 'semantic_book_birth_canonical_v1',
+      name: 'semantic_book_birth_canonical_v2',
       text,
       values: [
         partition,
