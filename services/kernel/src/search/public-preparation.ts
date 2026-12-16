@@ -45,8 +45,12 @@ export type PublicPreparationOptions = {
   runtime: DefaultPublicFilterRuntime;
 };
 
-// Yield ordinary reconciliation after four independently metered turns.
 const publicationTurnsPerDelivery = 4;
+// A cold Subject generation can reach thousands of occupied homes. Admit a
+// bounded prefix before paying another workflow dispatch. The scheduler
+// still releases and reclaims each committed revision between turns.
+const coldPublicationTurns = 64;
+const coldPublicationWindowMs = 2_000;
 // Reserve time inside the delivery for the frontier commit and successor enqueue.
 const preparationHandoffMs = 1000;
 
@@ -227,9 +231,10 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
     record: PreparationRecord,
     state: PopulationFrontier,
     deliveryDeadline: number,
-    mayContinue: (sourceAdvanced: boolean) => boolean,
+    mayContinue: (sourceAdvanced: boolean, coldPublication: boolean) => boolean,
   ): Promise<string | undefined> {
     const context = { deadline: deliveryDeadline - preparationHandoffMs };
+    let coldPublication = false;
     const advance = async (
       locator: PopulationFrontier | null,
       delayMs = 0,
@@ -253,7 +258,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
           locator = { ...frontier, retry: state.retry };
         } else locator = frontier;
       }
-      const continueInline = ready && mayContinue(sourceAdvanced);
+      const continueInline = ready && mayContinue(sourceAdvanced, coldPublication);
       const revision = await store.advance(record, locator, delayMs, deliveryDeadline, continueInline);
       return continueInline ? (revision ?? undefined) : undefined;
     };
@@ -331,6 +336,8 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
       if (reconciliation.status === 'unavailable') reportUnavailable('step', state.generation, reconciliation);
       else unavailable.delete('step');
       const ready = reconciliation.status === 'progress' || reconciliation.status === 'reconciled';
+      coldPublication =
+        ready && 'allowColdContinuation' in reconciliation && reconciliation.allowColdContinuation === true;
       return advance(
         { ...state, phase: reconciliation.status === 'reconciled' ? 'activate' : 'native' },
         ready ? 0 : 1000,
@@ -344,6 +351,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
     else unavailable.delete('activate');
     if (activated.status === 'activated' || activated.status === 'superseded') return advance(null);
     if (activated.status === 'preparing') {
+      coldPublication = activated.allowColdContinuation === true;
       const next = { ...state, phase: activated.next === 'activate' ? ('activate' as const) : ('native' as const) };
       return advance(
         next,
@@ -447,6 +455,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
         ),
       };
       return track(context.deadline, async () => {
+        const coldWindowEnd = Date.now() + coldPublicationWindowMs;
         let longestTurnMs = 0;
         for (let turn = 1; !paused && !stopped; turn++) {
           const started = Date.now();
@@ -457,13 +466,15 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
             return;
           }
           try {
-            const mayContinue = (sourceAdvanced: boolean) => {
+            const mayContinue = (sourceAdvanced: boolean, coldPublication = false) => {
               const now = Date.now();
               longestTurnMs = Math.max(longestTurnMs, now - started);
               return (
                 !paused &&
                 !stopped &&
-                (turn < publicationTurnsPerDelivery || sourceAdvanced) &&
+                (turn < publicationTurnsPerDelivery ||
+                  sourceAdvanced ||
+                  (coldPublication && turn < coldPublicationTurns && now + 2 * longestTurnMs < coldWindowEnd)) &&
                 now + 2 * longestTurnMs < context.deadline - preparationHandoffMs
               );
             };

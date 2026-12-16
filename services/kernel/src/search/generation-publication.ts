@@ -128,6 +128,7 @@ export type SearchGenerationPublication = Readonly<{
         job: GenerationPublicationJob;
         cost: SearchPublicFilterCost;
         sourceAdvanced?: boolean;
+        allowColdContinuation?: true;
         additionalEnrollmentCosts?: readonly SearchPublicFilterCost[];
       }
     | (PublicFilterConsumerUnavailable & { additionalEnrollmentCosts?: readonly SearchPublicFilterCost[] })
@@ -146,6 +147,7 @@ export type SearchGenerationPublication = Readonly<{
         next?: 'step' | 'activate';
         advanced?: boolean;
         sourceAdvanced?: boolean;
+        allowColdContinuation?: true;
         additionalSourceCosts?: readonly SearchPublicFilterCost[];
       }
     | PublicFilterConsumerUnavailable
@@ -1935,9 +1937,7 @@ export function createSearchGenerationPublication(
       return;
     }
     const checkHome = originalPass || (canCheckHome && page.ids.length > ids.length);
-    const sameKeys = checkHome
-      ? ids.every((id) => page.ids.includes(id))
-      : same([...page.ids].sort(), [...ids].sort());
+    const sameKeys = checkHome ? ids.every((id) => page.ids.includes(id)) : same([...page.ids].sort(), [...ids].sort());
     if (!sameKeys) return;
     if (checkHome && !originalPass && !(await stableWriters())) return;
     check(context);
@@ -2824,8 +2824,15 @@ export function createSearchGenerationPublication(
       if (!(await compareHomes(job, client, context, meter, validationHomes))) return;
     }
     if (enrollment) return checkpointEnrolledSubjects(job, client, context, meter, enrollment);
-    await native(job.consumer, context);
+    const physical = await native(job.consumer, context);
     await save(client, job, meter);
+    // Admit at most one more scheduler turn. This hint cannot establish publication coverage.
+    return (
+      job.family === 'subjects' &&
+      !registry &&
+      job.subscription_protocol === 0 &&
+      physical.activeSubjectGeneration === null
+    );
   }
   function alias(job: Job) {
     return (job.family === 'subjects' ? subjectAlias : discoveryAlias)(job.prefix);
@@ -3147,9 +3154,11 @@ export function createSearchGenerationPublication(
             const batchValidation = enrolled === 'sealed' && job.phase === 'validate' && job.pass === '1';
             let waiting: Pending | undefined;
             let sourceAdvanced = false;
+            let allowColdContinuation = false;
             try {
               try {
-                await advance(job, client, context, meter, batchValidation, undefined, current === null);
+                allowColdContinuation =
+                  (await advance(job, client, context, meter, batchValidation, undefined, current === null)) === true;
               } catch (error) {
                 if (!mayEnroll || !(error instanceof Pending) || error.reason !== 'source_pending') throw error;
                 waiting = error;
@@ -3193,6 +3202,7 @@ export function createSearchGenerationPublication(
               job: reference(job),
               cost: meter,
               ...(sourceAdvanced ? { sourceAdvanced } : {}),
+              ...(phase === 'step-enroll' && allowColdContinuation ? { allowColdContinuation: true as const } : {}),
             };
           },
           options?.batchSource && offers >= 3,
@@ -3286,7 +3296,17 @@ export function createSearchGenerationPublication(
               add(meter, result.cost);
               if ('reason' in result) throw new Pending(result.reason);
               if (!same(result.fence, fence(job))) throw new Pending('incarnation_changed');
-              if (result.status === 'draining') return preparing('activate', result.advanced);
+              if (result.status === 'draining') {
+                const next = preparing('activate', result.advanced);
+                return options?.batchSource &&
+                  result.advanced &&
+                  current === null &&
+                  job.family === 'subjects' &&
+                  !registry &&
+                  job.subscription_protocol === 0
+                  ? { ...next, allowColdContinuation: true as const }
+                  : next;
+              }
               const source = nativeSourceForHeldPublication(result);
               if (source) {
                 const retained = jobPin(job);

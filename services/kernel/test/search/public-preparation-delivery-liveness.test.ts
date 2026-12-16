@@ -272,6 +272,81 @@ test('due discovery recovers a ready enrollment successor after an interrupted d
   expect(await store.claim(id, revision!, Date.now() + 30_000)).toBeNull();
 });
 
+test('a ready stock population crosses the fourth turn and hands off its first blocked drain', async () => {
+  const owner = prefix();
+  const frontier = { ...population(), publication: crypto.randomUUID(), phase: 'native' as const };
+  const index = subjectIndexName(owner, frontier.generation);
+  const store = createPublicPreparationStore(pool, work, owner);
+  const id = track(await store.retain(frontier, Date.now() + 86_400_000));
+  const initial = (await read(owner, id))!;
+  const deadlines: number[] = [];
+  let checks = 0;
+  let steps = 0;
+  let drains = 0;
+  const publication: Pick<DefaultPublicFilterRuntime['publication'], 'step' | 'activate'> = {
+    async step(job, context) {
+      expect(job.job).toBe(frontier.publication);
+      deadlines.push(context.deadline);
+      return { status: ++steps === 4 ? 'reconciled' : 'progress', job, cost, allowColdContinuation: true };
+    },
+    async activate(job, context) {
+      expect(job.job).toBe(frontier.publication);
+      deadlines.push(context.deadline);
+      return {
+        status: 'preparing',
+        next: 'activate',
+        advanced: ++drains === 1,
+        job,
+        cost,
+        allowColdContinuation: true,
+      };
+    },
+  };
+  const active = createPublicPreparation({
+    pool,
+    work,
+    prefix: owner,
+    search: {
+      async request(_method: string, path: string) {
+        expect(path).toBe(`/${index}/_settings`);
+        checks++;
+        return { status: 200, body: { [index]: { settings: { index: { uuid: frontier.uuid } } } } };
+      },
+    } as unknown as OpenSearch,
+    source: {} as PublicPreparationOptions['source'],
+    listing: {} as PublicPreparationOptions['listing'],
+    runtime: { publication } as DefaultPublicFilterRuntime,
+  });
+  try {
+    await pool.query(
+      `INSERT INTO search.generation_publication(job,physical_target,consumer,prefix,generation,family,
+        native_incarnation,activated_at,kinds,source_home,binding)
+       VALUES($1,$2,'{}',$3,1,'subjects',$4,'fixture',ARRAY['schema:Book'],0,'{}')`,
+      [frontier.publication, index, owner, frontier.uuid],
+    );
+    await active.run(id, initial.revision);
+    expect([steps, drains, checks]).toEqual([4, 2, 6]);
+    expect(new Set(deadlines).size).toBe(1);
+    const waiting = (await read(owner, id))!;
+    expect(BigInt(waiting.revision) - BigInt(initial.revision)).toBe(12n);
+    expect(waiting).toMatchObject({
+      lease_until: '0',
+      locator: { phase: 'activate', retry: { reason: 'activation:activate', delayMs: 1000 } },
+    });
+    expect(await workflows(id)).toEqual(
+      [identity(id, initial.revision, 'population'), identity(id, waiting.revision, 'population')].sort(),
+    );
+    await active.run(id, initial.revision);
+    expect(await read(owner, id)).toEqual(waiting);
+    expect(checks).toBe(6);
+  } finally {
+    await active.stop();
+    await pool.query('DELETE FROM search.generation_publication WHERE partition_no=0 AND job=$1', [
+      frontier.publication,
+    ]);
+  }
+});
+
 test('a terminal pre-claim population delivery gets one fresh claim after restart', async () => {
   const owner = prefix();
   const store = createPublicPreparationStore(pool, work, owner);
