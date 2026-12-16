@@ -1,4 +1,4 @@
-import { expect, spyOn, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import type { Pool } from 'pg';
 import { createPublicBookReads } from '../../src/search/http/public-book-reads.ts';
 import type { AuthoritativeTime } from '../../src/command/command.ts';
@@ -669,45 +669,6 @@ test('an unacknowledged Book FINAL sends its peer through independent admission'
     { status: 'fulfilled', value: 'independent' },
   ]);
   expect(peerPreparations).toBe(2);
-});
-
-test('a fast completed page can gather the next burst without sharing its observation with another key', async () => {
-  const admission = new Admission({ permits: 3, reserved: 1, queue: 8 });
-  const reads = createPublicBookReads<never, undefined>({} as Pool, () => new Date(), ['search', 'search_advanced']);
-  const key = {};
-  const order: number[] = [];
-  const visit = (id: number, scope = key) =>
-    reads(admission, { deadline: Date.now() + 2_000 }, scope, false, {
-      async select() {
-        order.push(id);
-        return undefined;
-      },
-      async prepare() {
-        throw new Error('A retired slot cannot fund a disclosure');
-      },
-      async reply() {
-        return undefined;
-      },
-    });
-  const clock = spyOn(performance, 'now').mockReturnValue(100);
-  try {
-    await visit(0);
-    clock.mockReturnValue(110);
-    await visit(1);
-    expect(admission.running.normal).toBe(0);
-    clock.mockReturnValue(120);
-    const third = visit(2);
-    // The two earlier calls have already left. Only this key has recent demand.
-    await visit(3, {});
-    expect(order).toEqual([0, 1, 3]);
-    const fourth = visit(4);
-    expect(admission.waitingNormal).toBe(1);
-    await Promise.all([third, fourth]);
-    expect(order).toEqual([0, 1, 3, 2, 4]);
-    expect([admission.running.normal, admission.waitingNormal]).toEqual([0, 0]);
-  } finally {
-    clock.mockRestore();
-  }
 });
 
 test('a replacement First roster pays for dispatch and observes only after the real issuer wakes it', async () => {

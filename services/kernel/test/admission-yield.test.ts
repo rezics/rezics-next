@@ -1,8 +1,21 @@
 import { expect, spyOn, test } from 'bun:test';
 import { Admission, type JobContext } from '../src/http/admission.ts';
+import { ReadArrivals } from '../src/http/read-arrivals.ts';
 import { runSubjectCreation, shareSubjectWriterHomes } from '../src/semantic/http/create-admission.ts';
 
 const later = () => ({ deadline: Date.now() + 5000 });
+
+test('completed Detail reads can still identify a burst on their own admission lane', () => {
+  const entry = new ReadArrivals();
+  const continuation = new ReadArrivals();
+  expect(entry.observe(100, 0)).toBe(100);
+  expect(entry.observe(110, 6)).toBe(116);
+  // Neither earlier call has to be running. A separate lane remains cold.
+  expect(entry.observe(120, 0)).toBe(140);
+  expect(continuation.observe(120, 0)).toBe(120);
+  expect(entry.observe(131, 0)).toBe(131);
+  expect(entry.observe(200, 6)).toBe(206);
+});
 
 test('Book writers see other listeners without blocking a neighbor or letting it starve', async () => {
   const shared = new SharedArrayBuffer(2 * Int32Array.BYTES_PER_ELEMENT);
