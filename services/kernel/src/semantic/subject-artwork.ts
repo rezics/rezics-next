@@ -17,6 +17,11 @@ export type ArtworkChoice = {
 
 const image = 'schema:image';
 const gallery = 'rezics:galleryImage';
+
+export function isArtworkProperty(property: unknown): boolean {
+  return property === image || property === gallery;
+}
+
 const purpose = 'rezics:imageRole';
 const focusX = 'rezics:imageFocusX';
 const focusY = 'rezics:imageFocusY';
@@ -69,7 +74,7 @@ export function artworkChoices(
   const ordinary = coverChoice(choices);
   const candidates = choices.flatMap((choice) => {
     const { property, statement, id } = choice;
-    if (property !== image && property !== gallery) return [];
+    if (!isArtworkProperty(property)) return [];
     const definition = release.properties[property];
     if (
       !release.types[type]?.properties.includes(property) ||

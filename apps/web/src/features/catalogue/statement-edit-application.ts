@@ -129,6 +129,7 @@ export function correctionProperty(
 ): boolean {
   if (terms.has(property) || !release.types[type]?.properties.includes(property)) return false;
   const definition = release.properties[property];
+  if (property === 'rezics:galleryImage' && definition?.datatype === 'media') return true;
   if (property === 'schema:image' && definition?.datatype === 'media')
     return definition.qualifiers.includes('rezics:imageRole');
   return editableScalar(definition);

@@ -18,6 +18,52 @@ Inspect the acquisition before constructing the native statement. Save the `prep
 
 Source update reports are independent of candidate submission. An authorized contributor can use `POST /v1/subjects/:id/source-updates` to report the date displayed at an external evidence URL. A later contributor can read the reports with `GET` and decide whether to propose a change. The [Source contract](../kernel/src/semantic/README.md) owns the report. Scheduled retrieval and synchronization belong to an independent Task Hub when adopted.
 
+### Propose a sourced cover or gallery image
+
+For an existing Subject, use `submitImageProposal` from `@rezics/importer/on-demand` or the equivalent CLI.
+Supply a [MediaImportRequest](../../packages/definitions/src/media-import.ts) file with the exact Subject UUID in
+`containerId`, a source image on a permitted HTTPS host, independent image credit and licence, and the original
+source provenance with `field_group: "cover"`. Include an HTTPS `schema:url` reference for the evidence. The
+following example shows the shape. Replace the example identifiers, credit, licence and source digest with
+verified values.
+
+```json
+{
+  "containerId": "019a1b2c-3d4e-7f00-8a00-ed170e000001",
+  "sourceUrl": "https://studio.example/lantern/preview.webp",
+  "credit": {
+    "rightsHolder": "Lantern Studio",
+    "via": { "name": "Lantern Studio", "url": "https://studio.example/lantern" },
+    "license": "CC-BY-4.0",
+    "obligations": ["cc:Attribution"]
+  },
+  "provenance": {
+    "source": "lantern_studio",
+    "external_id": "lantern/preview",
+    "record_revision": "1",
+    "converter_revision": "1",
+    "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "field_group": "cover",
+    "references": [
+      { "parts": [{ "property": { "id": "schema:url" }, "value": { "type": "value", "content": "https://studio.example/lantern" } }] }
+    ]
+  }
+}
+```
+
+```sh
+bun services/importer/src/on-demand/cli.ts image-submit --api "$API" \
+  --request .temp/lantern-preview.json --property rezics:galleryImage --key lantern-preview-v1
+```
+
+Choose `schema:image` for the cover or `rezics:galleryImage` for a gallery preview. Both use the Content
+cover pipeline and require existing import and proposal permissions. One invocation reserves a source image,
+polls its exact ID up to five times and sends a single candidate command only after Content reports the
+matching image available. Use a fresh key for each distinct intent. On `pending` or `delivery-unknown`, keep
+the same API origin, account, request file, property and key for the retry. A rejected image produces no
+candidate. A successful proposal still needs normal editorial acceptance and selection.
+[Asset lookup example](../../examples/assets/README.md)
+
 ## File organization
 
 | Path                        | Responsibility                                                        |

@@ -44,6 +44,7 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
     };
   };
   const food = makeType('wd:Q2095');
+  const asset = makeType('rezics:CreativeAsset');
   const book = makeType('schema:Book');
   const summaries = createTypes(release, 'en');
   const fixture = catalogueCreateFixture('uncertain');
@@ -56,7 +57,7 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
         return { ok: true as const, types: summary ? [summary] : [], next: null };
       },
       descriptor: async (id: string) => {
-        const selected = id === food.id ? food : id === book.id ? book : undefined;
+        const selected = [food, book, asset].find((target) => target.id === id);
         return selected ? { ok: true as const, type: selected } : { ok: false as const, reason: 'missing' as const };
       },
     },
@@ -91,6 +92,13 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
 
   try {
     await render();
+    await user.click(canvas().getByRole('button', { name: m.rw_catalogue_asset() }));
+    const kind = release.properties['rezics:assetKind']!.labels.en!;
+    await user.choose(await canvas().findByRole('combobox', { name: m.correction_add() }), kind);
+    await user.click(canvas().getByRole('button', { name: m.people_profile_add_fact({ field: kind }) }));
+    const value = canvas().getByRole('combobox', { name: m.correction_value() });
+    await user.choose(value, m.rw_catalogue_code_vfx());
+    expect(value.textContent).toContain(m.rw_catalogue_code_vfx());
     await choose('food', food.label);
     await waitFor(() => expect(canvas().getByRole('textbox', { name: m.catalogue_create_label() })).toBeDefined());
     const term = canvas().getByRole('textbox', { name: m.catalogue_create_label() });

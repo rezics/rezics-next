@@ -28,7 +28,13 @@ import { PendingSubjectDetails } from './pending-subject-details.ts';
 import { canBatchSummaryDecisions, prepareSummaryDecisions, summaryAuthorization } from '../summaries.ts';
 import { languageRanges } from '../language.ts';
 import { readCurrentSubjectSummaries } from '../current-subject-summaries.ts';
-import { artworkLimit, artworkRoles, previewSubjectsLimit, type SubjectPreviewDetails } from '../subject-artwork.ts';
+import {
+  artworkLimit,
+  artworkRoles,
+  isArtworkProperty,
+  previewSubjectsLimit,
+  type SubjectPreviewDetails,
+} from '../subject-artwork.ts';
 import { CoverSummarySchema, RelatedSubjectSummarySchema, SubjectSummarySchema } from './summaries.ts';
 import { SourceSchema, BatchReferenceSchema } from '@rezics/definitions/bulk';
 import { admitMergeSubjects, observeSubjectIdentityOperation } from '../merges.ts';
@@ -1932,7 +1938,7 @@ function subjectRoutes(
           try {
             const result = await admission.run('normal', job, async () => {
               const selectedArtwork = new Set<string>();
-              if (property === 'schema:image') {
+              if (isArtworkProperty(property)) {
                 const artwork = new Map<string, SubjectPreviewDetails>();
                 const read = await readCurrentSubjectSummaries(
                   { pool, access: access(), actor, routeKey, deadline: job.deadline },

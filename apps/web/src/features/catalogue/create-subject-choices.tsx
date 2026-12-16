@@ -1,13 +1,29 @@
 import { ListRow } from '@rezics/ui/list-row';
-import { BookOpen, ChevronRight, Clapperboard, Library, Music } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { BookOpen, Boxes, ChevronRight, Clapperboard, Library, Music } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { catalogueEntries } from './catalogue-entry';
 import { storyArcEntry } from './story-arc-profile-entry';
 
 /** Shortcuts describe the job. Only the destination can offer its currently released Types. */
-export function CreateSubjectChoices({ locale }: { locale: string }) {
+export function CreateSubjectChoices({
+  locale,
+  choose,
+  disabled,
+}: {
+  locale: string;
+  choose: (typeId: string, opener: HTMLButtonElement) => void;
+  disabled: boolean;
+}) {
   const o = { locale: locale as never };
   const address = { locale };
+  const assets = [
+    ['rezics:CreativeAsset', m.rw_catalogue_asset({}, o)],
+    ['rezics:AssetVersion', m.rw_catalogue_asset_version({}, o)],
+    ['rezics:GameElement', m.rw_catalogue_element({}, o)],
+    ['rezics:Package', m.rw_catalogue_package({}, o)],
+    ['rezics:PackageRelease', m.rw_catalogue_package_release({}, o)],
+  ] as const;
   const groups = [
     {
       title: m.rw_catalogue_stories({}, o),
@@ -77,6 +93,26 @@ export function CreateSubjectChoices({ locale }: { locale: string }) {
           </ul>
         </div>
       ))}
+      <div role="group" aria-label={m.rw_catalogue_assets({}, o)} className="min-w-0 sm:col-span-2">
+        <h2 className="flex items-center gap-2.5 border-b pb-2.5 text-base font-semibold tracking-tight">
+          <Boxes aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+          {m.rw_catalogue_assets({}, o)}
+        </h2>
+        <div className="flex flex-wrap gap-2 pt-3">
+          {assets.map(([id, name]) => (
+            <Button
+              key={id}
+              type="button"
+              variant="outline"
+              className="ui-control max-w-full whitespace-normal wrap-anywhere"
+              disabled={disabled}
+              onClick={(event) => choose(id, event.currentTarget)}
+            >
+              {name}
+            </Button>
+          ))}
+        </div>
+      </div>
     </nav>
   );
 }

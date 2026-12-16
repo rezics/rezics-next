@@ -50,7 +50,7 @@ test('artwork keeps the cover separate, excludes spoilers and reserves space for
 test('only selected Subject images can be reused in cited role proposals, and withdrawal removes all crops', async () => {
   const f = await createSharedSummaryCoverFixture();
   try {
-    const record = await f.seedCover();
+    const record = await f.seedCover(undefined, 'rezics:CreativeAsset');
     const { id, media, candidate } = record;
     const part = (id: string, content: string) => ({ property: { id }, value: { type: 'value', content } });
     const statement = {
@@ -72,7 +72,12 @@ test('only selected Subject images can be reused in cited role proposals, and wi
       return previews[0];
     };
     const path = '/v1/subjects/' + id + '/candidates';
-    const other = await f.create();
+    const other = await f.create('rezics:CreativeAsset');
+    const gallery = { ...part('rezics:galleryImage', media), references: statement.references };
+    expect((await f.editorRequest('/v1/subjects/' + other.id + '/candidates', { statement: gallery })).status).toBe(
+      400,
+    );
+    expect((await f.editorRequest(path, { statement: gallery })).status).toBe(201);
     expect((await f.editorRequest('/v1/subjects/' + other.id + '/candidates', { statement })).status).toBe(400);
     const nested = { ...statement, references: [{ parts: [part('schema:image', media)] }] };
     expect((await f.editorRequest(path, { statement: nested })).status).toBe(400);
@@ -95,6 +100,7 @@ test('only selected Subject images can be reused in cited role proposals, and wi
     const after = await read();
     expect(after.summary.cover).toBeNull();
     expect(after.artwork).toEqual([]);
+    expect((await f.editorRequest(path, { statement: gallery })).status).toBe(400);
     expect((await f.editorRequest(path, { statement })).status).toBe(400);
     expect((await f.editorRequest('/v1/subjects/previews?ids=' + Array(33).fill(id).join(','))).status).toBe(400);
   } finally {
