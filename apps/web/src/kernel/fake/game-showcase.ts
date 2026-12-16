@@ -432,6 +432,37 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/graph$/,
+    story: ({ request, match }) => {
+      const id = match?.[1];
+      if (!isGameShowcase(id)) return;
+      const query = new URL(request.url).searchParams;
+      const property = 'rezics:requires';
+      if (
+        query.getAll('property').join() !== property ||
+        query.get('direction') !== 'out' ||
+        query.get('depth') !== '2'
+      )
+        return;
+      const locale = language(request);
+      const targets = (from: string) =>
+        relationRows(from, property, false, locale).map(({ target, assertion }) => ({
+          from,
+          to: target,
+          property,
+          statement: assertion.id,
+        }));
+      const first = targets(id);
+      const edges = [...first, ...first.flatMap(({ to }) => targets(to))];
+      const nodes = [...new Set([id, ...edges.map(({ to }) => to)])].map((id) => {
+        const summary = gameSummary(id, locale);
+        return { id, type: summary.type, label: summary.label.value, summary };
+      });
+      return { status: 200, nodes, edges, truncated: [] };
+    },
+  },
+  {
+    method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)\/reactions$/,
     story: ({ match }) => {
       const id = match?.[1];

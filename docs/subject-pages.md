@@ -184,6 +184,30 @@ across all statuses or with `status=owned`. The Overview reads no copies, accoun
 The current session and operation admission control these links across account changes. Library authorizes
 the destination independently.
 
+## Discover and reuse a creative asset
+
+An asset, an exact revision, a package, a package release and an in-game element have separate Subject
+pages. The [asset Overview](../apps/web/src/features/pages/asset-overview.tsx) uses the selected Context
+and the release pinned to that Subject. Its gallery shares image selection, credits, video playback and
+spoiler handling with the ordinary Gallery. Cover and preview rights apply to that artwork alone.
+
+Read the version, declared format and cited licence on the exact page before following a content or
+licensing link. A format attached to a particular URL stays with that link. Parent assets, included
+files and other revisions confer no rights on this Subject. Details retains statements and sources.
+Follow a direct relation to its Subject, or use an inverse Search link to find versions, representations,
+uses and packages. Each Search starts from a released facet and may return no results.
+
+A package lists direct requirements with any version expressions preserved as written. In Global,
+expansion requests two outgoing levels of required dependencies. The graph supplies no additional
+version constraints. Optional dependencies, conflicts, compatibility and package contents remain distinct.
+The reader neither evaluates constraints nor installs files.
+
+The [public projection](../apps/web/src/features/pages/asset-publication.ts) uses the same disclosed facts
+for Global JSON-LD, including the exact type, public video destinations and content encodings. It omits
+constrained relations that would lose their meaning when flattened. Only the public card supplies an
+image URL. The Harbour Lights stories illustrate a reusable lantern revision and a lighting kit with
+a model, effect, UI and runtime dependency.
+
 ## Read a game work and its editions
 
 Decision: Comparison cards retain the native inverse-link order of the current bounded release page.

@@ -12,6 +12,8 @@ import {
   gameSubjectMap,
   gameSubjectRead,
   gameSummary,
+  lanternVersion,
+  quayPackRelease,
   gameSynopsisDocument,
   gameSynopsisId,
 } from '../src/kernel/fixtures/game-showcase';
@@ -24,9 +26,11 @@ import {
   type GameReaderReady,
 } from '../src/features/catalogue/game-reader/model';
 import { gameDateLabel, gameDatePresentation } from '../src/features/catalogue/game-reader/date';
+import { subjectPageJsonLd } from '../src/features/pages/subject-page-summary';
 import { subjectTabs } from '../src/features/pages/views';
 import { GLOBAL, QUESTION } from '../src/kernel/fake/ratings';
 import { readGameReleaseRequirements } from '../src/features/catalogue/game-requirements/read';
+import { dependencyLevels } from '../src/features/pages/package-dependency-levels';
 
 const kernel = () => createKernelClient('https://kernel.invalid', { fetch: createStoryRecordedKernelFetch() });
 const headers = { authorization: 'Bearer story-viewer' };
@@ -167,6 +171,61 @@ test('the mounted game embeds the original synopsis and a withheld comparison le
   expect(card.fields['schema:publisher']).toEqual({ state: 'withheld' });
   expect(card.fields['wdt:P178']).toEqual({ state: 'missing' });
   expect(card.fields['schema:datePublished'].state).toBe('available');
+});
+
+test('a kit constraint belongs to its direct assertion, never a replacement edge or a nested prerequisite', async () => {
+  const id = quayPackRelease.id;
+  const property = 'rezics:requires';
+  const { data } = await kernel()
+    .subjects({ id })
+    .graph.get({
+      query: { property: [property], direction: 'out', depth: 2, limit: 25 },
+    });
+  if (!data) throw new Error('Expected the outgoing lighting kit graph');
+  const assertion = quayPackRelease.statements[property]![0]!;
+  const runtime = String(assertion.value.content);
+  const direct = { id: runtime, label: 'Quay lighting runtime', statement: assertion.id, version: '>=1.4' };
+  const levels = dependencyLevels(id, data, [direct]);
+  expect(levels.get(id)).toEqual([direct]);
+  expect(levels.get(runtime)?.map(({ id, version }) => [id, version])).toEqual([[game.id, undefined]]);
+  expect(dependencyLevels(id, data, [{ ...direct, statement: 'superseded' }]).get(id)?.[0]?.version).toBeUndefined();
+});
+
+test('a reusable model publishes terms only for its exact version and public previews', () => {
+  const page = gameShowcasePage(lanternVersion.id);
+  const metadata = subjectPageJsonLd(page, 'en')!;
+  const model = JSON.parse(metadata)['@graph'][0];
+  expect(model['@type']).toBe('CreativeWork');
+  expect(model['https://rezics.com/vocab/assetKind']).toBe('model');
+  expect(model['https://rezics.com/vocab/assetUsedIn'].name).toBe(game.label);
+  expect(model.license).toBe('https://creativecommons.org/licenses/by/4.0/');
+  expect(model.encoding).toEqual([
+    {
+      '@type': 'MediaObject',
+      contentUrl: 'https://north-quay.example/models/lantern/1.2/lantern.gltf',
+      encodingFormat: ['glTF'],
+    },
+  ]);
+  expect(model.video).toEqual([
+    {
+      '@type': 'VideoObject',
+      url: 'https://north-quay.example/previews/lantern',
+      name: 'Lantern turntable',
+      creditText: 'North Quay Studio',
+    },
+  ]);
+  expect(metadata).not.toContain(gameGallery[0]!.id);
+  expect(metadata).not.toContain('previews/ending');
+  const identity = model['https://rezics.com/vocab/versionOfAsset']['@id'].split('/').at(-1);
+  const parent = JSON.parse(subjectPageJsonLd(gameShowcasePage(identity), 'en')!)['@graph'][0];
+  expect(parent.name).toBe('North Quay lantern');
+  expect(parent).not.toHaveProperty('encoding');
+  expect(parent).not.toHaveProperty('license');
+  const stale = { ...page, catalogue: { ...page.catalogue!, digest: 'retired' } };
+  expect(subjectPageJsonLd(stale, 'en')).not.toContain('lantern.gltf');
+  const pack = JSON.parse(subjectPageJsonLd(gameShowcasePage(quayPackRelease.id), 'en')!)['@graph'][0];
+  expect(pack['https://rezics.com/vocab/includesAsset']).toHaveLength(3);
+  expect(pack['https://rezics.com/vocab/requires']).toBeUndefined();
 });
 
 test('every internal assertion destination and local cover variant belongs to the coherent fixture family', async () => {

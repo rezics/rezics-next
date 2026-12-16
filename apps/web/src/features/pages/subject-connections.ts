@@ -35,7 +35,7 @@ export type ConnectionAddress = {
   release?: string | undefined;
   selection?: Partial<Record<ConnectionGroup, ConnectionSelection>> | undefined;
   only?: ConnectionGroup | undefined;
-  graph?: { properties: string[]; depth: 1 | 2 } | undefined;
+  graph?: { properties: string[]; depth: 1 | 2; direction?: 'out' } | undefined;
 };
 export type ConnectionWork = { calls: number; values: number; bytes: number };
 export type ConnectionSection = { stream: ConnectionStream; section: Section; reading?: string };
@@ -225,7 +225,12 @@ export async function readConnectionVisit(
           return { ok: false, status: 400 };
         work.calls++;
         const response = await client.subjects({ id: address.id }).graph.get({
-          query: { property: properties, direction: 'both', depth: address.graph.depth, limit: 25 },
+          query: {
+            property: properties,
+            direction: address.graph.direction ?? 'both',
+            depth: address.graph.depth,
+            limit: 25,
+          },
           fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
           ...(authorization ? { headers: { authorization } } : {}),
         });

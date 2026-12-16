@@ -69,7 +69,8 @@ export function connectionAddress(value: unknown): ConnectionAddress {
   if (value.graph !== undefined) {
     if (
       !isRecord(value.graph) ||
-      Object.keys(value.graph).some((key) => key !== 'properties' && key !== 'depth') ||
+      Object.keys(value.graph).some((key) => key !== 'properties' && key !== 'depth' && key !== 'direction') ||
+      (value.graph.direction !== undefined && value.graph.direction !== 'out') ||
       (value.graph.depth !== 1 && value.graph.depth !== 2) ||
       !Array.isArray(value.graph.properties) ||
       value.graph.properties.length < 1 ||
@@ -78,7 +79,11 @@ export function connectionAddress(value: unknown): ConnectionAddress {
       value.graph.properties.some((property) => typeof property !== 'string' || !property || property.length > 256)
     )
       throw new Error('Invalid connections graph');
-    graph = { properties: value.graph.properties, depth: value.graph.depth };
+    graph = {
+      properties: value.graph.properties,
+      depth: value.graph.depth,
+      ...(value.graph.direction === 'out' ? { direction: 'out' } : {}),
+    };
   }
   return {
     id: value.id,

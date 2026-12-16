@@ -392,7 +392,98 @@ gameReleases[1]!.statements['rezics:gameStoreUrl'] = [
   gameStatement('rezics:gameStoreUrl', 'https://store.north-quay.example/harbour/card'),
 ];
 const sparse = subject(2, 'schema:VideoGame', gameSparse.label);
+// These are individual catalogue identities. Only the revision declares the glTF location and reuse terms.
+const lantern = subject(
+  400,
+  'rezics:CreativeAsset',
+  'North Quay lantern',
+  [
+    gameStatement('rezics:assetKind', 'model'),
+    gameStatement('schema:author', gameId(8)),
+    gameStatement('rezics:assetUsedIn', game.id),
+    gameStatement('rezics:depicts', gameId(402)),
+    gameStatement('schema:url', 'https://north-quay.example/models/lantern'),
+  ],
+  'A brass signal lantern with a hinged door and a hand-painted glass lens.',
+);
+export const lanternVersion = subject(
+  401,
+  'rezics:AssetVersion',
+  'North Quay lantern · 1.2',
+  [
+    gameStatement('rezics:versionOfAsset', lantern.id),
+    gameStatement('rezics:versionLabel', '1.2'),
+    gameStatement('rezics:assetKind', 'model'),
+    gameStatement('schema:author', gameId(8)),
+    gameStatement('rezics:assetUsedIn', game.id),
+    gameStatement('rezics:realizes', gameId(402)),
+    gameStatement('rezics:usesAsset', gameId(403)),
+    gameStatement('rezics:compatibleWith', gameId(23), [gameSnak('rezics:versionConstraint', '4.x')]),
+    gameStatement('schema:encodingFormat', 'glTF'),
+    gameStatement('rezics:licenseName', 'CC-BY-4.0'),
+    gameStatement('schema:license', 'https://creativecommons.org/licenses/by/4.0/'),
+    gameStatement('schema:contentUrl', 'https://north-quay.example/models/lantern/1.2/lantern.gltf', [
+      gameSnak('schema:encodingFormat', 'glTF'),
+    ]),
+    gameStatement('rezics:galleryImage', gameGallery[0]!.id, [
+      gameSnak('schema:position', '1'),
+      gameSnak('rezics:galleryCaption', { language: 'en', text: 'Lanterns along the quay in Harbour Lights' }),
+    ]),
+    gameStatement('rezics:galleryVideo', 'https://north-quay.example/previews/lantern', [
+      gameSnak('schema:position', '2'),
+      gameSnak('rezics:galleryCaption', { language: 'en', text: 'Lantern turntable' }),
+      gameSnak('rezics:galleryCredit', 'North Quay Studio'),
+    ]),
+    gameStatement('rezics:galleryVideo', 'https://north-quay.example/previews/ending', [
+      gameSnak('rezics:spoilerLevel', { amount: '+2', unit: '1' }),
+      gameSnak('rezics:galleryCaption', { language: 'en', text: 'Final lantern sequence' }),
+    ]),
+  ],
+  'This revision adds an animated door and a glass shader for the lighthouse scene.',
+);
+const quayPack = subject(404, 'rezics:Package', 'North Quay lighting kit', [
+  gameStatement('rezics:packageKind', 'asset-pack'),
+  gameStatement('schema:author', gameStudio.id),
+]);
+export const quayPackRelease = subject(
+  405,
+  'rezics:PackageRelease',
+  'North Quay lighting kit · 2.0',
+  [
+    gameStatement('rezics:releaseOfPackage', quayPack.id),
+    gameStatement('rezics:versionLabel', '2.0'),
+    gameStatement('rezics:packageKind', 'asset-pack'),
+    gameStatement('rezics:includesAsset', lanternVersion.id),
+    gameStatement('rezics:includesAsset', gameId(403)),
+    gameStatement('rezics:includesAsset', gameId(407)),
+    gameStatement('rezics:requires', gameId(406), [gameSnak('rezics:versionConstraint', '>=1.4')]),
+  ],
+  'Models, effects and status icons for the harbour lights.',
+);
+const gameAssets = [
+  lantern,
+  lanternVersion,
+  quayPack,
+  quayPackRelease,
+  subject(402, 'rezics:GameElement', 'Signal lantern', [
+    gameStatement('rezics:elementKind', 'item'),
+    gameStatement('rezics:elementOf', game.id),
+  ]),
+  subject(403, 'rezics:CreativeAsset', 'Glass glow', [
+    gameStatement('rezics:assetKind', 'vfx'),
+    gameStatement('rezics:realizes', gameId(402)),
+  ]),
+  subject(406, 'rezics:Package', 'Quay lighting runtime', [
+    gameStatement('rezics:packageKind', 'runtime'),
+    gameStatement('rezics:requires', game.id),
+  ]),
+  subject(407, 'rezics:CreativeAsset', 'Signal status display', [
+    gameStatement('rezics:assetKind', 'ui'),
+    gameStatement('rezics:depicts', gameId(402)),
+  ]),
+];
 export const gameSubjects = [
+  ...gameAssets,
   primary,
   sparse,
   ...people,
@@ -415,11 +506,14 @@ for (const item of gameSubjects)
 export function gameSummary(id: string, locale = 'en'): Summary {
   const item = gameSubjectMap.get(id)!;
   const label = pickText(item.labels, locale);
-  const creativeWork = ['schema:VideoGame', 'wd:Q20631656', 'wd:Q209163', 'wd:Q2620972', 'wd:Q7725310'].includes(
-    item.type,
-  );
+  const creativeWork = gameAssets.includes(item)
+    ? gameDefinitions.types[item.type]!.bases.includes('schema:CreativeWork')
+    : ['schema:VideoGame', 'wd:Q20631656', 'wd:Q209163', 'wd:Q2620972', 'wd:Q7725310'].includes(item.type);
   const promo = id === game.id;
-  const media = gameId(promo ? 2080 : item.type === 'wd:Q20631656' ? 81 : item.id === gameAddon.id ? 82 : 80);
+  const isLantern = id === lantern.id || id === lanternVersion.id;
+  const media = isLantern
+    ? gameGallery[1]!.id
+    : gameId(promo ? 2080 : item.type === 'wd:Q20631656' ? 81 : item.id === gameAddon.id ? 82 : 80);
   return {
     id,
     type: item.type,
@@ -427,16 +521,16 @@ export function gameSummary(id: string, locale = 'en'): Summary {
     label: { value: label.text, language: label.lang ?? 'en' },
     creativeWork,
     cover:
-      creativeWork && id !== gameSparse.id
+      creativeWork && id !== gameSparse.id && (!gameAssets.includes(item) || isLantern)
         ? {
             media,
-            width: promo ? 960 : 640,
-            height: promo ? 448 : 896,
+            width: promo || isLantern ? 960 : 640,
+            height: isLantern ? 540 : promo ? 448 : 896,
             placeholder: { thumbhash: '', color: '#173e4c' },
             variants: [
               { format: 'webp', width: 320 },
-              { format: 'webp', width: 640 },
-              ...(promo ? [{ format: 'webp' as const, width: 960 }] : []),
+              ...(!isLantern ? [{ format: 'webp' as const, width: 640 }] : []),
+              ...(promo || isLantern ? [{ format: 'webp' as const, width: 960 }] : []),
             ],
             focalPoint: null,
             credit: {
@@ -444,9 +538,11 @@ export function gameSummary(id: string, locale = 'en'): Summary {
               license: 'CC0-1.0',
               obligations: [],
               via: {
-                name: promo
-                  ? 'Original Harbour Lights landscape title art'
-                  : 'Original Harbour Lights cover illustration',
+                name: isLantern
+                  ? gameGallery[1]!.title
+                  : promo
+                    ? 'Original Harbour Lights landscape title art'
+                    : 'Original Harbour Lights cover illustration',
                 url: 'https://github.com/rezics/rezics-next/tree/main/apps/web/.storybook/media',
               },
             },
@@ -471,7 +567,17 @@ export function gameSubjectRead(id: string, locale = 'en', context = PAGE_GLOBAL
         : [],
     ),
   );
-  return { subject: { ...item, context }, summary: gameSummary(id, locale), related, account: null };
+  const labels = gameAssets.includes(item)
+    ? Object.fromEntries(
+        targets.map(({ property }) => [property.id, { labels: gameDefinitions.properties[property.id]!.labels }]),
+      )
+    : {};
+  return {
+    subject: { ...item, context },
+    summary: gameSummary(id, locale),
+    related: { ...labels, ...related },
+    account: null,
+  };
 }
 export function gameSynopsisDocument(): GameDocument {
   return {

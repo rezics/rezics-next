@@ -2,6 +2,10 @@ import { useNavigate } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 import {
   AppWindow,
+  Box,
+  Package,
+  Shapes,
+  Sparkles,
   BookOpen,
   Boxes,
   Clapperboard,
@@ -87,6 +91,13 @@ export function BrowseByType({ occupations }: { occupations: Occupations }) {
   const root = '/' + getLocale();
   const search = (type: string, query?: Record<string, string>) =>
     searchOverlayHref(root + '/discover', new URLSearchParams({ type, ...query }));
+  const browseAssets = (kind?: string) => {
+    const query = new URLSearchParams();
+    query.append('f.type', 'rezics:CreativeAsset');
+    query.append('f.type', 'rezics:AssetVersion');
+    if (kind) query.set('f.rezics:assetKind', kind);
+    return searchOverlayHref(root + '/discover', query);
+  };
   const creators = (role: Role, keyword: string) => {
     const concept = occupations[role];
     return search('schema:Person', concept ? { 'f.wdt:P106': concept } : { q: keyword });
@@ -124,6 +135,22 @@ export function BrowseByType({ occupations }: { occupations: Occupations }) {
             { title: m.library_anilist_media_manga(), icon: PanelsTopLeft, href: search('schema:ComicSeries') },
             { title: m.discover_films(), icon: Film, href: search('schema:Movie') },
             { title: m.discover_tv(), icon: Clapperboard, href: search('schema:TVSeries') },
+          ]}
+        />
+        <Group
+          heading={m.rw_catalogue_assets()}
+          items={[
+            { title: m.rw_catalogue_asset(), icon: Shapes, href: browseAssets() },
+            { title: m.rw_catalogue_code_model(), icon: Box, href: browseAssets('model') },
+            { title: m.rw_catalogue_code_vfx(), icon: Sparkles, href: browseAssets('vfx') },
+            { title: m.rw_catalogue_code_ui(), icon: PanelsTopLeft, href: browseAssets('ui') },
+            { title: m.rw_catalogue_element(), icon: Gamepad2, href: search('rezics:GameElement') },
+            {
+              title: m.rw_catalogue_package(),
+              icon: Package,
+              href: search('rezics:Package'),
+              all: { label: m.rw_catalogue_package_release(), href: search('rezics:PackageRelease') },
+            },
           ]}
         />
         <div className="space-y-6">

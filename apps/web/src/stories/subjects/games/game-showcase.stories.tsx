@@ -13,6 +13,8 @@ import {
   gameReleases,
   gameSummary,
   gameSource,
+  lanternVersion,
+  quayPackRelease,
 } from '../../../kernel/fixtures/game-showcase';
 import {
   gameReviewTitles,
@@ -39,20 +41,24 @@ function GameShowcase({
   artwork = 'show',
 }: {
   state?: GameShowcaseState;
-  entry?: 'work' | 'release' | 'visitor' | 'short';
+  entry?: 'work' | 'release' | 'visitor' | 'short' | 'lantern' | 'kit';
   view?: View;
   artwork?: 'show' | 'blur';
 }) {
   const locale = getLocale();
 
   const id =
-    entry === 'release'
-      ? gameReleases[1]!.id
-      : entry === 'short'
-        ? gameRelated[0]!.id
-        : state === 'sparse'
-          ? gameSparse.id
-          : game.id;
+    entry === 'lantern'
+      ? lanternVersion.id
+      : entry === 'kit'
+        ? quayPackRelease.id
+        : entry === 'release'
+          ? gameReleases[1]!.id
+          : entry === 'short'
+            ? gameRelated[0]!.id
+            : state === 'sparse'
+              ? gameSparse.id
+              : game.id;
   const summary = gameSummary(id, locale);
   const address = subjectHref({ id, label: summary.label.value }, locale);
   const signedIn = state !== 'sparse' && entry !== 'visitor';
@@ -287,6 +293,31 @@ export const SubjectTabJourney: Story = {
     }
   },
 };
+export const ReusableLantern: Story = {
+  name: 'Reusable lantern model',
+  args: { entry: 'lantern' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Inspect the exact asset version, its gallery and its declared licence. Follow the model, game element and visual effect links. The publisher and its external destinations are fictional.',
+      },
+    },
+  },
+};
+
+export const LightingKit: Story = {
+  name: 'Lighting kit and its prerequisites',
+  args: { entry: 'kit' },
+  parameters: {
+    docs: {
+      description: {
+        story: 'Open the model shipped in this kit or inspect the runtime dependency and its required game.',
+      },
+    },
+  },
+};
+
 export const ArtworkConsent: Story = { args: { artwork: 'blur' } };
 export const Gallery: Story = { args: { view: 'gallery' } };
 export const GalleryFailure: Story = { args: { view: 'gallery', state: 'gallery-failure' } };

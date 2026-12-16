@@ -277,10 +277,15 @@ async function assemblePage(
   const knownType = release && allowedType(release, type) ? type : undefined;
   const selectedSemanticKinds =
     release && data.kinds?.length ? data.kinds.filter((kind) => allowedType(release, kind)) : undefined;
+  // A multi-Type refinement should carry the same bounded card facts as the single-Type entrance.
+  const refinedTypes =
+    release && data.facetValues.type?.length
+      ? data.facetValues.type.filter((kind) => allowedType(release, kind))
+      : selectedSemanticKinds;
   const { years, properties } = release
-    ? searchCardProperties(release, knownType ? [knownType] : selectedSemanticKinds)
+    ? searchCardProperties(release, knownType ? [knownType] : refinedTypes)
     : { years: [], properties: [] };
-  const refinementTypes = knownType ?? (data.facetValues.type?.length ? data.facetValues.type : selectedSemanticKinds);
+  const refinementTypes = knownType ?? refinedTypes;
   const roster = release && !data.geo ? refinementProperties(release, refinementTypes) : [];
   const valueFacets = roster.filter((entry) => entry.mode === 'values' || entry.mode === 'types');
   const orderedFacets = [
