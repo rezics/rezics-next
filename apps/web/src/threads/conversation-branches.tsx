@@ -5,9 +5,8 @@ import {
   ArrowUpIcon,
   ChevronsDownIcon,
   ChevronDownIcon,
+  ChevronUpIcon,
   CircleCheckIcon,
-  CircleMinusIcon,
-  CirclePlusIcon,
   GitBranchIcon,
   ListTreeIcon,
 } from 'lucide-react';
@@ -32,7 +31,7 @@ import { ConversationFind, type ConversationFindPage } from './conversation-find
 import { ReplySearch } from './reply-search';
 import { ConversationPostVisible, ConversationRowControls } from './conversation-visibility';
 import { PageSort, type PageOrder } from '../features/feed/page-sort';
-import { ReplyLines } from './reply-lines';
+import { ReplyLine, useReplyLines } from './reply-lines';
 import { conversationTree } from './conversation-tree';
 import { ConversationTool } from './conversation-tool';
 import { threadLocation, threadPostsHeadingId } from './thread-href';
@@ -258,6 +257,17 @@ export function ConversationBranches({
     setFragment(row);
   }
 
+  useReplyLines(listRef, current);
+  const foldedFromLine = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    const button = foldedFromLine.current;
+    foldedFromLine.current = null;
+    if (button?.isConnected && button.getAttribute('aria-expanded') === 'false') {
+      // A click near the last child can leave the newly folded count above the viewport.
+      button.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [visit.collapsed]);
+
   function toggle(row: ConversationRow, button: HTMLButtonElement, expanded?: boolean) {
     if (!ownsVisit()) return;
     button.focus({ preventScroll: true });
@@ -280,7 +290,11 @@ export function ConversationBranches({
   const returnPoint = visit.returns.at(-1);
   const openingRow = openingPostId ? model.byId.get(openingPostId) : undefined;
   const tree = conversationTree(model, openingRow, findPage?.posts, visit.order, visit.collapsed);
-  const columns = tree.reduce((max, branch) => Math.max(max, branch.depth), 1);
+  // Keep the same gutter under the pointer when folding the deepest branch on a narrow screen.
+  const columns = model.rows.reduce((max, row) => {
+    const includesOpening = openingRow && row.ancestors.includes(openingRow.index);
+    return Math.max(max, row.ancestors.length - (includesOpening ? 1 : 0));
+  }, 1);
   const readableReplies = current ? tree.map(({ row }) => row).filter((row) => row.readable && row !== openingRow) : [];
   const roots = current ? conversationBranchRoots(model, openingRow) : null;
   const folded =
@@ -296,7 +310,7 @@ export function ConversationBranches({
       ? m.thread_branch_expand({ count: row.relatedCount })
       : m.thread_branch_collapse({ count: row.relatedCount });
     const showCount = collapsed && row !== openingRow;
-    const Icon = showCount ? ChevronDownIcon : collapsed ? CirclePlusIcon : CircleMinusIcon;
+    const opening = row === openingRow;
     return (
       <Button
         type="button"
@@ -304,24 +318,32 @@ export function ConversationBranches({
         size={showCount ? 'sm' : 'icon'}
         className={cn(
           'ui-touch-target pointer-events-auto min-h-11 rounded-full',
-          row === openingRow ? 'size-11 text-muted-foreground' : 'reply-toggle',
+          opening ? 'size-11 text-muted-foreground' : 'reply-toggle',
         )}
         aria-label={label}
         title={label}
         aria-expanded={!collapsed}
         aria-controls={row.related.map((index) => `branch-row-${thread.id}-${index}`).join(' ')}
-        onClick={(event) => toggle(row, event.currentTarget)}
+        onClick={(event) => {
+          if (!opening && !collapsed) foldedFromLine.current = event.currentTarget;
+          toggle(row, event.currentTarget);
+        }}
         onKeyDown={(event) => {
           if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
           event.preventDefault();
           toggle(row, event.currentTarget, event.key === 'ArrowRight');
         }}
       >
+        {!opening && <ReplyLine />}
         {showCount &&
           (row.relatedCount === 1
             ? m.thread_branch_reply({ count: row.relatedCount })
             : m.thread_branch_replies({ count: row.relatedCount }))}
-        <Icon aria-hidden="true" className="size-4 rounded-full bg-background" />
+        {collapsed ? (
+          <ChevronDownIcon aria-hidden="true" className="size-4" />
+        ) : opening ? (
+          <ChevronUpIcon aria-hidden="true" className="size-4" />
+        ) : null}
       </Button>
     );
   }
@@ -551,7 +573,6 @@ export function ConversationBranches({
               );
             })}
           </ol>
-          <ReplyLines listRef={listRef} current={current} />
         </div>
         {first && openingRow?.readable ? (
           <a href={`#${openingRow.anchorId}`} className={jumpClass} onClick={(event) => follow(event)}>

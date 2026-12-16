@@ -92,8 +92,9 @@ page, group each admitted child under its parent. The Best order compares suppli
 within each sibling group. Missing counts contribute zero. New and Oldest compare creation dates with undated
 items last. Ties keep supplied order. Original post numbers and exact anchors stay stable. When a reply has multiple
 ancestors, include its own number in the path menu. Draw each rail as one continuous path from below the
-parent avatar to the last child.
-Intermediate curves meet the rail tangentially. A folded branch ends at its page reply count.
+parent avatar to the last child. Intermediate curves meet the rail tangentially. A folded branch ends at its
+page reply count. The full rail, every turn and the folded count share one button. Hover or keyboard focus
+highlights the entire branch line. Activating any segment toggles only that branch, with no plus or minus icon.
 Remeasure the visible anchors on reflow, including edits, text wrapping and image loads. Restart indentation after eight
 steps or a hidden parent. Keep every keyed Post mounted through sorting and collapse. Collapse never changes
 moderation, native disclosure, command state or unsent writing. Unrelated rows remain visible. The controls expose

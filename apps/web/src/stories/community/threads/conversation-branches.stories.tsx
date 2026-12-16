@@ -174,7 +174,8 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
       Number(row.dataset.conversationRow),
     );
   await expect(displayOrder().slice(0, 6)).toEqual([0, 2, 3, 4, 6, 10]);
-  const lines = canvasElement.querySelector<SVGPathElement>('.reply-lines path')!;
+  const wrapper = parent.closest<HTMLElement>('[data-conversation-row]')!;
+  const lines = wrapper.querySelector<SVGPathElement>('.reply-line-hit')!;
   await waitFor(() => expect(lines.getTotalLength()).toBeGreaterThan(0));
   const expandedPath = lines.getAttribute('d');
   await userEvent.click(editor);
@@ -192,7 +193,6 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   const parentLink = within(origin).getByRole('link', { name: m.thread_reply_parent() });
   await userEvent.click(parentLink);
   await expect(parent).toHaveFocus();
-  const wrapper = parent.closest<HTMLElement>('[data-conversation-row]')!;
   const collapse = within(wrapper).getByRole('button', { name: m.thread_branch_collapse({ count: 8 }) });
   collapse.focus();
   await userEvent.keyboard('{ArrowLeft}');
@@ -209,6 +209,15 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   await expect(parentLink).toHaveFocus();
   await expect(origin).toBeVisible();
   await expect(editor).toHaveTextContent('Unsent writing stays mounted');
+  // The final turn is several posts below the button. Hit-test the actual painted position.
+  canvasElement.querySelector(`#post-${rows[11]!.id}`)!.scrollIntoView({ block: 'center' });
+  const nearEnd = lines.getPointAtLength(lines.getTotalLength() - 4).matrixTransform(lines.getScreenCTM()!);
+  const hit = canvasElement.ownerDocument.elementFromPoint(nearEnd.x, nearEnd.y);
+  await expect(hit).toBe(lines);
+  await userEvent.click(lines);
+  await expect(origin).not.toBeVisible();
+  await userEvent.click(lines);
+  await expect(origin).toBeVisible();
   await userEvent.click(collapse);
   collapse.focus();
   await userEvent.keyboard('{ArrowRight}');
