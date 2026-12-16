@@ -738,6 +738,75 @@ test('a replacement First roster pays for dispatch and observes only after the r
   expect(admission.running.normal).toBe(0);
 });
 
+test('a failed replacement can nominate one waiting First without releasing its peers or their roster', async () => {
+  for (const end of ['published', 'failed', 'cancelled', 'sibling']) {
+    const admission = new Admission({ permits: 3, reserved: 1, queue: 4 });
+    const enter = createPublicBookIssuers((listener, key) => listener === admission && key === 'same');
+    const reads = createPublicBookReads<never, undefined>({} as Pool, () => new Date(), ['search', 'search_advanced']);
+    const job = { deadline: Date.now() + 2_000 };
+    const cancel = new AbortController();
+    const first = enter(admission, 'same', job);
+    const pending = enter(admission, 'same', { ...job, signal: cancel.signal });
+    const other = enter(admission, 'same', job);
+    if (!first || !('issue' in first) || !pending || !('wait' in pending) || !other || !('wait' in other))
+      throw new Error('Missing paid originals');
+    expect(enter(admission, 'same', job)).toBeUndefined();
+    const handoff = enter.handoff(admission, 'same', job);
+    if (!handoff) throw new Error('Missing handoff');
+    let selected = 0;
+    const member = () =>
+      reads(admission, job, handoff.key, false, {
+        handoff,
+        async select() {
+          selected++;
+          return undefined;
+        },
+        async prepare() {
+          throw new Error('No retained page');
+        },
+        async reply() {
+          return undefined;
+        },
+      });
+    const leader = member();
+    const release = await holdNormalPermit(admission, job);
+    const roster = [leader, ...Array.from({ length: 7 }, member)];
+    expect(roster.every(Boolean)).toBeTrue();
+    expect(member()).toBeUndefined();
+    await release();
+    expect(admission.waiting).toBe(2);
+    expect(admission.running.normal).toBe(1);
+
+    const credit = first.issue.proposed();
+    first.issue.finished();
+    const finish = credit.resume();
+    finish();
+    if (end === 'cancelled') {
+      cancel.abort();
+      await expect(pending.wait).rejects.toBe(cancel.signal.reason);
+    } else {
+      if (end === 'sibling') enter.published(admission, 'same');
+      const successor = await pending.wait;
+      if (!successor) throw new Error('Missing paid successor');
+      finish();
+      expect(successor.current()).toBe(end !== 'sibling');
+      if (end !== 'sibling') {
+        expect(admission.waiting).toBe(1);
+        expect(admission.running.normal).toBe(1);
+        expect(selected).toBe(0);
+        if (end === 'published') enter.published(admission, 'same');
+        successor.finished();
+      }
+    }
+    expect(await other.wait).toBeUndefined();
+    await Promise.all(roster);
+    expect(selected).toBe(8);
+    expect(enter.replacing(admission, 'same')).toBeFalse();
+    expect(admission.waiting).toBe(0);
+    expect(admission.running.normal).toBe(0);
+  }
+});
+
 test('an abandoned replacement roster releases every charge before dispatch', async () => {
   const admission = new Admission({ permits: 3, reserved: 1, queue: 4 });
   const enter = createPublicBookIssuers();

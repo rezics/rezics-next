@@ -297,6 +297,12 @@ export class PublicBookSessions {
     return this.latest.has(keyOf(request));
   }
 
+  awaitingReplacement(request: string) {
+    const key = keyOf(request);
+    const id = this.latest.get(key);
+    return id ? !this.sessions.get(id) : this.latest.has(key);
+  }
+
   group(request: string, issued?: string): object | undefined {
     const key = keyOf(request);
     const id = issued ?? this.latest.get(key);

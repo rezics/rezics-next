@@ -253,7 +253,9 @@ export function searchRoutes<App>(
   );
   const bookRankContinuations = createBookRankContinuations();
   const publicBooks = new PublicBookSessions(pool);
-  const publicBookIssuers = createPublicBookIssuers();
+  const publicBookIssuers = createPublicBookIssuers(
+    (admission, request) => !bookRankOpenings.enrolling(admission, request) && publicBooks.awaitingReplacement(request),
+  );
   type MixedPage = DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage;
   type PendingBookPage = { page: DiscoveryHttpPage; publish(): boolean; reopen(): Promise<MixedPage> };
   const publicBookReads = createPublicBookReads<
@@ -1024,14 +1026,12 @@ export function searchRoutes<App>(
                 if (!handoff) return openRank(request);
                 return (await published(request, handoff)) ?? openRank(request);
               }
-              if ('wait' in position) {
-                await position.wait;
-                return (await published(request)) ?? openRank(request);
-              }
+              const issue = 'wait' in position ? await position.wait : position.issue;
+              if (!issue?.current()) return (await published(request)) ?? openRank(request);
               try {
-                return await openRank(request, { issue: position.issue });
+                return await openRank(request, { issue });
               } finally {
-                position.issue.finished();
+                issue.finished();
               }
             };
             const held = published(request);

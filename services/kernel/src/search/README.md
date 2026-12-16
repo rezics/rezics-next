@@ -2953,8 +2953,14 @@ admission delay, whichever is smaller. Only an actual provisional
 capture with waiters leaves a handoff open after First returns. Its own
 single-use credit must return within 50 ms to keep that handoff alive.
 No opening, authority check, token or result comes from the wait itself.
-A failed or abandoned issuer releases those positions. On wake a live
-visitor selects a complete publication or takes the ordinary opening.
+If an issuer fails or is abandoned, one live First waiting in the queue
+may open its own replacement. This requires at least three Normal permits,
+a previously published predicate with no retained First, no enrolling
+stock roster and more than 50 ms left on that original wait. The nominee
+releases its position before its own stock admission. All peers keep
+their existing payments and timers. A second failure releases them all.
+On wake a live visitor selects a complete publication or takes the
+ordinary opening.
 A successful promotion by any real reader of the same request on that
 listener can also wake these originals. A wake-up conveys no proof.
 

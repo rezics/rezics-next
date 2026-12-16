@@ -647,3 +647,48 @@ duplicate openings but leaves the issuer unable to return, examine the
 service available to an issuer and the outstanding work at the receiver.
 Preserve expiry, current disclosure, individual deadlines and independent
 continuations throughout.
+
+### Who retries after the issuer stops?
+
+Keep one replacement opportunity inside the existing wait. On an early
+exit before publication, [the listener](../../../services/kernel/src/search/http/public-book-issuers.ts)
+can nominate one live First already waiting on the exact request. It
+releases that position before seeking ordinary admission. Everyone else
+keeps the same grant or queue charge and the original timer. A later
+publication supersedes the nomination. A second failure ends the wait.
+This removes a synchronized return to stock when a replacement succeeds.
+It buys nothing when the original issuer outlives all those timers.
+
+In a scheduling control with 48 queued originals and eleven paid groups
+of eight, a successful successor required one independent opening instead
+of 17. Two failures required 18. With 48 queued originals and two groups
+the counts were 1, 8 and 9 respectively. These counts use the real
+admission code with controlled page results. The [native regression](../../../services/kernel/test/search/stock-book-rank-openings.test.ts)
+also covers cancellation and publication between nomination and dispatch.
+
+For the [B fault trial](models/succession.csv) start with 24 Books and the
+[ordinary four listeners](creation-service.md#does-the-check-host-withhold-the-missing-service).
+On the first eligible replacement after a seal and loss of the retained
+slot, decline one optional First capture after its real disclosure.
+Return the actual page and signed continuation. Re-arm only on another
+seal. Enable nomination in intervals 2 and 3. Offer 1,010 visits/s for
+45 s in each interval. Count physical opens through drain and include
+preparation. Measure rates, failures and tails on timed visitors only.
+
+| Interval | Capture declines | Nominations | Opens | Failed visits | Search p95 ms | Timely creates/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Opening | 0 | 0 | 43 | 488 | 211 | 89.98 |
+| 1 | 5 | 0 | 120 | 319 | 1,216 | 99.91 |
+| 2 | 1 | 1 | 42 | 0 | 156 | 100.82 |
+| 3 | 3 | 3 | 42 | 0 | 282 | 100.89 |
+| 4 | 2 | 0 | 46 | 0 | 213 | 100.27 |
+
+Every nomination ended with a real seal while the successor was active.
+A sibling could supply that seal. All physical originals reached both
+indexes on time. In the reverse comparison Search p95 rose even with
+four fewer opens. Incidence of the injected failure varied. Retain the
+bounded recovery rule and keep the capacity decision separate.
+Run [succession.py](models/succession.py) with `repairOrderB=DATA` on the
+returned directory. One wait entry can represent an entire paid group.
+An active wake includes timed and cancelled single waiters. Neither
+counter establishes the number of failed visits.
