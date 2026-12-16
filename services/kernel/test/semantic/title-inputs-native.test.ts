@@ -249,15 +249,20 @@ test('native title currentness follows term and original-language writers', asyn
 
 test('native identity birth, control-home changes and redirects retire title currentness', async () => {
   const beforeBirth = await titleClock();
-  const identity = await createSubject(`Redirected title ${randomUUID()}`);
-  const identityRoute = routeOf(identity)!;
+  const movedSubject = await createSubject(`Moved title ${randomUUID()}`);
+  const identityRoute = routeOf(movedSubject)!;
   const sourceHome = partitionOf(identityRoute);
-  const mapping = await driver.fixtures.pool.query<{ controlHome: number }>(
-    `SELECT control_partition AS "controlHome" FROM semantic.identity_epoch_mapping
-     WHERE route=$1 AND original=$2`,
-    [identityRoute, identity],
-  );
+  const readMapping = () =>
+    driver.fixtures.pool.query<{ controlHome: number; initial: boolean }>(
+      `SELECT m.control_partition AS "controlHome",m.xmin=r.xmin AS initial
+       FROM semantic.identity_epoch_mapping m
+       JOIN semantic.revision r ON (r.route,r.subject_id,r.revision)=(m.route,m.original,1)
+       WHERE m.route=$1 AND m.original=$2`,
+      [identityRoute, movedSubject],
+    );
+  const mapping = await readMapping();
   expect(mapping.rows).toHaveLength(1);
+  expect(mapping.rows[0]!.initial).toBe(true);
   const afterBirth = await titleClock();
   const controlHome = mapping.rows[0]!.controlHome;
   expect(afterBirth.get(sourceHome)!).toBeGreaterThan(beforeBirth.get(sourceHome)!);
@@ -270,7 +275,7 @@ test('native identity birth, control-home changes and redirects retire title cur
     const moved = await driver.fixtures.pool.query(
       `UPDATE semantic.identity_epoch_mapping SET control_partition=$3 WHERE route=$1 AND original=$2
        RETURNING control_partition`,
-      [identityRoute, identity, nextControlHome],
+      [identityRoute, movedSubject, nextControlHome],
     );
     expect(moved.rowCount).toBe(1);
     expect(await currentBasis()).not.toBe(beforeControlBasis);
@@ -280,10 +285,14 @@ test('native identity birth, control-home changes and redirects retire title cur
   } finally {
     await driver.fixtures.pool.query(
       'UPDATE semantic.identity_epoch_mapping SET control_partition=$3 WHERE route=$1 AND original=$2',
-      [identityRoute, identity, controlHome],
+      [identityRoute, movedSubject, controlHome],
     );
   }
 
+  // Restoring the value cannot restore the original row's insertion
+  // transaction. Admission requires two intact native birth proofs.
+  expect((await readMapping()).rows).toEqual([{ controlHome, initial: false }]);
+  const identity = await createSubject(`Redirected title ${randomUUID()}`);
   const survivor = await createSubject(`Surviving title ${randomUUID()}`);
   const beforeMerge = await currentBasis();
   const redirected = identity < survivor ? identity : survivor;
