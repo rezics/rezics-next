@@ -692,3 +692,50 @@ Run [succession.py](models/succession.py) with `repairOrderB=DATA` on the
 returned directory. One wait entry can represent an entire paid group.
 An active wake includes timed and cancelled single waiters. Neither
 counter establishes the number of failed visits.
+
+### Can an expired window be rebuilt under load?
+
+**A previously successful query can lose its entire next window.** A visitor
+arriving without a live result needs a fresh First. A visitor with a signed
+Next still needs the earlier cut. A queue full of independent First requests
+can starve the very pair that would allow later readers to share an answer.
+Repeating authority and preparing new database sessions compounds that load.
+
+Compare two separate A deployments. Use the [live catalogue](creation-service.md#does-a-catalogue-grown-online-behave-like-a-restored-one)
+at width four and three 90-second offers at 1,010 visits/s, with the
+same six writers, account and admission clocks. The first prototype
+at `4f55203ca8fa8` used the shared entry cutoff. The second at
+`44ac07c3d00f3` also reserved a replacement position inside Search and
+limited ordinary fallback for the vacant predicate. Both used the
+instrumented initial cutoff, before the final grant check. The second
+also counted recovery decisions. These are observations across deployments.
+
+| Offer | Timely complete Search visits | Longest gap without a successful Next, s | Physical PIT claims | Realm censuses | Both public destinations / acknowledged |
+| --- | --- | --- | --- | --- | --- |
+| `arrivalBudgetA` | 1 / 873 / 1,954 | 88.8 / 65.1 / 39.8 | 956 / 977 / 944 | 250 / 224 / 183 | 2 / 11 |
+| `renewLeaseA` | 9,717 / 11,488 / 12,598 | 2.7 / 1.0 / 0.9 | 96 / 90 / 83 | 28 / 14 / 9 | 6 / 15 |
+
+The [visit ledger](models/window_service.csv) counts original journeys.
+For gaps, count consecutive 100 ms request-start bins with no successful
+Next. Count insertions into `search.public_filter_pit_claim`. For each
+of `community.realm_discovery_dependency_install` and
+`community.realm_discovery_tuple_capability`, sum the changes in
+`idx_tup_fetch` and `seq_tup_read` from before the offer through drain.
+In these runs the two counts agree and are exact multiples of 4,096.
+One complete check on a database session reads 4,096 rows from each.
+Across 270 seconds, the two tables saw 5,382,144 reads versus 417,792
+and claims from 2,877 to 269. The service completed 33,803 visits against
+2,828 before, an 11.95-fold recovery from a failing control. The new
+cohort still lost 667 scheduled starts, rejected three probes and failed
+18,605 visits. Charge each error even if a later publication succeeded.
+
+In whole one-second listener bins, the reserved path started 42 Firsts
+and 23 signed returns. The latter completed 22 times. Count 84 seals
+from all paths, including ordinary readers. A sibling can finish the
+pair before the reserved visitor. Boundary bins can split a start and
+finish. The change did not buy a 12-fold improvement in the whole service.
+The six writer positions averaged 105–107 ms per start, well above the
+60 ms budget. Both physical targets received all 15,427 originals on
+time. All 15 [acknowledged probes](models/public_discovery.csv) found the
+Subject. Nine missed Discovery. Preserve live disclosure and the original expiry on
+every route, including when the proof costs a new observation.

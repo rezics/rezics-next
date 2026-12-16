@@ -2853,12 +2853,12 @@ Each variant ran eight balanced rounds of 384 timed calls, plus 96 separately tr
 calls per round. Compare every response byte against independent live reads, count one
 Normal permit per call, then withdraw the keyword and Book. All controls passed.
 
-| Cumulative change | Listener CPU ms/call | Normal hold ms/call | Statements / 768 |
-| --- | ---: | ---: | ---: |
-| `f915af398f44b` | 1.762 | 16.218 | 2,245 |
-| Four-point eligibility | 1.723 | 16.741 | 1,546 |
-| Bounded slot reuse and single property pass | 1.414 | 13.413 | 1,436 |
-| Lazy per-handle policy variant, withdrawn | 1.499 | 13.519 | 1,453 |
+| Cumulative change                           | Listener CPU ms/call | Normal hold ms/call | Statements / 768 |
+| ------------------------------------------- | -------------------: | ------------------: | ---------------: |
+| `f915af398f44b`                             |                1.762 |              16.218 |            2,245 |
+| Four-point eligibility                      |                1.723 |              16.741 |            1,546 |
+| Bounded slot reuse and single property pass |                1.414 |              13.413 |            1,436 |
+| Lazy per-handle policy variant, withdrawn   |                1.499 |              13.519 |            1,453 |
 
 The retained combination reduced both costs in seven of eight rounds. Eligibility alone
 increased mean hold time. Slot reuse alone was unmeasured. This closed-loop diagnostic

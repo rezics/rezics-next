@@ -26,6 +26,9 @@ an earlier lost visit.
 | B, `catalogueFirstB`, 24 plus 3,500 during live service | 90 | 100.87 / 100.83 / 98.77 | 151.28 | 2/3 |
 | B, `arrivalLedgerB`, live population and one entry cutoff | 90 | 98.81 / 100.94 / 98.99 | 151.24 | 1/3 |
 | A, [`arrivalBudgetA`](creation-service.md#does-a-catalogue-grown-online-behave-like-a-restored-one), live population and one entry cutoff | 90 | 41.79 / 49.86 / 51.03 | 0.01 | 0/3 |
+| A, [`renewLeaseA`](search-service.md#can-an-expired-window-be-rebuilt-under-load), live population and bounded replacement | 90 | 55.73 / 55.56 / 56.71 | 107.97 | 0/3 |
+| B, `liveScopeB`, live population on 11 shared CPUs | 90 | 91.70 / 96.78 / 95.09 | 151.24 | 0/3 |
+| B, [`liveSplitB`](#can-a-live-catalogue-sustain-all-three-rates), live population on 11 plus 4 CPUs | 90 | 100.94 / 100.93 / 100.80 | 151.36 | 3/3 |
 
 All rows offered 1,010 visits/s. [Visit ledger](models/window_service.csv) ·
 [Public probes](models/public_discovery.csv) · [Whole service](models/capacity_service.csv).
@@ -83,6 +86,47 @@ and Search rate floors. A single deployment order leaves host activity,
 cold plans and startup differences unresolved. Neither result measures
 a cross-machine link or changes A's acceptance result.
 
+### Can a live catalogue sustain all three rates?
+
+**On B, yes.** At `4f55203ca8fa8` with the same placement and accounting
+overlay on both arms, serve the initial 24 Books. Add one Concept and 3,500
+Books online through ordinary signed HTTP at width four. Verify the
+population in both physical targets. Offer 1,010 visits/s for 90 seconds
+three times, draining between offers. Use local transport and storage
+throughout. Run the shared arrangement first, reversing the earlier order.
+
+| B | Failed / missed / wrong | Create p95, ms | Search p95, ms | Both by 15 s / born | Publicly found / acknowledged / attempted |
+| --- | ---: | --- | --- | ---: | ---: |
+| `liveScopeB` | 1,458 / 0 / 0 | 1,373 / 1,259 / 1,301 | 316 / 241 / 277 | 25,836 / 25,836 | 20 / 21 / 23 |
+| `liveSplitB` | 0 / 0 / 0 | 118 / 104 / 138 | 160 / 143 / 142 | 27,311 / 27,311 | 38 / 38 / 38 |
+
+The three split offers each delivered at least 757.37 Details, 151.35
+complete Search visits and 100.80 creations per second. Their 29, 28
+and 42 replies outside the scoring window stay out of timely throughput.
+The last upper bound on physical publication was at most 3.151 seconds.
+Each [public probe](models/public_discovery.csv) checked both public
+destinations independently. A physical delivery alone did not buy that
+result in the shared control.
+
+The [CPU bill](models/publication_cpu.csv) includes all PostgreSQL work on
+the primary. Peak allocation and average service answer different questions.
+Giving the publisher four additional logical CPUs lowered the fraction of
+time with runnable work waiting from 51–55% to 28–30%. Including drain, the
+primary consumed 7.28–7.39 cores and the two publication processes together
+1.27–1.45 cores per offered second on the split deployment. The combined
+bill fell from 8.95–9.24 to 8.56–8.83 cores. This deployment has spare
+execution capacity during bursts. A shared set of the same total size is
+a separate comparison.
+
+The worker still submitted 2,666–2,704 PostgreSQL exchanges per second
+across its sessions on the split run. Private application stream counters
+recorded 29.1–30.2 Mbit/s combined in both directions. For an added
+0.5 ms per independent exchange, budget about 1.34 extra occupied sessions
+on average if those waits cannot overlap within a session. Keep session
+limits and individual critical paths separate. The estimate excludes
+transport headers, foreground engine requests, queuing and opening spikes.
+The local run makes no claim about service across a physical network.
+
 ### How to repeat the placement comparison
 
 Use the same [managed check and capacity schedule](creation-service.md#does-a-catalogue-grown-online-behave-like-a-restored-one)
@@ -125,6 +169,31 @@ search traffic across the actual link before choosing an inter-host
 layout. A busy secondary cannot be replaced by an ever-growing backlog.
 Retain the old placement if either physical deadline or public discovery
 fails, even when the writer queue recovers.
+
+On an isolated Linux host with B's topology and the existing authorized
+service environments, the corresponding process settings are below.
+Configure the database on 0–10 and the search engine on 12–15 in their
+own supervisors. Use separate process units with independent shutdown.
+Keep the [server and worker prerequisites](../../../services/kernel/README.md)
+including the durable database, active keys and distinct executor identity.
+Leave the global Normal queue and separate Search permit overrides unset.
+Use a single primary shard as in this exercise.
+
+```sh
+cd services/kernel
+env KERNEL_HTTP_WORKERS=4 KERNEL_HTTP_PLACEMENT=subjects \
+    KERNEL_HTTP_PERMITS=48 KERNEL_HTTP_POOL_SIZE=19 KERNEL_HTTP_POOL_POLICY=shared \
+    KERNEL_HTTP_BEARER_PERMITS=4 KERNEL_HTTP_HEALTH_PERMITS=4 \
+    KERNEL_HTTP_SUBJECT_WRITERS=6 KERNEL_HTTP_SUBJECT_QUEUES=112,96,192 \
+    taskset -c 0-10 bun run start
+```
+
+```sh
+cd services/kernel
+env KERNEL_WORKER_POOL_SIZE=18 KERNEL_WORKER_RELATION_SESSIONS=10 \
+    KERNEL_WORKER_SUBJECT_PLACEMENT=relations \
+    taskset -c 12-15 bun run worker
+```
 
 ## What should get cheaper as the index grows?
 
