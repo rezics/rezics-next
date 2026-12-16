@@ -66,6 +66,40 @@ host with the existing design. A different time price, worker backlog or
 public failure can invalidate the transfer to A. A cheap steady average
 cannot establish on-time publication, public visibility or the arrival burst.
 
+### Pricing a different first revision
+
+Replacing the original can change **both** opening and installation. Let
+`P` and `Q` be all their completed CPU and runnable ms respectively and
+`B` the physical originals. Include every opening even if no install
+followed. The four sustained A offers had 4,888 / 4,888, 4,454 / 4,451,
+4,548 / 4,547 and 4,319 / 4,316 openings / installs. Keep interrupted
+offers in the ledger and leave their replacement cells empty.
+
+If cutting one CPU ms also recovers a fraction `r` of its proportional
+runnable delay, the CPU saving per timely reply must reach
+`S = max(work deficit, paid deficit / (1 + r × Q/P))`. With eligible
+share `e` of births and costs, and `a` attempts per eligible birth, at
+most `(P − S × T / e) / (a × B)` CPU ms remain per attempt. This must
+pay for every new check. It assumes unchanged timely yield per physical
+original, zero extra dispatch and no cost elsewhere. A negative result
+rules out the substitution under those assumptions.
+
+| Sustained A offer at 101/s | Current CPU ms per install including all openings | S | Limit with current attempt count | Limit with 1.03 attempts per birth |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 14.17 | 5.08 | 9.43 | 10.65 |
+| 2 | 15.06 | 8.50 | 7.00 | 7.74 |
+| 3 | 14.95 | 7.27 | 7.99 | 8.77 |
+| 4 | 15.75 | 9.92 | 6.30 | 6.94 |
+
+Use `replacement` in [contribution.py](models/contribution.py) to vary
+the assumptions. The table uses 90% coverage and half the proportional
+runnable recovery. At 1.03 attempts, the last envelope varies from
+2.23 ms with no runnable recovery to 8.82 ms with full recovery. At the
+100/s floor the middle estimate rises to 7.37 ms. A design counting on
+fewer attempts or more scheduling relief has to demonstrate them under
+concurrent delivery. A separate saving in the worker pools can lower
+the work deficit while leaving the paid deficit intact.
+
 ## Which work must multiply?
 
 A Subject and a post are distinct kinds of knowledge. Their versions,

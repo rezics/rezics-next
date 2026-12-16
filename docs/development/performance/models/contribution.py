@@ -56,6 +56,43 @@ def budget(row, places, target):
     )
 
 
+def replacement(row, prices, *, coverage=.9, recovery=.5, attempts=1.03):
+    """Maximum PG CPU per attempt for the combined opening and installation.
+
+    Keep every interrupted opening in the bill. Do not count a wait recovered
+    as CPU saved. A replacement that cannot fit even for free has negative room.
+
+    >>> r = dict(births=10, timely=8, openings=13, installs=12, writer_cpu_ms=160,
+    ...          opening_cpu_ms=20, install_cpu_ms=100, opening_wait_ms=40,
+    ...          install_wait_ms=80)
+    >>> p = dict(paid_gap=9, cpu_gap=5)
+    >>> b = replacement(r, p, coverage=1, attempts=1)
+    >>> b['required'], b['limit'], b['same_retries']
+    (6.0, 7.2, 6.0)
+    >>> replacement(r, p, coverage=.25)['limit'] < 0
+    True
+    >>> replacement(r, p, coverage=1, recovery=1)['required']
+    5
+    >>> replacement(r, p, attempts=.9)
+    Traceback (most recent call last):
+        ...
+    ValueError: Invalid replacement assumptions
+    """
+    if not (0 < coverage <= 1 and 0 <= recovery <= 1 and 1 <= attempts < float('inf')):
+        raise ValueError('Invalid replacement assumptions')
+    b, t = row['births'], row['timely']
+    n = row['installs']
+    p = row['opening_cpu_ms'] + row['install_cpu_ms']
+    q = row['opening_wait_ms'] + row['install_wait_ms']
+    if not (0 < t <= b <= n <= row['openings'] and 0 < p <= row['writer_cpu_ms'] and q >= 0):
+        raise ValueError('Inconsistent opening and installation')
+    required = max(prices['cpu_gap'], prices['paid_gap'] / (1 + recovery * q / p))
+    available = p - required * t / coverage
+    return dict(install_equivalent=p / n, affected_per_reply=p / t, ready_per_reply=q / t,
+                required=required, per_birth=available / b, same_retries=available / n,
+                limit=available / (attempts * b))
+
+
 def by_offer(rows):
     result = {}
     for row in rows:
@@ -94,10 +131,14 @@ if __name__ == '__main__':
     for host, (label, arm), window, probe, row, lost, places in report():
         for rate in (100, 101):
             prices = budget(row, places, rate)
+            bounds = dict.fromkeys(('install_equivalent', 'affected_per_reply', 'ready_per_reply',
+                                   'required', 'per_birth', 'same_retries', 'limit'))
+            if not lost:
+                bounds = replacement(row, prices)
             line = dict(series=label, arm=arm, first=int(arm == 0), interrupted=lost,
                         passed=int(qualified(window, probe)), births=window['births'],
                         timely=window['durable_acks'], target=rate,
-                        **{k: round(v, 4) for k, v in prices.items()})
+                        **{k: round(v, 4) if v is not None else None for k, v in (prices | bounds).items()})
             if table is None:
                 table = csv.DictWriter(sys.stdout, line, lineterminator='\n')
                 table.writeheader()

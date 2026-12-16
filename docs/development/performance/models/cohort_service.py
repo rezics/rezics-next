@@ -46,7 +46,10 @@ def completed(rows, gather):
             if role != 'create' or writer_counter(name, cpu, wait, ms) == 'account':
                 continue
             bill.update(writer_cpu=cpu / 1e6, writer_wait=wait / 1e6, writer_elapsed=ms)
-            if family(role, name) == 'install':
+            part = family(role, name)
+            if part == 'opening':
+                bill.update(openings=n, opening_cpu=cpu / 1e6, opening_wait=wait / 1e6, opening_elapsed=ms)
+            if part == 'install':
                 bill.update(installs=n, install_cpu=cpu / 1e6, install_wait=wait / 1e6, install_elapsed=ms)
             if name == 'local/commit':
                 bill['commit_elapsed'] += ms
@@ -59,8 +62,10 @@ def completed(rows, gather):
     for key in ('detail', 'rank'):
         out.update(cohort(counts, key, gather))
     for k in ('writer_cpu', 'writer_wait', 'writer_elapsed', 'install_cpu',
-              'install_wait', 'install_elapsed', 'commit_elapsed'):
+              'install_wait', 'install_elapsed', 'commit_elapsed',
+              'opening_cpu', 'opening_wait', 'opening_elapsed'):
         out[k + '_ms'] = round(bill[k], 3)
+    out['openings'] = bill['openings']
     return out
 
 
