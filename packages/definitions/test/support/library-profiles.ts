@@ -231,6 +231,10 @@ export function releaseWith(profile: unknown = compiledProfile(libraryProfile())
   } as unknown as Release;
 }
 export const copyOnlyTypes = [
+  'rezics:CreativeAsset',
+  'rezics:AssetVersion',
+  'rezics:Package',
+  'rezics:PackageRelease',
   'rezics:AnimeRelease',
   'schema:ComicSeries',
   'schema:PublicationVolume',

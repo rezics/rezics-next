@@ -680,6 +680,43 @@ unknown codes for review; language remains `schema:inLanguage`. Directed `schema
 group identities separate and retain their source references. None proves possession, download rights,
 playback availability, entitlement or watched progress.
 
+### Creative assets and packages
+
+The [asset vocabulary](catalogue/asset.yaml) keeps reusable work independent of its distribution.
+Use a Subject when the creation has its own identity. A single model can appear in many games and
+packs. A creator can also catalogue an asset before any game uses it.
+
+| Subject | Typical statement on this Subject |
+| --- | --- |
+| `rezics:CreativeAsset` | A lantern model `rezics:depicts` a game item and `rezics:assetUsedIn` names a game. |
+| `rezics:AssetVersion` | Revision 1.2 points to the model with `rezics:versionOfAsset` and names its glTF format. |
+| `rezics:GameElement` | The signal lantern item identifies its game with `rezics:elementOf`. Its model and effect can both point to it with `rezics:realizes`. |
+| `rezics:Package` | A mod, DLC, library or asset pack identifies the work it distributes with `rezics:packagesWork` when that work has an independent identity. |
+| `rezics:PackageRelease` | Kit 2.0 points to its package with `rezics:releaseOfPackage` and lists exact contents and dependencies. |
+
+Choose one primary `rezics:assetKind`, `rezics:packageKind` or `rezics:elementKind` from the released
+codes. Use ordinary tags for finer distinctions. Record a publisher's version in `rezics:versionLabel`.
+Source-record versions remain on the source record. The four reusable work Types support personal Copies.
+The game element is a reference point in the game world. A file with an independent catalogue identity
+can be linked through `rezics:hasFile` to `schema:MediaObject`.
+
+An asset links to its components with `rezics:usesAsset`, to a variant's base with `rezics:variantOf`
+and to a source work with `schema:isBasedOn`. A package declares what ships through
+`rezics:includesAsset` and `rezics:includesPackage`. Use `rezics:requires` for prerequisites.
+Recommendations, suggestions, conflicts, provisions, replacements and compatibility each have separate
+properties. Keep at most one publisher expression in `rezics:versionConstraint` on an eligible edge.
+Constraints are verbatim catalogue evidence. Shared dependencies and cycles are possible. Clients can
+traverse the directed graph with bounded windows and a visited set. Installation decisions belong to a client.
+
+On each identity, cite the creator, format and applicable terms independently. Both `rezics:licenseName`
+and `schema:license` require a `schema:url` reference. A licence page, a rights request page
+(`schema:acquireLicensePage`) and a file location (`schema:contentUrl`) are separate HTTPS destinations.
+An encoding format qualifier can identify the format at one location. Search uses the selected facts
+on that Subject. No rights propagate from another revision, a package, a preview or a linked file.
+Use existing cover, gallery image and video statements for previews with their own sources and credits.
+See [editing](../../docs/catalogue-editing.md#assets-and-packages) and
+[agent discovery](../../examples/assets/README.md) for the end-to-end example.
+
 ### Recipe diet and cooking time
 
 Adopt `schema:suitableForDiet` as the required released Concept-valued Recipe

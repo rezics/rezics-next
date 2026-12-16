@@ -66,3 +66,84 @@ test('game links use typed HTTPS facts in subject creation and candidate correct
     }
   }
 });
+
+test('an asset version can be found by format and cited terms without granting reuse of a preview', () => {
+  const version = 'rezics:AssetVersion';
+  for (const type of ['rezics:CreativeAsset', version, 'rezics:Package', 'rezics:PackageRelease']) {
+    for (const [property, content] of [
+      ['rezics:licenseName', 'CC-BY-4.0'],
+      ['schema:license', 'https://studio.example/terms'],
+    ] as const) {
+      expect(checkSubjectInput(input(type, property, content), bundledRelease).violations).toEqual([]);
+      expect(checkSubjectInput(input(type, property, content, []), bundledRelease).violations).toContainEqual({
+        pointer: `/statements/${property}/0/references`,
+        code: 'required',
+      });
+    }
+    for (const field of ['schema:license', 'schema:contentUrl', 'schema:acquireLicensePage']) {
+      expect(
+        checkStatementInput({ ...value(field, 'http://studio.example/file'), references }, bundledRelease).violations,
+      ).toContainEqual({
+        pointer: '/statement/value/content',
+        code: 'invalid_format',
+      });
+    }
+  }
+  const result = checkSubjectInput(
+    {
+      type: version,
+      labels: { en: 'Lantern 1.2' },
+      statements: {
+        'rezics:assetKind': [value('rezics:assetKind', 'model')],
+        'schema:encodingFormat': [value('schema:encodingFormat', 'glTF')],
+        'schema:contentUrl': [
+          {
+            ...value('schema:contentUrl', 'https://studio.example/lantern.gltf'),
+            qualifiers: [value('schema:encodingFormat', 'glTF')],
+          },
+        ],
+        [video]: [value(video, 'https://studio.example/turntable')],
+      },
+    },
+    bundledRelease,
+  );
+  expect(result.violations).toEqual([]);
+  expect(bundledRelease.types[version]?.facets).toEqual(
+    expect.arrayContaining(['rezics:assetKind', 'schema:encodingFormat', 'rezics:licenseName']),
+  );
+  expect(
+    checkSubjectInput(input('rezics:GameElement', 'schema:contentUrl', 'https://studio.example/file'), bundledRelease)
+      .violations,
+  ).toContainEqual({
+    pointer: '/statements/schema:contentUrl',
+    code: 'unsupported',
+  });
+});
+
+test('package requirements can constrain one exact dependency, independently of contents', () => {
+  const target = '0193cb00-0001-7000-8000-000000000001';
+  const qualifier = value('rezics:versionConstraint', '>=1.4 <2');
+  const edge = { ...value('rezics:requires', target), qualifiers: [qualifier] };
+  const read = checkSubjectInput(
+    {
+      type: 'rezics:PackageRelease',
+      labels: { en: 'Harbour lighting kit' },
+      statements: { 'rezics:requires': [edge] },
+    },
+    bundledRelease,
+  );
+  expect(read.violations).toEqual([]);
+  expect(read.targets.map(({ id }) => id)).toEqual([target]);
+  expect(bundledRelease.properties['rezics:requires']?.targets).toContain('rezics:PackageRelease');
+  expect(bundledRelease.properties['rezics:requires']?.targets).not.toContain('rezics:CreativeAsset');
+  expect(bundledRelease.properties['rezics:includesAsset']?.targets).toEqual([
+    'rezics:AssetVersion',
+    'rezics:CreativeAsset',
+  ]);
+  expect(
+    checkStatementInput({ ...edge, qualifiers: [qualifier, qualifier] }, bundledRelease).violations,
+  ).toContainEqual({
+    pointer: '/statement/qualifiers/1/property/id',
+    code: 'out_of_range',
+  });
+});

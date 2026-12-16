@@ -3,6 +3,11 @@ import { expect, test } from 'bun:test';
 import { bundledRelease } from '../src/bundled.ts';
 
 const labels = {
+  'rezics:CreativeAsset': ['创作素材', '創作素材', '制作素材'],
+  'rezics:AssetVersion': ['素材版本', '素材版本', '素材バージョン'],
+  'rezics:Package': ['软件包', '套件', 'パッケージ'],
+  'rezics:PackageRelease': ['软件包发行版', '套件發行版', 'パッケージリリース'],
+  'rezics:GameElement': ['游戏元素', '遊戲元素', 'ゲーム要素'],
   'rezics:Platform': ['平台', '平台', 'プラットフォーム'],
   'rezics:AnimeRelease': ['动画发行版', '動畫發行版', 'アニメ刊行版'],
   'wd:Q2095': ['食物', '食物', '食品'],

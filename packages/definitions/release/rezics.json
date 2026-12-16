@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.21"
+    "version": "1.0.22"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -649,6 +649,512 @@
         "ko": "시즌과 에피소드를 아우르는 TV 애니메이션 시리즈 작품입니다. 특정 발행판과는 별개입니다.",
         "zh-Hans": "包含各季和各集的电视动画作品系列，与某一具体发行版分开。",
         "zh-Hant": "包含各季與各集的電視動畫作品系列，與某個具體發行版分開。"
+      }
+    },
+    "rezics:AssetVersion": {
+      "iri": "https://rezics.com/vocab/AssetVersion",
+      "labels": {
+        "de": "Materialversion",
+        "en": "asset version",
+        "es": "versión de recurso",
+        "fr": "version de ressource",
+        "ja": "素材バージョン",
+        "ko": "소재 버전",
+        "zh-Hans": "素材版本",
+        "zh-Hant": "素材版本"
+      },
+      "mappings": [],
+      "bases": [
+        "schema:CreativeWork",
+        "schema:Thing"
+      ],
+      "properties": [
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:assetKind",
+        "rezics:assetUsedIn",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:compatibleWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:depicts",
+        "rezics:distributedOn",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
+        "rezics:hasFile",
+        "rezics:licenseName",
+        "rezics:realizes",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:storyArc",
+        "rezics:summaryOf",
+        "rezics:usesAsset",
+        "rezics:variantOf",
+        "rezics:versionLabel",
+        "rezics:versionOfAsset",
+        "schema:abstract",
+        "schema:acquireLicensePage",
+        "schema:alternateName",
+        "schema:author",
+        "schema:contentUrl",
+        "schema:contributor",
+        "schema:datePublished",
+        "schema:encodingFormat",
+        "schema:genre",
+        "schema:image",
+        "schema:inLanguage",
+        "schema:isBasedOn",
+        "schema:keywords",
+        "schema:license",
+        "schema:name",
+        "schema:sameAs",
+        "schema:url",
+        "wdt:P155",
+        "wdt:P179",
+        "wdt:P361"
+      ],
+      "facets": [
+        "schema:encodingFormat",
+        "rezics:versionLabel",
+        "rezics:assetKind",
+        "rezics:licenseName",
+        "rezics:versionOfAsset",
+        "schema:keywords",
+        "schema:author",
+        "schema:contributor",
+        "rezics:assetUsedIn",
+        "rezics:depicts",
+        "rezics:realizes",
+        "rezics:usesAsset",
+        "rezics:variantOf",
+        "schema:isBasedOn",
+        "rezics:compatibleWith",
+        "schema:datePublished",
+        "schema:inLanguage",
+        "rezics:distributedOn"
+      ],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": [
+          "rezics:assetKind",
+          "rezics:versionLabel",
+          "schema:encodingFormat",
+          "rezics:licenseName"
+        ]
+      },
+      "schemaOrgType": "https://schema.org/CreativeWork",
+      "library": {
+        "profileId": "catalogue.copies"
+      },
+      "descriptions": {
+        "de": "Eine konkrete Überarbeitung mit eigenen Dateien, Lizenzbedingungen und Angaben zur Kompatibilität.",
+        "en": "A distinct revision of an asset. Its files, rights and compatibility can differ from other revisions.",
+        "es": "Una revisión específica del recurso con sus propios archivos, derechos y datos de compatibilidad.",
+        "fr": "Une révision précise de la ressource avec ses fichiers, ses droits et sa compatibilité.",
+        "ja": "素材の特定の改訂版。ファイル、ライセンス、互換性はバージョンごとに記録できます。",
+        "ko": "소재의 특정 개정판입니다. 파일, 라이선스 및 호환성을 버전별로 기록합니다.",
+        "zh-Hans": "素材的一次具体修订，可以单独记录文件、许可和兼容性。",
+        "zh-Hant": "某份素材的一次具體修訂，可分別記錄檔案、授權與相容性。"
+      }
+    },
+    "rezics:CreativeAsset": {
+      "iri": "https://rezics.com/vocab/CreativeAsset",
+      "labels": {
+        "de": "Kreativmaterial",
+        "en": "creative asset",
+        "es": "recurso creativo",
+        "fr": "ressource créative",
+        "ja": "制作素材",
+        "ko": "창작 소재",
+        "zh-Hans": "创作素材",
+        "zh-Hant": "創作素材"
+      },
+      "mappings": [],
+      "bases": [
+        "schema:CreativeWork",
+        "schema:Thing"
+      ],
+      "properties": [
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:assetKind",
+        "rezics:assetUsedIn",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:compatibleWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:depicts",
+        "rezics:distributedOn",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
+        "rezics:hasFile",
+        "rezics:licenseName",
+        "rezics:realizes",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:storyArc",
+        "rezics:summaryOf",
+        "rezics:usesAsset",
+        "rezics:variantOf",
+        "schema:abstract",
+        "schema:acquireLicensePage",
+        "schema:alternateName",
+        "schema:author",
+        "schema:contentUrl",
+        "schema:contributor",
+        "schema:datePublished",
+        "schema:encodingFormat",
+        "schema:genre",
+        "schema:image",
+        "schema:inLanguage",
+        "schema:isBasedOn",
+        "schema:keywords",
+        "schema:license",
+        "schema:name",
+        "schema:sameAs",
+        "schema:url",
+        "wdt:P155",
+        "wdt:P179",
+        "wdt:P361"
+      ],
+      "facets": [
+        "rezics:assetKind",
+        "rezics:licenseName",
+        "schema:encodingFormat",
+        "schema:keywords",
+        "schema:author",
+        "schema:contributor",
+        "rezics:assetUsedIn",
+        "rezics:depicts",
+        "rezics:realizes",
+        "rezics:usesAsset",
+        "rezics:variantOf",
+        "schema:isBasedOn",
+        "rezics:compatibleWith",
+        "schema:datePublished",
+        "schema:inLanguage",
+        "rezics:distributedOn",
+        "schema:genre",
+        "wdt:P179"
+      ],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": [
+          "rezics:assetKind",
+          "rezics:licenseName",
+          "schema:encodingFormat",
+          "schema:author"
+        ]
+      },
+      "schemaOrgType": "https://schema.org/CreativeWork",
+      "library": {
+        "profileId": "catalogue.copies"
+      },
+      "descriptions": {
+        "de": "Ein eigenständig verwendbares Modell, ein Effekt, eine Oberfläche oder anderes Material. Dateien und Pakete haben eigene Einträge.",
+        "en": "A reusable creation with its own identity, independent of the works using it, its files and distribution.",
+        "es": "Un modelo, efecto, interfaz u otra creación que se puede citar y reutilizar. Los archivos y paquetes tienen sus propias fichas.",
+        "fr": "Un modèle, un effet, une interface ou une autre création réutilisable. Les fichiers et les paquets ont leurs propres fiches.",
+        "ja": "モデル、エフェクト、UI など、単独で参照して再利用できる制作物。作品やファイルとは別に記録します。",
+        "ko": "모델, 효과, UI처럼 따로 식별하고 재사용할 수 있는 창작물입니다. 작품과 파일은 별도로 기록합니다.",
+        "zh-Hans": "可独立引用和复用的模型、特效、界面或其他创作素材。作品、文件和软件包各有自己的条目。",
+        "zh-Hant": "可獨立引用及重用的模型、特效、介面或其他創作素材。作品、檔案與套件各有自己的條目。"
+      }
+    },
+    "rezics:GameElement": {
+      "iri": "https://rezics.com/vocab/GameElement",
+      "labels": {
+        "de": "Spielelement",
+        "en": "game element",
+        "es": "elemento de juego",
+        "fr": "élément de jeu",
+        "ja": "ゲーム要素",
+        "ko": "게임 요소",
+        "zh-Hans": "游戏元素",
+        "zh-Hant": "遊戲元素"
+      },
+      "mappings": [],
+      "bases": [
+        "schema:Thing"
+      ],
+      "properties": [
+        "rezics:elementKind",
+        "rezics:elementOf",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
+        "schema:abstract",
+        "schema:alternateName",
+        "schema:image",
+        "schema:keywords",
+        "schema:name",
+        "schema:sameAs",
+        "schema:url"
+      ],
+      "facets": [
+        "rezics:elementKind",
+        "rezics:elementOf",
+        "schema:keywords"
+      ],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": [
+          "rezics:elementKind",
+          "rezics:elementOf"
+        ]
+      },
+      "schemaOrgType": "https://schema.org/Thing",
+      "descriptions": {
+        "de": "Ein Gegenstand, eine Fähigkeit oder eine Mechanik im Spiel mit möglichen Bild- und Tondarstellungen.",
+        "en": "A named in-game object, ability or feature that can have several visual and audio representations.",
+        "es": "Un objeto, habilidad o mecánica del juego que puede tener varias representaciones visuales o sonoras.",
+        "fr": "Un objet, une compétence ou un mécanisme du jeu pouvant avoir plusieurs représentations visuelles ou sonores.",
+        "ja": "アイテムやスキルなど、複数の画像や音声で表現できるゲーム内の要素です。",
+        "ko": "여러 이미지나 소리로 표현할 수 있는 게임 속 사물, 기술 또는 기능입니다.",
+        "zh-Hans": "有名称的游戏对象、技能或机制，可对应多份视觉和音频素材。",
+        "zh-Hant": "有名稱的遊戲物件、技能或機制，可對應多份視覺與音訊素材。"
+      }
+    },
+    "rezics:Package": {
+      "iri": "https://rezics.com/vocab/Package",
+      "labels": {
+        "de": "Paket",
+        "en": "package",
+        "es": "paquete",
+        "fr": "paquet",
+        "ja": "パッケージ",
+        "ko": "패키지",
+        "zh-Hans": "软件包",
+        "zh-Hant": "套件"
+      },
+      "mappings": [],
+      "bases": [
+        "schema:CreativeWork",
+        "schema:Thing"
+      ],
+      "properties": [
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:compatibleWith",
+        "rezics:conflictsWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:distributedOn",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
+        "rezics:hasFile",
+        "rezics:includesAsset",
+        "rezics:includesPackage",
+        "rezics:licenseName",
+        "rezics:packageKind",
+        "rezics:packagesWork",
+        "rezics:provides",
+        "rezics:recommends",
+        "rezics:replacesPackage",
+        "rezics:requires",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:storyArc",
+        "rezics:suggests",
+        "rezics:summaryOf",
+        "schema:abstract",
+        "schema:acquireLicensePage",
+        "schema:alternateName",
+        "schema:author",
+        "schema:contentUrl",
+        "schema:contributor",
+        "schema:datePublished",
+        "schema:encodingFormat",
+        "schema:genre",
+        "schema:image",
+        "schema:inLanguage",
+        "schema:keywords",
+        "schema:license",
+        "schema:name",
+        "schema:sameAs",
+        "schema:url",
+        "wdt:P155",
+        "wdt:P179",
+        "wdt:P361"
+      ],
+      "facets": [
+        "rezics:packageKind",
+        "rezics:licenseName",
+        "schema:keywords",
+        "rezics:packagesWork",
+        "rezics:includesAsset",
+        "rezics:includesPackage",
+        "rezics:requires",
+        "rezics:compatibleWith",
+        "rezics:provides",
+        "rezics:conflictsWith",
+        "schema:encodingFormat",
+        "schema:author",
+        "schema:contributor",
+        "schema:datePublished",
+        "schema:inLanguage",
+        "rezics:distributedOn",
+        "schema:genre",
+        "wdt:P179"
+      ],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": [
+          "rezics:packageKind",
+          "rezics:licenseName",
+          "schema:author"
+        ]
+      },
+      "schemaOrgType": "https://schema.org/CreativeWork",
+      "library": {
+        "profileId": "catalogue.copies"
+      },
+      "descriptions": {
+        "de": "Eine Einheit zur Verteilung, etwa eine Mod, ein Plug-in, ein DLC oder ein Ressourcenpaket.",
+        "en": "A distributable unit such as a mod, plug-in, DLC or resource pack, across releases.",
+        "es": "Una unidad de distribución como un mod, complemento, contenido descargable o paquete de recursos.",
+        "fr": "Une unité de distribution telle qu’un mod, un module, un contenu additionnel ou un pack de ressources.",
+        "ja": "MOD、プラグイン、追加コンテンツ、リソースパックなどの配布単位。複数のリリースをまとめます。",
+        "ko": "모드, 플러그인, DLC, 리소스 팩 등 여러 릴리스를 아우르는 배포 단위입니다.",
+        "zh-Hans": "可分发的模组、插件、追加内容或资源包，涵盖各发行版。",
+        "zh-Hant": "可供分發的模組、外掛、追加內容或資源包，涵蓋各發行版。"
+      }
+    },
+    "rezics:PackageRelease": {
+      "iri": "https://rezics.com/vocab/PackageRelease",
+      "labels": {
+        "de": "Paketversion",
+        "en": "package release",
+        "es": "versión de paquete",
+        "fr": "version de paquet",
+        "ja": "パッケージリリース",
+        "ko": "패키지 릴리스",
+        "zh-Hans": "软件包发行版",
+        "zh-Hant": "套件發行版"
+      },
+      "mappings": [],
+      "bases": [
+        "schema:CreativeWork",
+        "schema:Thing"
+      ],
+      "properties": [
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:compatibleWith",
+        "rezics:conflictsWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:distributedOn",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
+        "rezics:hasFile",
+        "rezics:includesAsset",
+        "rezics:includesPackage",
+        "rezics:licenseName",
+        "rezics:packageKind",
+        "rezics:packagesWork",
+        "rezics:provides",
+        "rezics:recommends",
+        "rezics:releaseOfPackage",
+        "rezics:replacesPackage",
+        "rezics:requires",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:storyArc",
+        "rezics:suggests",
+        "rezics:summaryOf",
+        "rezics:versionLabel",
+        "schema:abstract",
+        "schema:acquireLicensePage",
+        "schema:alternateName",
+        "schema:author",
+        "schema:contentUrl",
+        "schema:contributor",
+        "schema:datePublished",
+        "schema:encodingFormat",
+        "schema:genre",
+        "schema:image",
+        "schema:inLanguage",
+        "schema:keywords",
+        "schema:license",
+        "schema:name",
+        "schema:sameAs",
+        "schema:url",
+        "wdt:P155",
+        "wdt:P179",
+        "wdt:P361"
+      ],
+      "facets": [
+        "rezics:versionLabel",
+        "rezics:releaseOfPackage",
+        "rezics:packageKind",
+        "schema:keywords",
+        "rezics:packagesWork",
+        "rezics:includesAsset",
+        "rezics:includesPackage",
+        "rezics:requires",
+        "rezics:compatibleWith",
+        "rezics:provides",
+        "rezics:conflictsWith",
+        "rezics:licenseName",
+        "schema:encodingFormat",
+        "schema:author",
+        "schema:contributor",
+        "schema:datePublished",
+        "schema:inLanguage",
+        "rezics:distributedOn"
+      ],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": [
+          "rezics:releaseOfPackage",
+          "rezics:versionLabel",
+          "schema:datePublished"
+        ]
+      },
+      "schemaOrgType": "https://schema.org/CreativeWork",
+      "library": {
+        "profileId": "catalogue.copies"
+      },
+      "descriptions": {
+        "de": "Eine veröffentlichte Paketversion mit eigenen Inhalten und Abhängigkeiten.",
+        "en": "One published version of a package with its own contents and dependency declarations.",
+        "es": "Una versión publicada del paquete con su propio contenido y dependencias.",
+        "fr": "Une édition publiée du paquet avec son contenu et ses dépendances.",
+        "ja": "パッケージの特定の公開版。収録内容や依存関係はリリースごとに記録します。",
+        "ko": "특정 버전의 패키지입니다. 해당 릴리스의 구성과 의존성을 기록합니다.",
+        "zh-Hans": "软件包的一个发行版，记录该版的内容和依赖。",
+        "zh-Hant": "套件的一個發行版，可記錄該版的內容與依賴。"
       }
     },
     "bf:Instance": {
@@ -3465,6 +3971,1385 @@
         "ko": "출처가 최초 방송사로 명시한 조직입니다. 이후의 모든 배급사를 뜻하지 않습니다.",
         "zh-Hans": "来源明确标识的首播机构，不泛指后来所有发行者。",
         "zh-Hant": "來源明確指出的首播機構，不泛指後續所有發行者。"
+      }
+    },
+    "schema:acquireLicensePage": {
+      "iri": "http://schema.org/acquireLicensePage",
+      "labels": {
+        "de": "Lizenz erwerben",
+        "en": "Get a license",
+        "es": "Obtener licencia",
+        "fr": "Obtenir une licence",
+        "ja": "ライセンス取得",
+        "ko": "라이선스 받기",
+        "zh-Hans": "获取许可",
+        "zh-Hant": "取得授權"
+      },
+      "mappings": [],
+      "datatype": "url",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "maxLength": 1500,
+        "pattern": "^https?://[^\\s]+$"
+      },
+      "descriptions": {
+        "de": "Seite, auf der sich Nutzungsrechte anfragen oder erwerben lassen.",
+        "en": "A page where a user can request or obtain rights to use this creation.",
+        "es": "Página para solicitar u obtener derechos de uso.",
+        "fr": "Page permettant de demander ou d’obtenir des droits d’utilisation.",
+        "ja": "利用許諾を申請または取得できるページです。",
+        "ko": "사용권을 요청하거나 얻을 수 있는 페이지입니다.",
+        "zh-Hans": "可以申请或获取使用权的网页。",
+        "zh-Hant": "可申請或取得使用權的網頁。"
+      }
+    },
+    "rezics:assetKind": {
+      "iri": "https://rezics.com/vocab/assetKind",
+      "labels": {
+        "de": "Materialart",
+        "en": "Asset type",
+        "es": "Tipo de recurso",
+        "fr": "Type de ressource",
+        "ja": "素材の種類",
+        "ko": "소재 유형",
+        "zh-Hans": "素材类型",
+        "zh-Hant": "素材類型"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^(model|rig|animation|texture|material|shader|vfx|sprite|art|ui|icon|font|audio|voice|video|scene|map|prefab|script|other)$"
+      },
+      "descriptions": {
+        "de": "Hauptart des Materials. Schlagwörter beschreiben weitere Merkmale.",
+        "en": "The primary craft or function. Use tags for finer distinctions.",
+        "es": "Elige el tipo principal y usa etiquetas para los detalles.",
+        "fr": "Choisir la catégorie principale et préciser les détails à l’aide de mots-clés.",
+        "ja": "素材の主な種類を選び、詳細はタグで補います。",
+        "ko": "주요 유형을 선택하고 세부 사항은 태그로 표시합니다.",
+        "zh-Hans": "选择主要类型，用标签补充用途或风格。",
+        "zh-Hant": "選擇主要類型，以標籤補充用途或風格。"
+      }
+    },
+    "rezics:assetUsedIn": {
+      "iri": "https://rezics.com/vocab/assetUsedIn",
+      "labels": {
+        "de": "Verwendet in",
+        "en": "Used in",
+        "es": "Se usa en",
+        "fr": "Utilisé dans",
+        "ja": "使用作品",
+        "ko": "사용 작품",
+        "zh-Hans": "使用此素材的作品",
+        "zh-Hant": "使用此素材的作品"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "rezics:usesCreativeAsset",
+        "inverseLabels": {
+          "de": "Verwendetes Material",
+          "en": "Assets used",
+          "es": "Recursos usados",
+          "fr": "Ressources utilisées",
+          "ja": "使用素材",
+          "ko": "사용된 소재",
+          "zh-Hans": "使用的素材",
+          "zh-Hant": "使用的素材"
+        }
+      },
+      "targets": [
+        "rezics:SoftwareRelease",
+        "schema:CreativeWork",
+        "schema:SoftwareApplication",
+        "wd:Q20631656"
+      ],
+      "descriptions": {
+        "de": "Ein Werk oder eine Ausgabe, in der das Material nachweislich verwendet wird.",
+        "en": "A work or release where this asset is actually used. Compatibility alone is insufficient.",
+        "es": "Obra o edición en la que se ha documentado el uso efectivo del recurso.",
+        "fr": "Œuvre ou édition dans laquelle la ressource est effectivement utilisée.",
+        "ja": "この素材の使用を確認できる作品やリリースです。",
+        "ko": "소재의 실제 사용이 확인된 작품 또는 릴리스입니다.",
+        "zh-Hans": "实际使用这份素材的作品或发行版，需要有使用证据。",
+        "zh-Hant": "實際使用這份素材的作品或發行版，需有使用證據。"
+      }
+    },
+    "rezics:compatibleWith": {
+      "iri": "https://rezics.com/vocab/compatibleWith",
+      "labels": {
+        "de": "Kompatibel mit",
+        "en": "Compatible with",
+        "es": "Compatible con",
+        "fr": "Compatible avec",
+        "ja": "互換対象",
+        "ko": "호환 대상",
+        "zh-Hans": "兼容对象",
+        "zh-Hant": "相容對象"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:versionConstraint"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "rezics:compatibleResources",
+        "inverseLabels": {
+          "de": "Kompatibles Material und Pakete",
+          "en": "Compatible assets and packages",
+          "es": "Recursos y paquetes compatibles",
+          "fr": "Ressources et paquets compatibles",
+          "ja": "互換素材とパッケージ",
+          "ko": "호환 소재 및 패키지",
+          "zh-Hans": "兼容素材和软件包",
+          "zh-Hant": "相容素材與套件"
+        }
+      },
+      "targets": [
+        "rezics:Package",
+        "rezics:PackageRelease",
+        "rezics:Platform",
+        "rezics:SoftwareRelease",
+        "schema:SoftwareApplication",
+        "schema:VideoGame",
+        "skos:Concept",
+        "wd:Q20631656",
+        "wd:Q209163"
+      ],
+      "descriptions": {
+        "de": "Eine unterstützte Umgebung, ein Spiel oder ein Paket. Die tatsächliche Nutzung wird getrennt erfasst.",
+        "en": "A supported environment, game or package. This declaration is independent of actual use.",
+        "es": "Entorno, juego o paquete compatible según la declaración. El uso efectivo se registra por separado.",
+        "fr": "Environnement, jeu ou paquet pris en charge. L’utilisation effective est indiquée séparément.",
+        "ja": "対応が明示された環境、ゲーム、パッケージです。使用実績とは区別します。",
+        "ko": "지원한다고 명시한 환경, 게임, 패키지입니다. 실제 사용과는 구별합니다.",
+        "zh-Hans": "声明支持的环境、游戏或软件包。实际使用情况另行记录。",
+        "zh-Hant": "宣告支援的環境、遊戲或套件。實際使用情形另行記錄。"
+      }
+    },
+    "rezics:conflictsWith": {
+      "iri": "https://rezics.com/vocab/conflictsWith",
+      "labels": {
+        "de": "Konflikte mit",
+        "en": "Conflicts with",
+        "es": "En conflicto con",
+        "fr": "En conflit avec",
+        "ja": "競合する対象",
+        "ko": "충돌 대상",
+        "zh-Hans": "冲突对象",
+        "zh-Hant": "衝突對象"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:versionConstraint"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "rezics:conflictReportedBy",
+        "inverseLabels": {
+          "de": "Konflikt gemeldet von",
+          "en": "Conflict reported by",
+          "es": "Conflicto indicado por",
+          "fr": "Conflit signalé par",
+          "ja": "競合の報告元",
+          "ko": "충돌을 명시한 패키지",
+          "zh-Hans": "声明冲突的软件包",
+          "zh-Hant": "宣告衝突的套件"
+        }
+      },
+      "targets": [
+        "rezics:Package",
+        "rezics:PackageRelease",
+        "rezics:SoftwareRelease",
+        "schema:SoftwareApplication",
+        "schema:VideoGame",
+        "wd:Q20631656",
+        "wd:Q209163"
+      ],
+      "descriptions": {
+        "de": "Ein vom Paket ausdrücklich gemeldeter Konflikt.",
+        "en": "A conflict reported by this package for the given target.",
+        "es": "Destino con el que el paquete declara un conflicto.",
+        "fr": "Cible déclarée en conflit par ce paquet.",
+        "ja": "このパッケージが競合を明示している対象です。",
+        "ko": "이 패키지가 충돌한다고 명시한 대상입니다.",
+        "zh-Hans": "此软件包明确声明有冲突的对象。",
+        "zh-Hant": "此套件明確宣告有衝突的對象。"
+      }
+    },
+    "schema:contentUrl": {
+      "iri": "http://schema.org/contentUrl",
+      "labels": {
+        "de": "Inhalts-URL",
+        "en": "Content URL",
+        "es": "URL del contenido",
+        "fr": "URL du contenu",
+        "ja": "コンテンツのURL",
+        "ko": "콘텐츠 URL",
+        "zh-Hans": "内容网址",
+        "zh-Hant": "內容網址"
+      },
+      "mappings": [],
+      "datatype": "url",
+      "multivalued": true,
+      "qualifiers": [
+        "schema:encodingFormat"
+      ],
+      "value": {
+        "type": "string",
+        "maxLength": 1500,
+        "pattern": "^https?://[^\\s]+$"
+      },
+      "descriptions": {
+        "de": "Veröffentlichte Adresse des Inhalts. Der Link allein erteilt keine Nutzungserlaubnis.",
+        "en": "An explicitly published location of the actual content. This claim grants no access or permission.",
+        "es": "Ubicación publicada del contenido. El enlace por sí solo no concede derechos de uso.",
+        "fr": "Adresse publiée du contenu. Le lien seul ne confère aucun droit d’utilisation.",
+        "ja": "公開されたコンテンツの場所です。リンクだけでは利用許諾を得られません。",
+        "ko": "공개된 콘텐츠 위치입니다. 링크 자체로 사용이 허가되지는 않습니다.",
+        "zh-Hans": "公开发布的内容地址。链接本身不授予使用权。",
+        "zh-Hant": "公開發布的內容位址。連結本身不授予使用權。"
+      }
+    },
+    "rezics:depicts": {
+      "iri": "https://rezics.com/vocab/depicts",
+      "labels": {
+        "de": "Stellt dar",
+        "en": "Depicts",
+        "es": "Representa",
+        "fr": "Représente",
+        "ja": "描写対象",
+        "ko": "묘사 대상",
+        "zh-Hans": "描绘对象",
+        "zh-Hant": "描繪對象"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:spoilerLevel"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "appearance",
+        "order": "name",
+        "inverse": "rezics:depictedByAsset",
+        "inverseLabels": {
+          "de": "Darstellungen",
+          "en": "Depicted in assets",
+          "es": "Recursos que lo representan",
+          "fr": "Ressources représentant ce sujet",
+          "ja": "描かれた素材",
+          "ko": "묘사한 소재",
+          "zh-Hans": "相关描绘素材",
+          "zh-Hant": "相關描繪素材"
+        }
+      },
+      "targets": [
+        "schema:Thing"
+      ],
+      "descriptions": {
+        "de": "Das dargestellte Motiv, etwa eine Figur.",
+        "en": "The subject represented in this asset.",
+        "es": "Sujeto representado por el recurso, como un personaje.",
+        "fr": "Sujet représenté par cette ressource, par exemple un personnage.",
+        "ja": "素材に描かれた人物、物、その他の題材です。",
+        "ko": "소재에서 묘사한 대상입니다.",
+        "zh-Hans": "素材描绘的人物、物体或其他主题。",
+        "zh-Hant": "素材描繪的人物、物件或其他主題。"
+      }
+    },
+    "rezics:elementKind": {
+      "iri": "https://rezics.com/vocab/elementKind",
+      "labels": {
+        "de": "Art des Spielelements",
+        "en": "Element type",
+        "es": "Tipo de elemento",
+        "fr": "Type d’élément",
+        "ja": "要素の種類",
+        "ko": "요소 유형",
+        "zh-Hans": "元素类型",
+        "zh-Hant": "元素類型"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^(item|equipment|costume|skill|quest|location|level|mechanic|other)$"
+      },
+      "descriptions": {
+        "de": "Die Rolle im Spiel, etwa Ausrüstung oder Aufgabe.",
+        "en": "The role of this element within a game.",
+        "es": "La función del elemento en el juego, como equipamiento o misión.",
+        "fr": "Le rôle de cet élément dans le jeu, par exemple un équipement ou une quête.",
+        "ja": "装備やクエストなど、ゲーム内での役割です。",
+        "ko": "장비나 퀘스트 등 게임 속에서 맡는 역할입니다.",
+        "zh-Hans": "元素在游戏中的用途，如装备、技能或任务。",
+        "zh-Hant": "元素在遊戲中的用途，例如裝備、技能或任務。"
+      }
+    },
+    "rezics:elementOf": {
+      "iri": "https://rezics.com/vocab/elementOf",
+      "labels": {
+        "de": "Enthalten in Spiel",
+        "en": "Appears in game",
+        "es": "Juego de origen",
+        "fr": "Jeu associé",
+        "ja": "登場ゲーム",
+        "ko": "등장 게임",
+        "zh-Hans": "所属游戏",
+        "zh-Hant": "所屬遊戲"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "name",
+        "inverse": "rezics:gameElements",
+        "inverseLabels": {
+          "de": "Spielelemente",
+          "en": "Game elements",
+          "es": "Elementos de juego",
+          "fr": "Éléments de jeu",
+          "ja": "ゲーム要素",
+          "ko": "게임 요소",
+          "zh-Hans": "游戏元素",
+          "zh-Hant": "遊戲元素"
+        }
+      },
+      "targets": [
+        "schema:VideoGame",
+        "wd:Q20631656",
+        "wd:Q209163"
+      ],
+      "descriptions": {
+        "de": "Das Spiel, die Erweiterung oder die Version mit diesem Element.",
+        "en": "A game, add-on or exact release containing this element.",
+        "es": "Juego, expansión o versión concreta que contiene este elemento.",
+        "fr": "Jeu, extension ou version où cet élément apparaît.",
+        "ja": "この要素が登場するゲーム、追加コンテンツ、特定のリリースです。",
+        "ko": "이 요소가 나오는 게임이나 DLC 또는 특정 릴리스입니다.",
+        "zh-Hans": "包含此元素的游戏、追加内容或指定发行版。",
+        "zh-Hant": "包含此元素的遊戲、追加內容或特定發行版。"
+      }
+    },
+    "schema:encodingFormat": {
+      "iri": "http://schema.org/encodingFormat",
+      "labels": {
+        "de": "Dateiformat",
+        "en": "File format",
+        "es": "Formato de archivo",
+        "fr": "Format de fichier",
+        "ja": "ファイル形式",
+        "ko": "파일 형식",
+        "zh-Hans": "文件格式",
+        "zh-Hant": "檔案格式"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      },
+      "descriptions": {
+        "de": "Veröffentlichtes Dateiformat oder Medientyp wie glTF oder image/png.",
+        "en": "The published file format or media type, such as glTF or image/png.",
+        "es": "Formato publicado o tipo de medio, como glTF o image/png.",
+        "fr": "Format publié ou type de média, par exemple glTF ou image/png.",
+        "ja": "公開されているファイル形式やメディアタイプ。例は glTF、image/png です。",
+        "ko": "공개된 파일 형식이나 미디어 유형입니다. 예를 들어 glTF 또는 image/png를 씁니다.",
+        "zh-Hans": "发布的格式名称或媒体类型，如 glTF 或 image/png。",
+        "zh-Hant": "發布的格式名稱或媒體類型，例如 glTF 或 image/png。"
+      }
+    },
+    "rezics:hasFile": {
+      "iri": "https://rezics.com/vocab/hasFile",
+      "labels": {
+        "de": "Dateien",
+        "en": "Files",
+        "es": "Archivos",
+        "fr": "Fichiers",
+        "ja": "ファイル",
+        "ko": "파일",
+        "zh-Hans": "文件",
+        "zh-Hant": "檔案"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "rezics:fileFor",
+        "inverseLabels": {
+          "de": "Datei für",
+          "en": "File for",
+          "es": "Archivo de",
+          "fr": "Fichier de",
+          "ja": "ファイルの対象",
+          "ko": "파일 대상",
+          "zh-Hans": "文件对应项目",
+          "zh-Hant": "檔案對應項目"
+        }
+      },
+      "targets": [
+        "schema:MediaObject"
+      ],
+      "descriptions": {
+        "de": "Eigener Katalogeintrag für eine konkrete Datei.",
+        "en": "An independently identified catalogue file encoding this creation or distribution.",
+        "es": "Ficha independiente del catálogo que identifica el archivo correspondiente.",
+        "fr": "Fiche distincte du catalogue qui identifie le fichier correspondant.",
+        "ja": "実際のファイルを識別する独立したカタログ項目です。",
+        "ko": "실제 파일을 식별하는 별도의 카탈로그 항목입니다.",
+        "zh-Hans": "可独立识别的文件条目，记录素材或软件包的实际文件。",
+        "zh-Hant": "可獨立辨識的檔案條目，記錄素材或套件的實際檔案。"
+      }
+    },
+    "rezics:includesAsset": {
+      "iri": "https://rezics.com/vocab/includesAsset",
+      "labels": {
+        "de": "Enthaltenes Material",
+        "en": "Included assets",
+        "es": "Recursos incluidos",
+        "fr": "Ressources incluses",
+        "ja": "収録素材",
+        "ko": "포함된 소재",
+        "zh-Hans": "包含的素材",
+        "zh-Hant": "收錄素材"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "name",
+        "inverse": "rezics:inPackage",
+        "inverseLabels": {
+          "de": "Pakete mit diesem Material",
+          "en": "Packages containing this asset",
+          "es": "Paquetes con este recurso",
+          "fr": "Paquets contenant cette ressource",
+          "ja": "収録パッケージ",
+          "ko": "소재를 포함하는 패키지",
+          "zh-Hans": "包含此素材的软件包",
+          "zh-Hant": "收錄此素材的套件"
+        }
+      },
+      "targets": [
+        "rezics:AssetVersion",
+        "rezics:CreativeAsset"
+      ],
+      "descriptions": {
+        "de": "Ein tatsächlich enthaltenes Material oder eine bestimmte Materialversion.",
+        "en": "An asset or exact asset version shipped in the package.",
+        "es": "Recurso o versión concreta que se incluye en el paquete.",
+        "fr": "Ressource ou version précise contenue dans le paquet.",
+        "ja": "実際に収録した素材またはその特定バージョンです。",
+        "ko": "패키지에 실제로 들어 있는 소재나 특정 버전입니다.",
+        "zh-Hans": "软件包内实际包含的素材或指定版本。",
+        "zh-Hant": "套件內實際收錄的素材或指定版本。"
+      }
+    },
+    "rezics:includesPackage": {
+      "iri": "https://rezics.com/vocab/includesPackage",
+      "labels": {
+        "de": "Mitgelieferte Pakete",
+        "en": "Bundled packages",
+        "es": "Paquetes incluidos",
+        "fr": "Paquets inclus",
+        "ja": "同梱パッケージ",
+        "ko": "동봉된 패키지",
+        "zh-Hans": "捆绑软件包",
+        "zh-Hant": "隨附套件"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "name",
+        "inverse": "rezics:bundledInPackage",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Mitgeliefert in",
+          "en": "Bundled with",
+          "es": "Incluido en",
+          "fr": "Intégré dans",
+          "ja": "同梱元",
+          "ko": "동봉한 패키지",
+          "zh-Hans": "捆绑于",
+          "zh-Hant": "隨附於"
+        }
+      },
+      "targets": [
+        "rezics:Package",
+        "rezics:PackageRelease"
+      ],
+      "descriptions": {
+        "de": "Ein mitgeliefertes Paket oder eine bestimmte Paketversion.",
+        "en": "A bundled package or package release shipped together with this one.",
+        "es": "Otro paquete o versión que se distribuye junto con este.",
+        "fr": "Autre paquet ou version livré avec celui-ci.",
+        "ja": "一緒に配布されるパッケージや特定リリースです。",
+        "ko": "함께 배포되는 패키지 또는 특정 릴리스입니다.",
+        "zh-Hans": "一起分发的其他软件包或指定发行版。",
+        "zh-Hant": "一併分發的其他套件或指定發行版。"
+      }
+    },
+    "schema:isBasedOn": {
+      "iri": "http://schema.org/isBasedOn",
+      "labels": {
+        "de": "Basiert auf",
+        "en": "Based on",
+        "es": "Basado en",
+        "fr": "Tiré de",
+        "ja": "原作",
+        "ko": "원작",
+        "zh-Hans": "创作依据",
+        "zh-Hant": "創作依據"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "derivation",
+        "order": "name",
+        "inverse": "rezics:assetBasedOnWork",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Abgeleitetes Material",
+          "en": "Derived assets",
+          "es": "Recursos derivados",
+          "fr": "Ressources dérivées",
+          "ja": "派生素材",
+          "ko": "파생 소재",
+          "zh-Hans": "衍生素材",
+          "zh-Hant": "衍生素材"
+        }
+      },
+      "targets": [
+        "schema:CreativeWork"
+      ],
+      "descriptions": {
+        "de": "Das Werk, aus dem diese Kreation abgeleitet wurde.",
+        "en": "A source work from which this creation was derived.",
+        "es": "Obra de la que deriva esta creación.",
+        "fr": "Œuvre à l’origine de cette création.",
+        "ja": "制作の基になった作品です。",
+        "ko": "창작의 바탕이 된 작품입니다.",
+        "zh-Hans": "创作时据以改编或衍生的作品。",
+        "zh-Hant": "創作時據以改編或衍生的作品。"
+      }
+    },
+    "schema:license": {
+      "iri": "http://schema.org/license",
+      "labels": {
+        "de": "Lizenzbedingungen",
+        "en": "License terms",
+        "es": "Condiciones de licencia",
+        "fr": "Conditions de licence",
+        "ja": "利用条件",
+        "ko": "라이선스 조건",
+        "zh-Hans": "许可条款",
+        "zh-Hant": "授權條款"
+      },
+      "mappings": [],
+      "datatype": "url",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "maxLength": 1500,
+        "pattern": "^https?://[^\\s]+$"
+      },
+      "descriptions": {
+        "de": "Öffentliche Seite mit den Bedingungen für dieses Material oder Paket.",
+        "en": "A public page stating the terms that govern this particular release or creation.",
+        "es": "Página pública con las condiciones de uso de esta creación o distribución.",
+        "fr": "Page publique qui énonce les conditions d’utilisation de cette création ou de ce paquet.",
+        "ja": "この素材や配布物の利用条件を示す公開ページです。",
+        "ko": "해당 소재나 배포물의 이용 조건을 설명하는 공개 페이지입니다.",
+        "zh-Hans": "载明该素材或软件包许可条款的公开网页。",
+        "zh-Hant": "載明這份素材或套件授權條款的公開網頁。"
+      }
+    },
+    "rezics:licenseName": {
+      "iri": "https://rezics.com/vocab/licenseName",
+      "labels": {
+        "de": "Lizenzname",
+        "en": "License name",
+        "es": "Nombre de licencia",
+        "fr": "Nom de la licence",
+        "ja": "ライセンス名",
+        "ko": "라이선스 이름",
+        "zh-Hans": "许可名称",
+        "zh-Hant": "授權名稱"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      },
+      "descriptions": {
+        "de": "Name oder Kennung der angegebenen Lizenz. Für Vorschauen gelten eigene Rechte.",
+        "en": "The declared license name or identifier for this exact Subject, independent of preview rights.",
+        "es": "Nombre o identificador de la licencia declarada. Las vistas previas tienen sus propios derechos.",
+        "fr": "Nom ou identifiant de la licence déclarée. Les aperçus ont leurs propres droits.",
+        "ja": "この素材や配布物のライセンス名または識別子。プレビューの権利とは別です。",
+        "ko": "이 항목의 라이선스 이름이나 식별자입니다. 미리보기의 권리는 별개입니다.",
+        "zh-Hans": "本条目适用的许可名称或标识符。预览媒体的许可另计。",
+        "zh-Hant": "此條目適用的授權名稱或識別碼。預覽媒體的授權另計。"
+      }
+    },
+    "rezics:packageKind": {
+      "iri": "https://rezics.com/vocab/packageKind",
+      "labels": {
+        "de": "Paketart",
+        "en": "Package type",
+        "es": "Tipo de paquete",
+        "fr": "Type de paquet",
+        "ja": "パッケージの種類",
+        "ko": "패키지 유형",
+        "zh-Hans": "软件包类型",
+        "zh-Hant": "套件類型"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^(mod|dlc|modpack|asset-pack|resource-pack|shader-pack|plugin|library|runtime|patch|language-pack|application|other)$"
+      },
+      "descriptions": {
+        "de": "Die Art der Verteilung, etwa Mod oder Ressourcenpaket.",
+        "en": "The primary form of the distributed unit.",
+        "es": "La forma principal de distribución, por ejemplo un mod o un paquete de recursos.",
+        "fr": "La forme de distribution principale, par exemple un mod ou un pack de ressources.",
+        "ja": "MOD やリソースパックなどの主な配布形態です。",
+        "ko": "모드나 리소스 팩 등 주된 배포 형태입니다.",
+        "zh-Hans": "软件包的主要分发形式，如模组或资源包。",
+        "zh-Hant": "套件的主要分發形式，例如模組或資源包。"
+      }
+    },
+    "rezics:packagesWork": {
+      "iri": "https://rezics.com/vocab/packagesWork",
+      "labels": {
+        "de": "Verpacktes Werk",
+        "en": "Packaged work",
+        "es": "Obra distribuida",
+        "fr": "Œuvre distribuée",
+        "ja": "収録作品",
+        "ko": "배포 작품",
+        "zh-Hans": "打包的作品",
+        "zh-Hant": "封裝的作品"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "rezics:distributedAsPackage",
+        "inverseLabels": {
+          "de": "Vertriebspakete",
+          "en": "Distributed in packages",
+          "es": "Paquetes de distribución",
+          "fr": "Paquets de distribution",
+          "ja": "配布パッケージ",
+          "ko": "배포 패키지",
+          "zh-Hans": "发行软件包",
+          "zh-Hant": "發行套件"
+        }
+      },
+      "targets": [
+        "rezics:SoftwareRelease",
+        "schema:CreativeWork",
+        "schema:SoftwareApplication",
+        "wd:Q20631656"
+      ],
+      "descriptions": {
+        "de": "Das als Paket vertriebene Werk, beispielsweise eine eigenständige Erweiterung.",
+        "en": "The work being distributed, including an independently identified add-on.",
+        "es": "Obra distribuida en este paquete, incluida una expansión independiente.",
+        "fr": "Œuvre distribuée dans ce paquet, y compris une extension autonome.",
+        "ja": "独立した追加コンテンツなど、このパッケージで配布する作品です。",
+        "ko": "독립된 추가 콘텐츠 등 이 패키지로 배포하는 작품입니다.",
+        "zh-Hans": "通过该软件包发行的作品，包括可独立识别的追加内容。",
+        "zh-Hant": "套件用來發行的作品，包括可獨立辨識的追加內容。"
+      }
+    },
+    "rezics:provides": {
+      "iri": "https://rezics.com/vocab/provides",
+      "labels": {
+        "de": "Stellt bereit",
+        "en": "Provides",
+        "es": "Proporciona",
+        "fr": "Fournit",
+        "ja": "提供する機能",
+        "ko": "제공 항목",
+        "zh-Hans": "提供项目",
+        "zh-Hant": "提供項目"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:versionConstraint"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "rezics:providedByPackage",
+        "inverseLabels": {
+          "de": "Bereitgestellt von",
+          "en": "Provided by packages",
+          "es": "Proporcionado por",
+          "fr": "Fourni par",
+          "ja": "提供パッケージ",
+          "ko": "제공 패키지",
+          "zh-Hans": "提供此项目的软件包",
+          "zh-Hant": "提供此項目的套件"
+        }
+      },
+      "targets": [
+        "rezics:Package",
+        "rezics:PackageRelease",
+        "skos:Concept"
+      ],
+      "descriptions": {
+        "de": "Ein bereitgestelltes Paket oder eine benannte Funktion.",
+        "en": "A package or named capability supplied by this distribution.",
+        "es": "Paquete o función identificada que proporciona esta distribución.",
+        "fr": "Paquet ou fonctionnalité fournie par cette distribution.",
+        "ja": "提供する別のパッケージまたは名前のある機能です。",
+        "ko": "패키지가 제공하는 다른 패키지나 이름이 있는 기능입니다.",
+        "zh-Hans": "此软件包提供的另一软件包或具名功能。",
+        "zh-Hant": "套件提供的另一套件或具名功能。"
+      }
+    },
+    "rezics:realizes": {
+      "iri": "https://rezics.com/vocab/realizes",
+      "labels": {
+        "de": "Setzt um",
+        "en": "Implements",
+        "es": "Implementa",
+        "fr": "Donne forme à",
+        "ja": "実現するゲーム要素",
+        "ko": "구현하는 게임 요소",
+        "zh-Hans": "实现的游戏元素",
+        "zh-Hant": "實現的遊戲元素"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "rezics:realizedBy",
+        "inverseLabels": {
+          "de": "Umsetzende Materialien",
+          "en": "Implementing assets",
+          "es": "Recursos que lo implementan",
+          "fr": "Ressources de cet élément",
+          "ja": "表現に使う素材",
+          "ko": "구현 소재",
+          "zh-Hans": "实现素材",
+          "zh-Hant": "實作素材"
+        }
+      },
+      "targets": [
+        "rezics:GameElement"
+      ],
+      "descriptions": {
+        "de": "Das umgesetzte Spielelement, etwa eine Fähigkeit mit diesem Partikeleffekt.",
+        "en": "The game element this asset implements, such as a spell rendered by a particle effect.",
+        "es": "Elemento del juego que implementa el recurso, por ejemplo un hechizo representado con partículas.",
+        "fr": "Élément de jeu réalisé grâce à cette ressource, comme un sort illustré par des particules.",
+        "ja": "パーティクルで表現するスキルなど、この素材が実現するゲーム要素です。",
+        "ko": "입자 효과로 표현한 기술처럼 소재를 통해 구현한 게임 요소입니다.",
+        "zh-Hans": "由素材具体呈现的游戏元素，如粒子特效呈现的技能。",
+        "zh-Hant": "由素材具體呈現的遊戲元素，例如粒子特效呈現的技能。"
+      }
+    },
+    "rezics:recommends": {
+      "iri": "https://rezics.com/vocab/recommends",
+      "labels": {
+        "de": "Empfiehlt",
+        "en": "Recommends",
+        "es": "Recomienda",
+        "fr": "Recommande",
+        "ja": "推奨",
+        "ko": "권장 항목",
+        "zh-Hans": "建议安装",
+        "zh-Hant": "建議安裝"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:versionConstraint"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "rezics:recommendedByPackage",
+        "inverseLabels": {
+          "de": "Empfohlen von",
+          "en": "Recommended by",
+          "es": "Recomendado por",
+          "fr": "Recommandé par",
+          "ja": "推奨元",
+          "ko": "권장하는 패키지",
+          "zh-Hans": "推荐此项目的软件包",
+          "zh-Hant": "推薦此項目的套件"
+        }
+      },
+      "targets": [
+        "rezics:Package",
+        "rezics:PackageRelease",
+        "rezics:SoftwareRelease",
+        "schema:SoftwareApplication",
+        "schema:VideoGame",
+        "wd:Q20631656",
+        "wd:Q209163"
+      ],
+      "descriptions": {
+        "de": "Eine empfohlene, aber verzichtbare Abhängigkeit.",
+        "en": "A recommended dependency that can be omitted.",
+        "es": "Dependencia recomendada que se puede omitir.",
+        "fr": "Dépendance recommandée dont on peut se passer.",
+        "ja": "導入が推奨される任意の依存先です。",
+        "ko": "설치가 권장되지만 생략할 수 있는 의존성입니다.",
+        "zh-Hans": "建议一起安装，但可以省略的依赖。",
+        "zh-Hant": "建議一併安裝，但可省略的依賴。"
+      }
+    },
+    "rezics:releaseOfPackage": {
+      "iri": "https://rezics.com/vocab/releaseOfPackage",
+      "labels": {
+        "de": "Zugehöriges Paket",
+        "en": "Release of package",
+        "es": "Paquete original",
+        "fr": "Paquet d’origine",
+        "ja": "対象パッケージ",
+        "ko": "해당 패키지",
+        "zh-Hans": "所属软件包",
+        "zh-Hant": "所屬套件"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "derivation",
+        "order": "date",
+        "inverse": "rezics:packageReleases",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Paketversionen",
+          "en": "Package releases",
+          "es": "Versiones del paquete",
+          "fr": "Versions du paquet",
+          "ja": "パッケージのリリース",
+          "ko": "패키지 릴리스",
+          "zh-Hans": "软件包发行版",
+          "zh-Hant": "套件發行版"
+        }
+      },
+      "targets": [
+        "rezics:Package"
+      ],
+      "descriptions": {
+        "de": "Das Paket, zu dem diese Version gehört.",
+        "en": "The package identity for this release.",
+        "es": "Paquete al que pertenece esta versión.",
+        "fr": "Paquet auquel appartient cette version.",
+        "ja": "このリリースが属するパッケージです。",
+        "ko": "이 릴리스가 속한 패키지입니다.",
+        "zh-Hans": "此发行版所属的软件包。",
+        "zh-Hant": "這個發行版所屬的套件。"
+      }
+    },
+    "rezics:replacesPackage": {
+      "iri": "https://rezics.com/vocab/replacesPackage",
+      "labels": {
+        "de": "Ersetzt",
+        "en": "Replaces",
+        "es": "Reemplaza",
+        "fr": "Remplace",
+        "ja": "置き換える対象",
+        "ko": "대체하는 패키지",
+        "zh-Hans": "替代的软件包",
+        "zh-Hant": "取代的套件"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:versionConstraint"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "order",
+        "order": "name",
+        "inverse": "rezics:replacedByPackage",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Ersetzt durch Paket",
+          "en": "Replaced by package",
+          "es": "Reemplazado por",
+          "fr": "Remplacé par",
+          "ja": "後継パッケージ",
+          "ko": "대체 패키지",
+          "zh-Hans": "替代软件包",
+          "zh-Hant": "替代套件"
+        }
+      },
+      "targets": [
+        "rezics:Package",
+        "rezics:PackageRelease"
+      ],
+      "descriptions": {
+        "de": "Ein durch diese Ausgabe ersetztes Paket oder eine ersetzte Version.",
+        "en": "A package or release superseded by this distribution.",
+        "es": "Paquete o versión que sustituye esta distribución.",
+        "fr": "Paquet ou version que cette distribution remplace.",
+        "ja": "この配布物によって置き換えられるパッケージやリリースです。",
+        "ko": "이 배포물로 대체되는 패키지나 릴리스입니다.",
+        "zh-Hans": "此软件包替代的软件包或发行版。",
+        "zh-Hant": "此套件取代的套件或發行版。"
+      }
+    },
+    "rezics:requires": {
+      "iri": "https://rezics.com/vocab/requires",
+      "labels": {
+        "de": "Benötigt",
+        "en": "Requires",
+        "es": "Dependencias necesarias",
+        "fr": "Dépendances requises",
+        "ja": "必須の依存先",
+        "ko": "필수 의존성",
+        "zh-Hans": "必要依赖",
+        "zh-Hant": "必要依賴"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:versionConstraint"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "rezics:requiredBy",
+        "inverseLabels": {
+          "de": "Benötigt von",
+          "en": "Required by",
+          "es": "Necesario para",
+          "fr": "Requis par",
+          "ja": "必須とするパッケージ",
+          "ko": "필수로 사용하는 패키지",
+          "zh-Hans": "依赖此项目的软件包",
+          "zh-Hant": "依賴此項目的套件"
+        }
+      },
+      "targets": [
+        "rezics:Package",
+        "rezics:PackageRelease",
+        "rezics:SoftwareRelease",
+        "schema:SoftwareApplication",
+        "schema:VideoGame",
+        "wd:Q20631656",
+        "wd:Q209163"
+      ],
+      "descriptions": {
+        "de": "Eine zwingende Voraussetzung. Wenn bekannt, die genaue Version verknüpfen.",
+        "en": "A required prerequisite. Point at the exact release when it is known.",
+        "es": "Dependencia obligatoria. Enlaza la versión exacta si se conoce.",
+        "fr": "Dépendance obligatoire. Indiquer la version exacte si elle est connue.",
+        "ja": "必須の依存先です。対象のリリースが判明していれば直接指定します。",
+        "ko": "꼭 필요한 의존성입니다. 정확한 릴리스를 알면 해당 항목을 연결합니다.",
+        "zh-Hans": "运行所必需的依赖。已知确切版本时，请链接该发行版。",
+        "zh-Hant": "缺少時無法使用的依賴。已知確切版本時，請連結該發行版。"
+      }
+    },
+    "rezics:suggests": {
+      "iri": "https://rezics.com/vocab/suggests",
+      "labels": {
+        "de": "Schlägt vor",
+        "en": "Suggests",
+        "es": "Sugiere",
+        "fr": "Suggère",
+        "ja": "追加候補",
+        "ko": "선택 확장",
+        "zh-Hans": "可选扩展",
+        "zh-Hant": "選用擴充"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:versionConstraint"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "rezics:suggestedByPackage",
+        "inverseLabels": {
+          "de": "Vorgeschlagen von",
+          "en": "Suggested by",
+          "es": "Sugerido por",
+          "fr": "Suggéré par",
+          "ja": "追加候補とするパッケージ",
+          "ko": "제안하는 패키지",
+          "zh-Hans": "建议此扩展的软件包",
+          "zh-Hant": "建議此擴充的套件"
+        }
+      },
+      "targets": [
+        "rezics:Package",
+        "rezics:PackageRelease",
+        "rezics:SoftwareRelease",
+        "schema:SoftwareApplication",
+        "schema:VideoGame",
+        "wd:Q20631656",
+        "wd:Q209163"
+      ],
+      "descriptions": {
+        "de": "Eine optionale Ergänzung.",
+        "en": "An optional enhancement.",
+        "es": "Mejora o extensión opcional.",
+        "fr": "Extension facultative.",
+        "ja": "追加で利用できる拡張機能です。",
+        "ko": "선택하여 추가할 수 있는 확장 기능입니다.",
+        "zh-Hans": "可选用的额外功能或扩展。",
+        "zh-Hant": "可選用的額外功能或擴充。"
+      }
+    },
+    "rezics:usesAsset": {
+      "iri": "https://rezics.com/vocab/usesAsset",
+      "labels": {
+        "de": "Bestandteile",
+        "en": "Component assets",
+        "es": "Recursos utilizados",
+        "fr": "Ressources utilisées",
+        "ja": "構成素材",
+        "ko": "구성 소재",
+        "zh-Hans": "组成素材",
+        "zh-Hant": "組成素材"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "name",
+        "inverse": "rezics:assetUsedBy",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Als Bestandteil verwendet in",
+          "en": "Used by assets",
+          "es": "Recursos que lo utilizan",
+          "fr": "Ressources utilisant ce composant",
+          "ja": "利用している素材",
+          "ko": "사용하는 소재",
+          "zh-Hans": "使用此组件的素材",
+          "zh-Hant": "使用此元件的素材"
+        }
+      },
+      "targets": [
+        "rezics:AssetVersion",
+        "rezics:CreativeAsset"
+      ],
+      "descriptions": {
+        "de": "Ein Bestandteil wie das Rig eines Modells oder die Textur eines Shaders.",
+        "en": "A component used in this creation, such as the rig of a model or the texture of a shader.",
+        "es": "Componente utilizado, como el esqueleto de un modelo o la textura de un sombreador.",
+        "fr": "Composant utilisé, par exemple le squelette d’un modèle ou la texture d’un shader.",
+        "ja": "モデルのリグやシェーダーのテクスチャなど、制作に使った素材です。",
+        "ko": "모델의 리그나 셰이더의 텍스처처럼 제작에 쓰인 소재입니다.",
+        "zh-Hans": "制作时使用的组件，如模型的骨骼或着色器的贴图。",
+        "zh-Hant": "製作時使用的元件，例如模型的骨架或著色器的貼圖。"
+      }
+    },
+    "rezics:variantOf": {
+      "iri": "https://rezics.com/vocab/variantOf",
+      "labels": {
+        "de": "Variante von",
+        "en": "Variant of",
+        "es": "Variante de",
+        "fr": "Variante de",
+        "ja": "派生元の素材",
+        "ko": "원본 소재",
+        "zh-Hans": "原始素材",
+        "zh-Hant": "原始素材"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "derivation",
+        "order": "name",
+        "inverse": "rezics:assetVariant",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Materialvarianten",
+          "en": "Asset variants",
+          "es": "Variantes del recurso",
+          "fr": "Variantes de la ressource",
+          "ja": "素材のバリエーション",
+          "ko": "소재 변형",
+          "zh-Hans": "素材变体",
+          "zh-Hant": "素材變體"
+        }
+      },
+      "targets": [
+        "rezics:AssetVersion",
+        "rezics:CreativeAsset"
+      ],
+      "descriptions": {
+        "de": "Die Vorlage einer Variante wie eines andersfarbigen Modells.",
+        "en": "A related form of a base asset, such as a recolor or lower-detail model.",
+        "es": "Recurso del que procede esta variante, por ejemplo el modelo antes de cambiarle el color.",
+        "fr": "Ressource dont dérive cette variante, par exemple un modèle avant recoloration.",
+        "ja": "色違いや軽量版の基となった素材です。",
+        "ko": "색상이나 세부 수준을 바꾼 소재의 원본입니다.",
+        "zh-Hans": "此变体的原始素材，如换色前的模型。",
+        "zh-Hant": "此變體的原始素材，例如換色前的模型。"
+      }
+    },
+    "rezics:versionConstraint": {
+      "iri": "https://rezics.com/vocab/versionConstraint",
+      "labels": {
+        "de": "Versionsbedingung",
+        "en": "Version constraint",
+        "es": "Restricción de versión",
+        "fr": "Contrainte de version",
+        "ja": "バージョン制約",
+        "ko": "버전 제약",
+        "zh-Hans": "版本限制",
+        "zh-Hant": "版本限制"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      },
+      "descriptions": {
+        "de": "Die für das Ziel angegebene Versionsbedingung im Wortlaut. Sie dient nur der Dokumentation.",
+        "en": "The version expression declared for this target, retained verbatim and never evaluated as an install rule.",
+        "es": "Condición de versión publicada para este destino. Se conserva el texto original como referencia.",
+        "fr": "Condition de version publiée pour cette cible, reproduite telle quelle à titre indicatif.",
+        "ja": "対象に対して明示されたバージョン条件を原文で記録します。自動判定には使いません。",
+        "ko": "해당 대상에 명시된 버전 조건을 원문 그대로 보존합니다. 자동 설치 규칙에 사용하지 않습니다.",
+        "zh-Hans": "保留来源对该依赖或兼容对象的原始版本限制，仅供查阅。",
+        "zh-Hant": "保留來源對此依賴或相容對象的原始版本限制，僅供查閱。"
+      }
+    },
+    "rezics:versionLabel": {
+      "iri": "https://rezics.com/vocab/versionLabel",
+      "labels": {
+        "de": "Version",
+        "en": "Version",
+        "es": "Versión",
+        "fr": "Version",
+        "ja": "バージョン",
+        "ko": "버전",
+        "zh-Hans": "版本号",
+        "zh-Hant": "版本號"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      },
+      "descriptions": {
+        "de": "Versionsangabe des Urhebers, unabhängig von der Revision des Quelleneintrags.",
+        "en": "The version identifier published by the creator, independent of source-record revisions.",
+        "es": "Versión indicada por el creador, independiente de la revisión del registro de origen.",
+        "fr": "Version indiquée par le créateur, indépendante de la révision de la fiche source.",
+        "ja": "制作者が付けたバージョン。出典レコードの改訂番号とは区別します。",
+        "ko": "제작자가 지정한 버전입니다. 출처 기록의 개정 번호와 구별합니다.",
+        "zh-Hans": "创作者标注的版本，与来源记录的修订号分开。",
+        "zh-Hant": "創作者標示的版本，與來源紀錄的修訂編號分開。"
+      }
+    },
+    "rezics:versionOfAsset": {
+      "iri": "https://rezics.com/vocab/versionOfAsset",
+      "labels": {
+        "de": "Zugehöriges Material",
+        "en": "Version of asset",
+        "es": "Recurso original",
+        "fr": "Ressource d’origine",
+        "ja": "対象素材",
+        "ko": "해당 소재",
+        "zh-Hans": "所属素材",
+        "zh-Hant": "所屬素材"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "derivation",
+        "order": "date",
+        "inverse": "rezics:assetVersions",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Materialversionen",
+          "en": "Asset versions",
+          "es": "Versiones del recurso",
+          "fr": "Versions de la ressource",
+          "ja": "素材のバージョン",
+          "ko": "소재 버전",
+          "zh-Hans": "素材版本",
+          "zh-Hant": "素材版本"
+        }
+      },
+      "targets": [
+        "rezics:CreativeAsset"
+      ],
+      "descriptions": {
+        "de": "Das Material, zu dem diese Überarbeitung gehört.",
+        "en": "The asset identified by this particular revision.",
+        "es": "Recurso al que pertenece esta revisión.",
+        "fr": "Ressource à laquelle appartient cette révision.",
+        "ja": "この改訂版に対応する素材です。",
+        "ko": "이 개정판의 원본 소재입니다.",
+        "zh-Hans": "此修订所属的素材。",
+        "zh-Hant": "此修訂所屬的素材。"
       }
     },
     "schema:exampleOfWork": {
@@ -11819,6 +13704,26 @@
         }
       }
     },
+    "catalogue/assets": {
+      "labels": {
+        "de": "Kreativmaterial und Versionen",
+        "en": "Creative assets and versions",
+        "es": "Recursos creativos y versiones",
+        "fr": "Ressources créatives et versions",
+        "ja": "制作素材とバージョン",
+        "ko": "창작 소재 및 버전",
+        "zh-Hans": "创作素材与版本",
+        "zh-Hant": "創作素材與版本"
+      },
+      "filter": {
+        "type": {
+          "in": [
+            "rezics:CreativeAsset",
+            "rezics:AssetVersion"
+          ]
+        }
+      }
+    },
     "catalogue/concepts": {
       "labels": {
         "de": "Begriffe",
@@ -11834,6 +13739,25 @@
         "type": {
           "in": [
             "skos:Concept"
+          ]
+        }
+      }
+    },
+    "catalogue/game-elements": {
+      "labels": {
+        "de": "Spielelemente",
+        "en": "Game elements",
+        "es": "Elementos de juego",
+        "fr": "Éléments de jeu",
+        "ja": "ゲーム要素",
+        "ko": "게임 요소",
+        "zh-Hans": "游戏元素",
+        "zh-Hant": "遊戲元素"
+      },
+      "filter": {
+        "type": {
+          "in": [
+            "rezics:GameElement"
           ]
         }
       }
@@ -11874,6 +13798,26 @@
         "type": {
           "in": [
             "schema:Organization"
+          ]
+        }
+      }
+    },
+    "catalogue/packages": {
+      "labels": {
+        "de": "Pakete und Versionen",
+        "en": "Packages and releases",
+        "es": "Paquetes y versiones",
+        "fr": "Paquets et versions",
+        "ja": "パッケージとリリース",
+        "ko": "패키지 및 릴리스",
+        "zh-Hans": "软件包与发行版",
+        "zh-Hant": "套件與發行版"
+      },
+      "filter": {
+        "type": {
+          "in": [
+            "rezics:Package",
+            "rezics:PackageRelease"
           ]
         }
       }
