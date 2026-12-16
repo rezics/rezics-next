@@ -45,6 +45,15 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
   };
   const food = makeType('wd:Q2095');
   const asset = makeType('rezics:CreativeAsset');
+  const { genericCreateDescriptor, genericCreateFact, genericCreateStatementEntered } =
+    await import('../src/features/catalogue/generic-create-facts');
+  const version = genericCreateDescriptor(makeType('rezics:AssetVersion'))!;
+  const quantity = genericCreateFact(version, 'rezics:frameRate')!;
+  expect(quantity.statement.value).toEqual({
+    type: 'value',
+    content: { unit: 'https://rezics.com/vocab/framesPerSecond' },
+  });
+  expect(genericCreateStatementEntered(quantity.statement)).toBe(false);
   const book = makeType('schema:Book');
   const summaries = createTypes(release, 'en');
   const fixture = catalogueCreateFixture('uncertain');

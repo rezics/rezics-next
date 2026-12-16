@@ -171,7 +171,9 @@ The same model works across fields. Two recordings of one composition can credit
 
 [Characters and credits](catalogue-editing.md#browser-flow-fictional-character-identity-and-credits) ·
 [Why a value appears](catalogue-editing.md#browser-flow-why-this-value) · [Context review](subject-pages.md#context-review) ·
-[Realm views](subject-pages.md#realm-context)
+[Realm views](subject-pages.md#realm-context) ·
+[Creative assets and packages](subject-pages.md#discover-and-reuse-a-creative-asset) ·
+[Asset preview tools](../apps/web/src/features/asset-tools/README.md)
 
 ## Reading and publishing
 

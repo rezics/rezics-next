@@ -2,7 +2,7 @@
 import { parseArgs } from 'node:util';
 import { createKernelClient, type SubjectRead } from '@rezics/client';
 import { catalogueDestinationUrl, catalogueWebUrl } from '@rezics/definitions/contract';
-import { readNativeSpoilerLevel } from '../../packages/filter/src/filter.ts';
+import { parseFilter, readNativeSpoilerLevel } from '../../packages/filter/src/filter.ts';
 import { coverSrc } from '../../apps/web/src/media/cover-src.ts';
 import { parseGalleryVideo } from '../../packages/ui/src/components/gallery-video.ts';
 
@@ -19,6 +19,7 @@ const { values: options } = parseArgs({
     kind: option,
     format: option,
     license: option,
+    condition: option,
     id: option,
     incoming: option,
     outgoing: option,
@@ -47,7 +48,20 @@ function cover(image: Cover) {
 }
 
 async function run() {
-  const { api, language = 'en', text, kind, format, license, id, incoming, outgoing, cursor, scope } = options;
+  const {
+    api,
+    language = 'en',
+    text,
+    kind,
+    format,
+    license,
+    condition,
+    id,
+    incoming,
+    outgoing,
+    cursor,
+    scope,
+  } = options;
   const origin = catalogueWebUrl(api);
   if (!origin || origin.pathname !== '/' || origin.search || origin.hash) throw new Error('Use a bare HTTP(S) origin.');
   if (Object.values(options).some((value) => value !== undefined && !value.trim()))
@@ -79,12 +93,14 @@ async function run() {
     ] as const;
     const type = { type: { in: [...types] } };
     const filters = clauses.flatMap(([property, value]) => (value ? [{ statement: { property, in: [value] } }] : []));
+    const combined = condition ? [...filters, JSON.parse(condition)] : filters;
+    const filter = parseFilter(combined.length ? { and: [type, ...combined] } : type);
     const result = await client.subjects.$search.post(
       {
         ...page,
         ...(text ? { text } : {}),
         languages: [language],
-        filter: filters.length ? { and: [type, ...filters] } : type,
+        filter,
         descriptions: true,
         properties: scope === 'element' ? [kindProperty, 'rezics:elementOf'] : clauses.map(([property]) => property),
         emptyRecovery: false,
@@ -109,7 +125,7 @@ async function run() {
     };
   }
 
-  if (!uuid.test(id) || text || kind || format || license || scope)
+  if (!uuid.test(id) || text || kind || format || license || condition || scope)
     throw new Error('Use a Subject UUID without search filters.');
   const item = client.subjects({ id });
   if (outgoing) {

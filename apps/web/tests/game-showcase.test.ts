@@ -6,6 +6,7 @@ import {
   gameSparse,
   gameDefinitions,
   gameDigest,
+  gameId,
   gameGallery,
   gameReleases,
   gameSubjects,
@@ -31,6 +32,10 @@ import { subjectTabs } from '../src/features/pages/views';
 import { GLOBAL, QUESTION } from '../src/kernel/fake/ratings';
 import { readGameReleaseRequirements } from '../src/features/catalogue/game-requirements/read';
 import { dependencyLevels } from '../src/features/pages/package-dependency-levels';
+import { assetTechnicalFields, measurementFilter, previewSettings } from '../src/features/pages/asset-technical';
+import { acceptsFile, selectedTool, suggestedTool } from '../src/features/asset-tools/catalogue';
+import { orderAssetFilters } from '../src/features/catalogue/asset-specifications';
+import { refinementProperties } from '../src/search/refinement/model';
 
 const kernel = () => createKernelClient('https://kernel.invalid', { fetch: createStoryRecordedKernelFetch() });
 const headers = { authorization: 'Bearer story-viewer' };
@@ -197,6 +202,13 @@ test('a reusable model publishes terms only for its exact version and public pre
   const model = JSON.parse(metadata)['@graph'][0];
   expect(model['@type']).toBe('CreativeWork');
   expect(model['https://rezics.com/vocab/assetKind']).toBe('model');
+  expect(model.additionalProperty).toContainEqual(
+    expect.objectContaining({
+      '@type': 'PropertyValue',
+      propertyID: 'https://rezics.com/vocab/triangleCount',
+      value: '+30048',
+    }),
+  );
   expect(model['https://rezics.com/vocab/assetUsedIn'].name).toBe(game.label);
   expect(model.license).toBe('https://creativecommons.org/licenses/by/4.0/');
   expect(model.encoding).toEqual([
@@ -220,12 +232,59 @@ test('a reusable model publishes terms only for its exact version and public pre
   const parent = JSON.parse(subjectPageJsonLd(gameShowcasePage(identity), 'en')!)['@graph'][0];
   expect(parent.name).toBe('North Quay lantern');
   expect(parent).not.toHaveProperty('encoding');
+  expect(JSON.stringify(parent)).not.toContain('https://rezics.com/vocab/triangleCount');
   expect(parent).not.toHaveProperty('license');
   const stale = { ...page, catalogue: { ...page.catalogue!, digest: 'retired' } };
   expect(subjectPageJsonLd(stale, 'en')).not.toContain('lantern.gltf');
+  expect(subjectPageJsonLd(stale, 'en')).not.toContain('triangleCount');
   const pack = JSON.parse(subjectPageJsonLd(gameShowcasePage(quayPackRelease.id), 'en')!)['@graph'][0];
   expect(pack['https://rezics.com/vocab/includesAsset']).toHaveLength(3);
   expect(pack['https://rezics.com/vocab/requires']).toBeUndefined();
+});
+
+test('the Subject passes only unambiguous, visible settings and preserves exact Search bounds', () => {
+  const effect = gameSubjectMap.get(gameId(403))!;
+  const fields = assetTechnicalFields(effect, gameDefinitions, 'en');
+  expect(previewSettings(fields)).toEqual({ emissionRate: 109, particleLifetime: 3.8, maxParticles: 1100 });
+  expect(previewSettings(assetTechnicalFields(gameSubjectMap.get(gameId(411))!, gameDefinitions, 'en'))).toEqual({
+    spriteColumns: 4,
+    spriteRows: 2,
+    frameRate: 10,
+  });
+  const key = 'rezics:particleLifetime';
+  const field = fields.find((f) => f.property === key)!;
+  const row = field.rows[0]!;
+  expect(measurementFilter(key, row)?.ranges?.[key]).toEqual({
+    type: 'quantity',
+    unit: 'http://www.wikidata.org/entity/Q11574',
+    gte: '3.8',
+    lte: '3.8',
+  });
+  expect(measurementFilter(key, { ...row, bounded: true })).toBeUndefined();
+  for (const rows of [[row, row], [{ ...row, unit: '1' }], [{ ...row, bounded: true }]]) {
+    expect(previewSettings([{ ...field, rows }])).toEqual({});
+  }
+  const hidden = structuredClone(effect);
+  hidden.statements[key]![0]!.rank = 'deprecated';
+  expect(previewSettings(assetTechnicalFields(hidden, gameDefinitions, 'en'))).not.toHaveProperty('particleLifetime');
+  const roster = refinementProperties(gameDefinitions, 'rezics:CreativeAsset');
+  const sorted = orderAssetFilters(roster, ['vfx']);
+  expect(sorted).toHaveLength(roster.length);
+  expect(sorted.slice(0, 10)).toContainEqual(expect.objectContaining({ property: key, mode: 'range' }));
+  expect(orderAssetFilters(roster, ['vfx', 'model'])).toBe(roster);
+});
+
+test('tool suggestions do not turn a download address into a preview input', () => {
+  expect(suggestedTool(undefined, ['model/gltf-binary'])).toBe('model');
+  expect(suggestedTool('vfx', [])).toBe('particles');
+  expect(suggestedTool('sprite', [])).toBe('image');
+  expect(suggestedTool('voice', [])).toBe('audio');
+  expect(suggestedTool('script', ['https://studio.example/item.png'])).toBeUndefined();
+  expect(selectedTool('constructor')).toBe('model');
+  expect(acceptsFile('model', { name: 'scene.GLB', size: 32 * 1024 ** 2 })).toBe(true);
+  expect(acceptsFile('model', { name: 'scene.GLB', size: 32 * 1024 ** 2 + 1 })).toBe(false);
+  expect(acceptsFile('particles', { name: 'sample.json', size: 65537 })).toBe(false);
+  expect(acceptsFile('image', { name: 'sample.json', size: 12 })).toBe(false);
 });
 
 test('every internal assertion destination and local cover variant belongs to the coherent fixture family', async () => {

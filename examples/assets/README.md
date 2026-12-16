@@ -14,6 +14,17 @@ bun examples/assets/catalogue.ts --api "$API" --scope package --kind dlc
 bun examples/assets/catalogue.ts --api "$API" --scope element --kind item --text lantern
 ```
 
+Use `--condition` for any native Catalogue filter. For example, these searches find models up to
+35,000 triangles, stereo audio, and UI assets built with the reported framework. Quantities use
+decimal strings and the unit identity from the active release. The same grammar supports relation
+IDs, so a client can narrow a search to models using a particular rig.
+
+```sh
+bun examples/assets/catalogue.ts --api "$API" --kind model --condition '{"statement":{"property":"rezics:triangleCount","range":{"type":"quantity","unit":"1","lte":"35000"}}}'
+bun examples/assets/catalogue.ts --api "$API" --kind audio --condition '{"statement":{"property":"rezics:audioChannels","range":{"type":"quantity","unit":"1","gte":"2","lte":"2"}}}'
+bun examples/assets/catalogue.ts --api "$API" --kind ui --condition '{"statement":{"property":"rezics:uiFramework","in":["Canvas 2D"]}}'
+```
+
 Search returns up to ten Subjects. The default scope covers creative assets and versions. Package search
 includes releases. Element search can find the game item behind several assets. Filters combine with AND.
 Use exact catalogue values for kind, format and license. The name, descriptions, selected facts and
@@ -60,7 +71,7 @@ Subject readable with `galleryStatus` set to `unavailable`.
 
 ## Inspect the lighting kit offline
 
-Run the following from the workspace root with dependencies installed. It prints eight JSON Lines records
+Run the following from the workspace root with dependencies installed. It prints twelve JSON Lines records
 from the same invented Harbour Lights catalogue used by the Website stories. It needs no server or account.
 
 ```sh
@@ -77,6 +88,11 @@ Start with the signal lantern item. Its model, glow effect and status UI have di
 model revision 1.2 declares the glTF location and licence. Kit 2.0 includes that revision, the glow and
 the UI. It requires the lighting runtime at `>=1.4`, which in turn requires the game. A search for a
 licensed model cannot establish permission to redistribute the whole kit.
+
+Follow `rezics:usesMaterial` to the lantern enamel, `rezics:animatedBy` to the four-second handle swing
+and `rezics:usesAsset` from the HUD to the eight-frame moth. The chime and the glow both implement the
+signal lantern. Their professional fields can be filtered in ordinary [Catalogue Search](../../packages/definitions/README.md#technical-asset-facts).
+Try the [local tools](../../apps/web/src/features/asset-tools/README.md) from a Subject or the Discover page.
 
 These records are examples only. When adapting them, replace the fictitious claims, credits and
 `.example` links with evidence. Resolve every binding against the destination, including external

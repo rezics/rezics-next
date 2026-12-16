@@ -8,6 +8,8 @@ import { assetCodeLabel } from '../catalogue/asset-codes';
 import { galleryCopy } from '../catalogue/subject-gallery/copy';
 import { projectSubjectGallery } from '../catalogue/subject-gallery/model';
 import { SubjectGallery } from '../catalogue/subject-gallery/view';
+import { AssetToolEntry } from '../asset-tools/entry';
+import { assetTechnicalFields, measurementFilter, previewSettings, type TechnicalField } from './asset-technical';
 import { assetFields, type AssetField } from './asset-publication';
 import { FactRow, FactRows, FactValue } from './fact-rows';
 import { OverviewSection } from './overview-section';
@@ -32,9 +34,9 @@ const action = buttonVariants({
 const inverse = {
   asset: ['rezics:versionOfAsset', 'rezics:variantOf', 'rezics:includesAsset', 'rezics:usesAsset'],
   package: ['rezics:releaseOfPackage', 'rezics:includesPackage', 'rezics:requires'],
-  element: ['rezics:realizes', 'rezics:depicts'],
+  element: ['rezics:realizes', 'rezics:depicts', 'rezics:partOfElement'],
   game: ['rezics:assetUsedIn', 'rezics:elementOf', 'rezics:packagesWork'],
-  character: ['rezics:depicts'],
+  character: ['rezics:depicts', 'rezics:elementCharacter'],
 };
 
 function facetHref(locale: string, realm: string | undefined, property: string, value: string, type?: string) {
@@ -49,12 +51,25 @@ function facetHref(locale: string, realm: string | undefined, property: string, 
 }
 
 /** These are Search entrances. An inverse property makes no claim that any result exists. */
-export function AssetDiscovery({ subject, definitions, locale, realm }: Identity) {
+export function AssetDiscovery({
+  subject,
+  definitions,
+  locale,
+  realm,
+  assetKind,
+}: Identity & { assetKind?: string | undefined }) {
   if (!definitions?.types[subject.type]) return null;
   const { type } = subject;
+  const usedBy = new Map([
+    ['rig', 'rezics:usesRig'],
+    ['texture', 'rezics:usesTexture'],
+    ['material', 'rezics:usesMaterial'],
+    ['animation', 'rezics:animatedBy'],
+    ['shader', 'rezics:usesShader'],
+  ]).get(assetKind ?? '');
   const properties =
     type === 'rezics:CreativeAsset' || type === 'rezics:AssetVersion'
-      ? inverse.asset
+      ? [...inverse.asset, ...(usedBy ? [usedBy] : []), 'rezics:replacesAsset']
       : type === 'rezics:Package' || type === 'rezics:PackageRelease'
         ? inverse.package
         : type === 'rezics:GameElement'
@@ -124,6 +139,52 @@ function AssetRows({ fields, subject, definitions, related, locale, realm, link 
   );
 }
 
+function TechnicalDetails({
+  fields,
+  locale,
+  realm,
+}: {
+  fields: TechnicalField[];
+  locale: string;
+  realm: string | undefined;
+}) {
+  return (
+    <OverviewSection headingId="asset-technical" title={m.catalogue_technical_details({}, { locale: locale as never })}>
+      <FactRows>
+        {fields.map(({ label, property, rows, faceted }) => (
+          <FactRow key={property} label={label.text} labelLang={label.lang} data-property={property}>
+            {rows.map((row) => {
+              const condition = faceted && measurementFilter(property, row);
+              const href = condition
+                ? discoverySearchHref(locale, {
+                    query: '',
+                    type: undefined,
+                    sort: undefined,
+                    cursor: undefined,
+                    filter: realm ? searchFilterWithScope(undefined, { kind: 'realm', id: realm }) : undefined,
+                    ...condition,
+                    facets: { ...condition.facets, type: ['rezics:CreativeAsset', 'rezics:AssetVersion'] },
+                  })
+                : undefined;
+              return (
+                <FactValue key={row.statement}>
+                  {href ? (
+                    <a className={linkClass + ' ' + linkColor + ' hover:underline'} href={href}>
+                      <bdi>{row.text}</bdi>
+                    </a>
+                  ) : (
+                    <bdi>{row.text}</bdi>
+                  )}
+                </FactValue>
+              );
+            })}
+          </FactRow>
+        ))}
+      </FactRows>
+    </OverviewSection>
+  );
+}
+
 export function AssetOverview({
   subject,
   definitions,
@@ -152,6 +213,10 @@ export function AssetOverview({
   if (!definitions?.types[subject.type]) return null;
   const props = { subject, definitions, locale, reader, related, link, realm };
   const fields = assetFields(subject, related, definitions, locale, reader);
+  const technical = assetTechnicalFields(subject, definitions, locale, reader);
+  const kind = fields.find((field) => field.property === 'rezics:assetKind')?.rows[0]?.content;
+  const formats =
+    fields.find((field) => field.property === 'schema:encodingFormat')?.rows.map((row) => row.content) ?? [];
   const requirements = fields.find((field) => field.property === 'rezics:requires');
   const preview = projectSubjectGallery({ subject, definitions, locale, reader });
   const compact = fields.filter((field) => field.group !== 'connection');
@@ -172,6 +237,25 @@ export function AssetOverview({
           previewSelectedImage
         />
       )}
+      {['rezics:CreativeAsset', 'rezics:AssetVersion'].includes(subject.type) && (
+        <AssetToolEntry
+          key={JSON.stringify([
+            subject.id,
+            subject.revision,
+            subject.context,
+            subject.release,
+            viewer,
+            reader.spoilerLevel,
+            reader.suitability,
+            locale,
+          ])}
+          locale={locale}
+          kind={kind}
+          formats={formats}
+          settings={previewSettings(technical)}
+        />
+      )}
+      {technical.length > 0 && <TechnicalDetails fields={technical} locale={locale} realm={realm} />}
       {(compact.length > 0 || connections.length > 0 || (preview.length > 0 && galleryHref)) && (
         <OverviewSection
           title={
@@ -201,7 +285,7 @@ export function AssetOverview({
       {['rezics:Package', 'rezics:PackageRelease'].includes(subject.type) && (
         <PackageDependencies {...props} field={requirements} viewer={viewer} />
       )}
-      <AssetDiscovery {...props} />
+      <AssetDiscovery {...props} assetKind={kind} />
     </div>
   );
 }

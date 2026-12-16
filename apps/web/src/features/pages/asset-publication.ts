@@ -1,5 +1,6 @@
 import { catalogueDestinationUrl } from '@rezics/definitions/contract';
 import { galleryVideoAddresses } from '@rezics/ui/gallery';
+import { assetTechnicalFields } from './asset-technical';
 import { defaultReader, type Reader } from '../../subject/reader';
 import { projectSubjectGallery } from '../catalogue/subject-gallery/model';
 import { publicSubjectReference, type subjectJsonLd } from './jsonld';
@@ -27,11 +28,19 @@ const connections = [
   'rezics:versionOfAsset',
   'rezics:releaseOfPackage',
   'rezics:elementOf',
+  'rezics:elementCharacter',
+  'rezics:partOfElement',
   'rezics:packagesWork',
   'rezics:assetUsedIn',
   'rezics:depicts',
   'rezics:realizes',
   'rezics:usesAsset',
+  'rezics:usesRig',
+  'rezics:usesTexture',
+  'rezics:usesMaterial',
+  'rezics:usesShader',
+  'rezics:animatedBy',
+  'rezics:replacesAsset',
   'rezics:variantOf',
   'schema:isBasedOn',
   'rezics:includesAsset',
@@ -140,6 +149,16 @@ export function addAssetMetadata(
   const type = definitions.types[subject.type];
   if (!type) return;
   node.additionalType = type.iri;
+  const technical = assetTechnicalFields(subject, definitions, locale).flatMap(({ iri, label, rows }) =>
+    rows.map((row) => ({
+      '@type': 'PropertyValue',
+      propertyID: iri,
+      name: label.text,
+      value: row.bounded ? row.text : (row.amount ?? row.text),
+      ...(!row.bounded && row.unitText ? { unitText: row.unitText } : {}),
+    })),
+  );
+  if (technical.length) node.additionalProperty = technical;
   for (const field of assetFields(subject, related, definitions, locale, defaultReader)) {
     // The common page projection already supplies the canonical URL and credits.
     if (['schema:url', 'schema:author', 'schema:contributor'].includes(field.property)) continue;

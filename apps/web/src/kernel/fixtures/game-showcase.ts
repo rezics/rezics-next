@@ -406,6 +406,11 @@ const lantern = subject(
   ],
   'A brass signal lantern with a hinged door and a hand-painted glass lens.',
 );
+const measurement = (property: string, amount: number) =>
+  gameStatement('rezics:' + property, {
+    amount: '+' + amount,
+    unit: gameDefinitions.properties['rezics:' + property]!.units![0]!,
+  });
 export const lanternVersion = subject(
   401,
   'rezics:AssetVersion',
@@ -418,6 +423,13 @@ export const lanternVersion = subject(
     gameStatement('rezics:assetUsedIn', game.id),
     gameStatement('rezics:realizes', gameId(402)),
     gameStatement('rezics:usesAsset', gameId(403)),
+    gameStatement('rezics:assetSubtype', 'Prop'),
+    gameStatement('rezics:usesMaterial', gameId(408)),
+    gameStatement('rezics:animatedBy', gameId(409)),
+    measurement('triangleCount', 30048),
+    measurement('vertexCount', 20419),
+    measurement('meshCount', 77),
+    measurement('materialCount', 6),
     gameStatement('rezics:compatibleWith', gameId(23), [gameSnak('rezics:versionConstraint', '4.x')]),
     gameStatement('schema:encodingFormat', 'glTF'),
     gameStatement('rezics:licenseName', 'CC-BY-4.0'),
@@ -471,6 +483,12 @@ const gameAssets = [
   ]),
   subject(403, 'rezics:CreativeAsset', 'Glass glow', [
     gameStatement('rezics:assetKind', 'vfx'),
+    gameStatement('rezics:assetSubtype', 'Particle system'),
+    measurement('emissionRate', 109),
+    measurement('particleLifetime', 3.8),
+    measurement('maxParticles', 1100),
+    gameStatement('rezics:blendMode', 'Additive'),
+    gameStatement('rezics:simulationSpace', 'Local'),
     gameStatement('rezics:realizes', gameId(402)),
   ]),
   subject(406, 'rezics:Package', 'Quay lighting runtime', [
@@ -479,7 +497,41 @@ const gameAssets = [
   ]),
   subject(407, 'rezics:CreativeAsset', 'Signal status display', [
     gameStatement('rezics:assetKind', 'ui'),
+    gameStatement('rezics:assetSubtype', 'HUD'),
+    gameStatement('rezics:uiFramework', 'Canvas 2D'),
+    gameStatement('rezics:usesAsset', gameId(411)),
     gameStatement('rezics:depicts', gameId(402)),
+  ]),
+  subject(408, 'rezics:CreativeAsset', 'Lantern enamel', [
+    gameStatement('rezics:assetKind', 'material'),
+    gameStatement('rezics:shadingModel', 'Metallic-roughness'),
+    gameStatement('rezics:alphaMode', 'Opaque'),
+  ]),
+  subject(409, 'rezics:CreativeAsset', 'Handle swing', [
+    gameStatement('rezics:assetKind', 'animation'),
+    gameStatement('rezics:assetSubtype', 'Keyframe animation'),
+    measurement('clipDuration', 4),
+    gameStatement('rezics:loopMode', 'Repeat'),
+  ]),
+  subject(410, 'rezics:CreativeAsset', 'Lantern chime', [
+    gameStatement('rezics:assetKind', 'audio'),
+    gameStatement('rezics:realizes', gameId(402)),
+    gameStatement('schema:encodingFormat', 'WAV'),
+    gameStatement('rezics:audioCodec', 'PCM'),
+    measurement('sampleRate', 48000),
+    measurement('bitDepth', 16),
+    measurement('audioChannels', 2),
+    measurement('clipDuration', 4),
+  ]),
+  subject(411, 'rezics:CreativeAsset', 'Lantern moth', [
+    gameStatement('rezics:assetKind', 'sprite'),
+    gameStatement('schema:encodingFormat', 'PNG'),
+    measurement('pixelWidth', 192),
+    measurement('pixelHeight', 96),
+    measurement('spriteColumns', 4),
+    measurement('spriteRows', 2),
+    measurement('frameRate', 10),
+    measurement('frameCount', 8),
   ]),
 ];
 export const gameSubjects = [

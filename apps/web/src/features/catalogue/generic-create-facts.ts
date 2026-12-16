@@ -1,4 +1,5 @@
 import type { PropertyDefinition, Release } from '@rezics/definitions';
+import { RELEASE_LIMITS } from '@rezics/definitions/contract';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { checkSubjectInput, type Violation } from '@rezics/definitions/validate';
 import type { CreateType, InitialSubject, TermDraft } from './create-subject';
@@ -81,7 +82,7 @@ export function genericCreateDescriptor(type: CreateType | null | undefined): Ge
     !type.releaseDigest ||
     !type.definition ||
     !Array.isArray(type.definition.properties) ||
-    type.definition.properties.length > 64 ||
+    type.definition.properties.length > RELEASE_LIMITS.propertiesPerType ||
     !type.propertyDefinitions ||
     typeof type.propertyDefinitions !== 'object' ||
     Array.isArray(type.propertyDefinitions) ||
@@ -116,7 +117,9 @@ export function genericCreateFact(
   const definition = descriptor.propertyDefinitions[property];
   if (!definition) return;
   const statement = emptyCreationStatement(property, { properties: descriptor.propertyDefinitions });
-  if (['monolingualtext', 'time', 'quantity'].includes(definition.datatype))
+  if (definition.datatype === 'quantity' && definition.units?.length === 1 && definition.units[0] !== '*')
+    statement.value = { type: 'value', content: { unit: definition.units[0] } };
+  else if (['monolingualtext', 'time', 'quantity'].includes(definition.datatype))
     statement.value = { type: 'value', content: {} };
   return {
     holder,

@@ -105,7 +105,7 @@ next read. This also clears a previously attached Type label when current metada
 For N supplied subject/Type slots, U distinct Types require at most U descriptor requests, U ≤ N; there are no
 registry, release or ancestor reads. Existing page limits bound N (for example Space's 12 publication slots or
 the shelf chooser's 20 Type slots); a subject frame needs one descriptor. Each descriptor retains the native
-1,024-Type/4 MiB Release bounds and at most 64 property points. Whole-release consumers and historical pinned
+1,024-Type/4 MiB Release bounds and at most 96 property points. Whole-release consumers and historical pinned
 readers keep their existing contracts, as do subject access, session/no-store handling, rendering and links.
 
 Decision: the anonymous whole-release display cache shared by Search's released controls and Subject relation labels
@@ -196,6 +196,13 @@ licensing link. A format attached to a particular URL stays with that link. Pare
 files and other revisions confer no rights on this Subject. Details retains statements and sources.
 Follow a direct relation to its Subject, or use an inverse Search link to find versions, representations,
 uses and packages. Each Search starts from a released facet and may return no results.
+
+Technical details show the [reported facts](../packages/definitions/README.md#technical-asset-facts)
+for this Subject. A code or an exact measurement opens the corresponding Search across assets and
+versions in the same scope. Intervals stay as displayed evidence. For a supported format or kind,
+open a [local preview](../apps/web/src/features/asset-tools/README.md) to inspect a sample or a file
+you choose. The player can start from disclosed particle or sprite settings. The file, changes to
+the controls and exported images stay out of the Subject and its search index.
 
 A package lists direct requirements with any version expressions preserved as written. In Global,
 expansion requests two outgoing levels of required dependencies. The graph supplies no additional
@@ -905,7 +912,7 @@ component byte ceilings above. The File controller retains its existing admissio
 | Component   | L_i (rows)                                       | B_i (bytes) | Source                                                                                                             |
 | ----------- | ------------------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------ |
 | descriptor  | 1,024 types                                      | 4 MiB       | `RELEASE_LIMITS.types` / `RELEASE_LIMITS.bytes` in [definitions portable](../packages/definitions/src/portable.ts) |
-| subject     | 64 properties per type                           | unavailable | `RELEASE_LIMITS.propertiesPerType`; subject-read bytes have no delivered cap                                       |
+| subject     | 96 properties per type                           | unavailable | `RELEASE_LIMITS.propertiesPerType`; subject-read bytes have no delivered cap                                       |
 | association | 20 (native default; producer admits at most 100) | unavailable | Kernel relations/links `limit` default 20, max 100                                                                 |
 | detail      | 1 selected subject                               | unavailable | one `GET /v1/subjects/{id}`                                                                                        |
 
@@ -3304,7 +3311,7 @@ Decision: the authored fixture answers the optional `selectedSynopsis` query wit
 
 ### Cost and acceptance bounds
 
-Keep selector admission at 512 entries/262,144 UTF-8 bytes; never drop a choice to fit. Native definitions allow 64 properties/Type, 32 slot entries, 16 qualifiers and 16 references of 16 parts. Exact lookup examines at most 32 current slots and emits one fact; one statement has at most 273 snaks and 256 unique related targets. Charge the full exact component, labels included, against 262,144 bytes. Body limit remains 2,097,152 bytes; imported source references remain capped at 128.
+Keep selector admission at 512 entries/262,144 UTF-8 bytes; never drop a choice to fit. Native definitions allow 96 properties/Type, 32 slot entries, 16 qualifiers and 16 references of 16 parts. Exact lookup examines at most 32 current slots and emits one fact; one statement has at most 273 snaks and 256 unique related targets. Charge the full exact component, labels included, against 262,144 bytes. Body limit remains 2,097,152 bytes; imported source references remain capped at 128.
 
 Each exact attempt uses one Subject operation, one internal Content document admission and one final selected-slot validation, with no per-reference calls or alternative search. readPage stays within 16 native reads, cost 128 and 15 dependent documents; exact lookup cannot use those 15 to search alternatives. Definitions use at most two uncached pointer/release reads. SSR and hydration are distinct; together the exact path makes at most six external native requests. Pool concurrency is one. Attribute Source records to actual proof points; infer no universal 32/128 cap or broader Sources byte limit.
 

@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import { searchCardProperties } from '@rezics/filter';
+import { orderAssetFilters } from '../features/catalogue/asset-specifications';
 import { pickText } from '@rezics/composition';
 import type { Release } from '../subject/definitions';
 import { bookCatalogueSearchRequest, isFilteredBookSearch, realmSearchRequest } from './search-request';
@@ -286,7 +287,10 @@ async function assemblePage(
     ? searchCardProperties(release, knownType ? [knownType] : refinedTypes)
     : { years: [], properties: [] };
   const refinementTypes = knownType ?? refinedTypes;
-  const roster = release && !data.geo ? refinementProperties(release, refinementTypes) : [];
+  const roster =
+    release && !data.geo
+      ? orderAssetFilters(refinementProperties(release, refinementTypes), data.facetValues['rezics:assetKind'])
+      : [];
   const valueFacets = roster.filter((entry) => entry.mode === 'values' || entry.mode === 'types');
   const orderedFacets = [
     ...valueFacets.filter((entry) => entry.property === RESOURCE_LANGUAGE_PROPERTY),

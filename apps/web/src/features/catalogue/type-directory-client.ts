@@ -1,6 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { parseTypeDirectoryFrame, type TypeDirectoryFrame } from '@rezics/composition';
 import type { PropertyDefinition, TypeDefinition } from '@rezics/definitions';
+import { RELEASE_LIMITS } from '@rezics/definitions/contract';
 
 type TypeDirectorySummary = {
   typeId: string;
@@ -117,7 +118,7 @@ export async function readTypeDescriptor(
     typeof descriptor.properties !== 'object' ||
     Array.isArray(descriptor.properties) ||
     !Array.isArray(ids) ||
-    ids.length > 64 ||
+    ids.length > RELEASE_LIMITS.propertiesPerType ||
     ids.some((id) => typeof id !== 'string' || !Object.hasOwn(descriptor.properties!, id))
   )
     return { ok: false, reason: 'unavailable' };

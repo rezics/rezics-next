@@ -13,6 +13,7 @@ import {
   gameReleases,
   gameSummary,
   gameSource,
+  gameId,
   lanternVersion,
   quayPackRelease,
 } from '../../../kernel/fixtures/game-showcase';
@@ -41,24 +42,24 @@ function GameShowcase({
   artwork = 'show',
 }: {
   state?: GameShowcaseState;
-  entry?: 'work' | 'release' | 'visitor' | 'short' | 'lantern' | 'kit';
+  entry?: 'work' | 'release' | 'visitor' | 'short' | 'lantern' | 'kit' | 'effect' | 'chime' | 'sprite';
   view?: View;
   artwork?: 'show' | 'blur';
 }) {
   const locale = getLocale();
 
-  const id =
-    entry === 'lantern'
-      ? lanternVersion.id
-      : entry === 'kit'
-        ? quayPackRelease.id
-        : entry === 'release'
-          ? gameReleases[1]!.id
-          : entry === 'short'
-            ? gameRelated[0]!.id
-            : state === 'sparse'
-              ? gameSparse.id
-              : game.id;
+  const work = state === 'sparse' ? gameSparse.id : game.id;
+  const id = {
+    work,
+    visitor: work,
+    release: gameReleases[1]!.id,
+    short: gameRelated[0]!.id,
+    lantern: lanternVersion.id,
+    kit: quayPackRelease.id,
+    effect: gameId(403),
+    chime: gameId(410),
+    sprite: gameId(411),
+  }[entry];
   const summary = gameSummary(id, locale);
   const address = subjectHref({ id, label: summary.label.value }, locale);
   const signedIn = state !== 'sparse' && entry !== 'visitor';
@@ -305,6 +306,10 @@ export const ReusableLantern: Story = {
     },
   },
 };
+
+export const GlassGlow: Story = { name: 'Particle settings and interactive preview', args: { entry: 'effect' } };
+export const LanternChime: Story = { name: 'Sound effect and waveform', args: { entry: 'chime' } };
+export const LanternMoth: Story = { name: 'Sprite sheet with timing', args: { entry: 'sprite' } };
 
 export const LightingKit: Story = {
   name: 'Lighting kit and its prerequisites',

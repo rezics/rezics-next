@@ -1,5 +1,6 @@
 import { ResourceDetails } from '../../resource-details';
 import { assetCodeLabel, assetCodeOptions } from './asset-codes';
+import { assetPriority } from './asset-specifications';
 import { ExternalLink } from 'lucide-react';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -559,6 +560,7 @@ export function GenericCreateFactsWorkspace({
   };
   const usable = descriptor ? new Set(descriptor.definition.properties) : new Set<string>();
   const assetFields = usable.has('rezics:assetKind') || usable.has('rezics:packageKind');
+  const kind = facts.find((fact) => fact.property === 'rezics:assetKind')?.statement.value;
   const properties =
     descriptor && (assetFields || usable.has('rezics:elementKind'))
       ? [
@@ -570,11 +572,14 @@ export function GenericCreateFactsWorkspace({
             'rezics:releaseOfPackage',
             'rezics:versionLabel',
             'rezics:elementOf',
+            'rezics:elementCharacter',
+            'rezics:partOfElement',
             'schema:author',
             'schema:keywords',
             'rezics:licenseName',
             'schema:license',
             'schema:encodingFormat',
+            ...assetPriority(kind?.type === 'value' ? kind.content : undefined),
             'schema:contentUrl',
             'schema:acquireLicensePage',
             'rezics:galleryVideo',
