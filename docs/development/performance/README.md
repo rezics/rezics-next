@@ -6,8 +6,10 @@ the [Kernel performance contract](../../../services/kernel/performance-contract.
 consistency and growth. The [historical cost audit](../../research/performance-cost-audit.md) inventories broader
 logical growth; its baseline counts are not current runtime measurements.
 
-Start with the [product serving decision](product-serving.md). It owns the current order of work and
-stopping rules. The earlier single-A studies below supply evidence and independent release controls.
+Start with the [decision to close the current tuning round](product-serving.md#can-one-machine-sustain-the-product).
+It records the remaining gap on A and the evidence needed to reopen the work. The
+[journey ledger](journey-status.md) keeps each release requirement separate. The earlier
+single-A studies below supply evidence and independent release controls.
 
 ## Modules
 

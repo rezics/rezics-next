@@ -786,3 +786,37 @@ exercise both images, lost continuity and closure with a live sibling.
 To attribute a benefit, count moved cuts actually excluded, successful
 Source checks and public results inside the original deadline. A decline
 in fallback attempts alone cannot establish recovery.
+
+#### What happened between publication and the first page?
+
+Keep the five-key check. In a diagnostic build of `e83b4ea6e9b83` on A,
+`firstWindowA` alternated equality and the funded check in the order
+below. Each offer used the [shared A deployment](product-serving.md#how-to-repeat-the-placement-comparison),
+1,010 visits/s for 90 seconds and the same 15-second public deadline.
+Only the exhausted path's eligibility for the history check changed
+between offers. The issuer counted attempts and the listener recorded
+the path of public lookups. Exclude this instrumented run from release
+totals.
+
+| Check in order | Refused probe creations | Public on both surfaces / acknowledged | Unavailable responses / issuer polls | Listener 503s after a moved cut | HTTP 200 after closure / moved cuts excluded |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Equality | 2 | 4/5 | 50/61 | 42 | 0 / 0 |
+| Funded | 4 | 8/8 | 7/32 | 3 | 9 / 10 |
+| Funded | 5 | 7/7 | 12/30 | 3 | 8 / 9 |
+| Equality | 2 | 4/5 | 46/58 | 43 | 0 / 0 |
+
+All 27,105 originals reached both physical indexes within 4.109 seconds.
+Subject found all 25 acknowledged probes. Discovery missed one at each
+end. Of the 85 control responses that failed after the cut moved, 57
+exceeded the resolver's change limit. Another 23 proved disjointness
+later but failed to observe the current privacy state. The remaining
+five included three missing scoped proofs, one changed result and one
+unavailable request. Earlier exclusion let 17 of 19 such proofs finish
+with HTTP 200. Closure alone still leaves the final disclosure decision.
+
+The listener recorded 180 requests against 181 issuer polls in the
+observation intervals. Both sides counted 115 unavailable responses. Polls can repeat
+for one original. They cannot identify which individual receipt the
+check rescued. Nine probe creations were refused with the check and
+four without it. Timely creation in order was 74.28, 75.01, 73.04 and
+73.96/s. Preserve the read improvement and keep the write gap open.

@@ -10,13 +10,34 @@ Tune a component only when it can close a measured gap on a complete visit.
 
 ## Can one machine sustain the product?
 
-**Keep separate concurrency budgets on shared CPUs. Neither host has
-established repeatable capacity.** The full B deployment passed once.
-Its repeat refused creations under sustained load. A missed the creation
-floor with both placements. Keep the acceptance target on A.
+**Keep independent admission limits on shared CPUs. Close this round of
+tuning. Single-A acceptance is still open.** On shared A the two read
+paths cleared both floors together in two offers. Timely creation reached
+77.96–81.89/s. Reaching 100/s needs 22–28% more completions at the same
+read load. Reserving two of the same CPUs for publication made all three
+offers worse. On B the last two shared deployments used the same build
+at 8 GiB. One refused 264 creations. The next passed all three offers.
+Use shared B as the working configuration for this workload. Its
+durability and publication checks passed, but the same service has
+yet to deliver repeatable capacity.
 
-Count an original once after an authorised,
-durable answer. Charge the same deployment for both deliveries, current disclosure
+Two limits explain the decision. Six writer positions allow 60 occupied
+ms per timely creation including failed work. At the observed whole-service
+CPU budget, the [shared A estimate](#what-must-change-on-a) also calls for
+10.67–14.28 fewer CPU ms per creation through delivery. These clocks
+overlap. A shorter queue cannot remove the work, and cheaper background
+delivery alone cannot release a writer. No replacement tested on A has
+closed both gaps with the original guarantees.
+
+Preserve the [shared read windows](search-service.md), bounded recovery,
+durable originals and independently confirmed publications. Reopen capacity
+work when a change can plausibly cover both limits, or a product workload
+exposes a different constraint. Retain the [single-A and large-data
+requirements](../../goals/performance.md#acceptance). This is a decision
+to stop tuning the current deployment, with no change to the launch bar.
+
+Count an original once after an authorised, durable answer. Charge the
+same deployment for both deliveries, current disclosure
 and recovery. Score the three useful rates in the same interval. The least of
 Detail / 0.75, complete Search / 0.15 and timely Create / 0.10 limits the mix.
 Then apply the [failure and delivery checks](models/mixed_floors.py) to each
@@ -37,8 +58,10 @@ an earlier lost visit.
 | B, `verifiedSplitB`, repeat on 11 plus 4 CPUs | 90 | 100.84 / 96.66 / 100.39 | 151.31 | 1/3 |
 | B, [`verifiedFullB`](#should-publication-own-four-cpus), same 15 CPUs shared | 90 | 100.96 / 100.81 / 100.53 | 151.23 | 3/3 |
 | B, `releaseFullB`, 15 shared with the single-page proof | 90 | 100.94 / 100.94 / 96.98 | 151.34 | 2/3 |
+| B, `residentPriceB`, same build and 8 GiB limit, different reservation | 90 | 100.92 / 100.93 / 100.94 | 151.33 | 3/3 |
 | A, `verifiedShareA`, same live population on all 12 CPUs | 90 | 78.88 / 81.89 / 77.96 | 149.61 | 0/3 |
 | A, `verifiedSplitA`, same 12 CPUs split 10 plus 2 | 90 | 64.96 / 55.52 / 53.76 | 129.27 | 0/3 |
+| C, [`releaseFullC`](#will-more-cpus-guarantee-delivery), all 64 logical CPUs shared | 90 | 90.60 / 81.99 / 72.84 | 148.37 | 0/3 |
 
 All rows offered 1,010 visits/s. [Visit ledger](models/window_service.csv) ·
 [Public probes](models/public_discovery.csv) · [Whole service](models/capacity_service.csv).
@@ -231,12 +254,26 @@ timeout. An extra place cannot pay for a missing completion.
 The [pressure ledger](models/capacity_pressure.csv) shows 42,202 major
 faults in this interval. During seconds 50–60 the oldest pending Subject
 reached five seconds at the closing sample. Even the successful
-`verifiedFullB` saw substantial reclaim. Check one larger working set
-allowance on this B revision with the same processors. If reclaim falls
-without a complete service recovery, reject extra memory as a sufficient
-remedy. Low memory pressure already accompanied severe failures on A.
+`verifiedFullB` saw substantial reclaim.
 
-The difference was present **before the scored readers arrived**.
+The next deployment, `residentPriceB`, passed all three offers on the
+same revision, CPU set and service settings. All 27,306 originals
+reached both indexes within 11.108 seconds. Public checks found 33/33.
+All issued visits succeeded. The rate excludes 107 late completions.
+Third-offer Create p95 fell to 778 ms and major faults to 12,070.
+The last offer used 0.201 more cores while accepting 264 more creations.
+
+**The memory intervention did not take effect.** The
+[runner](../../../scripts/remote-check.ts) uses `--memory-gib` for
+admission. It sets the hard limit from `hostMemoryPerRunGiB`. Both
+deployments peaked at 8,192 MiB under the same 8 GiB cap. The changed
+reservation, time and other host activity remain uncontrolled. The
+result establishes another complete run at 8 GiB. It cannot tell us
+whether a larger working set would prevent refusals.
+
+### Can initial ingestion predict a passing deployment?
+
+The first split and shared comparisons differed before the scored readers arrived.
 The same [online intake](../../../services/kernel/test/performance/support/signed-book-population.ts)
 with both publishers active took 59.549 seconds on the split deployment
 and 50.830 on the shared one. Individual signed HTTP p95 fell from
@@ -250,13 +287,15 @@ To test whether this is a useful warning, divide intake time by the
 876 groups. Compare the result with the six-position allowance of
 59.41 ms at 101/s. The first two complete deployments on B took 55.82
 and 58.03 ms/group. The other B deployments took 67.36 and 67.98
-ms/group. This is a retrospective separation. Before reading the next
-returns, predict three complete offers below that line and at least one
-miss above. The B repeat took 73.88 ms/group and missed the third offer.
+ms/group. Based on this retrospective separation, the prediction was
+three complete offers below that line and at least one miss above.
+The B repeat took 73.88 ms/group and missed the third offer.
 The split on A took 79.06 and missed all three. Both fit that warning.
-The A split was faster during intake than A shared and markedly worse
-under mixed load. The warning cannot rank placements. Reject it on a
-counterexample. Keep the actual mixed service test.
+Then `residentPriceB` took 61.473 seconds or **70.17 ms/group and passed
+all three**. Reject the predictor. Four-request groups pay for the
+slowest member before any of the next four can start. A writer in
+continuous service can take another request as soon as it finishes.
+Keep the occupancy limit and measure the actual mixed service.
 
 ### What must change on A?
 
@@ -270,9 +309,11 @@ the extra service available to a blocked writer.
 
 All 21,819 originals reached both physical destinations within 5.027
 seconds. Only 17 of 20 acknowledged probes became publicly discoverable
-in time. The three missing reads require a correction even if creation
-recovers. A correction confined to these probes cannot pay for the
-5,475 refusals.
+in time. The [single-page comparison](search-service.md#what-happened-between-publication-and-the-first-page)
+subsequently found 8/10 acknowledged originals on both surfaces with
+the equality check and 15/15 with the funded proof. That diagnostic
+also recorded refusals before acknowledgement. A correction confined
+to these reads cannot pay for the 5,475 refused creations.
 
 On the identical A revision, set aside CPUs 10 and 11 for publication.
 [The split](models/publication_cpu.csv) raised failed visits from 5,627
@@ -310,6 +351,25 @@ proposal only when it can remove that much work across the signed write
 and both deliveries, or explain how it obtains the missing service and
 shortens the occupied time. Keep the same read mix, disclosure and drain.
 
+### Will more CPUs guarantee delivery?
+
+No. At `375f6526da1fa` C ran the same application and 18 service and
+workload settings as `residentPriceB`, with a different host and
+reservation. All roles shared 64 logical CPUs under a 48-core parent
+limit. During each 90-second offer the whole run used 7.55–8.05 cores.
+Runnable work waited for CPU during at most 0.36% of sampled time,
+with no recorded quota throttling. There were 4,912 refused creations
+and 697 failed search visits.
+
+Only 2,231 of 22,432 originals had evidence for both physical deliveries
+within 15 seconds. The final drain ended with 1,649 unconfirmed originals.
+Public probes found 4/16 on both surfaces in time. Low average CPU
+pressure can coexist with a growing delivery backlog. This rules out
+selecting a deployment by core count alone. The comparison cannot
+separate per-core speed, storage latency and the time spent waiting for
+dependent operations across machines. Keep C out of the recommendation
+for this workload.
+
 ### How to repeat the placement comparison
 
 Use the [mounted workload and pinned issuer](../../../scripts/performance/README.md#native-book-capacity-run)
@@ -346,6 +406,16 @@ the full assignment. The second sets aside two logical CPUs for publication
 and uses every other assigned CPU for the primary. Report the actual masks,
 the shared quota and the two observed CPU bills, including through drain.
 Holding the machine fixed can expose a loss of foreground capacity.
+
+To reproduce B's changed reservation, keep the shared CPU lists and use
+`--slots 3 --memory-gib 12`. The runner reserves 36 GiB across those
+slots compared with 32 GiB across the original four. The configured
+8 GiB [per-run limit](../../../scripts/README.md) still applies.
+Check the effective CPU sets and parent quota in both returns.
+For C, use `--allowed-hosts c`,
+`--slots 1 --memory-gib 8` and `--reserve 0`. Compare the resulting
+service to the same experience targets. Changing machines also changes
+the cost of each operation.
 
 Use only CPUs already assigned to the managed run. The launcher rejects
 partial overlap and splitting physical siblings between roles. The
@@ -1029,6 +1099,8 @@ alone and with discovery.
 * Reject over-budget one-TiB layouts. Keep [acceptance gates](../../goals/performance.md#acceptance).
 
 ## Decision sequence
+
+Use this sequence when a candidate meets the [reopening criteria](#can-one-machine-sustain-the-product).
 
 Price [cold reads and clustered changes](../../research/knowledge-serving-codex.md#which-work-survives-a-change)
 at each owner before sharing results. Vary placement separately.
