@@ -186,6 +186,49 @@ Rebuild the [visit ledger](models/visit_balance.py) with one
 for writer prices. Sum `requests` and `waiting` over the two shared
 slot observations in each returned `writer-width.json`.
 
+### What happens when a reader grants its spare session to creation?
+
+At `c2a4dc792d69f`, keep the two entry listeners, ranked executor and
+four-session writer on the same 16 HTTP sessions. Offer a loan when the
+command transfers are full. Each entry can take one command before it
+opens a credential. It needs two idle clients, a spare Normal permit, no
+waiting work and no active bearer. Keep the same writer, authorization,
+deadline, commit and retry rules. On A and C enable loans on the second
+and third mixed offers. Reverse the order on B. Enable loans for every
+105/s creation warmup. Each offer lasts 60 s. These trials used disposable
+listeners with in-process measurements, including failed work.
+
+For each lane integrate active writer permits from the first marker through
+drain. Divide the sum across **all** lanes by the number of releases marked
+fresh. A local entry reply, a fresh release, a timely acknowledgement and
+a physical birth are separate observations. Sample total CPU pressure
+(`some`) between the observations nearest the scheduled start and end.
+
+| A mixed arm | Entry 201s | Fresh releases | Aborted retries | Held ms per fresh release | CPU pressure | Timely creates/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0 | 4,601 | 733 | 50.77 | 43.6% | 75.60 |
+| 2 | 948 | 4,535 | 983 | 68.30 | 51.7% | 74.50 |
+| 3 | 1,011 | 4,673 | 937 | 66.30 | 51.2% | 76.78 |
+| 4 | 0 | 4,083 | 567 | 58.40 | 45.9% | 66.92 |
+
+Even with all six permits continuously available, the inside arms need
+at most 60 ms per fresh release for 100/s before late replies. Both
+exceed it. The extra executions coincided with higher prices and more
+retries per fresh release. In the A warmup, 2,782 of 2,844 fresh releases
+ran on the two entry listeners, with only 62 on the ordinary writer.
+Acceptance into a spare lane can coexist with starvation elsewhere.
+On B the two outside arms gained 1.88 and 4.00 timely creations/s over
+their respective adjacent controls, with 34.03 and 48.01 ms of held time.
+Both still lost public visibility. On C, only 2,002 of 3,855 births reached
+both physical indexes by 15 s in the first mixed loan arm. The second
+delivered 35.42 timely creations/s. Do not adopt the loan.
+
+Use [loan_service.py](models/loan_service.py) with
+`loanPriceA=10110=DIR loanPriceB=11001=DIR elasticC=10110=DIR` to reproduce
+the [full ledger](models/loan_service.csv). Each bit specifies the planned
+policy from warmup through the final offer. Reconcile with the
+[public searches](search-service.md) and [every visit](models/window_service.csv).
+
 ## Separating two constraints
 
 After [narrowing the receipt read](knowledge-change.md#keep-the-physical-address-inside-one-original),
