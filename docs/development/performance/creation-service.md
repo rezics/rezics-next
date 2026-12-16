@@ -2412,3 +2412,52 @@ all three. The [whole machine](#would-a-hundredfold-speedup-of-the-writers-entir
 must also pay for readers and both deliveries. A change that only
 frees seats cannot fix a saturated CPU, and one that only shortens
 the wait after commit cannot restore an earlier missed reply.
+
+### Which part of the writer gap survives matched offers?
+
+At `12c0c8a28b737`, offer 1,010 visits/s with six active writers.
+After two arrivals in 20 ms, a new Detail or ranked Search group could
+gather for up to 20 ms. Keep the opening without gathering in the
+[ledger](models/cohort_service.csv). It lost 28 creator flights on A
+and one on C. B failed 185 visits.
+
+Pool arms 1–4 separately. A and B ran 45 s each with gathering on, off,
+off, on. C reversed the order at 40 s each. Charge the whole check
+through stable drain per timely scheduled visit. Divide writer occupancy
+by timely scheduled creations.
+
+| Host | Timely visits | CPU ms/visit | Timely creations | Paid ms/creation | Both by 15 s / born |
+| --- | --- | --- | --- | --- | --- |
+| A | 179,009 | 9.58 | 15,528 | 70.48 | 15,933 / 15,933 |
+| B | 181,664 | 9.64 | 18,143 | 41.69 | 18,211 / 18,211 |
+| C | 158,002 | 11.34 | 13,756 | 68.47 | 2,604 / 14,014 |
+
+A failed 2,264 visits and served fewer expensive creations. B passed
+all four windows including 27 public probes. Neither lost a creator
+flight. A lost eight Search flights and B lost two. C lost 44 creator
+flights. Interrupted work stays in the machine bill. Phase times cover
+completed flights in 600 ms bins assigned by end, excluding the initial
+account check from writer timing.
+
+Of A's 28.79 extra paid ms per creation, 2.37 were writer PostgreSQL
+CPU, 13.63 runnable and 11.06 other flight time, leaving 1.74 ms.
+Installation accounts for 65.6% of the runnable gap and 37.6% of
+the paid gap. On C completed writer runnable time was 0.17 ms while
+COMMIT elapsed was 30.44 ms. Its delivery failure needs separate study.
+
+Gathering raised mean Detail members from 2.98 to 9.96 on A and 2.35 to
+9.88 on B. Completed entry PostgreSQL CPU fell from 0.293 to 0.147 and
+0.295 to 0.144 cores per offered second. Search moved from 0.771 to
+0.783 on A and 0.832 to 0.789 on B. Retain [busy Detail gathering](../../../services/kernel/src/semantic/book-detail-publication.ts).
+The joint switch cannot isolate its end-to-end effect.
+
+Hold A's counts and other paid time fixed. Substituting B's installation
+ms per flight at matching positions gives 56.18, 57.51, 61.84 and 64.47
+paid ms per creation. At 100/s six places allow 60 ms. An installation
+change alone must cut arm 4 from 27.64 to at most 15.79 ms per flight
+at 4,316 flights for 3,703 timely replies. Recheck every window including
+retries, full CPU, public visits and both deadlines.
+
+Run `python3 -B models/cohort_service.py` with [writer grant](models/writer_grants.py)
+arguments `NAME=RETURNED_DIRECTORY` for `cohortCostA`, `cohortCostB` and
+`cohortCostC`.
