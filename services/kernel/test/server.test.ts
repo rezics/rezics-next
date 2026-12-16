@@ -3,9 +3,12 @@ import { Pool } from 'pg';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { randomBytes } from 'node:crypto';
 import { fromPlainText } from '@rezics/document';
+import { releaseDigest } from '@rezics/definitions';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import { developmentEnv } from '../scripts/database.ts';
 import { newId, partitionOf, routeOf } from '../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../src/semantic/definitions.ts';
+import { verifiedBaseRelease } from '../src/semantic/definition-release-read.ts';
 import { contentWorkWorkflowId } from '../src/content/work-contract.ts';
 import { planHttpListeners } from '../src/http/listeners.ts';
 import { ConfigError, readConfig, startServer } from '../src/server.ts';
@@ -126,6 +129,10 @@ test('a started server answers health and the subject routes over HTTP, then sto
   try {
     expect(server.url.hostname).toBe('127.0.0.1');
     expect(DBOS.isInitialized()).toBe(false);
+    // Even the first caller of a new listener can use its verified immutable body.
+    const ready = verifiedBaseRelease(releaseDigest(bundledRelease));
+    expect(ready).toBeDefined();
+    expect(Object.isFrozen(ready)).toBe(true);
     const health = await fetch(`${origin}/health`);
     expect([health.status, await health.json()]).toEqual([200, { status: 'ok' }]);
     const missing = await fetch(`${origin}/v1/subjects/${newId(0x0042)}`);

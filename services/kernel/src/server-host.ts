@@ -53,6 +53,7 @@ import { setupPresentation } from './presentation/setup.ts';
 import { createRatedSubjectSource } from './search/rated-source.ts';
 import { createRealmRatingNativeSource } from './search/realm-rating-native.ts';
 import { setupSemantic } from './semantic/setup.ts';
+import { readRelease } from './semantic/definitions.ts';
 import { shareSubjectWriterHomes } from './semantic/http/create-admission.ts';
 import { setupContent } from './content/setup.ts';
 import { createRealmSubjectSearchSource } from './content/index.ts';
@@ -326,7 +327,10 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
     });
     const domain = composeSemanticDomain({ env: process.env }, searchNativePorts);
     if (domain) bindDefaultSemanticDomain(domain);
-    await setupSemantic(pool, bundledRelease);
+    const digest = await setupSemantic(pool, bundledRelease);
+    // Verify the stored body once before this listener can receive a burst.
+    // Only the immutable body survives. Each request still reads its own head.
+    if (!(await readRelease(pool, digest, { composed: false }))) throw new Error('Missing startup definition release');
     await setupContent(pool);
     await setupPresentation(pool);
     workClient = createWorkClient(config.databaseUrl, pool);
