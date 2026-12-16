@@ -1,0 +1,12 @@
+arm,series,profile,seconds,tail,grants,max_waiters,ok,ok_places,deadline,deadline_places,min_per_2s,max_per_2s,overload,overload_places,retry,retry_places
+0,paidPopulationA,book-journey,60,40,6,40,2633,65.707,0,0.0,0,0,1426,9.339,0,0.0
+1,paidPopulationA,book-journey,60,40,6,40,2575,67.363,0,0.0,0,0,1466,9.726,0,0.0
+2,paidPopulationA,book-journey,60,40,6,40,2486,68.013,0,0.0,0,0,1536,9.857,0,0.0
+0,openingSeatsB,book-journey,60,40,6,96,4044,3.789,0,0.0,0,0,0,0.0,0,0.0
+1,openingSeatsB,book-journey,60,40,6,96,4039,3.271,0,0.0,0,0,0,0.0,0,0.0
+2,openingSeatsB,book-journey,60,40,6,96,4044,4.892,0,0.0,0,0,0,0.0,0,0.0
+0,openingGrantA,book-journey,60,40,6,96,4,0.2,1922,96.166,92,97,2113,0.796,0,0.0
+1,openingGrantA,book-journey,60,40,6,96,2,0.1,1928,96.587,95,97,2111,0.413,0,0.0
+2,openingGrantA,book-journey,60,40,6,96,3225,101.426,1,0.05,0,1,813,0.529,0,0.0
+0,coldRouteB,book-journey,60,40,6,96,4042,3.458,0,0.0,0,0,0,0.0,0,0.0
+1,coldRouteB,book-journey,60,40,6,96,4035,3.859,0,0.0,0,0,0,0.0,0,0.0

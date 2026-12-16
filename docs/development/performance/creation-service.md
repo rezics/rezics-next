@@ -2194,3 +2194,48 @@ bounded digest cache as a normal read. Startup cannot supply a later
 request's active head or its local interpretation. This addresses
 duplicate validation during the first wave. It has no predicted effect
 on the sustained deficit above.
+
+### Can a busy creation queue stop completing originals?
+
+At `3e37908580255`, `openingGrantA` offers three mixed minutes at 1,010/s
+with 240 signed writers and no additional population. Keep 48 permits,
+19 HTTP data sessions split 4/4/4/7 and 112/112/96/192 waiting places.
+The creation listener can put half its queue, Q = 96, ahead of its
+active writers. At lifetime D = 2 s, a full room needs Q/D = 48
+departures per second just to turn over before expiry, even with free
+login and execution. If the oldest jobs start with less time than
+execution needs, a shortfall can persist long after the burst.
+
+Count [completed creation steps and occupied issuer places](models/writer_deadline.csv)
+in the final 40 s. The [reducer](models/writer_deadline.py) integrates
+actual client time across both cuts and counts finishes within each
+two-second interval. Use the same inputs as `window_service.py`.
+
+| A minute | Timely creations/s, whole minute | Last 40 s successful replies | Deadline replies per 2 s, min–max | Mean places in deadline replies | Whole machine cores during offer |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.92 | 4 | 92–97 | 96.17 | 5.47 |
+| 2 | 4.15 | 2 | 95–97 | 96.59 | 5.79 |
+| 3 | 64.08 | 3,225 | 0–1 | 0.05 | 9.21 |
+
+These are client clocks. Admission expiry itself reports `overloaded`.
+The `deadline_exceeded` population is consistent with starting work
+too late. It cannot establish the width or location of a wait. All
+4,284 physical creations reached both indexes within 15 s, but 20
+probe creations were refused and only six of seven acknowledged probes
+passed both public checks. All three offers failed.
+
+Test reserving one quarter of the remaining lifetime at writer entry
+for execution. A late promotion must skip the expired request without
+spending an active slot. Expect more useful grants and completions
+under pressure at a fixed active width. A change of error codes alone
+earns nothing. Keep the third minute's capacity deficit separate.
+
+On B, `coldRouteB` at `823c7654e701a` observes the cold workflows
+with 3,500 additional Books. Time to readiness fell from 2,050.4 s
+in `paidPopulationB` to 1,294.1 s following the change to bounded
+continuation. This spans different builds. Of the next two mixed
+minutes, the first refused 42 direct Details and seven selected
+destinations in its first two seconds. The second passed at
+757.42 / 151.20 / 100.87 per second. All 12,140 physical creations
+and all 18 acknowledged probes passed their respective checks.
+This observation does not qualify A or establish large-data capacity.
