@@ -45,7 +45,10 @@ uncertain matches until the owner can decide. Charge population, invalidation, c
 withdrawal and catch-up to any work moved out of the read.
 
 On A, [activeA](unified-capacity.md#price-the-whole-check) delivered 9.30 timely creations/s
-at 1,000 arrivals/s for 20 s. At 1,050 arrivals/s for 60 s,
+at 1,000 arrivals/s for 20 s. Repeating the [same offered sequence](creation-service.md#how-much-of-the-original-deficit-is-gone)
+on `counterpartA` delivered 78.85/s and raised the proportional result
+from 93 to 788.5/s across builds. All arrivals started. There were still
+670 failures and 130 late visits. At 1,050 arrivals/s for 60 s,
 [addressA](knowledge-change.md#one-public-address) delivered 59.67/s and 154.47
 complete Search visits/s. At that same demand and duration the four
 [emptyA](creation-service.md#a-bounded-proof-of-empty-review-partitions) offers averaged

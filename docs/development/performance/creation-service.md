@@ -2344,6 +2344,39 @@ offers in that census reached all three floors. These are historical
 measurements across different builds and catalogues. Neither the
 fraction of passing windows nor the fastest window estimates reliability.
 
+Through `counterpartA` the same [join](models/mixed_floors.py) finds
+156 / 122 / 45 mixed windows at or above the offered floor on A / B / C.
+B reached the rates in 40 and passed all checks in 12. Those 12 include
+64,748 physical originals and 96 public probes. In `cohortCostB` at
+`12c0c8a28b737` the first 45 s lost 185 scheduled visits. The following
+four separately drained intervals passed in both directions of the read
+comparison, with 18,211 originals, 27 probes and 100.51–100.93 timely
+creations/s. No A or C window passed.
+
+### How much of the original deficit is gone?
+
+On A repeat the [earlier schedule](unified-capacity.md#price-the-whole-check)
+with 400 issuer places, 100 accounts, 24 Books, both publishers and
+durable PostgreSQL. Use 20 s each at 900 reads/s, 105 creations/s, then
+120, 300 and 1,000 mixed visits/s. Compare the last window on each build.
+The actor and Subject digests differ. The newer issuer also checks the
+returned keyword and quantity. The newer service uses four listeners and
+19 HTTP sessions in place of two and 40.
+
+| A series and revision | Timely Detail / Search / Create per s | Missed starts / failed / late | Timely creates / physical / both within 15 s | Fixed mix/s |
+| --- | --- | --- | --- | ---: |
+| activeA `a58b684eaef3f` | 353.90 / 56.60 / 9.30 | 4,120 / 7,414 / 70 | 186 / 205 / 205 | 93.0 |
+| counterpartA `e00406fd11f1b` | 749.35 / 131.80 / 78.85 | 0 / 670 / 130 | 1,577 / 1,678 / 1,678 | 788.5 |
+
+The [fixed mix](models/window_service.csv) rose 8.48× across the two
+deployments. All attempted visits started on the newer one. Both public
+probes succeeded. Its 960 timely visits/s still fell short by 13 Detail,
+364 Search and 423 Create responses. An exact 1,000/s offer
+leaves no time margin for final requests that cross the cut. Subsequent
+1,010/s trials allow that margin while retaining the same three floors.
+This comparison measures the change across deployments. It cannot assign
+the difference to any individual change or certify a tenfold improvement.
+
 ### What remains after the queue recovers?
 
 In `reserveA` at `63e3a5fc8b5dc`, use the ordinary application on A with
