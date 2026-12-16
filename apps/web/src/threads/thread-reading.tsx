@@ -19,7 +19,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useLocation } from '@tanstack/react-router';
-import { ChevronDownIcon, PenLineIcon } from 'lucide-react';
+import { ChevronDownIcon } from 'lucide-react';
 import type { ThreadReadingPost } from './thread-page-view';
 import { ThreadPageNavigation } from './thread-page-navigation';
 import { admittedPollDirectoryReturn, pollDirectoryAnchor } from '../community/realm-community/polls-address';
@@ -411,9 +411,6 @@ export function ThreadReading({
   const [replyRefresh, setReplyRefresh] = useState<object>();
   const replyPending = sendingReply || replyRefresh !== undefined;
   const branches = useMemo(() => conversationPageModel(thread.id, posts.posts), [thread.id, posts.posts]);
-  const firstReply = pageCurrent
-    ? branches.rows.find((row) => row.readable && row.id !== thread.firstPost.id)
-    : undefined;
   const replyParents = useMemo(
     () => new Map([...branches.byId].map(([id, row]) => [id, posts.posts[row.index]!])),
     [branches, posts.posts],
@@ -777,7 +774,7 @@ export function ThreadReading({
     <div
       ref={postsRegion}
       tabIndex={-1}
-      className="flex min-w-0 flex-[1_1_11rem] scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+      className="flex min-w-0 basis-full scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
     >
       <ContentItemHeading level={2} id={threadPostsHeadingId} className="sr-only">
         {m.thread_posts_heading()}
@@ -796,12 +793,11 @@ export function ThreadReading({
           type="button"
           size="sm"
           variant="outline"
-          className="ui-control-sm rounded-full"
+          className="ui-control w-full justify-start rounded-full px-4 font-normal text-muted-foreground shadow-none"
           onClick={() => {
             if (isPageCallbackCurrent()) selectReplyParent(replyTargetRef.current.parentId);
           }}
         >
-          <PenLineIcon aria-hidden="true" />
           {m.conversation_write_reply()}
         </Button>
       ) : null}
@@ -888,7 +884,7 @@ export function ThreadReading({
                 isCurrent={() => isPageCallbackCurrent() && (parentReader?.current() ?? true)}
                 hash={location.hash}
                 listRef={postList}
-                renderPost={(row) => {
+                renderPost={(row, firstReply) => {
                   const post = posts.posts[row.index]!;
                   const firstPost = post.id === thread.firstPost.id;
                   const reply =

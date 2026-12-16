@@ -1,3 +1,5 @@
+import { SortOption } from '@rezics/ui/sort-selector';
+import { DiscussionSort } from '../../threads/discussion-sort';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -159,12 +161,6 @@ function RealmWindow({ realmId, search }: RealmList) {
   const questions = new Map(
     page.state === 'ready' ? page.questions?.map(({ threadId, status }) => [threadId, status] as const) : undefined,
   );
-  const sortLabels = {
-    new: m.board_sort_new(),
-    active: m.board_sort_active(),
-    hot: m.board_sort_hot(),
-    oldest: m.board_sort_oldest(),
-  };
   function emptyLabel(hasNext: boolean) {
     if (hasNext) return filtered ? m.board_discussion_search_sparse() : m.board_threads_page_empty();
     if (cursor) return m.board_discussion_search_end();
@@ -217,21 +213,24 @@ function RealmWindow({ realmId, search }: RealmList) {
             ) : null}
           </div>
           {page.state === 'ready' || page.state === 'expired' ? (
-            <nav aria-label={m.board_sort_label()} className="flex flex-wrap gap-1">
-              {(['new', 'active', 'hot', 'oldest'] as const).map((option) => (
-                <a
+            <DiscussionSort order={sort}>
+              {(option, label) => (
+                <SortOption
                   key={option}
-                  href={href(option)}
-                  data-history-return-key={option}
-                  data-discovery-focus="discussions"
-                  onClick={page.state === 'ready' ? navigation.visit : undefined}
-                  aria-current={sort === option ? 'page' : undefined}
-                  className={buttonVariants({ variant: sort === option ? 'secondary' : 'ghost', className: 'ui-control' })}
+                  selected={sort === option}
+                  link={
+                    <a
+                      href={href(option)}
+                      data-history-return-key={option}
+                      data-discovery-focus="discussions"
+                      onClick={page.state === 'ready' ? navigation.visit : undefined}
+                    />
+                  }
                 >
-                  {sortLabels[option]}
-                </a>
-              ))}
-            </nav>
+                  {label}
+                </SortOption>
+              )}
+            </DiscussionSort>
           ) : null}
         </div>
         {page.state === 'ready' ? (
@@ -287,7 +286,10 @@ function RealmWindow({ realmId, search }: RealmList) {
             </Button>
           )}
           {filtered ? (
-            <a href={realmDiscussionsHref(locale, realmId, sort)} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
+            <a
+              href={realmDiscussionsHref(locale, realmId, sort)}
+              className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+            >
               {m.board_discussion_reset()}
             </a>
           ) : null}
@@ -345,7 +347,9 @@ function RealmWindow({ realmId, search }: RealmList) {
                       ) : undefined
                     }
                     preview={
-                      thread.excerpt ? <p className="line-clamp-3 text-muted-foreground">{thread.excerpt}</p> : undefined
+                      thread.excerpt ? (
+                        <p className="line-clamp-3 text-muted-foreground">{thread.excerpt}</p>
+                      ) : undefined
                     }
                   />
                 );

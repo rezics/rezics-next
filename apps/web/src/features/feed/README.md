@@ -86,7 +86,7 @@ Tests cover source precedence, explicit callbacks, localized gates,
 retained row actions and focus during refresh. Existing Home lifetime tests retain
 ownership of native request and session retirement.
 
-Home projects each native `FeedItem` into the existing card slots without new reads, inference or reordering.
+Home projects each native `FeedItem` into the existing card slots without additional reads. [Page sorting](home.md#card-and-filter-composition) precedes rendering.
 The supplied occurrence, language and owner identity determine the title and destination. Replies open the
 exact post, reviews open the thread and Realm addresses open the admitted Realm. A review may also identify its
 work and cite a rating. The [information placement rule](../../../../../docs/development/feature-design.md#information-placement)

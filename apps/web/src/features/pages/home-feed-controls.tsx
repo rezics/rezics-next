@@ -40,6 +40,7 @@ export function HomeFeedControls({
   busy,
   replaceLoadingHome = false,
   onSelect,
+  sort,
   hasFilters,
   open,
   onOpenChange,
@@ -55,6 +56,7 @@ export function HomeFeedControls({
   busy: boolean;
   replaceLoadingHome?: boolean;
   onSelect: ((stream: FeedStream) => void) | undefined;
+  sort?: ReactNode;
   hasFilters: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -215,26 +217,29 @@ export function HomeFeedControls({
             {signedIn ? streamLabel : m.home_feed_discovery({}, options)}
           </h2>
         )}
-        {hasFilters ? (
-          <Button
-            ref={trigger}
-            type="button"
-            variant="ghost"
-            className="ui-control px-2 sm:px-3"
-            aria-expanded={open}
-            aria-controls={id}
-            aria-haspopup="dialog"
-            onClick={() => changeOpen(!open, 'preserve')}
-          >
-            <ListFilter aria-hidden="true" />
-            {m.search_filters({}, options)}
-            {selections.length ? (
-              <span aria-hidden="true" className="rounded-full bg-muted px-2 tabular-nums">
-                {new Intl.NumberFormat(locale).format(selections.length)}
-              </span>
-            ) : null}
-          </Button>
-        ) : null}
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
+          {sort}
+          {hasFilters ? (
+            <Button
+              ref={trigger}
+              type="button"
+              variant="ghost"
+              className="ui-control px-2 sm:px-3"
+              aria-expanded={open}
+              aria-controls={id}
+              aria-haspopup="dialog"
+              onClick={() => changeOpen(!open, 'preserve')}
+            >
+              <ListFilter aria-hidden="true" />
+              {m.search_filters({}, options)}
+              {selections.length ? (
+                <span aria-hidden="true" className="rounded-full bg-muted px-2 tabular-nums">
+                  {new Intl.NumberFormat(locale).format(selections.length)}
+                </span>
+              ) : null}
+            </Button>
+          ) : null}
+        </div>
       </div>
       {!open && selections.length > 0 && (
         <div className="pt-3">

@@ -108,10 +108,14 @@ The [native feed contract](../../../../../docs/feeds.md#home-dimensions) owns au
 
 ## Card and filter composition
 
-Home displays one native page in its supplied order. The [FeedResults owner](README.md) and shared
+Home and Following show one sort selector beside the filters. Best preserves the supplied page order.
+New and Oldest compare occurrence times with undated items last. Omit time choices on undated pages.
+Title uses the current locale. Keep tied rows in supplied order. The outline follows the displayed
+page. Sorting changes neither the signed frontier nor the content of any page.
+
+The [FeedResults owner](README.md) and shared
 [ContentItem family](../../../../../packages/ui/src/components/content-item.md) render the ordered list with a
-level-two stream heading and level-three item titles. The first admitted Discovery work receives the larger title
-in its original position. Continue shows disclosed progress below the title. Open the work to read. For a completed-unit
+level-two stream heading and level-three item titles. The first displayed Discovery work receives the larger title. Continue shows disclosed progress below the title. Open the work to read. For a completed-unit
 count without a label, Library's profile for that stored mode and unit supplies the localized noun. The count
 does not imply a current chapter, completion or a total. A conversation keeps
 its own author, excerpt, activity and reply destination where supplied. `homeFeedTitle` and `homeFeedDestination` own those identities. The feed adds no requests, rankings or extra copies of a featured row.

@@ -1,3 +1,4 @@
+import { PageSort, compareDates, type PageOrder } from '../feed/page-sort';
 import { useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { saveReadingEntry } from '../../shell/reading-history';
@@ -34,7 +35,7 @@ import type {
   HomeWorkLibraryScope,
 } from '../feed/home-work-library/contract';
 import { HomeReactionRecovery, useHomeReactionRecovery } from '../feed/home-reaction-currentness-recovery';
-import { homeFeedDestination } from './home-feed-destination';
+import { homeFeedDestination, homeFeedTitle } from './home-feed-destination';
 import { useHomeReactionCurrentness } from '../feed/home-reaction-currentness';
 import type { VerificationConfig } from '../../report/turnstile';
 import { createHomeKindChoices, homeKindChoice, type HomeKindsReader } from './home-feed-kinds';
@@ -174,11 +175,23 @@ export function HomeFeed({
   const recovery = useHomeReactionRecovery(onRetry);
   const hasPreparing = page ? Object.values(page.sources).includes('preparing') : false;
   const hasUnavailable = page ? Object.values(page.sources).includes('unavailable') : false;
+  const [selection, setOrder] = useState<PageOrder | 'title'>('best');
+  const dated = page?.feedItems.some((item) => item.occurredAt !== null);
+  const order = !dated && (selection === 'new' || selection === 'oldest') ? 'best' : selection;
+  const items = useMemo(() => {
+    if (!page) return [];
+    if (order === 'best') return page.feedItems;
+    if (order === 'title') {
+      const collator = new Intl.Collator(locale, { numeric: true });
+      return [...page.feedItems].sort((a, b) => collator.compare(homeFeedTitle(a, locale), homeFeedTitle(b, locale)));
+    }
+    return [...page.feedItems].sort((a, b) => compareDates(a.occurredAt, b.occurredAt, order));
+  }, [page, order, locale]);
   const results: FeedResultsResult<FeedItem> =
     result.state === 'ready'
       ? {
           state: 'ready',
-          items: result.page.feedItems,
+          items,
           hasNext: result.page.next !== null,
           availability: {
             state: hasPreparing || hasUnavailable ? 'partial' : 'complete',
@@ -206,7 +219,7 @@ export function HomeFeed({
     page.sources.continue === 'ready';
   const resultMessages = homeFeedRecoveryMessages(locale, emptyContext, page?.sources);
   const feedHeading = stream === 'following' ? m.home_feed_following({}, options) : m.home_feed_discovery({}, options);
-  const lead = page?.feedItems.find((item) => item.source === 'discovery' && admittedFeedWorkId(item) === item.key.id);
+  const lead = items.find((item) => item.source === 'discovery' && admittedFeedWorkId(item) === item.key.id);
   const reading = (
     <Root
       className="mx-auto w-full min-w-0 max-w-[50rem] text-foreground"
@@ -239,6 +252,16 @@ export function HomeFeed({
             input.ratingQuestionId === undefined
           }
           onSelect={onSelect}
+          sort={
+            items.length > 1 ? (
+              <PageSort<PageOrder | 'title'>
+                orders={dated ? ['best', 'new', 'oldest', 'title'] : ['best', 'title']}
+                order={order}
+                onChange={setOrder}
+                locale={options.locale}
+              />
+            ) : null
+          }
           hasFilters={hasFilters}
           open={filtersOpen}
           onOpenChange={setFiltersOpen}
@@ -270,10 +293,7 @@ export function HomeFeed({
           emptyContext={emptyContext}
           failureActions={{
             auth: (
-              <a
-                href={websiteSignInHref(`/${locale}`)}
-                className={buttonVariants({ className: 'ui-control' })}
-              >
+              <a href={websiteSignInHref(`/${locale}`)} className={buttonVariants({ className: 'ui-control' })}>
                 {m.account_sign_in({}, options)}
               </a>
             ),
@@ -390,10 +410,7 @@ export function HomeFeed({
               ) : null}
               {canStartBookDiscovery ? (
                 <>
-                  <a
-                    href={`/${locale}/books`}
-                    className={buttonVariants({ className: 'ui-control' })}
-                  >
+                  <a href={`/${locale}/books`} className={buttonVariants({ className: 'ui-control' })}>
                     {m.books_catalogue_browse({}, options)}
                   </a>
                   <a
@@ -404,10 +421,7 @@ export function HomeFeed({
                   </a>
                 </>
               ) : null}
-              <a
-                href={`/${locale}/search`}
-                className={buttonVariants({ variant: 'link', className: 'ui-control' })}
-              >
+              <a href={`/${locale}/search`} className={buttonVariants({ variant: 'link', className: 'ui-control' })}>
                 {m.search_heading({}, options)}
               </a>
               {stream === 'following' && onSelect ? (
@@ -427,7 +441,7 @@ export function HomeFeed({
       {reading}
       <FeedInformationSidebar>
         <HomeExplore locale={locale} />
-        {mounted && page ? <HomePageOutline items={page.feedItems} boundary={boundary} locale={locale} /> : null}
+        {mounted && page ? <HomePageOutline items={items} boundary={boundary} locale={locale} /> : null}
       </FeedInformationSidebar>
     </CommunityFeedLayout>
   );

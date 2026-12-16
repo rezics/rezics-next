@@ -146,7 +146,8 @@ defines admission and moderation.
 
 Global discussions open at `/discussions`. Realm discussions open from Realm Home. Both enter the ordinary
 Thread route. Following the [2026-12-12 forum observations](../../../../ref/web/reference-structure.md#outside-references),
-Global keeps the place and order visible above title, author and excerpt rows. On a phone the excerpt can wrap to
+both feeds show the current order in a single shared sort selector. Each menu item keeps its route and filters.
+Global keeps the place visible above title, author and excerpt rows. On a phone the excerpt can wrap to
 two lines. Both listings offer New, Hot, Active and Oldest, opening search and a question status selector
 when Content supplies that projection. Opening searches accept up to 256 UTF-16 code units. Changing the order
 retains the filters. Changing either restarts the native cursor. A sparse page can still have a next page.
@@ -188,7 +189,7 @@ exact post locator. A matching Subject or Realm home return still belongs to its
 
 Read the opening before the accepted answer preview. The preview links to the selected revision even when the
 reply is on another page. Only a matching readable post and revision get the local jump and marker. First and
-last reply refer to this page. Jumps reveal collapsed ancestors in native order without reading another page.
+last reply refer to the displayed tree on this page. Jumps reveal collapsed ancestors without reading another page.
 For an explicit question, the reader can copy two distinct exact links together. One opens the question
 revision currently displayed, the other opens the reply revision originally accepted. The pair never implies
 that the question was unchanged at acceptance. A reader may also select visible prose in a single post and
@@ -586,8 +587,8 @@ Use the canonical book link when there is no matching return destination. The po
 details for licence, ancestry, citations, revision history and reading position. Its separate Discussion controls
 entry groups watches, notifications, thread saves, unread markers and saved discussions.
 
-Place the reply count, write action and icon controls for search and navigation between the opening and
-replies. Name each tool for assistive technology and focus the search field when opened. Keep native reply
+Place the reply count and full-width reply action above the compact sort selector, search and navigation controls
+between the opening and replies. Name each tool for assistive technology and focus the search field when opened. Keep native reply
 order across cursors. Only replies reserve a gutter for the author avatar and a collapsible branch rail.
 Align each reply’s parent excerpt, text and compact actions to its byline. Keep one composer and retain its
 draft when inspecting a post or navigating between reply targets.

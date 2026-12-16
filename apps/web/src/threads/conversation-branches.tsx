@@ -18,6 +18,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type MouseEvent,
   type ReactNode,
   type RefObject,
@@ -29,6 +30,8 @@ import { acceptedAnswerLabel } from './accepted-answer-card';
 import { ConversationFind, type ConversationFindPage } from './conversation-find';
 import { ReplySearch } from './reply-search';
 import { ConversationPostVisible, ConversationRowControls } from './conversation-visibility';
+import { PageSort, type PageOrder } from '../features/feed/page-sort';
+import { conversationTree } from './conversation-tree';
 import { ConversationTool } from './conversation-tool';
 import { threadLocation, threadPostsHeadingId } from './thread-href';
 import {
@@ -53,6 +56,7 @@ type ReturnPoint = { index: number | null; element: HTMLElement | null };
 type BranchVisit = {
   scope: object;
   generation: number;
+  order: PageOrder;
   collapsed: ReadonlySet<number>;
   returns: readonly ReturnPoint[];
   focus: ReturnPoint | null;
@@ -60,6 +64,7 @@ type BranchVisit = {
 const initialVisit = (scope: object, generation = 0): BranchVisit => ({
   scope,
   generation,
+  order: 'best',
   collapsed: new Set(),
   returns: [],
   focus: null,
@@ -84,7 +89,7 @@ export function conversationPostElement(list: HTMLOListElement | null, anchorId:
 }
 
 /**
- * Keeps every passed Post mounted and in producer order. The nested, presentational list admits
+ * Keeps every passed Post mounted with a stable producer key. The nested, presentational list admits
  * the Post's existing li root without cloning or changing its actions, document or editor.
  * Only the outer reading wrapper is hidden; collapse never owns a draft or a command.
  */
@@ -118,7 +123,7 @@ export function ConversationBranches({
   isCurrent: () => boolean;
   hash: string;
   listRef: RefObject<HTMLOListElement | null>;
-  renderPost: (row: ConversationRow) => ReactNode;
+  renderPost: (row: ConversationRow, firstReply: ConversationRow | undefined) => ReactNode;
   placeReturn?: string | undefined;
   openingPostId?: string | undefined;
   afterOpening?: ReactNode;
@@ -272,7 +277,9 @@ export function ConversationBranches({
 
   const returnPoint = visit.returns.at(-1);
   const openingRow = openingPostId ? model.byId.get(openingPostId) : undefined;
-  const readableReplies = current ? model.rows.filter((row) => row.readable && row !== openingRow) : [];
+  const tree = conversationTree(model, openingRow, findPage?.posts, visit.order, visit.collapsed);
+  const columns = tree.reduce((max, branch) => Math.max(max, branch.rails.length), 1);
+  const readableReplies = current ? tree.map(({ row }) => row).filter((row) => row.readable && row !== openingRow) : [];
   const roots = current ? conversationBranchRoots(model, openingRow) : null;
   const folded =
     roots !== null && roots.size === visit.collapsed.size && [...roots].every((index) => visit.collapsed.has(index));
@@ -304,7 +311,7 @@ export function ConversationBranches({
           toggle(row, event.currentTarget, event.key === 'ArrowRight');
         }}
       >
-        <Icon aria-hidden="true" className="size-4" />
+        <Icon aria-hidden="true" className="size-4 rounded-full bg-background" />
       </Button>
     );
   }
@@ -317,6 +324,16 @@ export function ConversationBranches({
       className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-2 border-t py-3"
     >
       {commentHeader}
+      {readableReplies.length > 1 && findPage ? (
+        <PageSort<PageOrder>
+          orders={['best', 'new', 'oldest']}
+          order={visit.order}
+          onChange={(order) => {
+            if (ownsVisit()) setVisit((previous) => ({ ...previous, order, focus: null }));
+          }}
+        />
+      ) : null}
+      <span aria-hidden="true" className="ms-auto" />
       {openingRow ? branchToggle(openingRow) : null}
       {current && replySearchViewer !== undefined ? (
         <ReplySearch
@@ -435,8 +452,7 @@ export function ConversationBranches({
           </ConversationTool>
         ) : null}
         {row.readable && row.relatedCount > 0 ? (
-          <div className="pointer-events-none absolute -start-2.5 top-10 bottom-2 flex w-11 flex-col items-center">
-            <span aria-hidden="true" className="w-px flex-1 bg-border" />
+          <div className="pointer-events-none absolute -start-2.5 bottom-0 flex w-11 justify-center">
             {branchToggle(row)}
           </div>
         ) : (
@@ -466,17 +482,15 @@ export function ConversationBranches({
         <ol
           id={`thread-${thread.id}`}
           ref={listRef}
+          style={{ '--branch-columns': columns } as CSSProperties}
           aria-hidden={!current}
           inert={!current}
           className={cn('min-w-0 scroll-mt-24', !current && 'invisible')}
         >
           {!openingRow ? comments : null}
-          {model.rows.map((row) => {
+          {tree.map(({ row, rails, hidden, hasChildren }) => {
             const collapsed = visit.collapsed.has(row.index);
-            const hidden = conversationRowHidden(row, visit.collapsed);
             const opening = row === openingRow;
-            // Replies to the opening and standalone replies share one leading edge.
-            const depth = row.ancestors.length - (openingRow && row.ancestors.includes(openingRow.index) ? 1 : 0);
             return (
               <Fragment key={row.key}>
                 <li
@@ -488,12 +502,28 @@ export function ConversationBranches({
                   hidden={hidden}
                   onClickCapture={(event) => follow(event, row)}
                   className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+var(--conversation-return-height,0px))]"
-                  style={
-                    !opening && depth > 0
-                      ? { marginInlineStart: `min(${Math.min(depth, 4) * 2}rem, 15vw)` }
-                      : undefined
-                  }
+                  style={{ paddingInlineStart: `calc(${rails.length} * var(--branch-step))` }}
                 >
+                  {rails.map(
+                    (continues, level) =>
+                      (continues || level === rails.length - 1) && (
+                        <span
+                          key={level}
+                          aria-hidden="true"
+                          className="reply-rail"
+                          style={{ insetInlineStart: `calc(.75rem + ${level} * var(--branch-step))` }}
+                          data-continues={continues}
+                          data-elbow={level === rails.length - 1}
+                        />
+                      ),
+                  )}
+                  {hasChildren && (
+                    <span
+                      aria-hidden="true"
+                      className="reply-stem"
+                      style={{ insetInlineStart: `calc(.75rem + ${rails.length} * var(--branch-step))` }}
+                    />
+                  )}
                   {row.continuation ? (
                     <a
                       href={
@@ -515,7 +545,7 @@ export function ConversationBranches({
                   <ol role="presentation" className="min-w-0 list-none">
                     <ConversationPostVisible.Provider value={current && !hidden}>
                       <ConversationRowControls.Provider value={opening ? null : replyControls(row)}>
-                        {renderPost(row)}
+                        {renderPost(row, first)}
                       </ConversationRowControls.Provider>
                     </ConversationPostVisible.Provider>
                   </ol>
