@@ -1,15 +1,22 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import type { Subject } from '../../../../../specs/semantic-driver.ts';
 import { RATE_LIMIT_V1 } from '../../../src/access/write-rate-budgets.ts';
 import { routeOf } from '../../../src/route/route.ts';
 import { readBookReadiness } from '../../../src/search/book-readiness.ts';
 import { assertCompleteSearch, exactSearchWindow } from '../../../src/search/complete-search.ts';
+import { readIdentityIndexIncarnation } from '../../../src/search/identity-epoch-participant-physical.ts';
 import { discoveryIndexName } from '../../../src/search/indices.ts';
 import type { OpenSearch } from '../../../src/search/opensearch.ts';
 import type { SemanticOutcomeDriver } from '../../semantic/outcome-driver.ts';
 
 type Account = Awaited<ReturnType<SemanticOutcomeDriver['fixtures']['person']>>;
-type Input<Writer> = { writers: readonly Writer[]; count: number; keyPrefix: string; keywordId?: string };
+type Input<Writer> = {
+  writers: readonly Writer[];
+  count: number;
+  keyPrefix: string;
+  keywordId?: string;
+};
 
 // Capture actual storage, including the narrow route indexes that can hold a whole small population on one leaf.
 const owners = [
@@ -54,10 +61,14 @@ export async function seedSignedBooks<Writer>(
     pool: Pool;
     send(writer: Writer, key: string, body: object): Promise<{ status: number; body: { subject?: unknown } }>;
   },
-  { writers, count, keyPrefix, keywordId }: Input<Writer>,
+  { writers, count, keyPrefix, keywordId, width = 1 }: Input<Writer> & { width?: number },
 ) {
   if (!writers.length || !keyPrefix || !Number.isSafeInteger(count) || count < 1)
     throw new RangeError('Signed population requires writers, a key prefix and a positive count');
+  if (!Number.isSafeInteger(width) || width < 1 || width > Math.min(writers.length, count, 6))
+    throw new RangeError('Signed population requires one distinct writer per active request');
+  if (width > 1 && new Set(writers).size !== writers.length)
+    throw new RangeError('Concurrent population cannot share writers');
   const { bookJourneyCreateStatements } = (await import(
     new URL('../../../../../scripts/performance/book-journey.js', import.meta.url).href
   )) as { bookJourneyCreateStatements(input: { tag: string; minimumWordCount: number }): object };
@@ -91,7 +102,7 @@ export async function seedSignedBooks<Writer>(
   const words = 100002;
   const statements = bookJourneyCreateStatements({ tag, minimumWordCount: words });
   const ids: string[] = [];
-  for (let i = 0; i < count; i++) {
+  async function submit(i: number) {
     const book = await create(i, 'schema:Book', label(i), statements);
     const keyword = book.statements['schema:keywords'];
     const quantity = book.statements['schema:wordCount'];
@@ -107,7 +118,18 @@ export async function seedSignedBooks<Writer>(
       value.unit !== '1'
     )
       throw new Error('Signed population lost the keyword or quantity');
-    ids.push(book.id);
+    return book.id;
+  }
+  for (let i = 0; i < count; i += width) {
+    const jobs = await Promise.allSettled(
+      Array.from({ length: Math.min(width, count - i) }, (_, offset) => submit(i + offset)),
+    );
+    for (const value of jobs) {
+      if (value.status === 'rejected') throw value.reason;
+      ids.push(value.value);
+    }
+    if (width > 1 && ids.length % 500 === 0)
+      console.info('Capacity intake receipts', ids.length, Math.round(performance.now() - start));
   }
   if (new Set(ids).size !== count) throw new Error('Signed population reused an original');
   const writes = performance.now();
@@ -136,6 +158,56 @@ export function seedSignedBookPopulation(driver: SemanticOutcomeDriver, input: I
   );
 }
 
+/** An active catalogue grows through the deployed HTTP listener using the ordinary writer budget. */
+export async function seedLiveBookPopulation(
+  driver: SemanticOutcomeDriver,
+  origin: string,
+  input: Input<Account>,
+  width: number,
+) {
+  const { fixtures } = driver;
+  const timings: number[] = [];
+  const endpoint = new URL('/v1/subjects', origin);
+  const result = await seedSignedBooks(
+    {
+      pool: fixtures.pool,
+      async send(writer, key, body) {
+        await fixtures.renewCredential(writer, 10_000);
+        const started = performance.now();
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer ' + writer.bearer,
+            'Content-Type': 'application/json',
+            'Idempotency-Key': JSON.stringify(key),
+          },
+          body: JSON.stringify(body),
+          redirect: 'error',
+          signal: AbortSignal.timeout(10_000),
+        });
+        const data = (await response.json()) as { subject?: { id: string } };
+        timings.push(performance.now() - started);
+        if (
+          response.status === 201 &&
+          (!data.subject || response.headers.get('Location') !== '/v1/subjects/' + data.subject.id)
+        )
+          throw new Error('Missing created original location');
+        return { status: response.status, body: data };
+      },
+    },
+    { ...input, width },
+  );
+  timings.sort((a, b) => a - b);
+  return {
+    ...result,
+    receipts: {
+      count: timings.length,
+      p95Ms: timings[Math.ceil(0.95 * timings.length) - 1]!,
+      maxMs: timings.at(-1)!,
+    },
+  };
+}
+
 /** Run after the normal worker/readiness barrier and before timing. Never credit an unindexed seed. */
 export async function verifySignedBookPublication(
   pool: Pool,
@@ -149,31 +221,67 @@ export async function verifySignedBookPublication(
     if (state.status !== 'ready') throw new Error('Book view is not ready to certify the signed population');
     return state;
   };
+  const publisher = await import(
+    new URL('../../../../../scripts/performance/product-publication.mjs', import.meta.url).href
+  );
+  const consumers = await import('../../../src/search/consumer-name.ts');
+  const placement = async () => {
+    const lanes = await publisher.targets(pool, prefix, consumers);
+    if (!lanes.subject || !lanes.discovery) throw new Error('Unsettled catalogue generation');
+    const discovery = discoveryIndexName(prefix, lanes.discovery.generation);
+    const [subjectUuid, discoveryUuid] = await Promise.all([
+      readIdentityIndexIncarnation(search, lanes.subject.indexName),
+      readIdentityIndexIncarnation(search, discovery),
+    ]);
+    if (lanes.subject.uuid !== subjectUuid || lanes.discovery.uuid !== discoveryUuid)
+      throw new Error('Unexpected catalogue index incarnation');
+    return lanes;
+  };
+  const targets = await placement();
   const before = await current();
   const index = discoveryIndexName(prefix, before.generation);
+  if (before.generation !== targets.discovery.generation)
+    throw new Error('Current Discovery differs from the checked generation');
   for (let i = 0; i < ids.length; i += 128) {
     const batch = ids.slice(i, i + 128);
-    const expected = new Map(batch.map((id, j) => [id, label(i + j)]));
-    const { body } = await search.request<{
-      hits: { total: unknown; hits: { _source: { id: string; names: string[] } }[] };
-    }>('POST', '/' + index + '/_search', {
-      size: batch.length,
-      track_total_hits: true,
-      _source: ['id', 'names'],
-      query: {
-        bool: {
-          filter: [{ term: { owner: 'semantic' } }, { term: { kind: 'schema:Book' } }, { terms: { id: batch } }],
-        },
-      },
-    });
-    assertCompleteSearch(body);
-    if (!exactSearchWindow(body.hits.total, batch.length)) throw new Error('Incomplete indexed Book population');
-    for (const { _source: source } of body.hits.hits) {
-      const title = expected.get(source.id);
-      if (!title || !source.names.includes(title)) throw new Error('Unexpected indexed Book');
-      expected.delete(source.id);
+    for (const lane of ['discovery', 'subject'] as const) {
+      const physical = lane === 'subject' ? targets.subject.indexName : index;
+      const expected = new Map(batch.map((id, j) => [id, label(i + j)]));
+      const { body } = await search.request<{
+        hits: { total: unknown; hits: { _index: string; _id: string; _source: { id: string; names: string[] } }[] };
+      }>('POST', '/' + physical + '/_search', {
+        size: batch.length,
+        track_total_hits: true,
+        _source: ['id', 'names'],
+        query:
+          lane === 'subject'
+            ? { ids: { values: batch } }
+            : {
+                bool: {
+                  filter: [
+                    { term: { owner: 'semantic' } },
+                    { term: { kind: 'schema:Book' } },
+                    { terms: { id: batch } },
+                  ],
+                },
+              },
+      });
+      assertCompleteSearch(body);
+      if (!exactSearchWindow(body.hits.total, batch.length)) throw new Error('Incomplete indexed Book population');
+      for (const { _id, _index, _source: source } of body.hits.hits) {
+        const title = expected.get(source.id);
+        if (
+          _index !== physical ||
+          (lane === 'subject' && _id !== source.id) ||
+          !title ||
+          !Array.isArray(source.names) ||
+          !source.names.includes(title)
+        )
+          throw new Error('Unexpected indexed Book in ' + lane);
+        expected.delete(source.id);
+      }
+      if (expected.size) throw new Error('Signed Book is missing from ' + lane);
     }
-    if (expected.size) throw new Error('Signed Book is missing from the current Discovery index');
   }
   const after = await current();
   if (
@@ -182,5 +290,6 @@ export async function verifySignedBookPublication(
     after.releaseDigest !== before.releaseDigest
   )
     throw new Error('Book generation changed during signed population verification');
-  return { generation: after.generation, confirmed: ids.length };
+  if (!isDeepStrictEqual(await placement(), targets)) throw new Error('Catalogue changed during checks');
+  return { generation: after.generation, subjectGeneration: targets.subject.generation, confirmed: ids.length };
 }

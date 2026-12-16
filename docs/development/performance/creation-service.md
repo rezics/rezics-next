@@ -2106,6 +2106,43 @@ Compare a different division of the waiting room with fixed grants,
 connections and deadlines. Check adoption on the same population before
 attributing a difference to the division.
 
+### Does a catalogue grown online behave like a restored one?
+
+Start the [capacity check](../../../services/kernel/test/performance/book-capacity.test.ts)
+with `REZICS_CAPACITY_POPULATION=3500`. The default loads signed originals
+before worker activation. Add `REZICS_CAPACITY_LIVE_WIDTH=4` to open the
+worker, the first catalogue and the HTTP listener before adding those Books.
+Use one to six active requests, each with a different writer. Both schedules
+create the same Concept and 3,500 distinct revision-one Books through ordinary
+authenticated commands. Keep the live setup on the same listener, pool,
+worker and index generations as the following offers. Account for any
+required repair before scoring. Keep setup receipts outside the arrival clock.
+
+Record setup and publication in `population.json`. The setup clock starts
+after the initial 24 Books and writer provisioning. For live intake report
+the time until the listener is ready, HTTP response times including the
+Concept, the complete write span and the total time to confirm the catalogue.
+The [population check](../../../services/kernel/test/performance/support/signed-book-population.ts)
+matches every ID and title in bounded batches against both physical copies.
+Check their identities before and after, including the live Discovery release.
+This proves the starting inventory. It cannot certify per-original freshness
+during setup, public visibility under load or readiness after a restore.
+
+In the initial live trials, `catalogueFirstB` took 48.70 s for the writes
+and 290.87 s through preparation. `arrivalBudgetA` took 90.22 s and
+532.58 s respectively. The earlier restored A series spent 1,805.49 s
+in view preparation alone. These are different lifecycle operations on
+different deployments. Charge a restore to recovery and new arrivals to the
+running service. Neither substitutes for the other.
+
+After the live A setup, only one complete Search succeeded in the first
+90 seconds. There were 956 new PIT claims, 13,021 failed First calls and
+34 failed continuations. The next offers delivered 873 and 1,954 complete
+Search visits. All 13,155 originals met both physical deadlines. Only
+two of eleven acknowledged public probes found both results in time.
+Do not admit a service on the strength of a complete inventory alone.
+Retain [the whole service result](product-serving.md#can-one-machine-sustain-the-product).
+
 ### Can account verification overlap a full executor?
 
 At `e32b2080a9ccf` on C, keep six writers, one verifier, 48 Normal

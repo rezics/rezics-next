@@ -25,6 +25,7 @@ an earlier lost visit.
 | A, `residentLifeA2`, 24 plus 3,500 before activation | 90 | 2.01 / 56.97 / 57.33 | 6.20 | 0/3 |
 | B, `catalogueFirstB`, 24 plus 3,500 during live service | 90 | 100.87 / 100.83 / 98.77 | 151.28 | 2/3 |
 | B, `arrivalLedgerB`, live population and one entry cutoff | 90 | 98.81 / 100.94 / 98.99 | 151.24 | 1/3 |
+| A, [`arrivalBudgetA`](creation-service.md#does-a-catalogue-grown-online-behave-like-a-restored-one), live population and one entry cutoff | 90 | 41.79 / 49.86 / 51.03 | 0.01 | 0/3 |
 
 All rows offered 1,010 visits/s. [Visit ledger](models/window_service.csv) ·
 [Public probes](models/public_discovery.csv) · [Whole service](models/capacity_service.csv).
@@ -60,6 +61,27 @@ the allowance is 59.41 ms. Compare both with the [same measured cohort](models/c
 Reject a placement that only moves CPU while a writer still waits too long,
 one receiver accumulates debt, or recovery denies a reader the published result.
 The opening, the sustained intervals and the last publication all count.
+
+At `4f55203ca8fa8` on B, give PostgreSQL, the four listeners, the issuer and
+the observer CPUs 0–10. Run both publishers in the existing worker process
+and OpenSearch on 12–15, then repeat on a fresh deployment with those
+roles sharing 0–10. Keep the 15-core parent quota, durability, 24 starting
+Books, six active writers, 19 HTTP data sessions, 18 worker sessions and
+three 60-second offers of 1,010 visits/s. This comparison buys four logical
+CPUs. The hosts share storage and a local transport.
+
+| B, in execution order | Timely Create/s | Create p95, ms | Failed visits | Both by 15 s | Qualifying offers |
+| --- | --- | --- | ---: | ---: | ---: |
+| `placedProofB`, 11 plus 4 | 96.35 / 100.95 / 100.82 | 1,312 / 87 / 153 | 274 | 17,935/17,935 | 2/3 |
+| `placedSharedB`, 11 shared | 79.87 / 97.17 / 93.72 | 1,551 / 1,131 / 1,317 | 1,699 | 16,502/16,502 | 0/3 |
+
+At least one runnable task waited during 27–32% of the isolated intervals
+and 54% of the shared intervals. The isolated opening still refused a
+public probe and 274 creations. The last shared offer lost one public
+lookup after acknowledgement. Both arrangements served all three Detail
+and Search rate floors. A single deployment order leaves host activity,
+cold plans and startup differences unresolved. Neither result measures
+a cross-machine link or changes A's acceptance result.
 
 ## What should get cheaper as the index grows?
 

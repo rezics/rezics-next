@@ -13,7 +13,11 @@ import { discoveryKey, discoveryStatement } from '../support/released-discovery.
 import { workerTestEnv } from '../support/worker-env.ts';
 import { ListenerLeases } from './support/listener-leases.ts';
 import { waitForBookView } from './support/product-restoration.ts';
-import { seedSignedBookPopulation, verifySignedBookPublication } from './support/signed-book-population.ts';
+import {
+  seedSignedBookPopulation,
+  seedLiveBookPopulation,
+  verifySignedBookPublication,
+} from './support/signed-book-population.ts';
 
 const root = resolve(import.meta.dir, '../../../..');
 const rates = (process.env.REZICS_CAPACITY_RATE ?? '').split(',').map(Number);
@@ -30,6 +34,7 @@ const workerSessions = Number(process.env.KERNEL_WORKER_POOL_SIZE ?? 10);
 const relationSessions = Number(process.env.KERNEL_WORKER_RELATION_SESSIONS ?? 0);
 const label = process.env.REZICS_CAPACITY_RUN;
 const population = Number(process.env.REZICS_CAPACITY_POPULATION ?? 0);
+const liveWidth = Number(process.env.REZICS_CAPACITY_LIVE_WIDTH ?? 0);
 const preparationMs = population ? 4500000 : 720000;
 
 // A disposable clone can compare writer collisions at constant reader cost.
@@ -153,6 +158,9 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
     if (
       (label !== undefined && !/^[a-z0-9]{1,24}$/.test(label)) ||
       !Number.isSafeInteger(population) ||
+      !Number.isSafeInteger(liveWidth) ||
+      liveWidth < 0 ||
+      liveWidth > Math.min(6, writers, population) ||
       !Number.isSafeInteger(sessions) ||
       sessions < listeners ||
       sessions > 40 ||
@@ -246,9 +254,9 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
         );
       }
       console.info('Capacity writers', actors.length);
-      const extra = population
-        ? await seedSignedBookPopulation(driver, { writers: actors, count: population, keyPrefix: 'background' })
-        : undefined;
+      const started = performance.now();
+      const background = { writers: actors, count: population, keyPrefix: 'background' };
+      const extra = population && !liveWidth ? await seedSignedBookPopulation(driver, background) : undefined;
       if (extra) console.info('Capacity background originals', population, extra.writeMs, extra.analyzeMs);
       await fixtures.startIdentityWorker();
       const search = createOpenSearch(endpoint);
@@ -264,15 +272,32 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
         rmSync(trace.destination, { force: true });
         rmSync(trace.destination + '.failure', { force: true });
       }
-      if (extra) {
-        const { writeMs, analyzeMs, stats } = extra;
-        const proof = await verifySignedBookPublication(pool, search, runtime.searchPrefix, extra.ids);
-        console.info('Capacity indexed originals', proof.confirmed);
+      async function confirmPopulation(
+        load: Awaited<ReturnType<typeof seedSignedBookPopulation>> & {
+          receipts?: { count: number; p95Ms: number; maxMs: number };
+        },
+        activeMs?: number,
+      ) {
+        const { ids, writeMs, analyzeMs, stats, receipts } = load;
+        const proof = await verifySignedBookPublication(pool, search, runtime.searchPrefix, ids);
+        const rollout = {
+          schedule: liveWidth ? 'live' : 'before-worker',
+          width: liveWidth || 1,
+          activeMs,
+          readyMs: Math.round(performance.now() - started),
+          writeMs,
+          analyzeMs,
+          receipts,
+          confirmed: proof.confirmed,
+        };
+        console.info('Capacity indexed originals', JSON.stringify(rollout));
         writeFileSync(
           join(output, 'population.json'),
-          JSON.stringify({ population, writeMs, analyzeMs, stats, proof }),
+          JSON.stringify({ population, writeMs, analyzeMs, stats, proof, rollout }),
+          { mode: 0o600 },
         );
       }
+      if (extra) await confirmPopulation(extra);
       const profiles = join(output, 'profiles');
       if (profile) mkdirSync(profiles, { recursive: true, mode: 0o700 });
       const http = {
@@ -332,6 +357,13 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
         },
       );
       const origin = await readyListener(cli, out);
+      if (liveWidth) {
+        // Time the live intake and all required recovery separately from the fixed offer.
+        const activeMs = Math.round(performance.now() - started);
+        const intake = await seedLiveBookPopulation(driver, origin, background, liveWidth);
+        await waitForBookView(runtime.databaseUrl, pool, search, runtime.searchPrefix, preparationMs);
+        await confirmPopulation(intake, activeMs);
+      }
       const mod = new URL('../../../../scripts/performance/native-capacity.mjs', import.meta.url);
       const { nativeCapacity } = await import(mod.href);
       const failures: number[] = [];
