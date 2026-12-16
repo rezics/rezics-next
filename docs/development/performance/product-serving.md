@@ -8,6 +8,59 @@ Tune a component only when it can close a measured gap on a complete visit.
 [Product mix](../../goals/performance.capabilities.md#product-mix) ·
 [Release controls](../../goals/performance.md#acceptance) · [Unresolved outcomes](journey-status.md)
 
+## Can one machine sustain the product?
+
+**A has not passed the mixed gate.** Count an original once after an authorised,
+durable answer. Charge the same deployment for both deliveries, current disclosure
+and recovery. Score the three useful rates in the same interval. The least of
+Detail / 0.75, complete Search / 0.15 and timely Create / 0.10 limits the mix.
+Then apply the [failure and delivery checks](models/mixed_floors.py) to each
+interval, including opening and repeated load. A completed drain cannot repair
+an earlier lost visit.
+
+| Deployment and population | Seconds per offer | Timely creations/s, in order | Lowest complete Search/s | Qualifying offers |
+| --- | ---: | --- | ---: | ---: |
+| A, `serviceCurveA2`, 24, first three offers | 60 | 71.58 / 94.65 / 95.63 | 151.07 | 0/3 |
+| A, `activeIssueA`, 24 | 60 | 69.43 / 83.90 / 85.30 | 150.57 | 0/3 |
+| A, `residentLifeA2`, 24 plus 3,500 before activation | 90 | 2.01 / 56.97 / 57.33 | 6.20 | 0/3 |
+| B, `catalogueFirstB`, 24 plus 3,500 during live service | 90 | 100.87 / 100.83 / 98.77 | 151.28 | 2/3 |
+| B, `arrivalLedgerB`, live population and one entry cutoff | 90 | 98.81 / 100.94 / 98.99 | 151.24 | 1/3 |
+
+All rows offered 1,010 visits/s. [Visit ledger](models/window_service.csv) ·
+[Public probes](models/public_discovery.csv) · [Whole service](models/capacity_service.csv).
+On A the third minute lost 10.8% of the earlier creation rate across deployments.
+That difference cannot isolate a code change. The older restored opening at
+`0bd95e27929a0` delivered all 10,685 originals to both physical indexes within
+15 seconds and found only three of ten acknowledged public probes in time.
+Keep cold activation and live ingestion separate. The live B opening used the
+normal HTTP writer at width four, then checked the populated catalogue. The
+entry experiment charged verification and writer queueing to one cutoff.
+Neither B series sustained three qualifying offers.
+
+The [matched historical schedule](creation-service.md#how-much-of-the-original-deficit-is-gone)
+rose from 9.30 to 78.85 timely creations/s across builds, or 8.48×. The
+[10.06× recovery](creation-service.md#does-leaving-time-for-service-prevent-the-collapse)
+measured a single overloaded writer. Track that repair separately from sustained
+capacity, a tenfold improvement of the whole service and the deployment on A.
+
+### What would justify placing publication separately?
+
+Keep the ordinary transaction and one graph authority. A dedicated publisher can
+take worker and search engine CPU. The primary still pays for every query and
+commit it executes for either receiver. Report its database bill in full.
+Compare a fixed foreground CPU set shared by all roles to that same set with
+separate worker and engine CPUs. Charge the added CPUs. Then price every database
+flight and the foreground search calls across the link. Local isolation can test
+contention. It cannot establish network performance or qualify extra hardware
+against the single-host gate.
+
+At six active writer places, 100 timely creations/s allow 60 ms held per timely
+reply, including the occupied time spent on failed attempts. At all 101 offered
+the allowance is 59.41 ms. Compare both with the [same measured cohort](models/cohort_service.csv).
+Reject a placement that only moves CPU while a writer still waits too long,
+one receiver accumulates debt, or recovery denies a reader the published result.
+The opening, the sustained intervals and the last publication all count.
+
 ## What should get cheaper as the index grows?
 
 The return on a [contribution](../../README.md#why-rezics-exists) grows when people
