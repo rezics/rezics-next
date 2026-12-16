@@ -2929,8 +2929,13 @@ those bytes and reopen once under the same deadline. First takes an ordinary
 opening. Next follows the caller's original signed rank. Assemble the requested
 facets for the replacement page.
 
-The [issuer](http/public-book-issuers.ts) lets the first stock roster enroll as
-usual. Further identical anonymous Firsts on that listener may wait for the
+The [issuer](http/public-book-issuers.ts) lets the stock roster enroll as
+usual for a predicate without a prior publication. With at least three Normal
+permits, a replacement issuer for a previously published predicate can open
+alone. Offer paid waits even to identical Firsts arriving before its stock
+roster seals. Use ordinary stock whenever a wait cannot be funded.
+
+Further identical anonymous Firsts on that listener may wait for the
 real issuer's signed Next. Each original waiting before admission takes a Normal
 queue position, with at most half the Normal waiting room shared across all
 issuers. This wait holds no permit. All issuer waits hold no database connection

@@ -1008,10 +1008,18 @@ export function searchRoutes<App>(
               return finish ? retained().finally(finish) : retained();
             }
             const cold = async () => {
-              if (!includeEligibility || bookRankOpenings.enrolling(admission, request)) return openRank(request);
+              if (!includeEligibility) return openRank(request);
+              // Give a replacement issuer the first chance to complete the
+              // pair alone. Fund every other arrival or use ordinary stock.
+              const enrolling = bookRankOpenings.enrolling(admission, request);
+              const replacing =
+                enrolling &&
+                publicBookIssuers.replacing(admission, request) &&
+                publicBooks.previouslyPublished(request);
+              if (enrolling && !replacing) return openRank(request);
               const position = publicBookIssuers(admission, request, job);
               if (!position) {
-                if (!publicBooks.previouslyPublished(request)) return openRank(request);
+                if (!replacing && !publicBooks.previouslyPublished(request)) return openRank(request);
                 const handoff = publicBookIssuers.handoff(admission, request, job);
                 if (!handoff) return openRank(request);
                 return (await published(request, handoff)) ?? openRank(request);

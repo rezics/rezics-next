@@ -1621,24 +1621,33 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       expect(queries(sessionName)).toHaveLength(1);
       if (!loseFresh) expect(queries(sharedOpeningRead)).toHaveLength(1);
     }
-    // The previous First retired the latest locator. Once the next stock
-    // roster seals, four single waits fill this issuer's queue share.
-    // The two extra visitors must not open a second physical PIT.
+    // Only the replacement issuer should need to finish an ordinary pair.
+    // Three followers arrive while the roster is open and three after it
+    // seals. Four take single waits and the last two share a separate grant.
     {
+      const starting = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
       const closing = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
       const from = observations.length;
-      const overflow = spyOn(PublicBookSessions.prototype, 'previouslyPublished');
+      const history = spyOn(PublicBookSessions.prototype, 'previouslyPublished');
+      pauseOpening = starting;
       pauseFinal = closing;
       const opening = send(1, undefined, 'distinct', receiver);
-      let following: Promise<Awaited<ReturnType<typeof send>>[]>;
-      try {
-        await reach(closing.reached.promise, 'Missing replacement First closing read', 2_000);
-        following = Promise.all(Array.from({ length: 6 }, () => send(1, undefined, 'distinct', receiver)));
+      const following: ReturnType<typeof send>[] = [];
+      const arrive = async (checks: number) => {
+        for (let i = 0; i < 3; i++) following.push(send(1, undefined, 'distinct', receiver));
         const until = performance.now() + 500;
-        while (overflow.mock.calls.length < 2 && performance.now() < until) await Bun.sleep(1);
-        expect(overflow.mock.calls).toHaveLength(2);
+        while (history.mock.calls.length < checks && performance.now() < until) await Bun.sleep(1);
+        expect(history.mock.calls).toHaveLength(checks);
+      };
+      try {
+        await reach(starting.reached.promise, 'Missing replacement First opening', 2_000);
+        await arrive(3);
+        starting.released.resolve();
+        await reach(closing.reached.promise, 'Missing replacement First closing read', 2_000);
+        await arrive(5);
       } finally {
-        overflow.mockRestore();
+        history.mockRestore();
+        starting.released.resolve();
         closing.released.resolve();
       }
       const opened = await opening;
@@ -1648,7 +1657,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       expect(end.response.status, end.detail).toBe(200);
       expect(end.body.next).toBeNull();
       expect(end.body.bookDisclosureChecked).toBeTrue();
-      const followers = await following;
+      const followers = await Promise.all(following);
       const events = observations.slice(from).map(({ observation }) => observation);
       expect(events.filter((o) => o.result === 'pit_opened')).toHaveLength(1);
       expect(events.filter((o) => o.result === 'session_sealed')).toHaveLength(1);

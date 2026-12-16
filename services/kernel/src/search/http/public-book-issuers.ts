@@ -22,7 +22,7 @@ const returnGapMs = 50;
 export function createPublicBookIssuers() {
   const lanes = new WeakMap<Admission, Lane>();
 
-  /** The existing stock group gets its full enrollment window first.
+  /** A first publication keeps the full stock enrollment window.
    * Excess First requests can wait on one exact opening without taking a PG
    * connection, a Normal permit, another principal's authority or a new deadline. */
   function enter(
@@ -130,6 +130,9 @@ export function createPublicBookIssuers() {
 
   return Object.assign(enter, {
     handoff,
+    replacing(admission: Admission, request: string) {
+      return admission.normalConcurrency >= 3 && lanes.get(admission)?.attempts.has(request) === true;
+    },
     // Any actual matching promotion can end the wait, including a sibling
     // returning before the visitor who originally opened this handoff.
     published(admission: Admission, request: string) {
