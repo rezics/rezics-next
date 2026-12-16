@@ -1,7 +1,8 @@
 import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { walkProcessEnvironment } from '../../../scripts/walk-stack.ts';
-import { createPool } from '../src/database/pool.ts';
+import { createPool, withQueryAccounting } from '../src/database/pool.ts';
+import ensureCheckpoint from '../src/events/ensure-checkpoint.sql';
 import { projectBatch, readBatch, type Envelope } from '../src/events/log.ts';
 import { relayConcurrencyForPool, startRelays, type Relay } from '../src/events/relays.ts';
 import scanPartitions from '../src/events/scan-partitions.sql';
@@ -294,7 +295,6 @@ test('projectBatch reads progress from a competing checkpoint insert', async () 
   const first = await append(partition);
   const second = await append(partition);
   const locker = await admin.connect();
-  let batch: ReturnType<typeof projectBatch> | undefined;
   try {
     await locker.query('BEGIN');
     await locker.query(
@@ -302,22 +302,41 @@ test('projectBatch reads progress from a competing checkpoint insert', async () 
        SELECT partition_no, $2, epoch, $3 FROM core.partition WHERE partition_no = $1`,
       [partition, consumer, first],
     );
-    batch = projectBatch(pool, { consumer, partition, apply: async () => {} });
-    void batch.catch(() => {});
-    await until(async () => {
-      const { rows } = await locker.query<{ blocked: boolean }>(
-        `SELECT EXISTS (
-           SELECT 1 FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
-         ) AS blocked`,
-      );
-      return rows[0]!.blocked;
-    }, 2000);
-    await locker.query('COMMIT');
-    expect(await batch).toEqual({ status: 'read', envelopes: 1, position: second });
+    // An uncommitted peer must yield busy. Racing its 1 ms enrollment
+    // timeout by polling pg_locks can miss the entire wait.
+    const applied: bigint[] = [];
+    const options = {
+      consumer,
+      partition,
+      async apply(envelopes: readonly Envelope[]) {
+        applied.push(...envelopes.map((event) => event.position));
+      },
+    };
+    expect(await projectBatch(pool, options)).toEqual({ status: 'busy' });
+    expect(applied).toEqual([]);
+    let raced = false;
+    const batch = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        async query(sql, _, dispatch) {
+          // Commit after the empty observation and before INSERT ON CONFLICT.
+          if (sql === ensureCheckpoint['~standard'].query.text) {
+            expect(raced).toBe(false);
+            await locker.query('COMMIT');
+            raced = true;
+          }
+          return dispatch();
+        },
+      },
+      () => projectBatch(pool, options),
+    );
+    expect(raced).toBe(true);
+    expect(batch).toEqual({ status: 'read', envelopes: 1, position: second });
+    expect(applied).toEqual([second]);
+    expect(await checkpoint(consumer, partition)).toBe(String(second));
   } finally {
     await locker.query('ROLLBACK');
     locker.release();
-    await batch?.catch(() => {});
   }
 });
 
