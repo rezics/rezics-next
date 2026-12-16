@@ -295,11 +295,14 @@ test('native identity birth, control-home changes and redirects retire title cur
   // Restoring the value cannot restore the original row's insertion
   // transaction. Admission requires two intact native birth proofs.
   expect((await readMapping()).rows).toEqual([{ controlHome, initial: false }]);
-  const identity = await createSubject(`Redirected title ${randomUUID()}`);
-  const survivor = await createSubject(`Surviving title ${randomUUID()}`);
+  const first = await createSubject(`First title ${randomUUID()}`);
+  const second = await createSubject(`Second title ${randomUUID()}`);
   const beforeMerge = await currentBasis();
-  const redirected = identity < survivor ? identity : survivor;
-  const kept = identity < survivor ? survivor : identity;
+  // Without an explicit choice the smaller ID survives, regardless of input order.
+  const kept = first < second ? first : second;
+  const redirected = first < second ? second : first;
+  const prior = await currentTitle(redirected);
+  expect(prior.entries[0]).toMatchObject({ subjectId: redirected, sourceId: redirected });
   const merged = await driver.request(
     'acceptor',
     'POST',
@@ -322,9 +325,10 @@ test('native identity birth, control-home changes and redirects retire title cur
     'SELECT target::text AS terminal FROM semantic.redirect WHERE subject_id=$1',
     [redirected],
   );
-  expect(redirectRow.rows).toHaveLength(1);
+  expect(redirectRow.rows).toEqual([{ terminal: kept }]);
   const observed = await currentTitle(redirected);
-  expect(observed.entries[0]).toMatchObject({ subjectId: redirected, sourceId: redirectRow.rows[0]!.terminal });
+  expect(observed.basis).not.toBe(prior.basis);
+  expect(observed.entries[0]).toMatchObject({ subjectId: redirected, sourceId: kept });
 }, 240_000);
 
 test('native lifecycle writes retire title basis and lineage fences stop observation', async () => {
