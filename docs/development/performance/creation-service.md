@@ -2461,3 +2461,81 @@ retries, full CPU, public visits and both deadlines.
 Run `python3 -B models/cohort_service.py` with [writer grant](models/writer_grants.py)
 arguments `NAME=RETURNED_DIRECTORY` for `cohortCostA`, `cohortCostB` and
 `cohortCostC`.
+
+### Why can a thousand visits still leave creation short?
+
+Keep a complete [contribution](knowledge-change.md#how-much-work-must-a-replacement-remove)
+as the unit of capacity. At `0c51104e248fd`, `isolatedA` arm 2 served
+1,003.27 timely visits/s for 45 seconds. The three rates were 757.11,
+151.16 and 95.00. The lower of the three proportional rates is 950/s.
+Of 45,450 scheduled visits, 199 failed, 104 finished late and none missed
+their start. All 4,351 physical originals reached both indexes within
+6.026 s. All four public probes found both copies. The 4,275 timely
+creations fell 225 short of the 4,500 required. The creation p95 and
+p99 were 1,228.75 and 1,376 ms.
+
+This is a diagnostic **control** arm with the earlier lock policy.
+The 950/s is 10.22 times the earlier 93/s on A. Demand, duration,
+population, workers, listener budgets and build changed. Keep the
+[matched schedule](#how-much-of-the-original-deficit-is-gone) comparison
+separate. This result cannot attribute a tenfold gain or establish the
+launch rate. All 19,062 originals across the five offers met the physical
+deadline. Three public creation probes were rejected and one of the 18
+acknowledged probes failed to find both copies in time.
+
+With `ceilingA` at `f07e49f019642`, transfer a Normal permit from each
+entry listener to the creation listener and add two creation sessions.
+This funds 8 + 8 + 24 + 8 Normal places and 4 + 4 + 4 + 9 sessions.
+Park two creation clients while idle between offers to run the six-place
+controls. The [observed widths](models/writer_grants.csv) were 6, 8, 6,
+6 and 8. The eight-place arms cost 118.01 and 132.80 paid ms per timely
+creation against a budget of 80. Search fell to 134.76 and 53.49/s.
+The intermediate controls also failed at 87.30 and 94.89 ms against 60.
+Retain the six-place allocation. More active creators could increase
+completed work only if their combined cost fits the full service.
+
+### What did the standalone progress read cost?
+
+Compare only the [released reads](../../../services/kernel/src/events/README.md#shared-changes-at-discovery)
+under the two commit policies. Enrollment, the signed transaction, receiver
+effects and every durable advance keep their policies. The first diagnostic
+on C wrapped the lock-only read in a transaction and rolled it back before
+any application. This saved time inside the read but added two exchanges.
+One of its 8,879 completed reads in arm 1 started outside the sampling
+interval. The next comparison changed only the local setting within the
+implicit transaction. Both publishers acknowledged the assignment before
+each offer. All captured starts and completions reconcile on that comparison.
+
+The [intake ledger](models/relay_intake.csv) includes the first use and
+all unsuccessful offers. Sum the elapsed time of completed statements
+through drain and divide by physical originals. Independent statements
+overlap. COMMIT covers explicit worker commits. The last time column
+excludes BEGIN, ROLLBACK, COMMIT and the two reads. It can include other
+implicitly committed statements.
+
+| Host, arm | Lock-only policy | Read ms | COMMIT ms | Other ms | Timely creates/s | Both within 15 s / physical |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| C 1 | Wait | 47.04 | 76.26 | 102.11 | 99.40 | 984 / 4,001 |
+| C 2 | Local | 1.70 | 90.74 | 129.24 | 92.43 | 594 / 3,772 |
+| C 3 | Local | 1.59 | 100.61 | 143.60 | 88.30 | 633 / 3,634 |
+| C 4 | Wait | 67.05 | 98.89 | 148.19 | 81.00 | 376 / 3,355 |
+| A 1 | Local | 3.44 | 18.28 | 83.56 | 72.93 | 3,387 / 3,387 |
+| A 2 | Wait | 8.25 | 16.96 | 61.73 | 95.00 | 4,351 / 4,351 |
+| A 3 | Wait | 9.50 | 19.55 | 65.90 | 91.84 | 4,240 / 4,240 |
+| A 4 | Local | 3.88 | 23.35 | 72.07 | 88.13 | 4,029 / 4,029 |
+
+On C the per-read cost fell from 20.73 and 22.69 ms to 0.70 and 0.68.
+One interrupted worker flight in C4 remains unpriced. Other work took
+longer as the catalogue grew. These clocks account for the remaining work
+without establishing why its price changed. Keep the smaller lock-only
+cost separate from the delivery decision. Earlier `lockReleaseC` arm 1
+met the three API rates with zero failures. Only 1,345 of 4,044 originals
+met the physical deadline and two of three probes found both copies.
+
+Use `python3 -B models/relay_intake.py` with the [grant](models/writer_grants.py)
+directory arguments for `lockReleaseC`, `isolatedC` and `isolatedA`. Through
+these offers, [the full join](models/mixed_floors.py) covers 166 A, 123 B and
+55 C offers. The 13 complete B windows cover 68,794 physical originals and
+101 probes. They include `firstWitnessB`, a separate 40 s mixed check
+after 1,410.552 s of preparation with 3,500 additional originals. No A or C
+window passes all checks. The long preparation remains a separate cost.
