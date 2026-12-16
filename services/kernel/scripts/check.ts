@@ -1413,7 +1413,7 @@ async function main(): Promise<void> {
     reyloConfig = writeReyloProject(reyloDirectory, url.replace(/\/rezics(?=\?)/, `/${ANALYSIS_DATABASE}`));
     process.stdout.write(`Kernel SQL analysis cache unavailable; analysing every statement in this run.\n`);
   }
-  const analysisEnvironment = { ...env, REYLO_CONFIG: reyloConfig };
+  const analysisEnvironment: NodeJS.ProcessEnv = { ...env, REYLO_CONFIG: reyloConfig };
   const compilerConfig = reyloConfig;
   const compilerEntriesBefore = reyloEntryCount(compilerConfig);
 
