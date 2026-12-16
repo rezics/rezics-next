@@ -179,7 +179,7 @@ classes:
     class_uri: wd:Q209163
     description: >-
       An independently referable expansion or add-on work, including downloadable content.
-      A download, patch or bundled asset without its own work identity does not create a subject.
+      Only an independent work qualifies as an add-on. Use Package for distribution and CreativeAsset for reusable content.
       Link the add-on to its base game with expansionOf; releases use VideoGameRelease and exampleOfWork.
       Class source: https://www.wikidata.org/wiki/Q209163. Downloadable content is a form of add-on:
       https://www.wikidata.org/wiki/Q1066707. Facets follow https://bgm.tv/game/browser,

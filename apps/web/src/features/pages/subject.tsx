@@ -3,6 +3,8 @@ import { PageStreamHeadingContext } from './view-heading';
 import { selectedStreamDocument } from './subject-streams';
 import './subject-page-render-binding';
 import { SubjectArtworkSession } from '../catalogue/subject-artwork/session';
+import { AssetDiscovery, AssetOverview } from './asset-overview';
+import { isAssetProfile } from './asset-publication';
 import { PlatformOverview } from './platform-overview';
 import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/index';
 import { WorkNamesEntry } from '../catalogue/work-names/entry';
@@ -1886,6 +1888,16 @@ export function SubjectPage({
                           {m.atlas_entry_subject()}
                         </a>
                         <SubjectGeographyEntry subjectId={read.subject.id} locale={locale} zone={geographyZone} />
+                        {!read.account &&
+                          !isAssetProfile(read.subject.type) &&
+                          read.subject.context === factsContext && (
+                            <AssetDiscovery
+                              subject={read.subject}
+                              locale={locale}
+                              realm={realm}
+                              definitions={subjectCatalogueTagDefinitions(read.subject, page.catalogue)}
+                            />
+                          )}
                       </div>
                     )}
                     {overview && recipeReturnInput.kind !== 'absent' && (
@@ -1955,6 +1967,28 @@ export function SubjectPage({
                         {mangaReading}
                       </>
                     )}
+                    {overview &&
+                    !framed &&
+                    read &&
+                    !page.account &&
+                    !read.account &&
+                    workReturn &&
+                    isAssetProfile(read.subject.type) &&
+                    read.subject.context === factsContext ? (
+                      <AssetOverview
+                        subject={read.subject}
+                        related={read.related}
+                        definitions={subjectCatalogueTagDefinitions(read.subject, page.catalogue)}
+                        locale={locale}
+                        reader={publicationReader}
+                        link={ContextLink}
+                        returnTo={workReturn}
+                        detailsHref={viewHref('details')}
+                        galleryHref={viewHref('gallery')}
+                        realm={realm}
+                        viewer={page.requestedReader}
+                      />
+                    ) : null}
                     {overview &&
                     read?.subject.type === 'rezics:Platform' &&
                     !page.account &&

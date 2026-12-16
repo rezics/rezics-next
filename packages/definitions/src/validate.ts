@@ -414,7 +414,11 @@ export function checkSubjectRelease(
       for (const error of errors) for (const field of issuePointers(error)) add(pointer + field.pointer, field.code);
       return;
     }
-    if ((id === 'rezics:purchaseUrl' || isGameDestinationProperty(id)) && !catalogueDestinationUrl(content)) {
+    if (
+      (['rezics:purchaseUrl', 'schema:contentUrl', 'schema:license', 'schema:acquireLicensePage'].includes(id) ||
+        isGameDestinationProperty(id)) &&
+      !catalogueDestinationUrl(content)
+    ) {
       add(pointer, 'invalid_format');
       return;
     }
@@ -504,7 +508,11 @@ export function checkSubjectRelease(
       if (!property.multivalued && index > 0) add(pointer, 'out_of_range');
       checkValue(statement, property, id, pointer, true);
       checkGameRequirement(id, statement, pointer, add);
-      if (id === 'rezics:softwareLicense' && record(statement.value) && statement.value.type === 'value') {
+      if (
+        ['rezics:softwareLicense', 'rezics:licenseName', 'schema:license'].includes(id) &&
+        record(statement.value) &&
+        statement.value.type === 'value'
+      ) {
         const cited =
           Array.isArray(statement.references) &&
           statement.references.some(
@@ -525,9 +533,14 @@ export function checkSubjectRelease(
       if (Array.isArray(statement.qualifiers)) {
         // A listing identifies one platform item in one market. Ambiguous links cannot be promoted to Buy.
         const listing = id === 'rezics:distributedOn' ? new Set<string>() : undefined;
+        let constrained = false;
         statement.qualifiers.forEach((qualifier, j) => {
           const path = `${pointer}/qualifiers/${j}`;
           checkPart(qualifier, path, property.qualifiers);
+          if (propertyId(qualifier) === 'rezics:versionConstraint') {
+            if (constrained) add(`${path}/property/id`, 'out_of_range');
+            constrained = true;
+          }
           if (!listing) return;
           const key = propertyId(qualifier);
           if (!key) return;

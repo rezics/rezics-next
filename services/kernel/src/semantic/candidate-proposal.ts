@@ -31,6 +31,7 @@ import { declareCommandHistory } from '../history/application/index.ts';
 import { asUniqueContention, PROPOSAL_UNIQUE_CONTENTION_CONSTRAINTS } from './candidate-command.ts';
 import { expandSlot } from './slots.ts';
 import { contentLifecycleOf } from './adapters/ports.ts';
+import { isArtworkProperty } from './subject-artwork.ts';
 import { checkAuthoredValues } from './candidate-authored.ts';
 
 const CANDIDATE_NS = '3c62c392-7c55-4fda-bf16-13b4853e7598';
@@ -134,7 +135,7 @@ export async function writeProposal(tx: CommandTransaction, transactionId: strin
     options.expectedRevision !== undefined &&
     record(statement) &&
     record(statement.property) &&
-    statement.property.id === 'schema:image' &&
+    isArtworkProperty(statement.property.id) &&
     record(statement.value) &&
     statement.value.type === 'value' &&
     typeof statement.value.content === 'string' &&

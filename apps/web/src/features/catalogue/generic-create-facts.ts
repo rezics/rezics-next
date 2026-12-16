@@ -148,7 +148,7 @@ export function genericCreateFactDefinitions(
 
 export function canAddGenericFact(facts: GenericCreateFact[], definition: PropertyDefinition | undefined): boolean {
   if (!definition || facts.length >= factLimit) return false;
-  const current = facts.filter((fact) => fact.property === definition.iri).length;
+  const current = facts.filter((fact) => fact.definition.iri === definition.iri).length;
   return definition.multivalued || current === 0;
 }
 

@@ -21,7 +21,7 @@ export function StatementCorrectionLink({
   const { state } = useSession();
   if (
     state !== 'signed-in' ||
-    (!(property === 'schema:image' && datatype === 'media') &&
+    (!(['schema:image', 'rezics:galleryImage'].includes(property) && datatype === 'media') &&
       !['string', 'external-id', 'url', 'monolingualtext', 'time', 'quantity'].includes(datatype)) ||
     ['schema:name', 'schema:alternateName', 'schema:description'].includes(property)
   )
@@ -32,7 +32,7 @@ export function StatementCorrectionLink({
       className="ms-2 inline-flex items-center text-sm text-primary underline-offset-4 hover:underline"
       href={`${href}/edit?${new URLSearchParams({ property, statement })}`}
     >
-      {property === 'schema:image'
+      {datatype === 'media'
         ? m.editor_media_image_properties({}, { locale: locale as never })
         : m.correction_title({}, { locale: locale as never })}
     </a>

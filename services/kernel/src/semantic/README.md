@@ -1787,8 +1787,9 @@ when fitting a source into another frame.
 
 The ordinary summary chooses an explicit cover first, otherwise an unqualified image. Preferred
 rank wins within either group. Other roles cannot displace that image or prevent representative
-edition fallback. A cited correction may reuse a currently disclosed image belonging to the
-same Subject. The command binds that selection to the observed revision, rechecks its Content
+edition fallback. A cited correction for either `schema:image` or `rezics:galleryImage` may
+reuse a currently disclosed image belonging to the same Subject. Gallery corrections keep their own
+caption, ordering, purpose and spoiler qualifiers. Only `schema:image` offers role and crop controls. The command binds that selection to the observed revision, rechecks its Content
 reference and rejects nested media. Adding new files still requires the sourced Content claim.
 Normal proposal, acceptance and adoption apply. To keep multiple roles, select their individual
 candidates together. A local Post override never edits these selections.

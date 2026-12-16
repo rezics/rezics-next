@@ -39,7 +39,9 @@ export function TypeDirectoryPicker({
   onSelectionChange: (type: CreateType | null) => void;
   onPendingChange: (pending: boolean) => void;
   onDescriptorState?: (typeId: string, state: 'reading' | 'current' | 'missing' | 'unavailable' | 'unadmitted') => void;
-  children?: ReactNode;
+  children?:
+    | ((choose: (typeId: string, opener: HTMLButtonElement) => void, disabled: boolean) => ReactNode)
+    | undefined;
   offered?: readonly CreateType[];
   unavailable?: readonly string[];
   admitType?: (type: CreateType) => boolean;
@@ -351,18 +353,13 @@ export function TypeDirectoryPicker({
               </SelectContent>
             </Select>
           </div>
-          <Button
-            type="button"
-            className="ui-control"
-            disabled={disabled}
-            onClick={runSearch}
-          >
+          <Button type="button" className="ui-control" disabled={disabled} onClick={runSearch}>
             <Search aria-hidden />
             {m.catalogue_create_type_search_action({}, options)}
           </Button>
         </div>
 
-        {children && searchState === 'idle' && children}
+        {searchState === 'idle' && children?.(readDescriptor, disabled || selectionPending)}
         {searchState !== 'idle' && (
           <section
             aria-label={m.catalogue_create_type_results({}, options)}

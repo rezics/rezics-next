@@ -89,3 +89,42 @@ television:
   filter:
     type:
       in: ['schema:TVSeason', 'schema:Episode']
+assets:
+  labels:
+    en: Creative assets and versions
+    zh-Hant: 創作素材與版本
+    zh-Hans: 创作素材与版本
+    ja: 制作素材とバージョン
+    ko: 창작 소재 및 버전
+    de: Kreativmaterial und Versionen
+    fr: Ressources créatives et versions
+    es: Recursos creativos y versiones
+  filter:
+    type:
+      in: ['rezics:CreativeAsset', 'rezics:AssetVersion']
+packages:
+  labels:
+    en: Packages and releases
+    zh-Hant: 套件與發行版
+    zh-Hans: 软件包与发行版
+    ja: パッケージとリリース
+    ko: 패키지 및 릴리스
+    de: Pakete und Versionen
+    fr: Paquets et versions
+    es: Paquetes y versiones
+  filter:
+    type:
+      in: ['rezics:Package', 'rezics:PackageRelease']
+game-elements:
+  labels:
+    en: Game elements
+    zh-Hant: 遊戲元素
+    zh-Hans: 游戏元素
+    ja: ゲーム要素
+    ko: 게임 요소
+    de: Spielelemente
+    fr: Éléments de jeu
+    es: Elementos de juego
+  filter:
+    type:
+      in: ['rezics:GameElement']

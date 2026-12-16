@@ -42,7 +42,7 @@ export function cataloguePageMetadata(
   digest: string | undefined,
   type: string,
 ): CataloguePageMetadata | undefined {
-  const platform = type === 'rezics:Platform';
+  const standalone = type === 'rezics:Platform' || type === 'rezics:GameElement';
   const candidate = [
     ...catalogueFileTypes,
     ...catalogueGroupTypes,
@@ -66,7 +66,7 @@ export function cataloguePageMetadata(
   const work = release !== undefined && typeIsA(release, type, 'schema:CreativeWork');
   if (
     !candidate &&
-    !platform &&
+    !standalone &&
     !file &&
     !group &&
     !music &&
@@ -81,7 +81,7 @@ export function cataloguePageMetadata(
   if (!release || !digest) return { state: 'unavailable', type, directions: [] };
   if (
     !release.types[type] ||
-    (!platform &&
+    (!standalone &&
       !file &&
       !group &&
       !music &&

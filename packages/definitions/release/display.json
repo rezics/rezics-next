@@ -60,6 +60,56 @@
       "zh-Hans": "包含各季和各集的电视动画作品系列，与某一具体发行版分开。",
       "zh-Hant": "包含各季與各集的電視動畫作品系列，與某個具體發行版分開。"
     },
+    "rezics:AssetVersion": {
+      "de": "Eine konkrete Überarbeitung mit eigenen Dateien, Lizenzbedingungen und Angaben zur Kompatibilität.",
+      "en": "A distinct revision of an asset. Its files, rights and compatibility can differ from other revisions.",
+      "es": "Una revisión específica del recurso con sus propios archivos, derechos y datos de compatibilidad.",
+      "fr": "Une révision précise de la ressource avec ses fichiers, ses droits et sa compatibilité.",
+      "ja": "素材の特定の改訂版。ファイル、ライセンス、互換性はバージョンごとに記録できます。",
+      "ko": "소재의 특정 개정판입니다. 파일, 라이선스 및 호환성을 버전별로 기록합니다.",
+      "zh-Hans": "素材的一次具体修订，可以单独记录文件、许可和兼容性。",
+      "zh-Hant": "某份素材的一次具體修訂，可分別記錄檔案、授權與相容性。"
+    },
+    "rezics:CreativeAsset": {
+      "de": "Ein eigenständig verwendbares Modell, ein Effekt, eine Oberfläche oder anderes Material. Dateien und Pakete haben eigene Einträge.",
+      "en": "A reusable creation with its own identity, independent of the works using it, its files and distribution.",
+      "es": "Un modelo, efecto, interfaz u otra creación que se puede citar y reutilizar. Los archivos y paquetes tienen sus propias fichas.",
+      "fr": "Un modèle, un effet, une interface ou une autre création réutilisable. Les fichiers et les paquets ont leurs propres fiches.",
+      "ja": "モデル、エフェクト、UI など、単独で参照して再利用できる制作物。作品やファイルとは別に記録します。",
+      "ko": "모델, 효과, UI처럼 따로 식별하고 재사용할 수 있는 창작물입니다. 작품과 파일은 별도로 기록합니다.",
+      "zh-Hans": "可独立引用和复用的模型、特效、界面或其他创作素材。作品、文件和软件包各有自己的条目。",
+      "zh-Hant": "可獨立引用及重用的模型、特效、介面或其他創作素材。作品、檔案與套件各有自己的條目。"
+    },
+    "rezics:GameElement": {
+      "de": "Ein Gegenstand, eine Fähigkeit oder eine Mechanik im Spiel mit möglichen Bild- und Tondarstellungen.",
+      "en": "A named in-game object, ability or feature that can have several visual and audio representations.",
+      "es": "Un objeto, habilidad o mecánica del juego que puede tener varias representaciones visuales o sonoras.",
+      "fr": "Un objet, une compétence ou un mécanisme du jeu pouvant avoir plusieurs représentations visuelles ou sonores.",
+      "ja": "アイテムやスキルなど、複数の画像や音声で表現できるゲーム内の要素です。",
+      "ko": "여러 이미지나 소리로 표현할 수 있는 게임 속 사물, 기술 또는 기능입니다.",
+      "zh-Hans": "有名称的游戏对象、技能或机制，可对应多份视觉和音频素材。",
+      "zh-Hant": "有名稱的遊戲物件、技能或機制，可對應多份視覺與音訊素材。"
+    },
+    "rezics:Package": {
+      "de": "Eine Einheit zur Verteilung, etwa eine Mod, ein Plug-in, ein DLC oder ein Ressourcenpaket.",
+      "en": "A distributable unit such as a mod, plug-in, DLC or resource pack, across releases.",
+      "es": "Una unidad de distribución como un mod, complemento, contenido descargable o paquete de recursos.",
+      "fr": "Une unité de distribution telle qu’un mod, un module, un contenu additionnel ou un pack de ressources.",
+      "ja": "MOD、プラグイン、追加コンテンツ、リソースパックなどの配布単位。複数のリリースをまとめます。",
+      "ko": "모드, 플러그인, DLC, 리소스 팩 등 여러 릴리스를 아우르는 배포 단위입니다.",
+      "zh-Hans": "可分发的模组、插件、追加内容或资源包，涵盖各发行版。",
+      "zh-Hant": "可供分發的模組、外掛、追加內容或資源包，涵蓋各發行版。"
+    },
+    "rezics:PackageRelease": {
+      "de": "Eine veröffentlichte Paketversion mit eigenen Inhalten und Abhängigkeiten.",
+      "en": "One published version of a package with its own contents and dependency declarations.",
+      "es": "Una versión publicada del paquete con su propio contenido y dependencias.",
+      "fr": "Une édition publiée du paquet avec son contenu et ses dépendances.",
+      "ja": "パッケージの特定の公開版。収録内容や依存関係はリリースごとに記録します。",
+      "ko": "특정 버전의 패키지입니다. 해당 릴리스의 구성과 의존성을 기록합니다.",
+      "zh-Hans": "软件包的一个发行版，记录该版的内容和依赖。",
+      "zh-Hant": "套件的一個發行版，可記錄該版的內容與依賴。"
+    },
     "bf:Instance": {
       "de": "Eine identifizierte veröffentlichte Buchausgabe, etwa eine bestimmte Übersetzung; getrennt vom persönlichen Exemplar.",
       "en": "An identified published edition of a book work, such as a particular translation; separate from a personal copy.",

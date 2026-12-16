@@ -8,6 +8,8 @@ import {
   lookupEditionsByIsbn,
   prepareCitedProposal,
   submitCitedProposal,
+  submitImageProposal,
+  type ImageProposal,
   type CitedStatementInput,
 } from '@rezics/importer/on-demand';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -196,4 +198,86 @@ test('acquisition refuses oversized responses and non-regular input without incl
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test('a gallery import claims only its available image and carries the exact source into review', async () => {
+  const source = {
+    source: 'studio',
+    external_id: 'lantern',
+    field_group: 'cover' as const,
+    record_revision: '1',
+    converter_revision: '1',
+    digest: 'a'.repeat(64),
+  };
+  const references = [
+    { parts: [{ property: { id: 'schema:url' }, value: { type: 'value' as const, content: citation } }] },
+  ];
+  const input: ImageProposal = {
+    property: 'rezics:galleryImage',
+    idempotencyKey,
+    request: {
+      containerId: edition,
+      sourceUrl,
+      credit: {
+        rightsHolder: 'Studio',
+        via: { name: 'Publisher', url: citation },
+        license: 'CC-BY-4.0',
+        obligations: ['cc:Attribution'],
+      },
+      provenance: { ...source, references },
+    },
+  };
+  const mediaId = '019a1b2c-3d4e-7f00-8a00-ed170e000004';
+  const identity = { id: mediaId, containerId: edition, purpose: 'cover' };
+  const writes: unknown[] = [];
+  let rejected = true;
+  const fetcher = (async (inputUrl, init) => {
+    const request = new Request(inputUrl, init);
+    const path = new URL(request.url).pathname;
+    if (path === '/v1/media:importFromUrl') {
+      expect(await request.json()).toEqual(input.request);
+      return Response.json({ media: { ...identity, state: 'reserved' } }, { status: 202 });
+    }
+    if (path === '/v1/media/' + mediaId + ':importStatus') {
+      const status = rejected
+        ? { state: 'rejected', rejection: { code: 'image-rejected' }, byteCount: null, mediaType: null, sha256: null }
+        : { state: 'available', byteCount: 100, mediaType: 'image/webp', sha256: 'b'.repeat(64) };
+      const { credit, provenance } = input.request;
+      return Response.json({ media: { ...identity, ...status, credit, provenance } });
+    }
+    if (path !== '/v1/subjects:batchWrite') throw new Error('Unexpected request');
+    writes.push(await request.json());
+    return Response.json({ results: [{ key: idempotencyKey, status: 201, value: { candidate, revision: 2 } }] });
+  }) as typeof fetch;
+  const destination = { apiOrigin, token, fetch: fetcher };
+  expect(await submitImageProposal({ ...input, idempotencyKey: 'rejected' }, destination)).toEqual({
+    kind: 'image-rejected',
+    mediaId,
+  });
+  expect(writes).toHaveLength(0);
+  rejected = false;
+  expect(await submitImageProposal(input, destination)).toEqual({
+    kind: 'proposed-awaiting-review',
+    subjectId: edition,
+    mediaId,
+    candidate,
+    revision: 2,
+  });
+  expect(writes).toEqual([
+    {
+      commands: [
+        {
+          op: 'propose',
+          subject: edition,
+          key: idempotencyKey,
+          source,
+          statement: {
+            property: { id: 'rezics:galleryImage' },
+            value: { type: 'value', content: mediaId },
+            references,
+          },
+        },
+      ],
+    },
+  ]);
 });

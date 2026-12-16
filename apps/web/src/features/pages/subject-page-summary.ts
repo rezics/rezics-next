@@ -9,6 +9,8 @@ import { holderItems } from './overview-holder-items';
 import { pageContext, type SubjectPageData } from './page-model';
 import { recipePublicationReading } from './recipe-publication/model';
 import { subjectBody } from './subject-read';
+import { addAssetMetadata, assetSchemaFields, isAssetProfile } from './asset-publication';
+import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/index';
 import { isRecord, pageText } from './shared';
 
 /** Composition relation reads plus admitted item statements, preserving the values visible on this page. */
@@ -75,11 +77,22 @@ export function subjectPageJsonLd(
   const subjectLabel = subjectDisplayLabel(read.subject.labels, locale, originalLanguage(read.subject));
   const path = keepSearch(subjectHref({ id: read.subject.id, label: subjectLabel }, locale).href);
   const href = contextHref(path, subjectPageRealm(page));
+  const asset = isAssetProfile(read.subject.type);
+  const assetDefinitions =
+    asset &&
+    !page.account &&
+    !read.account &&
+    !subjectPageRealm(page) &&
+    (!page.context || read.subject.context === page.context.id)
+      ? subjectCatalogueTagDefinitions(read.subject, page.catalogue)
+      : undefined;
+  const schemaOrgType = options.schemaOrgType ?? assetDefinitions?.types[read.subject.type]?.schemaOrgType;
   const graph = subjectJsonLd({
     subject: {
       ...read.subject,
       statements: Object.fromEntries(
         Object.entries(read.subject.statements).filter(([property, statements]) => {
+          if (asset && assetSchemaFields.has(property)) return false;
           if (!statements.some((statement) => statement.property.data_type === 'document')) return true;
           if (documents?.properties.includes(property)) return true;
           return recipeOverlay?.fields.some((field) => field.property === property);
@@ -93,7 +106,7 @@ export function subjectPageJsonLd(
     ...(options.origin ? { origin: options.origin } : {}),
     ...(options.typeLabel ? { typeLabel: options.typeLabel } : {}),
     subjectLabel,
-    ...(options.schemaOrgType ? { schemaOrgType: options.schemaOrgType } : {}),
+    ...(schemaOrgType ? { schemaOrgType } : {}),
     ...(options.ratings && page.context?.population.kind !== 'realm' ? { ratings: options.ratings } : {}),
     url: `${origin}${href}`,
   });
@@ -146,6 +159,7 @@ export function subjectPageJsonLd(
   };
   visit(page.document.content);
   const [subjectNode] = graph['@graph'];
+  if (assetDefinitions) addAssetMetadata(subjectNode, read.subject, read.related, assetDefinitions, locale, origin);
   for (const [property, references] of inverseItems) {
     const existing = Object.hasOwn(subjectNode, property)
       ? Array.isArray(subjectNode[property])

@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import { acquireSource, decodeRecord, readRecordFile } from './acquire.ts';
+import { submitImageProposal, type ImageProposal } from './image.ts';
 import { OnDemandInputError } from './input.ts';
 import { lookupEditionsByIsbn } from './lookup.ts';
 import { submitPlaceBoundary, submitPlaceProposal } from './place-proposal.ts';
@@ -18,6 +19,7 @@ const help = `Usage: bun services/importer/src/on-demand/cli.ts COMMAND [options
   lookup  --api ORIGIN --isbn ISBN13
   prepare --subject UUID --statement PATH --cite HTTPS_URL --key KEY
   submit  --api ORIGIN --proposal PATH
+  image-submit --api ORIGIN --request PATH --property schema:image|rezics:galleryImage --key KEY
   place-acquire --item QID [--languages en,ja] [--file PATH]
   place-submit --api ORIGIN --subject UUID --snapshot PATH --key KEY
   place-boundary-submit --api ORIGIN --subject UUID --snapshot PATH --key KEY
@@ -27,6 +29,8 @@ Lookup returns exact Edition choices. Pass the chosen REZICS Subject UUID to pre
 Prepare reads one native statement JSON file and adds the public URL citation.
 Submit reads the prepared JSON and uses the Account bearer in REZICS_IMPORTER_TOKEN.
 To retry an uncertain submission, submit the same prepared file to the same origin.
+Image submit imports a sourced cover or gallery image and proposes it once available.
+For pending or uncertain delivery, repeat the exact command with the same file and key.
 Place acquire reads official Wikidata or a captured Wikibase record with the same item ID.
 Place submit sends the retained snapshot and explicit Subject for Geo review.
 Results are JSON. Use --help for this message.
@@ -37,6 +41,7 @@ const commands = {
   lookup: ['api', 'isbn'],
   prepare: ['subject', 'statement', 'cite', 'key'],
   submit: ['api', 'proposal'],
+  'image-submit': ['api', 'request', 'property', 'key'],
   'place-acquire': ['item', 'languages', 'file'],
   'place-submit': ['api', 'subject', 'snapshot', 'key'],
   'place-boundary-submit': ['api', 'subject', 'snapshot', 'key'],
@@ -122,6 +127,20 @@ export async function runOnDemandCli(argv: readonly string[], options: CliOption
         const token = accountToken();
         const prepared = parsePreparedCitedProposal(await readJson(path, options.signal));
         const output = await submitCitedProposal(prepared, { apiOrigin, token: async () => token, ...requestOptions });
+        return json(output, output.kind === 'proposed-awaiting-review' ? 0 : 1);
+      }
+      case 'image-submit': {
+        const apiOrigin = required('api');
+        const property = required('property');
+        if (property !== 'schema:image' && property !== 'rezics:galleryImage')
+          throw new OnDemandInputError('Choose schema:image or rezics:galleryImage.');
+        const idempotencyKey = required('key');
+        const request = (await readJson(required('request'), options.signal)) as ImageProposal['request'];
+        const token = accountToken();
+        const output = await submitImageProposal(
+          { request, property, idempotencyKey },
+          { apiOrigin, token: async () => token, ...requestOptions },
+        );
         return json(output, output.kind === 'proposed-awaiting-review' ? 0 : 1);
       }
       case 'place-acquire': {

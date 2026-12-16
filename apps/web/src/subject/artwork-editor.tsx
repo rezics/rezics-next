@@ -66,6 +66,7 @@ export function SubjectArtworkEditor({
   const record = read?.key === key ? read.record : undefined;
   const labels = artworkRoleLabels();
   const options = { locale: locale as never };
+  const gallery = draft.property.id === 'rezics:galleryImage';
   const media = draft.value.type === 'value' ? draft.value.content : undefined;
   const role = content(draft, roleKey);
   const chosen: Role | 'auto' = role && Object.hasOwn(labels, role) ? (role as Role) : 'auto';
@@ -106,7 +107,10 @@ export function SubjectArtworkEditor({
                 aria-pressed={media === cover.media}
                 onClick={() => {
                   if (media !== cover.media)
-                    change({ ...patch(draft, clear), value: { type: 'value', content: cover.media } });
+                    change({
+                      ...(gallery ? draft : patch(draft, clear)),
+                      value: { type: 'value', content: cover.media },
+                    });
                 }}
               >
                 <Cover size="xs" subject={record} cover={cover} src={coverSrc} ratio="1:1" decorative />
@@ -125,14 +129,16 @@ export function SubjectArtworkEditor({
           </Button>
         </div>
       )}
-      <Choice
-        label={title(roleKey)}
-        options={{ auto: m.editor_preferences_auto({}, options), ...labels }}
-        value={chosen}
-        onChange={(next) => change(patch(draft, { [roleKey]: next === 'auto' ? undefined : next }))}
-      />
-      {description && <p className="text-sm text-muted-foreground">{description}</p>}
-      {record && selected && (
+      {!gallery && (
+        <Choice
+          label={title(roleKey)}
+          options={{ auto: m.editor_preferences_auto({}, options), ...labels }}
+          value={chosen}
+          onChange={(next) => change(patch(draft, { [roleKey]: next === 'auto' ? undefined : next }))}
+        />
+      )}
+      {!gallery && description && <p className="text-sm text-muted-foreground">{description}</p>}
+      {!gallery && record && selected && (
         <div className="flex min-w-0 flex-wrap items-center gap-5">
           <Cover
             size="md"

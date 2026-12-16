@@ -10,15 +10,15 @@ to submit a cited candidate through the same native proposal API.
 ## Choosing a creation page
 
 At `/{locale}/catalogue/new`, a contributor can search all released Types by name prefix or exact ID, or
-follow a named shortcut. The four groups describe tasks. Links are existing standalone creation destinations
-and make no assertion about availability or permission. A work or ISBN is still required for Publication.
+follow a named shortcut. Four groups link to standalone editors. A fifth group selects an asset or package
+Type in place. Each editor checks availability and permission. A work or ISBN is still required for Publication.
 A related-work visit keeps its offered targets and return controls separate from the standalone directory.
 
 The [desktop reference review of 2026-12-12](../ref/web/reference-structure.md#outside-references) found
 named groups of links in LINUX DO and a visible selected category beside GitHub Discussions results.
 Use those two patterns to make the first choice easy to scan and to keep the current Type identifiable
 when the search is reopened. Show two groups across on wide screens and one on phones. Each link wraps
-within its row. The shortcuts add no reads, counts or per-Type sections.
+within its row. Listing the shortcuts requires no reads or counts.
 
 The direct form opens after an exact current descriptor read. A specialist Type opens its editor in a new
 tab and leaves the generic draft in place. Change type reopens the last search and cursor. Escape returns
@@ -27,6 +27,28 @@ the new language input. On wide screens the name sits beside its data language a
 aliases. On phones the same controls stack in reading order. A separate review precedes the generic write.
 A standalone editor links back to Subject types through normal departure protection. Visits carrying work,
 series or private handoff context retain their own navigation.
+
+### Assets and packages
+
+The Assets and packages buttons in the standalone directory open the generic form for a creative asset,
+asset version, game element, package or package release. Each button reads just that current descriptor
+through the same picker as an exact ID search. A missing Type leaves the draft and other choices in place.
+Private related-work visits retain their own offered Types.
+
+Choose the kind and add the details supported by the source. The initial fact menu puts identity, creator,
+licence, format, access and preview fields first when the active Type supports them. Kind selectors use the
+finite alternatives on the released property. Each localized choice writes its exact code, and a changed
+definition cannot silently choose a replacement. A version or release can identify its parent and state its
+own source, licence and format. Both the licence name and licence page require a URL reference on the
+statement. Cite each claim and review the terms and initial facts together. See the
+[model and relationship directions](../packages/definitions/README.md#creative-assets-and-packages)
+and the [lighting kit example](../examples/assets/README.md#inspect-the-lighting-kit-offline).
+
+A gallery video accepts an HTTPS watch URL, with optional caption, credit, position and spoiler level.
+A new image needs an existing Subject and a [sourced image import](../services/importer/README.md#propose-a-sourced-cover-or-gallery-image).
+Once selected, disclosed images can be picked again in the same Subject's facts editor as cover or gallery
+artwork. The picker uses the bounded Subject preview and keeps the image credit. A gallery proposal can add
+captions, order, screenshot purpose and spoiler level. Each correction still passes candidate review.
 
 ### Creation regression matrix
 
@@ -41,6 +63,7 @@ reload and authority changes in the mounted application. Each row below is an ac
 | `new` → `people`, `concept`, `recipe` | Keep people and organizations distinct, retain classification and credit handoffs, and require current recipe review. |
 | `new` → `album`, `music-context`, `file` | Check album review, configured music Types, files and release groups. Empty or withdrawn definitions grant no write. |
 | `publication?work=…` or `publication?isbn=…` | Resolve the work before review. Return to that work and retain exact-ID recovery. No unbound shortcut. |
+| `new` → Assets and packages | Choose Asset version, set the parent and kind, add a licence and video, and inspect the review. Change Type and return to the private draft. Verify a withdrawn Type keeps the draft and blocks creation. |
 | `new` with a generic Type | Compare sparse, delayed, failed, stale, empty and long multilingual results. Change Type and cancel. Edit a language from review. Retain the draft through rejection and retry the exact command after uncertain delivery. |
 | `new` as guest or refused contributor | Search for matches without a write. Sign-in returns to the localized visit. Recheck authority on confirmation. A failed match search requires explicit acknowledgement. |
 | `new?relatedWorkHandoff=…` | Reject expired and foreign visits. An admitted visit retains exact relation targets, its source and the return to the private draft. |

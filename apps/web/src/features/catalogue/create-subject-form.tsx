@@ -1084,7 +1084,11 @@ function CreateSubjectFormLive({
                       {...(typeAdmission?.unavailable ? { unavailable: typeAdmission.unavailable } : {})}
                       {...(typeAdmission?.admitType ? { admitType: typeAdmission.admitType } : {})}
                     >
-                      {directDirectory && <CreateSubjectChoices locale={locale} />}
+                      {directDirectory
+                        ? (choose, disabled) => (
+                            <CreateSubjectChoices locale={locale} choose={choose} disabled={disabled} />
+                          )
+                        : undefined}
                     </TypeDirectoryPicker>
                     <FieldDescription id="create-grain" className="mt-3">
                       {m.catalogue_create_grain({}, options)}

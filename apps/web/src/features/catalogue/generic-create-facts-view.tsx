@@ -1,4 +1,5 @@
 import { ResourceDetails } from '../../resource-details';
+import { assetCodeLabel, assetCodeOptions } from './asset-codes';
 import { ExternalLink } from 'lucide-react';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -224,6 +225,11 @@ function RemoveFact({
 
 function statementValue(part: SnakInput, read: StatementFieldsRead, locale: string, targets: EntityPickerSubject[]) {
   const definition = read.release.properties[part.property.id];
+  if (definition?.datatype === 'string' && part.value.type === 'value' && typeof part.value.content === 'string') {
+    const code = part.value.content;
+    if ('pattern' in definition.value && assetCodeOptions(part.property.id, definition.value.pattern).includes(code))
+      return assetCodeLabel(code, locale);
+  }
   if (definition?.datatype === 'wikibase-item' && part.value.type === 'value') {
     const item = valueTarget(part.value.content, targets);
     if (item)
@@ -552,7 +558,32 @@ export function GenericCreateFactsWorkspace({
     onInvalidate();
   };
   const usable = descriptor ? new Set(descriptor.definition.properties) : new Set<string>();
-  const selectedProperty = descriptor?.propertyDefinitions[choice];
+  const assetFields = usable.has('rezics:assetKind') || usable.has('rezics:packageKind');
+  const properties =
+    descriptor && (assetFields || usable.has('rezics:elementKind'))
+      ? [
+          ...new Set([
+            'rezics:assetKind',
+            'rezics:packageKind',
+            'rezics:elementKind',
+            'rezics:versionOfAsset',
+            'rezics:releaseOfPackage',
+            'rezics:versionLabel',
+            'rezics:elementOf',
+            'schema:author',
+            'schema:keywords',
+            'rezics:licenseName',
+            'schema:license',
+            'schema:encodingFormat',
+            'schema:contentUrl',
+            'schema:acquireLicensePage',
+            'rezics:galleryVideo',
+            ...descriptor.definition.facets,
+            ...usable,
+          ]),
+        ].filter((id) => usable.has(id) && genericCreatePropertySupported(descriptor.propertyDefinitions[id]))
+      : [...usable];
+  const selectedProperty = properties.includes(choice) ? descriptor?.propertyDefinitions[choice] : undefined;
 
   return (
     <section
@@ -592,6 +623,7 @@ export function GenericCreateFactsWorkspace({
         </div>
       ) : descriptor && read ? (
         <>
+          {assetFields && <p className="text-sm text-muted-foreground">{m.rw_catalogue_asset_help({}, options)}</p>}
           <div className="flex min-w-0 flex-wrap items-end gap-3">
             <Field className="min-w-0 flex-1 basis-full sm:basis-64">
               <FieldLabel htmlFor="generic-create-property">{m.correction_add({}, options)}</FieldLabel>
@@ -600,13 +632,15 @@ export function GenericCreateFactsWorkspace({
                 disabled={disabled || !!descriptorIssue || !canEdit()}
                 onValueChange={(nextSelectValue) => setChoice(nextSelectValue ?? '')}
               >
-                <SelectTrigger id="generic-create-property">
-                  <SelectValue />
+                <SelectTrigger id="generic-create-property" className="max-w-full">
+                  <SelectValue>
+                    {pageText(selectedProperty?.labels, locale).text || choice || m.correction_choose({}, options)}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
                     <SelectItem value={null}>{m.correction_choose({}, options)}</SelectItem>
-                    {descriptor.definition.properties.map((property) => {
+                    {properties.map((property) => {
                       const definition = descriptor.propertyDefinitions[property];
                       const label = pageText(definition?.labels, locale).text || property;
                       const canAdd = canAddGenericFact(facts, definition);

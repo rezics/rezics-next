@@ -1,0 +1,207 @@
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { useMemo } from 'react';
+import { m } from '../../paraglide/messages.js';
+import { searchFilterWithScope } from '../../search/advanced-scope';
+import { discoverySearchHref } from '../../search/search-params';
+import type { Reader } from '../../subject/reader';
+import { assetCodeLabel } from '../catalogue/asset-codes';
+import { galleryCopy } from '../catalogue/subject-gallery/copy';
+import { projectSubjectGallery } from '../catalogue/subject-gallery/model';
+import { SubjectGallery } from '../catalogue/subject-gallery/view';
+import { assetFields, type AssetField } from './asset-publication';
+import { FactRow, FactRows, FactValue } from './fact-rows';
+import { OverviewSection } from './overview-section';
+import { PackageDependencies } from './package-dependencies';
+import { CandidateValue } from './scalar-value';
+import { linkClass, linkColor, pageText, type PageLink, type Related, type Subject } from './shared';
+import type { PublicationDefinitions } from './subject-metadata';
+import { withSubjectVisitReturn } from './subject-visit-navigation';
+import { typeExtends } from './type-inheritance';
+
+type Identity = {
+  subject: Subject;
+  definitions: PublicationDefinitions | undefined;
+  locale: string;
+  realm: string | undefined;
+};
+const action = buttonVariants({
+  variant: 'outline',
+  size: 'sm',
+  className: 'ui-control-sm max-w-full whitespace-normal wrap-anywhere',
+});
+const inverse = {
+  asset: ['rezics:versionOfAsset', 'rezics:variantOf', 'rezics:includesAsset', 'rezics:usesAsset'],
+  package: ['rezics:releaseOfPackage', 'rezics:includesPackage', 'rezics:requires'],
+  element: ['rezics:realizes', 'rezics:depicts'],
+  game: ['rezics:assetUsedIn', 'rezics:elementOf', 'rezics:packagesWork'],
+  character: ['rezics:depicts'],
+};
+
+function facetHref(locale: string, realm: string | undefined, property: string, value: string, type?: string) {
+  return discoverySearchHref(locale, {
+    query: '',
+    type,
+    filter: realm ? searchFilterWithScope(undefined, { kind: 'realm', id: realm }) : undefined,
+    sort: undefined,
+    cursor: undefined,
+    facets: { [property]: [value] },
+  });
+}
+
+/** These are Search entrances. An inverse property makes no claim that any result exists. */
+export function AssetDiscovery({ subject, definitions, locale, realm }: Identity) {
+  if (!definitions?.types[subject.type]) return null;
+  const { type } = subject;
+  const properties =
+    type === 'rezics:CreativeAsset' || type === 'rezics:AssetVersion'
+      ? inverse.asset
+      : type === 'rezics:Package' || type === 'rezics:PackageRelease'
+        ? inverse.package
+        : type === 'rezics:GameElement'
+          ? inverse.element
+          : type === 'wd:Q95074'
+            ? inverse.character
+            : ['schema:VideoGame', 'wd:Q689445', 'wd:Q209163', 'wd:Q20631656'].includes(type)
+              ? inverse.game
+              : [];
+  const links = properties.flatMap((property) => {
+    const slot = definitions.properties[property];
+    if (
+      !slot?.relation?.inverseLabels ||
+      !slot.targets?.some((base) => typeExtends(definitions, type, base)) ||
+      !Object.values(definitions.types).some((owner) => owner.facets?.includes(property))
+    )
+      return [];
+    const label = pageText(slot.relation.inverseLabels, locale);
+    return label.text
+      ? [
+          <a key={property} lang={label.lang} className={action} href={facetHref(locale, realm, property, subject.id)}>
+            {label.text}
+          </a>,
+        ]
+      : [];
+  });
+  return links.length ? (
+    <nav
+      data-slot="asset-discovery"
+      className="flex min-w-0 flex-wrap gap-2"
+      aria-label={m.subject_asset_explore({}, { locale: locale as never })}
+    >
+      {links}
+    </nav>
+  ) : null;
+}
+
+type Reading = Identity & { related: Related; reader: Reader; link: PageLink };
+
+function AssetRows({ fields, subject, definitions, related, locale, realm, link }: Reading & { fields: AssetField[] }) {
+  return (
+    <FactRows>
+      {fields.map(({ property, rows, kind, label }) => (
+        <FactRow key={property} data-property={property} label={label.text} labelLang={label.lang}>
+          {rows.slice(0, 3).map(({ statement, content, qualifiers }) => (
+            <FactValue key={statement.id}>
+              {kind ? (
+                definitions?.types[subject.type]?.facets?.includes(property) ? (
+                  <a
+                    className={`${linkClass} ${linkColor} hover:underline`}
+                    href={facetHref(locale, realm, property, content, subject.type)}
+                  >
+                    {assetCodeLabel(content, locale)}
+                  </a>
+                ) : (
+                  assetCodeLabel(content, locale)
+                )
+              ) : (
+                <CandidateValue snak={statement} related={related} locale={locale} link={link} />
+              )}
+              {qualifiers.length > 0 && <bdi className="ms-2 text-muted-foreground">{qualifiers.join(' · ')}</bdi>}
+            </FactValue>
+          ))}
+        </FactRow>
+      ))}
+    </FactRows>
+  );
+}
+
+export function AssetOverview({
+  subject,
+  definitions,
+  locale,
+  reader,
+  related,
+  link: Link,
+  returnTo,
+  detailsHref,
+  galleryHref,
+  realm,
+  viewer,
+}: Reading & {
+  returnTo: string;
+  detailsHref: string | undefined;
+  galleryHref: string | undefined;
+  viewer: string | null | undefined;
+}) {
+  const link = useMemo<PageLink>(
+    () =>
+      function AssetLink({ href, ...props }) {
+        return <Link {...props} href={withSubjectVisitReturn(href, `${returnTo}#subject-heading`, locale)} />;
+      },
+    [Link, returnTo, locale],
+  );
+  if (!definitions?.types[subject.type]) return null;
+  const props = { subject, definitions, locale, reader, related, link, realm };
+  const fields = assetFields(subject, related, definitions, locale, reader);
+  const requirements = fields.find((field) => field.property === 'rezics:requires');
+  const preview = projectSubjectGallery({ subject, definitions, locale, reader });
+  const compact = fields.filter((field) => field.group !== 'connection');
+  const connections = fields.filter((field) => field.group === 'connection' && field !== requirements);
+  const rights = compact.some(({ property }) =>
+    ['schema:license', 'rezics:licenseName', 'schema:contentUrl', 'schema:acquireLicensePage'].includes(property),
+  );
+  const options = { locale: locale as never };
+  return (
+    <div data-slot="asset-overview" className="min-w-0 space-y-6">
+      {preview.length > 0 && (
+        <SubjectGallery
+          subject={subject}
+          definitions={definitions}
+          locale={locale}
+          reader={reader}
+          messages={galleryCopy(locale)}
+          previewSelectedImage
+        />
+      )}
+      {(compact.length > 0 || connections.length > 0 || (preview.length > 0 && galleryHref)) && (
+        <OverviewSection
+          title={
+            subject.type === 'rezics:GameElement' ? m.subject_details({}, options) : m.subject_asset_reuse({}, options)
+          }
+          headingId="asset-overview-title"
+          action={
+            <div className="flex flex-wrap gap-2">
+              {galleryHref && preview.length > 0 && (
+                <a className={action} href={galleryHref}>
+                  {m.subject_gallery({}, options)}
+                </a>
+              )}
+              {detailsHref && (
+                <a className={action} href={detailsHref}>
+                  {m.subject_view_all({ label: m.subject_details({}, options) }, options)}
+                </a>
+              )}
+            </div>
+          }
+        >
+          {compact.length > 0 && <AssetRows {...props} fields={compact} />}
+          {rights && <p className="text-sm text-muted-foreground">{m.subject_asset_rights({}, options)}</p>}
+          {connections.length > 0 && <AssetRows {...props} fields={connections} />}
+        </OverviewSection>
+      )}
+      {['rezics:Package', 'rezics:PackageRelease'].includes(subject.type) && (
+        <PackageDependencies {...props} field={requirements} viewer={viewer} />
+      )}
+      <AssetDiscovery {...props} />
+    </div>
+  );
+}

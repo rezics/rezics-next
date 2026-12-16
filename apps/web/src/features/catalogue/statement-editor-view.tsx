@@ -1,4 +1,5 @@
 import { SubjectArtworkEditor, artworkQualifiers } from '../../subject/artwork-editor';
+import { assetCodeLabel, assetCodeOptions } from './asset-codes';
 import { firstStatementControl } from './statement-focus';
 import { FormActions } from '@rezics/ui/form-layout';
 import { SubjectEditHeading } from './subject-edit-layout';
@@ -221,6 +222,7 @@ function ScalarControl({
   const content = part.value.type === 'value' ? part.value.content : undefined;
   const record = isRecord(content) ? content : {};
   const schema = definition && isRecord(definition.value) ? definition.value : {};
+  const codeOptions = definition?.datatype === 'string' ? assetCodeOptions(part.property.id, schema.pattern) : [];
   const properties = isRecord(schema.properties) ? schema.properties : {};
   const calendarSchema = isRecord(properties.calendarmodel) ? properties.calendarmodel : {};
   const calendars = Array.isArray(calendarSchema.enum)
@@ -546,6 +548,43 @@ function ScalarControl({
               (value) => patch('language', value),
             )}
           </>
+        ) : codeOptions.length ? (
+          <Field className="min-w-0">
+            <FieldLabel className={labelClassName} htmlFor={id('value')}>
+              {ariaLabel ?? m.correction_value({}, o)}
+            </FieldLabel>
+            <Select
+              value={typeof content === 'string' && content ? content : null}
+              onValueChange={(code) => onChange({ type: 'value', content: code ?? '' })}
+            >
+              <SelectTrigger
+                className={selectClassName}
+                {...control('value')}
+                aria-label={ariaLabel ?? m.correction_value({}, o)}
+              >
+                <SelectValue>
+                  {typeof content === 'string' && content
+                    ? assetCodeLabel(content, locale)
+                    : m.correction_choose({}, o)}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value={null}>{m.correction_choose({}, o)}</SelectItem>
+                  {typeof content === 'string' && content && !codeOptions.includes(content) && (
+                    <SelectItem value={content} disabled>
+                      {content}
+                    </SelectItem>
+                  )}
+                  {codeOptions.map((code) => (
+                    <SelectItem key={code} value={code}>
+                      {assetCodeLabel(code, locale)}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
         ) : (
           field(
             'value',
@@ -739,6 +778,10 @@ export function StatementFields({
     artworkQualifiers.every((id) => current.release.properties[draft.property.id]?.qualifiers.includes(id))
       ? current.public.subject.id
       : undefined;
+  const artworkSubject =
+    draft.property.id === 'rezics:galleryImage' && current.release.properties[draft.property.id]?.datatype === 'media'
+      ? current.public.subject.id
+      : imageSubject;
   const additionFocus = useRef<{
     key: number;
     scope: HTMLElement;
@@ -1035,9 +1078,9 @@ export function StatementFields({
               <p className="text-sm text-muted-foreground">
                 <DefinitionMeaning values={definition?.descriptions} locale={locale} />
               </p>
-              {imageSubject ? (
+              {artworkSubject ? (
                 <SubjectArtworkEditor
-                  subject={imageSubject}
+                  subject={artworkSubject}
                   current={current}
                   draft={draft}
                   locale={locale}

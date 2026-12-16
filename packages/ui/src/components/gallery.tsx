@@ -8,7 +8,7 @@ import { NativeSelect, NativeSelectOption } from '../shadcn/native-select';
 import { GalleryVideoPlayer, type GalleryVideoMessages } from './gallery-video-player';
 import { galleryVideoKey, type GalleryVideoSource } from './gallery-video';
 
-export { galleryVideoKey, parseGalleryVideo } from './gallery-video';
+export { galleryVideoAddresses, galleryVideoKey, parseGalleryVideo } from './gallery-video';
 
 type MediaEntry = {
   id: string;
