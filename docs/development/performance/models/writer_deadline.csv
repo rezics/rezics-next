@@ -21,3 +21,9 @@ arm,series,profile,seconds,tail,grants,max_waiters,ok,ok_places,deadline,deadlin
 3,widthControlA,book-journey,45,40,6,96,3354,98.829,0,0.0,0,0,684,0.203,0,0.0
 4,widthControlA,book-journey,45,40,6,96,3375,96.328,0,0.0,0,0,606,0.253,0,0.0
 5,widthControlA,book-reads,45,40,6,96,0,0.0,0,0.0,0,0,0,0.0,0,0.0
+0,residenceC,book-journey,40,40,6,96,2363,62.055,6,0.3,0,5,1568,25.916,4,0.22
+1,residenceC,book-journey,40,40,6,96,96,3.384,1777,91.396,0,97,2070,0.673,0,0.0
+2,residenceC,book-journey,40,40,6,96,1127,42.72,0,0.0,0,0,2816,52.389,0,0.0
+3,residenceC,book-journey,40,40,6,96,1076,41.041,1,0.05,0,1,2866,54.093,0,0.0
+4,residenceC,book-journey,40,40,6,96,123,4.101,1772,90.903,0,97,2049,0.224,0,0.0
+0,cutServiceB,book-journey,40,40,6,96,4037,6.793,0,0.0,0,0,0,0.0,0,0.0

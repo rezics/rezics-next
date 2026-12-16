@@ -2282,3 +2282,35 @@ for both publications in time. Keep the complete [original outcomes](models/wind
 and [public probes](models/public_discovery.csv) with the
 [grant reducer](models/writer_grants.py). Neither host isolates width
 from the evolving catalogue or the state of its first mixed offer.
+
+### Does leaving time for service prevent the collapse?
+
+On C at `63e3a5fc8b5dc`, isolate one active writer to keep demand
+above service. Keep both publishers, all permits, sessions, queue
+limits, authentication and the 1,010/s offer. In a private comparison
+hold five of the seven creation sessions idle. Toggle only the
+promotion cutoff at idle boundaries. Each offer lasts 40 s.
+Count [grant outcomes](models/writer_grants.csv) over the complete
+interval to drain, with the original issuer and publication clocks.
+
+| Cutoff | Timely creations | Physical originals | Grants with ≤50 ms left | Writer connections ended in flight | Attached | Paid ms per timely creation |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original deadline | 96 | 101 | 1,831 | 1,280 | 1,806 | 437.58 |
+| Leave ¼ | 1,127 | 1,178 | 0 | 0 | 2 | 36.86 |
+| Leave ¼ | 1,076 | 1,135 | 0 | 1 | 1 | 38.58 |
+| Original deadline | 123 | 145 | 1,836 | 1,212 | 1,823 | 341.31 |
+
+Over equal time, timely responses rose from 219 to 2,203 (10.06×)
+and native originals from 246 to 2,313 (9.40×). All 2,559 physical
+originals met both deadlines. Each offer rejected six probe creations
+and passed one acknowledged probe. There were still 5,772 scheduled
+failures in the two changed offers. The preceding adaptive opening
+failed 1,628 scheduled visits and one physical deadline. Keep the
+bounded handoff. This result identifies a failure mode under saturation
+and does not establish a speedup at the ordinary width.
+
+Separately, `cutServiceB` at `e7fc4661c5a29` instrumented publication
+with 3,500 additional Books. Readiness took 1,254.909 s. Its first
+40-second mixed offer passed at 757.40 / 151.28 / 100.93 per second,
+including both deadlines for 4,047 physical originals and all six
+public probes. This predates the cutoff and uses a different host.
