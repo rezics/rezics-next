@@ -100,6 +100,94 @@ fewer attempts or more scheduling relief has to demonstrate them under
 concurrent delivery. A separate saving in the worker pools can lower
 the work deficit while leaving the paid deficit intact.
 
+### Can the first assertion own its serving key?
+
+In a disposable database at `d410a748bce90`, replace the initial Subject
+body of a signed command. Keep its authenticated actor, actual creation
+authorization and grants, Home fence, live keyword lookup, write basis,
+receipt, three ordered events, four History locators, serializable retry
+and synchronous commit. The treatment changes the creation witness to
+the just-inserted private record. Neither arm mounts the HTTP admission
+and rate path or runs the physical publishers. This tests the price of
+the design **before** full equivalence.
+
+The first assertion owns its slot, value, Source address and initial
+selection. Index the actual selected relationship. Bind all three
+members to one sealed revision with a digest over their ordered keys.
+At commit verify the current basis, epoch and position, 23 role addresses
+over 12 keys, the receipt, the link and Page event operands, and the four
+independent locator dispositions. Check each new label and keyword again
+after commit. Replay a signed receipt. Replace one label by writing one
+successor and advancing its selection. Reject a stale update, minimize
+the original label while retaining the replacement, then minimize that
+replacement without reviving the original. These last transitions use
+the private selection rules. They do not certify the product lifecycle.
+
+The treatment still owes the native Identity group and gate, actual
+Page effects, operational erasure and custody, the real holder, moving
+owners, ordinary edits, denials and both physical deliveries. Its copy
+records and role enumeration test addressability. They cannot authorize
+production actions. Retain the normal path for all real writes.
+
+Use 16 actors. Pair distinct keys with the same actual Home for each
+actor and ordinal. Use one English label, a keyword and a word count.
+Warm both commands, measure 128 originals per arm at widths one and six,
+then reverse both orders. Each series verifies all 512 measured originals
+on each side. The attempt denominator counts each original and every
+reported contention retry. An additional receipt observation, waiting
+for a writable Home or an early abort can change the work in that unit.
+The [prices](models/initial_revision.csv) cover whole blocks on a growing
+database. Engine CPU includes background work. Time for the block is
+distinct from a request percentile.
+
+On C without a seeded population, the one-writer PostgreSQL price fell
+from 9.92 to 6.26 ms per original and from 9.80 to 6.31 in reverse.
+No contention retries occurred. With six writers the two comparisons
+were 28.63 → 15.49 and 22.47 → 11.28 ms. The 128 originals required
+148 → 146 and 115 → 72 retries. The two treatment prices per attempt
+were much closer at 7.24 and 7.22 ms. In the second comparison the
+block took 1.194 → 1.078 s and p95 rose from 134 to 169 ms. Reducing
+CPU and WAL alone gives no guarantee of prompt creation.
+
+On A first insert 3,500 signed Books through the ordinary route and
+3,500 separate initial revisions through the private command. Analyze
+the populated database. Both sides share the same Core tables.
+
+| A, ordinary → private | PG CPU ms per original | Retries per block | Block ms | p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| One, forward | 17.67 → 10.50 | 0 → 0 | 3,086 → 2,249 | 28.7 → 23.2 |
+| Six, forward | 27.20 → 12.27 | 35 → 28 | 880 → 550 | 97.7 → 47.6 |
+| Six, reverse | 16.94 → 9.59 | 27 → 16 | 588 → 408 | 47.7 → 31.3 |
+| One, reverse | 14.89 → 10.98 | 0 → 0 | 2,622 → 2,306 | 26.8 → 24.0 |
+
+**Do not replace the writer on these results.** A new first revision
+can own a directly usable selection. Its price without all the obligations
+still lacks a margin in both orders. At six writers the block speedups
+were 1.60× and 1.44×. In reverse the ordinary command got cheaper faster
+than the treatment did. A direct comparison of the last treatment price
+to the first control would misstate the change.
+
+Run [initial_revision.py](models/initial_revision.py) for the price
+transfer. With `typedFirstC=LOG typedPopA=LOG` it rebuilds the ledger.
+For whole PG prices per attempt `U` and `V`, suppose both contain the same
+unchanged cost `K`. Transfer only the ratio `(V − K) / (U − K)` to the
+opening and installation. For the 6.94 / 15.75 limit, the six-writer
+blocks require at least 1.18 and 4.22 ms of common cost respectively
+before paying for any missing owner. Give both blocks all 3.64 ms from
+the other creator PG work per install in mixed A offer 4, including rate
+work absent here. With 1.03 attempts the resulting margins are +1.22
+and −0.50 ms. At each treatment's observed retry frequency they fall to
++0.15 and −1.08 ms. This sensitivity depends on transfer of relative
+costs between different workloads. It cannot prove a physical lower bound.
+
+The existing Identity birth requires the actual Subject, Revision, mapping,
+gate and original. Page guards protect the initial changes. The holder
+resolves through the erasure original and Fact. A parallel copy cannot
+serve these readers. Reopen this implementation only with a credible
+reduction across these obligations and a paid path through first edit,
+transfer, withdrawal and both publication lanes. Keep independent checks
+for an uncertain delivery even when the original itself is unchanged.
+
 ## Which work must multiply?
 
 A Subject and a post are distinct kinds of knowledge. Their versions,
