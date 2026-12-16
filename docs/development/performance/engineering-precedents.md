@@ -80,6 +80,32 @@ per change at 100 changes/s, before periodic overhead. Compare full payload and 
 and one high-fanout edit; grow unrelated history separately. Reject if the write side eats the saved CPU or a stale
 response passes the live checks.
 
+## Which changes invalidate a shared answer?
+
+[TxCache](https://www.usenix.org/legacy/events/osdi10/tech/full_papers/Ports.pdf#page=6)
+associates cached work with the lookup keys it read. A writer can invalidate
+those keys at commit. Coarser tags can cover a whole range at the cost of
+extra misses. Include the insertion of a previously absent fact. Tracking
+only the records returned on the previous read misses that change.
+
+In REZICS, distinguish a new matching original from a change to an existing
+result. A new original can require a new First. The signed Next still owes
+the current disclosure decision on its retained order. Reuse a proof only
+when the present observation establishes that its complete dependencies
+remain valid. An advisory notification can start or discard work.
+[PostgreSQL listener registration](https://www.postgresql.org/docs/19/sql-listen.html)
+has its own commit and concurrent start semantics. Silence from the listener
+cannot certify that a live answer is still eligible.
+
+The [Realm observer](../../../services/kernel/src/community/realm-discovery-dependencies.ts)
+checks the last committed top-level writers of its authority partitions
+against a retained [database snapshot](https://www.postgresql.org/docs/19/functions-info.html).
+It includes transactions that were still running in that snapshot. A writer
+with a smaller transaction ID can commit after a larger one. Other owners
+need their own proof of coverage, including movement, loss and restoration.
+Charge the production cost of invalidation, misses and first publication
+against the avoided work on actual reader groups.
+
 ## Publication: release resources, then prove each item
 
 [Debezium outbox](https://github.com/debezium/debezium/blob/main/documentation/modules/ROOT/pages/transformations/outbox-event-router.adoc)

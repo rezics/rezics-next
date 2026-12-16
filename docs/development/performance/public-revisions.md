@@ -8,6 +8,111 @@ Transferring the native savings to a mixed arm on A would buy roughly 2–4%
 of total CPU under favorable assumptions. It would also put a new write on
 the Links path.
 
+## Can a reader prove that a released answer still applies?
+
+Retain the ordinary [closure](../../../services/kernel/src/search/public-book-session.ts).
+The question is whether to spend capacity on a new way to renew a shared
+answer. The price includes withdrawal and proof of negative predicates.
+Count both how many readers each proof serves and what the proof costs.
+See [which changes invalidate an answer](engineering-precedents.md#which-changes-invalidate-a-shared-answer).
+
+In the four sustained 45 s `cohortCostA` offers, the
+[completed Search statement](models/cohort_service.py) closed 3,262,
+3,305, 3,345 and 3,247 groups for 13,616, 13,630, 13,620 and 13,614
+ranked page requests. The corresponding Search pools lost 4, 1, 2 and 1
+contacts across all statements. The four completed populations cost
+0.565–0.602 PG cores through drain. In the opening offer 2,484 groups
+were formed and 2,479 closures completed. Counting starts as completions
+would be incorrect. The roster forms before Global admission and
+preparation, while a completed statement can still decline disclosure.
+
+Use **half the PG cost per served population** as the investment threshold
+for this design. That is about 0.3 core on A, with no direct reduction
+in time holding a creation permit. At the same number of page requests,
+let `r` be the ratio of new to old completed groups per member. To halve
+the bill a new check plus its misses and setup can cost at most
+`old / (2 × r)` per group. Fewer overlapping visits can shrink a group.
+At B4's and C2's group sizes relative to A4, the necessary savings rise
+to 56.7% and 59.1% per statement. These are sensitivities to aggregation,
+not estimates of a faster reader's group size.
+
+### Which evidence takes the time?
+
+Start from `0d97b672f1bb0`. On the mounted
+[two-Book HTTP case](../../../services/kernel/test/search/book-word-filter-http.test.ts)
+retain the real First and signed Next closing statements. After their
+ordinary comparison, replay both with their original parameters on the
+same repeatable read-only snapshot. Warm each variant, then measure it in
+four blocks, reversing the order for the two inner blocks. Compare the
+original stock, freshness, parent, stamp, scope and keyword results on
+both pages in each block. Keep the temporary changes inside the fixture,
+roll back and end the comparison. This tests neither cross-snapshot
+authority nor the remaining HTTP cases. Never send these substitutions
+to a real visitor.
+
+The first screen binds outputs already proved on that snapshot. The
+source replacement includes the Semantic inputs, figures and keyword.
+The published replacement also binds parent eligibility and scope.
+Stock alone replaces only custody and current membership. The rank
+variant additionally binds Review and skips Realm on the published
+replacement. The minimum leaves Global with those other outputs fixed.
+The [ledger](models/renewal.csv) charges elapsed time and whole PostgreSQL
+CPU, including any background work. Each cell here pools four blocks
+of 20 statements.
+
+| Host | Ordinary PG ms | Free source | Free source, parent and scope | Free stock alone |
+| --- | ---: | ---: | ---: | ---: |
+| A | 7.392 | 3.785 | 2.212 | 7.192 |
+| C | 4.130 | 1.536 | 0.846 | 2.594 |
+
+On A the entire source saving is 48.8%. To also replace the parent
+and scope, **all** their evidence and the source evidence together
+would need to fit 1.484 ms at unchanged group size. Do not add separate
+substitutions together. They include overlapping work and the order
+affected even the independent CPU prices.
+
+### A proof without new writes
+
+In a separate C comparison, restrict the roster to direct originals
+at revision one. On the same snapshot as a successful ordinary close,
+bind the full title clocks, active release and lineage. Verify the
+directory and native registration, original basis, account state,
+active homes and Link checkpoint. Re-read the complete bounded active
+selections, Global outgoing members and rating figures, with negative
+checks for membership, associated account and rejected alternatives.
+Compare digests of ordered PostgreSQL binary records. A changed title
+clock can cause an ordinary recheck even when the extra Subject was
+unrelated. This test gives initial capture and rechecks away.
+
+For a second comparison, replace fixed parent metadata with thirteen
+positive version probes, including the verified repair tip. Retain
+the live activation, source stamp, pending changes, coverage of each
+home, publication fence, scope, custody and fresh membership. Price
+this only on the original snapshot. A tuple ID, a single current
+transaction bound or silence from a listener is insufficient evidence
+on a later request.
+
+| C, four blocks of 60 statements | PG ms per check | Reduction |
+| --- | ---: | ---: |
+| Ordinary | 2.680 | — |
+| Source proof and ordinary parent | 1.561 | 41.8% |
+| Source proof and positive parent probes | 1.567 | 41.5% |
+| Source proof, all fixed parent metadata free | 1.509 | 43.7% |
+| Source proof, even changing parent evidence and scope free | 1.087 | 59.5% |
+| Changing parent evidence with source and fixed metadata free | 1.034 | 61.4% |
+
+The two real costs overlap too little. Even waiving the entire fixed
+parent binding leaves live privacy, current eligibility and the source
+proof above the budget. Replacing a large join with positive lookups
+did not remove those decisions. Stop here. A future design has to
+change how both source and withdrawal evidence are maintained, pay for
+every mutation, and prove its value across several reader paths.
+
+Run `python3 -B models/renewal.py` from this directory. To rebuild use
+`proofPriceC=LOG proofPriceA=LOG witnessC=LOG` with the three returned
+comparison logs. The mixed charges use the same input directories as
+[the creation budget](knowledge-change.md#how-much-work-must-a-replacement-remove).
+
 ## Size of the opportunity on A
 
 The [statement prices](models/revision_basis.csv) cover paidHandoffA2 through

@@ -16,6 +16,9 @@ from public_discovery import visible
 from window_service import read, score
 from writer_grants import measure as grants
 
+PUBLIC_RANK = ('local/core.partition+semantic.discovery_book_bound_request_parent'
+               '+semantic.definition_activation+semantic.public_filter_privacy_head')
+
 
 def cohort(counts, key, gather):
     """Check the actual group setting against the assignment.
@@ -43,6 +46,10 @@ def completed(rows, gather):
             if not (sends >= n > 0 and min(cpu, wait, ms) >= 0):
                 raise ValueError('Invalid PG flight')
             bill[role + '_ms'] += cpu / 1e6
+            if role == 'search' and name == PUBLIC_RANK:
+                if sends != n:
+                    raise ValueError('Multiple submissions in a public rank check')
+                bill.update(renewals=n, renewal_cpu=cpu / 1e6, renewal_wait=wait / 1e6)
             if role != 'create' or writer_counter(name, cpu, wait, ms) == 'account':
                 continue
             bill.update(writer_cpu=cpu / 1e6, writer_wait=wait / 1e6, writer_elapsed=ms)
@@ -66,6 +73,13 @@ def completed(rows, gather):
               'opening_cpu', 'opening_wait', 'opening_elapsed'):
         out[k + '_ms'] = round(bill[k], 3)
     out['openings'] = bill['openings']
+    out.update(renewals=bill['renewals'], renewal_cpu_ms=round(bill['renewal_cpu'], 3),
+               renewal_wait_ms=round(bill['renewal_wait'], 3))
+    # The roster is counted before opening and member preparation. It can
+    # expire before submitting any closing read. Lost contacts include other
+    # statements and cannot tell us which groups reached this point.
+    if not 0 < out['renewals'] <= out['rank_groups']:
+        raise ValueError('Invalid number of completed public rank checks')
     return out
 
 
