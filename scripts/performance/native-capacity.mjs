@@ -11,6 +11,36 @@ import { publicationObserver, timelyOriginals } from './book-publication-observe
 const sql = (name) => readFileSync(new URL('./' + name + '.sql', import.meta.url), 'utf8');
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
+// The run has a memory limit. CPU bandwidth is shared one level higher.
+// Read only accounting for that known parent and the two owned executors.
+// A kernel without local accounting supplies no evidence of zero throttle.
+function sharedCpu(read, application, postgres) {
+  const local = (unit) => {
+    try {
+      const row = /^throttled_usec (\d+)$/m.exec(read(join(unit, 'cpu.stat.local')));
+      return row ? Number(row[1]) : null;
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    }
+  };
+  const bandwidth = read('../cpu.max')
+    .trim()
+    .match(/^(max|\d+) (\d+)$/);
+  if (!bandwidth) throw new Error('Missing shared CPU bandwidth');
+  const parent = Object.fromEntries(
+    [...read('../cpu.stat').matchAll(/^(usage_usec|nr_periods|nr_throttled|throttled_usec) (\d+)$/gm)].map(
+      ([, k, n]) => [k, Number(n)],
+    ),
+  );
+  return {
+    quotaUs: bandwidth[1] === 'max' ? null : Number(bandwidth[1]),
+    periodUs: Number(bandwidth[2]),
+    parent,
+    localThrottledUs: { application: local(application), postgres: local(postgres) },
+  };
+}
+
 // Read the verified run's cumulative service, including exited children.
 // A listener's process ticks omit the issuer, workers and both databases.
 export function capacityService() {
@@ -28,6 +58,8 @@ export function capacityService() {
   };
   const postgres = 'docker-' + database + '.scope';
   const read = (file) => readFileSync(join(slice, file), 'utf8');
+  const inCheckGroup =
+    match[1] === '/rezics.slice/rezics-check.slice/rezics-check-' + match[3].replaceAll('-', '_') + '.slice';
   const memory = (unit) => {
     const stat = read(join(unit, 'memory.stat'));
     return Object.fromEntries(
@@ -59,6 +91,7 @@ export function capacityService() {
       postgres: memory(postgres),
       stallUs: { cpu: pressure('cpu'), memory: pressure('memory'), io: pressure('io') },
       scheduling: scheduling(),
+      ...(inCheckGroup && { sharedCpu: sharedCpu(read, match[2], postgres) }),
     };
     return { cpuUs, resources };
   };

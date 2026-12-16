@@ -511,6 +511,18 @@ two-page visits including their selected Detail and 100 new durable Books per se
 errors, missed slots, late replies and every actual original, including acknowledged setup probes
 and lost responses. Warmup and drain do not add successful in-window actions.
 
+On a verified check, `samples.json` includes CPU use for the run, its
+application scope and PostgreSQL. On the standard check host it also
+records `resources.sharedCpu`. The enclosing check slice owns the bandwidth
+limit. Compare its quota, periods, usage and throttled periods with the
+run over the same endpoints. Do not add the two usage counters. Keep
+signed differences since the reads are sequential. The
+[kernel's local counters](https://docs.kernel.org/admin-guide/cgroup-v2.html)
+can include inherited throttling on the application and database scopes.
+Missing local counters are unknown. A parent throttle need not stall the
+writer. Neither summed throttling nor [pressure](https://docs.kernel.org/accounting/psi.html)
+measures the time recoverable by changing a particular operation.
+
 The observer starts before issuance. Each sample observes all changed native home heads, up to 512
 pending Books in rotation and up to 128 IDs per physical search. An elapsed upper bound runs from
 the previous snapshot's start through the verified receipt, checkpoint, physical version and allocation
