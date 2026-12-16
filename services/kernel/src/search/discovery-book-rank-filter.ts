@@ -9,6 +9,7 @@ const tagId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 /** A missing dimension cannot prove exclusion. An empty dimension has no indexed values. */
 export type BookRankFilter = Readonly<{
   terms?: BookTermCounts;
+  termSlots?: readonly number[];
   keywords: readonly string[] | null;
   wordCount: readonly [number, number] | readonly [] | null;
 }>;

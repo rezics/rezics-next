@@ -6,11 +6,183 @@ probes outside the numerator and inside the resource totals. The estimates below
 one anonymous Book relevance query shape. Private activity, Realm selections and other
 languages keep their own proof boundaries. This model grants no serving permission.
 
+## Can a visitor find the work that just committed?
+
+Ask three questions about the same growing catalogue.
+
+1. Did the service return a durable acknowledgement at the offered load?
+2. Did each physical target expose the expected versioned identity above the
+   native receipt and checkpoint requirements?
+3. Could a visitor actually find a new original using the ordinary public
+   query, language preferences, tag, word range and current disclosure?
+
+The [physical census](../../../scripts/performance/book-publication-observer.mjs)
+addresses the second question. Its ID query does not exercise text analysis,
+predicates or public ranks. The [HTTP observer](../../../scripts/performance/mixed-api.js)
+creates separate originals during the offer. After each acknowledgement it
+polls Subject and Discovery independently for up to 15 seconds. A successful
+Discovery page must contain the requested original and pass the Book evidence
+checks. The joint observation needs both. The physical cohort includes setup
+and probe births. Never add those births again to the catalogue or credit a
+probe to the scored mix.
+
+Reconcile each physical count against successful scheduled originals
+through drain, one setup original and acknowledged probes. Keep any
+remainder separate. The four elasticC mixed offers have 104 such births.
+A caller can lose a reply after a commit. Counts alone cannot attribute
+these births to individual scheduled requests or probe attempts.
+
+| Series | Mixed offers | Both physical by 15 s / births | Probe creates refused | Found by Subject / Discovery / acknowledged probes |
+| --- | ---: | ---: | ---: | ---: |
+| retainedGateA | 2 | 9,919 / 9,919 | 2 | 6 / 1 / 6 |
+| twoOwnersA | 2 | 8,932 / 8,932 | 0 | 6 / 0 / 6 |
+| pullGateA | 2 | 9,260 / 9,260 | 1 | 6 / 1 / 6 |
+| pullChargeB | 4 | 24,355 / 24,355 | 0 | 13 / 2 / 13 |
+| audienceFillB | 4 | 24,126 / 24,126 | 3 | 13 / 5 / 13 |
+
+All 76,592 births passed both physical checks. Only nine of 44 acknowledged
+probes were found by both public searches. The single polling visitor can
+start more probes when answers come quickly. Keep failed attempts and elapsed
+time alongside exposure. Do not extrapolate this small cohort to all births.
+Across the two families, 1,582 of 1,682 polls reported unavailability. The
+issuer aggregates the poll outcomes. It cannot individually locate the
+refusals. In a separate instrumented loanPriceB run 425 of 460
+`index_not_ready` responses recorded in the ranked executor came from a
+failed [capture](../../../services/kernel/src/search/discovery-service.ts).
+In the [instrumented A trial](models/loan_service.csv), 17,892 mixed births
+passed both physical checks. Only three of twelve acknowledged probes were
+found by Discovery. The ranked listener recorded 387 `index_not_ready`
+responses, 362 pending first claims and 336 pending retries. These counters
+cover the whole listener. They are not joined by probe.
+
+Rebuild [the public observations](models/public_discovery.csv) using
+`python3 -B models/public_discovery.py retainedGateA=DIR` from here.
+Keep these observations beside the [complete visits](models/window_service.csv)
+and [work still in flight](models/visit_balance.csv).
+
+### Removing the dependency on unrelated intents
+
+Consider a query with one required analyzed term. If any pending document
+with the right tag, range and term count can block it, the query competes
+with the entire stream sharing those attributes. At 100 such writes/s a
+100 ms unresolved interval already covers ten arrivals on average. Under
+independent Poisson arrivals and a fixed interval the probability of zero
+arrivals is `exp(−10)`. This is a sensitivity. Actual intents share refreshes,
+and the reader must also close the interval after opening.
+
+A more selective proof can exclude an image that lacks a required term.
+Treat an unknown previous image as a possible winner. A failed exclusion
+retains the ordinary comparisons and refusal rules. For a lane with n
+distinct unrelated terms since opening, model the two parts of a 12-bit
+fingerprint as independent uniform six-bit positions. The chance that
+both positions have appeared is `(1 − (63/64)^n)^2`. This is about 0.57%
+at five terms and 29.7% at fifty. A common word, missing evidence, a
+deliberate collision or a real match can cost much more. A collision
+can prevent reuse. It cannot certify an absent winner. Charge the
+extra index and change history to every writer taking the path.
+
+Hold the next bulk at the transport boundary after the writer installs
+its intent in the [mounted HTTP journey](../../../services/kernel/test/search/book-word-filter-http.test.ts).
+The query for `harbour` already finds the Tokyo Book. Add Shelter with
+the same tag and word count. Its title, including the fixture suffix,
+has five distinct ASCII terms. On B at `6c218582dea03` both attempts to
+run this control reached the same failure. The second `harbour` request
+returned 503 after the claim and retry stayed pending. With the
+[mandatory-term proof](../../../services/kernel/src/search/README.md)
+on the same host, the second search returned the exact earlier Book.
+The full-width query `ＳＨＥＬＴＥＲ` returned 503 with no hits while the
+write was held, then the exact Book after settlement. The complete mounted
+test passed, including the rebuild and normal creation checks. This isolates
+one cause of refusal. It does not measure the mix under continuous writes.
+
+### What grows under a stalled publisher?
+
+Probe the SQL body of `search.book_rank_pending_candidates` with its
+declared settings on C. At each size insert n unrelated one-term pending
+images and one possible lexical winner under one prefix. Add another n
+images across 64 other prefixes. Use a minimum of 100,000 words, count
+vector [1, 0], an empty previous image and one tag per proposed image.
+First use the same tag throughout. Then mix other UUIDs into approximately
+half of the images and look for an absent tag inside their range.
+
+Use three `EXPLAIN (ANALYZE, TIMING OFF, BUFFERS)` repetitions per
+parameter set after eight warm calls. Count root shared hits plus reads.
+The automatic plans below used the pending GiST index. So did all forced
+generic and custom plans. No plan removed rows by filter or recheck in
+these trials. A miss returns zero rows, the winner one and the count-only
+overflow three.
+
+| Tags and leading key | Required term absent, n = 256 / 2,048 / 16,384 | One winner | Count only | Tag absent, no required term |
+| --- | ---: | ---: | ---: | ---: |
+| Shared, prefix | 2 / 3 / 23 | 3 / 5 / 21 | 4 / 7 / 16 | 1 / 1 / 1 |
+| Shared, slot range | 1 / 3 / 3 | 3 / 4 / 4 | 3 / 7 / 15 | 1 / 1 / 1 |
+| Mixed, prefix | 6 / 21 / 121 | 7 / 20 / 105 | 5 / 8 / 11 | 4 / 22 / 179 |
+| Mixed, slot range | 1 / 3 / 3 | 3 / 4 / 4 | 4 / 7 / 13 | 13 / 99 / 832 |
+
+Keep the prefix first. Moving the slot to the front trades a cheaper
+lexical miss for much more work on an empty tag lookup. Each variant
+ran once in this order under rollback with fresh identities. Dead pages
+could remain in the second arm. The candidate budget limits the number
+of image pairs examined after retrieval. It supplies no constant bound
+on index pages. Multi-term ranges can overlap even more. The heaviest
+case here used 1,704 bytes for the observed authority row including
+1,104 bytes for its frontier. Keep both the page cost and the writer
+cost in future large-data tests.
+
+### Does a complete visit work under continuous creation?
+
+For termCoreB start with the four-listener service at `5665a62b79e56`
+and add the mandatory-term exclusion. Keep the ordinary dispatch and
+the [same capacity settings](creation-service.md#which-constraint-survived-integration).
+After the creation warmup offer 1,050 visits/s for 60 seconds twice on
+the growing catalogue. Charge a ranked visit only after both pages and
+the linked Detail. The separate public probes use the tag and minimum
+word count of the concurrent writers, each with its own title.
+
+| B offer | Timely Detail / ranked visit / creation per s | Failed / late | Both physical within 15 s | Joint public hits / acknowledged probes | Slowest public Discovery, s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | 781.45 / 152.50 / 104.30 | 693 / 12 | 6,270 / 6,270 | 8 / 8 | 3.950 |
+| 2 | 785.57 / 155.83 / 103.67 | 279 / 17 | 6,236 / 6,236 | 9 / 9 | 3.885 |
+
+No probes were rejected. Of 98 polls, 34 found the requested Book,
+43 returned unavailable and 21 returned a page without a qualifying hit.
+These are repeated observations. The maximum physical upper bounds were
+2.103 and 2.086 s across all Books. They cannot be subtracted from the
+public maxima to infer a per-Book delay.
+
+Both windows finished all publication work, with zero dropped arrivals
+and wrong answers. There were 480 and 142 scheduled refusals on steps
+starting in the first two seconds and 213 and 137 afterwards. Each
+window still failed the issuer checks. The mounted hold isolates the
+change in behaviour. The separate offers establish feasibility on B.
+They do not establish a throughput multiplier or qualify the host A gate.
+
+For termGateA use the [pullGateA transfer experiment](creation-service.md)
+and the same lexical change. Keep all issuer and deadline settings.
+The 105/s creation warmup delivered 98.25/s with 402 failures and
+three late replies. The prior transfer experiment found one of six
+acknowledged probes by both public queries. One probe was refused before
+acknowledgement in each series.
+
+| A offer | Timely Detail / ranked visit / creation per s | Failed / late | Both physical within 15 s | Joint public hits / acknowledged probes | Slowest public Discovery, s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | 774.35 / 146.85 / 81.10 | 2,778 / 84 | 4,934 / 4,934 | 7 / 7 | 6.910 |
+| 2 | 781.15 / 150.62 / 85.22 | 1,890 / 91 | 5,180 / 5,180 | 6 / 6 | 7.179 |
+
+All physical work drained by the end of the observation. The last
+individual upper bounds were 2.141 and 2.117 s. There were no wrong
+answers or dropped starts. Public calls needed 95 polls including 60
+unavailable and nine missing. Every acknowledged probe ultimately passed.
+The extra coverage does not pay the cost of admission. Creation p95 was
+955 and 878.4 ms with 1,374 and 1,127 creation refusals. Neither arm
+reached 100 timely creations/s. Keep the supported dispatch separate
+from this comparison.
+
+## Measured baseline
+
 The following prices and change comparisons describe the measured baseline. For an eligible second
 page, the [complete rank](../../../services/kernel/src/search/README.md#complete-book-continuations)
 now checks the original copies. Repeat the comparison before transferring any cost or failure rate.
-
-## Measured baseline
 
 The archived [first-page samples](models/search-service/first/samples.csv) and
 [charges](models/search-service/first/price.csv) explain why accelerating the initial

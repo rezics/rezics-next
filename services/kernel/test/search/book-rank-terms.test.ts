@@ -41,8 +41,17 @@ test('Book bounds preserve native AND matches across aliases, descriptions, scri
       await f.search.request('PUT', '/' + f.index + '/_doc/' + i, document);
     }
     await f.search.request('POST', '/' + f.index + '/_refresh');
-    assert.deepEqual(capacities[3], [1, 0]);
-    assert.deepEqual(capacities[4], [0, 3]);
+    assert.deepEqual(capacities[3]?.terms, [1, 0]);
+    assert.deepEqual(capacities[4]?.terms, [0, 3]);
+    const echo = await demand(term('echo'));
+    assert.ok(echo && capacities[3]?.termSlots?.includes(echo.slot));
+    const unrelated = await demand(term('harbour'));
+    assert.ok(unrelated && !capacities[3]?.termSlots?.includes(unrelated.slot));
+    const many = await indexedBookTerms(f.search, f.target, {
+      names: Array.from({ length: 17 }, (_, i) => 'voice' + i),
+      descriptions: [],
+    });
+    assert.deepEqual(many, { terms: [17, 0] });
     const cases: [TextNode, number[], number[]][] = [
       [term('海風航誌'), [0, 4], [0, 3]],
       [term('echo Echo echo'), [2, 3], [1, 0]],
@@ -52,7 +61,8 @@ test('Book bounds preserve native AND matches across aliases, descriptions, scri
     ];
     for (const [text, exact, counts] of cases) {
       const required = await demand(text);
-      assert.deepEqual(required, counts);
+      assert.ok(required);
+      assert.deepEqual(required.counts, counts);
       const { query } = compileText(text, { field: 'search_text', prefix: 't' });
       const { body } = await f.search.request<{ hits: { hits: { _id: string }[] } }>(
         'POST',
@@ -62,7 +72,12 @@ test('Book bounds preserve native AND matches across aliases, descriptions, scri
       const ids = body.hits.hits.map((hit) => Number(hit._id)).sort();
       assert.deepEqual(ids, exact);
       const excluded: number[] = capacities.flatMap((cap, i) =>
-        cap && required && (cap[0] < required[0] || cap[1] < required[1]) ? [i] : [],
+        cap &&
+        (cap.terms[0] < required.counts[0] ||
+          cap.terms[1] < required.counts[1] ||
+          (cap.termSlots && !cap.termSlots.includes(required.slot)))
+          ? [i]
+          : [],
       );
       assert.ok(excluded.length > 0);
       assert.ok(ids.every((id) => !excluded.includes(id)));
@@ -116,7 +131,7 @@ test('ready Books keep independent native offsets, names and term capacities whe
     const sorted = await Promise.all(actions.map((page) => prepareBoundedSortKeys(f.search, f.index, page)));
     const capacities = await Promise.all(documents.map((doc) => indexedBookTerms(transport, f.target, doc)));
     assert.equal(capacities[0], undefined);
-    assert.deepEqual(capacities[2], [1, 0]);
+    assert.deepEqual(capacities[2]?.terms, [1, 0]);
     assert.deepEqual(calls.splice(0), Array(4).fill(CJK_ANALYZER));
     const [keys, actual] = await Promise.all([
       Promise.all(actions.map((page) => prepareBoundedSortKeys(transport, f.index, page, birth))),

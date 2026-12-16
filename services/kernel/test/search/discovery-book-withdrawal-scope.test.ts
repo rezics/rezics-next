@@ -1297,8 +1297,6 @@ async function exerciseMixedCoverage(
     // The new proof must preserve earlier matching candidates even after they
     // fall out of that history, including a previous matching image.
     await q('SAVEPOINT long_book_interval');
-    const short = { keywords: [unrelatedTag], wordCount: [150, 150], terms: [1, 1] };
-    const long = { ...short, terms: [3, 1] };
     const recordRank = (previous: object, planned: object, count = 1) =>
       q(
         'SELECT search.record_discovery_book_rank($1,0,$2,$3) FROM generate_series(1,$4::integer)',
@@ -1307,47 +1305,75 @@ async function exerciseMixedCoverage(
         planned,
         count,
       );
-    const withDemand = (cut: typeof opened.cut) => ({
+    const facets = { keywords: [unrelatedTag], wordCount: [150, 150] };
+    const short = { ...facets, terms: [1, 1] };
+    const long = { ...facets, terms: [3, 1] };
+    const digest = createHash('sha256').update(visitorCapture).digest('hex');
+    const shore = createHash('sha256').update('shore').digest().readUInt16BE(0) >>> 4;
+    const withDemand = (cut: typeof opened.cut, slot?: number) => ({
       ...cut,
-      demand: [2, 0, createHash('sha256').update(visitorCapture).digest('hex')],
+      demand: slot === undefined ? [2, 0, digest] : [2, 0, digest, slot],
     });
-    await recordRank(short, short);
-    const intervalStart = withDemand(await rankCut(visitorCapture, requestAttempt));
-    const proveInterval = async (capture = visitorCapture) => {
-      const intervalEnd = withDemand(await rankCut(visitorCapture, requestAttempt));
-      const { rows } = await q(
-        `SELECT ${bookRankTermRunSql('$1', '$2', '$3::jsonb', '$4::jsonb')} AS accepted,
+    // Run the same continuity cases when count alone can exclude and
+    // when every candidate has enough terms and only a slot can exclude.
+    for (const { miss, hit, unknownImage, slot } of [
+      { miss: short, hit: long, unknownImage: { keywords: [unrelatedTag] }, slot: undefined },
+      {
+        miss: { ...facets, terms: [2, 1], termSlots: [shore ^ 4095, shore ^ 4094, shore ^ 4093] },
+        hit: { ...facets, terms: [2, 1], termSlots: [shore, 7, 13] },
+        unknownImage: { ...facets, terms: [2, 1] },
+        slot: shore,
+      },
+    ]) {
+      await recordRank(miss, miss);
+      const intervalStart = withDemand(await rankCut(visitorCapture, requestAttempt), slot);
+      const proveInterval = async (capture = visitorCapture) => {
+        const intervalEnd = withDemand(await rankCut(visitorCapture, requestAttempt), slot);
+        const { rows } = await q(
+          `SELECT ${bookRankTermRunSql('$1', '$2', '$3::jsonb', '$4::jsonb')} AS accepted,
           search.discovery_book_pit_open_excludes($1,$5,$3::jsonb,$4::jsonb,$2,$6) AS named`,
-        physicalTarget,
-        capture,
-        intervalStart,
-        intervalEnd,
-        clauses(namedId),
-        requestAttempt,
-      );
-      assert.equal(rows[0].named, rows[0].accepted);
-      return rows[0].accepted;
-    };
-    for (const change of ['none', 'winner', 'withdrawn', 'unknown', 'gap', 'lost', 'empty', 'stale'] as const) {
-      await q('SAVEPOINT competing_image');
-      if (change === 'winner') await recordRank(short, long);
-      if (change === 'withdrawn') await recordRank(long, short);
-      if (change === 'unknown') await recordRank(short, { keywords: [unrelatedTag] });
-      if (change === 'gap' || change === 'lost')
-        await q('SELECT search.advance_discovery_book_rank($1,0,$2)', physicalTarget, change === 'lost');
-      await recordRank(short, short, 12);
-      if (change === 'empty' || change === 'stale')
-        await q(
-          `UPDATE search.public_filter_repair_authority SET book_rank_term_frontier=
+          physicalTarget,
+          capture,
+          intervalStart,
+          intervalEnd,
+          clauses(namedId),
+          requestAttempt,
+        );
+        assert.equal(rows[0].named, rows[0].accepted);
+        return rows[0].accepted;
+      };
+      for (const change of [
+        'none',
+        'winner',
+        'withdrawn',
+        'unknown',
+        'unknownPrior',
+        'gap',
+        'lost',
+        'empty',
+        'stale',
+      ] as const) {
+        await q('SAVEPOINT competing_image');
+        if (change === 'winner') await recordRank(miss, hit);
+        if (change === 'withdrawn') await recordRank(hit, miss);
+        if (change === 'unknown') await recordRank(miss, unknownImage);
+        if (change === 'unknownPrior') await recordRank(unknownImage, miss);
+        if (change === 'gap' || change === 'lost')
+          await q('SELECT search.advance_discovery_book_rank($1,0,$2)', physicalTarget, change === 'lost');
+        await recordRank(miss, miss, 12);
+        if (change === 'empty' || change === 'stale')
+          await q(
+            `UPDATE search.public_filter_repair_authority SET book_rank_term_frontier=
             CASE WHEN $2 THEN '{}'::bigint[] ELSE ARRAY[book_rank_tip-1]||book_rank_term_frontier[2:7] END
             WHERE (physical_target,lane)=($1,0)`,
-          physicalTarget,
-          change === 'empty',
-        );
-      assert.equal(await proveInterval(), change === 'none', change);
-      assert.equal(await proveInterval(define('other visitor', true)), false);
-      await q('ROLLBACK TO competing_image');
-      await q('RELEASE competing_image');
+            physicalTarget,
+            change === 'empty',
+          );
+        assert.equal(await proveInterval(), change === 'none', change);
+        assert.equal(await proveInterval(define('other visitor', true)), false);
+        await q('ROLLBACK TO competing_image');
+        await q('RELEASE competing_image');
+      }
     }
     await q('ROLLBACK TO long_book_interval');
     await q('RELEASE long_book_interval');

@@ -2824,7 +2824,8 @@ in parallel with the existing sort and listing reads. A missing required facet a
 excludes the copy. The term proof is optional for inputs outside 64 values or 4 KiB of JSON,
 empty analysis, historical copies and other writer paths. The reader uses only mandatory
 AND terms in the published Book grammar. Repetition creates no extra obligation. The
-reader retains up to 128 physical-target and operand digests with their counts. A cold
+reader retains up to 128 physical-target and operand digests with their counts and one
+obligatory term fingerprint. A cold
 operand uses one metered analysis request after the target's analysis settings and
 `copy_to` roster qualify. Rank and FINAL recheck that contract on their physical observations.
 
@@ -2832,11 +2833,22 @@ If the required count in either class exceeds what **both** the previous and pro
 images could supply, neither image can match. For example, a Book about Tokyo with
 several English names and the single bigram 東京 cannot meet the three distinct
 bigrams of 海風航誌. A matching alias or description contributes its own terms.
-Two unrelated single-term English names can still collide. Unknown prior images and
-malformed bounds cannot prove shortage.
+Unknown prior images and malformed bounds cannot prove shortage.
+
+The [term position check](../../db/search/migrations/20261215232414_exclude_disjoint_book_terms.sql)
+can distinguish two terms of the same family and length. Use the high twelve bits of
+SHA-256 on the UTF-8 bytes of each **analyzed token**. The reader needs one mandatory
+term. The writer records every distinct term's fingerprint for images with one to
+sixteen terms, including collisions. Anything larger keeps count evidence only.
+The pending GiST key encloses the previous and proposed fingerprint ranges. An
+image already excluded by the required facets contributes an empty range.
+Missing or incomplete evidence contributes the full range. Inspect at most two
+candidate pairs for gaps inside those ranges. A third candidate still refuses the
+claim before any detailed checks. A fingerprint is never a positive match, a
+lexical score or a term supplied by the caller.
 
 The [indexed pending proof and fixed history](../../db/search/migrations/20261214153901_qualify_book_rank_term_bounds.sql)
-use the same upper bounds. The opening claim binds the reader's two counts to the exact
+use the same upper bounds. The opening claim binds the counts and mandatory position to the exact
 canonical capture and carries the same demand through PIT retention, delta checks,
 enrolled first-page borrowers and FINAL. Each lane retains at most four pairs of bounds.
 Each pair uses two 13-bit fields for counts up to 4096 and an unknown value of 4097.
@@ -2866,8 +2878,8 @@ window seal and roster members opening page one. It uses the original history
 allowance for four lane keys and one definition. The opening claim must already
 bind the demand to this capture. Each advanced lane must still cover the original
 tip at or above its loss floor and certify the exact terminal tip. A previous or
-planned image with enough terms in a family blocks exclusion by that family even
-after the detailed transition ages out. Without the certificate, require complete
+planned image with enough terms in a family blocks exclusion by that family's
+count even after the detailed transition ages out. Without the certificate, require complete
 detailed history or leave the ordinary changed-rank checks in force. The original
 physical PIT, its score order and its expiry stay fixed.
 [Physical allocation and lost demand](../../test/search/book-pit-rank-copy-cut.test.ts)
@@ -3042,11 +3054,15 @@ no permission to disclose a Book.
 
 For an independent opening the live registered cut checks pending images first.
 The [four lanes](../../db/search/migrations/20261214164500_book_rank_term_frontier.sql)
-each store seven integers on the existing authority row. Beside the certified tip,
+each store up to 135 integers on the existing authority row. Beside the certified tip,
 each stores the last previous or new image capable of supplying at least 1, 2 or
 4 distinct required terms in either analyzer family. One required family above
-the certified maximum for the whole interval suffices. Unknown images advance
-the corresponding bounds conservatively. A gap, loss floor, incompatible capture,
+the certified maximum for the whole interval suffices. The other 128 positions
+are two arrays of 64 tips. Update both six-bit positions of every fingerprint in
+either image. If either position was untouched since the original cut, that term
+cannot have occurred in the interval. Matching both positions proves nothing.
+An unknown image advances all positions. After a gap start all positions at the
+last unobserved tip. A gap, loss floor, incompatible capture,
 changed allocation or possible winner needs the ordinary bounded history or a new
 opening. No transition log grows with publication rate.
 

@@ -431,7 +431,12 @@ export type PublicFilterSourceBinding = Readonly<{
         bootstrap: PublicSourceBootstrap,
         attachedInputKeys: number,
       ): Readonly<
-        | { work: string; scoped: boolean; retryPendingRank?: true; terms?: readonly [number, number] }
+        | {
+            work: string;
+            scoped: boolean;
+            retryPendingRank?: true;
+            terms?: { counts: readonly [number, number]; slot: number };
+          }
         | { reason: PublicFilterConsumerUnavailable['reason'] }
       >;
     }>,
@@ -3814,7 +3819,11 @@ export function createNativePublicFilterSourceBinding(
             const rankCost = { ...cost };
             const demand =
               admission.scoped && admission.terms
-                ? JSON.stringify([...admission.terms, createHash('sha256').update(bytes).digest('hex')])
+                ? JSON.stringify([
+                    ...admission.terms.counts,
+                    createHash('sha256').update(bytes).digest('hex'),
+                    admission.terms.slot,
+                  ])
                 : undefined;
             const qualify = (store: CommandTransaction, meter: BindingCost) =>
               qualifyRankedBookOpen(

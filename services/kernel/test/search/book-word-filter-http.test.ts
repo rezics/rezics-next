@@ -409,6 +409,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       form: 'facets' | 'editor' | 'distinct' | 'originals' | 'preview' = 'facets',
       listener = origin,
       signal?: AbortSignal,
+      text = title,
     ) {
       const submitted =
         form === 'editor'
@@ -425,6 +426,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           ...submitted,
+          text,
           limit,
           ...(cursor ? { cursor } : {}),
           ...(form === 'preview' && {
@@ -1098,6 +1100,43 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     await until('Unrelated birth did not become visible', 30_000, async () =>
       (await visibleOn(selected.index, [disjointId])) === 1 ? true : undefined,
     );
+    // A pending Book with the same tag and word range has enough ASCII terms
+    // for either search. Only the second query can match it.
+    const byTerm = (text: string) => send(10, undefined, 'facets', origin, undefined, text);
+    exactHits(page(await byTerm('harbour'), selected.generation).hits, [disjointId]);
+    const heldTerm = native.barrier({
+      phase: 'request',
+      method: 'POST',
+      path: '/_bulk?refresh=false&require_alias=true&wait_for_active_shards=all',
+    });
+    let newTerm: string;
+    try {
+      newTerm = (await writeBook('Shelter', tag.id, 100_002)).id;
+      await reach(heldTerm.reached, 'The second Book birth never reached the ordinary bulk', 15_000);
+      const intent = await fixture.inspect(
+        `SELECT book_rank_filter->'terms' AS terms, settled FROM search.discovery_copy
+          WHERE prefix=$1 AND generation=$2 AND kind='schema:Book' AND source_id=$3`,
+        [prefix, selected.generation, newTerm],
+      );
+      // The fixture appends "controlled discovery test case" to the title.
+      expect(intent.rows).toEqual([{ terms: [5, 0], settled: false }]);
+      exactHits(page(await byTerm('harbour'), selected.generation).hits, [disjointId]);
+      const pending = await byTerm('ＳＨＥＬＴＥＲ');
+      expect(pending.response.status, pending.detail).toBe(503);
+      expect(pending.body.code).toBe('index_not_ready');
+      expect(pending.body.hits).toBeUndefined();
+    } finally {
+      heldTerm.release();
+    }
+    await until('The matching term never settled', 30_000, async () => {
+      const ready = await fixture.inspect(
+        `SELECT settled FROM search.discovery_copy
+          WHERE prefix=$1 AND generation=$2 AND kind='schema:Book' AND source_id=$3`,
+        [prefix, selected.generation, newTerm],
+      );
+      return ready.rows[0]?.settled === true ? true : undefined;
+    });
+    exactHits(page(await byTerm('ＳＨＥＬＴＥＲ'), selected.generation).hits, [newTerm]);
     const originalVisit = await send(1);
     const beforeCreate = page(originalVisit, selected.generation);
     exactHits(beforeCreate.hits, ordered.slice(0, 1));

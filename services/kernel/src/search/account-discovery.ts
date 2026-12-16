@@ -1003,7 +1003,7 @@ export function createDiscoveryProjection(options: {
       if (prepared.status === 'rejected') throw prepared.reason;
       if (terms.status === 'rejected') throw terms.reason;
       if (rank && prepared.value.length === 1)
-        preparedRank.set(prepared.value[0]!, terms.value ? { ...rank, terms: terms.value } : rank);
+        preparedRank.set(prepared.value[0]!, terms.value ? { ...rank, ...terms.value } : rank);
       for (const action of prepared.value) {
         if (action.op === 'index' && action.document.owner === 'semantic')
           action.document.public_collection_count = counts.value.get(action.document.id) ?? 0;

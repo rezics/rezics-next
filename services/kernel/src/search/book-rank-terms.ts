@@ -16,6 +16,13 @@ import { conjunctiveSeparators } from './text.ts';
 /** Counts of distinct native terms, split on the analyzed token rather than the source language. */
 export type BookTermCounts = readonly [number, number];
 
+// Two six-bit positions per analyzed term. Collisions may suppress an
+// exclusion. No positive match, ranking or disclosure relies on a slot.
+const maxIndexedSlots = 16;
+function slotOf(term: string) {
+  return createHash('sha256').update(term).digest().readUInt16BE(0) >>> 4;
+}
+
 const maxValues = 64;
 const maxBytes = 4096;
 const maxQueries = 128;
@@ -51,7 +58,7 @@ async function qualify(search: OpenSearch, owner: OpenSearch, target: DiscoveryT
   return true;
 }
 
-function bounds(groups: readonly (readonly EngineToken[])[], required: boolean): BookTermCounts | undefined {
+function bounds(groups: readonly (readonly EngineToken[])[], required: boolean) {
   const seen = new Set<string>();
   let ascii = 0;
   for (const group of groups) {
@@ -66,7 +73,8 @@ function bounds(groups: readonly (readonly EngineToken[])[], required: boolean):
     }
   }
   if (!seen.size) return;
-  return [ascii, seen.size - ascii];
+  const counts: BookTermCounts = [ascii, seen.size - ascii];
+  return { counts, seen };
 }
 
 async function countTerms(
@@ -99,14 +107,20 @@ export async function indexedBookTerms(
   birth?: BookBirthAnalysis,
 ) {
   if ('search_text' in document || document.names.length + document.descriptions.length > maxValues) return;
-  return countTerms(search, search, target, [...document.names, ...document.descriptions], false, birth);
+  const result = await countTerms(search, search, target, [...document.names, ...document.descriptions], false, birth);
+  if (!result) return;
+  // All distinct terms or no slots. A prefix could hide a matching alias.
+  return {
+    terms: result.counts,
+    ...(result.seen.size <= maxIndexedSlots && { termSlots: Array.from(result.seen, slotOf) }),
+  };
 }
 
 /** Only positive AND operands with no neutral alternatives supply mandatory terms.
- * The cache holds a digest and two counts. Each cold read pays the owner's engine meter.
+ * The cache holds a digest, two counts and one mandatory slot. Each cold read pays the owner's engine meter.
  */
 export function createRequiredBookTerms(owner: OpenSearch) {
-  const reads = new Map<string, BookTermCounts>();
+  const reads = new Map<string, { counts: BookTermCounts; slot: number }>();
   return async (
     search: OpenSearch,
     target: DiscoveryTarget,
@@ -125,10 +139,11 @@ export function createRequiredBookTerms(owner: OpenSearch) {
       .digest('hex');
     const cached = reads.get(key);
     if (cached) return cached;
-    const counts = await countTerms(search, owner, target, values, true);
-    if (!counts) return;
+    const result = await countTerms(search, owner, target, values, true);
+    if (!result) return;
+    const demand = { counts: result.counts, slot: slotOf(result.seen.values().next().value!) };
     if (reads.size >= maxQueries) reads.delete(reads.keys().next().value!);
-    reads.set(key, counts);
-    return counts;
+    reads.set(key, demand);
+    return demand;
   };
 }

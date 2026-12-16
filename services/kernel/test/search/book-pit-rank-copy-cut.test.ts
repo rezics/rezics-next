@@ -845,7 +845,8 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
     assert.equal(await screened([0, 0, requestDigest]), null);
     assert.equal(await screened([1, 0, 'a'.repeat(64)]), null);
     const inserted = newId(0);
-    const bounds = (terms?: number[]) => JSON.stringify({ keywords: [requestedTag], wordCount: [100, 500], terms });
+    const bounds = (terms?: number[], termSlots?: number[]) =>
+      JSON.stringify({ keywords: [requestedTag], wordCount: [100, 500], terms, termSlots });
     await q(
       `INSERT INTO search.discovery_copy
         (route,source_id,prefix,generation,kind,position,book_rank_previous_filter,book_rank_filter)
@@ -864,13 +865,13 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
     await finish();
     const after = await screened();
     assert.equal(await proof(beforeTerms, after), true);
-    const update = (planned: number[] | undefined) =>
+    const update = (planned: number[] | undefined, slots?: number[]) =>
       q(
         `UPDATE search.discovery_copy SET settled=false,position=position+1,
         book_rank_previous_filter=book_rank_filter,book_rank_filter=$3::jsonb WHERE prefix=$1 AND source_id=$2`,
         prefix,
         inserted,
-        bounds(planned),
+        bounds(planned, slots),
       );
     // Four detailed transitions cannot cover these disjoint old and new
     // images. The certified term interval still belongs to this allocation.
@@ -900,6 +901,63 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
       await finish();
     }
     assert.equal(await proof(beforeTerms, await screened()), false);
+    // A possible winner cannot disappear when more than four transitions
+    // overtake its change. Compare both old and proposed analyzed tokens.
+    const slot = createHash('sha256').update('ocean').digest().readUInt16BE(0) >>> 4;
+    const sameSize = [...demand, slot];
+    const differentSlot = slot ^ 4095;
+    await update([1, 0], [differentSlot]);
+    await finish();
+    const initial = await screened(sameSize);
+    assert.ok(initial);
+    assert.equal(await screened([...demand, 4096]), null);
+    assert.equal(await screened([...demand, slot, 1]), null);
+    for (let i = 0; i < 6; i++) {
+      await update([1, 0], [differentSlot]);
+      assert.equal(await screened(), null);
+      assert.ok(await screened(sameSize));
+      await finish();
+    }
+    assert.equal(await proof(initial, await screened(sameSize)), true);
+    // Another token sharing one half of the fingerprint still leaves a
+    // negative position in the other half. Both halves may collide.
+    await update([1, 0], [slot ^ 1]);
+    await finish();
+    assert.equal(await proof(initial, await screened(sameSize)), true);
+    await update([1, 0], [slot ^ 64]);
+    await finish();
+    assert.equal(await proof(initial, await screened(sameSize)), false);
+    const beforeMatch = await screened(sameSize);
+    await update([1, 0], [slot]);
+    assert.equal(await screened(sameSize), null);
+    await finish();
+    await update([1, 0], [differentSlot]);
+    assert.equal(await screened(sameSize), null);
+    await finish();
+    for (let i = 0; i < 5; i++) {
+      await update([1, 0], [differentSlot]);
+      await finish();
+    }
+    assert.equal(await proof(beforeMatch, await screened(sameSize)), false);
+    for (const incomplete of [undefined, [], [-1], [4096], [slot, differentSlot]]) {
+      await update([1, 0], incomplete);
+      assert.equal(await screened(sameSize), null);
+      await finish();
+    }
+    // The enclosing ranges overlap. Two gaps are provable. A third row
+    // must survive as evidence of overflow, even if all three are gaps.
+    assert.ok(slot > 0 && slot < 4095);
+    for (let n = 1; n <= 3; n++) {
+      await q(
+        `INSERT INTO search.discovery_copy
+          (route,source_id,prefix,generation,kind,position,book_rank_previous_filter,book_rank_filter)
+         VALUES (0,$1,$2,1,'schema:Book',1,'{"keywords":[],"wordCount":[]}', $3::jsonb)`,
+        newId(0),
+        prefix,
+        bounds([2, 0], [0, 4095]),
+      );
+      assert.equal(Boolean(await screened(sameSize)), n < 3);
+    }
   } finally {
     await custody.close();
     await pool.end();
