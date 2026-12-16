@@ -197,20 +197,24 @@ export function ReplyContext({
   const disclosed = parent?.availability === 'available' && parent.body && authors !== undefined;
   const excerpt = disclosed ? replyParentExcerpt(parent.body!) : '';
   if (parent && disclosed && !composerTarget) {
+    const author = parent.authorId ? authors?.[parent.authorId] : undefined;
     return (
-      <div data-slot="reply-context" className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+      <div data-slot="reply-context" className="flex min-w-0 items-center text-xs text-muted-foreground">
         <a
           href={`#post-${parent.id}`}
           aria-label={label}
-          title={label}
-          className="ui-touch-target inline-flex min-w-0 items-center gap-1 rounded-sm hover:text-foreground"
+          title={excerpt || label}
+          className="inline-flex min-w-0 items-center gap-1 rounded-sm text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
         >
           <ReplyIcon aria-hidden="true" className="size-3.5 shrink-0" />
           <span className="truncate">
-            <ParentAuthor author={parent.authorId ? authors?.[parent.authorId] : undefined} link={false} />
+            {author?.state !== 'deleted' && author?.handle ? (
+              `@${author.handle}`
+            ) : (
+              <ParentAuthor author={author} link={false} />
+            )}
           </span>
         </a>
-        {excerpt ? <span className="truncate">{excerpt}</span> : null}
       </div>
     );
   }
@@ -322,9 +326,7 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
                   label={m.exact_revision_open_post()}
                   hint={m.guide_new_tab()}
                 />
-                {result.revisionId ? (
-                  <ParentRevisionLink postId={result.id} revisionId={result.revisionId} />
-                ) : null}
+                {result.revisionId ? <ParentRevisionLink postId={result.id} revisionId={result.revisionId} /> : null}
               </div>
             </>
           ) : null}

@@ -9,10 +9,8 @@ import type { ThreadPost } from './thread-page';
 
 type Branch = {
   row: ConversationRow;
-  /** Each column continues downwards while a later sibling still needs that rail. */
-  rails: boolean[];
+  depth: number;
   hidden: boolean;
-  hasChildren: boolean;
 };
 
 export function conversationTree(
@@ -41,31 +39,27 @@ export function conversationTree(
   // Sort siblings only. Keep the producer's row keys, positions and bounded collapse sets.
   const result: Branch[] = [];
   const pending: Branch[] = [];
-  function enqueue(parent: number | undefined, rails: boolean[] | null) {
+  function enqueue(parent: number | undefined, depth: number) {
     const group = children.get(parent);
-    if (!group) return false;
+    if (!group) return;
     group.sort((a, b) =>
       order === 'best'
         ? scores.get(b.index)! - scores.get(a.index)!
         : compareDates(dates.get(a.index)!, dates.get(b.index)!, order),
     );
-    let later = false;
     for (let i = group.length - 1; i >= 0; i--) {
       const row = group[i]!;
-      const hidden = conversationRowHidden(row, collapsed);
-      pending.push({ row, hidden, rails: rails ? [...rails, later] : [], hasChildren: false });
-      if (!hidden) later = true;
+      pending.push({ row, depth, hidden: conversationRowHidden(row, collapsed) });
     }
-    return later;
   }
-  if (opening) result.push({ row: opening, rails: [], hidden: false, hasChildren: false });
-  enqueue(undefined, null);
+  if (opening) result.push({ row: opening, depth: 0, hidden: false });
+  enqueue(undefined, 0);
   while (pending.length) {
     const branch = pending.pop()!;
     result.push(branch);
-    // A continuation beyond the visual bound starts a fresh column group. Never connect to a hidden parent.
-    const restart = branch.hidden || branch.rails.length === conversationDepth;
-    branch.hasChildren = enqueue(branch.row.index, restart ? null : branch.rails) && !restart;
+    // A visible continuation below the eight-link collapse bound starts a new visual group.
+    const restart = branch.hidden || branch.depth === conversationDepth;
+    enqueue(branch.row.index, restart ? 0 : branch.depth + 1);
   }
   return result;
 }

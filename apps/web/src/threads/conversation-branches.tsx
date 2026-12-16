@@ -4,9 +4,9 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   ChevronsDownIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
   CircleCheckIcon,
-  CircleMinusIcon,
-  CirclePlusIcon,
   GitBranchIcon,
   ListTreeIcon,
 } from 'lucide-react';
@@ -31,6 +31,7 @@ import { ConversationFind, type ConversationFindPage } from './conversation-find
 import { ReplySearch } from './reply-search';
 import { ConversationPostVisible, ConversationRowControls } from './conversation-visibility';
 import { PageSort, type PageOrder } from '../features/feed/page-sort';
+import { ReplyLine, useReplyLines } from './reply-lines';
 import { conversationTree } from './conversation-tree';
 import { ConversationTool } from './conversation-tool';
 import { threadLocation, threadPostsHeadingId } from './thread-href';
@@ -256,6 +257,17 @@ export function ConversationBranches({
     setFragment(row);
   }
 
+  useReplyLines(listRef, current);
+  const foldedFromLine = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    const button = foldedFromLine.current;
+    foldedFromLine.current = null;
+    if (button?.isConnected && button.getAttribute('aria-expanded') === 'false') {
+      // A click near the last child can leave the newly folded count above the viewport.
+      button.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [visit.collapsed]);
+
   function toggle(row: ConversationRow, button: HTMLButtonElement, expanded?: boolean) {
     if (!ownsVisit()) return;
     button.focus({ preventScroll: true });
@@ -278,7 +290,11 @@ export function ConversationBranches({
   const returnPoint = visit.returns.at(-1);
   const openingRow = openingPostId ? model.byId.get(openingPostId) : undefined;
   const tree = conversationTree(model, openingRow, findPage?.posts, visit.order, visit.collapsed);
-  const columns = tree.reduce((max, branch) => Math.max(max, branch.rails.length), 1);
+  // Keep the same gutter under the pointer when folding the deepest branch on a narrow screen.
+  const columns = model.rows.reduce((max, row) => {
+    const includesOpening = openingRow && row.ancestors.includes(openingRow.index);
+    return Math.max(max, row.ancestors.length - (includesOpening ? 1 : 0));
+  }, 1);
   const readableReplies = current ? tree.map(({ row }) => row).filter((row) => row.readable && row !== openingRow) : [];
   const roots = current ? conversationBranchRoots(model, openingRow) : null;
   const folded =
@@ -293,25 +309,41 @@ export function ConversationBranches({
     const label = collapsed
       ? m.thread_branch_expand({ count: row.relatedCount })
       : m.thread_branch_collapse({ count: row.relatedCount });
-    const Icon = collapsed ? CirclePlusIcon : CircleMinusIcon;
+    const showCount = collapsed && row !== openingRow;
+    const opening = row === openingRow;
     return (
       <Button
         type="button"
         variant="ghost"
-        size="icon"
-        className="ui-touch-target pointer-events-auto size-11 text-muted-foreground aria-expanded:bg-transparent"
+        size={showCount ? 'sm' : 'icon'}
+        className={cn(
+          'ui-touch-target pointer-events-auto min-h-11 rounded-full',
+          opening ? 'size-11 text-muted-foreground' : 'reply-toggle',
+        )}
         aria-label={label}
         title={label}
         aria-expanded={!collapsed}
         aria-controls={row.related.map((index) => `branch-row-${thread.id}-${index}`).join(' ')}
-        onClick={(event) => toggle(row, event.currentTarget)}
+        onClick={(event) => {
+          if (!opening && !collapsed) foldedFromLine.current = event.currentTarget;
+          toggle(row, event.currentTarget);
+        }}
         onKeyDown={(event) => {
           if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
           event.preventDefault();
           toggle(row, event.currentTarget, event.key === 'ArrowRight');
         }}
       >
-        <Icon aria-hidden="true" className="size-4 rounded-full bg-background" />
+        {!opening && <ReplyLine />}
+        {showCount &&
+          (row.relatedCount === 1
+            ? m.thread_branch_reply({ count: row.relatedCount })
+            : m.thread_branch_replies({ count: row.relatedCount }))}
+        {collapsed ? (
+          <ChevronDownIcon aria-hidden="true" className="size-4" />
+        ) : opening ? (
+          <ChevronUpIcon aria-hidden="true" className="size-4" />
+        ) : null}
       </Button>
     );
   }
@@ -324,30 +356,30 @@ export function ConversationBranches({
       className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-2 border-t py-3"
     >
       {commentHeader}
-      {readableReplies.length > 1 && findPage ? (
-        <PageSort<PageOrder>
-          orders={['best', 'new', 'oldest']}
-          order={visit.order}
-          onChange={(order) => {
-            if (ownsVisit()) setVisit((previous) => ({ ...previous, order, focus: null }));
-          }}
-        />
-      ) : null}
-      <span aria-hidden="true" className="ms-auto" />
+      <div className="comment-tools">
+        {readableReplies.length > 1 && findPage ? (
+          <PageSort<PageOrder>
+            orders={['best', 'new', 'oldest']}
+            order={visit.order}
+            onChange={(order) => {
+              if (ownsVisit()) setVisit((previous) => ({ ...previous, order, focus: null }));
+            }}
+          />
+        ) : null}
+        {current && replySearchViewer !== undefined ? (
+          <ReplySearch
+            key={JSON.stringify([visit.generation, findKey, replySearchViewer])}
+            thread={thread}
+            viewerId={replySearchViewer}
+            locale={getLocale()}
+            isCurrent={ownsVisit}
+            placeReturn={placeReturn}
+            pollReturn={pollReturn}
+            subjectReturn={subjectReturn}
+          />
+        ) : null}
+      </div>
       {openingRow ? branchToggle(openingRow) : null}
-      {current && replySearchViewer !== undefined ? (
-        <ReplySearch
-          key={JSON.stringify([visit.generation, findKey, replySearchViewer])}
-          group={tools}
-          thread={thread}
-          viewerId={replySearchViewer}
-          locale={getLocale()}
-          isCurrent={ownsVisit}
-          placeReturn={placeReturn}
-          pollReturn={pollReturn}
-          subjectReturn={subjectReturn}
-        />
-      ) : null}
       {first ? (
         <ConversationTool
           key={findKey ?? visit.generation}
@@ -414,6 +446,16 @@ export function ConversationBranches({
   );
 
   function replyControls(row: ConversationRow) {
+    const position = (
+      <a
+        href={`#${row.anchorId}`}
+        aria-label={m.thread_branch_position({ position: row.index + 1 })}
+        title={m.thread_branch_position({ position: row.index + 1 })}
+        className="ui-touch-target inline-flex min-h-8 items-center justify-center rounded-sm px-1 tabular-nums hover:underline"
+      >
+        #{row.index + 1}
+      </a>
+    );
     return (
       <div
         data-slot="conversation-row-controls"
@@ -425,14 +467,6 @@ export function ConversationBranches({
             {acceptedAnswerLabel(getLocale())}
           </span>
         ) : null}
-        <a
-          href={`#${row.anchorId}`}
-          aria-label={m.thread_branch_position({ position: row.index + 1 })}
-          title={m.thread_branch_position({ position: row.index + 1 })}
-          className="ui-touch-target inline-flex min-h-8 items-center justify-center rounded-sm px-1 tabular-nums hover:underline"
-        >
-          #{row.index + 1}
-        </a>
         {row.ancestors.length > 1 ? (
           <ConversationTool label={m.conversation_reply_path()} icon={GitBranchIcon}>
             <nav aria-label={m.thread_branch_path()} className="min-w-0">
@@ -447,16 +481,12 @@ export function ConversationBranches({
                     </a>
                   </li>
                 ))}
+                <li>{position}</li>
               </ol>
             </nav>
           </ConversationTool>
-        ) : null}
-        {row.readable && row.relatedCount > 0 ? (
-          <div className="pointer-events-none absolute -start-2.5 bottom-0 flex w-11 justify-center">
-            {branchToggle(row)}
-          </div>
         ) : (
-          branchToggle(row)
+          position
         )}
       </div>
     );
@@ -479,83 +509,71 @@ export function ConversationBranches({
             </Button>
           </nav>
         ) : null}
-        <ol
-          id={`thread-${thread.id}`}
-          ref={listRef}
-          style={{ '--branch-columns': columns } as CSSProperties}
-          aria-hidden={!current}
-          inert={!current}
-          className={cn('min-w-0 scroll-mt-24', !current && 'invisible')}
-        >
-          {!openingRow ? comments : null}
-          {tree.map(({ row, rails, hidden, hasChildren }) => {
-            const collapsed = visit.collapsed.has(row.index);
-            const opening = row === openingRow;
-            return (
-              <Fragment key={row.key}>
-                <li
-                  id={`branch-row-${thread.id}-${row.index}`}
-                  data-conversation-row={row.index}
-                  data-relationship-stop={row.stop}
-                  data-conversation-part={opening ? 'opening' : 'reply'}
-                  data-slot={opening ? 'conversation-opening' : 'conversation-reply'}
-                  hidden={hidden}
-                  onClickCapture={(event) => follow(event, row)}
-                  className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+var(--conversation-return-height,0px))]"
-                  style={{ paddingInlineStart: `calc(${rails.length} * var(--branch-step))` }}
-                >
-                  {rails.map(
-                    (continues, level) =>
-                      (continues || level === rails.length - 1) && (
-                        <span
-                          key={level}
-                          aria-hidden="true"
-                          className="reply-rail"
-                          style={{ insetInlineStart: `calc(.75rem + ${level} * var(--branch-step))` }}
-                          data-continues={continues}
-                          data-elbow={level === rails.length - 1}
-                        />
-                      ),
-                  )}
-                  {hasChildren && (
-                    <span
-                      aria-hidden="true"
-                      className="reply-stem"
-                      style={{ insetInlineStart: `calc(.75rem + ${rails.length} * var(--branch-step))` }}
-                    />
-                  )}
-                  {row.continuation ? (
-                    <a
-                      href={
-                        model.byId.has(row.continuation)
-                          ? `#post-${row.continuation}`
-                          : navigation.exactHref(row.continuation)
-                      }
-                      className={`${controlClass} inline-flex items-center underline underline-offset-4`}
-                    >
-                      {m.thread_branch_continue()}
-                    </a>
-                  ) : null}
-                  {row.parentId !== null && ['missing', 'duplicate', 'cycle', 'unrelated'].includes(row.stop) ? (
-                    <p className="px-2 text-xs leading-relaxed text-muted-foreground">{m.thread_branch_incomplete()}</p>
-                  ) : null}
-                  <p role="status" className="sr-only">
-                    {collapsed ? m.thread_branch_collapsed({ count: row.relatedCount }) : null}
-                  </p>
-                  <ol role="presentation" className="min-w-0 list-none">
-                    <ConversationPostVisible.Provider value={current && !hidden}>
-                      <ConversationRowControls.Provider value={opening ? null : replyControls(row)}>
-                        {renderPost(row, first)}
-                      </ConversationRowControls.Provider>
-                    </ConversationPostVisible.Provider>
-                  </ol>
-                  {opening && current ? afterOpening : null}
-                </li>
-                {opening ? comments : null}
-              </Fragment>
-            );
-          })}
-        </ol>
+        <div className="relative">
+          <ol
+            id={`thread-${thread.id}`}
+            ref={listRef}
+            style={{ '--branch-columns': columns } as CSSProperties}
+            aria-hidden={!current}
+            inert={!current}
+            className={cn('conversation-tree min-w-0 scroll-mt-24', !current && 'invisible')}
+          >
+            {!openingRow ? comments : null}
+            {tree.map(({ row, depth, hidden }) => {
+              const collapsed = visit.collapsed.has(row.index);
+              const opening = row === openingRow;
+              return (
+                <Fragment key={row.key}>
+                  <li
+                    id={`branch-row-${thread.id}-${row.index}`}
+                    data-conversation-row={row.index}
+                    data-relationship-stop={row.stop}
+                    data-conversation-part={opening ? 'opening' : 'reply'}
+                    data-slot={opening ? 'conversation-opening' : 'conversation-reply'}
+                    hidden={hidden}
+                    onClickCapture={(event) => follow(event, row)}
+                    className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+var(--conversation-return-height,0px))]"
+                    data-reply-parent={depth ? row.ancestors[0] : undefined}
+                    style={{ '--reply-depth': depth } as CSSProperties}
+                  >
+                    {row.continuation ? (
+                      <a
+                        href={
+                          model.byId.has(row.continuation)
+                            ? `#post-${row.continuation}`
+                            : navigation.exactHref(row.continuation)
+                        }
+                        className={`${controlClass} inline-flex items-center underline underline-offset-4`}
+                      >
+                        {m.thread_branch_continue()}
+                      </a>
+                    ) : null}
+                    {row.parentId !== null && ['missing', 'duplicate', 'cycle', 'unrelated'].includes(row.stop) ? (
+                      <p className="px-2 text-xs leading-relaxed text-muted-foreground">
+                        {m.thread_branch_incomplete()}
+                      </p>
+                    ) : null}
+                    <p role="status" className="sr-only">
+                      {collapsed ? m.thread_branch_collapsed({ count: row.relatedCount }) : null}
+                    </p>
+                    <div className="reply-node">
+                      <ol role="presentation" className="min-w-0 list-none">
+                        <ConversationPostVisible.Provider value={current && !hidden}>
+                          <ConversationRowControls.Provider value={opening ? null : replyControls(row)}>
+                            {renderPost(row, first)}
+                          </ConversationRowControls.Provider>
+                        </ConversationPostVisible.Provider>
+                      </ol>
+                      {!opening && branchToggle(row)}
+                    </div>
+                    {opening && current ? afterOpening : null}
+                  </li>
+                  {opening ? comments : null}
+                </Fragment>
+              );
+            })}
+          </ol>
+        </div>
         {first && openingRow?.readable ? (
           <a href={`#${openingRow.anchorId}`} className={jumpClass} onClick={(event) => follow(event)}>
             <ArrowUpIcon aria-hidden="true" className="size-4 shrink-0" />

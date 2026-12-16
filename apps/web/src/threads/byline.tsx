@@ -33,6 +33,7 @@ export function Byline({
   showAuthor = true,
   showTime = true,
   size = 'default',
+  compact = false,
   className,
   children,
   locale = getLocale(),
@@ -44,6 +45,7 @@ export function Byline({
   showAuthor?: boolean;
   showTime?: boolean;
   size?: 'default' | 'sm';
+  compact?: boolean;
   className?: string;
   locale?: string;
   /** Further facts that follow the time, such as when a post was edited. */
@@ -59,9 +61,7 @@ export function Byline({
   const avatar = !deleted && !unknown && author && 'avatar' in author ? author.avatar : null;
   const variant = avatar?.variants.find((item) => item.format === 'webp' && item.width >= 48) ?? avatar?.variants[0];
   const identityTitle =
-    deleted || unknown
-      ? undefined
-      : [author?.displayName, handle ? `@${handle}` : null].filter(Boolean).join(' ');
+    deleted || unknown ? undefined : [author?.displayName, handle ? `@${handle}` : null].filter(Boolean).join(' ');
 
   return (
     <div className={cn('flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground', className)}>
@@ -70,12 +70,10 @@ export function Byline({
           {avatar && variant ? (
             <AvatarImage src={coverSrc(avatar.media, variant.format, variant.width)} alt="" loading="lazy" />
           ) : null}
-          <AvatarFallback>
-            {deleted || unknown ? '?' : initials(author?.displayName ?? handle ?? '')}
-          </AvatarFallback>
+          <AvatarFallback>{deleted || unknown ? '?' : initials(author?.displayName ?? handle ?? '')}</AvatarFallback>
         </Avatar>
       ) : null}
-      <p className="min-w-0 flex-1 leading-relaxed">
+      <p className={cn('min-w-0 leading-relaxed', !compact && 'flex-1')}>
         <span className="block min-w-0">
           {showAuthor ? (
             <span className="inline min-w-0 whitespace-normal [overflow-wrap:anywhere]" title={identityTitle}>
@@ -98,8 +96,8 @@ export function Byline({
                       <span className="font-medium text-foreground">{author.displayName}</span>
                     )
                   ) : null}
-                  {author?.displayName && handle ? ' ' : null}
-                  {handle ? (
+                  {!compact && author?.displayName && handle ? ' ' : null}
+                  {handle && (!compact || !author?.displayName) ? (
                     !author?.displayName && person ? (
                       <a className={cn('font-medium text-foreground', personLink)} href={person}>
                         @{handle}
@@ -115,14 +113,14 @@ export function Byline({
               )}
             </span>
           ) : null}
-          {showAuthor && showTime ? (
+          {showAuthor && showTime && !compact ? (
             <span aria-hidden="true" className="mx-1.5">
               ·
             </span>
           ) : null}
           {(showTime || children) && (
             <MetaLine
-              className="inline text-xs"
+              className={cn('inline text-xs', compact && showAuthor && 'ms-2')}
               items={[
                 showTime && (
                   <time dateTime={createdAt} title={fullDateTime(createdAt, locale)}>
@@ -134,12 +132,13 @@ export function Byline({
                     {m.thread_post_edited({}, options)}
                   </time>
                 ) : null,
-                children,
+                !compact && children,
               ]}
             />
           )}
         </span>
       </p>
+      {compact && children}
     </div>
   );
 }
