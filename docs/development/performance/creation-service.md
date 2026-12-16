@@ -2005,3 +2005,31 @@ finished within 2.123 and 2.108 s in the mixed offers. Remaining risks
 include first use, sustained service without read controls and different
 CPU prices on the target host. Score an independent deployment starting
 with mixed traffic, including the first window.
+
+### Is the first deficit also present in the next minute?
+
+Remove the private PostgreSQL and permit observers. In `elasticServiceB`
+keep the same deployment budgets. Offer three mixed minutes on one
+installation, starting with no prior capacity offer. The harness captures
+a [reference](../../../scripts/performance/native-capacity.mjs) from the
+actual service before the first offer. This can exercise the read routes.
+Measure first use separately. Each subsequent offer follows the previous
+quiet samples and credential renewal.
+
+| Minute | Timely Detail / Search / Create per s | 503 / missed / late | Search p95 / p99 ms | Create p95 / p99 ms | Both by 15 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 752.78 / 150.17 / 96.33 | 591 / 0 / 52 | 295 / 1,139 | 534 / 945 | 5,792 |
+| 2 | 757.38 / 151.33 / 100.95 | 0 / 0 / 20 | 130 / 269 | 70 / 109 | 6,070 |
+| 3 | 757.42 / 151.37 / 100.93 | 0 / 0 / 17 | 150 / 385 | 90 / 139 | 6,070 |
+
+All [26 public probes](models/public_discovery.csv) found both physical
+documents after a timely acknowledgement. In minute one all 303 Detail
+refusals, including 25 destinations, started in the first two seconds.
+Eleven First refusals started later. In the first five seconds 505
+creations started and only 225 received valid replies. The optimistic
+[two-second comparison](models/visit_balance.csv) still needs at least 78
+more completions at an early cut even with unlimited places. The remaining
+55 seconds include 42 more refused creations. The next two minutes passed
+all throughput and error gates. Do not average away the first failure.
+Separate the effect of a previously populated catalogue from conditioning
+the application by running another real offer.
