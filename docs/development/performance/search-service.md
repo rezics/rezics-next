@@ -610,3 +610,40 @@ on time. A public lookup succeeded for each of the 14 acknowledged
 probes, and one further probe lost its creation. Keep the difference
 between reducing [rebuild work](models/rank_rebuilds.csv) and delivering
 [complete visits](models/visit_balance.csv).
+
+### What happens when the next publication never arrives?
+
+Repeat the [six-writer offer](creation-service.md#can-the-whole-service-meet-the-floor)
+on A with the same private observers as B. On both machines the read
+controls opened and sealed 15 physical pairs per minute. On A the creation
+control already missed its floor at 66.32/s. Independent cost increases
+can precede the first ranked visit.
+
+| Mixed minute | Timely Detail / Search / Create per s | PITs / sealed pairs | Longest stalled seconds / PITs | 503 / dropped arrivals |
+| --- | ---: | ---: | ---: | ---: |
+| A before reads | 750.35 / 11.78 / 20.23 | 711 / 8 | 30 / 376 | 13,596 / 36 |
+| A after reads | 757.08 / 64.65 / 48.78 | 474 / 11 | 25 / 329 | 8,248 / 0 |
+| B before reads | 755.95 / 151.32 / 100.95 | 51 / 21 | 0 / 0 | 85 / 0 |
+| B after reads | 757.38 / 151.20 / 100.85 | 54 / 22 | 0 / 0 | 0 / 0 |
+
+For [elasticPriceA and B](models/rank_rebuilds.csv), count consecutive
+complete five-second bins with physical opens and neither a seal nor a
+reuse. Attribute each observer flush at its end. The first A minute had
+zero recorded changes to ranked inputs and the last had one. Restricting
+the title clock alone cannot repair a period without a reusable window.
+The two [mixed offers](models/window_service.csv) delivered all 4,259
+physical originals to both indexes on time. There were 35 more originals
+than successful creation replies including late ones, and only three of
+five [acknowledged probes](models/public_discovery.csv) became publicly
+findable in time. Reject the offer and exclude the inconsistent writer
+counts from per-commit pricing.
+
+When a previously successful predicate loses its window, measure the
+work until a real First and its signed Next can publish a new one.
+Allow the issuer to complete those two reads while other visitors spend
+their own bounded wait, including visitors arriving during initial
+capture. Retain ordinary enrollment on a new predicate. If this removes
+duplicate openings but leaves the issuer unable to return, examine the
+service available to an issuer and the outstanding work at the receiver.
+Preserve expiry, current disclosure, individual deadlines and independent
+continuations throughout.
