@@ -2102,3 +2102,39 @@ replies alone would need at least 97 positions at one early cut.
 Compare a different division of the waiting room with fixed grants,
 connections and deadlines. Check adoption on the same population before
 attributing a difference to the division.
+
+### Can account verification overlap a full executor?
+
+At `e32b2080a9ccf` on C, keep six writers, one verifier, 48 Normal
+grants, the same 256 waiting places and 19 data sessions. Entries and
+Search each retain four sessions. In a disposable observer reserve one
+of the creation pool's seven sessions idle for each six-session control.
+Change the reservation only between drained arms. After offering 101
+creations/s, offer 1,010 mixed visits/s four times, 40 s apiece.
+
+| chargeC | Available sessions | Verification starts | Mean wait / service ms | Timely Create/s | Both in 15 s / births | Last publication bound, s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 6 | 4,048 | 10.956 / 3.836 | 84.60 | 1,222 / 3,393 | 27.19 |
+| 2 | 7 | 4,047 | 0.059 / 1.586 | 92.05 | 611 / 3,713 | 38.77 |
+| 3 | 7 | 4,047 | 0.155 / 1.673 | 86.43 | 588 / 3,513 | 41.99 |
+| 4 | 6 | 4,035 | 47.919 / 7.309 | 80.53 | 458 / 3,270 | 60.10 |
+
+Count wait from the first successful capacity check until entry on the
+verification permit, before its second capacity check. Service includes
+verification failures. Include setup and probes. Earlier refusals consume
+no measured wait and still fail their visits. In arm four, 14 of 4,049
+arrivals at this check never started verification. The two reductions in
+conditional wait exceed 100×. The timely creation gains were 8.8% and
+7.3%. Mean wait for promoted writers was 239 / 206 / 271 / 417 ms.
+The fixed integer control's median thread CPU stayed within 3.96–3.98 ms.
+Neither that observation nor the reversed order controls for population
+growth or increasing storage waits. All four [offers](models/window_service.csv)
+failed. Six committed originals in the third arm lacked corresponding
+success replies and seven [acknowledged probes](models/public_discovery.csv)
+across the offers missed the public deadline.
+
+Fund one overlapping account checkout in the [explicit writer
+allocation](../../../services/kernel/README.md). Keep a single shared pool,
+the same Normal ceiling, preflight and per-original deadlines. Recheck
+the effect on A with the ordinary service. Compare how many originals
+reach **both** physical copies before increasing concurrency again.

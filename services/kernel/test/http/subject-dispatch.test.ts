@@ -68,30 +68,30 @@ test.skipIf(process.platform !== 'linux')(
 );
 
 test.skipIf(process.platform !== 'linux')(
-  'Subject writers need real sessions and a paid queue keeps the ingress byte budget fixed',
+  'Subject verification can overlap all writers within the paid session and ingress budgets',
   () => {
     const settings = {
       ...env,
       KERNEL_HTTP_SUBJECT_QUEUES: '32,112,80',
       KERNEL_HTTP_SUBJECT_WRITERS: '6',
     };
-    const budget = { permits: 48, connections: 18, reserved: 4, bearer: 4 };
+    const budget = { permits: 48, connections: 19, reserved: 4, bearer: 4 };
     const plan = planHttpListeners(settings, budget);
     expect(plan.map(({ limits }) => [limits.permits, limits.connections, limits.queue])).toEqual([
       [9, 4, 32],
       [9, 4, 32],
       [24, 4, 112],
-      [6, 6, 80],
+      [6, 7, 80],
     ]);
     for (const listener of plan) {
       expect(listener.ingressBody.shared).toBe(plan[0]!.ingressBody.shared);
       expect(listener.ingressBody.permits + listener.ingressBody.queue).toBe(64);
       expect(listener.subjectTransfers).toBe(listener.placement === 'entry' ? 96 : undefined);
     }
-    for (const total of [9, 10, 11, 19, 40]) {
+    for (const total of [10, 11, 12, 19, 40]) {
       const sized = planHttpListeners(settings, { ...budget, connections: total, permits: total });
       for (const key of ['permits', 'connections'] as const) {
-        expect(sized[3]!.limits[key]).toBe(6);
+        expect(sized[3]!.limits[key]).toBe(key === 'permits' ? 6 : 7);
         expect(sized.every((listener) => listener.limits[key] > 0)).toBe(true);
         expect(sized.reduce((sum, listener) => sum + listener.limits[key], 0)).toBe(total);
       }
@@ -107,7 +107,12 @@ test.skipIf(process.platform !== 'linux')(
     ])
       expect(() => planHttpListeners({ ...settings, ...options }, budget)).toThrow(/KERNEL_HTTP_SUBJECT_/);
     expect(() => planHttpListeners(settings, { ...budget, permits: 8 })).toThrow('KERNEL_HTTP_SUBJECT_WRITERS');
-    expect(() => readHttpBudgets({ ...settings, KERNEL_HTTP_POOL_SIZE: '8', KERNEL_HTTP_PERMITS: '48' })).toThrow(
+    expect(planHttpListeners(settings, { ...budget, permits: 9, connections: 10 })[3]!.limits).toMatchObject({
+      permits: 6,
+      connections: 7,
+    });
+    expect(() => planHttpListeners(settings, { ...budget, connections: 9 })).toThrow('KERNEL_HTTP_SUBJECT_WRITERS');
+    expect(() => readHttpBudgets({ ...settings, KERNEL_HTTP_POOL_SIZE: '9', KERNEL_HTTP_PERMITS: '48' })).toThrow(
       'KERNEL_HTTP_SUBJECT_WRITERS',
     );
   },

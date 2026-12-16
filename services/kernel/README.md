@@ -363,9 +363,12 @@ reserved returns on Search. Test this split against the actual route mix.
 
 Only the four-worker `subjects` placement accepts the following two controls.
 
-- `KERNEL_HTTP_SUBJECT_WRITERS` assigns that many existing Normal permits and
-  database sessions to the creation executor. Leave at least three of each
-  for Search and both entries. Remaining sessions divide evenly with any
+- `KERNEL_HTTP_SUBJECT_WRITERS` assigns that many existing Normal permits to
+  the creation executor. Its shared data pool receives one session per
+  writer plus one for overlap with account verification before the writer
+  queue. The extra session grants no additional write concurrency. Leave
+  at least three permits and three other sessions for Search and both
+  entries. Remaining sessions divide evenly with any
   extras going to entries first. Search receives up to half the Normal
   permits while leaving at least one per entry. Actual simultaneous Book
   transactions still respond to measured contention.
@@ -382,8 +385,8 @@ Only the four-worker `subjects` placement accepts the following two controls.
   contributions plus the same two large bodies, regardless of queue size.
   Neither transfer nor admission resets the original request deadline.
 
-For example, 48 permits, 18 data sessions, six writers and `32,112,80`
-fund 9/9/24/6 active jobs, 4/4/4/6 sessions and 32/32/112/80 waiters.
+For example, 48 permits, 19 data sessions, six writers and `32,112,80`
+fund 9/9/24/6 active jobs, 4/4/4/7 sessions and 32/32/112/80 waiters.
 The transfer limit is 96 per destination at each entry. Budget memory
 for headers, waiting job state and outstanding replies separately. Check
 the first burst, p95/p99, refusals and sustained drain with the intended

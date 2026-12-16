@@ -46,7 +46,8 @@ function checkPlacement(env: NodeJS.ProcessEnv) {
 
 // Both public entries have the same capacity. Size the three independent
 // waits from burst demand, and the active writers from measured hold time.
-// An explicit writer takes one existing Normal permit and one data session.
+// Verification runs on a separate grant before an original joins the writers.
+// Fund one overlapping checkout in their shared pool when sizing this path.
 function subjectBudgets(env: NodeJS.ProcessEnv, permits: number, connections: number) {
   const writers =
     env.KERNEL_HTTP_SUBJECT_WRITERS === undefined
@@ -55,7 +56,7 @@ function subjectBudgets(env: NodeJS.ProcessEnv, permits: number, connections: nu
           env.KERNEL_HTTP_SUBJECT_WRITERS,
           'KERNEL_HTTP_SUBJECT_WRITERS',
           1,
-          Math.min(permits, connections) - 3,
+          Math.min(permits - 3, connections - 4),
         );
   const setting = env.KERNEL_HTTP_SUBJECT_QUEUES;
   if (setting === undefined) return { writers };
@@ -219,6 +220,7 @@ export function planHttpListeners(env: NodeJS.ProcessEnv, limits: Omit<ListenerL
     const { writers, queues } = subjectBudgets(env, limits.permits, limits.connections);
     if (queues && limits.normalQueue !== undefined) throw new ConfigError('KERNEL_HTTP_SUBJECT_QUEUES');
     const writing = writers ?? Math.max(1, Math.floor(limits.permits / 8));
+    const writeSessions = writers === undefined ? undefined : writers + 1;
     const permits = divide(
       limits.permits,
       Math.min(limits.permits - writing - 2, Math.floor(limits.permits / 2)),
@@ -233,8 +235,8 @@ export function planHttpListeners(env: NodeJS.ProcessEnv, limits: Omit<ListenerL
       item.placement = roles[i]!;
       item.limits.permits = permits[i]!;
       item.limits.queue = slots[i]!;
-      if (writers !== undefined)
-        item.limits.connections = i === 3 ? writers : share(limits.connections - writers, i, 3);
+      if (writeSessions !== undefined)
+        item.limits.connections = i === 3 ? writeSessions : share(limits.connections - writeSessions, i, 3);
       if (queues && item.placement === 'entry')
         item.subjectTransfers = Math.max(ADMISSION_LIMITS.queue, Math.ceil((slots[2]! + slots[3]!) / 2));
       if (limits.normalQueue !== undefined)
