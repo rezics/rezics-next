@@ -1,6 +1,8 @@
-import { writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { open } from 'node:fs/promises';
+import { downloadShopFile, uploadShopFile } from './shop-transfer.ts';
 import { parseArgs } from 'node:util';
-import { createKernelClient, reviewedLines, verifiedShopFile } from '@rezics/client';
+import { createKernelClient, reviewedLines, type ShopProposal, type ShopSubmissionPage } from '@rezics/client';
 
 class ShopError extends Error {}
 
@@ -69,6 +71,17 @@ async function run() {
       sha256: text,
       size: text,
       output: text,
+      resume: { type: 'boolean' },
+      code: text,
+      starts: text,
+      ends: text,
+      bps: text,
+      clear: { type: 'boolean' },
+      submission: text,
+      proposal: text,
+      input: text,
+      fee: text,
+      asset: text,
     },
   });
   const seen = new Set<string>();
@@ -83,6 +96,9 @@ async function run() {
     if (!value || !pattern.test(value)) throw new ShopError(`Missing or invalid --${name}.`);
     return value;
   }
+  const draft = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+  const promotion = () =>
+    values.code === undefined ? {} : { code: required(values.code, /^[A-Z0-9][A-Z0-9_-]{2,31}$/, 'code') };
   function command() {
     const key = required(values.key, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, 'key');
     return { headers: { 'idempotency-key': JSON.stringify(key) } };
@@ -101,7 +117,23 @@ async function run() {
 
   if (!action || action === 'help' || action === '--help')
     return {
-      commands: ['browse', 'orders', 'sales', 'quote', 'checkout', 'download', 'settle', 'refund', 'listing', 'credit'],
+      commands: [
+        'browse',
+        'orders',
+        'sales',
+        'quote',
+        'checkout',
+        'download',
+        'settle',
+        'refund',
+        'listing',
+        'credit',
+        'submit',
+        'submissions',
+        'upload',
+        'consent',
+        'withdraw',
+      ],
       usage,
     };
   const shop = client();
@@ -117,20 +149,20 @@ async function run() {
       return { assetId: page.assetId, orders: page.orders, next: page.next };
     }
     case 'quote': {
-      only('id');
+      only('id', 'code');
       const ids = offers();
-      const quote = result(await shop.quote.post({ ids }));
+      const quote = result(await shop.quote.post({ ids, ...promotion() }));
       const page = result(await shop.get({ query: {} }));
       const review = reviewedLines(page, quote, ids);
       if (!review) throw new ShopError('Offer details changed. Request and review a new quote.');
       return { ids, ...quote, feeBps: page.feeBps, review };
     }
     case 'checkout': {
-      only('id', 'quote', 'accept', 'key');
+      only('id', 'quote', 'accept', 'key', 'code');
       if (values.accept !== true) throw new ShopError('Review every line and license before using --accept.');
       const quote = required(values.quote, digest, 'quote');
       // Re-send the exact reviewed intent even after an uncertain commit. Never quote again on retry.
-      return result(await shop.checkout.post({ ids: offers(), quote, acceptTerms: true }, command()));
+      return result(await shop.checkout.post({ ids: offers(), quote, acceptTerms: true, ...promotion() }, command()));
     }
     case 'settle':
     case 'refund':
@@ -149,31 +181,102 @@ async function run() {
       return result(await shop.orders.post({ kind: action, orderId, revision }, command()));
     }
     case 'listing': {
-      only('id', 'stamp', 'price', 'active', 'key');
+      only('id', 'stamp', 'price', 'active', 'key', 'bps', 'starts', 'ends', 'clear');
       const ids = offers();
       if (ids.length !== 1) throw new ShopError('Select one --id for listing.');
       const stamp = required(values.stamp, digest, 'stamp');
       const price = required(values.price, amount, 'price');
       const active = required(values.active, /^(true|false)$/, 'active') === 'true';
-      return result(await shop.listing.post({ id: ids[0]!, stamp, price, active }, command()));
+      const scheduled = values.bps !== undefined || values.starts !== undefined || values.ends !== undefined;
+      if (scheduled && values.clear) throw new ShopError('Choose a sale or --clear.');
+      const timestamp = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$/;
+      const change = scheduled
+        ? {
+            sale: {
+              bps: Number(required(values.bps, /^[1-9][0-9]{0,3}$/, 'bps')),
+              startsAt: required(values.starts, timestamp, 'starts'),
+              endsAt: required(values.ends, timestamp, 'ends'),
+            },
+          }
+        : values.clear
+          ? { sale: null }
+          : {};
+      return result(await shop.listing.post({ id: ids[0]!, stamp, price, active, ...change }, command()));
     }
     case 'download': {
-      only('order', 'sha256', 'size', 'output');
+      only('order', 'sha256', 'size', 'output', 'resume');
       const orderId = required(values.order, uuid, 'order');
       const sha256 = required(values.sha256, digest, 'sha256');
-      const size = Number(required(values.size, /^[1-9][0-9]{0,7}$/, 'size'));
+      const size = Number(required(values.size, /^[1-9][0-9]{0,9}$/, 'size'));
       const output = values.output;
       if (!output?.trim()) throw new ShopError('Choose a new --output file.');
-      const file = await verifiedShopFile({ sha256, size }, async (offset) =>
+      await downloadShopFile({ sha256, size }, output, values.resume === true, async (offset) =>
         result(await shop.file.post({ orderId, sha256, offset })),
       ).catch((error) => {
         if (error instanceof ShopError) throw error;
-        throw new ShopError('Delivery or integrity check failed. No file was written.');
-      });
-      await writeFile(output, new Uint8Array(await file.arrayBuffer()), { flag: 'wx', mode: 0o600 }).catch(() => {
-        throw new ShopError('Cannot create the output file. Check the directory and choose a new filename.');
+        throw new ShopError(
+          'Check the destination and file pins. Retry a partial file with --resume or use a fresh path.',
+        );
       });
       return { orderId, sha256, size, output };
+    }
+    case 'submissions': {
+      only('before');
+      const query = values.before ? { before: required(values.before, draft, 'before') } : {};
+      return result(await shop.submissions.get({ query }));
+    }
+    case 'submit': {
+      only('submission', 'proposal', 'accept', 'fee', 'asset');
+      if (!values.accept || !values.proposal)
+        throw new ShopError('Review the proposal and creator agreement before using --accept.');
+      const submissionId = required(values.submission, draft, 'submission');
+      const expectedAssetId = required(values.asset, /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/, 'asset');
+      const expectedFeeBps = Number(required(values.fee, /^(0|[1-9][0-9]{0,4})$/, 'fee'));
+      const file = await open(values.proposal, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      try {
+        const info = await file.stat();
+        if (!info.isFile() || info.size > 65536) throw new ShopError('Choose a proposal JSON file up to 64 KiB.');
+        const proposal: ShopProposal = JSON.parse(await file.readFile('utf8'));
+        return result(
+          await shop.submissions.post({ kind: 'submit', proposal, submissionId, expectedAssetId, expectedFeeBps }),
+        );
+      } finally {
+        await file.close();
+      }
+    }
+    case 'consent':
+    case 'withdraw': {
+      only('submission', 'stamp', 'accept');
+      if (!values.accept) throw new ShopError('Review the draft before using --accept.');
+      const submissionId = required(values.submission, draft, 'submission');
+      const stamp = required(values.stamp, digest, 'stamp');
+      return result(await shop.submissions.post({ kind: action, submissionId, stamp }));
+    }
+    case 'upload': {
+      only('submission', 'stamp', 'sha256', 'input');
+      if (!values.input) throw new ShopError('Select a local --input file.');
+      const submissionId = required(values.submission, draft, 'submission');
+      const stamp = required(values.stamp, digest, 'stamp');
+      const sha256 = required(values.sha256, digest, 'sha256');
+      let before: string | null = null;
+      for (let i = 0; i < 128; i++) {
+        const page: ShopSubmissionPage = result(await shop.submissions.get({ query: before ? { before } : {} }));
+        const current = page.submissions.find((row) => row.submissionId === submissionId && row.stamp === stamp);
+        const file = current?.proposal.files.find((row) => row.sha256 === sha256);
+        const part = current?.files.find((row) => row.sha256 === sha256);
+        if (current && file && part) {
+          let receipt = current;
+          await uploadShopFile(file, values.input, Number(part.received), async (offset, data) => {
+            receipt = result(
+              await shop.submissions.post({ kind: 'upload', submissionId, stamp, sha256, offset, data }),
+            );
+          });
+          return receipt;
+        }
+        before = page.next;
+        if (!before) break;
+      }
+      throw new ShopError('Review the submission and file pins again.');
     }
     default:
       throw new ShopError(usage);

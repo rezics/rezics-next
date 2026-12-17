@@ -33,7 +33,20 @@ import type {
   ViewerPersonalActionsPage,
 } from './kernel/library/contract/index.ts';
 
-export { verifiedShopFile, reviewedLines, type ShopPage, type ShopQuote, type ShopChunk } from './asset-shop.ts';
+export {
+  verifiedShopFile,
+  reviewedLines,
+  decodeShopChunk,
+  SHOP_FILE_BYTES,
+  SHOP_CHUNK_BYTES,
+  type ShopPage,
+  type ShopQuote,
+  type ShopChunk,
+  type ShopSubmissionPage,
+  type ShopSubmission,
+  type ShopSubmissionCommand,
+  type ShopProposal,
+} from './asset-shop.ts';
 
 export {
   PRIVATE_FILE_CHUNK_BYTES,
