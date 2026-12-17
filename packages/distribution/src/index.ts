@@ -5,3 +5,4 @@ export * from './catalogue.ts';
 export * from './manifest.ts';
 export * from './kernel.ts';
 export * from './github.ts';
+export * from './private.ts';

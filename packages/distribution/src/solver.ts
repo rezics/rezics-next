@@ -129,7 +129,7 @@ function validate(request: SolveRequest) {
   }
   const seen = new Set<string>();
   let size = 0;
-  for (const row of list(request.candidates, solverLimits.candidates)) {
+  for (const row of list<PackageCandidate>(request.candidates, solverLimits.candidates)) {
     checkRequirement(row, true);
     if (row.version !== undefined) text(row.version, solverLimits.expression);
     const key = row.packageId + '\0' + row.releaseId;

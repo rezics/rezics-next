@@ -44,12 +44,24 @@ function publicUrl(input: unknown, maxLength: number): URL | undefined {
   }
 }
 
-function validGitHubAsset({ owner, repo, tag, file }: GitHubReleaseAsset) {
+function validRepositoryParts(owner: string, repo: string) {
   return (
     typeof owner === 'string' &&
     /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/u.test(owner) &&
     typeof repo === 'string' &&
-    /^(?!\.{1,2}$)[a-zA-Z0-9_.-]{1,100}$/u.test(repo) &&
+    /^(?!\.{1,2}$)[a-zA-Z0-9_.-]{1,100}$/u.test(repo)
+  );
+}
+
+export function isGitHubRepository(input: unknown): input is string {
+  if (typeof input !== 'string') return false;
+  const [owner, repo, extra] = input.split('/');
+  return extra === undefined && validRepositoryParts(owner!, repo!);
+}
+
+function validGitHubAsset({ owner, repo, tag, file }: GitHubReleaseAsset) {
+  return (
+    validRepositoryParts(owner, repo) &&
     [tag, file].every(
       (value) =>
         typeof value === 'string' &&

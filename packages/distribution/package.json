@@ -7,6 +7,7 @@
     "./solver": "./src/solver.ts",
     "./artifacts": "./src/artifacts.ts",
     "./github": "./src/github.ts",
+    "./private": "./src/private.ts",
     "./catalogue-files": "./src/catalogue-files.ts",
     "./catalogue": "./src/catalogue.ts",
     "./manifest": "./src/manifest.ts",

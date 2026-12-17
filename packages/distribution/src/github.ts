@@ -1,9 +1,12 @@
-import { classifyArtifactSource, githubReleaseUrl, type ArtifactSource } from './artifacts.ts';
+import { classifyArtifactSource, githubReleaseUrl, isGitHubRepository, type ArtifactSource } from './artifacts.ts';
 
 export type GitHubReleaseInput =
   | { repository: string; tag: string; file?: string }
   | { repository: string; latest: true; file?: string }
   | { url: string };
+
+export type PrivateTransport = (url: string, init: RequestInit) => Promise<Response>;
+export type PrivateGitHubAccess = { kind: 'github-release'; repository: string; fetcher: PrivateTransport };
 
 type Target = { repository: string; tag?: string; file?: string };
 type Metadata = Record<string, unknown>;
@@ -58,8 +61,7 @@ function target(input: GitHubReleaseInput): Target {
   if (
     (latest && (input.latest !== true || 'tag' in input)) ||
     (!latest && typeof input.tag !== 'string') ||
-    typeof input.repository !== 'string' ||
-    input.repository.split('/').length !== 2
+    !isGitHubRepository(input.repository)
   )
     throw new Error('Specify owner/repository with one exact tag or latest.');
   const [owner, repo] = input.repository.split('/');
@@ -78,7 +80,7 @@ function target(input: GitHubReleaseInput): Target {
 }
 
 const metadataLimit = 1024 * 1024;
-async function metadata(url: string, fetcher: typeof fetch, signal: AbortSignal): Promise<Metadata> {
+async function metadata(url: string, fetcher: PrivateTransport, signal: AbortSignal): Promise<Metadata> {
   signal.throwIfAborted();
   let response: Response;
   try {
@@ -105,11 +107,11 @@ async function metadata(url: string, fetcher: typeof fetch, signal: AbortSignal)
     !response.body ||
     Number(response.headers.get('content-length')) > metadataLimit
   ) {
-    await response.body?.cancel();
+    await response.body?.cancel().catch(() => {});
     if (response.status === 429 || (response.status === 403 && response.headers.get('x-ratelimit-remaining') === '0'))
       throw new Error('GitHub rate limit reached. Retry later.');
     if (response.status === 200) throw new Error('Expected a direct GitHub metadata response up to 1 MiB.');
-    throw new Error('Could not read public GitHub metadata (HTTP ' + response.status + ').');
+    throw new Error('Could not read GitHub metadata (HTTP ' + response.status + ').');
   }
   const reader = response.body.getReader();
   const bytes = new Uint8Array(metadataLimit);
@@ -117,7 +119,10 @@ async function metadata(url: string, fetcher: typeof fetch, signal: AbortSignal)
   try {
     for (;;) {
       signal.throwIfAborted();
-      const chunk = await reader.read();
+      const chunk = await reader.read().catch(() => {
+        signal.throwIfAborted();
+        throw new Error('GitHub metadata transfer failed.');
+      });
       if (chunk.done) break;
       if (chunk.value.byteLength > metadataLimit - filled) throw new Error('GitHub metadata exceeds 1 MiB.');
       bytes.set(chunk.value, filled);
@@ -141,7 +146,9 @@ function part(id: string, content: FilePart['value']['content']): FilePart {
   return { property: { id }, value: { type: 'value', content } };
 }
 
-function inspectAsset(data: Metadata, repository: string, tag: string, releaseUrl: string): GitHubReleaseFile {
+type UploadedAsset = Omit<GitHubReleaseFile, 'item'>;
+
+function inspectAsset(data: Metadata, repository: string, tag: string): UploadedAsset {
   const { id: assetId, name, size, digest, content_type } = data;
   const source = classifyArtifactSource(data.browser_download_url);
   if (
@@ -166,6 +173,19 @@ function inspectAsset(data: Metadata, repository: string, tag: string, releaseUr
       ? content_type
       : undefined;
   const apiUrl = 'https://api.github.com/repos/' + repository + '/releases/assets/' + assetId;
+  return {
+    assetId,
+    name,
+    size,
+    source,
+    apiUrl,
+    ...(sha256 ? { sha256 } : {}),
+    ...(contentType ? { contentType } : {}),
+  };
+}
+
+function publicDraft(asset: UploadedAsset, releaseUrl: string): GitHubReleaseFile {
+  const { assetId, name, size, source, apiUrl, sha256, contentType } = asset;
   const statements: Record<string, FileClaim[]> = {};
   function claim(id: string, value: FilePart['value']['content'], qualifiers: FilePart[] = []) {
     statements[id] = [
@@ -181,13 +201,7 @@ function inspectAsset(data: Metadata, repository: string, tag: string, releaseUr
   if (contentType) claim('schema:encodingFormat', contentType);
   if (sha256) claim('wdt:P4092', sha256, [part('rezics:hashAlgorithm', 'SHA-256')]);
   return {
-    assetId,
-    name,
-    size,
-    source,
-    apiUrl,
-    ...(sha256 ? { sha256 } : {}),
-    ...(contentType ? { contentType } : {}),
+    ...asset,
     item: {
       type: 'schema:MediaObject',
       labels: { en: name.length <= 250 ? name : 'GitHub release asset ' + assetId },
@@ -201,20 +215,57 @@ export async function readGitHubRelease(
   input: GitHubReleaseInput,
   options: { fetcher?: typeof fetch; signal?: AbortSignal } = {},
 ): Promise<GitHubReleaseReview> {
-  const request = target(input);
-  const fetcher = options.fetcher ?? fetch;
+  const review = await readRelease(target(input), false, options.fetcher ?? fetch, options.signal);
+  return { ...review, assets: review.assets.map((asset) => publicDraft(asset, review.url)) };
+}
+
+/** Keep private IDs local. Only the public reader prepares Catalogue statements. */
+export async function readPrivateGitHubRelease(
+  input: { repository: string; tag: string; file?: string },
+  options: { access: PrivateGitHubAccess; signal?: AbortSignal },
+) {
+  const { repository, tag, file } = input;
+  const { access, signal } = options;
+  if (
+    'latest' in input ||
+    'url' in input ||
+    access.kind !== 'github-release' ||
+    typeof access.fetcher !== 'function' ||
+    !isGitHubRepository(access.repository) ||
+    !isGitHubRepository(repository) ||
+    repository.toLowerCase() !== access.repository.toLowerCase()
+  )
+    throw new Error('Choose a tagged release in the approved GitHub repository.');
+  const request = target({ repository, tag, ...(file === undefined ? {} : { file }) });
+  const review = await readRelease(request, true, access.fetcher, signal);
+  const pin = { repository: review.repository, repositoryId: review.repositoryId, tag, releaseId: review.releaseId };
+  const assets = review.assets.map(({ assetId, name, size, sha256, contentType }) => ({
+    kind: 'github-release' as const,
+    ...pin,
+    assetId,
+    name,
+    size,
+    sha256,
+    contentType,
+  }));
+  return { ...pin, prerelease: review.prerelease, assets };
+}
+
+async function readRelease(request: Target, isPrivate: boolean, fetcher: PrivateTransport, cancellation?: AbortSignal) {
   const timeout = AbortSignal.timeout(30_000);
-  const signal = options.signal ? AbortSignal.any([timeout, options.signal]) : timeout;
+  const signal = cancellation ? AbortSignal.any([timeout, cancellation]) : timeout;
   const api = 'https://api.github.com/repos/' + request.repository;
   const project = await metadata(api, fetcher, signal);
   const { id: repositoryId, full_name: repository } = project;
   if (
-    project.private !== false ||
+    project.private !== isPrivate ||
     !positiveId(repositoryId) ||
     typeof repository !== 'string' ||
     repository.toLowerCase() !== request.repository.toLowerCase()
   )
-    throw new Error('Expected the named public GitHub repository.');
+    throw new Error(
+      isPrivate ? 'Expected the named private GitHub repository.' : 'Expected the named public GitHub repository.',
+    );
   const selector = request.tag === undefined ? 'latest' : 'tags/' + encodeURIComponent(request.tag);
   const release = await metadata(api + '/releases/' + selector, fetcher, signal);
   const { id: releaseId, tag_name: tag, assets: rows, prerelease } = release;
@@ -233,16 +284,16 @@ export async function readGitHubRelease(
   const url = 'https://github.com/' + repository + '/releases/tag/' + encodeURIComponent(tag);
   const ids = new Set<number>();
   const names = new Set<string>();
-  const assets: GitHubReleaseFile[] = [];
+  const assets: UploadedAsset[] = [];
   for (const row of rows) {
     if (!record(row) || typeof row.name !== 'string' || typeof row.state !== 'string')
       throw new Error('Invalid GitHub release asset metadata.');
-    if (row.state !== 'uploaded' || (request.file !== undefined && request.file !== row.name)) continue;
-    const asset = inspectAsset(row, repository, tag, url);
-    if (names.has(asset.name) || ids.has(asset.assetId)) throw new Error('Ambiguous GitHub asset identity.');
-    ids.add(asset.assetId);
-    names.add(asset.name);
-    assets.push(asset);
+    if (row.state !== 'uploaded' || (!isPrivate && request.file !== undefined && request.file !== row.name)) continue;
+    if (names.has(row.name) || (positiveId(row.id) && ids.has(row.id)))
+      throw new Error('Ambiguous GitHub asset identity.');
+    if (positiveId(row.id)) ids.add(row.id);
+    names.add(row.name);
+    if (request.file === undefined || request.file === row.name) assets.push(inspectAsset(row, repository, tag));
   }
   if (request.file !== undefined && !assets.length)
     throw new Error('The exact file is absent from this GitHub release.');
