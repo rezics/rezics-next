@@ -979,6 +979,22 @@ CREATE TABLE economy.prediction_position (
 
 
 --
+-- Name: promotion_redemption; Type: TABLE; Schema: economy; Owner: -
+--
+
+CREATE TABLE economy.promotion_redemption (
+    book_id text NOT NULL,
+    campaign_id text NOT NULL,
+    checkout_id uuid NOT NULL,
+    buyer_id uuid NOT NULL,
+    asset_id text NOT NULL,
+    discount bigint NOT NULL,
+    redeemed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT promotion_redemption_discount_check CHECK ((discount > 0))
+);
+
+
+--
 -- Name: provider_posting_key; Type: TABLE; Schema: economy; Owner: -
 --
 
@@ -1663,6 +1679,14 @@ ALTER TABLE ONLY economy.prediction_position
 
 
 --
+-- Name: promotion_redemption promotion_redemption_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.promotion_redemption
+    ADD CONSTRAINT promotion_redemption_pkey PRIMARY KEY (book_id, campaign_id, checkout_id);
+
+
+--
 -- Name: provider_posting_key provider_posting_key_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
 --
 
@@ -1908,6 +1932,13 @@ CREATE INDEX position_expirable_credit_idx ON economy."position" USING btree (bo
 --
 
 CREATE INDEX position_wallet_asset_page ON economy."position" USING btree (book_id, account_id, asset_id) WHERE (account_role = 'wallet'::text);
+
+
+--
+-- Name: promotion_by_buyer; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE INDEX promotion_by_buyer ON economy.promotion_redemption USING btree (book_id, campaign_id, buyer_id);
 
 
 --

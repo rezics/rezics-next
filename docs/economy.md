@@ -113,13 +113,38 @@ occupied. Final capture releases unused value. Release or expiry frees eligible 
 allocation remains protected until settlement or a fenced abort. Capture, release, expiry and funds checks serialize
 at the protected position. Policy-restricted units preserve their restrictions through refunds and transfers.
 
+## Promotions
+
+Economy owns [pricing rules](../services/kernel/src/economy/promotion-contract.ts), whole-unit
+[allocation](../services/kernel/src/economy/promotions.ts) and
+[redemption counts](../services/kernel/src/economy/storage/promotion-redemption.ts). A seller or
+operator defines eligible items. The host resolves ownership, prerequisites and base prices first.
+Supply one settlement asset and a distinct key for each line. An owned line at zero can complete
+a required set. Only payable targets count toward minimum spend and receive discounts. A set price
+applies to that payable subtotal. No rule grants access, creates money or chooses a payout account.
+
+| Policy | Behaviour |
+| --- | --- |
+| Window | UTC timestamps with milliseconds. Include the start, exclude the end. |
+| Seller sale | Reduce each active line by its own percentage in basis points, rounded down. |
+| Campaign | Apply a percentage, fixed reduction or set price to eligible lines. Require all targets or allow any subset. Omit the code for automatic eligibility. |
+| Selection | Compare combined seller sales with individual automatic campaigns. Use the largest saving, then the lowest ID on a tie. A supplied code must be eligible and at least as good. Never stack discounts. |
+| Allocation | Round percentage savings down. Divide savings by line value, then assign remaining units by largest fractional remainder and ascending key. Leave each new order at least one unit. Cap reductions and reject an impossible set price. |
+| Limits | Each campaign ID has its own lifetime in a book. Use a fresh ID for a new budget. A checkout counts once toward the total and per-buyer limits, even after a refund. |
+
+Quotes do not reserve uses. At checkout, read the time and counts under the book's transaction
+locks, recalculate the reviewed price and record a redemption with the committed orders. A stale
+quote needs another review. Failure rolls back the reservation. Retrying a committed command with
+its original key returns the same receipt. A price reduction changes the amount charged, so there
+is no separate credit to redeem or withdraw.
+
 ## Test asset sales
 
 Use the [development asset shop](asset-shop.md) to provision a book and follow a purchase through Wallet.
 
 The [native asset sale ledger](../services/kernel/src/economy/storage/asset-sale.ts) accepts a transferable
 test asset in one `test:` book in development or test. Commerce locks the order and supplies its original
-buyer, price, creator shares, fee policy and cumulative refunds. The order change and all transfers use the
+buyer, discounted payment, creator shares, fee policy and cumulative refunds. The order change and all transfers use the
 same database transaction. A failure rolls back the entire change, including any earlier creator transfers.
 A retry uses the original order, refund and recipient identities to recover the same journal transactions.
 
@@ -129,7 +154,7 @@ The owner supplies two distinct UUIDv4 values. The escrow namespace derives one 
 Neither escrow nor fee wallets are routed user accounts. Ordinary wallet requests cannot spend from them.
 Keep these bindings fixed while an order is open.
 
-A purchase locks current direct Economy admission for the buyer and each creator and moves the full price
+A purchase locks current direct Economy admission for the buyer and each creator and moves the amount paid
 into that order's escrow. While pending, a refund checks the buyer's admission and returns at most the
 remaining balance to that wallet. A full refund ends the obligation. Settlement checks each creator's
 admission and distributes only the unrefunded price. Failed admission leaves funds in escrow.
