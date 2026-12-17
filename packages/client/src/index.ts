@@ -1,3 +1,4 @@
+import type { ConversationAccounts, ConversationRoutes, ConversationSubjects } from './conversations.ts';
 import type { LauncherRegistryRoutes } from './launcher-registry.ts';
 import { treaty, type Treaty } from '@elysia/eden';
 import type { Static } from 'typebox';
@@ -392,6 +393,7 @@ type ClientApp = Elysia<
       ? Omit<
           Routes,
           | 'copies'
+          | 'conversations'
           | 'launcher'
           | 'subjects'
           | 'zones'
@@ -405,14 +407,15 @@ type ClientApp = Elysia<
         > & {
           copies: import('./copy-contracts.ts').CopyRoutes<Routes['copies']>;
           launcher: LauncherRegistryRoutes<Routes['launcher']>;
-          subjects: SubjectRoutes;
+          subjects: ConversationSubjects<SubjectRoutes>;
+          conversations: ConversationRoutes;
           realms: InstalledRealmRoutes;
           zones: InstalledZoneRoutes;
           definitions: InstalledDefinitionRoutes;
           feedItems: InstalledFeedRoutes;
           hostedCatalogues: InstalledHostedCatalogueRoutes;
           knowledge: KnowledgePortabilityRoutes<KnowledgeCollaborationRoutes>;
-          accounts: KnowledgePortabilityAccounts<InstalledAccountRoutes>;
+          accounts: ConversationAccounts<KnowledgePortabilityAccounts<InstalledAccountRoutes>>;
           paymentMethods: InstalledBuyerPaymentMethodRoutes;
         }
       : KernelType['~Routes'][Prefix];

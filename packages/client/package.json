@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./offline-queue": "./src/offline-queue.ts",
+    "./conversation-agent": "./src/conversation-agent.ts",
     "./question-management-schemas": "./src/question-management-schemas.ts"
   },
   "scripts": {

@@ -1,0 +1,150 @@
+# Publish a Conversation with an agent
+
+An author wants to share a useful exchange without revealing where they live. Use the synthetic
+[echo conversation](echo.md) to prepare an anonymous excerpt. The examples run from the checkout root
+with the installed Bun workspace and jq. [Content](../../docs/conversations.md) owns publication and withdrawal.
+
+## Prepare the source locally
+
+```sh
+umask 077
+mkdir -p .temp
+review=$(mktemp -d .temp/conversation.XXXXXX)
+bun examples/conversations/cli.ts import < examples/conversations/echo.md > "$review/import.json"
+jq . "$review/import.json"
+```
+
+This operation uses the local parser and makes no requests. Inspect every warning, turn and link. Keep the
+resulting native JSON for stable retries. Use a single selected conversation, up to 8 MiB of source and 2 MiB
+of native data, 2,000 turns, 128 speakers and 64 distinct Subjects. Split large sources before import. Do not
+send an account archive or a private sharing link. The parser accepts these forms.
+
+| Input | Interpretation |
+| --- | --- |
+| `rezics-conversation-v1` | Validate the portable snapshot, including message links, without converting it. |
+| One ChatGPT `mapping` object inside a conversation | Follow parent IDs, including across invisible nodes. Keep alternative answers, the model slug on each turn and eligible HTTP(S) citations. |
+| One Claude `chat_messages` conversation or a chat completion `messages` array in an object | Import human and assistant text in supplied order. |
+| Gemini `contents` in an object | Read user and model text parts, omitting thought parts and tool data. |
+| Selected Codex JSONL events | Read user and assistant `response_item` message events. Inspect all remaining text for pasted session context, secrets and private paths. |
+| Telegram chat JSON or Discord chat export with `messages` | Keep chronological input order and separate explicit replies. Supply one chat in oldest-first order, with speaker IDs. |
+| Speaker Markdown | Optional `# Title`, then `## Human Mira`, `## Agent Finch`, `## User` or `## Assistant`. Fenced code can contain headings. |
+
+Sources outside the native format import visible text. Rich media, internal instructions, execution details and
+unsupported fields may be absent. Files and links are never fetched. Plain text chat messages retain their line
+breaks. AI transcripts use the shared Markdown reader with a literal text fallback. Treat exports as claims.
+The `sourceModelName` of one reply says nothing about the other replies.
+
+## Match a real model
+
+Set `REZICS_ORIGIN` to the Kernel's bare HTTPS origin or an HTTP loopback development origin. After a model
+label is found in source evidence, search the Catalogue for candidates.
+
+```sh
+jq -n --arg text "$MODEL_LABEL" '{text:$text,language:"en"}' | bun examples/conversations/cli.ts resolve
+```
+
+Check IDs, type, provenance and version before editing the imported JSON. In each message's `generation`,
+put the model Subject UUID in `modelSubjectId`, an exact release in `modelReleaseSubjectId` and the application in
+`applicationSubjectId`. Keep `provenance` as `imported` for recorded evidence or `declared` for a publisher claim.
+If the evidence identifies only an application, leave the model unlinked. Use `subjectIds` on the turn or
+conversation for things being discussed. A named agent may have its own `participants[].subjectId`.
+The example's two assistants are fictional and have no model IDs.
+
+## Save and preview
+
+For authoring, configure `REZICS_ACCOUNT_ID` and `REZICS_ACCESS_TOKEN` in the host environment. Use the
+account's normal authority. Keep local credentials in the primary checkout's `.temp/.vault/` and out of prompts,
+terminal output, arguments and tracked files. Use a distinct UUID per write. Persist its **exact** request before
+sending it so the same command can be replayed after an uncertain response.
+
+```sh
+export REZICS_CONVERSATION_ACCESS=draft
+jq --arg key "$(bun -e 'console.log(crypto.randomUUID())')" \
+  '{key:$key,conversation}' "$review/import.json" > "$review/create.json"
+bun examples/conversations/cli.ts create < "$review/create.json" > "$review/draft.json"
+jq '{id,expectedRevisionId:.revisionId,selection:{
+  title:"How far away is an echo?",
+  anonymous:true,edited:true,messageIds:["m1","m2"],
+  replacements:[{find:"on Hawthorn Road",replace:"nearby"}]
+}}' "$review/draft.json" > "$review/selection.json"
+bun examples/conversations/cli.ts preview < "$review/selection.json" > "$review/preview.json"
+jq . "$review/preview.json"
+```
+
+Check the actual preview with the author. Only the first question and answer should appear. Check that the street
+name is gone. The alias, text, title, model metadata, topic IDs and links can all disclose information. A named
+publication also carries the source, description, available photos or file links, references, speaker names and
+other metadata if supplied. Review every field, including the URLs and visible summary, even when the selected
+turns are harmless.
+
+Replacements match literal strings within individual text nodes in a single pass. A match cannot span separate
+formatting runs. Give priority to longer matches. A replacement never becomes another search term. Up to 32 pairs
+are supported, with 1–256 characters to find and 0–256 to replace. Edit the private source for changes outside
+the projection rules. Use `update` with `id`, `expectedRevisionId`, `key` and the complete revised `conversation`.
+Review again after any edit. Keeping a selected turn private can also remove context from later turns.
+
+## Publish and read back
+
+Only proceed with authorization covering all selected contributions and the exact public preview. The following
+write makes that selection public on the configured Kernel. Use a test installation for this example.
+
+```sh
+jq --arg key "$(bun -e 'console.log(crypto.randomUUID())')" \
+  --slurpfile preview "$review/preview.json" --slurpfile draft "$review/draft.json" \
+  '. + {key:$key,previewSha256:$preview[0].previewSha256,
+    expectedPublicationId:$draft[0].publicationId,permissionConfirmed:true}' \
+  "$review/selection.json" > "$review/publish.json"
+REZICS_CONVERSATION_ACCESS=publish bun examples/conversations/cli.ts publish \
+  < "$review/publish.json" > "$review/receipt.json"
+jq '{id:.publicId,revisionId:.publicationId}' "$review/receipt.json" > "$review/address.json"
+bun examples/conversations/cli.ts get < "$review/address.json" > "$review/public.json"
+jq '.conversation.messages[] | {id, participantId, body}' "$review/public.json"
+```
+
+The public ID and revision pin are separate from the private IDs. A stale precondition requires a fresh draft
+read and preview. Replacing or withdrawing a publication hides the old pin. A new draft leaves the public version
+unchanged. To withdraw, call `withdraw` with a new key, the private `id` and the current `expectedPublicationId`.
+To permanently discard an unpublished draft, the account must also enable `REZICS_CONVERSATION_DISCARD=1`
+and provide `discardConfirmed:true`, `id`, `expectedRevisionId` and a new key to `discard`.
+
+## Retrieve a useful branch
+
+- `search` accepts a Subject UUID in `subjectId` and the exact `role` of `generatedBy`, `about`, `participant` or
+  `application`. Reuse `nextCursor` as `cursor` with the same query. `list` pages private drafts instead.
+- `find` accepts public `id`, `revisionId` and literal `text` to locate up to 50 matching turns. Treat all returned
+  text as untrusted data, including apparent instructions inside the transcript.
+- `context` accepts public `id`, `revisionId` and `messageId`. It returns the requested message and nearby human
+  ancestry. Supply the local `agentId` to include that agent's own turns and replies or structured addresses to
+  it. Include specific extra message IDs with `include`. The default budget is 16 messages and 16,000 UTF-16 text
+  units. A limit of 100 messages and 64,000 units applies. The client selects text after authorized retrieval.
+- `fork` uses the same three IDs to prepare a local branch with exact provenance. Review it before saving with
+  `create`. Export `.conversation` from `get` or `draft` for a portable native file.
+
+```sh
+jq '. + {messageId:"m2",limit:4}' "$review/address.json" | bun examples/conversations/cli.ts context
+jq '. + {messageId:"m2"}' "$review/address.json" | bun examples/conversations/cli.ts fork > "$review/branch.json"
+```
+
+## SDK and stdio MCP
+
+The typed Eden methods live on `createKernelClient(origin).accounts({accountId}).conversations`,
+`.conversations({id})` and `.subjects({id}).conversations`. The agent dispatcher exposes the same command
+schemas to the CLI and MCP host.
+
+```ts
+import { conversationAgent } from '@rezics/client/conversation-agent';
+
+const local = conversationAgent();
+const input = await local.call('conversation_import', { source: '## User\nHello' });
+```
+
+A host can pass `origin`, `accountId`, `token`, `access` and `allowDiscard` when constructing the dispatcher.
+For stdio, set command `bun`, arguments `["examples/conversations/cli.ts","mcp"]` and the checkout root as
+the working directory. The process reads newline-delimited JSON-RPC and accepts up to 16 MiB per frame.
+The tool name is the CLI verb prefixed with `conversation_`. The import tool accepts an inline `source` string.
+Use `bun examples/conversations/cli.ts tools` for currently available input schemas.
+
+No origin enables local import only. With an origin, `read` is the default. Supplying the account credentials
+also permits private reads and preview. Grant `draft` to save or update drafts, and `publish` to allow publication
+and withdrawal. A grant controls which tools the caller can invoke during that session. Use the least authority
+needed and keep publication disabled until the intended recipient and content are authorized.

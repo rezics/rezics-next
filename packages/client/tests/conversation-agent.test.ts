@@ -1,0 +1,59 @@
+import { expect, test } from 'bun:test';
+import { conversationAgent } from '../src/conversation-agent.ts';
+
+test('agent publication requires the publisher grant, exact review, explicit permission and a replay key', async () => {
+  const sent: Request[] = [];
+  const settings = {
+    accountId: crypto.randomUUID(),
+    token: 'test-only',
+    origin: 'https://kernel.test',
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      sent.push(request);
+      return Response.json({ id: crypto.randomUUID() });
+    }) as typeof fetch,
+  };
+  const local = conversationAgent();
+  expect(local.tools.map((tool) => tool.name)).toEqual(['conversation_import']);
+  const source = '## User\nQuestion\n## Assistant\nAnswer';
+  expect(await local.call('conversation_import', { source })).toMatchObject({
+    conversation: { title: 'Conversation' },
+  });
+  const selected = {
+    id: crypto.randomUUID(),
+    expectedRevisionId: crypto.randomUUID(),
+    selection: { messageIds: ['m1', 'm2'], title: 'Echo', anonymous: true, edited: false },
+  };
+  const input = {
+    ...selected,
+    key: crypto.randomUUID(),
+    previewSha256: 'a'.repeat(64),
+    expectedPublicationId: null,
+    permissionConfirmed: true,
+  };
+  const editor = conversationAgent({ ...settings, access: 'draft' });
+  const publisher = conversationAgent({ ...settings, access: 'publish' });
+  await expect(editor.call('conversation_publish', input)).rejects.toThrow();
+  await expect(publisher.call('conversation_publish', { ...input, permissionConfirmed: false })).rejects.toThrow();
+  await expect(publisher.call('conversation_publish', { ...input, previewSha256: '' })).rejects.toThrow();
+  await expect(publisher.call('conversation_publish', { ...input, origin: 'https://invalid.test' })).rejects.toThrow();
+  expect(sent).toHaveLength(0);
+  await editor.call('conversation_preview', selected);
+  await publisher.call('conversation_publish', input);
+  await publisher.call('conversation_publish', input);
+  expect(sent).toHaveLength(3);
+  const endpoint = settings.origin + '/v1/accounts/' + settings.accountId + '/conversations/' + input.id;
+  expect(sent.map((request) => request.url)).toEqual([
+    endpoint + '/preview',
+    endpoint + '/publish',
+    endpoint + '/publish',
+  ]);
+  const { key, id, ...body } = input;
+  for (const request of sent.slice(1)) {
+    expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(key));
+    expect(request.headers.get('authorization')).toBe('Bearer test-only');
+    expect(request.redirect).toBe('error');
+    expect(await request.json()).toEqual(body);
+  }
+  expect(publisher.tools.map((tool) => tool.name)).not.toContain('conversation_discard');
+});
