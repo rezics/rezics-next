@@ -1,0 +1,17 @@
+types:
+  rezics:AIModelFamily: AI model family
+  rezics:AIModel: AI model
+  rezics:AIModelRelease: AI model release
+properties:
+  rezics:modelInFamily: Model family
+  rezics:releaseOfAIModel: Model
+inverseProperties:
+  rezics:modelInFamily: Models in this family
+  rezics:releaseOfAIModel: Model releases
+typeDescriptions:
+  rezics:AIModelFamily: A named group of related models. Use a model or release for a specific response.
+  rezics:AIModel: A model identified independently of the apps that use it. Several releases can share this identity.
+  rezics:AIModelRelease: A specific snapshot that the provider identifies by date, version or another stable identifier.
+propertyDescriptions:
+  rezics:modelInFamily: The family that groups this model with its related models.
+  rezics:releaseOfAIModel: The model that this exact snapshot belongs to. Check the provider’s release record.

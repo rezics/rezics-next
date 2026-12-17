@@ -1,0 +1,90 @@
+id: https://rezics.com/catalogue/ai
+name: ai
+version: 1.0.0
+description: AI model families, individual models and independently identifiable snapshots.
+prefixes:
+  rezics: https://rezics.com/vocab/
+  schema: http://schema.org/
+  wdt: http://www.wikidata.org/prop/direct/
+default_range: string
+imports:
+  - core
+  - classification
+  - software
+  - asset
+classes:
+  AIModelFamily:
+    is_a: Thing
+    class_uri: rezics:AIModelFamily
+    description: A named line of related AI models.
+    slots:
+      - alternateName
+      - abstract
+      - developer
+      - keywords
+    annotations:
+      list_presentation:
+        imageAspect: portrait
+        keyFacts: [wdt:P178]
+      facets: developer keywords
+      schema_org_type: https://schema.org/Thing
+  AIModel:
+    is_a: DistributableSoftware
+    class_uri: rezics:AIModel
+    description: A distinct AI model that can be used in different applications and released in several snapshots.
+    slots:
+      - alternateName
+      - abstract
+      - modelInFamily
+      - developer
+      - datePublished
+      - keywords
+      - softwareLicense
+      - license
+    annotations:
+      list_presentation:
+        imageAspect: portrait
+        keyFacts: [rezics:modelInFamily, wdt:P178, schema:datePublished]
+      facets: modelInFamily developer datePublished keywords distributedOn softwareLicense
+      schema_org_type: https://schema.org/Thing
+  AIModelRelease:
+    is_a: DistributableSoftware
+    class_uri: rezics:AIModelRelease
+    description: An exact published model snapshot identified by its provider or creator.
+    slots:
+      - alternateName
+      - abstract
+      - releaseOfAIModel
+      - versionLabel
+      - datePublished
+      - developer
+      - softwareLicense
+      - license
+      - hasFile
+    annotations:
+      list_presentation:
+        imageAspect: portrait
+        keyFacts: [rezics:releaseOfAIModel, rezics:versionLabel, schema:datePublished]
+      facets: releaseOfAIModel versionLabel datePublished developer distributedOn softwareLicense hasFile
+      schema_org_type: https://schema.org/Thing
+slots:
+  modelInFamily:
+    slot_uri: rezics:modelInFamily
+    description: The named AI model family to which this model belongs.
+    range: AIModelFamily
+    annotations:
+      datatype: wikibase-item
+      relation_group: membership
+      inverse: rezics:modelsInFamily
+      relation_order: date
+      acyclic: true
+  releaseOfAIModel:
+    slot_uri: rezics:releaseOfAIModel
+    description: The specific AI model published in this snapshot.
+    range: AIModel
+    annotations:
+      datatype: wikibase-item
+      relation_group: derivation
+      inverse: rezics:aiModelReleases
+      relation_order: date
+      acyclic: true

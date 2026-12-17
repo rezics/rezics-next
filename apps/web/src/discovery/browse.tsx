@@ -4,6 +4,7 @@ import {
   AppWindow,
   AudioLines,
   Box,
+  BrainCircuit,
   Package,
   Shapes,
   Sparkles,
@@ -133,6 +134,18 @@ export function BrowseByType({ occupations }: { occupations: Occupations }) {
           items={[
             { title: m.rw_home_books(), icon: BookOpen, href: root + '/books' },
             { title: m.discover_games(), icon: Gamepad2, href: search('schema:VideoGame') },
+            {
+              title: m.discover_ai_models(),
+              icon: BrainCircuit,
+              href: searchOverlayHref(
+                root + '/discover',
+                new URLSearchParams([
+                  ['f.type', 'rezics:AIModel'],
+                  ['f.type', 'rezics:AIModelRelease'],
+                  ['f.type', 'rezics:AIModelFamily'],
+                ]),
+              ),
+            },
             { title: m.footprint_software(), icon: AppWindow, href: search('schema:SoftwareApplication') },
             { title: m.library_anilist_media_manga(), icon: PanelsTopLeft, href: search('schema:ComicSeries') },
             { title: m.discover_films(), icon: Film, href: search('schema:Movie') },

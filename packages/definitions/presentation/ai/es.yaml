@@ -1,0 +1,17 @@
+types:
+  rezics:AIModelFamily: Familia de modelos de IA
+  rezics:AIModel: Modelo de IA
+  rezics:AIModelRelease: Versión de modelo de IA
+properties:
+  rezics:modelInFamily: Familia de modelos
+  rezics:releaseOfAIModel: Modelo
+inverseProperties:
+  rezics:modelInFamily: Modelos de esta familia
+  rezics:releaseOfAIModel: Versiones del modelo
+typeDescriptions:
+  rezics:AIModelFamily: Grupo de modelos relacionados con un nombre común. Para atribuir una respuesta, elige el modelo o la versión que se utilizó.
+  rezics:AIModel: Modelo que pueden utilizar varias aplicaciones. Puede haber distintas versiones del mismo modelo.
+  rezics:AIModelRelease: Versión concreta que el proveedor identifica mediante una fecha, un número de versión u otro identificador estable.
+propertyDescriptions:
+  rezics:modelInFamily: Familia a la que pertenecen este modelo y otros modelos relacionados.
+  rezics:releaseOfAIModel: Modelo al que corresponde esta versión según el historial de lanzamientos del proveedor.

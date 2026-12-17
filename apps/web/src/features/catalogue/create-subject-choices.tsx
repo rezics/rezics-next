@@ -1,6 +1,6 @@
 import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
-import { BookOpen, Boxes, ChevronRight, Clapperboard, Library, Music } from 'lucide-react';
+import { BookOpen, Boxes, BrainCircuit, ChevronRight, Clapperboard, Library, Music } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { catalogueEntries } from './catalogue-entry';
 import { storyArcEntry } from './story-arc-profile-entry';
@@ -23,6 +23,18 @@ export function CreateSubjectChoices({
     ['rezics:GameElement', m.rw_catalogue_element({}, o)],
     ['rezics:Package', m.rw_catalogue_package({}, o)],
     ['rezics:PackageRelease', m.rw_catalogue_package_release({}, o)],
+  ] as const;
+  const typeGroups = [
+    { title: m.rw_catalogue_assets({}, o), icon: Boxes, choices: assets },
+    {
+      title: m.discover_ai_models({}, o),
+      icon: BrainCircuit,
+      choices: [
+        ['rezics:AIModelFamily', m.rw_catalogue_ai_family({}, o)],
+        ['rezics:AIModel', m.rw_catalogue_ai_model({}, o)],
+        ['rezics:AIModelRelease', m.rw_catalogue_ai_release({}, o)],
+      ],
+    },
   ] as const;
   const groups = [
     {
@@ -93,26 +105,28 @@ export function CreateSubjectChoices({
           </ul>
         </div>
       ))}
-      <div role="group" aria-label={m.rw_catalogue_assets({}, o)} className="min-w-0 sm:col-span-2">
-        <h2 className="flex items-center gap-2.5 border-b pb-2.5 text-base font-semibold tracking-tight">
-          <Boxes aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-          {m.rw_catalogue_assets({}, o)}
-        </h2>
-        <div className="flex flex-wrap gap-2 pt-3">
-          {assets.map(([id, name]) => (
-            <Button
-              key={id}
-              type="button"
-              variant="outline"
-              className="ui-control max-w-full whitespace-normal wrap-anywhere"
-              disabled={disabled}
-              onClick={(event) => choose(id, event.currentTarget)}
-            >
-              {name}
-            </Button>
-          ))}
+      {typeGroups.map(({ title, icon: Icon, choices }) => (
+        <div key={title} role="group" aria-label={title} className="min-w-0">
+          <h2 className="flex items-center gap-2.5 border-b pb-2.5 text-base font-semibold tracking-tight">
+            <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+            {title}
+          </h2>
+          <div className="flex flex-wrap gap-2 pt-3">
+            {choices.map(([id, name]) => (
+              <Button
+                key={id}
+                type="button"
+                variant="outline"
+                className="ui-control max-w-full whitespace-normal wrap-anywhere"
+                disabled={disabled}
+                onClick={(event) => choose(id, event.currentTarget)}
+              >
+                {name}
+              </Button>
+            ))}
+          </div>
         </div>
-      </div>
+      ))}
     </nav>
   );
 }

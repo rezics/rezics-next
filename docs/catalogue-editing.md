@@ -10,7 +10,7 @@ to submit a cited candidate through the same native proposal API.
 ## Choosing a creation page
 
 At `/{locale}/catalogue/new`, a contributor can search all released Types by name prefix or exact ID, or
-follow a named shortcut. Four groups link to standalone editors. A fifth group selects an asset or package
+follow a named shortcut. Four groups link to standalone editors. Two more groups select an asset, package or AI model
 Type in place. Each editor checks availability and permission. A work or ISBN is still required for Publication.
 A related-work visit keeps its offered targets and return controls separate from the standalone directory.
 
@@ -27,6 +27,16 @@ the new language input. On wide screens the name sits beside its data language a
 aliases. On phones the same controls stack in reading order. A separate review precedes the generic write.
 A standalone editor links back to Subject types through normal departure protection. Visits carrying work,
 series or private handoff context retain their own navigation.
+
+### AI models
+
+In Discover, choose AI models and search by name or alias. Check the developer and linked family
+before using a result for [a conversation](conversations.md). If the entry is missing, use the
+[AI model Types](../packages/definitions/README.md#ai-models) in the Create Subject directory.
+Create the family, model and release separately when the source identifies each one. Cite the
+provider’s records on the family membership and release statements. After adoption, open the
+family’s incoming models and the selected model’s releases to check the exact links.
+Keep an uncertain source label on the message until a matching Subject is known.
 
 ### Assets and packages
 
@@ -64,6 +74,7 @@ reload and authority changes in the mounted application. Each row below is an ac
 | `new` → `album`, `music-context`, `file` | Check album review, configured music Types, files and release groups. Empty or withdrawn definitions grant no write. |
 | `publication?work=…` or `publication?isbn=…` | Resolve the work before review. Return to that work and retain exact-ID recovery. No unbound shortcut. |
 | `new` → Assets and packages | Choose Asset version, set the parent and kind, add a licence and video, and inspect the review. Change Type and return to the private draft. Verify a withdrawn Type keeps the draft and blocks creation. |
+| `new` → AI models | Choose Model release, add the Model link, version label and evidence. Confirm the link requires an AI model even when an application has the same name. |
 | `new` with a generic Type | Compare sparse, delayed, failed, stale, empty and long multilingual results. Change Type and cancel. Edit a language from review. Retain the draft through rejection and retry the exact command after uncertain delivery. |
 | `new` as guest or refused contributor | Search for matches without a write. Sign-in returns to the localized visit. Recheck authority on confirmation. A failed match search requires explicit acknowledgement. |
 | `new?relatedWorkHandoff=…` | Reject expired and foreign visits. An admitted visit retains exact relation targets, its source and the return to the private draft. |

@@ -128,3 +128,16 @@ game-elements:
   filter:
     type:
       in: ['rezics:GameElement']
+ai-models:
+  labels:
+    en: AI model families, models and releases
+    zh-Hant: AI 模型家族、模型與發行版
+    zh-Hans: AI 模型家族、模型和发行版
+    ja: AI モデルファミリー、モデル、リリース
+    ko: AI 모델 제품군, 모델 및 릴리스
+    de: KI-Modellfamilien, Modelle und Versionen
+    fr: Familles, modèles et versions d’IA
+    es: Familias, modelos y versiones de IA
+  filter:
+    type:
+      in: ['rezics:AIModelFamily', 'rezics:AIModel', 'rezics:AIModelRelease']

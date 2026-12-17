@@ -34,6 +34,8 @@ test('the same platform can be discovered on different media without conflating 
     'schema:VideoGame',
     'wd:Q20631656',
     'schema:MusicRecording',
+    'rezics:AIModel',
+    'rezics:AIModelRelease',
     'schema:SoftwareApplication',
   ]) {
     const input = { type, labels: { en: 'Night' }, statements: { [property]: [listing] } };

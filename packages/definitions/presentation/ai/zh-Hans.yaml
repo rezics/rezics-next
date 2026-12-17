@@ -1,0 +1,17 @@
+types:
+  rezics:AIModelFamily: AI 模型家族
+  rezics:AIModel: AI 模型
+  rezics:AIModelRelease: AI 模型发行版
+properties:
+  rezics:modelInFamily: 模型家族
+  rezics:releaseOfAIModel: 所属模型
+inverseProperties:
+  rezics:modelInFamily: 家族成员
+  rezics:releaseOfAIModel: 模型发行版
+typeDescriptions:
+  rezics:AIModelFamily: 使用同一系列名称的一组相关模型。标注具体回答时，请选择实际使用的模型或发行版。
+  rezics:AIModel: 可供多个应用使用的特定模型，同一模型可以有多个发行版。
+  rezics:AIModelRelease: 提供商用日期、版本号或其他固定标识符标明的模型快照。
+propertyDescriptions:
+  rezics:modelInFamily: 此模型与其他相关模型共同所属的家族。
+  rezics:releaseOfAIModel: 此快照所属的模型，请根据提供商的发行记录确认。

@@ -91,6 +91,26 @@ The name REZICS confers no authority. The platform and its listings use ordinary
 remains external even when its label matches an internal service. A [Zone](../../docs/zones.md)
 can present a publisher's catalogue without owning the seller, offers or delivery.
 
+## AI models
+
+The [AI catalogue](catalogue/ai.yaml) distinguishes a family, a model and an exact release.
+
+| Subject | Example | Facts |
+| --- | --- | --- |
+| `rezics:AIModelFamily` | Drift | Related models share a family name. The family has no downloadable copy. |
+| `rezics:AIModel` | Drift 2 | `rezics:modelInFamily` points to Drift. A model can have multiple snapshots. |
+| `rezics:AIModelRelease` | Drift 2, February snapshot | `rezics:releaseOfAIModel` points to Drift 2. `rezics:versionLabel` preserves the provider’s identifier. |
+
+Use `wdt:P178` for a developer credit and `schema:SoftwareApplication` for the chat application.
+Record a cited licence or platform listing on its exact holder. Model weights can be linked to a
+specific release with `rezics:hasFile`. Keep the provider’s mutable aliases separate from a fixed
+snapshot. In particular, the publication date of a message cannot establish its generating release.
+
+The `catalogue/ai-models` filter includes all three Types. A reader can browse from family to
+model to snapshot through inverse links. Each model and each release has its own private Copies.
+[Conversation](../../docs/conversations.md) records the generation claim on the individual turn.
+A reference to a model in the topic or text establishes no such claim.
+
 ## Semantic language selection
 
 The pure `@rezics/definitions/language` entry also exports `canonicalLanguageKey` and
