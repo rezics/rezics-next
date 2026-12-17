@@ -1,0 +1,70 @@
+---
+name: rezics-subjects
+description: Find and disambiguate REZICS Catalogue Subjects, create a reviewed public identity or propose a cited Wiki fact. Use when linking a model, work, person or topic to a real REZICS ID.
+---
+
+# Find the right Subject
+
+Use the tools exposed by the connected REZICS host. A **Type** such as `rezics:AIModel` describes
+a class of things. A **Subject** is a specific thing with a UUID. Keep the ID returned by REZICS.
+An alias, a page slug or a vendor identifier alone cannot establish identity.
+
+## Resolve a name
+
+1. Call `subject_search` with `text` and the optional data `language`. Try aliases and original
+   spellings. Supply `typeId` to narrow the results. Reuse `nextCursor` as `cursor` with the same
+   arguments. A page without a good match proves little when more pages are available.
+2. Use `subject_inspect` with each plausible `subjectId`. Compare the Type, developer, edition,
+   release date or relationships against the user's evidence. Inspect a single `propertyId` if useful.
+   For the next ten statements pass `nextOffset` as `offset` along with the returned `revision`.
+   Restart if the revision changes. Statement rank, source URLs and qualifiers matter. Check counts
+   before treating a short sample as complete. Long documents are omitted.
+3. Give the user the chosen UUID, label, Type and the evidence that distinguishes it. If uncertain,
+   keep the original text, describe the ambiguity and leave the link open.
+
+For an AI answer, distinguish `schema:SoftwareApplication`, `rezics:AIModelFamily`,
+`rezics:AIModel` and `rezics:AIModelRelease`. Check the release's `rezics:releaseOfAIModel`
+and `rezics:versionLabel` against the provider record. A model's `rezics:modelInFamily` gives
+the family. An application name alone cannot identify which model answered.
+
+## Read the vocabulary
+
+Use `subject_types` with a case-sensitive English label prefix, for example `{"query":"AI"}`.
+Pass the returned `nextCursor` as `cursor` for the next page. Use `subject_describe` with the
+exact `typeId` for current properties. Continue with `offset` from `nextOffset`. Restart if the
+`releaseDigest` changes. For a property's value schema and target constraints, call it again with
+the exact pair, for example `{"typeId":"rezics:AIModelRelease","propertyId":"rezics:releaseOfAIModel"}`.
+
+## Create an identity only when needed
+
+Creation is public. Use it only when the user wants a new Subject and existing identities do not
+cover the same thing. For example, a synthetic review request for a model snapshot would be
+
+```json
+{"identity":{"typeId":"rezics:AIModelRelease","language":"en","label":"Drift 2 February"}}
+```
+
+Call `subject_create_review` with that shape. Use the real name's language and an optional short
+`description` that distinguishes the identity. Review matches across Types. To continue the search,
+use `subject_search` with the same label as `text`, the same language and `matches.nextCursor`.
+A failed search leaves discovery unresolved. If an existing Subject fits, use its ID and stop.
+
+Show the proposed identity and any close matches. With explicit permission for this creation and the
+host's publish grant, call `subject_create` with the unchanged `identity`, returned `reviewSha256`,
+`duplicatesReviewed: true`, `permissionConfirmed: true` and a fresh UUID `key`. Review again if the
+fields change. Inspect the returned ID directly. If the read is unavailable, retain the receipt.
+
+## Propose a cited fact
+
+Use `subject_describe` to check that the property applies. For a relation inspect the target and
+use its UUID as the value. Supply one public HTTP(S) source supporting the exact assertion. Omit
+private sharing URLs and personal credentials. The tool accepts plain strings, external IDs, URLs
+and related Subject UUIDs. Use the Catalogue editor for structured values and qualified claims.
+
+With explicit permission and a publish grant, call `subject_propose` with `subjectId`, `propertyId`,
+`value`, `sourceUrl`, `permissionConfirmed: true` and a fresh UUID `key`. Report the candidate ID
+and revision as **proposed**. Editorial acceptance and adoption are separate actions.
+
+For both writes keep the exact inputs and key. Retry an uncertain delivery with the same payload
+and key. Stop on confirmed success, refusal or unresolved conflict. Never create a second identity
+or proposal to recover from an unavailable read.
