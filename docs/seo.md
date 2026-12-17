@@ -60,6 +60,14 @@ A signed-in or offer page whose path shares a prefix with indexed pages, or that
 A Realm-routed or Zone-routed view of a subject that shows the same facts as the general page has its canonical
 link on the general page.
 
+## Agent discovery
+
+The home page links to `/llms.txt` as help. A comment in `/robots.txt` points to the same file using
+the configured public origin. The [guides](../apps/web/README.md#agent-guides) are public static
+documents outside locale paths and sitemap populations. Their links use site-relative addresses.
+The guides describe supported operations. The live API catalogue and current viewer permissions
+determine which operations an agent can perform.
+
 ## Collection rendering and sharing
 
 Collection HTML first reads the current native header and members anonymously, including when the request

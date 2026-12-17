@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { agentGuideResponse } from '../src/sitemap/agent-guides.ts';
 import { robotsResponse } from '../src/sitemap/robots.ts';
 import { sitemapResponse } from '../src/sitemap/serve.ts';
 import { startDevServer } from './support/dev-server.ts';
@@ -331,7 +332,38 @@ afterAll(async () => {
   await server?.stop();
 });
 
-test('the Worker answers the sitemap and robots paths itself, with an empty bucket, before session and kernel', async () => {
+test('Worker-first agent guide reads discard visitor state and refuse non-document requests', async () => {
+  const requests: Request[] = [];
+  const env = {
+    PUBLIC_ORIGIN: origin,
+    ASSETS: {
+      async fetch(request: Request) {
+        requests.push(request);
+        return new Response('skill text', { headers: { 'set-cookie': 'example=true' } });
+      },
+    },
+  };
+  const path = '/agents/skills/rezics-api/SKILL.md';
+  const request = new Request('https://untrusted.example' + path + '?private=data', {
+    headers: { cookie: 'session=private', authorization: 'Bearer private', 'accept-language': 'ja' },
+  });
+  const result = await agentGuideResponse(request, path, env);
+  expect(result?.headers.get('content-type')).toMatch(/^text\/markdown/);
+  expect(result?.headers.get('set-cookie')).toBeNull();
+  expect(await result?.text()).toBe('skill text');
+  expect(requests[0]?.url).toBe(origin + path);
+  expect(requests[0]?.headers.has('cookie')).toBe(false);
+  expect(requests[0]?.headers.has('authorization')).toBe(false);
+  const head = await agentGuideResponse(new Request(request.url, { method: 'HEAD' }), path, env);
+  expect(head?.status).toBe(200);
+  expect(head?.body).toBeNull();
+  const post = await agentGuideResponse(new Request(request.url, { method: 'POST' }), path, env);
+  expect(post?.status).toBe(405);
+  expect(await agentGuideResponse(request, '/agents/skills/private.json', env)).toBeUndefined();
+  expect(requests).toHaveLength(2);
+});
+
+test('the Worker answers crawler files and agent guides before session and kernel', async () => {
   server = await startDevServer({
     env: { KERNEL_ORIGIN: kernel.url.origin, PUBLIC_ORIGIN: origin },
     warmUpPaths: [],
@@ -347,6 +379,31 @@ test('the Worker answers the sitemap and robots paths itself, with an empty buck
   const text = await robots.text();
   expect(text).toContain('Disallow: /en/settings');
   expect(text).toContain(`Sitemap: ${origin}/sitemap.xml`);
+
+  // A missing static guide must not turn into an HTML page via the locale redirect.
+  const guide = async (path: string) => {
+    const response = await fetch(base + path, {
+      headers: { ...session, 'accept-language': 'zh-Hant' },
+      redirect: 'manual',
+    });
+    expect(response.status, path).toBe(200);
+    expect(response.headers.get('content-type'), path).not.toContain('text/html');
+    expect(response.headers.get('set-cookie'), path).toBeNull();
+    return response.text();
+  };
+  const entry = await guide('/llms.txt');
+  expect(entry).toContain('/agents/index.json');
+  const manifest: { guide: string; skills: { href: string; name: string }[] } = JSON.parse(
+    await guide('/agents/index.json'),
+  );
+  const setup = await guide(manifest.guide);
+  expect(manifest.skills.length).toBeGreaterThan(0);
+  for (const { href, name } of manifest.skills) {
+    expect(disallowed(text, href)).toBe(false);
+    expect(entry).toContain(href);
+    expect(setup).toContain(href);
+    expect(await guide(href)).toContain('name: ' + name);
+  }
 
   const index = await fetch(`${base}/sitemap.xml`, { headers: session, redirect: 'manual' });
   expect(index.status).toBe(503);

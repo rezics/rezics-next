@@ -17,6 +17,7 @@ import {
 } from './session/csrf.ts';
 import { problem, problemResponse } from './media/kernel.ts';
 import { mediaRequest, type MediaEnv } from './media/index.ts';
+import { agentGuideResponse, type AgentGuideEnv } from './sitemap/agent-guides.ts';
 import { sitemapResponse, type SitemapEnv } from './sitemap/serve.ts';
 import { sitemapFeeds } from './sitemap/feeds.ts';
 import { cleanupSitemapExportSegment } from './sitemap/workflow.ts';
@@ -423,7 +424,11 @@ async function fetchRequest(request: Request): Promise<Response> {
   if (nativeStorage) return nativeStorage;
   // Crawler files read no session and make no kernel request.
   if (url.pathname === '/robots.txt') return fetchHandler(request);
-  const publicEnv = env as Partial<SitemapEnv> & { PUBLIC_ORIGIN?: string };
+  const publicEnv = env as Partial<SitemapEnv> & AgentGuideEnv;
+  if (url.pathname === '/llms.txt' || url.pathname.startsWith('/agents/')) {
+    const guide = await agentGuideResponse(request, url.pathname, publicEnv);
+    if (guide) return guide;
+  }
   const crawlerFile = await sitemapResponse(request, publicEnv);
   if (crawlerFile) return crawlerFile;
 

@@ -1,0 +1,30 @@
+{
+  "name": "REZICS",
+  "guide": "/agents/README.md",
+  "skills": [
+    {
+      "topic": "api",
+      "name": "rezics-api",
+      "description": "Discover available REZICS tools and inspect the installed Kernel API for the current viewer.",
+      "href": "/agents/skills/rezics-api/SKILL.md"
+    },
+    {
+      "topic": "subjects",
+      "name": "rezics-subjects",
+      "description": "Resolve a Subject by evidence, create a missing identity or propose a sourced Wiki statement.",
+      "href": "/agents/skills/rezics-subjects/SKILL.md"
+    },
+    {
+      "topic": "conversations",
+      "name": "rezics-conversations",
+      "description": "Import a single chat, identify the models behind replies and review a selected excerpt for publication.",
+      "href": "/agents/skills/rezics-conversations/SKILL.md"
+    },
+    {
+      "topic": "knowledge",
+      "name": "rezics-knowledge",
+      "description": "Draft a Knowledge document in a notebook, cite an exact Conversation reply and review publication.",
+      "href": "/agents/skills/rezics-knowledge/SKILL.md"
+    }
+  ]
+}

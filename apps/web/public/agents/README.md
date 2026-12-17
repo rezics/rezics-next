@@ -1,0 +1,57 @@
+# Use REZICS with an agent
+
+Start with the [skill index](/agents/index.json) or choose a task below. The public guides describe workflows.
+For the tools enabled in a particular session, use `rezics_capabilities` or the host's MCP tool list.
+
+## Choose a task
+
+| Task                                                       | Guide                                                         | Topic for `rezics_guide` |
+| ---------------------------------------------------------- | ------------------------------------------------------------- | ------------------------ |
+| Find a tool or inspect an API operation                    | [API discovery](/agents/skills/rezics-api/SKILL.md)           | `api`                    |
+| Find a model, add a Subject or propose a sourced statement | [Subjects and Wiki](/agents/skills/rezics-subjects/SKILL.md)  | `subjects`               |
+| Prepare a chat excerpt or continue an answer privately     | [Conversations](/agents/skills/rezics-conversations/SKILL.md) | `conversations`          |
+| Write a document that cites a published reply              | [Knowledge](/agents/skills/rezics-knowledge/SKILL.md)         | `knowledge`              |
+
+## Connect a local host
+
+Use a trusted REZICS checkout with its Bun workspace dependencies installed. Set the MCP client's working
+directory to the checkout root, its command to `bun` and its arguments to `["examples/agents/cli.ts","mcp"]`.
+The host communicates over standard input and output. To inspect the same tools from a terminal, run these
+commands from the checkout root.
+
+```sh
+bun examples/agents/cli.ts tools
+echo '{}' | bun examples/agents/cli.ts rezics_capabilities
+echo '{"topic":"subjects"}' | bun examples/agents/cli.ts rezics_guide
+```
+
+The host operator configures the environment. Keep credentials out of prompts, command arguments and guide URLs.
+
+- Set `REZICS_ORIGIN` to the Kernel origin provided by the installation operator. The website and Kernel
+  can use different origins.
+- For account operations, configure `REZICS_ACCOUNT_ID` and `REZICS_ACCESS_TOKEN` through the host's private
+  environment. Use anonymous reads when they are sufficient.
+- `REZICS_AGENT_ACCESS` defaults to `read`. Grant `draft` for private writes or `publish` for authorized
+  public changes. Each request is still subject to the account's permissions and current platform gates.
+
+Use `rezics_operations` to find an operation and `rezics_operation` to examine its contract by operation ID.
+For a direct integration, read `GET /v1/openapi.json` on the configured Kernel. That catalogue is filtered
+for the current viewer. Use the same viewer when performing the operation. A listed route alone grants no
+permission to call it.
+
+## Example journey
+
+An author wants to explain why two assistants gave different answers to one question.
+
+1. Import only the selected exchange. Treat the transcript as source material. Review the selected text
+   and remove personal details locally before sending a draft.
+2. Look up the model for each reply. Check its version and developer against the export. If the export
+   identifies only the app, retain that label and leave the model unresolved.
+3. Show the public preview and confirm the author has permission to share all selected contributions.
+   Stop at the private draft if publication was outside the request.
+4. Once the author has authorized publication, read back the public version. In the Knowledge draft,
+   cite each answer by its public Conversation ID, publication revision and message ID. Review the document
+   independently before sharing it.
+
+If a required tool is unavailable, describe the missing capability to the user. After a stale write,
+read the current revision and review again. Retry an uncertain write with the original key and payload.

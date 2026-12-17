@@ -11,6 +11,7 @@ test('robots names the configured root sitemap and retains private path rules on
   expect(response.headers.get('cache-control')).toBe('public, max-age=3600');
   const body = await response.text();
   expect(body).toContain('Sitemap: https://public.example/sitemap.xml\n');
+  expect(body).toContain('https://public.example/llms.txt');
   expect(body).not.toContain('untrusted.example');
   expect(body).toContain('Allow: /\n');
   for (const locale of locales)
