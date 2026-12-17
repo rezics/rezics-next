@@ -1,0 +1,214 @@
+import { Type as t, type Static } from 'typebox';
+export declare const inventorySchema: t.TObject<{
+    version: t.TLiteral<1>;
+    assetId: t.TString;
+    feeBps: t.TInteger;
+    escrowAccountId: t.TString;
+    feeAccountId: t.TString;
+    offers: t.TArray<t.TObject<{
+        id: t.TString;
+        title: t.TString;
+        kind: t.TUnion<[t.TLiteral<"asset">, t.TLiteral<"package">, t.TLiteral<"file">, t.TLiteral<"bundle">]>;
+        productId: t.TString;
+        targetId: t.TString;
+        version: t.TString;
+        license: t.TObject<{
+            name: t.TString;
+            terms: t.TString;
+            commercial: t.TBoolean;
+            modify: t.TBoolean;
+            redistribute: t.TBoolean;
+            attribution: t.TBoolean;
+            training: t.TBoolean;
+            seats: t.TInteger;
+        }>;
+        files: t.TArray<t.TObject<{
+            name: t.TString;
+            sha256: t.TString;
+            size: t.TInteger;
+        }>>;
+        requires: t.TArray<t.TString>;
+        price: t.TString;
+        creators: t.TArray<t.TObject<{
+            accountId: t.TString;
+            shareBps: t.TInteger;
+        }>>;
+        active: t.TBoolean;
+    }>>;
+}>;
+export type Inventory = Static<typeof inventorySchema>;
+export type Approval = Inventory['offers'][number];
+declare const offer: t.TObject<{
+    id: t.TString;
+    title: t.TString;
+    kind: t.TUnion<[t.TLiteral<"asset">, t.TLiteral<"package">, t.TLiteral<"file">, t.TLiteral<"bundle">]>;
+    productId: t.TString;
+    targetId: t.TString;
+    version: t.TString;
+    license: t.TObject<{
+        name: t.TString;
+        terms: t.TString;
+        commercial: t.TBoolean;
+        modify: t.TBoolean;
+        redistribute: t.TBoolean;
+        attribution: t.TBoolean;
+        training: t.TBoolean;
+        seats: t.TInteger;
+    }>;
+    files: t.TArray<t.TObject<{
+        name: t.TString;
+        sha256: t.TString;
+        size: t.TInteger;
+    }>>;
+    requires: t.TArray<t.TString>;
+    price: t.TString;
+    stamp: t.TString;
+    active: t.TBoolean;
+    owned: t.TBoolean;
+}>;
+export type ShopOffer = Static<typeof offer>;
+export declare const cart: t.TObject<{
+    ids: t.TArray<t.TString>;
+}>;
+export declare const checkout: t.TObject<{
+    ids: t.TArray<t.TString>;
+    quote: t.TString;
+    acceptTerms: t.TLiteral<true>;
+}>;
+export declare const quoteSchema: t.TObject<{
+    quote: t.TString;
+    assetId: t.TString;
+    total: t.TString;
+    lines: t.TArray<t.TObject<{
+        id: t.TString;
+        owned: t.TBoolean;
+        units: t.TString;
+        stamp: t.TString;
+    }>>;
+    cycles: t.TArray<t.TArray<t.TString>>;
+}>;
+export declare const listing: t.TObject<{
+    id: t.TString;
+    stamp: t.TString;
+    active: t.TBoolean;
+    price: t.TString;
+}>;
+export declare const adjustment: t.TObject<{
+    kind: t.TLiteral<"credit">;
+    orderId: t.TString;
+    revision: t.TInteger;
+    units: t.TString;
+}>;
+export declare const orderAction: t.TUnion<[t.TObject<{
+    kind: t.TLiteral<"refund">;
+    orderId: t.TString;
+    revision: t.TInteger;
+}>, t.TObject<{
+    kind: t.TLiteral<"settle">;
+    orderId: t.TString;
+    revision: t.TInteger;
+}>]>;
+export declare const receiptSchema: t.TObject<{
+    orders: t.TArray<t.TString>;
+    operation: t.TUnion<[t.TLiteral<"checkout">, t.TLiteral<"settle">, t.TLiteral<"refund">, t.TLiteral<"listing">]>;
+}>;
+export type ShopReceipt = Static<typeof receiptSchema>;
+export type ShopCommand = Static<typeof checkout> | Static<typeof orderAction> | Static<typeof listing> | Static<typeof adjustment>;
+export declare const historyQuery: t.TObject<{
+    before: t.TOptional<t.TString>;
+}>;
+export declare const fileRequest: t.TObject<{
+    orderId: t.TString;
+    sha256: t.TString;
+    offset: t.TInteger;
+}>;
+export declare const chunkSchema: t.TObject<{
+    sha256: t.TString;
+    offset: t.TInteger;
+    size: t.TInteger;
+    data: t.TString;
+}>;
+export declare const shopPage: t.TObject<{
+    assetId: t.TString;
+    feeBps: t.TInteger;
+    offers: t.TArray<t.TObject<{
+        id: t.TString;
+        title: t.TString;
+        kind: t.TUnion<[t.TLiteral<"asset">, t.TLiteral<"package">, t.TLiteral<"file">, t.TLiteral<"bundle">]>;
+        productId: t.TString;
+        targetId: t.TString;
+        version: t.TString;
+        license: t.TObject<{
+            name: t.TString;
+            terms: t.TString;
+            commercial: t.TBoolean;
+            modify: t.TBoolean;
+            redistribute: t.TBoolean;
+            attribution: t.TBoolean;
+            training: t.TBoolean;
+            seats: t.TInteger;
+        }>;
+        files: t.TArray<t.TObject<{
+            name: t.TString;
+            sha256: t.TString;
+            size: t.TInteger;
+        }>>;
+        requires: t.TArray<t.TString>;
+        price: t.TString;
+        stamp: t.TString;
+        active: t.TBoolean;
+        owned: t.TBoolean;
+    }>>;
+    orders: t.TArray<t.TObject<{
+        orderId: t.TString;
+        revision: t.TInteger;
+        createdAt: t.TString;
+        offer: t.TObject<{
+            id: t.TString;
+            title: t.TString;
+            kind: t.TUnion<[t.TLiteral<"asset">, t.TLiteral<"package">, t.TLiteral<"file">, t.TLiteral<"bundle">]>;
+            productId: t.TString;
+            targetId: t.TString;
+            version: t.TString;
+            license: t.TObject<{
+                name: t.TString;
+                terms: t.TString;
+                commercial: t.TBoolean;
+                modify: t.TBoolean;
+                redistribute: t.TBoolean;
+                attribution: t.TBoolean;
+                training: t.TBoolean;
+                seats: t.TInteger;
+            }>;
+            files: t.TArray<t.TObject<{
+                name: t.TString;
+                sha256: t.TString;
+                size: t.TInteger;
+            }>>;
+            requires: t.TArray<t.TString>;
+            price: t.TString;
+        }>;
+        refunded: t.TString;
+        fee: t.TString;
+        proceeds: t.TString;
+        ownShare: t.TUnion<[t.TString, t.TNull]>;
+        status: t.TUnion<[t.TLiteral<"held">, t.TLiteral<"settled">, t.TLiteral<"refunded">]>;
+        downloadable: t.TBoolean;
+        transactions: t.TArray<t.TString>;
+    }>>;
+    next: t.TUnion<[t.TString, t.TNull]>;
+}>;
+export type ShopPage = Static<typeof shopPage>;
+export type ShopInput = Static<typeof fileRequest>;
+export type ShopQuote = Static<typeof quoteSchema>;
+export type ShopRequest = {
+    accountId: string;
+    deadline: number;
+};
+export interface AssetShopPort {
+    page(request: ShopRequest, seller: boolean, before?: string): Promise<ShopPage>;
+    quote(request: ShopRequest, ids: string[]): Promise<ShopQuote>;
+    commit(request: ShopRequest, key: string, input: ShopCommand): Promise<ShopReceipt>;
+    file(request: ShopRequest, input: ShopInput): Promise<Static<typeof chunkSchema>>;
+}
+export {};
