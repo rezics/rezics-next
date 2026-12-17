@@ -1,6 +1,19 @@
 import { Type as t, type Static } from 'typebox';
 export declare const shopFileBytes: number;
 export declare const shopChunkBytes: number;
+declare const plan: t.TObject<{
+    id: t.TString;
+    title: t.TString;
+    terms: t.TString;
+    cadence: t.TUnion<[t.TLiteral<"month">, t.TLiteral<"year">]>;
+    price: t.TString;
+    access: t.TArray<t.TString>;
+    keep: t.TInteger;
+    discountTargets: t.TArray<t.TString>;
+    discountBps: t.TInteger;
+    credits: t.TString;
+}>;
+export type ShopPlan = Static<typeof plan>;
 export declare const approved: t.TObject<{
     id: t.TString;
     title: t.TString;
@@ -89,6 +102,18 @@ export declare const inventorySchema: t.TObject<{
             kind: t.TLiteral<"set-price">;
             units: t.TString;
         }>]>;
+    }>>>;
+    plans: t.TOptional<t.TArray<t.TObject<{
+        id: t.TString;
+        title: t.TString;
+        terms: t.TString;
+        cadence: t.TUnion<[t.TLiteral<"month">, t.TLiteral<"year">]>;
+        price: t.TString;
+        access: t.TArray<t.TString>;
+        keep: t.TInteger;
+        discountTargets: t.TArray<t.TString>;
+        discountBps: t.TInteger;
+        credits: t.TString;
     }>>>;
 }>;
 export type Inventory = Static<typeof inventorySchema>;
@@ -185,10 +210,33 @@ export declare const orderAction: t.TUnion<[t.TObject<{
 }>]>;
 export declare const receiptSchema: t.TObject<{
     orders: t.TArray<t.TString>;
-    operation: t.TUnion<[t.TLiteral<"checkout">, t.TLiteral<"settle">, t.TLiteral<"refund">, t.TLiteral<"listing">]>;
+    subscriptionId: t.TOptional<t.TString>;
+    operation: t.TUnion<[t.TLiteral<"checkout">, t.TLiteral<"settle">, t.TLiteral<"refund">, t.TLiteral<"listing">, t.TLiteral<"subscribe">, t.TLiteral<"renew">, t.TLiteral<"cancel">, t.TLiteral<"claim">]>;
 }>;
 export type ShopReceipt = Static<typeof receiptSchema>;
-export type ShopCommand = Static<typeof checkout> | Static<typeof orderAction> | Static<typeof listing> | Static<typeof adjustment>;
+export declare const subscriptionAction: t.TUnion<[t.TObject<{
+    kind: t.TLiteral<"subscribe">;
+    planId: t.TString;
+    review: t.TString;
+    allowRenewal: t.TBoolean;
+    acceptTerms: t.TLiteral<true>;
+}>, t.TObject<{
+    subscriptionId: t.TString;
+    revision: t.TInteger;
+    kind: t.TLiteral<"renew">;
+}>, t.TObject<{
+    subscriptionId: t.TString;
+    revision: t.TInteger;
+    kind: t.TLiteral<"cancel">;
+}>, t.TObject<{
+    subscriptionId: t.TString;
+    revision: t.TInteger;
+    kind: t.TLiteral<"claim">;
+    offerId: t.TString;
+    acceptTerms: t.TLiteral<true>;
+}>]>;
+export type SubscriptionAction = Static<typeof subscriptionAction>;
+export type ShopCommand = SubscriptionAction | Static<typeof checkout> | Static<typeof orderAction> | Static<typeof listing> | Static<typeof adjustment>;
 export declare const historyQuery: t.TObject<{
     before: t.TOptional<t.TString>;
 }>;
@@ -197,6 +245,13 @@ export declare const fileRequest: t.TObject<{
     sha256: t.TString;
     offset: t.TInteger;
 }>;
+export declare const benefitRequest: t.TObject<{
+    subscriptionId: t.TString;
+    offerId: t.TString;
+    sha256: t.TString;
+    offset: t.TInteger;
+}>;
+export type BenefitRequest = Static<typeof benefitRequest>;
 export declare const chunkSchema: t.TObject<{
     sha256: t.TString;
     offset: t.TInteger;
@@ -282,6 +337,106 @@ export declare const shopPage: t.TObject<{
     next: t.TUnion<[t.TString, t.TNull]>;
 }>;
 export type ShopPage = Static<typeof shopPage>;
+export declare const subscriptionPage: t.TObject<{
+    assetId: t.TString;
+    feeBps: t.TInteger;
+    plans: t.TArray<t.TObject<{
+        plan: t.TObject<{
+            id: t.TString;
+            title: t.TString;
+            terms: t.TString;
+            cadence: t.TUnion<[t.TLiteral<"month">, t.TLiteral<"year">]>;
+            price: t.TString;
+            access: t.TArray<t.TString>;
+            keep: t.TInteger;
+            discountTargets: t.TArray<t.TString>;
+            discountBps: t.TInteger;
+            credits: t.TString;
+        }>;
+        contents: t.TArray<t.TObject<{
+            id: t.TString;
+            title: t.TString;
+            kind: t.TUnion<[t.TLiteral<"asset">, t.TLiteral<"package">, t.TLiteral<"file">, t.TLiteral<"bundle">]>;
+            productId: t.TString;
+            targetId: t.TString;
+            version: t.TString;
+            license: t.TObject<{
+                name: t.TString;
+                terms: t.TString;
+                commercial: t.TBoolean;
+                modify: t.TBoolean;
+                redistribute: t.TBoolean;
+                attribution: t.TBoolean;
+                training: t.TBoolean;
+                seats: t.TInteger;
+            }>;
+            files: t.TArray<t.TObject<{
+                name: t.TString;
+                sha256: t.TString;
+                size: t.TInteger;
+            }>>;
+            requires: t.TArray<t.TString>;
+            price: t.TString;
+        }>>;
+        review: t.TString;
+    }>>;
+    subscriptions: t.TArray<t.TObject<{
+        subscriptionId: t.TString;
+        revision: t.TInteger;
+        plan: t.TObject<{
+            id: t.TString;
+            title: t.TString;
+            terms: t.TString;
+            cadence: t.TUnion<[t.TLiteral<"month">, t.TLiteral<"year">]>;
+            price: t.TString;
+            access: t.TArray<t.TString>;
+            keep: t.TInteger;
+            discountTargets: t.TArray<t.TString>;
+            discountBps: t.TInteger;
+            credits: t.TString;
+        }>;
+        contents: t.TArray<t.TObject<{
+            id: t.TString;
+            title: t.TString;
+            kind: t.TUnion<[t.TLiteral<"asset">, t.TLiteral<"package">, t.TLiteral<"file">, t.TLiteral<"bundle">]>;
+            productId: t.TString;
+            targetId: t.TString;
+            version: t.TString;
+            license: t.TObject<{
+                name: t.TString;
+                terms: t.TString;
+                commercial: t.TBoolean;
+                modify: t.TBoolean;
+                redistribute: t.TBoolean;
+                attribution: t.TBoolean;
+                training: t.TBoolean;
+                seats: t.TInteger;
+            }>;
+            files: t.TArray<t.TObject<{
+                name: t.TString;
+                sha256: t.TString;
+                size: t.TInteger;
+            }>>;
+            requires: t.TArray<t.TString>;
+            price: t.TString;
+        }>>;
+        review: t.TString;
+        periodId: t.TString;
+        transactionId: t.TString;
+        startsAt: t.TString;
+        endsAt: t.TString;
+        renewing: t.TBoolean;
+        active: t.TBoolean;
+        due: t.TBoolean;
+        remainingClaims: t.TInteger;
+        remainingCredits: t.TString;
+        claimed: t.TArray<t.TString>;
+        downloadable: t.TArray<t.TString>;
+        claimable: t.TArray<t.TString>;
+    }>>;
+    next: t.TUnion<[t.TString, t.TNull]>;
+}>;
+export type SubscriptionPage = Static<typeof subscriptionPage>;
 export declare const submissionCommand: t.TUnion<[t.TObject<{
     kind: t.TLiteral<"submit">;
     submissionId: t.TString;
@@ -435,7 +590,10 @@ export type ShopRequest = {
     deadline: number;
 };
 export interface AssetShopPort {
+    settledLicense?(tx: import('pg').PoolClient, buyerId: string, orderId: string): Promise<ShopPage['orders'][number]['offer'] | null>;
     page(request: ShopRequest, seller: boolean, before?: string): Promise<ShopPage>;
+    subscriptions(request: ShopRequest, before?: string): Promise<SubscriptionPage>;
+    benefit(request: ShopRequest, input: BenefitRequest): Promise<Static<typeof chunkSchema>>;
     quote(request: ShopRequest, ids: string[], code?: string): Promise<ShopQuote>;
     submissions(request: ShopRequest, before?: string): Promise<SubmissionPage>;
     publish(request: ShopRequest, input: SubmissionCommand): Promise<SubmissionView>;
