@@ -6,6 +6,10 @@ independently. The package has no installation directory, user session or platfo
 [Catalogue](../definitions/README.md#creative-assets-and-packages) owns identity and evidence.
 A host decides what it trusts, where it may install and whether it can handle the chosen versions.
 
+Prepare Catalogue drafts from [local files and components](INTAKE.md) or
+[anonymous Fab metadata](FAB.md). A [project snapshot](PROJECT.md) pins a resolved selection,
+reviews license and file evidence and compares revisions. These entry points also work without a Launcher.
+
 ## Read a plan from Catalogue
 
 ```ts

@@ -222,8 +222,13 @@ and exposes their files for review across clients. A file may have several locat
 [GitHub Release](../packages/distribution/GITHUB.md).
 [Add an asset](catalogue-editing.md#assets-and-packages) · [Find one with an agent](../examples/assets/README.md)
 
-Try the [development asset shop](asset-shop.md) to price a bundle, review usage rights and deliver files
-with test Wallet units. [Private file sources](../packages/distribution/PRIVATE.md) use a separate local account
+Start from [local files](../packages/distribution/INTAKE.md) or a [Fab listing](../packages/distribution/FAB.md)
+to prepare Catalogue drafts. Keep the exact releases, rights and attribution in a
+[project snapshot](../packages/distribution/PROJECT.md) and review changes before an editor import.
+
+Try the [development asset shop](asset-shop.md) to submit a release, collect co-creator consent,
+price a bundle with [Economy promotions](economy.md#promotions) and deliver files with test Wallet units.
+[Private file sources](../packages/distribution/PRIVATE.md) use a separate local account
 approval. [Game packs](launcher/game-packs.md) support reviewed installs from either source.
 
 The [desktop Launcher](launcher.md) manages local games, Minecraft instances, mods and saves offline.

@@ -5,6 +5,14 @@ file format and declared license, inspect the public previews, then trace the ch
 Run these examples with Bun from the workspace root. Set `API` to the Kernel origin of an installation
 with the [asset types](../../packages/definitions/catalogue/asset.yaml) active and public Search enabled.
 
+| Task | Guide |
+| --- | --- |
+| Prepare drafts from local models, textures, audio and effects | [Intake](../../packages/distribution/INTAKE.md) · [Blender](blender/README.md) |
+| Find external listings or sellers | [Fab](../../packages/distribution/FAB.md) |
+| Submit files, publish a sale, quote a collection or resume delivery | [Test shop](SHOP.md) |
+| Compare pins, check seats and permissions or produce credits | [Projects](../../packages/distribution/PROJECT.md) |
+| Bring a reviewed image or sound into an editor | [Godot](godot/README.md) · [Unity](unity/README.md) · [Unreal](unreal/README.md) |
+
 ```sh
 bun examples/assets/catalogue.ts --api "$API" --text lantern --kind model --format glTF --license CC-BY-4.0
 bun examples/assets/catalogue.ts --api "$API" --kind vfx --text rain

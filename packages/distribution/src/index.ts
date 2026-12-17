@@ -6,3 +6,6 @@ export * from './manifest.ts';
 export * from './kernel.ts';
 export * from './github.ts';
 export * from './private.ts';
+export * from './fab.ts';
+export * from './intake.ts';
+export * from './project.ts';
