@@ -422,3 +422,27 @@ test('the work overview preserves absent, unavailable and unpublished public rat
   expect(unpublished).not.toContain('data-slot="work-rating-distribution"');
   expect(unpublished).not.toContain('<strong');
 });
+
+test('an asset rating keeps the admitted review destination and the audience disclosure threshold', async () => {
+  const { m } = await import('../src/paraglide/messages.js');
+  const reviewsHref = '/en/subjects/' + subjectId + '/asset/reviews';
+  const sources = {
+    question: { kind: 'absent' },
+    global: { kind: 'absent' },
+    statistics: { kind: 'absent' },
+    figure: { kind: 'ready', value: { ...ready, count: 3, mean: null, score: null, state: 'insufficient_data' } },
+  } as const;
+  const render = (href?: string) =>
+    renderToStaticMarkup(
+      createElement(
+        RatingsPreviewContext.Provider,
+        { value: sources },
+        createElement(WorkRatings, { subjectId, locale: 'en', domain: 'asset', reviewsHref: href }),
+      ),
+    );
+  const visible = render(reviewsHref);
+  expect(visible).toContain('href="' + reviewsHref + '"');
+  expect(visible).toContain(m.rating_public_insufficient({}, { locale: 'en' }));
+  expect(visible).not.toContain('data-slot="public-rating-figure"');
+  expect(render()).not.toContain('/reviews');
+});

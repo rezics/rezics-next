@@ -1,0 +1,68 @@
+import { expect, test } from 'bun:test';
+import { priceDrops, wishRows, type ShopPage } from '@rezics/client';
+import { assetShelfHref, libraryOffers, visibleAssetSubjects } from '../src/library/asset-shelf';
+
+const startsAt = '2026-01-01T00:00:00.000Z';
+const endsAt = '2026-01-02T00:00:00.000Z';
+const offer: ShopPage['offers'][number] = {
+  id: 'model',
+  title: 'Model',
+  kind: 'asset',
+  price: '103',
+  productId: 'base',
+  targetId: 'version',
+  version: 'v2',
+  active: true,
+  owned: false,
+  stamp: 'a'.repeat(64),
+  requires: [],
+  files: [{ name: 'model.glb', size: 125, sha256: 'b'.repeat(64) }],
+  license: {
+    name: 'Test',
+    terms: 'Example',
+    commercial: true,
+    modify: true,
+    redistribute: false,
+    attribution: true,
+    training: false,
+    seats: 1,
+  },
+  sale: { startsAt, endsAt, bps: 1250 },
+};
+
+test('asset wishes exclude withheld and mismatched label subjects, and changing type discards unrelated selectors', () => {
+  const ids = visibleAssetSubjects([
+    { subjectId: 'base', subject: null },
+    { subjectId: 'renamed', subject: { id: 'version', type: 'rezics:AssetVersion' } },
+    { subjectId: 'book', subject: { id: 'book', type: 'schema:Book' } },
+    { subjectId: 'release', subject: { id: 'release', type: 'rezics:PackageRelease' } },
+  ]);
+  expect(ids).toEqual(['release']);
+  expect(libraryOffers([offer], ids, startsAt)).toEqual([]);
+  expect(assetShelfHref('zh-Hant', 'rezics:AssetVersion')).toBe('/zh-Hant/library?assets=1&type=rezics%3AAssetVersion');
+});
+
+test('offer previews keep exact editions, half-open sale windows, and independent ownership', () => {
+  const earlier = { ...offer, id: 'earlier', targetId: 'previous', owned: true, active: false };
+  const offers = [offer, earlier];
+  expect(libraryOffers(offers, ['version'], startsAt)).toMatchObject([
+    { id: offer.id, subject: 'version', price: '103', reduced: '91' },
+  ]);
+  expect(libraryOffers(offers, ['base'], endsAt).map((row) => row.reduced)).toEqual([null, null]);
+  expect(libraryOffers(offers, [], startsAt)).toEqual([]);
+  expect(libraryOffers(offers, null, startsAt)).toMatchObject([
+    { id: 'earlier', subject: 'previous', owned: true, reduced: null },
+  ]);
+  expect(libraryOffers([{ ...offer, active: false }], ['version'], startsAt)).toEqual([]);
+});
+
+test('the same wish can drop in price while a replacement license starts a separate observation', () => {
+  const snapshot = (item: typeof offer, time: string) =>
+    wishRows({ offers: [item], assetId: 'points', feeBps: 0, orders: [], next: null }, ['version'], time);
+  const before = snapshot(offer, '2025-12-31T23:59:59.999Z');
+  expect(priceDrops(before, snapshot({ ...offer, stamp: 'c'.repeat(64) }, startsAt))).toMatchObject([
+    { previous: '103', effective: '91' },
+  ]);
+  expect(priceDrops(before, snapshot({ ...offer, license: { ...offer.license, seats: 2 } }, startsAt))).toEqual([]);
+  expect(priceDrops(before, snapshot({ ...offer, owned: true }, startsAt))).toEqual([]);
+});

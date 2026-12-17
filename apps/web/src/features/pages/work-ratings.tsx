@@ -7,7 +7,7 @@ import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { SubjectRatingControl } from './rating-control';
 import { WorkRatingDistribution, workRatingBands } from './work-rating-distribution';
-import { useWorkRatingSources, type WorkRatingSource } from './work-rating-sources';
+import { useWorkRatingSources, type WorkRatingSource, type WorkRatingVisit } from './work-rating-sources';
 import {
   RatingControlContext,
   RatingEvidence,
@@ -29,7 +29,6 @@ import {
 } from './subject-ratings';
 import { RatingDistribution } from './rating-distribution';
 import { OverviewContext } from './overview-context';
-import type { ReadingDomain } from './reading-overview';
 import { OverviewSection } from './overview-section';
 
 type SourceChoice = { key: string; label: string; Icon: LucideIcon; data?: WorkRatingSource; mean: number | undefined };
@@ -56,11 +55,7 @@ export function WorkRatings({
   domain,
   realm,
   reviewsHref,
-}: {
-  subjectId: string;
-  locale: string;
-  domain: ReadingDomain;
-  realm?: string | undefined;
+}: WorkRatingVisit & {
   reviewsHref?: string | undefined;
 }) {
   const native = useContext(RatingsContext);
@@ -145,10 +140,7 @@ export function WorkRatings({
         reviewsHref && (
           <a
             href={reviewEntry ? reviewsHref + '#write-review' : reviewsHref}
-            className={cn(
-              buttonVariants({ variant: 'outline', size: 'sm' }),
-              'ui-control-sm text-start',
-            )}
+            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm text-start')}
           >
             {reviewEntry && <PencilLine aria-hidden="true" data-icon="inline-start" />}
             {reviewEntry ? m.thread_review_write({}, options) : m.subject_ratings_reviews({}, options)}
@@ -311,10 +303,7 @@ export function WorkRatings({
                 if (personalDetails.current) personalDetails.current.open = false;
               }
             }}
-            className={cn(
-              buttonVariants({ variant: 'outline' }),
-              'ui-control inline-flex cursor-pointer',
-            )}
+            className={cn(buttonVariants({ variant: 'outline' }), 'ui-control inline-flex cursor-pointer')}
           >
             <Star aria-hidden="true" data-icon="inline-start" />
             {active.key === 'audience' ? m.work_rating_rate({}, options) : m.work_rating_rate_audience({}, options)}

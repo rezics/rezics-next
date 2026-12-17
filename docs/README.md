@@ -226,6 +226,10 @@ Start from [local files](../packages/distribution/INTAKE.md) or a [Fab listing](
 to prepare Catalogue drafts. Keep the exact releases, rights and attribution in a
 [project snapshot](../packages/distribution/PROJECT.md) and review changes before an editor import.
 
+Open [Library](asset-library.md) to organize wishes and Copies, manage private releases and assign
+team seats. The [local index](../packages/distribution/LOCAL.md) finds the files used in each project.
+Review [subscription terms](asset-shop.md#manage-subscriptions) and claim included releases in Wallet.
+
 Try the [development asset shop](asset-shop.md) to submit a release, collect co-creator consent,
 price a bundle with [Economy promotions](economy.md#promotions) and deliver files with test Wallet units.
 [Private file sources](../packages/distribution/PRIVATE.md) use a separate local account

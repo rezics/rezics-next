@@ -1,5 +1,6 @@
 import {
   SHOP_FILE_BYTES,
+  type KernelClient,
   type ShopPage,
   type ShopQuote,
   type ShopChunk,
@@ -13,8 +14,22 @@ import { retainedCommand } from './commands';
 export type { ShopPage, ShopQuote };
 export type ShopOrder = ShopPage['orders'][number];
 export type ShopFile = ShopOrder['offer']['files'][number];
+export type MembershipPage = NonNullable<
+  Awaited<ReturnType<KernelClient['assetShop']['subscriptions']['get']>>['data']
+>;
 export type ShopAdmission = Record<
-  'browse' | 'sales' | 'buy' | 'decide' | 'listing' | 'credit' | 'file' | 'submissions' | 'publish',
+  | 'browse'
+  | 'sales'
+  | 'buy'
+  | 'decide'
+  | 'listing'
+  | 'credit'
+  | 'file'
+  | 'submissions'
+  | 'publish'
+  | 'subscriptions'
+  | 'subscribe'
+  | 'benefit',
   boolean
 >;
 
@@ -168,6 +183,24 @@ export function scheduledSale(percent: string, start: string, end: string): Shop
 }
 
 const command = v.variant('kind', [
+  v.strictObject({
+    kind: v.literal('subscribe'),
+    key,
+    planId: id,
+    review: hash,
+    acceptTerms: v.literal(true),
+    allowRenewal: v.boolean(),
+  }),
+  v.strictObject({ kind: v.literal('renew'), key, subscriptionId: orderId, revision }),
+  v.strictObject({ kind: v.literal('cancel'), key, subscriptionId: orderId, revision }),
+  v.strictObject({
+    kind: v.literal('claim'),
+    key,
+    subscriptionId: orderId,
+    revision,
+    offerId: id,
+    acceptTerms: v.literal(true),
+  }),
   v.strictObject({ kind: v.literal('checkout'), key, ids, code, quote: hash, acceptTerms: v.literal(true) }),
   v.strictObject({
     kind: v.literal('listing'),
@@ -185,6 +218,14 @@ const command = v.variant('kind', [
 
 export const shopRequest = v.union([
   command,
+  v.strictObject({ kind: v.literal('subscriptions'), before: v.optional(orderId) }),
+  v.strictObject({
+    kind: v.literal('benefit'),
+    subscriptionId: orderId,
+    offerId: id,
+    sha256: hash,
+    offset: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(shopWebFileLimit - 1)),
+  }),
   v.strictObject({ kind: v.literal('submissions'), before: v.optional(submissionId) }),
   v.strictObject({ kind: v.literal('publish'), command: publication }),
   v.strictObject({ kind: v.literal('page'), seller: v.boolean(), before: v.optional(orderId) }),
@@ -199,6 +240,7 @@ export const shopRequest = v.union([
 export type ShopCommand = v.InferOutput<typeof command>;
 export type ShopRequest = v.InferOutput<typeof shopRequest>;
 export type ShopResult =
+  | { kind: 'subscriptions'; page: MembershipPage }
   | { kind: 'submissions'; page: ShopSubmissionPage }
   | { kind: 'submission'; submission: ShopSubmission }
   | { kind: 'page'; page: ShopPage }

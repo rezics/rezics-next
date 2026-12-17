@@ -44,7 +44,7 @@ export type MineCollectionsPage = {
   invalidAddress?: MineCollectionsAddressError;
 };
 
-class MineCollectionsReadError extends Error {
+export class MineCollectionsReadError extends Error {
   constructor(readonly state: 'preparing' | 'denied' | 'unavailable' | 'error') {
     super(state);
   }

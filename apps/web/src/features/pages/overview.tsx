@@ -10,6 +10,9 @@ import { documentExcerpt } from './document-excerpt';
 import { LITERARY_REVIEW_PREVIEW_LIMIT, PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
 import { useGallerySource } from '../catalogue/subject-artwork/preview-source';
 import { OverviewContext, viewHref } from './overview-context';
+import { isAssetShelf } from '../../library/asset-shelf';
+import { WorkRatingSourcesProvider } from './work-rating-sources';
+import { WorkRatings } from './work-ratings';
 import { ScreenReadingBinding } from './screen-reading-binding';
 import type { ScreenReadingPort } from '../catalogue/screen-reading-port';
 import { RatingsSection } from './subject-ratings-view';
@@ -114,6 +117,7 @@ export function pageRepresentation(context?: SelectedContext): PageRepresentatio
 export type OverviewValue = {
   locale: string;
   readingView?: string;
+  reviewsHref?: string | undefined;
   contentLanguage?: string;
   /** The actual routed address, retained for Subject region returns. */
   currentHref?: string;
@@ -1645,6 +1649,16 @@ export function Summary(props: Record<string, unknown>) {
 export function RatingSummary(props: Record<string, unknown>) {
   const value = useContext(OverviewContext);
   if (!value?.subject) return null;
+  if (!value.account && value.readingView === 'overview' && isAssetShelf(value.subjectType)) {
+    const visit = { subjectId: value.subject, locale: value.locale, realm: value.realm, domain: 'asset' as const };
+    return (
+      <div id={String(props.id)} className={anchorClass}>
+        <WorkRatingSourcesProvider key={JSON.stringify(visit)} {...visit}>
+          <WorkRatings {...visit} reviewsHref={value.reviewsHref} />
+        </WorkRatingSourcesProvider>
+      </div>
+    );
+  }
   if (value.context?.population.kind === 'realm')
     return (
       <Failed

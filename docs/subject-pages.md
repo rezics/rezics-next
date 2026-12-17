@@ -191,6 +191,18 @@ pages. The [asset Overview](../apps/web/src/features/pages/asset-overview.tsx) u
 and the release pinned to that Subject. Its gallery shares image selection, credits, video playback and
 spoiler handling with the ordinary Gallery. Cover and preview rights apply to that artwork alone.
 
+Creative assets, versions, packages and releases use the Subject's own Reviews and Discussion destinations.
+The Overview uses the admitted community tabs and current thread previews. A global discussion also opens
+Questions for that exact Subject. Open a question to read the thread, reply or see the current accepted answer
+where the Board supports one. The selected Board governs authoring and moderation. A parent work's reviews
+and answers stay on its own page. The Ratings section uses the common work controls and disclosure thresholds.
+An operator may select a press Realm with `WORK_RATING_SOURCES.press.asset`. Followed Realm figures remain
+separate from the audience figure.
+
+The signed-in Library controls can add or remove a [private wish](library-labels.md#private-wish-list) and
+record a Copy independently. [Personal assets](library-and-collections.md#personal-asset-library) brings
+those items together across releases.
+
 Read the version, declared format and cited licence on the exact page before following a content or
 licensing link. A format attached to a particular URL stays with that link. Parent assets, included
 files and other revisions confer no rights on this Subject. Details retains statements and sources.

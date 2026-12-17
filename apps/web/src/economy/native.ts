@@ -70,9 +70,13 @@ async function admission(client: KernelClient, subject: string, signal?: AbortSi
     ...(operations.has('wallet.list') &&
     (operations.has('asset_shop.browse') ||
       operations.has('asset_shop.sales') ||
+      operations.has('asset_shop.subscriptions') ||
       operations.has('asset_shop.submissions'))
       ? {
           shop: {
+            subscriptions: operations.has('asset_shop.subscriptions'),
+            subscribe: operations.has('asset_shop.subscribe'),
+            benefit: operations.has('asset_shop.benefit'),
             submissions: operations.has('asset_shop.submissions'),
             publish: operations.has('asset_shop.publish'),
             browse: operations.has('asset_shop.browse'),

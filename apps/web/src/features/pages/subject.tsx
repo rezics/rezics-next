@@ -4,6 +4,7 @@ import { selectedStreamDocument } from './subject-streams';
 import './subject-page-render-binding';
 import { SubjectArtworkSession } from '../catalogue/subject-artwork/session';
 import { AssetDiscovery, AssetOverview } from './asset-overview';
+import { isAssetShelf } from '../../library/asset-shelf';
 import { isAssetProfile } from './asset-publication';
 import { PlatformOverview } from './platform-overview';
 import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/index';
@@ -1442,7 +1443,9 @@ export function SubjectPage({
                       placement="book-lead"
                       bookActions={bookActions}
                       id={read.subject.id}
-                      canonicalHref={subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href}
+                      canonicalHref={
+                        subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href
+                      }
                       verification={verification}
                       coverReport={catalogueCoverReport(read.subject, read.summary?.cover)}
                       extraEntries={entries}
@@ -1744,6 +1747,7 @@ export function SubjectPage({
                 bookLead={bookLead}
                 locale={locale}
                 readingView={view}
+                reviewsHref={viewHref('reviews')}
                 software={software}
                 softwareAfterAbout={software ? softwareOverviewFacts : undefined}
                 detailsHref={bookOverview ? undefined : viewHref('details')}
@@ -1985,6 +1989,16 @@ export function SubjectPage({
                         returnTo={workReturn}
                         detailsHref={viewHref('details')}
                         galleryHref={viewHref('gallery')}
+                        community={
+                          isAssetShelf(read.subject.type) &&
+                          viewNavigation && (
+                            <ReadingCommunity
+                              {...viewNavigation}
+                              community={page.community}
+                              queryKey={communityQueryKey}
+                            />
+                          )
+                        }
                         realm={realm}
                         viewer={page.requestedReader}
                       />

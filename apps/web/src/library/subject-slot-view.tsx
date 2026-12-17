@@ -92,6 +92,7 @@ import type {
 } from './subject-labels.ts';
 import { useSubjectLibraryObservation, type SlotLifetime } from './subject-library-current-origin';
 import { EntryStateHistory } from './entry-state-history/view';
+import { WishList } from './wish-list';
 export { useSubjectLibraryObservation } from './subject-library-current-origin';
 
 type SubjectSlotProps = {
@@ -903,9 +904,7 @@ function SubjectLibrarySlotView({
       if (restored.ok) {
         setEntryUndo(undefined);
         setEntry(restored.entry);
-        setEntryStateLabel(
-          stateOptions.find(({ id }) => id === restored.entry.state)?.label.text ?? m.library_other(),
-        );
+        setEntryStateLabel(stateOptions.find(({ id }) => id === restored.entry.state)?.label.text ?? m.library_other());
         setEntryConflict(null);
         setActionResult('saved');
         setRestoreMessage(null);
@@ -933,9 +932,7 @@ function SubjectLibrarySlotView({
     if (!entryLifetime.current() || (response.entry && response.entry.subjectId !== subject.id)) return;
     if (response.result === 'saved' && response.entry) {
       setEntry(response.entry);
-      setEntryStateLabel(
-        stateOptions.find(({ id }) => id === response.entry!.state)?.label.text ?? m.library_other(),
-      );
+      setEntryStateLabel(stateOptions.find(({ id }) => id === response.entry!.state)?.label.text ?? m.library_other());
       setEntryConflict(null);
       setActionResult('saved');
       return;
@@ -961,9 +958,7 @@ function SubjectLibrarySlotView({
     }
     if (response.result === 'conflict' && 'entry' in response) {
       setEntry(response.entry ?? null);
-      setEntryStateLabel(
-        stateOptions.find(({ id }) => id === response.entry?.state)?.label.text ?? m.library_other(),
-      );
+      setEntryStateLabel(stateOptions.find(({ id }) => id === response.entry?.state)?.label.text ?? m.library_other());
       setActionResult('conflict');
       return;
     }
@@ -1992,9 +1987,7 @@ function SubjectLibrarySlotView({
           onReadback={(current) => {
             if (!entryLifetime.current('library_entry.get', 'library_entry_state_history.list')) return;
             setEntry(current);
-            setEntryStateLabel(
-              stateOptions.find(({ id }) => id === current.state)?.label.text ?? m.library_other(),
-            );
+            setEntryStateLabel(stateOptions.find(({ id }) => id === current.state)?.label.text ?? m.library_other());
             setEntryConflict(null);
           }}
           onRefresh={() => void router.invalidate()}
@@ -2125,6 +2118,28 @@ function SubjectLibrarySlotView({
       {data.session === 'signed-in' && data.labels !== null ? (
         <Exposure operation="library_label.assignment_list" documentAdmitted={documentLabelOperations}>
           <div data-subject-labels className="min-w-0 max-w-full basis-full space-y-2">
+            {hydrated && labelListAdmitted && data.provenance && (
+              <WishList
+                locale={locale}
+                viewer={data.provenance.viewer}
+                choice={{
+                  subjectId: subject.id,
+                  assignments: labels,
+                  blocked: !data.csrfToken || labelActionBlocked || labelPickerOpen || !!currentLabelUnassignmentReview,
+                  add: (label) => {
+                    if (
+                      labelLifetime.current(
+                        'library_label.assignment_list',
+                        'library_label.list',
+                        'library_label.assign',
+                      )
+                    )
+                      void writeLabel({ intent: 'assign', label });
+                  },
+                  remove: reviewLabelRemoval,
+                }}
+              />
+            )}
             {labels.length ? (
               <ul className="flex flex-wrap items-center gap-2">
                 {labels.map((label) => (
@@ -2232,7 +2247,10 @@ function SubjectLibrarySlotView({
                                 disabled={!data.csrfToken || labelActionBlocked}
                                 className="ui-control"
                                 onClick={(event) => {
-                                  if (labelReviewRef.current === currentLabelReview && isCurrentLabelReview(currentLabelReview))
+                                  if (
+                                    labelReviewRef.current === currentLabelReview &&
+                                    isCurrentLabelReview(currentLabelReview)
+                                  )
                                     reviewLabelRemoval(reviewedAssignment, event.currentTarget);
                                 }}
                               >

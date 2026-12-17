@@ -5,6 +5,9 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EntryRestoreFeedback, EntryUndoForm } from './entry-undo';
 import { ContinueSection, useContinueRefresh } from './continue';
 import { CurrentLibraryNavigation } from './library-nav';
+import { assetShelfHref, visibleAssetSubjects } from './asset-shelf';
+import { AssetOffers } from './asset-offers';
+import { WishList } from './wish-list';
 import { matchesPinsOrigin, readLibraryNavigationPage, type LibraryNavigationRead } from './pins-read';
 import { useCurrentLibraryNavigation, useLibraryReadOrigin } from './pins-current';
 import { readContinueEntries, type ContinueEntry, type ContinueView } from './continue-read';
@@ -312,6 +315,13 @@ export function PersonalLibraryPage({
               ) : null
             }
           />
+          <a
+            href={assetShelfHref(locale)}
+            className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
+          >
+            {m.library_asset_library()}
+          </a>
+          {hydrated && <WishList locale={locale} />}
           {offerDiscovery ? null : (
             <a href={`/${locale}/search`} className={buttonVariants({ className: 'ui-control' })}>
               {m.library_browse()}
@@ -684,6 +694,7 @@ export function LabelShelfPage({
       </div>
     );
   const { label: _label, cursor: _cursor, ...libraryView } = view(page.label.id);
+  const assetSubjects = visibleAssetSubjects(page.entries);
   return (
     <div className="mx-auto w-full min-w-0 max-w-6xl space-y-5 text-foreground" data-personal-label-shelf>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
@@ -702,6 +713,9 @@ export function LabelShelfPage({
         </nav>
       </header>
       <SubjectLabelNotice {...(page.labelResult !== undefined ? { result: page.labelResult } : {})} />
+      {assetSubjects.length > 0 && page.csrfToken && (
+        <AssetOffers locale={locale} subjects={assetSubjects} credential={page.csrfToken} />
+      )}
       {page.entries.length ? (
         <>
           <DisplayControls

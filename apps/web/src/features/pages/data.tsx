@@ -1169,6 +1169,7 @@ export function PageData({
   headerActions,
   bookLead,
   readingView,
+  reviewsHref,
   software,
   softwareAfterAbout,
   detailsHref,
@@ -1226,6 +1227,7 @@ export function PageData({
   contentLanguage?: string;
   /** Only Overview bounds fact previews; Details retains every admitted value. */
   readingView?: string;
+  reviewsHref?: string | undefined;
   software?: SoftwareOverviewReading | undefined;
   softwareAfterAbout?: ReactNode;
   gameLead?: ReturnType<typeof pageText> | undefined;
@@ -1458,6 +1460,7 @@ export function PageData({
     spoilerShow: resolved.spoilerShow,
     details: resolved.details,
     ...(readingView ? { readingView } : {}),
+    reviewsHref,
     cover: resolved.cover,
     coverVia: resolved.coverVia,
     source: resolved.source,

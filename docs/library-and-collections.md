@@ -68,6 +68,26 @@ contracts linked above. An active progress session can coexist with a non-active
 progress mode retains its accepted unit semantics; no provider value, session, historic activity or counted use is
 inferred from import mapping metadata.
 
+## Personal asset library
+
+The [asset library](../apps/web/src/library/asset-library.tsx) opens from Library at
+`/{locale}/library?assets=1`. It reads the current owner's built-in Everything Collection with the native
+Type filter for CreativeAsset, AssetVersion, Package and PackageRelease. An optional `type` narrows that set.
+Each page retains native disclosure, cursor and preparation boundaries. A sparse visible page can still have a
+continuation. The view links to the exact Subject and its Copies. This includes a label-only wish or a Copy
+without requiring a tracking state. The separate digital Copies link spans all Types.
+
+The [wish list](library-labels.md#private-wish-list) works across Subject Types. On a private label page the
+owner can inspect test-shop offers for the disclosed assets on that page. Only an exact product or target
+Subject ID matches. The asset library also offers a separate view of current Wallet licenses, including those
+with no personal Library facts. The shop supplies both ownership and active listings. Any scheduled sale amount
+shown alongside a label is an estimate at the displayed time. Review the Wallet quote for promotions, codes,
+membership and final cost. A purchase or refund leaves personal wishes and Copies unchanged.
+
+Use [private workspaces](asset-library.md) for personal drafts, organization inventory, internal
+files and project seats. Keep the [local index](../packages/distribution/LOCAL.md) on the device
+that holds the files. Neither action publishes a Catalogue Subject.
+
 ## Platform holdings
 
 In Library → Copies, select a work or edition, an admitted kind and a status. A digital or physical copy can
