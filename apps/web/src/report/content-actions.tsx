@@ -221,7 +221,7 @@ export type ReportEntry = Readonly<{
 const reportEvidenceLimit = 4096;
 
 const evidenceSeparator = '\n\n';
-type ResourceActionTarget = ReportTarget | { kind: 'zone' | 'collection'; id: string };
+type ResourceActionTarget = ReportTarget | { kind: 'zone' | 'collection' | 'conversation'; id: string };
 
 /** One menu for a disclosed resource, independent of its placement on a page or in a feed. */
 export function ResourceMoreActions({
@@ -273,6 +273,7 @@ export function ResourceMoreActions({
     (target.kind === 'manuscript' ? manuscript && profileVersion === undefined : selection === undefined) &&
     target.kind !== 'zone' &&
     target.kind !== 'collection' &&
+    target.kind !== 'conversation' &&
     (target.kind !== 'account' || profileVersion)
       ? reportVerification
       : undefined;
@@ -668,7 +669,8 @@ function ReportActionsVisit({
       const submittedTokenRevision = token.revision;
       const submittedKey = idempotencyKey.current;
       const submittedReset = reset.current;
-      if (reportKind === 'zone' || reportKind === 'collection') throw new Error(m.report_unavailable());
+      if (reportKind === 'zone' || reportKind === 'collection' || reportKind === 'conversation')
+        throw new Error(m.report_unavailable());
       const admittedTarget = { kind: reportKind, id: reportTargetId };
       const admittedRevision = revisionId;
 

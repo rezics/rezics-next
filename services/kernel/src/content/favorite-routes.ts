@@ -24,7 +24,13 @@ const idResult = t.Object({ id }, closed);
 const cursor = t.String({ minLength: 1, maxLength: 4096 });
 const date = t.String({ format: 'date-time' });
 const note = t.Union([t.String({ maxLength: FAVORITE_NOTE_LIMIT }), t.Null()]);
-const resourceKind = t.Union([t.Literal('subject'), t.Literal('realm'), t.Literal('zone'), t.Literal('collection')]);
+const resourceKind = t.Union([
+  t.Literal('subject'),
+  t.Literal('realm'),
+  t.Literal('zone'),
+  t.Literal('collection'),
+  t.Literal('conversation'),
+]);
 const resource = { resourceKind, resourceId: id };
 const destination = { collectionId: t.Optional(id) };
 const target = t.Union([

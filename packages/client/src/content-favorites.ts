@@ -1,7 +1,10 @@
 import type { KernelClient } from './index.ts';
 
 export type FavoriteSort = 'manual' | 'newest' | 'oldest';
-export type FavoritePageKey = { resourceKind: 'subject' | 'zone' | 'realm' | 'collection'; resourceId: string };
+export type FavoritePageKey = {
+  resourceKind: 'subject' | 'zone' | 'realm' | 'collection' | 'conversation';
+  resourceId: string;
+};
 export type FavoriteEntry = {
   id: string;
   note: string | null;

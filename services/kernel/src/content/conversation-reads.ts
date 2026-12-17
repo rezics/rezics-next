@@ -66,9 +66,32 @@ type Candidate = ConversationSummary & {
   disclosed_subjects: string[];
 };
 const anonymous = { kind: 'anonymous' } as const;
+type PublicationRead = Pick<KnowledgeDependencies, 'pool' | 'access'>;
+
+function publicationCandidates(deps: PublicationRead, ids: readonly string[], deadline: number) {
+  return withReadTransaction(
+    deps.pool,
+    async (client) =>
+      (
+        await client.query<Candidate>(
+          `SELECT conversation_id,public_id AS id,publication_id AS "revisionId",disclosed_subjects,
+            disclosed_title AS title,disclosed_count AS "messageCount" FROM content.conversation
+            WHERE public_id=ANY($1::uuid[])`,
+          [ids],
+        )
+      ).rows,
+    deadline,
+  );
+}
 
 // Lookup keys are deliberately opaque. Do not expose the private partition via public session headers.
-async function disclose(deps: KnowledgeDependencies, candidate: Candidate, deadline: number, body: boolean) {
+async function disclose(
+  deps: PublicationRead,
+  candidate: Candidate,
+  deadline: number,
+  body: boolean,
+  messageId?: string,
+) {
   const visible = await prepareKnowledgeSubjectDisclosure(deps, candidate.disclosed_subjects, {
     actor: anonymous,
     deadline,
@@ -79,8 +102,11 @@ async function disclose(deps: KnowledgeDependencies, candidate: Candidate, deadl
     const row = (
       await client.query<{ owner_account_id: string; publication: PublishedConversation | null }>(
         `SELECT owner_account_id,CASE WHEN $5::boolean THEN publication ELSE NULL END AS publication
-      FROM content.conversation WHERE route=$1 AND conversation_id=$2 AND public_id=$3 AND publication_id=$4`,
-        [route, candidate.conversation_id, candidate.id, candidate.revisionId, body],
+      FROM content.conversation WHERE route=$1 AND conversation_id=$2 AND public_id=$3 AND publication_id=$4
+        AND CASE WHEN $6::text IS NULL THEN true ELSE
+          (publication->'conversation'->'messages') @> jsonb_build_array(jsonb_build_object('id',$6::text))
+        END`,
+        [route, candidate.conversation_id, candidate.id, candidate.revisionId, body, messageId ?? null],
       )
     ).rows[0];
     if (!row || !(await isActiveKnowledgeAccount(client, route, row.owner_account_id))) return null;
@@ -89,24 +115,38 @@ async function disclose(deps: KnowledgeDependencies, candidate: Candidate, deadl
   if (!record.value || !(await visible())) return null;
   return record.value;
 }
+
+/** Return only public titles for a single Favorites page. Never select source text or return owner IDs. */
+export async function readConversationTitles(deps: PublicationRead, ids: readonly string[], deadline: number) {
+  if (ids.length > 20) throw new RangeError('Too many saved conversations');
+  const titles = new Map<string, string>();
+  if (!ids.length) return titles;
+  const rows = await publicationCandidates(deps, ids, deadline);
+  for (const candidate of rows) {
+    if (await disclose(deps, candidate, deadline, false)) titles.set(candidate.id, candidate.title);
+  }
+  return titles;
+}
+
+/** A Knowledge citation must still address a turn in this exact publication. No transcript leaves the database. */
+export async function publicConversationTurnVisible(
+  deps: PublicationRead,
+  id: string,
+  revisionId: string,
+  messageId: string,
+  deadline: number,
+): Promise<boolean> {
+  const [candidate] = await publicationCandidates(deps, [id], deadline);
+  return candidate?.revisionId === revisionId && !!(await disclose(deps, candidate, deadline, false, messageId));
+}
+
 export async function readPublishedConversation(
   deps: KnowledgeDependencies,
   id: string,
   revisionId: string | undefined,
   deadline: number,
 ) {
-  const candidate = await withReadTransaction(
-    deps.pool,
-    async (client) =>
-      (
-        await client.query<Candidate>(
-          `SELECT conversation_id,public_id AS id,publication_id AS "revisionId",disclosed_subjects,
-       disclosed_title AS title,disclosed_count AS "messageCount" FROM content.conversation WHERE public_id=$1`,
-          [id],
-        )
-      ).rows[0],
-    deadline,
-  );
+  const [candidate] = await publicationCandidates(deps, [id], deadline);
   if (!candidate || (revisionId !== undefined && candidate.revisionId !== revisionId))
     throw new KnowledgeNotFoundError();
   const record = await disclose(deps, candidate, deadline, true);

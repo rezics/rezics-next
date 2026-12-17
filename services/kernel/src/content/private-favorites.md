@@ -1,7 +1,8 @@
 # Private Content favorites
 
-A person can save a Zone, Realm, Subject, Collection, ordinary discussion or exact post, return to it through Favorites on
-another signed-in device, edit a personal note, move the entry to the top, switch date sort and remove it.
+A person can save a Zone, Realm, Subject, Collection, published Conversation, ordinary discussion or exact post.
+On another signed-in device they can reopen Favorites, edit a personal note, move the entry to the top,
+switch date sort and remove it.
 The account menu opens the same private list on desktop and phone. Discussion links open the ordinary thread.
 Post links open the same thread with the exact post selected.
 
@@ -50,6 +51,13 @@ reader for current Subject, Collection, Realm and Zone summaries. A Zone uses it
 Only the source owner supplies the displayed title. Save and Unsave leave following, membership and
 shelf status unchanged. Each destination has one entry for a page across card and hero placements.
 
+A [Conversation](../../../../docs/conversations.md) favorite stores only its public locator. The reader's Copy link
+action cites the exact publication revision. Opening a saved page follows the current permitted publication
+under the same locator. A hidden publication or an old locator after an identity change shows an unavailable
+entry. A private draft ID never selects that public page. One page looks up at most 20 public locators in one
+metadata query, then applies the same publication, owner and Subject checks as the reader for each selected
+candidate. The title lookup selects no transcript bytes and never refills missing targets.
+
 Favorites is the default destination. An admitted reader can also open New collection in another tab,
 return to the picker and select the new destination. Creation never saves a link on its own. A nonempty `collectionId` selects the private saved links of
 an active curated Collection owned by this account. Library rechecks that destination on list, state
@@ -96,6 +104,8 @@ command records separately.
 
 Exercise save from a discussion and an exact post, same-account readback from a separate session, note and move
 including retries, cursor scope, current source revocation with a preserved note, and cross-account concealment.
+Save a Conversation alongside a Realm. Republish under the same public ID and read the new title, then withdraw
+and verify the unavailable target retains its owner's private note and can be removed.
 Then erase the saving account through its native lifecycle and verify that the other account's favorites remain.
 [Mounted API journey](../../test/content/favorites-http.test.ts) ·
 [Content account erasure](../../test/content/account-erasure.test.ts)
