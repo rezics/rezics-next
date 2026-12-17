@@ -33,6 +33,7 @@ import {
   type RetainContentRead,
 } from './reads.ts';
 import { watchReadOptions } from './watch-authority.ts';
+import { readConversationTitles } from './conversation-reads.ts';
 
 export const FAVORITES_PATH = '/v1/contentFavorites';
 export const FAVORITE_PAGE_LIMIT = 20;
@@ -165,10 +166,23 @@ async function discloseFavoriteTargets(
 
 async function discloseSavedPages(deps: FavoriteDependencies, actor: Actor, deadline: number, keys: FavoritePageKey[]) {
   if (!keys.length) return [];
-  if (!deps.favoritePages) throw new ProblemError('dependency_unavailable');
-  const labels = await deps.favoritePages(actor, keys, deadline);
-  if (labels.length !== keys.length) throw new ProblemError('dependency_unavailable');
-  return keys.map((key, index) => (labels[index] ? { ...key, title: labels[index]!.title } : null));
+  const library = keys.filter((key) => key.resourceKind !== 'conversation');
+  const ids = keys.flatMap((key) => (key.resourceKind === 'conversation' ? [key.resourceId] : []));
+  if (library.length && !deps.favoritePages) throw new ProblemError('dependency_unavailable');
+  const [labels, titles] = await Promise.all([
+    library.length ? deps.favoritePages!(actor, library, deadline) : [],
+    readConversationTitles(deps, ids, deadline),
+  ]);
+  if (labels.length !== library.length) throw new ProblemError('dependency_unavailable');
+  let position = 0;
+  return keys.map((key) => {
+    if (key.resourceKind === 'conversation') {
+      const title = titles.get(key.resourceId);
+      return title === undefined ? null : { ...key, title };
+    }
+    const row = labels[position++];
+    return row ? { ...key, title: row.title } : null;
+  });
 }
 
 async function ownerPartitionEpoch(client: AccessClient, owner: FavoriteOwner): Promise<number> {
@@ -307,7 +321,13 @@ export async function readFavoriteStates(
   const empty = { ...location, available: true, threadId: null, threadFavoriteId: null, posts: [] };
   if (input.resourceKind !== undefined || input.resourceId !== undefined) {
     const { resourceKind, resourceId } = input;
-    if (!resourceKind || !resourceId || input.threadId || input.postIds || routeOf(resourceId) === null)
+    if (
+      !resourceKind ||
+      !resourceId ||
+      input.threadId ||
+      input.postIds ||
+      (resourceKind !== 'conversation' && routeOf(resourceId) === null)
+    )
       throw new ProblemError('invalid_request');
     const id = await withBoundedReadConnection(
       deps.pool,

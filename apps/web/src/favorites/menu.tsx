@@ -16,7 +16,7 @@ type Menu = (entry?: MenuEntry) => ReactNode;
 function saveTarget({ kind, id }: Target, threadId?: string): Save | undefined {
   if (kind === 'thread') return { kind: 'save', threadId: id };
   if (kind === 'post' && threadId) return { kind: 'save', threadId, postId: id };
-  if (kind === 'zone' || kind === 'realm' || kind === 'subject' || kind === 'collection')
+  if (kind === 'zone' || kind === 'realm' || kind === 'subject' || kind === 'collection' || kind === 'conversation')
     return { kind: 'save', resource: { resourceKind: kind, resourceId: id } };
   return;
 }

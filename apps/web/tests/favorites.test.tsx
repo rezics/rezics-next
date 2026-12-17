@@ -66,6 +66,7 @@ test('saved pages reopen through the correct resource owner without a thread add
     ['zone', '/zones/work'],
     ['realm', '/realms/work'],
     ['collection', '/collections/work'],
+    ['conversation', '/conversations/work'],
   ] as const) {
     const html = render([{ ...entry, target: { resourceKind, resourceId: 'work', title: 'Field Notes' } }]);
     expect(html).toContain(path);

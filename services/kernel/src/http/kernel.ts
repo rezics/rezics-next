@@ -14,7 +14,7 @@ import { readCommerceMoneyPolicy, type CommerceMoneyPolicy } from '../commerce/m
 import type { CurrentConsentReader } from '../access/auth-consent.ts';
 import { type CommunityHttpDeclaration } from '../community/http-declaration.ts';
 import { pickZoneName, zoneRoutes, requireZoneResourceRuntime } from '../zones/index.ts';
-import type { FavoritePageKey } from '../content/favorite-authority.ts';
+import type { FavoriteLibraryKey } from '../content/favorite-authority.ts';
 import { createCollectionReads } from '../library/collection-reads.ts';
 import { fullView as currentLibraryView } from '../library/views.ts';
 import { createRealmCategoryFollowTargetAdapter, createZoneFollowTargetAdapter } from '../library/domain.ts';
@@ -646,7 +646,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
       const collection = await reads.readCollection(actor, id, deadline, undefined, true);
       return collection.curatorAccountId === actor.accountId && collection.membershipKind === 'curated';
     },
-    async favoritePages(actor: Actor, keys: readonly FavoritePageKey[], deadline: number) {
+    async favoritePages(actor: Actor, keys: readonly FavoriteLibraryKey[], deadline: number) {
       const entries = keys.map(({ resourceKind, resourceId }) => ({ targetId: resourceId, targetType: resourceKind }));
       const { entries: disclosed } = await currentLibraryView(
         {

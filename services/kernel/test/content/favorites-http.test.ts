@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { fromPlainText } from '@rezics/document';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { seedResourceDenial } from './support/disclosure-fixtures.ts';
@@ -119,6 +120,63 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect((await call(owner, 'PUT', favorites + '/target', { ...resource, threadId: fixture.placeId })).status).toBe(
       400,
     );
+    // The public locator is opaque. A private draft and a withdrawn publication never open in Favorites.
+    const draftBase = '/v1/accounts/' + author + '/conversations';
+    const draft = await call(author, 'POST', draftBase, {
+      conversation: {
+        version: 'rezics-conversation-v1',
+        title: 'Private draft',
+        participants: [{ id: 'writer', kind: 'human', displayName: 'Researcher' }],
+        messages: [{ id: 'first', participantId: 'writer', body: fromPlainText('Compare two editions.') }],
+      },
+    });
+    expect(draft.status, JSON.stringify(draft.value)).toBe(200);
+    const draftPath = draftBase + '/' + draft.value.id;
+    const saveConversation = (resourceId: string) =>
+      call(owner, 'PUT', favorites + '/target', { resourceKind: 'conversation', resourceId });
+    expect((await saveConversation(draft.value.id)).status).toBe(404);
+    async function publish(title: string, expectedPublicationId: string | null) {
+      const input = {
+        expectedRevisionId: draft.value.revisionId,
+        selection: { title, anonymous: true, edited: false, messageIds: ['first'] },
+      };
+      const preview = await call(author, 'POST', draftPath + '/preview', input);
+      expect(preview.status, JSON.stringify(preview.value)).toBe(200);
+      const receipt = await call(author, 'POST', draftPath + '/publish', {
+        ...input,
+        expectedPublicationId,
+        previewSha256: preview.value.previewSha256,
+        permissionConfirmed: true,
+      });
+      expect(receipt.status, JSON.stringify(receipt.value)).toBe(200);
+      return receipt.value;
+    }
+    const published = await publish('Reading notes', null);
+    const target = { resourceKind: 'conversation', resourceId: published.publicId };
+    const conversationState = () => get(owner, favorites + '/states?' + new URLSearchParams(target));
+    const bookmark = await saveConversation(published.publicId);
+    expect(bookmark.status, JSON.stringify(bookmark.value)).toBe(200);
+    expect(await conversationState()).toMatchObject({
+      status: 200,
+      value: { resource: { ...target, favoriteId: bookmark.value.id } },
+    });
+    expect((await page(owner)).entries).toMatchObject([
+      { id: bookmark.value.id, target: { ...target, title: 'Reading notes' } },
+      { id: saved.value.id, target: resource },
+    ]);
+    expect((await change(owner, bookmark.value.id, { note: 'Revisit', expectedNote: null })).status).toBe(200);
+    const replacement = await publish('Second reading', published.publicationId);
+    expect(replacement.publicId).toBe(published.publicId);
+    expect((await page(owner)).entries[0]).toMatchObject({ target: { ...target, title: 'Second reading' } });
+    expect(
+      (await call(author, 'POST', draftPath + '/withdraw', { expectedPublicationId: replacement.publicationId }))
+        .status,
+    ).toBe(200);
+    expect((await page(owner)).entries[0]).toMatchObject({ id: bookmark.value.id, note: 'Revisit', target: null });
+    expect((await conversationState()).value.resource).toBeUndefined();
+    expect((await saveConversation(published.publicId)).status).toBe(404);
+    expect((await remove(owner, bookmark.value.id)).status).toBe(200);
+
     expect((await remove(owner, saved.value.id)).status).toBe(200);
     expect(await state(owner)).toMatchObject({ value: { resource: { ...resource, favoriteId: null } } });
 

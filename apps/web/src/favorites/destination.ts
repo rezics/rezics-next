@@ -14,6 +14,8 @@ export function favoriteHref(locale: string, target: NonNullable<FavoriteEntry['
     );
   const id = target.resourceId;
   switch (target.resourceKind) {
+    case 'conversation':
+      return '/' + encodeURIComponent(locale) + '/conversations/' + encodeURIComponent(id);
     case 'collection':
       return discoveryCollectionHref(id, locale);
     case 'realm':

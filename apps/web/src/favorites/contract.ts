@@ -47,6 +47,7 @@ function pageKey(value: unknown): FavoritePageKey {
     resourceKind !== 'subject' &&
     resourceKind !== 'zone' &&
     resourceKind !== 'realm' &&
+    resourceKind !== 'conversation' &&
     resourceKind !== 'collection'
   )
     throw new Error('Invalid favorite page');
