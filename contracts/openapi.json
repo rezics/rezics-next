@@ -564342,6 +564342,29 @@
     "/v1/openapi.json": {
       "get": {
         "operationId": "openapi.read",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "description": "Use index for operation IDs, actions and exposure metadata. The default is full.",
+              "pattern": "^(index|full)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "operationId",
+            "required": false,
+            "schema": {
+              "description": "Return only this exact operation if visible to the current viewer.",
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

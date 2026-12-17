@@ -30,8 +30,14 @@ function documentPath(path: string): string {
   return customMethodPath(path.replace(/:([^/?]+)\??/g, '{$1}'));
 }
 
-/** Keep the generated contract and drop operations this viewer cannot use. Unused schemas stay. */
-function project(document: ContractDocument, visible: readonly VisibleOperation[]): ContractDocument {
+type Selection = { view?: string; operationId?: string };
+
+/** The same visible set governs full, compact and exact reads. An unavailable ID and an unknown ID both yield empty paths. */
+function project(
+  document: ContractDocument,
+  visible: readonly VisibleOperation[],
+  selection: Selection,
+): ContractDocument {
   const allowed = new Set(
     visible.map((operation) => `${operation.method.toLowerCase()} ${documentPath(operation.path)}`),
   );
@@ -39,7 +45,16 @@ function project(document: ContractDocument, visible: readonly VisibleOperation[
   for (const [path, operations] of Object.entries(document.paths)) {
     const kept: ContractDocument['paths'][string] = {};
     for (const [method, operation] of Object.entries(operations)) {
-      if (allowed.has(`${method.toLowerCase()} ${path}`)) kept[method] = operation;
+      if (!allowed.has(`${method.toLowerCase()} ${path}`)) continue;
+      if (selection.operationId !== undefined && operation.operationId !== selection.operationId) continue;
+      kept[method] =
+        selection.view === 'index'
+          ? {
+              operationId: operation.operationId,
+              'x-action': operation['x-action'],
+              'x-exposure': operation['x-exposure'],
+            }
+          : operation;
     }
     if (Object.keys(kept).length > 0) paths[path] = kept;
   }
@@ -61,6 +76,21 @@ export function openApiRoutes(
   const routed = app.get(
     '/v1/openapi.json',
     {
+      query: t.Object({
+        view: t.Optional(
+          t.String({
+            pattern: '^(index|full)$',
+            description: 'Use index for operation IDs, actions and exposure metadata. The default is full.',
+          }),
+        ),
+        operationId: t.Optional(
+          t.String({
+            minLength: 1,
+            maxLength: 256,
+            description: 'Return only this exact operation if visible to the current viewer.',
+          }),
+        ),
+      }),
       response: {
         200: documentSchema,
         401: problemSchema('authentication_required', 'invalid_credentials'),
@@ -73,7 +103,7 @@ export function openApiRoutes(
         security: [{ bearerAuth: [] }, {}],
       },
     },
-    async ({ actor, job }) => {
+    async ({ actor, job, query }) => {
       catalogue ??= {
         document: openApiDocument(app),
         routes: [...app.routes],
@@ -86,7 +116,7 @@ export function openApiRoutes(
         deadline: job.deadline,
         clock: dependencies.clock,
       });
-      return new Response(formatDocument(project(catalogue.document, visible)), {
+      return new Response(formatDocument(project(catalogue.document, visible, query)), {
         status: 200,
         headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
       });

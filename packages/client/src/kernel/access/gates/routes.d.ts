@@ -7479,6 +7479,10 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
     response: {};
     error: [];
 }, "get", "/v1/openapi.json", import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
+    query: import("typebox").TObject<{
+        view: import("typebox").TOptional<import("typebox").TString>;
+        operationId: import("typebox").TOptional<import("typebox").TString>;
+    }>;
     response: {
         200: import("typebox").TObject<{
             openapi: import("typebox").TString;
@@ -7533,7 +7537,7 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
             bearerAuth?: never;
         })[];
     };
-}, {}, "/v1/openapi.json">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, ({ actor, job }: {
+}, {}, "/v1/openapi.json">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, ({ actor, job, query }: {
     server: import("elysia").Server | null;
     redirect: import("elysia").redirect;
     set: {
@@ -7619,6 +7623,10 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
         };
     }>;
     defer: (fn: import("elysia/types").AfterResponseHandler<NoInfer<import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
+        query: import("typebox").TObject<{
+            view: import("typebox").TOptional<import("typebox").TString>;
+            operationId: import("typebox").TOptional<import("typebox").TString>;
+        }>;
         response: {
             200: import("typebox").TObject<{
                 openapi: import("typebox").TString;
@@ -7699,7 +7707,10 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
     request: Request;
     store: {};
     body: unknown;
-    query: Record<string, string | undefined>;
+    query: {
+        view?: string;
+        operationId?: string;
+    };
     params: {};
     headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
@@ -7720,6 +7731,10 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
     readonly authorize: (resource: import("../check.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../check.ts").AccessCheck>;
     readonly authorizeCommand: (resource: import("../check.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
 }) => Promise<Response>, {
+    query: import("typebox").TObject<{
+        view: import("typebox").TOptional<import("typebox").TString>;
+        operationId: import("typebox").TOptional<import("typebox").TString>;
+    }>;
     response: {
         200: import("typebox").TObject<{
             openapi: import("typebox").TString;

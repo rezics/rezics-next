@@ -128,6 +128,7 @@ export async function readLibraryPins(
   try {
     if (!isCurrent()) return { state: 'closed' };
     const exposed = await client['openapi.json'].get({
+      query: { view: 'index' },
       headers: { authorization },
       fetch: { cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(2_000) },
     });

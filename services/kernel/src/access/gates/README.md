@@ -21,6 +21,21 @@ decision function. The package has no router or runtime imports. Opening changes
 native authority, currentness and audit remain with their existing Kernel owners. Unavailable opening or authority
 reads continue to fail unavailable rather than becoming closed state.
 
+### Discover operations
+
+`GET /v1/openapi.json` serves the full generated contract under the current viewer's exposure decisions.
+For a directory use `?view=index` to keep the paths, methods, operation IDs, actions and exposure values
+without the full request and response schemas. Use `?operationId=conversation.publish` to inspect exactly
+one visible operation. Combining both parameters yields its directory entry. An unavailable or unknown ID
+returns empty `paths`. Shared components remain independent of route selection.
+
+Both selectors apply after the same visibility decision as the full document. Each request observes the
+current viewer and gate state. The response is always `no-store`. Reading a descriptor grants no authority
+over the resource. Agent discovery and the Website controls consume the compact view.
+[Exposure cases](../../../test/access/gates/discovery.test.ts)
+
+### Admission
+
 A gate is closed when `access.exposure_opening` has no row for its group containing the request's T. A closed route
 first checks the actor's authentication, then checks `gate:<group>` or `gate:any` on the Global Context for both the
 actor and any authenticated principal. The check uses the route's `x-action` scope and happens before the route's own

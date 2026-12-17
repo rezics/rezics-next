@@ -193,6 +193,7 @@ export function parseDiscovery(value: unknown): Discovery | null {
 async function readDiscovery(client: KernelClient, authorization: string): Promise<Discovery> {
   try {
     const result = await client['openapi.json'].get({
+      query: { view: 'index' },
       headers: { authorization },
       fetch: { cache: 'no-store', signal: AbortSignal.timeout(2_000) },
     });

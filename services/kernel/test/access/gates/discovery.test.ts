@@ -83,9 +83,9 @@ function mountedOperations(): { operationId: string; exposure: string; action: s
   return operations;
 }
 
-async function documentFor(bearer?: string): Promise<{ response: Response; document: Contract }> {
+async function documentFor(bearer?: string, query = ''): Promise<{ response: Response; document: Contract }> {
   const response = await kernel.handle(
-    new Request('http://kernel.test/v1/openapi.json', {
+    new Request('http://kernel.test/v1/openapi.json' + query, {
       ...(bearer ? { headers: { authorization: `Bearer ${bearer}` } } : {}),
     }),
   );
@@ -189,6 +189,28 @@ test('anonymous callers and ordinary accounts receive only the public contract',
     expect(ids).toContain('openapi.read');
     for (const operation of closed) expect(ids).not.toContain(operation.operationId);
   }
+});
+
+test('compact and exact discovery reapply current exposure before selecting a contract', async () => {
+  const index = await documentFor(undefined, '?view=index');
+  expect(index.response.status).toBe(200);
+  expect(index.response.headers.get('cache-control')).toBe('no-store');
+  expect(operationIds(index.document)).toEqual(operationIds((await documentFor()).document));
+  for (const methods of Object.values(index.document.paths)) {
+    for (const entry of Object.values(methods)) {
+      expect(entry).not.toHaveProperty('requestBody');
+      expect(entry).not.toHaveProperty('responses');
+      expect(entry).toHaveProperty('x-exposure');
+    }
+  }
+  const exact = '?operationId=fixture.gated_read';
+  const permitted = await documentFor(gated.bearer, exact);
+  expect(operationIds(permitted.document)).toEqual(['fixture.gated_read']);
+  expect(permitted.document.paths['/v1/gated-fixture']?.get).toHaveProperty('security');
+  const hidden = await documentFor(ordinary.bearer, exact);
+  expect(hidden.document.paths).toEqual({});
+  expect(hidden.document).toEqual((await documentFor(ordinary.bearer, '?operationId=fixture.unknown')).document);
+  expect((await documentFor(undefined, exact + '&view=index')).document.paths).toEqual({});
 });
 
 test('a gated tester sees only in-scope operations of the gates it holds', async () => {

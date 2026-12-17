@@ -69,7 +69,8 @@ export async function readOperations(
 ): Promise<ReadState<string[]>> {
   try {
     const result = await withVerificationDeadline(
-      (signal) => client['openapi.json'].get({ headers: { authorization }, fetch: { signal } }),
+      (signal) =>
+        client['openapi.json'].get({ query: { view: 'index' }, headers: { authorization }, fetch: { signal } }),
       caller,
     );
     if (result.error || !result.data) return failure(result.status, result.error);
