@@ -13,10 +13,13 @@ export const Route = createFileRoute('/')({
     const locale = getLocale();
     if (!loaderData) return { meta: [{ title: 'REZICS' }] };
     const origin = loaderData.origin;
-    return pageHead(
-      { description: m.home_meta_description(), jsonLd: homeJsonLd({ origin, locale }) },
-      { origin, locale, path: '/' },
-    );
+    return {
+      ...pageHead(
+        { description: m.home_meta_description(), jsonLd: homeJsonLd({ origin, locale }) },
+        { origin, locale, path: '/' },
+      ),
+      links: [{ rel: 'help', type: 'text/plain', href: `${origin}/llms.txt` }],
+    };
   },
   component: Home,
 });

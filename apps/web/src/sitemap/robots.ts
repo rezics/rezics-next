@@ -74,6 +74,7 @@ export function robotsResponse(request: Request, { origin, locales }: RobotsOpti
         ...notCrawledRoutes.map((route) => `Disallow: /${locale}${route}`),
       ]),
       ...notCrawledPaths.map((path) => `Disallow: ${path}`),
+      `# Agent guides at ${base}/llms.txt`,
       `Sitemap: ${base}/sitemap.xml`,
     ].join('\n') + '\n';
   return new Response(request.method === 'HEAD' ? null : body, {

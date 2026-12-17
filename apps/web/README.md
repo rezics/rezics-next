@@ -1227,6 +1227,19 @@ Each server render and browser session has its own query cache. Public reads sta
   session cookie, reused by its session query; 0 K/R/A; refusals stop before K
 - **Growth check:** `tests/checkout-cost.test.ts`: `read rate limits stay within their bound as s grows`
 
+### Agent guides
+
+The [entry file](public/llms.txt) points to the [connection guide](public/agents/README.md) and
+[skill index](public/agents/index.json). The local agent host and Web share these public files.
+When adding a task, give its guide a stable `/agents/skills/rezics-{topic}/SKILL.md` path, register
+the topic in the index and link it from both Markdown documents. Keep account data, deployment
+origins and credentials out of these assets.
+
+Vite copies these files from `public/`. A navigation that reaches the Worker first uses one static
+asset read before locale selection, without forwarding visitor headers or query parameters. Normal
+sessions, Kernel requests, sitemap exports and platform controls are independent of these instructions.
+[Serving coverage](tests/sitemap-serve.test.ts) follows the advertised guides with the Kernel unavailable.
+
 ### Sitemaps and robots.txt (serving)
 
 - **Touches:** One R2 `get` on the `SITEMAPS` binding (bucket `rezics-sitemaps`, simulated locally) per sitemap request;
