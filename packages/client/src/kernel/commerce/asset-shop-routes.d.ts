@@ -78,6 +78,11 @@ export declare function assetShopRoutes(app: ReturnType<typeof createApp>, deps:
                             stamp: string;
                             active: boolean;
                             owned: boolean;
+                            sale: {
+                                bps: number;
+                                startsAt: string;
+                                endsAt: string;
+                            } | null;
                         }[];
                         orders: {
                             orderId: string;
@@ -108,6 +113,9 @@ export declare function assetShopRoutes(app: ReturnType<typeof createApp>, deps:
                                 requires: string[];
                                 price: string;
                             };
+                            paid: string;
+                            discount: string;
+                            promotion: string | null;
                             refunded: string;
                             fee: string;
                             proceeds: string;
@@ -253,6 +261,11 @@ export declare function assetShopRoutes(app: ReturnType<typeof createApp>, deps:
                                 stamp: string;
                                 active: boolean;
                                 owned: boolean;
+                                sale: {
+                                    bps: number;
+                                    startsAt: string;
+                                    endsAt: string;
+                                } | null;
                             }[];
                             orders: {
                                 orderId: string;
@@ -283,6 +296,9 @@ export declare function assetShopRoutes(app: ReturnType<typeof createApp>, deps:
                                     requires: string[];
                                     price: string;
                                 };
+                                paid: string;
+                                discount: string;
+                                promotion: string | null;
                                 refunded: string;
                                 fee: string;
                                 proceeds: string;
@@ -394,6 +410,7 @@ export declare function assetShopRoutes(app: ReturnType<typeof createApp>, deps:
                 post: {
                     body: {
                         ids: string[];
+                        code?: string;
                     };
                     params: {};
                     query: unknown;
@@ -403,13 +420,370 @@ export declare function assetShopRoutes(app: ReturnType<typeof createApp>, deps:
                             quote: string;
                             assetId: string;
                             total: string;
+                            subtotal: string;
+                            discount: string;
+                            promotion: {
+                                id: string;
+                                label: string;
+                                endsAt?: string;
+                            } | null;
                             lines: {
                                 id: string;
                                 owned: boolean;
                                 units: string;
+                                discount: string;
                                 stamp: string;
                             }[];
                             cycles: string[][];
+                        };
+                        400: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        401: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        403: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        404: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        409: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        422: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        429: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        503: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                    };
+                    error: never;
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        assetShop: {
+            submissions: {
+                get: {
+                    body: unknown;
+                    params: {};
+                    query: {
+                        before?: string;
+                    };
+                    headers: unknown;
+                    response: {
+                        200: {
+                            submissions: {
+                                submissionId: string;
+                                assetId: string;
+                                feeBps: number;
+                                stamp: string;
+                                proposal: {
+                                    id: string;
+                                    title: string;
+                                    kind: "asset" | "bundle" | "file" | "package";
+                                    productId: string;
+                                    targetId: string;
+                                    version: string;
+                                    license: {
+                                        name: string;
+                                        terms: string;
+                                        commercial: boolean;
+                                        modify: boolean;
+                                        redistribute: boolean;
+                                        attribution: boolean;
+                                        training: boolean;
+                                        seats: number;
+                                    };
+                                    files: {
+                                        name: string;
+                                        sha256: string;
+                                        size: number;
+                                    }[];
+                                    requires: string[];
+                                    price: string;
+                                    creators: {
+                                        accountId: string;
+                                        shareBps: number;
+                                    }[];
+                                    active: boolean;
+                                };
+                                accepted: string[];
+                                files: {
+                                    sha256: string;
+                                    received: string;
+                                }[];
+                                ready: boolean;
+                                withdrawn: boolean;
+                            }[];
+                            next: string | null;
+                        };
+                        400: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        401: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        403: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        404: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        409: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        422: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        429: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        503: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                    };
+                    error: never;
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        assetShop: {
+            submissions: {
+                post: {
+                    body: {
+                        kind: "submit";
+                        submissionId: string;
+                        proposal: {
+                            id: string;
+                            title: string;
+                            kind: "asset" | "bundle" | "file" | "package";
+                            productId: string;
+                            targetId: string;
+                            version: string;
+                            license: {
+                                name: string;
+                                terms: string;
+                                commercial: boolean;
+                                modify: boolean;
+                                redistribute: boolean;
+                                attribution: boolean;
+                                training: boolean;
+                                seats: number;
+                            };
+                            files: {
+                                name: string;
+                                sha256: string;
+                                size: number;
+                            }[];
+                            requires: string[];
+                            price: string;
+                            creators: {
+                                accountId: string;
+                                shareBps: number;
+                            }[];
+                            active: boolean;
+                        };
+                        expectedAssetId: string;
+                        expectedFeeBps: number;
+                    } | {
+                        kind: "upload";
+                        submissionId: string;
+                        stamp: string;
+                        sha256: string;
+                        offset: number;
+                        data: string;
+                    } | {
+                        kind: "consent";
+                        submissionId: string;
+                        stamp: string;
+                    } | {
+                        kind: "withdraw";
+                        submissionId: string;
+                        stamp: string;
+                    };
+                    params: {};
+                    query: unknown;
+                    headers: unknown;
+                    response: {
+                        200: {
+                            submissionId: string;
+                            assetId: string;
+                            feeBps: number;
+                            stamp: string;
+                            proposal: {
+                                id: string;
+                                title: string;
+                                kind: "asset" | "bundle" | "file" | "package";
+                                productId: string;
+                                targetId: string;
+                                version: string;
+                                license: {
+                                    name: string;
+                                    terms: string;
+                                    commercial: boolean;
+                                    modify: boolean;
+                                    redistribute: boolean;
+                                    attribution: boolean;
+                                    training: boolean;
+                                    seats: number;
+                                };
+                                files: {
+                                    name: string;
+                                    sha256: string;
+                                    size: number;
+                                }[];
+                                requires: string[];
+                                price: string;
+                                creators: {
+                                    accountId: string;
+                                    shareBps: number;
+                                }[];
+                                active: boolean;
+                            };
+                            accepted: string[];
+                            files: {
+                                sha256: string;
+                                received: string;
+                            }[];
+                            ready: boolean;
+                            withdrawn: boolean;
                         };
                         400: Response | {
                             type: unknown;
@@ -512,6 +886,7 @@ export declare function assetShopRoutes(app: ReturnType<typeof createApp>, deps:
                 post: {
                     body: {
                         ids: string[];
+                        code?: string;
                         quote: string;
                         acceptTerms: true;
                     };
@@ -862,6 +1237,11 @@ export declare function assetShopRoutes(app: ReturnType<typeof createApp>, deps:
                         stamp: string;
                         active: boolean;
                         price: string;
+                        sale?: {
+                            bps: number;
+                            startsAt: string;
+                            endsAt: string;
+                        } | null;
                     };
                     params: {};
                     query: unknown;
