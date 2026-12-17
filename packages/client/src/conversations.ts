@@ -1,63 +1,23 @@
-import type {
-  Conversation,
-  ConversationDraft,
-  ConversationReceipt,
-  ConversationSelection,
-  ConversationSummary,
-  PublishedConversation,
-} from '@rezics/document/conversation';
+import type { Conversation } from '@rezics/document/conversation';
 import type { ClientKernel } from './kernel/http/kernel.ts';
 
+// Keep every method, status and optional parameter from the mounted route. The generic JSON
+// document body has passed parseConversation in Content before a successful response.
+type Transcript<T> = T extends { conversation: unknown } ? Omit<T, 'conversation'> & { conversation: Conversation } : T;
+type Refine<T> = T extends { body: infer Body; response: infer Result extends { 200: unknown } }
+  ? Omit<T, 'body' | 'response'> & {
+      body: Transcript<Body>;
+      response: Omit<Result, 200> & { 200: Transcript<Result[200]> };
+    }
+  : { [K in keyof T]: Refine<T[K]> };
+
 type Routes = ClientKernel['~Routes']['v1'];
-type Read = Routes['accounts'][':accountId']['knowledge']['notebooks'][':notebookId']['get'];
-type Command = Routes['knowledge']['documents'][':id']['revisions']['$revise']['post'];
-type Method<Params, Result, Body = unknown, Query = unknown, Base extends Read | Command = Read> = Omit<
-  Base,
-  'body' | 'query' | 'params' | 'response'
+export type ConversationRoutes = Refine<Routes['conversations']>;
+export type ConversationAccounts<Mounted extends { ':accountId': { conversations: unknown } }> = Omit<
+  Mounted,
+  ':accountId'
 > & {
-  body: Body;
-  query: Query;
-  params: Params;
-  response: Omit<Base['response'], 200> & { 200: Result };
-};
-
-type Account = { accountId: string };
-type Id = { id: string };
-type Draft = Account & Id;
-type Save = { conversation: Conversation };
-type Page = { items: ConversationSummary[]; nextCursor: string | null };
-type Cursor = { cursor?: string };
-type PreviewInput = { expectedRevisionId: string; selection: ConversationSelection };
-type Preview = { conversation: Conversation; previewSha256: string };
-type Publish = PreviewInput & {
-  previewSha256: string;
-  expectedPublicationId: string | null;
-  permissionConfirmed: true;
-};
-
-type Authoring = {
-  get: Method<Account, Page, unknown, Cursor>;
-  post: Method<Account, ConversationDraft, Save, unknown, Command>;
-  ':id': {
-    get: Method<Draft, ConversationDraft>;
-    put: Method<Draft, ConversationDraft, Save & { expectedRevisionId: string }, unknown, Command>;
-    preview: { post: Method<Draft, Preview, PreviewInput> };
-    publish: { post: Method<Draft, ConversationReceipt, Publish, unknown, Command> };
-    withdraw: { post: Method<Draft, ConversationReceipt, { expectedPublicationId: string }, unknown, Command> };
-    discard: { post: Method<Draft, ConversationReceipt, { expectedRevisionId: string }, unknown, Command> };
+  ':accountId': Omit<Mounted[':accountId'], 'conversations'> & {
+    conversations: Refine<Mounted[':accountId']['conversations']>;
   };
-};
-
-type SubjectQuery = Cursor & { role?: 'generatedBy' | 'about' | 'participant' | 'application' };
-
-// Content validates DocumentSnapshot beyond its wire schema. Refine just these endpoints
-// so every caller receives the same portable body and participant kinds as parseConversation.
-export type ConversationAccounts<Mounted extends { ':accountId': unknown }> = Omit<Mounted, ':accountId'> & {
-  ':accountId': Omit<Mounted[':accountId'], 'conversations'> & { conversations: Authoring };
-};
-export type ConversationSubjects<Mounted> = Mounted extends { ':id': { conversations: unknown } }
-  ? Mounted
-  : Mounted & { ':id': { conversations: { get: Method<Id, Page, unknown, SubjectQuery> } } };
-export type ConversationRoutes = {
-  ':id': { get: Method<Id, PublishedConversation, unknown, { revisionId?: string }> };
 };

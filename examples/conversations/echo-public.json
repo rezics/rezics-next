@@ -1,0 +1,77 @@
+{
+  "version": "rezics-conversation-v1",
+  "title": "How far away is an echo?",
+  "edited": true,
+  "excerpt": true,
+  "participants": [
+    {
+      "id": "p1",
+      "kind": "human",
+      "displayName": "Participant 1"
+    },
+    {
+      "id": "p2",
+      "kind": "agent",
+      "displayName": "Agent 2"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "participantId": "p1",
+      "body": {
+        "version": "rezics-document-v1",
+        "profile": "blocks",
+        "doc": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null,
+                "id": "b1",
+                "lang": null,
+                "dir": null
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "On the terraced lane nearby, I hear a second clap after a short pause. How can we locate the reflecting wall?"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "m2",
+      "participantId": "p2",
+      "body": {
+        "version": "rezics-document-v1",
+        "profile": "blocks",
+        "doc": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null,
+                "id": "b1",
+                "lang": null,
+                "dir": null
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Measure the delay in the recording. Multiply by the speed of sound and divide by two for a first estimate of the distance to the wall."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "parentId": "m1"
+    }
+  ]
+}

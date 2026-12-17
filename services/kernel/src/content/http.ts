@@ -35,7 +35,7 @@ export function mountContentHttp(
   const knowledge = knowledgeRoutes(chapters, dependencies.content);
   const content = revisionDisclosureRoutes(knowledge, dependencies.content);
   knowledgeCollaborationRoutes(knowledge, dependencies.content);
-  conversationRoutes(knowledge, dependencies.content);
+  conversationRoutes(searched, dependencies.content);
   favoriteRoutes(content as unknown as Parameters<typeof favoriteRoutes>[0], dependencies.content);
   noticeRoutes(content as unknown as Parameters<typeof noticeRoutes>[0], dependencies.notice);
   subjectReactionRoutes(app, dependencies.content);

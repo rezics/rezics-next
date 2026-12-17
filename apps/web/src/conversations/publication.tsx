@@ -23,7 +23,7 @@ export function Publication({ draft, disabled, send, preview, clear, cancel }: P
   const [selection, update] = useState<ConversationSelection>({
     title: conversation.title,
     anonymous: true,
-    edited: false,
+    edited: !!conversation.edited,
     messageIds: messages.map((message) => message.id),
   });
   const [permission, confirm] = useState(false);
@@ -96,7 +96,7 @@ export function Publication({ draft, disabled, send, preview, clear, cancel }: P
             />
             <CheckField
               label={m.conversation_edited()}
-              disabled={replacements.length > 0}
+              disabled={!!conversation.edited || replacements.length > 0}
               value={selection.edited}
               change={(edited) => change({ edited })}
             />

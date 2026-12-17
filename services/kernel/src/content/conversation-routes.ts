@@ -1,7 +1,13 @@
+import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
 import type { TSchema } from 'typebox';
-import { conversationByteLimit, conversationSchema, conversationSelectionSchema } from '@rezics/document/conversation';
+import {
+  conversationAppendSchema,
+  conversationByteLimit,
+  conversationSchema,
+  conversationSelectionSchema,
+} from '@rezics/document/conversation';
 import { strictContentSchema } from './schema-validation.ts';
 import {
   commandContext,
@@ -13,7 +19,6 @@ import {
   sessionComponent,
   writeRate,
   writeSecurity,
-  type knowledgeRoutes,
 } from './knowledge-routes.ts';
 import { KnowledgeIdSchema as uuid } from './knowledge-schemas.ts';
 import type { KnowledgeDependencies } from './knowledge-model.ts';
@@ -83,7 +88,7 @@ function publicDetail(name: string) {
     security: [{}, { bearerAuth: [] }],
   };
 }
-export function conversationRoutes(app: ReturnType<typeof knowledgeRoutes>, deps: KnowledgeDependencies) {
+export function conversationRoutes(app: ReturnType<typeof definitionRoutes>, deps: KnowledgeDependencies) {
   return app
     .get(
       base,
@@ -193,6 +198,33 @@ export function conversationRoutes(app: ReturnType<typeof knowledgeRoutes>, deps
         );
         session.record(result);
         return { ...result.value, conversation: body.conversation };
+      },
+    )
+
+    .post(
+      `${entry}/append`,
+      {
+        params: draftParams,
+        headers,
+        body: strictContentSchema(conversationAppendSchema),
+        response: response(receipt),
+        detail: privateDetail('append', true),
+      },
+      async ({ params, actor, admission, job, request, body, session }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            changeConversation(
+              deps,
+              actor,
+              params.accountId,
+              { kind: 'append', id: params.id, ...body },
+              commandContext(request, job.deadline),
+            ),
+          ),
+        );
+        session.record(result);
+        return result.value;
       },
     )
 

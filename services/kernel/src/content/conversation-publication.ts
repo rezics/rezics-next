@@ -37,6 +37,7 @@ type Choice = Selection & { expectedPublicationId: string | null; previewSha256:
 type Update =
   | { kind: 'create'; conversation: unknown }
   | { kind: 'replace'; id: string; expectedRevisionId: string; conversation: unknown }
+  | { kind: 'append'; id: string; expectedRevisionId: string; participants?: unknown[]; messages: unknown[] }
   | { kind: 'publish'; id: string; input: Choice }
   | { kind: 'withdraw'; id: string; expectedPublicationId: string }
   | { kind: 'delete'; id: string; expectedRevisionId: string };
@@ -79,8 +80,8 @@ export async function previewConversation(
   const conversation = validated(() => projectConversation(draft.value.conversation, input.selection));
   const flags = {
     anonymous: input.selection.anonymous,
-    edited: input.selection.edited || !!input.selection.replacements?.length,
-    excerpt: conversation.messages.length !== draft.value.conversation.messages.length,
+    edited: !!conversation.edited,
+    excerpt: !!conversation.excerpt,
   };
   await verifySubjects(deps, conversation, context.deadline);
   const previewSha256 = knowledgeDigest(
@@ -114,17 +115,39 @@ export async function changeConversation(
       return base.authorize(tx, attempt, evidence);
     },
   };
-  const draft = 'conversation' in update ? validated(() => parseConversation(update.conversation)) : null;
+  let draft = 'conversation' in update ? validated(() => parseConversation(update.conversation)) : null;
   const kind = 'content.conversation.' + update.kind;
   const options = {
     ...principalCommandIdentity(actor),
     partition: partitionOf(route),
     deadline: context.deadline,
-    receipt: { kind, key: context.idempotencyKey, digest: requestDigest(kind, actor, { owner, update }) },
+    receipt: {
+      kind,
+      key: context.idempotencyKey,
+      digest: validated(() => requestDigest(kind, actor, { owner, update })),
+    },
     authorization,
   };
   const replay = await preflightCommandReceipt<ConversationReceipt>(deps.pool, options);
   if (replay) return replay;
+  if (update.kind === 'append') {
+    const current = await readConversationDraft(
+      deps,
+      owner,
+      update.id,
+      { actor, deadline: context.deadline },
+      'account:update',
+    );
+    if (current.value.revisionId !== update.expectedRevisionId) throw new RevisionPreconditionError();
+    const source = current.value.conversation;
+    draft = validated(() =>
+      parseConversation({
+        ...source,
+        participants: [...source.participants, ...(update.participants ?? [])],
+        messages: [...source.messages, ...update.messages],
+      }),
+    );
+  }
   if (draft) await verifySubjects(deps, draft, context.deadline);
   const id = update.kind === 'create' ? newId(route) : update.id;
   const revisionId = newId(route);
@@ -169,7 +192,7 @@ export async function changeConversation(
     };
     if ('expectedRevisionId' in update && update.expectedRevisionId !== current.revision_id)
       throw new RevisionPreconditionError();
-    if (update.kind === 'replace' && draft) {
+    if ((update.kind === 'replace' || update.kind === 'append') && draft) {
       await tx.query(
         `UPDATE content.conversation SET revision_id=$3,title=$4,message_count=$5,draft=$6::jsonb
         WHERE route=$1 AND conversation_id=$2`,
@@ -187,11 +210,11 @@ export async function changeConversation(
         throw new RevisionPreconditionError();
       await tx.query('DELETE FROM content.conversation_subject WHERE public_id=$1', [current.public_id]);
       await tx.query(
-        `UPDATE content.conversation SET public_id=NULL,publication_id=NULL,publication=NULL,
+        `UPDATE content.conversation SET revision_id=$3,public_id=NULL,publication_id=NULL,publication=NULL,
         disclosed_title=NULL,disclosed_count=NULL,disclosed_subjects='{}' WHERE route=$1 AND conversation_id=$2`,
-        [route, id],
+        [route, id, revisionId],
       );
-      return { events, value: { ...receipt, publicId: null, publicationId: null } };
+      return { events, value: { ...receipt, revisionId, publicId: null, publicationId: null } };
     }
     if (
       update.kind !== 'publish' ||

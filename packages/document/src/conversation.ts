@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { DocumentSnapshot } from './snapshot.ts';
 
+import { Check } from 'typebox/schema';
+import * as t from './schema-builders.ts';
+import { normalizeDocument, parseDocument, type DocumentNode } from './snapshot.ts';
+
 export interface ConversationParticipant {
   id: string;
   kind: 'human' | 'agent' | 'tool' | 'unknown';
@@ -37,6 +41,9 @@ export interface Conversation {
   version: 'rezics-conversation-v1';
   title: string;
   description?: string;
+  /** The portable source may already be an edited selection. Preserve that disclosure on re-publication. */
+  edited?: true;
+  excerpt?: true;
   language?: string;
   source?: string;
   subjectIds?: string[];
@@ -75,10 +82,6 @@ export interface PublishedConversation {
   excerpt: boolean;
 }
 
-import { Check } from 'typebox/schema';
-import * as t from './schema-builders.ts';
-import { normalizeDocument, parseDocument, type DocumentNode } from './snapshot.ts';
-
 const closed = { additionalProperties: false };
 const key = t.String({ pattern: '^[A-Za-z0-9_-]{1,80}$' });
 const uuid = t.String({ pattern: '^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$' });
@@ -92,7 +95,7 @@ const count = t.Optional(t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGE
 const participant = t.Object(
   {
     id: key,
-    kind: t.Union(['human', 'agent', 'tool', 'unknown'].map((k) => t.Literal(k))),
+    kind: t.Union([t.Literal('human'), t.Literal('agent'), t.Literal('tool'), t.Literal('unknown')]),
     displayName: label,
     subjectId: t.Optional(uuid),
     role: t.Optional(label),
@@ -130,11 +133,22 @@ const message = t.Object(
   },
   closed,
 );
+export const conversationAppendSchema = t.Object(
+  {
+    expectedRevisionId: uuid,
+    participants: t.Optional(t.Array(participant, { maxItems: 128 })),
+    messages: t.Array(message, { minItems: 1, maxItems: 2000 }),
+  },
+  closed,
+);
+
 export const conversationSchema = t.Object(
   {
     version: t.Literal('rezics-conversation-v1'),
     title: label,
     description: t.Optional(note),
+    edited: t.Optional(t.Literal(true)),
+    excerpt: t.Optional(t.Literal(true)),
     language: t.Optional(t.String({ maxLength: 64, pattern: '^[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*$' })),
     source: t.Optional(label),
     subjectIds: subjects,
@@ -238,27 +252,52 @@ function redactor(selection: ConversationSelection) {
   let remaining = conversationByteLimit;
   const alternatives = [...rules.keys()].sort((a, b) => b.length - a.length).map((term) => RegExp.escape(term));
   const pattern = rules.size ? new RegExp(alternatives.join('|'), 'gu') : null;
-  return (text: string) => {
-    if (!pattern) return text;
+  // Adjacent Document text runs can split a single name across bold, italic or link marks.
+  // Place replacement text in the first affected run, preserving other runs and their marks.
+  function replaceRuns(parts: string[]): string[] {
+    if (!pattern || parts.length === 0) return parts;
+    const text = parts.join('');
+
     remaining -= text.length;
     requireValid(remaining >= 0, 'replacement size');
-    return text.replace(pattern, (match) => {
-      const value = rules.get(match)!;
-      remaining += match.length - value.length;
+    const fragments: string[][] = parts.map(() => []);
+    let position = 0;
+    let run = 0;
+    let end = parts[0]!.length;
+    function advance(until: number, copy: boolean) {
+      while (position < until) {
+        const stop = Math.min(until, end);
+        if (copy && stop > position) fragments[run]!.push(text.slice(position, stop));
+        position = stop;
+        if (position === end && run + 1 < parts.length) end += parts[++run]!.length;
+      }
+    }
+    for (const match of text.matchAll(pattern)) {
+      advance(match.index, true);
+      const value = rules.get(match[0])!;
+      remaining += match[0].length - value.length;
       requireValid(remaining >= 0, 'replacement size');
-      return value;
-    });
-  };
+      fragments[run]!.push(value);
+      advance(match.index + match[0].length, false);
+    }
+    advance(text.length, true);
+    return fragments.map((group) => group.join(''));
+  }
+  function redact(text: string) {
+    return replaceRuns([text])[0]!;
+  }
+  return { redact, replaceRuns };
 }
 
-function publicDocument(snapshot: DocumentSnapshot, redact: (s: string) => string, anonymous: boolean) {
+function publicDocument(
+  snapshot: DocumentSnapshot,
+  { redact, replaceRuns }: ReturnType<typeof redactor>,
+  anonymous: boolean,
+) {
   let index = 0;
   const labels = new Map<string, string>();
   function project(node: DocumentNode): DocumentNode[] {
-    if (node.text !== undefined) {
-      node.text = redact(node.text);
-      if (!node.text) return [];
-    }
+    if (node.text === '') return [];
     if (anonymous) {
       if (node.type === 'doc') delete node.attrs;
       if (node.marks) node.marks = node.marks.filter((mark) => !mark.attrs || !Object.keys(mark.attrs).length);
@@ -272,7 +311,21 @@ function publicDocument(snapshot: DocumentSnapshot, redact: (s: string) => strin
       }
     }
     if (typeof node.attrs?.rt === 'string') node.attrs.rt = redact(node.attrs.rt);
-    if (node.content) node.content = node.content.flatMap(project);
+    if (node.content) {
+      const children = node.content;
+      for (let start = 0; start < children.length;) {
+        if (children[start]!.text === undefined) {
+          start++;
+          continue;
+        }
+        let end = start + 1;
+        while (end < children.length && children[end]!.text !== undefined) end++;
+        const parts = replaceRuns(children.slice(start, end).map((child) => child.text!));
+        for (const [offset, text] of parts.entries()) children[start + offset]!.text = text;
+        start = end;
+      }
+      node.content = children.flatMap(project);
+    }
     return [node];
   }
   const copy = structuredClone(snapshot);
@@ -288,7 +341,8 @@ export function projectConversation(input: Conversation, selection: Conversation
   const chosen = new Set(selection.messageIds);
   const turns = input.messages.filter((m) => chosen.has(m.id));
   requireValid(turns.length === selection.messageIds.length, 'selection IDs');
-  const redact = redactor(selection);
+  const rules = redactor(selection);
+  const { redact } = rules;
   const { anonymous } = selection;
   const ids = new Map(turns.map((m, i) => [m.id, anonymous ? 'm' + (i + 1) : m.id]));
   const used = new Set(turns.map((m) => m.participantId));
@@ -298,13 +352,12 @@ export function projectConversation(input: Conversation, selection: Conversation
     .map((p, i) => {
       const id = anonymous ? 'p' + (i + 1) : p.id;
       speakers.set(p.id, id);
-      if (!anonymous) return { ...p, displayName: redact(p.displayName) };
+      if (!anonymous) return { ...p, displayName: redact(p.displayName), ...(p.role ? { role: redact(p.role) } : {}) };
       if (p.kind === 'agent')
         return {
           id,
           kind: p.kind,
           displayName: 'Agent ' + (i + 1),
-          ...(p.subjectId ? { subjectId: p.subjectId } : {}),
         };
       return { id, kind: p.kind, displayName: (p.kind === 'tool' ? 'Tool ' : 'Participant ') + (i + 1) };
     });
@@ -316,24 +369,21 @@ export function projectConversation(input: Conversation, selection: Conversation
       ...(m.addressedTo
         ? { addressedTo: m.addressedTo.flatMap((target) => (speakers.has(target) ? [speakers.get(target)!] : [])) }
         : {}),
-      body: publicDocument(m.body, redact, anonymous),
+      body: publicDocument(m.body, rules, anonymous),
       ...(parentId && ids.has(parentId) ? { parentId: ids.get(parentId)! } : {}),
       ...(replyTo && ids.has(replyTo) ? { replyTo: ids.get(replyTo)! } : {}),
       ...(m.subjectIds ? { subjectIds: m.subjectIds } : {}),
       ...(generation
         ? {
-            generation: anonymous
-              ? {
-                  provenance: generation.provenance,
-                  ...(generation.modelSubjectId ? { modelSubjectId: generation.modelSubjectId } : {}),
-                  ...(generation.modelReleaseSubjectId
-                    ? { modelReleaseSubjectId: generation.modelReleaseSubjectId }
-                    : {}),
-                  ...(generation.applicationSubjectId ? { applicationSubjectId: generation.applicationSubjectId } : {}),
-                  ...(generation.sourceModelName ? { sourceModelName: redact(generation.sourceModelName) } : {}),
-                  ...(generation.reasoningEffort ? { reasoningEffort: redact(generation.reasoningEffort) } : {}),
-                }
-              : generation,
+            generation: {
+              ...(!anonymous ? generation : {}),
+              provenance: generation.provenance,
+              ...(generation.modelSubjectId ? { modelSubjectId: generation.modelSubjectId } : {}),
+              ...(generation.modelReleaseSubjectId ? { modelReleaseSubjectId: generation.modelReleaseSubjectId } : {}),
+              ...(generation.applicationSubjectId ? { applicationSubjectId: generation.applicationSubjectId } : {}),
+              ...(generation.sourceModelName ? { sourceModelName: redact(generation.sourceModelName) } : {}),
+              ...(generation.reasoningEffort ? { reasoningEffort: redact(generation.reasoningEffort) } : {}),
+            },
           }
         : {}),
       ...(!anonymous && createdAt ? { createdAt } : {}),
@@ -345,18 +395,24 @@ export function projectConversation(input: Conversation, selection: Conversation
             })),
           }
         : {}),
-      ...(!anonymous && references ? { references } : {}),
-      ...(!anonymous && attachments ? { attachments } : {}),
+      ...(!anonymous && references
+        ? { references: references.map((item) => ({ ...item, title: redact(item.title) })) }
+        : {}),
+      ...(!anonymous && attachments
+        ? { attachments: attachments.map((item) => ({ ...item, title: redact(item.title) })) }
+        : {}),
     };
   });
   return parseConversation({
     version: input.version,
     title: redact(selection.title),
+    ...(input.edited || selection.edited || selection.replacements?.length ? { edited: true } : {}),
+    ...(input.excerpt || turns.length < input.messages.length ? { excerpt: true } : {}),
     participants,
     messages,
     ...(input.language ? { language: input.language } : {}),
     ...(input.subjectIds ? { subjectIds: input.subjectIds } : {}),
-    ...(!anonymous && input.source ? { source: input.source } : {}),
+    ...(!anonymous && input.source ? { source: redact(input.source) } : {}),
     ...(!anonymous && input.description ? { description: redact(input.description) } : {}),
     ...(!anonymous && input.forkOf ? { forkOf: input.forkOf } : {}),
   });

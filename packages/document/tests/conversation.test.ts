@@ -20,7 +20,7 @@ const record: Conversation = {
   source: link.url,
   participants: [
     { id: 'founder', displayName: 'Private name', kind: 'human', subjectId: person },
-    { id: 'bot', displayName: 'Private assistant', kind: 'agent' },
+    { id: 'bot', displayName: 'Private assistant', kind: 'agent', subjectId: person },
     { id: 'third', displayName: 'Private guest', kind: 'human' },
   ],
   messages: [
@@ -61,6 +61,10 @@ test('selection rewrites private anchors and addressed recipients without fillin
   for (const privateText of ['Private', 'private', 'founder', 'bot', '777', person, '2025-01-01', 'wrong', 'third'])
     expect(json).not.toContain(privateText);
   expect(result.messages).toHaveLength(2);
+  expect(projectConversation(result, { ...selection, messageIds: ['m1', 'm2'], replacements: [] })).toMatchObject({
+    edited: true,
+    excerpt: true,
+  });
   expect(result.participants).toHaveLength(2);
   expect(documentText(result.messages[0]!.body)).toBe('Someone asks why.');
   expect(result.messages[0]!.addressedTo).toEqual(['p2']);
@@ -101,4 +105,16 @@ test('invalid order, generation attribution, local links and undeclared source d
     ).toThrow();
   }
   expect(() => projectConversation(record, { ...selection, messageIds: ['ask', 'ask'] })).toThrow();
+});
+
+test('a replacement spans adjacent formatting runs without changing the surrounding words', () => {
+  const draft = structuredClone(record);
+  draft.messages[0]!.body.doc.content![0]!.content = [
+    { type: 'text', text: 'A+' },
+    { type: 'text', text: 'B asks', marks: [{ type: 'bold' }] },
+    { type: 'text', text: ' why.' },
+  ];
+  const result = projectConversation(draft, selection);
+  expect(documentText(result.messages[0]!.body)).toBe('Someone asks why.');
+  expect(result.messages[0]!.body.doc.content![0]!.content![1]?.marks).toEqual([{ type: 'bold' }]);
 });

@@ -13,7 +13,9 @@ test('the local stdio session advertises only import and accepts inline data aft
     2,
   );
   await rpc('notifications/initialized');
-  expect(await rpc('tools/list', {}, 3)).toMatchObject({ result: { tools: [{ name: 'conversation_import' }] } });
+  expect(await rpc('tools/list', {}, 3)).toMatchObject({
+    result: { tools: [{ name: 'conversation_import' }, { name: 'conversation_project' }] },
+  });
   expect(await rpc('tools/call', { name: 'conversation_publish' }, 4)).toMatchObject({ error: { code: -32602 } });
   expect(await rpc('tools/call', { name: 'conversation_import', arguments: { path: 'local-file' } }, 5)).toMatchObject({
     result: { isError: true },

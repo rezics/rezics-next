@@ -1,4 +1,4 @@
-import type { ConversationAccounts, ConversationRoutes, ConversationSubjects } from './conversations.ts';
+import type { ConversationAccounts, ConversationRoutes } from './conversations.ts';
 import type { LauncherRegistryRoutes } from './launcher-registry.ts';
 import { treaty, type Treaty } from '@elysia/eden';
 import type { Static } from 'typebox';
@@ -407,7 +407,7 @@ type ClientApp = Elysia<
         > & {
           copies: import('./copy-contracts.ts').CopyRoutes<Routes['copies']>;
           launcher: LauncherRegistryRoutes<Routes['launcher']>;
-          subjects: ConversationSubjects<SubjectRoutes>;
+          subjects: SubjectRoutes;
           conversations: ConversationRoutes;
           realms: InstalledRealmRoutes;
           zones: InstalledZoneRoutes;

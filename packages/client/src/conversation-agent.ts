@@ -2,10 +2,12 @@ import { Type as t, type Static, type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import { parseFilter } from '@rezics/filter';
 import {
+  conversationAppendSchema,
   conversationSchema,
   conversationSelectionSchema,
   forkConversation,
   parseConversation,
+  projectConversation,
 } from '@rezics/document/conversation';
 import { importConversation } from '@rezics/document/conversation-import';
 import { conversationContext } from '@rezics/document/conversation-context';
@@ -129,6 +131,14 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
         closed,
       ),
       ({ source }) => importConversation(source),
+    ),
+    tool(
+      'project',
+      'Prepare selected turns and redact text locally before uploading any draft. A server preview is still required to publish.',
+      t.Object({ conversation, selection: conversationSelectionSchema }, closed),
+      ({ conversation, selection }) => ({
+        conversation: projectConversation(parseConversation(conversation), selection),
+      }),
     ),
     tool(
       'resolve',
@@ -275,6 +285,13 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
       'draft',
     ),
     tool(
+      'append',
+      'Append new turns and optional new speakers to an exact private draft. Link parentId to the chosen branch. No publication changes.',
+      t.Object({ id, key: id, ...conversationAppendSchema.properties }, closed),
+      async ({ id, key, ...payload }) => result(await author()({ id }).append.post(payload, command(key))),
+      'draft',
+    ),
+    tool(
       'preview',
       'Inspect the exact public projection. Check aliases, text, links, subjects and permission before publishing.',
       t.Object(preview, closed),
@@ -319,7 +336,7 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
       'discard',
     ),
   ].filter((entry) => {
-    if (!client) return entry.spec.name === 'conversation_import';
+    if (!client) return ['conversation_import', 'conversation_project'].includes(entry.spec.name);
     if (!accountId || !token)
       return (
         !['list', 'draft', 'preview'].includes(entry.spec.name.slice('conversation_'.length)) && entry.access === 'read'

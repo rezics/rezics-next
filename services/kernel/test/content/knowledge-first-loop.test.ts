@@ -324,16 +324,34 @@ test('an anonymous conversation preserves the chosen model and exact turn, with 
     200,
     'PUT',
   );
+  const continuation = {
+    expectedRevisionId: revised.revisionId,
+    messages: [
+      { id: 'followup', participantId: 'alice', parentId: 'answer', body: fromPlainText('Private follow-up') },
+    ],
+  };
+  const appendKey = crypto.randomUUID();
+  const appended = await call('POST', path + '/append', continuation, { key: appendKey });
+  expect(appended.status, JSON.stringify(appended.value)).toBe(200);
+  expect((await call('POST', path + '/append', continuation, { key: appendKey })).value).toEqual(appended.value);
+  expect((await call('POST', path + '/append', continuation)).status).toBe(412);
+  expect((await call('GET', path)).value.conversation.messages.map((m: { id: string }) => m.id)).toEqual([
+    'question',
+    'hidden',
+    'answer',
+    'followup',
+  ]);
   const visible = await read(exact);
   expect(visible.status).toBe(200);
   expect(visible.value.conversation).toEqual(preview.conversation);
   expect(visible.value.conversation.messages[1].generation.modelSubjectId).toBe(model);
   expect(JSON.stringify(visible.value)).not.toContain(author.actor.accountId);
   expect((await call('POST', path + '/publish', publish)).status).toBe(412);
-  expect((await call('POST', path + '/discard', { expectedRevisionId: revised.revisionId })).status).toBe(412);
-  await command(path + '/withdraw', { expectedPublicationId: publicationId }, 200);
+  expect((await call('POST', path + '/discard', { expectedRevisionId: appended.value.revisionId })).status).toBe(412);
+  const withdrawn = await command(path + '/withdraw', { expectedPublicationId: publicationId }, 200);
   expect((await read(exact)).status).toBe(404);
   expect((await read(byModel)).value.items).toEqual([]);
-  await command(path + '/discard', { expectedRevisionId: revised.revisionId }, 200);
+  expect(withdrawn.revisionId).not.toBe(appended.value.revisionId);
+  await command(path + '/discard', { expectedRevisionId: withdrawn.revisionId }, 200);
   expect((await call('GET', path)).status).toBe(404);
 });
