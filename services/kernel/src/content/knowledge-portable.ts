@@ -17,6 +17,9 @@ export const KNOWLEDGE_REFERENCE_DEFINITION = 'rezics.knowledge.reference';
 const closed = { additionalProperties: false };
 const id = t.String({ minLength: 1, maxLength: 256 });
 const uuid = t.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
+const publicConversationKey = t.String({
+  pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+});
 const digest = t.String({ pattern: '^[0-9a-f]{64}$' });
 const representation = t.Union([t.Literal('authoring'), t.Literal('public')]);
 // Keep a schema tuple: a mapped array loses TypeBox's finite union in response inference.
@@ -40,6 +43,15 @@ export const KnowledgeReferenceSchema = t.Object(
       t.Null(),
       t.Object({ kind: t.Literal('subject'), subjectId: uuid }, closed),
       t.Object({ kind: t.Literal('document'), documentId: uuid }, closed),
+      t.Object(
+        {
+          kind: t.Literal('conversation'),
+          conversationId: publicConversationKey,
+          revisionId: publicConversationKey,
+          messageId: t.String({ pattern: '^[A-Za-z0-9_-]{1,80}$' }),
+        },
+        closed,
+      ),
       t.Object(
         { kind: t.Literal('revision'), documentId: uuid, revisionId: uuid, sha256: digest, blockId: t.Optional(id) },
         closed,

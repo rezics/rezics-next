@@ -268,7 +268,22 @@ References have stable source-local identities and a discriminated target:
 
 - `subject`: original routed Subject ID, resolved through current Semantic identity and disclosure;
 - `document`: current readable publication or authorized working head, explicitly labelled as a live reference;
-- `revision`: document ID, exact revision ID and digest, optionally a block ID within that revision.
+- `revision` pins a document ID, revision ID and digest, optionally a block ID within that revision.
+- `conversation` pins a [public Conversation](conversations.md) by its public ID, publication revision and
+  message ID. Use the message link from the reader. Private draft addresses and unpinned links are invalid.
+
+A writer can paste a whole-message link, check the public turn and name its role in the argument. Text range
+links remain anchored to their selection in the Conversation reader and cannot be pasted as a whole turn.
+Inspection shows only the selected message. The link opens the full exchange at that message.
+
+Publication preview, reading and public export use the same current Conversation disclosure check. They hide
+the target and fallback label together after withdrawal, replacement, a missing message or loss of access.
+A private backup or authoring copy preserves the original public locator even if it is unavailable.
+Restoring links between documents in a notebook leaves that locator intact.
+
+Each citation requires at most one candidate and one exact account and message selection, with current Subject
+checks under Conversation's bound. Only the database inspects the bounded message array during disclosure.
+No transcript is copied into the reference or fetched to render a list of citations.
 
 An exact citation never silently follows a newer revision or falls back to the live head. A missing block produces an
 unavailable citation, not a nearby guessed paragraph. Subject merging may change the displayed canonical destination;
@@ -395,11 +410,11 @@ The export digest is SHA-256 over RFC 8785 JSON of all envelope fields except `s
 only the selected representation's canonical Document bytes. Both can be checked independently of storage. There
 is no timestamp or generated export identity to make repeated exports differ. `references` on create/revise is
 optional for existing clients; when supplied it is limited to 64 entries and must match the registered components
-one to one. Each entry has a local ID, finite role, optional source block and a subject, live document or exact
-revision/digest/optional-block target; `null` retains an unavailable citation. Target disclosure performs bounded
-metadata-only one-hop checks, never fetches target bodies and never follows their outgoing references. A stored
-block-ID projection derived from canonical Document child nodes checks exact block selections; a missing block is
-unavailable and never falls back to a nearby block.
+one to one. Each entry has a local ID, finite role, optional source block and a Subject, live document, exact
+document revision or exact Conversation message target. A `null` target retains an unavailable citation.
+Target disclosure performs bounded metadata-only checks one hop away. It never fetches target bodies or
+follows their outgoing references. A stored block-ID projection derived from canonical Document child nodes
+checks exact block selections. A missing block is unavailable and never falls back to a nearby block.
 
 Decision: Web transfer pins the admitted public or saved authoring revision. An unsaved editor must save first;
 public actions retain the public representation even for the author. An owner can select a history row or either

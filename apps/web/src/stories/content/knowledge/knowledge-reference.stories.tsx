@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ComponentProps, type ReactElement } from 'react';
-import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { fromPlainText } from '@rezics/document';
 import { KnowledgeReferenceAuthoring } from '../../../knowledge/reference-authoring';
@@ -140,6 +146,44 @@ export const ExactCitation: Story = {
     await expect(definition).not.toHaveAttribute('href', expect.stringContaining('blockId='));
   },
 };
+export const ConversationMessage: Story = {
+  render: () => {
+    const target = {
+      kind: 'conversation' as const,
+      conversationId: 'c289ea82-98a7-405b-965b-b8417d64b390',
+      revisionId: 'dc08b9d9-70dd-43f9-a643-4774bd1ca15e',
+      messageId: 'm2',
+    };
+    const draft = writeReference(
+      { body: fromPlainText('How does the proof use a finite prefix?', 'blocks'), references: [] },
+      { id: 'proof', role: 'cites', target },
+      'Discussion of the bound',
+    );
+    return (
+      <KnowledgeReferenceList
+        {...draft}
+        locale={getLocale()}
+        inspect={async () => ({
+          state: 'turn',
+          target,
+          title: 'Sequence seminar',
+          speaker: 'Agent 2',
+          body: fromPlainText('A finite prefix always has a maximum absolute value.'),
+        })}
+      />
+    );
+  },
+  play: async ({ canvas }) => {
+    const copy = referenceCopy(getLocale());
+    await expect(canvas.getByRole('link', { name: copy.open })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/conversations/c289ea82-98a7-405b-965b-b8417d64b390?revisionId=dc08b9d9-70dd-43f9-a643-4774bd1ca15e#message-m2`,
+    );
+    await userEvent.click(canvas.getByRole('button', { name: copy.inspect }));
+    await expect(await canvas.findByText('Agent 2')).toBeVisible();
+    await expect(canvas.getByText('A finite prefix always has a maximum absolute value.')).toBeVisible();
+  },
+};
 function RepairExample() {
   const [router] = useState(() => {
     const address = {
@@ -195,7 +239,12 @@ function RepairExample() {
         },
       }),
       inspect: async (requested, notebookId) => {
-        if (notebookId !== null || requested.kind === 'subject' || requested.documentId !== target.documentId)
+        if (
+          notebookId !== null ||
+          requested.kind === 'subject' ||
+          requested.kind === 'conversation' ||
+          requested.documentId !== target.documentId
+        )
           return { state: 'unavailable' };
         return {
           state: 'ready',

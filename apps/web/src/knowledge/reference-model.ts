@@ -12,6 +12,7 @@ export const referenceRoles = ['about', 'cites', 'explains', 'uses', 'inspired-b
 export type ReferenceDraft = { body: DocumentSnapshot; references: readonly KnowledgeReference[] };
 export type ReferenceIssue = { id: string; kind: 'unlisted' | 'orphan' | 'duplicate' | 'source' | 'component' };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const publicConversationKey = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const digest = /^[0-9a-f]{64}$/;
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -26,6 +27,22 @@ export function parseReferenceTarget(value: unknown) {
   if (!record(value)) return undefined;
   if (value.kind === 'subject' && closed(value, ['kind', 'subjectId']) && id(value.subjectId))
     return { kind: 'subject', subjectId: value.subjectId } satisfies NativeReference['target'];
+  if (
+    value.kind === 'conversation' &&
+    closed(value, ['kind', 'conversationId', 'revisionId', 'messageId']) &&
+    typeof value.conversationId === 'string' &&
+    publicConversationKey.test(value.conversationId) &&
+    typeof value.revisionId === 'string' &&
+    publicConversationKey.test(value.revisionId) &&
+    typeof value.messageId === 'string' &&
+    /^[A-Za-z0-9_-]{1,80}$/.test(value.messageId)
+  )
+    return {
+      kind: 'conversation',
+      conversationId: value.conversationId,
+      revisionId: value.revisionId,
+      messageId: value.messageId,
+    } satisfies NativeReference['target'];
   if (!id(value.documentId)) return undefined;
   if (value.kind === 'document' && closed(value, ['kind', 'documentId']))
     return { kind: 'document', documentId: value.documentId } satisfies NativeReference['target'];

@@ -1,6 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
 import { admitKnowledgePrivateHead, isKnowledgeId, type KnowledgePrivateAddress } from './private-knowledge';
+import type { KnowledgeReference } from './reference-model';
 import type { KnowledgePublicProvenance } from './public-read';
 
 export const KNOWLEDGE_HISTORY_LIMIT = 20;
@@ -18,16 +19,7 @@ export type KnowledgeHistoryPage = Readonly<{
   next: string | null;
 }>;
 export type KnowledgeHistoryPair = Readonly<{ leftRevisionId: string; rightRevisionId: string }>;
-export type KnowledgeHistoryReference = Readonly<{
-  id: string;
-  role: 'about' | 'cites' | 'explains' | 'uses' | 'inspired-by';
-  sourceBlockId?: string;
-  target:
-    | null
-    | { kind: 'subject'; subjectId: string }
-    | { kind: 'document'; documentId: string }
-    | { kind: 'revision'; documentId: string; revisionId: string; sha256: string; blockId?: string };
-}>;
+export type KnowledgeHistoryReference = Readonly<KnowledgeReference>;
 export type KnowledgeHistoryProvenance =
   | Readonly<{ documentId: string; revisionId: string; representation: 'authoring'; sha256: string }>
   | (KnowledgePublicProvenance & Readonly<{ representation: 'public'; sha256: string }>);
@@ -140,28 +132,6 @@ export function admitKnowledgeHistory(value: unknown, documentId: string): Knowl
   return { state: 'ready', page: { documentId, revisions, next: value.next as string | null } };
 }
 
-function reference(value: unknown): value is KnowledgeHistoryReference {
-  if (
-    !record(value) ||
-    !text(value.id, 256) ||
-    !['about', 'cites', 'explains', 'uses', 'inspired-by'].includes(String(value.role)) ||
-    !(value.sourceBlockId === undefined || text(value.sourceBlockId, 256))
-  )
-    return false;
-  const target = value.target;
-  if (target === null) return true;
-  if (!record(target)) return false;
-  if (target.kind === 'subject') return isKnowledgeId(target.subjectId);
-  if (target.kind === 'document') return isKnowledgeId(target.documentId);
-  return (
-    target.kind === 'revision' &&
-    isKnowledgeId(target.documentId) &&
-    isKnowledgeId(target.revisionId) &&
-    digest(target.sha256) &&
-    (target.blockId === undefined || text(target.blockId, 256))
-  );
-}
-
 function provenance(value: unknown): value is KnowledgeHistoryProvenance | null {
   return (
     value === null ||
@@ -172,29 +142,6 @@ function provenance(value: unknown): value is KnowledgeHistoryProvenance | null 
       (value.representation === 'authoring' ||
         (value.representation === 'public' && isKnowledgeId(value.publicationId) && digest(value.sourceSha256))))
   );
-}
-
-function admittedReference(value: KnowledgeHistoryReference): KnowledgeHistoryReference {
-  const target = value.target;
-  return {
-    id: value.id,
-    role: value.role,
-    ...(value.sourceBlockId === undefined ? {} : { sourceBlockId: value.sourceBlockId }),
-    target:
-      target === null
-        ? null
-        : target.kind === 'subject'
-          ? { kind: 'subject', subjectId: target.subjectId }
-          : target.kind === 'document'
-            ? { kind: 'document', documentId: target.documentId }
-            : {
-                kind: 'revision',
-                documentId: target.documentId,
-                revisionId: target.revisionId,
-                sha256: target.sha256,
-                ...(target.blockId === undefined ? {} : { blockId: target.blockId }),
-              },
-  };
 }
 
 function admittedProvenance(value: KnowledgeHistoryProvenance | null): KnowledgeHistoryProvenance | null {
@@ -221,8 +168,6 @@ async function admitRevision(
     !record(value) ||
     value.revisionId !== revisionId ||
     !Array.isArray(value.references) ||
-    value.references.length > 64 ||
-    !value.references.every(reference) ||
     !provenance(value.provenance)
   )
     return null;
@@ -253,7 +198,7 @@ async function admitRevision(
     subjectIds: head.subjectIds,
     body: head.body,
     source,
-    references: value.references.map(admittedReference),
+    references: head.references ?? [],
     provenance: admittedProvenance(value.provenance),
   };
 }

@@ -15,6 +15,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { DocumentSnapshot } from '@rezics/document';
 import { DocumentBody } from '../document-body';
+import { readingHref } from '../conversations/addresses';
 import { subjectHref } from '../subject/subject-href';
 import { knowledgeExactHref, knowledgeLiveHref, type KnowledgePublicProvenance } from './public-read';
 import { KnowledgeValue, knowledgeLink } from './workspace';
@@ -59,6 +60,13 @@ export function ReferenceIdentity({ reference, locale }: { reference: KnowledgeR
         <div>
           <dd>{copy.unavailable}</dd>
         </div>
+      ) : target.kind === 'conversation' ? (
+        <>
+          <KnowledgeValue label={copy.kind} value={copy.turn} />
+          <KnowledgeValue label={copy.conversationId} value={target.conversationId} exact />
+          <KnowledgeValue label={copy.revisionId} value={target.revisionId} exact />
+          <KnowledgeValue label={copy.messageId} value={target.messageId} exact />
+        </>
       ) : (
         <>
           <div>
@@ -132,8 +140,26 @@ export function referenceHref(reference: KnowledgeReference, locale: string): st
   const target = reference.target;
   if (!target) return null;
   if (target.kind === 'subject') return subjectHref({ id: target.subjectId, label: '' }, locale).href;
+  if (target.kind === 'conversation')
+    return readingHref(locale, { id: target.conversationId, revisionId: target.revisionId }, target.messageId);
   if (target.kind === 'document') return knowledgeLiveHref(locale, target.documentId);
   return knowledgeExactHref(locale, target.documentId, target.revisionId, target);
+}
+
+export function ConversationTurnPreview({
+  locale,
+  result,
+}: {
+  locale: string;
+  result: Extract<ReferenceInspection, { state: 'turn' }>;
+}) {
+  return (
+    <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+      <h4 className="font-semibold">{result.title}</h4>
+      <p className="text-sm font-medium">{result.speaker}</p>
+      <DocumentBody document={result.body} locale={locale} visitKey={JSON.stringify(result.target)} />
+    </div>
+  );
 }
 
 /** One selected target at a time. Body rendering intentionally has no reference expansion controls. */
@@ -340,7 +366,7 @@ export function KnowledgeReferenceList({
           }}
         >
           <ReferenceIdentity reference={reference} locale={locale} />
-          {privateTargets ? (
+          {privateTargets && reference.target?.kind !== 'conversation' ? (
             <div className="min-w-0 space-y-2">
               <label htmlFor={notebookField} className="block text-sm font-medium">
                 {copy.privateNotebook}
@@ -375,6 +401,8 @@ export function KnowledgeReferenceList({
           ) : null}
           {result?.state === 'loading' ? (
             <p role="status">{copy.loading}</p>
+          ) : result?.state === 'turn' ? (
+            <ConversationTurnPreview locale={locale} result={result} />
           ) : result?.state === 'ready' ? (
             <div className="min-w-0 space-y-3">
               <h4 className="font-semibold [overflow-wrap:anywhere]">{result.title}</h4>
@@ -434,7 +462,7 @@ export function KnowledgeReferenceList({
           ) : result ? (
             <>
               <p role="status">{copy.unavailable}</p>
-              {!privateTargets && (
+              {(!privateTargets || reference.target?.kind === 'conversation') && (
                 <Button
                   type="button"
                   variant="outline"

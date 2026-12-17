@@ -120,10 +120,16 @@ test('portable review and exact retry restore fresh private identities with nati
   });
   const src = ownNotebook(owner, original.notebookId);
   const file = await expectHttp('GET', `${src}/documents/${root.documentId}/export?revisionId=${root.revisionId}`, 200);
+  const conversationTarget = {
+    kind: 'conversation',
+    conversationId: crypto.randomUUID(),
+    revisionId: crypto.randomUUID(),
+    messageId: 'm1',
+  };
   const child = await fixture.command(documents(original.notebookId), {
     ...input,
     title: 'Dependent statement',
-    body: body('Dependent statement', ['inside', 'outside']),
+    body: body('Dependent statement', ['inside', 'outside', 'turn']),
     references: [
       {
         id: 'inside',
@@ -142,6 +148,7 @@ test('portable review and exact retry restore fresh private identities with nati
         role: 'uses',
         target: { kind: 'document', documentId: external.documentId },
       },
+      { id: 'turn', role: 'cites', target: conversationTarget },
     ],
     expectedStructureRevisionId: root.structureRevisionId,
     parentPlacementId: root.placementId,
@@ -312,6 +319,7 @@ test('portable review and exact retry restore fresh private identities with nati
     sha256: rootDocument.selection.sha256,
     blockId: rootBlock,
   });
+  expect(childDocument.references[2]!.target).toEqual(conversationTarget);
   expect(childDocument.references[1]!.target).toEqual({ kind: 'document', documentId: external.documentId });
   const exactPath = `${dest}/documents/${rootDocument.selection.documentId}?revisionId=${rootDocument.selection.revisionId}`;
   expect((await expectHttp('GET', exactPath, 200, undefined, other)).document).toMatchObject({
