@@ -12,6 +12,24 @@ Choose [Replies to my writing](../insights/README.md#replies-to-my-writing) in t
 to review discussions and reviews posted by the current account. Open a conversation to read its
 public replies. For an individual Book's publication history, use Insights.
 
+## Conversations
+
+Open **Conversations** in Studio to resume a private [Conversation](../../../../docs/conversations.md).
+Start with a single exported chat or write messages manually. Apply each turn to the working copy,
+then choose **Save privately**. Use **Edit message and references** on an AI response to link its model,
+release or application. Keep models mentioned in the text under **Topics discussed**.
+
+Choose a saved version and select turns or a branch. Anonymous review starts enabled. Review every page
+of the proposed public transcript, including the title, model labels and references. Export the preview to
+inspect the full JSON. Confirm permission for the selected contributions before publishing. Subsequent
+private saves leave the public version unchanged. Withdraw before deleting the draft.
+
+Choose **Conversations** under Explore on a Subject. A model opens responses by that model first.
+Readers can search the transcript and follow alternate answers. To cite a passage, select up to 240 UTF-16
+code units in one visible paragraph and choose **Copy citation**. The link pins the publication, message,
+paragraph, offset, length and digest. Other selections copy the exact message address. **Continue privately
+from here** loads the selected branch into Studio. Save it to keep a separate draft.
+
 ## Device drafts
 
 An invited author can unlock device recovery for a private, editable Studio draft. Studio verifies the explicit

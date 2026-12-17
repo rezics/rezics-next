@@ -1,0 +1,103 @@
+import { fromPlainText } from '@rezics/document';
+import { projectConversation, type Conversation } from '@rezics/document/conversation';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, within } from 'storybook/test';
+import { forkHref, readingHref, branchIds } from '../../conversations/addresses';
+import { selectedCitation } from '../../conversations/citation';
+import { Transcript } from '../../conversations/transcript';
+import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
+
+const draft: Conversation = {
+  version: 'rezics-conversation-v1',
+  title: 'Why was the ferry late?',
+  participants: [
+    { id: 'reporter', kind: 'human', displayName: 'Pilot' },
+    { id: 'agent', kind: 'agent', displayName: 'Research assistant' },
+    { id: 'crew', kind: 'human', displayName: 'Crew member' },
+  ],
+  messages: [
+    { id: 'question', participantId: 'reporter', body: fromPlainText('What delayed the crossing?') },
+    {
+      id: 'first',
+      participantId: 'agent',
+      parentId: 'question',
+      body: fromPlainText('Fog closed the harbour.'),
+      generation: { sourceModelName: 'Weather model', provenance: 'imported' },
+    },
+    {
+      id: 'second',
+      participantId: 'agent',
+      parentId: 'question',
+      body: fromPlainText('A tide table shows a low tide.'),
+      generation: { sourceModelName: 'Navigation model', provenance: 'declared' },
+    },
+    {
+      id: 'reply',
+      participantId: 'crew',
+      parentId: 'second',
+      replyTo: 'first',
+      body: fromPlainText('The harbour log records a clear morning.'),
+    },
+  ],
+};
+const source = { id: 'a2c9db56-60aa-479c-9df9-913004acbdac', revisionId: '2e0d3ffd-f3a0-4401-ab2f-72a7a56e54ad' };
+const meta = {
+  title: 'Content/Conversations/Transcript',
+  component: Transcript,
+  args: { source, conversation: draft },
+  decorators: [
+    (Story) => (
+      <div className="mx-auto max-w-3xl px-4 py-6">
+        <Story />
+      </div>
+    ),
+  ],
+} satisfies Meta<typeof Transcript>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+// An alternate answer can have the same words twice. Its citation must reopen the selected occurrence.
+export const AlternateAnswers: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const answer = canvasElement.querySelector<HTMLElement>('#body-second')!;
+    const node = answer.ownerDocument.createTreeWalker(answer.querySelector('p')!, NodeFilter.SHOW_TEXT).nextNode()!;
+    const selection = answer.ownerDocument.getSelection()!;
+    selection.setBaseAndExtent(node, 25, node, 29);
+    const url = readingHref(getLocale(), source, 'second');
+    const quote = await selectedCitation(answer, url);
+    selection.removeAllRanges();
+    await expect(quote.startsWith('tide\n' + url + '?block=')).toBe(true);
+    await expect(quote).toContain('&offset=25&length=4&sha256=');
+    await expect(canvas.getAllByRole('link', { name: m.conversation_fork() })[2]).toHaveAttribute(
+      'href',
+      forkHref(getLocale(), source, 'second'),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.conversation_branch() + ' #3' }));
+    await expect(canvasElement.querySelector('#message-second')).toHaveFocus();
+  },
+};
+
+export const AnonymousBranch: Story = {
+  args: {
+    conversation: projectConversation(draft, {
+      title: draft.title,
+      anonymous: true,
+      edited: false,
+      messageIds: branchIds(draft.messages, 'reply'),
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('article')).toHaveLength(3);
+    await expect(canvas.getByText('Navigation model')).toBeVisible();
+    await expect(canvasElement).not.toHaveTextContent('Weather model');
+    await expect(canvasElement).not.toHaveTextContent('Crew member');
+    await expect(canvas.queryByRole('button', { name: new RegExp(m.conversation_reply()) })).toBeNull();
+    await expect(canvas.getAllByRole('link', { name: m.conversation_fork() })[2]).toHaveAttribute(
+      'href',
+      forkHref(getLocale(), source, 'm3'),
+    );
+  },
+};

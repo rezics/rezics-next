@@ -211,6 +211,10 @@ export function SubjectExploreSlot({
     <section data-slot="subject-explore" className="flex min-w-0 flex-wrap gap-x-2 gap-y-3">
       <p className="w-full text-sm font-medium">{m.graph_explore_title({}, o)}</p>
       <CompanionLink href={graph.href} label={graph.label} />
+      <CompanionLink
+        href={`/${locale}/conversations?subjectId=${encodeURIComponent(subjectId)}${subjectType === 'rezics:AIModel' || subjectType === 'rezics:AIModelRelease' ? '&role=generatedBy' : ''}`}
+        label={m.conversation_title({}, o)}
+      />
       {quotations && 'href' in quotations ? (
         <CompanionLink href={quotations.href} label={quotations.label} />
       ) : quotations ? (
