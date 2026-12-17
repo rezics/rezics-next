@@ -214,8 +214,8 @@ export function personalLabelRoutes(
     .get(
       '/v1/libraryLabels',
       {
-        query: t.Object({ ...page, q: t.Optional(t.String()) }, closed),
-        transform: ({ request }) => queryFields(request, ['cursor', 'limit', 'q']),
+        query: t.Object({ ...page, q: t.Optional(t.String()), purpose: t.Optional(t.Literal('wishlist')) }, closed),
+        transform: ({ request }) => queryFields(request, ['cursor', 'limit', 'q', 'purpose']),
         response: {
           200: t.Object(
             {
@@ -237,7 +237,7 @@ export function personalLabelRoutes(
       '/v1/libraryLabels',
       {
         headers: headers(),
-        body: t.Object({ name: t.String() }, closed),
+        body: t.Object({ name: t.String(), purpose: t.Optional(t.Literal('wishlist')) }, closed),
         transform: ({ request }) => queryFields(request, []),
         response: { 201: labelResult, ...failures() },
         detail: detail('create'),

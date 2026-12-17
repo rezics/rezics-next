@@ -64,6 +64,22 @@ revision 1. Every destructive unassign/undo binds `assignmentId`, `expectedRevis
 Late purge binds ID/revision/deletedAt and cannot erase a newer episode or incarnation. No eternal private head,
 account/global revision allocator or assignment archive; integer revision exhaustion fails closed.
 
+## Private wish list
+
+Each account can designate one live personal label for wishes when it creates that label. The purpose is immutable.
+The native lookup uses the owner and purpose index, so another label with the same translated name is never adopted.
+A name conflict requires the owner to choose another name. Renaming preserves the wish list ID. Imports create
+ordinary labels. The purpose is part of the create command's idempotent input.
+
+The [wish list control](../apps/web/src/library/wish-list.tsx) resolves the current label under the reader's
+private session. Creation and assignment are separate choices. Opening the resulting label uses the normal
+assignment shelf. Subject controls use the same assignment, removal review and Undo as any other personal label.
+Deleting the label removes it from lookup. Restore must still satisfy both live name and live purpose uniqueness.
+A concurrent replacement stays independent and receives none of the old assignments.
+
+The [price watcher](../examples/assets/SHOP.md#watch-wish-list-prices) reads the same label under
+the owner's current disclosure rules. Prices and purchase history stay outside the label.
+
 ## Commands, admission, and receipts
 
 The additive command action names are:
@@ -86,8 +102,9 @@ request deadline through checkout and transaction cleanup. An expired checkout s
 discards its client, so the next authorized visit returns the same selected private data with current owner and home
 admission.
 
-- `GET /v1/libraryLabels`: optional `q`, `cursor`, `limit`; returns `200 {labels:[{id,name,revision}],next}`.
-- `POST /v1/libraryLabels`: `{name}`; returns `201 {label:{id,revision}}`.
+- `GET /v1/libraryLabels` accepts optional `q`, `cursor` and `limit`. For the wish list, send `purpose=wishlist`
+  without a prefix or cursor. Both reads return `200 {labels:[{id,name,revision}],next}`.
+- `POST /v1/libraryLabels` accepts `{name}` or `{name,purpose:"wishlist"}` and returns `201 {label:{id,revision}}`.
 - `PATCH /v1/libraryLabels/{id}`: `{name,revision}`; returns `200 {label:{id,revision}}`.
 - `DELETE /v1/libraryLabels/{id}`: query `revision`; returns `200 {deleted:true}`.
 - `POST /v1/libraryLabels/{id}:restore`: `{revision}`; returns `200 {label:{id,revision}}`.

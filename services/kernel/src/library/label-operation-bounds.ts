@@ -10,6 +10,7 @@ import labelRename from './label-store-rename.sql';
 import labelLifecycle from './label-store-lifecycle.sql';
 import cataloguePage from './label-catalogue-page.sql';
 import cataloguePrefix from './label-catalogue-prefix.sql';
+import wishLabel from './wish-label.sql';
 import assignmentGuard from './label-assignment-guard.sql';
 import assignmentParents from './label-assignment-parents.sql';
 import assignmentReservations from './label-assignment-reservations.sql';
@@ -463,6 +464,7 @@ export function labelCreatePlan(input: {
   accountId: string;
   labelId: string;
   name: string;
+  purpose?: 'wishlist';
   transactionId: string;
   time: string;
 }): LabelOperationPlan {
@@ -474,6 +476,7 @@ export function labelCreatePlan(input: {
       account_id: input.accountId,
       label_id: input.labelId,
       name: input.name,
+      purpose: input.purpose ?? null,
       transaction_id: input.transactionId,
       time: input.time,
     },
@@ -545,6 +548,16 @@ export function labelLifecyclePlan(input: {
     ...(input.includeRead ? [read] : []),
     lifecycle,
   ]);
+}
+
+export function wishLabelPlan(input: { route: number; accountId: string }) {
+  const leaf = labelSqlPlan(
+    'label.catalogue.wishlist',
+    wishLabel.sql,
+    { route: input.route, account_id: input.accountId },
+    { candidateKeys: 1, nativeRows: 1, points: 1, emptySeeks: 1, output: catalogueRow, outputRows: 1 },
+  );
+  return operation('label.catalogue', 'wishlist', input, [leaf]);
 }
 
 export function labelCataloguePlan(input: {

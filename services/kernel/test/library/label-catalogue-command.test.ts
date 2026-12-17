@@ -142,3 +142,37 @@ test('native label point and catalogue reads require the current credential and 
     ]);
   }
 });
+
+test('a private wishlist cannot adopt a matching name or displace a replacement on undo', async () => {
+  const scopes = ['library_entry:read', 'library_entry:list', 'library_entry:update'];
+  const owner = (await f.identity(scopes)).actor;
+  const other = (await f.identity(scopes)).actor;
+  const labels = createPersonalLabelCommands({ pool: f.pool, tokens: f.tokens });
+  const lookup = { purpose: 'wishlist' } as const;
+  await labels.createLabel(owner, { name: 'Wish list' }, entryKey());
+  expect(await labels.listLabels(owner, lookup)).toEqual({ labels: [], next: null });
+  await expect(labels.createLabel(owner, { ...lookup, name: 'Wish list' }, entryKey())).rejects.toBeInstanceOf(
+    LibraryConflictError,
+  );
+  const key = entryKey();
+  const input = { ...lookup, name: 'Wish list 2' };
+  const created = await labels.createLabel(owner, input, key);
+  const id = created.value.label.id;
+  await labels.renameLabel(owner, id, { name: 'Later', revision: 1 }, entryKey());
+  expect((await labels.createLabel(owner, input, key)).replayed).toBe(true);
+  expect(await labels.listLabels(owner, lookup)).toEqual({ labels: [{ id, name: 'Later', revision: 2 }], next: null });
+  expect(await labels.listLabels(other, lookup)).toEqual({ labels: [], next: null });
+  await expect(labels.listLabels(owner, { ...lookup, q: 'Other' })).rejects.toMatchObject({ code: 'invalid_request' });
+  await expect(labels.createLabel(owner, { ...lookup, name: 'Duplicate' }, entryKey())).rejects.toBeInstanceOf(
+    LibraryConflictError,
+  );
+  await labels.deleteLabel(owner, id, 2, entryKey());
+  expect(await labels.listLabels(owner, lookup)).toEqual({ labels: [], next: null });
+  const replacement = await labels.createLabel(owner, { ...lookup, name: 'Replacement' }, entryKey());
+  await expect(labels.restoreLabel(owner, id, 3, entryKey())).rejects.toMatchObject({
+    code: 'library_label_restore_occupied',
+  });
+  expect((await labels.listLabels(owner, lookup)).labels[0]?.id).toBe(replacement.value.label.id);
+  await f.revokeIdentity(owner.accountId);
+  await expect(labels.listLabels(owner, lookup)).rejects.toBeInstanceOf(GrantDeniedError);
+}, 120000);

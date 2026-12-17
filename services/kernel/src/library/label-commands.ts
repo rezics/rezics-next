@@ -19,6 +19,7 @@ import { LibraryNotFoundError, sameAccountRoute } from './collection-command-wor
 import { LibraryConflictError } from './entry-errors.ts';
 import page from './label-catalogue-page.sql';
 import prefixPage from './label-catalogue-prefix.sql';
+import wishLabel from './wish-label.sql';
 import * as store from './label-store.ts';
 import { assertAniListLabel, prepareAniListLabel, type AniListLabelGuard } from './list-import-anilist-label-guard.ts';
 import { assertMalLabelFence, prepareMalLabelFence, type MalLabelFence } from './list-import-mal-label-fence.ts';
@@ -41,11 +42,12 @@ import {
   labelPointReadPlan,
   labelRenamePlan,
   labelSnapshotComponent,
+  wishLabelPlan,
 } from './label-operation-bounds.ts';
 
 type Label = { id: string; name: string; revision: number };
 type LabelValue = { label: { id: string; revision: number } };
-type ListOptions = { limit?: number; cursor?: string; q?: string };
+type ListOptions = { limit?: number; cursor?: string; q?: string; purpose?: 'wishlist' };
 type Client = Pick<PoolClient, 'query'>;
 
 function account(actor: Actor, action: string): AccountActor {
@@ -66,10 +68,16 @@ function revision(input: unknown): number {
   return input;
 }
 
-function nameInput(input: unknown, rename = false) {
-  const value = object(input, rename ? ['name', 'revision'] : ['name']);
+function nameInput(input: unknown, rename = false, allowPurpose = false) {
+  const value = object(input, rename ? ['name', 'revision'] : allowPurpose ? ['name', 'purpose'] : ['name']);
+  if (value.purpose !== undefined && value.purpose !== 'wishlist') throw new ProblemError('invalid_request');
   const normalized = store.normalizePersonalLabelName(value.name);
-  return { name: value.name as string, normalized, ...(rename ? { revision: revision(value.revision) } : {}) };
+  return {
+    name: value.name as string,
+    normalized,
+    ...(rename ? { revision: revision(value.revision) } : {}),
+    ...(value.purpose === 'wishlist' ? { purpose: 'wishlist' as const } : {}),
+  };
 }
 
 const minimal = (label: { id: string; revision: number }): LabelValue => ({
@@ -129,7 +137,9 @@ export function createPersonalLabelCommands(config: {
       if (
         error instanceof Error &&
         (error as { code?: string }).code === '23505' &&
-        (error as { constraint?: string }).constraint === 'personal_label_live_name'
+        ['personal_label_live_name', 'personal_label_live_purpose'].includes(
+          (error as { constraint?: string }).constraint ?? '',
+        )
       ) {
         if (kind === 'library_label.restore') throw new ProblemError('library_label_restore_occupied');
         throw new LibraryConflictError();
@@ -163,7 +173,8 @@ export function createPersonalLabelCommands(config: {
     const guard = importGuard && 'subjectId' in importGuard ? importGuard : undefined;
     const admission = importGuard && 'prepare' in importGuard ? importGuard : undefined;
     const owner = account(actor, 'library_entry:update');
-    const parsed = nameInput(input);
+    const parsed = nameInput(input, false, !importGuard);
+    const purpose = parsed.purpose ? { purpose: parsed.purpose } : {};
     const route = routeOf(owner.accountId)!;
     const commandInput = admission
       ? { name: parsed.name, review: admission.input }
@@ -171,13 +182,14 @@ export function createPersonalLabelCommands(config: {
         ? { name: parsed.name, importReview: guard }
         : malLabelFence
           ? { name: parsed.name, malLabelFence }
-          : { name: parsed.name };
+          : { name: parsed.name, ...purpose };
     const attempt = composeLabelOperation(
       labelCreatePlan({
         route,
         accountId: owner.accountId,
         labelId: 'f'.repeat(36),
         name: parsed.normalized,
+        ...purpose,
         transactionId: 'f'.repeat(36),
         time: '\u0000'.repeat(64),
       }),
@@ -221,7 +233,7 @@ export function createPersonalLabelCommands(config: {
       const label = await store.insertPersonalLabel(
         tx,
         route,
-        { accountId: owner.accountId, id: newId(route), name: parsed.normalized },
+        { accountId: owner.accountId, id: newId(route), name: parsed.normalized, ...purpose },
         { transactionId: command.transactionId, time: authoritativeTimeValue(command.time) },
       );
       return { value: minimal(label), events: events(owner, label.id) };
@@ -252,7 +264,8 @@ export function createPersonalLabelCommands(config: {
         throw error;
       }
     }
-    if (!malLabelFence) return run(actor, 'library_label.create', { name: parsed.name }, key, body, guard, attemptPlan);
+    if (!malLabelFence)
+      return run(actor, 'library_label.create', { name: parsed.name, ...purpose }, key, body, guard, attemptPlan);
     if (!config.access) throw new TypeError('MAL label adoption requires Subject access');
     const access = config.access;
     return createLibraryCommandRunner(config).ownAccountPrepared(
@@ -476,7 +489,12 @@ export function createPersonalLabelCommands(config: {
     actor: Actor,
     options: ListOptions = {},
   ): Promise<{ labels: Label[]; next: string | null }> {
-    const parsed = object(options, ['limit', 'cursor', 'q']);
+    const parsed = object(options, ['limit', 'cursor', 'q', 'purpose']);
+    if (
+      parsed.purpose !== undefined &&
+      (parsed.purpose !== 'wishlist' || parsed.q !== undefined || parsed.cursor !== undefined)
+    )
+      throw new ProblemError('invalid_request');
     let q = '';
     if (parsed.q !== undefined) {
       try {
@@ -493,6 +511,31 @@ export function createPersonalLabelCommands(config: {
     const route = routeOf(owner.accountId)!;
     const deadline = deadlineFor(WORK_STEP_DEADLINE_MS);
     const hasCursor = parsed.cursor !== undefined;
+    if (parsed.purpose === 'wishlist') {
+      const query = wishLabelPlan({ route, accountId: owner.accountId });
+      const plan = composeLabelOperation(
+        query,
+        [
+          labelSnapshotComponent(
+            'label.wishlist.admission-snapshot',
+            { owner: owner.accountId },
+            4096,
+            route,
+            owner.accountId,
+          ),
+        ],
+        true,
+      );
+      return executeLabelOperation(plan, () =>
+        snapshot(actor, 'library_entry:list', deadline, async (client) => {
+          const rows = await executeLabelSql(query.leaves[0]!, (operands) =>
+            wishLabel.run({ query: client.query.bind(client) }, operands as Parameters<typeof wishLabel.run>[1]),
+          );
+          const row = Array.isArray(rows) ? rows[0] : rows;
+          return { labels: row ? [visible(row)] : [], next: null };
+        }),
+      );
+    }
     const composed = composeLabelOperation(
       labelCataloguePlan({
         route,
