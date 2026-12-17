@@ -1361,6 +1361,7 @@ CREATE TABLE commerce.test_asset_listing (
     revision integer NOT NULL,
     price bigint NOT NULL,
     active boolean NOT NULL,
+    sale jsonb,
     CONSTRAINT test_asset_listing_book_id_check CHECK ((book_id ~~ 'test:%'::text)),
     CONSTRAINT test_asset_listing_price_check CHECK ((price > 0)),
     CONSTRAINT test_asset_listing_revision_check CHECK ((revision > 0))
@@ -1391,6 +1392,43 @@ CREATE TABLE commerce.test_asset_order (
     CONSTRAINT test_asset_order_check2 CHECK (((settlement IS NULL) OR (refunded < gross))),
     CONSTRAINT test_asset_order_gross_check CHECK ((gross > 0)),
     CONSTRAINT test_asset_order_revision_check CHECK ((revision > 0))
+);
+
+
+--
+-- Name: test_asset_submission; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.test_asset_submission (
+    book_id text NOT NULL,
+    submission_id uuid NOT NULL,
+    owner_id uuid NOT NULL,
+    proposal jsonb NOT NULL,
+    stamp text NOT NULL,
+    creators uuid[] NOT NULL,
+    accepted uuid[] NOT NULL,
+    capacity bigint NOT NULL,
+    received bigint DEFAULT 0 NOT NULL,
+    withdrawn boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT test_asset_submission_book_id_check CHECK ((book_id ~~ 'test:%'::text)),
+    CONSTRAINT test_asset_submission_capacity_check CHECK ((capacity > 0)),
+    CONSTRAINT test_asset_submission_check CHECK (((received >= 0) AND (received <= capacity)))
+);
+
+
+--
+-- Name: test_asset_upload; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.test_asset_upload (
+    book_id text NOT NULL,
+    submission_id uuid NOT NULL,
+    sha256 text NOT NULL,
+    byte_offset bigint NOT NULL,
+    body bytea NOT NULL,
+    CONSTRAINT test_asset_upload_body_check CHECK (((octet_length(body) >= 1) AND (octet_length(body) <= 262144))),
+    CONSTRAINT test_asset_upload_byte_offset_check CHECK ((byte_offset >= 0))
 );
 
 
@@ -1803,6 +1841,22 @@ ALTER TABLE ONLY commerce.test_asset_order
 
 
 --
+-- Name: test_asset_submission test_asset_submission_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_asset_submission
+    ADD CONSTRAINT test_asset_submission_pkey PRIMARY KEY (book_id, submission_id);
+
+
+--
+-- Name: test_asset_upload test_asset_upload_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_asset_upload
+    ADD CONSTRAINT test_asset_upload_pkey PRIMARY KEY (book_id, submission_id, sha256, byte_offset);
+
+
+--
 -- Name: work_programme_assignment work_programme_assignment_identity; Type: CONSTRAINT; Schema: commerce; Owner: -
 --
 
@@ -2087,6 +2141,20 @@ CREATE INDEX test_asset_purchases ON commerce.test_asset_order USING btree (book
 --
 
 CREATE INDEX test_asset_sales ON commerce.test_asset_order USING btree (book_id, seller_id, order_id);
+
+
+--
+-- Name: test_asset_submission_creators; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX test_asset_submission_creators ON commerce.test_asset_submission USING gin (creators);
+
+
+--
+-- Name: test_asset_submission_owner; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX test_asset_submission_owner ON commerce.test_asset_submission USING btree (book_id, owner_id);
 
 
 --
@@ -2394,6 +2462,14 @@ ALTER TABLE ONLY commerce.purchase_order_retained
 
 ALTER TABLE ONLY commerce.purchase_order_retention_policy
     ADD CONSTRAINT purchase_order_retention_policy_route_order_id_fkey FOREIGN KEY (route, order_id) REFERENCES commerce.purchase_order(route, order_id) ON DELETE CASCADE;
+
+
+--
+-- Name: test_asset_upload test_asset_upload_book_id_submission_id_fkey; Type: FK CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_asset_upload
+    ADD CONSTRAINT test_asset_upload_book_id_submission_id_fkey FOREIGN KEY (book_id, submission_id) REFERENCES commerce.test_asset_submission(book_id, submission_id);
 
 
 --

@@ -5,6 +5,7 @@ import { withBoundedReadConnection } from '../database/pool.ts';
 import type { createApp } from '../http/app.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, type Admission, type JobContext } from '../http/request.ts';
+import { defineRateLimit } from '../http/route-metadata.ts';
 import { AuthenticationError, type AccessCheck, type Actor, type Resource } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import {
@@ -19,6 +20,10 @@ import {
   quoteSchema,
   receiptSchema,
   shopPage,
+  submissionCommand,
+  submissionView,
+  submissionPage,
+  submissionQuery,
   type AssetShopPort,
   type ShopRequest,
   type ShopCommand,
@@ -90,7 +95,29 @@ export function assetShopRoutes(app: ReturnType<typeof createApp>, deps: { pool:
     .post(
       '/v1/assetShop/quote',
       { body: cart, response: { 200: quoteSchema, ...failure() }, detail: detail('quote', 'read') },
-      (ctx) => visit(ctx, (shop, request) => shop.quote(request, ctx.body.ids)),
+      (ctx) => visit(ctx, (shop, request) => shop.quote(request, ctx.body.ids, ctx.body.code)),
+    )
+    .get(
+      '/v1/assetShop/submissions',
+      {
+        query: submissionQuery,
+        response: { 200: submissionPage, ...failure() },
+        detail: detail('submissions', 'publish', true),
+      },
+      (ctx) => visit(ctx, (shop, request) => shop.submissions(request, ctx.query.before)),
+    )
+    .post(
+      '/v1/assetShop/submissions',
+      {
+        body: submissionCommand,
+        response: { 200: submissionView, ...failure() },
+        detail: {
+          ...detail('publish', 'publish', true),
+          'x-body-limit': 360000,
+          'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
+        },
+      },
+      (ctx) => visit(ctx, (shop, request) => shop.publish(request, ctx.body)),
     )
     .post(
       '/v1/assetShop/checkout',

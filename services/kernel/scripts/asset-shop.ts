@@ -10,6 +10,8 @@ import { withThrowawayDatabase } from './derived.ts';
 const { values } = parseArgs({
   options: {
     demo: { type: 'boolean' },
+    campaign: { type: 'boolean' },
+    'creator-file': { type: 'string', multiple: true },
     output: { type: 'string' },
     seller: { type: 'string' },
     partner: { type: 'string' },
@@ -28,6 +30,7 @@ async function demo(pool: Pool) {
   for (const [accountId, action] of [
     [buyerId, 'gate:purchases'],
     [creatorA, 'gate:selling'],
+    [creatorB, 'gate:selling'],
   ] as const)
     await pool.query(
       `INSERT INTO access.resource_grant (route,resource_id,subject_id,subject_kind,action,valid,transaction_id)
@@ -35,14 +38,27 @@ async function demo(pool: Pool) {
       [GLOBAL_CONTEXT.id, accountId, action, crypto.randomUUID()],
     );
   const stock = prepareStock(join(directory, 'inventory'), creatorA, creatorB, config);
-  const shop = createAssetShop(pool, config, stock);
+  const studio = values.campaign
+    ? await (
+        await import('./asset-shop-studio.ts')
+      ).studioExample(pool, config, stock, directory, values['creator-file'] ?? [])
+    : undefined;
+  const shop = studio?.shop ?? createAssetShop(pool, config, stock);
   const actor = (accountId: string) => ({ accountId, deadline: Date.now() + 5000 });
   const buyer = () => actor(buyerId),
     seller = () => actor(creatorA);
   const sound = await shop.quote(buyer(), ['quay-chime']);
   await shop.commit(buyer(), 'sound', { ids: ['quay-chime'], quote: sound.quote, acceptTerms: true });
-  const cart = await shop.quote(buyer(), ['festival-kit']);
-  const purchase = await shop.commit(buyer(), 'cart', { ids: ['festival-kit'], quote: cart.quote, acceptTerms: true });
+  const code = values.campaign ? 'QUAY10' : undefined;
+  const cart = await shop.quote(buyer(), ['festival-kit'], code);
+  const purchase = await shop.commit(buyer(), 'cart', {
+    ids: ['festival-kit'],
+    quote: cart.quote,
+    acceptTerms: true,
+    ...(code ? { code } : {}),
+  });
+  const sale = studio ? await shop.quote(buyer(), ['harbour-studio']) : null;
+  if (sale) await shop.commit(buyer(), 'new-studio', { ids: ['harbour-studio'], quote: sale.quote, acceptTerms: true });
   const delivery = await shop.page(buyer(), false);
   const downloads = join(directory, 'delivery');
   mkdirSync(downloads, { mode: 0o700 });
@@ -92,10 +108,23 @@ async function demo(pool: Pool) {
     if (balance.kind !== 'ok') throw new Error('Balance unavailable.');
     balances[role] = balance.value.available;
   }
-  const report = { unit: assetId, openingBalance: '1000', sound, cart, purchase, delivery, receipt, sales, balances };
+  const report = {
+    unit: assetId,
+    openingBalance: '1000',
+    sound,
+    cart,
+    purchase,
+    delivery,
+    receipt,
+    sales,
+    balances,
+    ...(studio ? { submission: studio.signed, sale } : {}),
+  };
   writeFileSync(join(directory, 'receipts.json'), JSON.stringify(report, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
   console.log(JSON.stringify({ directory, openingBalance: report.openingBalance, cart, balances }, null, 2));
 }
+if ((values.campaign && !values.demo) || (values['creator-file'] && !values.campaign))
+  throw new Error('Supply --demo --campaign for the submission and discount example.');
 if (values.demo) {
   if (values.seller || values.partner) throw new Error('The demonstration generates its own test accounts.');
   mkdirSync(directory, { mode: 0o700 });

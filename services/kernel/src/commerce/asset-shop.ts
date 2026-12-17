@@ -21,9 +21,14 @@ import type {
   ShopOffer,
 } from './asset-shop-contract.ts';
 import { benefitKey, fingerprint, listedItems, priceCart, type Stock, type Listing } from './asset-shop-model.ts';
+import { shopChunkBytes } from './asset-shop-contract.ts';
+import { listSubmissions, updateSubmission } from './asset-submissions.ts';
+import { validWindow, type AppliedPromotion } from '../economy/promotion-contract.ts';
+import { promotionContext } from '../economy/storage/promotion-redemption.ts';
 
 type Capture = {
-  offer: Omit<ShopOffer, 'active' | 'owned' | 'stamp'>;
+  offer: Omit<ShopOffer, 'active' | 'owned' | 'stamp' | 'sale'>;
+  promotion: AppliedPromotion | null;
   assetId: string;
   binding: string;
   key: string;
@@ -47,7 +52,6 @@ type Order = {
   adjustments: { units: string; transactionId: string }[];
   settlement: Awaited<ReturnType<Ledger['settle']>> | null;
 };
-const chunkSize = 256 * 1024;
 const conflict = (detail: string): never => {
   throw new ProblemError('conflict', { detail });
 };
@@ -84,16 +88,17 @@ function capture(
   assetId: string,
   feeBps: number,
   binding: string,
+  promotion: AppliedPromotion | null,
 ): Capture {
-  const { active, owned, stamp, ...promise } = offer;
-  return { offer: promise, stamp, quote, assetId, feeBps, binding, creators, key: benefitKey(offer) };
+  const { active, owned, stamp, sale, ...promise } = offer;
+  return { offer: promise, stamp, quote, assetId, feeBps, binding, creators, key: benefitKey(offer), promotion };
 }
 
 export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock: Stock): AssetShopPort {
   const ledger = createAssetSaleLedger(config);
   const { bookId, assetId, node, escrowAccountId, feeAccountId } = config;
-  const { inventory, bytes } = stock;
-  const { feeBps } = inventory;
+  const { inventory, files } = stock;
+  const { feeBps, promotions = [] } = inventory;
   if (
     inventory.assetId !== assetId ||
     inventory.feeAccountId !== feeAccountId ||
@@ -144,7 +149,7 @@ export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock
 
   async function items(tx: PoolClient, buyer?: string) {
     const rows = await tx.query<Listing>(
-      'SELECT offer_id,definition,revision,active,price::text FROM commerce.test_asset_listing WHERE book_id=$1 AND offer_id=ANY($2::text[])',
+      'SELECT offer_id,definition,revision,active,price::text,sale FROM commerce.test_asset_listing WHERE book_id=$1 AND offer_id=ANY($2::text[])',
       [bookId, [...approved.keys()]],
     );
     const owned = new Map<string, string>();
@@ -172,6 +177,9 @@ export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock
       revision: row.revision,
       createdAt: row.created_at.toISOString(),
       offer: row.capture.offer,
+      paid: row.gross,
+      discount: String(BigInt(row.capture.offer.price) - BigInt(row.gross)),
+      promotion: row.capture.promotion?.label ?? null,
       status: row.settlement ? 'settled' : row.gross === row.refunded ? 'refunded' : 'held',
       fee: projection.feeUnits,
       proceeds: proceeds.toString(),
@@ -186,23 +194,43 @@ export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock
     };
   }
 
+  async function price(tx: PoolClient, account: string, ids: string[], code: string | undefined, reserve: boolean) {
+    const offers = await items(tx, account);
+    const context = await promotionContext(tx, bookId, account, promotions, reserve);
+    const cart = priceCart(offers, ids, account, assetId, bookId, promotions, {
+      assetId,
+      now: context.now,
+      counts: context.counts,
+      code,
+    });
+    return { offers, cart, context };
+  }
   async function apply(tx: PoolClient, account: string, input: ShopCommand): Promise<ShopReceipt> {
     if ('stamp' in input) {
       const item = (await items(tx)).get(input.id);
       if (!item || item.creators[0]!.accountId !== account) return absent();
       if (item.offer.stamp !== input.stamp) return conflict('Offer changed.');
+      const sale = input.sale === undefined ? item.offer.sale : input.sale;
+      if (sale && !validWindow(sale)) throw new ProblemError('invalid_request');
       await tx.query(
-        `INSERT INTO commerce.test_asset_listing (book_id,offer_id,definition,price,active,revision)
-        VALUES ($1,$2,$3,$4,$5,$6)
+        `INSERT INTO commerce.test_asset_listing (book_id,offer_id,definition,price,active,revision,sale)
+        VALUES ($1,$2,$3,$4,$5,$6,$7)
         ON CONFLICT (book_id,offer_id) DO UPDATE SET definition=EXCLUDED.definition,
-        price=EXCLUDED.price, active=EXCLUDED.active, revision=EXCLUDED.revision`,
-        [bookId, input.id, item.definition, input.price, input.active, item.revision + 1],
+        price=EXCLUDED.price, active=EXCLUDED.active, revision=EXCLUDED.revision,sale=EXCLUDED.sale`,
+        [
+          bookId,
+          input.id,
+          item.definition,
+          input.price,
+          input.active,
+          item.revision + 1,
+          sale ? JSON.stringify(sale) : null,
+        ],
       );
       return { operation: 'listing', orders: [] };
     }
     if ('quote' in input) {
-      const offers = await items(tx, account);
-      const cart = priceCart(offers, input.ids, account, assetId, bookId);
+      const { offers, cart, context } = await price(tx, account, input.ids, input.code, true);
       if (input.acceptTerms !== true || cart.quote !== input.quote || cart.total === '0')
         return conflict('Review the current quote.');
       const orders: string[] = [];
@@ -212,11 +240,19 @@ export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock
         const seller = creators[0]!.accountId;
         await gate(tx, seller, true);
         const orderId = newId(routeOf(account)!);
-        const terms = capture(offer, creators, cart.quote, assetId, feeBps, binding);
+        const terms = capture(
+          offer,
+          creators,
+          cart.quote,
+          assetId,
+          feeBps,
+          binding,
+          line.discount === '0' ? null : cart.promotion,
+        );
         const charge = await ledger.charge(tx, {
           orderId,
           buyerId: account,
-          grossUnits: offer.price,
+          grossUnits: line.units,
           refundedUnits: '0',
           feeBps,
           creators,
@@ -224,10 +260,12 @@ export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock
         await tx.query(
           `INSERT INTO commerce.test_asset_order
         (book_id,order_id,buyer_id,seller_id,offer_id,capture,gross,charge_tx) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-          [bookId, orderId, account, seller, offer.id, JSON.stringify(terms), offer.price, charge.transactionId],
+          [bookId, orderId, account, seller, offer.id, JSON.stringify(terms), line.units, charge.transactionId],
         );
         orders.push(orderId);
       }
+      if (cart.promotion && cart.promotion.id !== 'sale:scheduled')
+        await context.consume(cart.promotion.id, orders[0]!, cart.discount);
       return { operation: 'checkout', orders };
     }
     const seller = input.kind === 'credit';
@@ -292,10 +330,14 @@ export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock
         };
       });
     },
-    quote(request, ids) {
-      return transact(request, false, false, async (tx) =>
-        priceCart(await items(tx, request.accountId), ids, request.accountId, assetId, bookId),
-      );
+    quote(request, ids, code) {
+      return transact(request, false, false, async (tx) => (await price(tx, request.accountId, ids, code, false)).cart);
+    },
+    submissions(request, before) {
+      return transact(request, true, false, (tx) => listSubmissions(tx, bookId, inventory, request.accountId, before));
+    },
+    publish(request, input) {
+      return transact(request, true, true, (tx) => updateSubmission(tx, bookId, inventory, request.accountId, input));
     },
     commit(request, key, input) {
       const seller = 'stamp' in input || ('kind' in input && input.kind === 'credit');
@@ -330,11 +372,15 @@ export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock
             [bookId, request.accountId, input.orderId],
           )
         ).rows[0];
-        if (!row || !mayDownload(row) || input.offset % chunkSize !== 0) return absent();
+        if (!row || !mayDownload(row) || input.offset % shopChunkBytes !== 0) return absent();
         const file = row.capture.offer.files.find((item) => item.sha256 === input.sha256);
-        const body = bytes.get(input.sha256);
-        if (!file || !body || body.length !== file.size || input.offset >= file.size) return absent();
-        const data = body.subarray(input.offset, input.offset + chunkSize).toString('base64');
+        const body = files.get(input.sha256);
+        if (!file || !body || body.size !== file.size || input.offset >= file.size) return absent();
+        const data = (
+          await body.read(input.offset).catch(() => {
+            throw new ProblemError('dependency_unavailable');
+          })
+        ).toString('base64');
         return { sha256: file.sha256, size: file.size, offset: input.offset, data };
       });
     },

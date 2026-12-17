@@ -40,12 +40,39 @@ settle for a combined 300. The sample fee takes 30 and the 70/30 creator split p
 The buyer has 700. Each prerequisite has its own terms and refund decision. The refunded sound loses
 download access even though the separate kit order remains valid.
 
+### Try a creator submission and two discounts
+
+From `services/kernel`, run the campaign variant in another new directory.
+
+```sh
+NODE_ENV=development bun scripts/asset-shop.ts --demo --campaign --output ../../.temp/asset-native-demo
+```
+
+The primary creator proposes a studio release. Both creators accept the terms. The local reviewer
+exports `approved/` and the seller starts a 20% sale. The default submission uses `studio-bells.wav`.
+To use your own test material, repeat `--creator-file "$FILE"` with up to eight distinct local files
+of at most 32 MiB each. Choose unique simple names outside the other offers' filenames. Use only
+material you control. The demonstration assigns synthetic studio terms.
+
+| Buyer action | Change | Balance |
+| --- | ---: | ---: |
+| Buy the personal chime | −80 | 920 |
+| Buy the kit with `QUAY10` on the two remaining licenses | −288 | 632 |
+| Buy the studio release on sale | −80 | 552 |
+| Receive a partial locale credit | +20 | 572 |
+| Refund the personal chime | +80 | 652 |
+
+The retained 348 points pay 34 in fees and 219 and 95 to the two creators, rounded per order.
+Inspect `submission`, `cart`, `sale`, `receipt` and `balances` in the report. Use the
+[project commands](../packages/distribution/PROJECT.md) to see which purchases still cover an intended use.
+
 ## Configure a private development shop
 
 Use a migrated local Kernel database and the normal development Auth and Web hosts. Keep the identities,
 book and grants on the same native Economy node. Use separate, active local accounts. Grant each one
 direct `gate:economy` access. Give the buyer `gate:purchases` and the primary creator `gate:selling`.
-A collaborator can receive their share with Economy access alone.
+A collaborator can receive their share with Economy access alone. Each participant who reviews
+or signs a proposal also needs `gate:selling`.
 
 1. From `services/kernel`, generate stock in a new private directory. Supply routed account IDs from
    that database. Omit `--partner "$PARTNER"` to pay one creator the full proceeds.
@@ -76,14 +103,20 @@ Open Wallet at `/economy/wallet#wallet-shop` in the selected locale. The shop ap
 accounts. Website scope registration follows the mounted actions. For a separate client request
 only the actions needed by the caller.
 
+Admitted buyers can follow a global Catalogue Subject into Wallet. The
+`shopSubject` query matches the exact product or target UUID. A shared title or file is
+insufficient. Configure approved offers with actual Subject IDs to see those matches. Inventory
+stays private and the link does not place an order.
+
 | Job | Actions |
 | --- | --- |
 | Open Wallet | `wallet:read` |
 | Review stock, prices and buyer history | `asset_shop:read` |
 | Purchase, retrieve files, accept or refund | `asset_shop:buy`, `asset_shop:download`, `asset_shop:decide` |
 | Review primary seller history, set price or visibility, return units | `asset_shop:sales`, `asset_shop:manage`, `asset_shop:credit` |
+| Review, submit, upload, approve a share or withdraw a proposal | `asset_shop:publish` |
 
-The [agent example](../examples/assets/SHOP.md) uses the same typed API for all eight operations.
+The [agent example](../examples/assets/SHOP.md) uses the same typed API as Wallet.
 Keep one idempotency key for each reviewed command and retain it across uncertain responses. History
 pages contain up to twelve orders. Read the current revision before acting on a sale.
 
@@ -94,14 +127,58 @@ Use the [stock generator](../services/kernel/scripts/asset-shop-catalogue.ts) an
 The sample product and target IDs are synthetic. An operator checks the right to sell, chooses the exact
 asset, file, package or bundle revision, records usage terms and seat limits, pins each file by size
 and SHA-256, and names up to eight beneficiaries. The first creator manages the listing. All positive
-shares must sum to 10,000 basis points. The creator can change price and visibility only.
+shares must sum to 10,000 basis points. The primary creator manages the price, sale schedule and visibility.
+
+### Review a creator proposal
+
+1. In Wallet or through the [submission commands](../examples/assets/SHOP.md#submit-and-sign-a-release),
+   the primary creator submits an inactive offer under a fresh UUIDv4. The stamp binds the entire
+   proposal, book, unit, fee and settlement accounts. Use a fresh ID for revisions. The primary
+   seller can keep up to 16 open proposals totaling 4 GiB of declared bytes.
+2. Upload the pinned files in 256 KiB chunks. Retry identical bytes at the same offset. Each
+   beneficiary reviews the usage terms, participants, shares, initial price, fee and the primary
+   seller's discretion to change pricing. Each collaborator consents to that stamp. A ready draft
+   has all bytes and approvals. The operator still verifies the bytes and authority to sell.
+3. From `services/kernel` on the configured development host, list up to 100 recent proposals.
+   Review the selected ID, creator identities, dependencies, licenses, release and destination.
+   Export to a new private path and inspect its contents before enabling it.
+
+```sh
+bun scripts/asset-shop-review.ts
+bun scripts/asset-shop-review.ts --submission "$UUID" --stamp "$STAMP" --output "$NEW_STOCK"
+```
+
+The exporter verifies all consents, lengths and file digests. It copies the current stock and adds
+one **inactive** offer. Point `KERNEL_TEST_ASSET_SHOP` at the reviewed directory, restart the host
+and let the primary seller activate the listing. Approve the next submission against that current
+stock. The owner can withdraw a draft to discard its upload. Already exported copies and orders
+are independent. Disable a listing separately to stop new purchases.
+
+### Keep inventory available
 
 Keep the operator directory outside any public web root. Startup reads a manifest up to 256 KiB with
-up to 32 offers, at most eight files per offer and 32 MiB per file. Unique stock must fit in 128 MiB.
-Files are read into memory by digest and verified before use. Keep one consistent inventory per host
+up to 32 offers, at most eight files per offer and 2 GiB per file. Unique stock must fit in 32 GiB.
+The host verifies every file at startup, caches at most 8 MiB of payloads and checks disk-backed
+chunks against their original hashes on each read. Keep one consistent inventory per host
 and book. Preserve the book, currency, fee wallet and escrow namespace for its lifetime. Publish a new
 offer ID for changed rights or content. Withdraw a listing to stop sales while preserving bought files.
 Removing the approval or changing its promised scope prevents delivery and buyer acceptance.
+
+## Apply a promotion
+
+Schedule a seller sale in Wallet or with `listing`. Operators can configure up to 64
+[Economy campaigns](economy.md#promotions) in the inventory's `promotions` array. Omit `code`
+for an automatic campaign. The sample stock has three optional codes, each usable once per buyer.
+
+| Code | Selection | Benefit |
+| --- | --- | --- |
+| `QUAY10` | Festival kit, locale and personal chime together | 10% off the payable items, 100 checkouts in total |
+| `LIGHTS` | The same complete selection | Set the payable subtotal to 300 when that saves units |
+| `SOUND20` | Personal or studio chime, at least 80 payable units | 20 units off |
+
+Buyers review the original subtotal, savings, net amount and terms. Resubmit the exact code at
+checkout. When a code is invalid, exhausted or worse than the automatic discount, get a fresh
+quote without it. A returned order never replenishes the campaign budget.
 
 ## Review, receive and close an order
 
@@ -109,11 +186,13 @@ The [shared solver](../packages/distribution/README.md) expands up to eight root
 twelve lines, selects one edition per product and reports cycles. Exact owned offers cost zero.
 A shared file digest alone never confers another license. Confirm the quote and terms for all lines.
 Checkout rechecks the buyer, stock, sellers, price and ownership. Writes serialize within a test book.
-Each new line captures its terms, fee and recipients and moves the price to its own escrow wallet.
+Each new line captures its terms, fee and recipients and moves the discounted payment to its own escrow wallet.
 A failure rolls back the whole checkout.
 
 Each 256 KiB chunk requires the buyer's current grants, a matching approval and a paid balance on
-the order. The client checks the complete digest. Downloading leaves the units held. The buyer can
+the order. The client checks the complete digest. Wallet downloads up to 32 MiB per file and
+previews supported images, models and audio from verified order bytes. For larger files or resumed
+downloads use the [CLI](../examples/assets/SHOP.md#download-before-deciding). Downloading leaves the units held. The buyer can
 refund the remainder or settle each order. The primary seller can issue up to sixteen partial or
 full credits while held. Full refund closes future delivery. It cannot recall existing copies.
 Settlement distributes the balance after credits, closes refunds and preserves download access.
