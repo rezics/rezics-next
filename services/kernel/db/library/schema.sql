@@ -6811,10 +6811,12 @@ CREATE TABLE library.personal_label (
     transaction_id uuid NOT NULL,
     deleted_at timestamp with time zone,
     purge_after timestamp with time zone,
+    purpose text,
     CONSTRAINT personal_label_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT personal_label_check1 CHECK (((deleted_at IS NULL) = (purge_after IS NULL))),
     CONSTRAINT personal_label_check2 CHECK ((purge_after = (deleted_at + '720:00:00'::interval))),
     CONSTRAINT personal_label_normalized_name_check CHECK (((char_length(normalized_name) >= 1) AND (char_length(normalized_name) <= 100))),
+    CONSTRAINT personal_label_purpose_check CHECK ((purpose = 'wishlist'::text)),
     CONSTRAINT personal_label_revision_check CHECK ((revision >= 1)),
     CONSTRAINT personal_label_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
@@ -7830,6 +7832,78 @@ CREATE TABLE library.subject_listing (
     CONSTRAINT subject_listing_public_collection_count_check CHECK ((public_collection_count >= 0)),
     CONSTRAINT subject_listing_revision_check CHECK ((revision >= 1)),
     CONSTRAINT subject_listing_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: test_workspace_action; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.test_workspace_action (
+    owner_id uuid NOT NULL,
+    actor_id uuid NOT NULL,
+    command_key text NOT NULL,
+    intent text NOT NULL,
+    receipt jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL
+);
+
+
+--
+-- Name: test_workspace_chunk; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.test_workspace_chunk (
+    owner_id uuid NOT NULL,
+    entry_id uuid NOT NULL,
+    sha256 text NOT NULL,
+    byte_offset bigint NOT NULL,
+    body bytea NOT NULL,
+    CONSTRAINT test_workspace_chunk_body_check CHECK (((octet_length(body) >= 1) AND (octet_length(body) <= 262144)))
+);
+
+
+--
+-- Name: test_workspace_curator; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.test_workspace_curator (
+    owner_id uuid NOT NULL,
+    member_id uuid NOT NULL,
+    membership uuid NOT NULL
+);
+
+
+--
+-- Name: test_workspace_record; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.test_workspace_record (
+    owner_id uuid NOT NULL,
+    entry_id uuid NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    item jsonb NOT NULL,
+    catalogue jsonb,
+    order_id uuid,
+    seat_limit integer NOT NULL,
+    created_by uuid NOT NULL,
+    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT test_workspace_record_revision_check CHECK ((revision > 0)),
+    CONSTRAINT test_workspace_record_seat_limit_check CHECK (((seat_limit >= 1) AND (seat_limit <= 10000)))
+);
+
+
+--
+-- Name: test_workspace_seat; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.test_workspace_seat (
+    owner_id uuid NOT NULL,
+    entry_id uuid NOT NULL,
+    member_id uuid NOT NULL,
+    membership uuid NOT NULL,
+    project text NOT NULL,
+    expires_at timestamp with time zone
 );
 
 
@@ -9904,6 +9978,54 @@ ALTER TABLE ONLY library.subject_listing
 
 
 --
+-- Name: test_workspace_action test_workspace_action_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.test_workspace_action
+    ADD CONSTRAINT test_workspace_action_pkey PRIMARY KEY (owner_id, actor_id, command_key);
+
+
+--
+-- Name: test_workspace_chunk test_workspace_chunk_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.test_workspace_chunk
+    ADD CONSTRAINT test_workspace_chunk_pkey PRIMARY KEY (owner_id, entry_id, sha256, byte_offset);
+
+
+--
+-- Name: test_workspace_curator test_workspace_curator_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.test_workspace_curator
+    ADD CONSTRAINT test_workspace_curator_pkey PRIMARY KEY (owner_id, member_id);
+
+
+--
+-- Name: test_workspace_record test_workspace_record_order_id_key; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.test_workspace_record
+    ADD CONSTRAINT test_workspace_record_order_id_key UNIQUE (order_id);
+
+
+--
+-- Name: test_workspace_record test_workspace_record_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.test_workspace_record
+    ADD CONSTRAINT test_workspace_record_pkey PRIMARY KEY (owner_id, entry_id);
+
+
+--
+-- Name: test_workspace_seat test_workspace_seat_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.test_workspace_seat
+    ADD CONSTRAINT test_workspace_seat_pkey PRIMARY KEY (owner_id, entry_id, member_id);
+
+
+--
 -- Name: type_preparation_header type_preparation_header_identity_check; Type: CHECK CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -11421,6 +11543,13 @@ CREATE UNIQUE INDEX personal_label_live_name ON library.personal_label USING btr
 
 
 --
+-- Name: personal_label_live_purpose; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE UNIQUE INDEX personal_label_live_purpose ON library.personal_label USING btree (route, account_id, purpose) WHERE ((deleted_at IS NULL) AND (purpose IS NOT NULL));
+
+
+--
 -- Name: personal_label_purge_due; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -11768,6 +11897,34 @@ CREATE INDEX type_preparation_pending ON library.type_preparation_progress USING
 --
 
 CREATE INDEX type_preparation_request ON library.type_preparation_header USING btree (route, account_id, ((binding ->> 'subjectId'::text)), ((binding ->> 'requestKey'::text)), principal_namespace, created_at DESC, preparation_id DESC);
+
+
+--
+-- Name: workspace_action_entry; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX workspace_action_entry ON library.test_workspace_action USING btree (owner_id, ((receipt ->> 'entryId'::text)));
+
+
+--
+-- Name: workspace_member; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX workspace_member ON library.test_workspace_seat USING btree (owner_id, member_id, membership, entry_id);
+
+
+--
+-- Name: workspace_record_project; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX workspace_record_project ON library.test_workspace_record USING gin (((item -> 'projects'::text)));
+
+
+--
+-- Name: workspace_record_subject; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX workspace_record_subject ON library.test_workspace_record USING btree (owner_id, ((item ->> 'subjectId'::text)));
 
 
 --
@@ -13413,6 +13570,22 @@ ALTER TABLE ONLY library.shelf_type_node
 
 ALTER TABLE ONLY library.shelf_type_root
     ADD CONSTRAINT shelf_type_root_primary_type_id_fkey FOREIGN KEY (route, account_id, primary_type_id) REFERENCES library.shelf_type_value(route, account_id, type_id);
+
+
+--
+-- Name: test_workspace_chunk test_workspace_chunk_owner_id_entry_id_fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.test_workspace_chunk
+    ADD CONSTRAINT test_workspace_chunk_owner_id_entry_id_fkey FOREIGN KEY (owner_id, entry_id) REFERENCES library.test_workspace_record(owner_id, entry_id) ON DELETE CASCADE;
+
+
+--
+-- Name: test_workspace_seat test_workspace_seat_owner_id_entry_id_fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.test_workspace_seat
+    ADD CONSTRAINT test_workspace_seat_owner_id_entry_id_fkey FOREIGN KEY (owner_id, entry_id) REFERENCES library.test_workspace_record(owner_id, entry_id) ON DELETE CASCADE;
 
 
 --

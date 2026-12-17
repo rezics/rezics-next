@@ -25,6 +25,7 @@ export async function kernelContract(): Promise<string> {
           access: createAccess({ actions: new Map() }),
           describeEconomyAuction: true,
           describeAssetShop: true,
+          describeAssetWorkspace: true,
         }),
       ),
     );

@@ -1,4 +1,5 @@
 import { composeGeoSearch } from './composition/geo-search.ts';
+import { createWorkspace } from './library/workspace.ts';
 import { createGeoProjection, readGeoServiceConfig, type GeoServiceConfig } from './composition/geo-transport.ts';
 import { composeBirthCanonicalCoverage, composeRatingDependencies } from './composition/rating.ts';
 import { createNativeRatingCapabilities } from './rating/module.ts';
@@ -131,6 +132,7 @@ export type ServerConfig = {
   economyAuction?: NonNullable<ReturnType<typeof readEconomyAuctionConfig>>;
   economyTestFunding?: NonNullable<ReturnType<typeof readEconomyTestFundingConfig>>;
   assetShop?: NonNullable<ReturnType<typeof readAssetShopConfig>>;
+  workspaceNode?: string;
   economyPrediction?: NonNullable<ReturnType<typeof readEconomyPredictionConfig>>;
   firstPostTrial?: FirstPostTrialConfig;
   content: ContentRuntime & { shelfTitleInputs?: ReturnType<typeof composeNativeContentShelfTitleInputs> };
@@ -167,6 +169,9 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
   const economyAuction = readEconomyAuctionConfig(env, economyMarket);
   const economyTestFunding = readEconomyTestFundingConfig(env);
   const assetShop = readAssetShopConfig(env);
+  const workspaceNode = env.NODE_ENV === 'development' ? env.KERNEL_TEST_LIBRARY_WORKSPACE_NODE : undefined;
+  if (workspaceNode !== undefined && (!workspaceNode.trim() || workspaceNode.length > 255))
+    throw new ConfigError('KERNEL_TEST_LIBRARY_WORKSPACE_NODE');
   const economyPrediction = readEconomyPredictionConfig(env);
   const firstPostTrial = readFirstPostTrialConfig(env);
   const requiresEconomyOwner = economyMarket || economyTestFunding || economyPrediction;
@@ -193,6 +198,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     ...(economyAuction === undefined ? {} : { economyAuction }),
     ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
     ...(assetShop === undefined ? {} : { assetShop }),
+    ...(workspaceNode === undefined ? {} : { workspaceNode }),
     ...(economyPrediction === undefined ? {} : { economyPrediction }),
     ...(firstPostTrial === undefined ? {} : { firstPostTrial }),
     moneyPolicy: readCommerceMoneyPolicy(env),
@@ -408,6 +414,14 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
         : createNativeEconomyAuction(pool, { ...config.economyAuction, ...economyConfig }).port;
     const economyTestFunding = bindEconomyTestFunding(pool, config, process.env.NODE_ENV);
     const assetShop = bindAssetShop(pool, config, process.env.NODE_ENV);
+    const assetWorkspace =
+      process.env.NODE_ENV === 'development' && config.workspaceNode
+        ? createWorkspace(
+            pool,
+            config.workspaceNode,
+            config.assetShop?.node === config.workspaceNode ? assetShop : undefined,
+          )
+        : undefined;
     const economyPrediction =
       process.env.NODE_ENV !== 'development' || economyConfig === undefined || config.economyPrediction === undefined
         ? undefined
@@ -440,6 +454,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
       ...(economyAuction === undefined ? {} : { economyAuction }),
       ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
       ...(assetShop === undefined ? {} : { assetShop }),
+      ...(assetWorkspace === undefined ? {} : { assetWorkspace }),
       ...(economyPrediction === undefined ? {} : { economyPrediction }),
       rating: createNativeRatingCapabilities({ clock: defaults.clock }),
       moneyPolicy,

@@ -62,6 +62,8 @@ import { economyMarketRoutes, type EconomyMarketPort } from '../economy/market-r
 import { economyMarketRepairRoutes, type EconomyMarketRepairPort } from '../economy/market-repair-routes.ts';
 import { economyTestFundingRoutes, type EconomyTestFundingPort } from '../economy/test-funding-routes.ts';
 import { assetShopRoutes } from '../commerce/asset-shop-routes.ts';
+import { workspaceRoutes } from '../library/workspace-routes.ts';
+import type { WorkspacePort } from '../library/workspace.ts';
 import type { AssetShopPort } from '../commerce/asset-shop-contract.ts';
 import { economyPredictionRoutes } from '../economy/prediction-routes.ts';
 import type { PredictionParticipantPort } from '../economy/prediction/contract.ts';
@@ -213,6 +215,8 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   economyTestFunding?: EconomyTestFundingPort;
   assetShop?: AssetShopPort;
   describeAssetShop?: true;
+  assetWorkspace?: WorkspacePort;
+  describeAssetWorkspace?: true;
   economyPrediction?: PredictionParticipantPort;
   contributionTrialView?: (deadline: number) => FirstPostViewPorts | null;
   moneyPolicy?: CommerceMoneyPolicy;
@@ -450,6 +454,11 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     });
   if (dependencies.economyMarketRepair !== undefined)
     economyMarketRepairRoutes(app as unknown as ReturnType<typeof createApp>, dependencies.economyMarketRepair);
+  if (dependencies.assetWorkspace !== undefined || dependencies.describeAssetWorkspace)
+    workspaceRoutes(app as unknown as ReturnType<typeof createApp>, {
+      pool: dependencies.pool,
+      ...(dependencies.assetWorkspace ? { workspace: dependencies.assetWorkspace } : {}),
+    });
   if (dependencies.assetShop !== undefined || dependencies.describeAssetShop)
     assetShopRoutes(app as unknown as ReturnType<typeof createApp>, {
       pool: dependencies.pool,
@@ -1182,6 +1191,7 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof economyMarketRepairRoutes> &
   ReturnType<typeof economyTestFundingRoutes> &
   ReturnType<typeof assetShopRoutes> &
+  ReturnType<typeof workspaceRoutes> &
   ReturnType<typeof achievementRoutes> &
   ReturnType<typeof messagingRoutes> &
   ReturnType<typeof messagingDeliveryRoutes> &
