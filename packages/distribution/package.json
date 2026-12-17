@@ -14,7 +14,9 @@
     "./catalogue-files": "./src/catalogue-files.ts",
     "./catalogue": "./src/catalogue.ts",
     "./manifest": "./src/manifest.ts",
-    "./kernel": "./src/kernel.ts"
+    "./kernel": "./src/kernel.ts",
+    "./library": "./src/library.ts",
+    "./local": "./src/local.ts"
   },
   "scripts": {
     "check": "oxfmt --check . && tsc --noEmit -p tsconfig.json && bun test",

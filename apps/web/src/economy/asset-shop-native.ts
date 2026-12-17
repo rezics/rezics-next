@@ -9,6 +9,13 @@ function send(
 ) {
   const options = { headers: { 'idempotency-key': JSON.stringify(command.key) }, fetch };
   switch (command.kind) {
+    case 'subscribe':
+    case 'renew':
+    case 'claim':
+    case 'cancel': {
+      const { key: _, ...input } = command;
+      return shop.subscriptions.post(input, options);
+    }
     case 'checkout':
       return shop.checkout.post(
         { ids: command.ids, quote: command.quote, acceptTerms: true, ...(command.code ? { code: command.code } : {}) },
@@ -51,6 +58,15 @@ export async function requestShop(
     return { kind: fallback };
   }
   try {
+    if (request.kind === 'subscriptions') {
+      const result = await shop.subscriptions.get({ query: request.before ? { before: request.before } : {}, fetch });
+      return !result.error && result.data ? { kind: 'subscriptions', page: result.data } : failure(result.status);
+    }
+    if (request.kind === 'benefit') {
+      const { kind: _, ...input } = request;
+      const result = await shop.benefit.post(input, { fetch });
+      return !result.error && result.data ? { kind: 'file', chunk: result.data } : failure(result.status);
+    }
     if (request.kind === 'submissions') {
       const result = await shop.submissions.get({ query: request.before ? { before: request.before } : {}, fetch });
       return !result.error && result.data ? { kind: 'submissions', page: result.data } : failure(result.status);

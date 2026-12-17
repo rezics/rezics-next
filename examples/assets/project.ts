@@ -7,6 +7,8 @@ import {
   projectCredits,
   readProject,
 } from '../../packages/distribution/src/project.ts';
+import { projectEvidence } from '../../packages/distribution/src/library.ts';
+import { loadAssetLibrary } from '../../packages/distribution/src/local.ts';
 import { read } from './project-read.ts';
 
 const string = { type: 'string' } as const;
@@ -21,12 +23,14 @@ async function main() {
     tokens: true,
     options: {
       catalogue: string,
+      local: string,
       shop: many,
       order: many,
       project: string,
       next: string,
       notices: string,
       intake: string,
+      library: string,
       output: string,
       commercial: flag,
       modify: flag,
@@ -52,13 +56,14 @@ async function main() {
     } else process.stdout.write(content);
   }
   if (action === 'capture') {
-    only('catalogue', 'shop', 'order');
+    only('catalogue', 'shop', 'order', 'local');
     if ((values.shop?.length ?? 0) > 16 || (values.order?.length ?? 0) > 192)
       throw new Error('Too many pages or orders.');
     const buyerPages = [];
     for (const path of values.shop ?? []) buyerPages.push(await read(path));
     return publish(
       await captureProject({
+        ...(values.local === undefined ? {} : { local: await read(values.local) }),
         ...(values.catalogue === undefined ? {} : { catalogue: await read(values.catalogue) }),
         buyerPages,
         ...(values.order ? { orderIds: values.order } : {}),
@@ -82,9 +87,13 @@ async function main() {
     return publish(projectCredits(project, values.notices === undefined ? undefined : await read(values.notices)));
   }
   if (action === 'audit') {
-    only('project', 'notices', 'intake', 'commercial', 'seats', 'modify', 'redistribute', 'training');
+    only('project', 'notices', 'intake', 'library', 'commercial', 'seats', 'modify', 'redistribute', 'training');
     if (values.seats !== undefined && !/^[1-9][0-9]{0,4}$/.test(values.seats))
       throw new Error('Enter a seat count from 1 to 10000.');
+    if (values.intake !== undefined && values.library !== undefined)
+      throw new Error('Choose one intake report or one local index for file evidence.');
+    const local = values.library === undefined ? undefined : await loadAssetLibrary(values.library);
+    const evidence = local && projectEvidence(local.library, project);
     const report = auditProject(project, {
       use: {
         seats: values.seats === undefined ? 1 : Number(values.seats),
@@ -94,9 +103,13 @@ async function main() {
         training: !!values.training,
       },
       notices: values.notices === undefined ? undefined : await read(values.notices),
-      intake: values.intake === undefined ? undefined : await read(values.intake),
+      intake: values.intake === undefined ? evidence : await read(values.intake),
     });
-    await publish(report);
+    await publish(
+      local && evidence
+        ? { ...report, libraryRevision: local.revision, omittedMirrors: evidence.omittedMirrors }
+        : report,
+    );
     if (report.issues.length) process.exitCode = 2;
     return;
   }

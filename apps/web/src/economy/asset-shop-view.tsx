@@ -16,11 +16,13 @@ import {
 import { ShopOffers } from './asset-shop-offers';
 import { ShopReceipt } from './asset-shop-orders';
 import { ShopSubmissions } from './asset-shop-submissions';
-import { EconomyNotice, EconomySection } from './frame';
+import { ShopSubscriptions } from './asset-shop-subscriptions';
+import { EconomyLink, EconomyNotice, EconomySection } from './frame';
 
 const views = {
   browse: m.economy_open_listings,
   purchases: m.economy_shop_purchases,
+  subscriptions: m.economy_membership_title,
   listings: m.economy_shop_listings,
   sales: m.economy_shop_sales,
   submissions: m.economy_shop_submissions,
@@ -31,6 +33,19 @@ function seller(view: View) {
 }
 function commandSummary(command: ShopCommand) {
   switch (command.kind) {
+    case 'subscribe':
+      return [
+        m.economy_membership_start(),
+        command.planId,
+        command.review,
+        command.allowRenewal ? m.economy_membership_recurring() : m.economy_membership_once(),
+      ];
+    case 'renew':
+      return [m.economy_membership_renew(), command.subscriptionId];
+    case 'cancel':
+      return [m.economy_membership_cancel(), command.subscriptionId];
+    case 'claim':
+      return [m.economy_membership_keep(), command.subscriptionId, command.offerId];
     case 'checkout':
       return [
         m.economy_confirm_purchase(),
@@ -59,6 +74,11 @@ function commandSummary(command: ShopCommand) {
 }
 function canRetry(admission: ShopAdmission, command: ShopCommand) {
   switch (command.kind) {
+    case 'subscribe':
+    case 'renew':
+    case 'claim':
+    case 'cancel':
+      return admission.subscriptions && admission.subscribe;
     case 'checkout':
       return admission.browse && admission.buy;
     case 'refund':
@@ -105,8 +125,14 @@ export function AssetShop({
   useLayoutEffect(() => () => active.current?.abort(), []);
   const selling = view !== null && seller(view);
   const { data, isPending, isError, refetch } = useQuery({
-    queryKey: ['economy-asset-shop', visit, subject, selling, before, revision],
-    queryFn: ({ signal }) => request({ kind: 'page', seller: selling, ...(before ? { before } : {}) }, signal),
+    queryKey: ['economy-asset-shop', visit, subject, selling, view === 'subscriptions', before, revision],
+    queryFn: ({ signal }) =>
+      request(
+        view === 'subscriptions'
+          ? { kind: 'subscriptions', ...(before ? { before } : {}) }
+          : { kind: 'page', seller: selling, ...(before ? { before } : {}) },
+        signal,
+      ),
     enabled: view !== null && view !== 'submissions',
     gcTime: 0,
     retry: false,
@@ -189,6 +215,13 @@ export function AssetShop({
       setRevision((n) => n + 1);
       if (result.kind === 'accepted') {
         if (command.kind === 'checkout') navigate('purchases');
+        if (
+          command.kind === 'subscribe' ||
+          command.kind === 'renew' ||
+          command.kind === 'cancel' ||
+          command.kind === 'claim'
+        )
+          navigate('subscriptions', command.kind === 'subscribe' ? null : before);
         if (command.kind === 'listing') navigate('listings');
         if (command.kind === 'credit' && view !== 'sales') navigate('sales');
         if ((command.kind === 'settle' || command.kind === 'refund') && view !== 'purchases') navigate('purchases');
@@ -199,7 +232,7 @@ export function AssetShop({
     });
   }
 
-  function download(orderId: string, file: ShopFile, open?: (file: File) => void) {
+  function download(orderId: string, file: ShopFile, open?: (file: File) => void, offerId?: string) {
     void run(async (signal) => {
       if (open) setOpening(orderId);
       try {
@@ -209,7 +242,12 @@ export function AssetShop({
               ' · ' +
               new Intl.NumberFormat(locale, { style: 'percent', roundingMode: 'floor' }).format(offset / file.size),
           );
-          const result = await request({ kind: 'file', orderId, offset, sha256: file.sha256 }, signal);
+          const result = await request(
+            offerId
+              ? { kind: 'benefit', subscriptionId: orderId, offerId, offset, sha256: file.sha256 }
+              : { kind: 'file', orderId, offset, sha256: file.sha256 },
+            signal,
+          );
           if (result.kind !== 'file') throw new Error('File unavailable');
           return result.chunk;
         });
@@ -233,7 +271,13 @@ export function AssetShop({
       <div className="flex flex-wrap gap-2">
         {(Object.keys(views) as View[])
           .filter((key) =>
-            key === 'submissions' ? admission.submissions : seller(key) ? admission.sales : admission.browse,
+            key === 'subscriptions'
+              ? admission.subscriptions
+              : key === 'submissions'
+                ? admission.submissions
+                : seller(key)
+                  ? admission.sales
+                  : admission.browse,
           )
           .map((key) => (
             <Button
@@ -248,6 +292,11 @@ export function AssetShop({
               {views[key]()}
             </Button>
           ))}
+        {admission.browse && (
+          <EconomyLink href={`/${encodeURIComponent(locale)}/library?assets=1`}>
+            {m.library_asset_library()}
+          </EconomyLink>
+        )}
         {view && view !== 'submissions' && (
           <Button
             className="ui-control-sm"
@@ -289,6 +338,19 @@ export function AssetShop({
         view &&
         (isPending ? (
           <p role="status">{m.economy_loading()}</p>
+        ) : !isError && data?.kind === 'subscriptions' ? (
+          <div className="space-y-3" inert={busy}>
+            <ShopSubscriptions
+              page={data.page}
+              locale={locale}
+              canEdit={admission.subscribe && !retained}
+              delivery={admission.benefit}
+              first={before === null}
+              submit={submit}
+              navigate={(cursor) => navigate('subscriptions', cursor)}
+              download={(subscriptionId, offerId, file) => download(subscriptionId, file, undefined, offerId)}
+            />
+          </div>
         ) : page ? (
           <>
             <p className="text-sm text-muted-foreground">{m.economy_shop_test({ asset: page.assetId })}</p>

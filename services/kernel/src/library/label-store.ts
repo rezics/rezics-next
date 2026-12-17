@@ -94,7 +94,7 @@ function firstRow(result: ReadResult): ReadRow | undefined {
 export async function insertPersonalLabel(
   client: Client,
   route: number,
-  label: { accountId: string; id: string; name: unknown },
+  label: { accountId: string; id: string; name: unknown; purpose?: 'wishlist' },
   context: WriteContext,
 ): Promise<LabelRecord> {
   const input = {
@@ -110,6 +110,7 @@ export async function insertPersonalLabel(
     accountId: label.accountId,
     labelId: label.id,
     name: input.name,
+    ...(label.purpose ? { purpose: label.purpose } : {}),
     transactionId: context.transactionId,
     time: context.time,
   });

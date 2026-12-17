@@ -15,8 +15,23 @@ require explicit platform gate admission in addition to their existing scopes, o
 Provider ingress remains disabled or unmounted while Commerce is closed; a valid provider signature alone does
 not open the system. Commerce pages and native purchase entry follow the same closure. Public catalogue links to other shops remain independent.
 
-The [development asset shop](asset-shop.md) exercises fixed file and package licenses against test Wallet
+The [development asset shop](asset-shop.md) exercises fixed licenses and subscriptions against test Wallet
 units. It has its own explicit opt-in and account grants. Public release policy and provider access stay closed.
+
+## Wallet subscriptions in development
+
+Commerce supplies the shared [period policy](../services/kernel/src/commerce/subscription-period.ts)
+and [transactional subscription storage](../services/kernel/src/commerce/subscription-wallet.ts).
+Each product owns the immutable agreement and identifies the exact benefits. Bind buyer, product,
+plan, cadence, unit, price, beneficiaries and fees before consent. Serialize new periods with
+cancellation and spending in the same test book. Each paid period has a distinct Economy order,
+charge and settlement. A failed debit leaves the previous period unchanged. Access observes the
+current paid period, independent purchases and any already granted permanent claims separately.
+
+Both the [Work policy](../services/kernel/src/commerce/work-subscription.md) and Wallet use UTC
+monthly or yearly periods clamped to the target month's final day. Only the
+[development shop](asset-shop.md#manage-subscriptions) exposes these test Wallet commands.
+The external provider and Work renewal paths remain closed.
 
 ## Private consumer commerce
 

@@ -4,6 +4,9 @@ Use [the local intake command](../../examples/assets/intake.ts) to examine asset
 It prepares a private JSON report. It does not contact a service, publish a Subject, upload files, open
 archives or execute file contents.
 
+For repeated folder use, [index the folder](LOCAL.md) and select named entries with `library.ts draft`.
+The local library checks those files against saved digests and produces the same review format.
+
 ## Inspect a release
 
 Choose a trusted, stable staging folder and a new output path. From the workspace root, name each file

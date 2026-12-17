@@ -1,8 +1,23 @@
+import { intakePath } from './intake.ts';
 import { catalogueSelection, list, orderSelection, pin, positive, readOrders, record, text } from './project-source.ts';
 
 type Catalogue = ReturnType<typeof catalogueSelection>;
 type Purchase = ReturnType<typeof readOrders>[number];
-type Selection = { catalogue: Catalogue | null; orders: Purchase[] };
+type LocalFile = { path: string; sha256: string; size: number };
+type Selection = { catalogue: Catalogue | null; orders: Purchase[]; local?: LocalFile[] };
+
+// Explicit private relative paths are stable comparison slots. They never select a file on disk.
+function localSelection(value: unknown): LocalFile[] {
+  const paths = new Set<string>();
+  const files = list(value, 2048).map((item) => {
+    const path = intakePath(text(record(item).path, 768));
+    if (paths.has(path)) throw new Error('Select distinct local project paths.');
+    paths.add(path);
+    return { path, ...pin(item) };
+  });
+  if (!files.length) throw new Error('Choose local files for this project.');
+  return files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+}
 export type ProjectManifest = Readonly<Selection & { version: 1; sha256: string }>;
 
 export type ProjectUsage = {
@@ -23,9 +38,10 @@ function freeze<T>(value: T): T {
 
 // Fingerprint a fresh projection in a deterministic field order. Integrity here detects accidental
 // edits and binds a review to a selection. The caller still chooses and authenticates both sources.
-async function seal({ catalogue, orders }: Selection): Promise<ProjectManifest> {
-  if (!catalogue && !orders.length) throw new Error('Choose a package manifest or buyer orders.');
-  const selection = { version: 1 as const, catalogue, orders };
+async function seal({ catalogue, orders, local }: Selection): Promise<ProjectManifest> {
+  if (!catalogue && !orders.length && !local?.length)
+    throw new Error('Choose a package manifest, buyer orders or local files.');
+  const selection = { version: 1 as const, catalogue, orders, ...(local ? { local } : {}) };
   const bytes = new TextEncoder().encode(JSON.stringify(selection));
   if (bytes.length > 4 * 1024 * 1024) throw new Error('Project exceeds 4 MiB.');
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
@@ -37,10 +53,12 @@ async function seal({ catalogue, orders }: Selection): Promise<ProjectManifest> 
  * Buyer pages must describe a single account in one book. Only the demo's final receipt is selected. */
 export async function captureProject(input: {
   catalogue?: unknown;
+  local?: unknown;
   buyerPages?: readonly unknown[];
   orderIds?: readonly string[];
 }) {
   return seal({
+    ...(input.local !== undefined ? { local: localSelection(record(input.local).files) } : {}),
     catalogue: input.catalogue === undefined ? null : catalogueSelection(input.catalogue),
     orders: orderSelection(input.buyerPages ?? [], input.orderIds),
   });
@@ -50,6 +68,7 @@ export async function readProject(value: unknown) {
   const document = record(value);
   if (document.version !== 1) throw new Error('Unknown project version.');
   const snapshot = await seal({
+    ...(document.local !== undefined ? { local: localSelection(document.local) } : {}),
     catalogue: document.catalogue === null ? null : catalogueSelection(document.catalogue),
     orders: readOrders(document.orders),
   });
@@ -59,6 +78,15 @@ export async function readProject(value: unknown) {
 
 function items(project: ProjectManifest) {
   return [
+    ...(project.local ?? []).map(({ path, sha256, size }) => ({
+      ref: 'local:' + path,
+      title: path,
+      files: [{ sha256, size }],
+      terms: null,
+      version: null,
+      relationships: null,
+      availability: null,
+    })),
     ...(project.catalogue?.nodes ?? []).map((node) => ({
       ref: 'subject:' + node.id,
       title: node.label,
@@ -134,7 +162,7 @@ function notices(project: ProjectManifest, input: unknown) {
   const known = new Set(items(project).map((row) => row.ref));
   for (const value of list(sheet.credits, known.size)) {
     const line = record(value),
-      ref = text(line.ref, 300);
+      ref = text(line.ref, 774);
     if (!known.has(ref) || values.has(ref)) throw new Error('Unknown or repeated project credit.');
     values.set(ref, text(line.line, 2048));
   }
@@ -175,6 +203,7 @@ export function auditProject(
   function report(ref: string, code: string, related?: string) {
     issues.push({ ref, code, ...(related ? { related } : {}) });
   }
+  for (const file of project.local ?? []) report('local:' + file.path, 'review-local-rights');
   const catalogue = project.catalogue;
   if (catalogue) {
     if (catalogue.partial) report('catalogue', 'partial-manifest');
@@ -247,6 +276,14 @@ export function auditProject(
 export function projectCredits(project: ProjectManifest, input?: unknown) {
   const lines = notices(project, input);
   const result = ['Project credits draft', 'Check the sources, terms and individual credit lines before publishing.'];
+  for (const [index, file] of (project.local ?? []).entries()) {
+    result.push(
+      '',
+      'Local material ' + (index + 1),
+      '[Check terms]',
+      lines.get('local:' + file.path) ?? '[Check attribution]',
+    );
+  }
   for (const node of project.catalogue?.nodes ?? []) {
     const terms = [...node.rights.names, ...node.rights.licenses];
     result.push(

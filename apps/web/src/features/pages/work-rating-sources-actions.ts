@@ -13,7 +13,7 @@ export const readWorkRatingSources = createServerFn({ method: 'GET', strict: fal
     if (
       !input ||
       !uuid.test(input.subjectId) ||
-      !['book', 'screen', 'game'].includes(input.domain) ||
+      !['book', 'screen', 'game', 'asset'].includes(input.domain) ||
       typeof input.locale !== 'string' ||
       input.locale.length < 1 ||
       input.locale.length > 35 ||

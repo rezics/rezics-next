@@ -10,6 +10,9 @@ import { AuthenticationError, type AccessCheck, type Actor, type Resource } from
 import { routeOf } from '../route/route.ts';
 import {
   adjustment,
+  subscriptionAction,
+  subscriptionPage,
+  benefitRequest,
   cart,
   checkout,
   chunkSchema,
@@ -86,6 +89,30 @@ export function assetShopRoutes(app: ReturnType<typeof createApp>, deps: { pool:
       '/v1/assetShop',
       { query: historyQuery, response: { 200: shopPage, ...failure() }, detail: detail('browse', 'read') },
       (ctx) => visit(ctx, (shop, request) => shop.page(request, false, ctx.query.before)),
+    )
+    .get(
+      '/v1/assetShop/subscriptions',
+      {
+        query: historyQuery,
+        response: { 200: subscriptionPage, ...failure() },
+        detail: detail('subscriptions', 'read'),
+      },
+      (ctx) => visit(ctx, (shop, request) => shop.subscriptions(request, ctx.query.before)),
+    )
+    .post(
+      '/v1/assetShop/subscriptions',
+      {
+        body: subscriptionAction,
+        headers,
+        response: { 200: receiptSchema, ...failure() },
+        detail: detail('subscribe', 'subscribe'),
+      },
+      (ctx) => commit(ctx, ctx.headers[IDEMPOTENCY_HEADER], ctx.body),
+    )
+    .post(
+      '/v1/assetShop/benefit',
+      { body: benefitRequest, response: { 200: chunkSchema, ...failure() }, detail: detail('benefit', 'download') },
+      (ctx) => visit(ctx, (shop, request) => shop.benefit(request, ctx.body)),
     )
     .get(
       '/v1/assetShop/sales',

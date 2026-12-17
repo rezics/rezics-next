@@ -7467,6 +7467,7 @@ export declare function personalLabelRoutes(app: ReturnType<typeof definitionRou
                     cursor?: string;
                     limit?: number;
                     q?: string;
+                    purpose?: "wishlist";
                 };
                 headers: unknown;
                 response: {
@@ -7566,6 +7567,7 @@ export declare function personalLabelRoutes(app: ReturnType<typeof definitionRou
             post: {
                 body: {
                     name: string;
+                    purpose?: "wishlist";
                 };
                 params: {};
                 query: unknown;

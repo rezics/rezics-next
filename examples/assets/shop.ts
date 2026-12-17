@@ -78,6 +78,9 @@ async function run() {
       bps: text,
       clear: { type: 'boolean' },
       submission: text,
+      subscription: text,
+      review: text,
+      renewal: text,
       proposal: text,
       input: text,
       fee: text,
@@ -119,6 +122,12 @@ async function run() {
     return {
       commands: [
         'browse',
+        'subscriptions',
+        'subscribe',
+        'cancel',
+        'renew',
+        'claim',
+        'benefit',
         'orders',
         'sales',
         'quote',
@@ -138,6 +147,45 @@ async function run() {
     };
   const shop = client();
   switch (action) {
+    case 'subscriptions': {
+      only('before');
+      const query = values.before === undefined ? {} : { before: required(values.before, uuid, 'before') };
+      return result(await shop.subscriptions.get({ query }));
+    }
+    case 'subscribe': {
+      only('id', 'key', 'review', 'renewal', 'accept');
+      const [planId, ...rest] = offers();
+      if (!planId || rest.length || values.accept !== true)
+        throw new ShopError('Review one plan and accept its terms.');
+      const review = required(values.review, digest, 'review');
+      const allowRenewal = required(values.renewal, /^(true|false)$/, 'renewal') === 'true';
+      return result(
+        await shop.subscriptions.post(
+          { kind: 'subscribe', planId, review, allowRenewal, acceptTerms: true },
+          command(),
+        ),
+      );
+    }
+    case 'claim':
+    case 'cancel':
+    case 'renew': {
+      only('subscription', 'revision', 'key', 'accept', ...(action === 'claim' ? (['id'] as const) : []));
+      if (values.accept !== true) throw new ShopError('Review the current subscription before using --accept.');
+      const subscriptionId = required(values.subscription, uuid, 'subscription');
+      const revision = Number(required(values.revision, /^[1-9][0-9]{0,9}$/, 'revision'));
+      if (revision > 2147483647) throw new ShopError('Invalid --revision.');
+      if (action === 'claim') {
+        const [offerId, ...rest] = offers();
+        if (!offerId || rest.length) throw new ShopError('Choose one included release.');
+        return result(
+          await shop.subscriptions.post(
+            { kind: 'claim', subscriptionId, revision, offerId, acceptTerms: true },
+            command(),
+          ),
+        );
+      }
+      return result(await shop.subscriptions.post({ kind: action, subscriptionId, revision }, command()));
+    }
     case 'browse':
     case 'orders':
     case 'sales': {
@@ -203,22 +251,34 @@ async function run() {
           : {};
       return result(await shop.listing.post({ id: ids[0]!, stamp, price, active, ...change }, command()));
     }
+    case 'benefit':
     case 'download': {
-      only('order', 'sha256', 'size', 'output', 'resume');
-      const orderId = required(values.order, uuid, 'order');
+      only(
+        'sha256',
+        'size',
+        'output',
+        'resume',
+        ...(action === 'download' ? (['order'] as const) : (['subscription', 'id'] as const)),
+      );
+      const orderId = action === 'download' ? required(values.order, uuid, 'order') : undefined;
+      const subscriptionId = action === 'benefit' ? required(values.subscription, uuid, 'subscription') : undefined;
+      const ids = action === 'benefit' ? offers() : [];
+      if (ids.length > 1) throw new ShopError('Choose one included release.');
       const sha256 = required(values.sha256, digest, 'sha256');
       const size = Number(required(values.size, /^[1-9][0-9]{0,9}$/, 'size'));
       const output = values.output;
       if (!output?.trim()) throw new ShopError('Choose a new --output file.');
       await downloadShopFile({ sha256, size }, output, values.resume === true, async (offset) =>
-        result(await shop.file.post({ orderId, sha256, offset })),
+        orderId
+          ? result(await shop.file.post({ orderId, sha256, offset }))
+          : result(await shop.benefit.post({ subscriptionId: subscriptionId!, offerId: ids[0]!, sha256, offset })),
       ).catch((error) => {
         if (error instanceof ShopError) throw error;
         throw new ShopError(
           'Check the destination and file pins. Retry a partial file with --resume or use a fresh path.',
         );
       });
-      return { orderId, sha256, size, output };
+      return { orderId, subscriptionId, offerId: ids[0], sha256, size, output };
     }
     case 'submissions': {
       only('before');

@@ -1,5 +1,5 @@
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { SubjectShopEntry } from '../../economy/account-menu-link';
 import { m } from '../../paraglide/messages.js';
 import { searchFilterWithScope } from '../../search/advanced-scope';
@@ -224,12 +224,14 @@ export function AssetOverview({
   returnTo,
   detailsHref,
   galleryHref,
+  community,
   realm,
   viewer,
 }: Reading & {
   returnTo: string;
   detailsHref: string | undefined;
   galleryHref: string | undefined;
+  community?: ReactNode;
   viewer: string | null | undefined;
 }) {
   const link = useMemo<PageLink>(
@@ -266,6 +268,7 @@ export function AssetOverview({
           previewSelectedImage
         />
       )}
+      {community}
       {['rezics:CreativeAsset', 'rezics:AssetVersion'].includes(subject.type) && (
         <AssetToolEntry
           key={JSON.stringify([

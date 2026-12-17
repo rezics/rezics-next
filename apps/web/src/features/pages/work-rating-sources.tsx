@@ -12,7 +12,12 @@ export type WorkRatingSources = {
   press: WorkRatingSource | null;
   realms: readonly WorkRatingSource[];
 };
-export type WorkRatingVisit = { subjectId: string; domain: ReadingDomain; locale: string; realm?: string | undefined };
+export type WorkRatingVisit = {
+  subjectId: string;
+  domain: ReadingDomain | 'asset';
+  locale: string;
+  realm?: string | undefined;
+};
 
 export const WorkRatingSourcesContext = createContext<WorkRatingSources | undefined>(undefined);
 

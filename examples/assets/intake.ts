@@ -3,8 +3,7 @@ import { constants } from 'node:fs';
 import { lstat, open, realpath, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { checkSubjectInput } from '@rezics/definitions/validate';
+import { checkedIntake } from './intake-review.ts';
 import { readProfile } from '../../apps/web/src/features/asset-tools/particles/profile.ts';
 import { draftAssetIntake, intakeLimits, intakePath, type IntakeFile } from '../../packages/distribution/src/intake.ts';
 
@@ -80,22 +79,7 @@ async function main() {
   });
   if (values.sha256 !== undefined && result.files[0]?.sha256 !== values.sha256)
     throw new Error('The selected file differs from the reviewed export.');
-  const index = new Map(result.records.map(({ id, item }) => [id, item]));
-  const records = result.records.map((record) => {
-    const { violations, targets } = checkSubjectInput(record.item, bundledRelease);
-    if (violations.length) throw new Error('Invalid subject draft ' + record.id + ' ' + JSON.stringify(violations));
-    const bindings = targets.map(({ id, pointer, targets }) => {
-      const target = index.get(id);
-      if (
-        !target ||
-        !targets.some((type) => type === target.type || bundledRelease.types[target.type]?.bases.includes(type))
-      )
-        throw new Error('Missing or incompatible target at ' + pointer);
-      return { pointer, id, type: target.type, labels: target.labels };
-    });
-    return { ...record, bindings };
-  });
-  const review = JSON.stringify({ release: bundledDigest, ...result, records }, null, 2) + '\n';
+  const review = JSON.stringify(checkedIntake(result), null, 2) + '\n';
   if (output === undefined) process.stdout.write(review);
   else await writeFile(output, review, { flag: 'wx', mode: 0o600 });
 }

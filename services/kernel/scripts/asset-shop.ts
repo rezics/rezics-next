@@ -10,6 +10,7 @@ import { withThrowawayDatabase } from './derived.ts';
 const { values } = parseArgs({
   options: {
     demo: { type: 'boolean' },
+    subscription: { type: 'boolean' },
     campaign: { type: 'boolean' },
     'creator-file': { type: 'string', multiple: true },
     output: { type: 'string' },
@@ -47,6 +48,28 @@ async function demo(pool: Pool) {
   const actor = (accountId: string) => ({ accountId, deadline: Date.now() + 5000 });
   const buyer = () => actor(buyerId),
     seller = () => actor(creatorA);
+  if (values.subscription) {
+    const { subscriptionExample } = await import('./asset-shop-membership.ts');
+    const report = await subscriptionExample(shop, buyer, directory);
+    const balances: Record<string, string> = {};
+    for (const [role, accountId] of Object.entries({
+      buyer: buyerId,
+      creator: creatorA,
+      partner: creatorB,
+      platform: config.feeAccountId,
+    })) {
+      const balance = await ledger.readBalance({ accountId, assetId });
+      if (balance.kind !== 'ok') throw new Error('Balance unavailable.');
+      balances[role] = balance.value.available;
+    }
+    writeFileSync(
+      join(directory, 'receipts.json'),
+      JSON.stringify({ unit: assetId, openingBalance: '1000', ...report, balances }, null, 2) + '\n',
+      { flag: 'wx', mode: 0o600 },
+    );
+    console.log(JSON.stringify({ directory, balances, cart: report.cart }, null, 2));
+    return;
+  }
   const sound = await shop.quote(buyer(), ['quay-chime']);
   await shop.commit(buyer(), 'sound', { ids: ['quay-chime'], quote: sound.quote, acceptTerms: true });
   const code = values.campaign ? 'QUAY10' : undefined;
@@ -123,6 +146,7 @@ async function demo(pool: Pool) {
   writeFileSync(join(directory, 'receipts.json'), JSON.stringify(report, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
   console.log(JSON.stringify({ directory, openingBalance: report.openingBalance, cart, balances }, null, 2));
 }
+if (values.subscription && (!values.demo || values.campaign)) throw new Error('Use --subscription with --demo alone.');
 if ((values.campaign && !values.demo) || (values['creator-file'] && !values.campaign))
   throw new Error('Supply --demo --campaign for the submission and discount example.');
 if (values.demo) {

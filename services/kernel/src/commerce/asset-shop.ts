@@ -25,6 +25,7 @@ import { shopChunkBytes } from './asset-shop-contract.ts';
 import { listSubmissions, updateSubmission } from './asset-submissions.ts';
 import { validWindow, type AppliedPromotion } from '../economy/promotion-contract.ts';
 import { promotionContext } from '../economy/storage/promotion-redemption.ts';
+import { assetSubscriptions } from './asset-subscriptions.ts';
 
 type Capture = {
   offer: Omit<ShopOffer, 'active' | 'owned' | 'stamp' | 'sale'>;
@@ -107,6 +108,7 @@ export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock
     throw new Error('Mismatched asset book.');
   const binding = fingerprint({ bookId, assetId, feeAccountId, escrowAccountId });
   const approved = new Map(inventory.offers.map((row) => [row.id, benefitKey(row)]));
+  const subscriptions = assetSubscriptions(config, inventory, binding, (tx, buyer) => gate(tx, buyer, true));
 
   async function transact<T>(
     request: ShopRequest,
@@ -160,6 +162,7 @@ export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock
         [bookId, buyer, [...approved.keys()]],
       );
       for (const row of orders.rows) owned.set(row.offer_id, row.binding === binding ? row.key : '');
+      await subscriptions.holdings(tx, buyer, owned);
     }
     return listedItems(inventory, rows.rows, owned);
   }
@@ -196,8 +199,9 @@ export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock
 
   async function price(tx: PoolClient, account: string, ids: string[], code: string | undefined, reserve: boolean) {
     const offers = await items(tx, account);
-    const context = await promotionContext(tx, bookId, account, promotions, reserve);
-    const cart = priceCart(offers, ids, account, assetId, bookId, promotions, {
+    const rules = [...promotions, ...(await subscriptions.promotions(tx, account))];
+    const context = await promotionContext(tx, bookId, account, rules, reserve);
+    const cart = priceCart(offers, ids, account, assetId, bookId, rules, {
       assetId,
       now: context.now,
       counts: context.counts,
@@ -206,6 +210,11 @@ export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock
     return { offers, cart, context };
   }
   async function apply(tx: PoolClient, account: string, input: ShopCommand): Promise<ShopReceipt> {
+    if (
+      'kind' in input &&
+      (input.kind === 'subscribe' || input.kind === 'cancel' || input.kind === 'renew' || input.kind === 'claim')
+    )
+      return subscriptions.apply(tx, account, await items(tx, account), input);
     if ('stamp' in input) {
       const item = (await items(tx)).get(input.id);
       if (!item || item.creators[0]!.accountId !== account) return absent();
@@ -307,7 +316,39 @@ export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock
     return { operation: 'refund', orders: [row.order_id] };
   }
 
+  async function deliver(offer: ShopPage['orders'][number]['offer'], input: { sha256: string; offset: number }) {
+    if (input.offset < 0 || input.offset % shopChunkBytes !== 0) return absent();
+    const file = offer.files.find((item) => item.sha256 === input.sha256);
+    const body = files.get(input.sha256);
+    if (!file || !body || body.size !== file.size || input.offset >= file.size) return absent();
+    const data = (
+      await body.read(input.offset).catch(() => {
+        throw new ProblemError('dependency_unavailable');
+      })
+    ).toString('base64');
+    return { sha256: file.sha256, size: file.size, offset: input.offset, data };
+  }
   return {
+    subscriptions(request, before) {
+      return transact(request, false, false, async (tx) =>
+        subscriptions.list(tx, request.accountId, await items(tx, request.accountId), before),
+      );
+    },
+    benefit(request, input) {
+      return transact(request, false, false, async (tx) =>
+        deliver(await subscriptions.file(tx, request.accountId, input), input),
+      );
+    },
+    async settledLicense(tx, buyerId, orderId) {
+      const row = (
+        await tx.query<Order>(
+          `SELECT * FROM commerce.test_asset_order
+        WHERE book_id=$1 AND buyer_id=$2 AND order_id=$3 AND settlement IS NOT NULL AND refunded<gross FOR SHARE`,
+          [bookId, buyerId, orderId],
+        )
+      ).rows[0];
+      return row && mayDownload(row) ? row.capture.offer : null;
+    },
     page(request, seller, before) {
       const account = request.accountId;
       return transact(request, seller, false, async (tx) => {
@@ -372,16 +413,8 @@ export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock
             [bookId, request.accountId, input.orderId],
           )
         ).rows[0];
-        if (!row || !mayDownload(row) || input.offset % shopChunkBytes !== 0) return absent();
-        const file = row.capture.offer.files.find((item) => item.sha256 === input.sha256);
-        const body = files.get(input.sha256);
-        if (!file || !body || body.size !== file.size || input.offset >= file.size) return absent();
-        const data = (
-          await body.read(input.offset).catch(() => {
-            throw new ProblemError('dependency_unavailable');
-          })
-        ).toString('base64');
-        return { sha256: file.sha256, size: file.size, offset: input.offset, data };
+        if (!row || !mayDownload(row)) return absent();
+        return deliver(row.capture.offer, input);
       });
     },
   };

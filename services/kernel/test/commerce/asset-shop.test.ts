@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { Pool } from 'pg';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAssetShop } from '../../src/commerce/asset-shop.ts';
+import { periodEnds } from '../../src/commerce/subscription-period.ts';
 import { readAssetShopConfig } from '../../src/composition/asset-shop.ts';
 import { prepareStock } from '../../scripts/asset-shop-catalogue.ts';
 import { assetSaleFixture } from '../economy/fixtures/asset-sale-native.ts';
@@ -33,6 +34,7 @@ async function fixture() {
     const stock = prepareStock(join(path, 'approved'), creatorA, creatorB, config);
     const actor = (accountId: string) => ({ accountId, deadline: Date.now() + 5000 });
     return {
+      bookId: config.bookId,
       inventory: stock.inventory,
       shop: createAssetShop(pool, config, stock),
       buyer: () => actor(buyerId),
@@ -50,6 +52,121 @@ test('the test store is absent outside development and rejects a live book', () 
   const settings = { KERNEL_TEST_ASSET_SHOP: root, KERNEL_ECONOMY_BOOK_ID: 'live', KERNEL_ECONOMY_NODE: 'b' };
   expect(readAssetShopConfig({ ...settings, NODE_ENV: 'production' })).toBeUndefined();
   expect(() => readAssetShopConfig({ ...settings, NODE_ENV: 'development' })).toThrow('KERNEL_ECONOMY_BOOK_ID');
+});
+
+// Move a synthetic current period to the previous UTC month. The next period is due now.
+async function makeDue(bookId: string, subscriptionId: string) {
+  const today = new Date();
+  const start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
+  const end = new Date(periodEnds(start.valueOf(), 'month'));
+  const next = new Date(periodEnds(end.valueOf(), 'month'));
+  await pool.query(
+    `WITH changed AS (
+  UPDATE commerce.test_subscription SET starts_at=$3,ends_at=$4,renew_before=$5
+  WHERE book_id=$1 AND product='asset-shop' AND subscription_id=$2 RETURNING period_id
+ ) UPDATE commerce.test_subscription_period SET starts_at=$3,ends_at=$4
+ WHERE book_id=$1 AND product='asset-shop' AND period_id=(SELECT period_id FROM changed)`,
+    [bookId, subscriptionId, start, end, next],
+  );
+}
+
+test('a cancelled membership keeps its paid time and permanent claim while later chunks lose temporary access at expiry', async () => {
+  const { shop, buyer, other, bookId, balance } = await fixture();
+  const { plan, review } = (await shop.subscriptions(buyer())).plans[0]!;
+  const enroll = { kind: 'subscribe', planId: plan.id, review, allowRenewal: true, acceptTerms: true } as const;
+  await expect(shop.commit(buyer(), 'invalid', { ...enroll, review: '0'.repeat(64) })).rejects.toMatchObject({
+    code: 'conflict',
+  });
+  const receipt = await shop.commit(buyer(), 'buy', enroll);
+  expect(await shop.commit(buyer(), 'buy', enroll)).toEqual(receipt);
+  await expect(shop.commit(buyer(), 'buy-again', enroll)).rejects.toMatchObject({ code: 'conflict' });
+  const { subscriptionId, revision, contents } = (await shop.subscriptions(buyer())).subscriptions[0]!;
+  const file = (offerId: string) => ({
+    subscriptionId,
+    offerId,
+    sha256: contents.find((offer) => offer.id === offerId)!.files[0]!.sha256,
+    offset: 0,
+  });
+  await expect(shop.benefit(other(), file('quay-chime'))).rejects.toMatchObject({ code: 'not_found' });
+  await shop.commit(buyer(), 'keep', {
+    kind: 'claim',
+    subscriptionId,
+    revision,
+    offerId: 'quay-chime',
+    acceptTerms: true,
+  });
+  await expect(
+    shop.commit(buyer(), 'extra', {
+      kind: 'claim',
+      subscriptionId,
+      revision: 2,
+      offerId: 'quay-locale',
+      acceptTerms: true,
+    }),
+  ).rejects.toMatchObject({ code: 'conflict' });
+  await shop.commit(buyer(), 'cancel', { kind: 'cancel', subscriptionId, revision: 2 });
+  expect((await shop.subscriptions(buyer())).subscriptions[0]).toMatchObject({
+    active: true,
+    renewing: false,
+    remainingClaims: 0,
+  });
+  const locale = file('quay-locale');
+  expect((await shop.benefit(buyer(), locale)).sha256).toBe(locale.sha256);
+  await makeDue(bookId, subscriptionId);
+  await expect(shop.benefit(buyer(), locale)).rejects.toMatchObject({ code: 'not_found' });
+  expect((await shop.benefit(buyer(), file('quay-chime'))).size).toBeGreaterThan(0);
+  expect((await shop.quote(buyer(), ['festival-kit'])).total).toBe('320');
+  await expect(shop.commit(buyer(), 'late', { kind: 'renew', subscriptionId, revision: 3 })).rejects.toMatchObject({
+    code: 'conflict',
+  });
+  expect(await balance()).toMatchObject({ value: { available: '945' } });
+});
+
+test('a period discount is spent just once, then a due renewal resets it and two callers cannot double charge', async () => {
+  const { shop, buyer, bookId, balance } = await fixture();
+  const { plan, review } = (await shop.subscriptions(buyer())).plans[0]!;
+  const { subscriptionId } = await shop.commit(buyer(), 'join', {
+    kind: 'subscribe',
+    planId: plan.id,
+    review,
+    allowRenewal: true,
+    acceptTerms: true,
+  });
+  const ids = ['festival-kit'];
+  const cart = await shop.quote(buyer(), ids);
+  expect(cart.discount).toBe('25');
+  const purchase = await shop.commit(buyer(), 'cart', { ids, quote: cart.quote, acceptTerms: true });
+  expect((await shop.subscriptions(buyer())).subscriptions[0]?.remainingCredits).toBe('0');
+  await makeDue(bookId, subscriptionId!);
+  const renew = { kind: 'renew', subscriptionId: subscriptionId!, revision: 1 } as const;
+  const attempts = await Promise.allSettled(['due-a', 'due-b'].map((key) => shop.commit(buyer(), key, renew)));
+  expect(attempts.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+  expect((await shop.subscriptions(buyer())).subscriptions[0]).toMatchObject({
+    remainingCredits: '25',
+    revision: 2,
+    active: true,
+  });
+  expect((await shop.page(buyer(), false)).orders.map((row) => row.orderId).sort()).toEqual(
+    purchase.orders.slice().sort(),
+  );
+  expect(await balance()).toMatchObject({ value: { available: '515' } });
+});
+
+test('a one-period purchase cannot authorize a later debit', async () => {
+  const { shop, buyer, bookId, balance } = await fixture();
+  const { plan, review } = (await shop.subscriptions(buyer())).plans[0]!;
+  const { subscriptionId } = await shop.commit(buyer(), 'single', {
+    kind: 'subscribe',
+    planId: plan.id,
+    review,
+    allowRenewal: false,
+    acceptTerms: true,
+  });
+  await makeDue(bookId, subscriptionId!);
+  await expect(
+    shop.commit(buyer(), 'renew', { kind: 'renew', subscriptionId: subscriptionId!, revision: 1 }),
+  ).rejects.toMatchObject({ code: 'conflict' });
+  expect(await balance()).toMatchObject({ value: { available: '945' } });
 });
 
 test('reviewed prices bind the whole cart and a lost response cannot cause a second charge', async () => {

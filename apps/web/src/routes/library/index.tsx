@@ -17,12 +17,14 @@ import { submitSubjectLabelForm } from '../../library/subject-slot-form-action';
 import type { SessionEnv } from '../../session/client';
 import { shelfAddressIssues, shelfCursor, validateShelfSearch, type ShelfSearch } from '../../library/shelf-params';
 import { LibraryPresentationBoundary } from '../../library/shelf-preferences-current';
+import { AssetLibrary } from '../../library/asset-library';
 import { readCurrentShelfPreferences } from '../../settings/shelf-preferences-current';
 import type { ShelfPreferenceSnapshot } from '../../library/settings-adapter';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 
 type LibrarySearch = ShelfSearch & {
+  assets?: 1;
   labelResult?: string;
   undoKey?: string;
   undoLabelId?: string;
@@ -129,6 +131,7 @@ export const Route = createFileRoute('/library/')({
   },
   validateSearch: (search: Record<string, unknown>): LibrarySearch => ({
     ...validateShelfSearch(search),
+    ...(search.assets === 1 || search.assets === '1' ? { assets: 1 as const } : {}),
     ...(typeof search.labelResult === 'string' ? { labelResult: search.labelResult } : {}),
     ...(typeof search.undoKey === 'string' ? { undoKey: search.undoKey } : {}),
     ...(typeof search.undoLabelId === 'string' ? { undoLabelId: search.undoLabelId } : {}),
@@ -142,8 +145,16 @@ export const Route = createFileRoute('/library/')({
   loaderDeps: ({ search }) => {
     const { state, cursor, label, orderBy, direction, type } = validateShelfSearch(search);
     const undoRevision = labelUndoRevisionParam(search.undoRevision);
+    const assets = search.assets === 1;
+    const addressIssues = shelfAddressIssues(search);
+    if (assets) {
+      if (label) addressIssues.push('label');
+      if (state) addressIssues.push('state');
+      if (cursor) addressIssues.push('cursor');
+    }
     return {
-      addressIssues: shelfAddressIssues(search),
+      assets,
+      addressIssues,
       state,
       type,
       cursor,
@@ -161,6 +172,7 @@ export const Route = createFileRoute('/library/')({
   loader: async ({ context, deps }) =>
     loadPrivatePage(context.sessionAccess, async () => {
       if (deps.addressIssues.length) return { addressRecovery: deps.addressIssues };
+      if (deps.assets) return { assetShelf: true as const };
       if (deps.label) {
         const [page, shelfSnapshot] = await Promise.all([
           readLabelShelf({
@@ -203,7 +215,12 @@ export const Route = createFileRoute('/library/')({
   head: ({ match, loaderData }) =>
     pageHead(
       {
-        title: loaderData && 'label' in loaderData ? loaderData.label.name : m.library_heading(),
+        title:
+          loaderData && 'assetShelf' in loaderData
+            ? m.library_asset_library()
+            : loaderData && 'label' in loaderData
+              ? loaderData.label.name
+              : m.library_heading(),
         robots: 'noindex, nofollow',
       },
       pageHeadContext(match.pathname),
@@ -214,6 +231,7 @@ export const Route = createFileRoute('/library/')({
 function LibraryRoute() {
   const rawSearch = Route.useSearch();
   const data = Route.useLoaderData();
+  if ('assetShelf' in data) return <AssetLibrary locale={getLocale()} type={rawSearch.type} />;
   return (
     <LibraryPresentationBoundary data={data} rawSearch={rawSearch} locale={getLocale()} readLabel={readLabelShelf} />
   );
