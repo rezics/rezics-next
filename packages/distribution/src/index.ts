@@ -9,3 +9,4 @@ export * from './private.ts';
 export * from './fab.ts';
 export * from './intake.ts';
 export * from './project.ts';
+export * from './library.ts';

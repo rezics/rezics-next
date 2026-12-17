@@ -2,11 +2,13 @@
 
 The Website, Launcher and [command-line examples](../../examples/assets/README.md) share a package
 [solver](SOLVER.md) and [file transfer](ARTIFACTS.md) library. Other clients can use either part
-independently. The package has no installation directory, user session or platform requirements.
+independently. The portable entry has no installation directory, user session or platform requirements.
+The optional local folder adapter needs a Node-compatible filesystem.
 [Catalogue](../definitions/README.md#creative-assets-and-packages) owns identity and evidence.
 A host decides what it trusts, where it may install and whether it can handle the chosen versions.
 
-Prepare Catalogue drafts from [local files and components](INTAKE.md) or
+Keep a [local library](LOCAL.md) of your own folders, find duplicate files and track which projects
+refer to the same bytes. Prepare Catalogue drafts from [selected files and components](INTAKE.md) or
 [anonymous Fab metadata](FAB.md). A [project snapshot](PROJECT.md) pins a resolved selection,
 reviews license and file evidence and compares revisions. These entry points also work without a Launcher.
 

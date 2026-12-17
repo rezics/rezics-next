@@ -1,7 +1,7 @@
 # Keep a project’s asset selection and review updates
 
 Use [the local project command](../../examples/assets/project.ts) or import `@rezics/distribution/project`.
-A project records a particular Catalogue selection and any selected test shop orders. Keep it under the
+A project records a Catalogue selection, selected test shop orders and optional local files. Keep it under the
 same access controls as the buyer’s history. No command signs in, downloads or installs anything.
 
 ## Capture a selection
@@ -36,6 +36,13 @@ through current orders in the supplied pages. Missing pages can leave missing pr
 no order filter the project includes all supplied orders, including refunded history. Duplicate
 orders and multiple current purchases for the same offer are rejected.
 
+Use `--local FILE` alone or alongside the other sources for materials without a published identity.
+Choose an [intake report](INTAKE.md) or a [verified pin list](LOCAL.md#track-project-usage). The project
+keeps up to 2,048 distinct relative paths and their lengths and digests. A path identifies a local slot
+for updates. A rename changes the slot. Replacing bytes at the same path changes its file evidence.
+The paths stay out of generated credit lines. The audit flags each `local:<path>` for a rights review.
+Attaching identical bytes to a purchase cannot extend its terms to a local slot.
+
 A snapshot holds the exact package lock, contents, per-Subject revision, disclosed license names and
 plain HTTPS license links, SHA-256 and size pins, buyer terms and delivery observations. The full
 resolved report adds solver edges. A bare distribution manifest leaves prerequisite evidence unknown.
@@ -56,7 +63,9 @@ different Subject by matching its title, product or digest.
 
 Use `--intake "$REPORT"` on audit to compare an [intake report](INTAKE.md) against file pins.
 The grouped file list retains each source reference, even when several licenses describe the
-same bytes. Paths come only from the supplied report. A missing encoding may be an unused alternative.
+same bytes. Alternatively, pass `--library "$INDEX"` to audit against the latest saved
+[local library](LOCAL.md) inventory. Its report identifies the index revision and omitted mirrors.
+Refresh sources first. Paths come only from the supplied evidence. A missing encoding may be an unused alternative.
 The project tool never opens a path mentioned in a document.
 
 For a credit draft, review each title and license first. Enter the exact required credit in a
