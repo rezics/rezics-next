@@ -113,6 +113,35 @@ occupied. Final capture releases unused value. Release or expiry frees eligible 
 allocation remains protected until settlement or a fenced abort. Capture, release, expiry and funds checks serialize
 at the protected position. Policy-restricted units preserve their restrictions through refunds and transfers.
 
+## Test asset sales
+
+Use the [development asset shop](asset-shop.md) to provision a book and follow a purchase through Wallet.
+
+The [native asset sale ledger](../services/kernel/src/economy/storage/asset-sale.ts) accepts a transferable
+test asset in one `test:` book in development or test. Commerce locks the order and supplies its original
+buyer, price, creator shares, fee policy and cumulative refunds. The order change and all transfers use the
+same database transaction. A failure rolls back the entire change, including any earlier creator transfers.
+A retry uses the original order, refund and recipient identities to recover the same journal transactions.
+
+For example, bind book `test:assets`, asset `points`, node `b`, mode `test`, escrow namespace
+`33545f19-18a3-4260-b167-b573aa5d2376` and fee account `cd44a652-06db-4d93-b552-7962ce7c2571`.
+The owner supplies two distinct UUIDv4 values. The escrow namespace derives one UUIDv5 wallet per order.
+Neither escrow nor fee wallets are routed user accounts. Ordinary wallet requests cannot spend from them.
+Keep these bindings fixed while an order is open.
+
+A purchase locks current direct Economy admission for the buyer and each creator and moves the full price
+into that order's escrow. While pending, a refund checks the buyer's admission and returns at most the
+remaining balance to that wallet. A full refund ends the obligation. Settlement checks each creator's
+admission and distributes only the unrefunded price. Failed admission leaves funds in escrow.
+
+Deduct the platform fee in basis points, rounding down to a minor unit. Divide the remainder among one to
+eight distinct creators whose positive shares total 10,000 basis points. Round each share down and give
+the leftover units to the largest fractional remainders, breaking ties by ascending account ID. For example,
+a price of 100 units, an 11-unit refund and a 10% fee leave 81 units after the 8-unit fee. A 25% and 75%
+split pays 20 and 61 units. Each positive payment supplies its journal UUID for the recipient's private
+Wallet statement. Zero shares need no transfer. These wallet credits finish the test sale without creating
+a second creator payable or invoking an external payout.
+
 ## Points and promotional credit
 
 One immutable programme version owns one asset, an issuance source, enrolled award recipients and an outstanding
