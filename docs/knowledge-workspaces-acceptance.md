@@ -92,6 +92,10 @@ Each scenario includes native API observations first, then the browser where use
 5. One source targets another document that later becomes unreadable. Source render, API and export withhold target
    attributes/IDs/snippets and show only the permitted unavailable citation marker. Exact-source provenance and
    public projection digests are not misrepresented as byte-identical.
+6. Paste a published [Conversation](conversations.md) message link into the reference editor. Inspect just the
+   selected message and speaker, publish the document, then open that exact message from the reader. A private
+   identifier or a different revision must fail. Withdraw the Conversation and reopen the Knowledge document.
+   The public target and fallback disappear. Restoring the private notebook preserves the original locator.
 
 ### Mathematical learning as a structural example
 

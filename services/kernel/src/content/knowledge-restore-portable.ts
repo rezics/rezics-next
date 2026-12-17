@@ -174,7 +174,7 @@ export function remapKnowledgeRestore(
     snapshot,
     references: references.map((reference) => {
       const { target } = reference;
-      if (!target || target.kind === 'subject') return reference;
+      if (!target || target.kind === 'subject' || target.kind === 'conversation') return reference;
       const destination = bySourceId.get(target.documentId);
       if (!destination) return reference;
       if (target.kind === 'document')

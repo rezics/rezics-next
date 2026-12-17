@@ -274,3 +274,97 @@ test('an owner previews the anonymous projection without publishing and must rev
   const live = await fixture.call('GET', publicPath(source.documentId), undefined, { anonymous: true });
   expect(live.value.document.publicationId).toBe(newer.publicationId);
 });
+
+test('a Knowledge citation discloses only an exact released turn and loses its public fallback on withdrawal', async () => {
+  const accountId = fixture.author.actor.accountId;
+  const base = `/v1/accounts/${accountId}/conversations`;
+  const draft = await fixture.command(
+    base,
+    {
+      conversation: {
+        version: 'rezics-conversation-v1',
+        title: 'Private exchange',
+        participants: [{ id: 'bot', kind: 'agent', displayName: 'Responder' }],
+        messages: [
+          { id: 'answer', participantId: 'bot', body: fromPlainText('Conversation text stays with its publication') },
+        ],
+      },
+    },
+    200,
+  );
+  const path = `${base}/${draft.id}`;
+  const review = {
+    expectedRevisionId: draft.revisionId,
+    selection: { title: 'Shared exchange', anonymous: true, edited: false, messageIds: ['answer'] },
+  };
+  const preview = await fixture.command(path + '/preview', review, 200);
+  const release = await fixture.command(
+    path + '/publish',
+    {
+      ...review,
+      previewSha256: preview.previewSha256,
+      expectedPublicationId: null,
+      permissionConfirmed: true,
+    },
+    200,
+  );
+
+  const { subject } = await fixture.command('/v1/subjects', {
+    type: 'skos:Concept',
+    labels: { en: 'Conversation evidence' },
+  });
+  const notebook = await fixture.command('/v1/knowledge/notebooks', { subjectId: subject.id, title: 'Sources' });
+  const target = {
+    kind: 'conversation' as const,
+    conversationId: release.publicId,
+    revisionId: release.publicationId,
+    messageId: 'm1',
+  };
+  const references: KnowledgeReference[] = [
+    { id: 'turn', role: 'cites', target },
+    { id: 'private', role: 'cites', target: { ...target, messageId: 'answer' } },
+    { id: 'wrong', role: 'uses', target: { ...target, revisionId: crypto.randomUUID() } },
+  ];
+  const source = await fixture.command(`/v1/knowledge/notebooks/${notebook.notebookId}/documents`, {
+    ...input('Analysis'),
+    body: citationBody(references),
+    references,
+    expectedStructureRevisionId: notebook.structureRevisionId,
+    parentPlacementId: null,
+  });
+  const own = `/v1/accounts/${accountId}/knowledge/notebooks/${notebook.notebookId}/documents/${source.documentId}`;
+  const projection = await fixture.call('GET', previewPath(own, source.revisionId));
+  expect(projection.status).toBe(200);
+  const disclosed = [references[0], { ...references[1], target: null }, { ...references[2], target: null }];
+  expect(projection.value.document.references).toEqual(disclosed);
+  await fixture.command(
+    publicationPath(source.documentId),
+    {
+      expectedHeadRevisionId: source.revisionId,
+      expectedPublicationId: null,
+      revisionId: source.revisionId,
+      previewSha256: projection.value.previewSha256,
+    },
+    200,
+  );
+
+  const read = () =>
+    fixture.call('GET', publicPath(source.documentId, source.revisionId), undefined, { anonymous: true });
+  const live = await read();
+  expect(live.status).toBe(200);
+  expect(live.value.document.references).toEqual(disclosed);
+  const body = Buffer.from(live.value.document.canonicalBytes, 'base64').toString('utf8');
+  expect(body).toContain(changedFallback);
+  expect(body).not.toContain(privateFallback);
+  expect(body).not.toContain('Conversation text stays with its publication');
+
+  await fixture.command(path + '/withdraw', { expectedPublicationId: release.publicationId }, 200);
+  const withdrawn = await read();
+  expect(withdrawn.status).toBe(200);
+  expect(withdrawn.value.document.references).toEqual(references.map((item) => ({ ...item, target: null })));
+  expect(JSON.stringify(withdrawn.value)).not.toContain(release.publicId);
+  expect(Buffer.from(withdrawn.value.document.canonicalBytes, 'base64').toString('utf8')).not.toContain(
+    changedFallback,
+  );
+  expect((await fixture.call('GET', own)).value.document.references).toEqual(references);
+});

@@ -1,12 +1,20 @@
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import type { KernelClient } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
+import { parseConversation } from '@rezics/document/conversation';
 import { admitKnowledgePrivateHead } from './private-knowledge';
 import { readKnowledgePublicDocument } from './public-read';
 import { referenceBlock, type KnowledgeReferenceTarget } from './reference-model';
 
 /** Ready sha256 is immutable citation source identity, not the digest of a redacted display body. */
 export type ReferenceInspection =
+  | {
+      state: 'turn';
+      target: Extract<KnowledgeReferenceTarget, { kind: 'conversation' }>;
+      title: string;
+      speaker: string;
+      body: DocumentSnapshot;
+    }
   | {
       state: 'ready';
       documentId: string;
@@ -34,6 +42,32 @@ export async function inspectKnowledgeReference(
 ): Promise<ReferenceInspection> {
   const target = input.target;
   if (target.kind === 'subject') return { state: 'unavailable' };
+  if (target.kind === 'conversation') {
+    if (input.notebookId !== null) return { state: 'unavailable' };
+    const result = await client.conversations({ id: target.conversationId }).get({
+      query: { revisionId: target.revisionId },
+      fetch: { cache: 'no-store', redirect: 'manual' },
+    });
+    const publication = result.data;
+    if (
+      result.status !== 200 ||
+      result.error ||
+      !publication ||
+      publication.id !== target.conversationId ||
+      publication.revisionId !== target.revisionId
+    )
+      return { state: 'unavailable' };
+    try {
+      const conversation = parseConversation(publication.conversation);
+      const turn = conversation.messages.find((m) => m.id === target.messageId);
+      const participant = conversation.participants.find((person) => person.id === turn?.participantId);
+      if (turn && participant)
+        return { state: 'turn', target, title: conversation.title, speaker: participant.displayName, body: turn.body };
+    } catch {
+      // An invalid transcript supplies no target metadata or substitute body.
+    }
+    return { state: 'unavailable' };
+  }
   let citationDigest: string;
   let publicBodyDigest: string | undefined;
   let mediaSelection: KnowledgeMediaSelection;

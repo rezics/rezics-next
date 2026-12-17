@@ -21,13 +21,21 @@ import {
 import { LocalReferencePicker, type LocalReferenceSource } from './reference-local';
 import { inspectPastedReference, referenceAddressLimit } from './reference-paste';
 import { referenceCopy } from './reference-copy';
-import { KnowledgeReferenceList, ReferenceIdentity, referenceControl, referenceInput } from './reference-view';
-import type { ReferenceInspector } from './reference-read';
+import {
+  ConversationTurnPreview,
+  KnowledgeReferenceList,
+  ReferenceIdentity,
+  referenceControl,
+  referenceInput,
+} from './reference-view';
+import type { ReferenceInspector, ReferenceInspection } from './reference-read';
 
 type Entry = {
   id: string;
   role: KnowledgeReference['role'];
-  kind: 'subject' | 'document' | 'revision' | 'unavailable';
+  kind: 'subject' | 'document' | 'revision' | 'conversation' | 'unavailable';
+  conversationId: string;
+  messageId: string;
   subjectId: string;
   documentId: string;
   revisionId: string;
@@ -43,8 +51,10 @@ function entry(reference: KnowledgeReference, draft: ReferenceDraft): Entry {
     role: reference.role,
     kind: target?.kind ?? 'unavailable',
     subjectId: target?.kind === 'subject' ? target.subjectId : '',
-    documentId: target && target.kind !== 'subject' ? target.documentId : '',
-    revisionId: target?.kind === 'revision' ? target.revisionId : '',
+    documentId: target?.kind === 'document' || target?.kind === 'revision' ? target.documentId : '',
+    conversationId: target?.kind === 'conversation' ? target.conversationId : '',
+    messageId: target?.kind === 'conversation' ? target.messageId : '',
+    revisionId: target?.kind === 'revision' || target?.kind === 'conversation' ? target.revisionId : '',
     sha256: target?.kind === 'revision' ? target.sha256 : '',
     blockId: target?.kind === 'revision' ? (target.blockId ?? '') : '',
     sourceBlockId: reference.sourceBlockId ?? '',
@@ -91,11 +101,13 @@ export function KnowledgeReferenceAuthoring({
   const [choosingLocal, setChoosingLocal] = useState(false);
   const [address, setAddress] = useState('');
   const [pasteState, setPasteState] = useState<'idle' | 'loading' | 'invalid' | 'unavailable' | 'ready'>('idle');
+  const [turnPreview, setTurnPreview] = useState<Extract<ReferenceInspection, { state: 'turn' }> | null>(null);
   const pasteSequence = useRef(0);
   const canInspect = !!inspect;
   useLayoutEffect(() => {
     if (!canInspect) setAddress('');
     setPasteState('idle');
+    setTurnPreview(null);
     return () => {
       pasteSequence.current++;
     };
@@ -168,19 +180,27 @@ export function KnowledgeReferenceAuthoring({
     pasteSequence.current++;
     setAddress(value);
     setPasteState('idle');
+    setTurnPreview(null);
   }
   async function fillTarget() {
-    if (!inspect || disabled || editing?.kind !== 'revision' || pasteState === 'loading') return;
+    if (
+      !inspect ||
+      disabled ||
+      (editing?.kind !== 'revision' && editing?.kind !== 'conversation') ||
+      pasteState === 'loading'
+    )
+      return;
     const ticket = ++pasteSequence.current;
     setPasteState('loading');
-    const result = await inspectPastedReference(address, window.location.origin, locale, inspect);
+    const result = await inspectPastedReference(address, window.location.origin, locale, inspect, editing.kind);
     if (ticket !== pasteSequence.current || disabledRef.current) return;
     setPasteState(result.state);
     if (result.state !== 'ready') return;
     const { target } = result;
+    if ('turn' in result) setTurnPreview(result.turn ?? null);
     setEditing((current) =>
-      current?.id === editing.id && current.kind === 'revision'
-        ? { ...current, ...target, blockId: target.blockId ?? '' }
+      current?.id === editing.id && current.kind === target.kind
+        ? { ...current, ...target, blockId: target.kind === 'revision' ? (target.blockId ?? '') : '' }
         : current,
     );
     setAddress('');
@@ -218,7 +238,7 @@ export function KnowledgeReferenceAuthoring({
         <span className="block text-sm font-medium">{title}</span>
         <Input
           id={`${fields}-${name}`}
-          ref={name === 'subjectId' || name === 'documentId' ? entryInputRef : undefined}
+          ref={name === 'subjectId' || name === 'documentId' || name === 'conversationId' ? entryInputRef : undefined}
           className={referenceInput}
           value={editing![name]}
           maxLength={maxLength}
@@ -249,7 +269,12 @@ export function KnowledgeReferenceAuthoring({
           onValueChange={(value) => {
             setInvalid(false);
             if (name === 'kind') changeAddress('');
-            setEditing({ ...editing!, [name]: value ?? '' });
+            const changedIdentity = name === 'kind' && (value === 'conversation' || editing!.kind === 'conversation');
+            setEditing({
+              ...editing!,
+              ...(changedIdentity ? { revisionId: '', conversationId: '', messageId: '' } : {}),
+              [name]: value ?? '',
+            });
           }}
         >
           <SharedSelect.SelectTrigger
@@ -280,15 +305,17 @@ export function KnowledgeReferenceAuthoring({
         ? null
         : e.kind === 'subject'
           ? { kind: e.kind, subjectId: e.subjectId }
-          : e.kind === 'document'
-            ? { kind: e.kind, documentId: e.documentId }
-            : {
-                kind: e.kind,
-                documentId: e.documentId,
-                revisionId: e.revisionId,
-                sha256: e.sha256,
-                ...(e.blockId ? { blockId: e.blockId } : {}),
-              },
+          : e.kind === 'conversation'
+            ? { kind: e.kind, conversationId: e.conversationId, revisionId: e.revisionId, messageId: e.messageId }
+            : e.kind === 'document'
+              ? { kind: e.kind, documentId: e.documentId }
+              : {
+                  kind: e.kind,
+                  documentId: e.documentId,
+                  revisionId: e.revisionId,
+                  sha256: e.sha256,
+                  ...(e.blockId ? { blockId: e.blockId } : {}),
+                },
     );
     if (target === undefined) {
       setInvalid(true);
@@ -398,6 +425,7 @@ export function KnowledgeReferenceAuthoring({
                   { value: 'subject', label: copy.subject },
                   { value: 'document', label: copy.live },
                   { value: 'revision', label: copy.exact },
+                  { value: 'conversation', label: copy.turn },
                 ])}
                 {select(
                   'role',
@@ -423,7 +451,7 @@ export function KnowledgeReferenceAuthoring({
                   }}
                 />
               )}
-              {editing.kind === 'revision' && inspect && !choosingLocal && (
+              {(editing.kind === 'revision' || editing.kind === 'conversation') && inspect && !choosingLocal && (
                 <Field className="min-w-0">
                   <FieldLabel htmlFor={`${fields}-address`}>{copy.paste}</FieldLabel>
                   <Textarea
@@ -439,10 +467,13 @@ export function KnowledgeReferenceAuthoring({
                     aria-invalid={pasteState === 'invalid'}
                     onChange={(event) => changeAddress(event.currentTarget.value)}
                   />
+                  {turnPreview && <ConversationTurnPreview result={turnPreview} locale={locale} />}
                   <p id={`${fields}-paste-hint`} className="text-sm text-muted-foreground">
-                    {copy.pasteHint}
+                    {editing.kind === 'conversation' ? copy.turnHint : copy.pasteHint}
                   </p>
-                  {pasteState === 'invalid' && <p role="alert">{copy.pasteInvalid}</p>}
+                  {pasteState === 'invalid' && (
+                    <p role="alert">{editing.kind === 'conversation' ? copy.turnInvalid : copy.pasteInvalid}</p>
+                  )}
                   <Button
                     type="button"
                     variant="outline"
@@ -457,11 +488,17 @@ export function KnowledgeReferenceAuthoring({
                   {pasteState === 'ready' && <p role="status">{copy.pasteReview}</p>}
                 </Field>
               )}
-              {editing.kind === 'subject'
-                ? field('subjectId', copy.subjectId, 36)
-                : editing.kind !== 'unavailable'
-                  ? field('documentId', copy.documentId, 36)
-                  : null}
+              {editing.kind === 'subject' ? (
+                field('subjectId', copy.subjectId, 36)
+              ) : editing.kind === 'conversation' ? (
+                <>
+                  {field('conversationId', copy.conversationId, 36)}
+                  {field('revisionId', copy.revisionId, 36)}
+                  {field('messageId', copy.messageId, 80)}
+                </>
+              ) : editing.kind !== 'unavailable' ? (
+                field('documentId', copy.documentId, 36)
+              ) : null}
               {editing.kind === 'revision' ? (
                 <>
                   {field('revisionId', copy.revisionId, 36)}
@@ -480,9 +517,14 @@ export function KnowledgeReferenceAuthoring({
               <p className="text-sm text-muted-foreground">
                 {editing.kind === 'revision' ? copy.exactHint : editing.kind === 'document' ? copy.liveHint : null}
               </p>
-              {invalid ? <p role="alert">{copy.invalid}</p> : null}
+              {invalid ? <p role="alert">{editing.kind === 'conversation' ? copy.turnInvalid : copy.invalid}</p> : null}
               <div className="flex flex-wrap gap-3">
-                <Button type="button" className={referenceControl} disabled={!!address || choosingLocal} onClick={apply}>
+                <Button
+                  type="button"
+                  className={referenceControl}
+                  disabled={!!address || choosingLocal}
+                  onClick={apply}
+                >
                   {copy.apply}
                 </Button>
                 <Button type="button" variant="outline" className={referenceControl} onClick={finishEntry}>
@@ -500,9 +542,11 @@ export function KnowledgeReferenceAuthoring({
                     ? copy.unavailable
                     : reference.target.kind === 'subject'
                       ? copy.subject
-                      : reference.target.kind === 'document'
-                        ? copy.live
-                        : copy.exact;
+                      : reference.target.kind === 'conversation'
+                        ? copy.turn
+                        : reference.target.kind === 'document'
+                          ? copy.live
+                          : copy.exact;
                 return (
                   <li key={reference.id} className="min-w-0 py-3">
                     <div className="min-w-0 space-y-2">

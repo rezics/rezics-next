@@ -230,3 +230,64 @@ test('public exact citation compares immutable source digest while showing only 
     ).state,
   ).toBe('unavailable');
 });
+
+test('a conversation link admits one exact released message without a private or newer revision fallback', async () => {
+  const { inspectPastedReference } = await import('../src/knowledge/reference-paste');
+  const target = {
+    kind: 'conversation' as const,
+    conversationId: crypto.randomUUID(),
+    revisionId: crypto.randomUUID(),
+    messageId: 'm2',
+  };
+  const response = {
+    id: target.conversationId,
+    revisionId: target.revisionId,
+    anonymous: true,
+    edited: false,
+    excerpt: true,
+    conversation: {
+      version: 'rezics-conversation-v1',
+      title: 'Discussion',
+      participants: [{ id: 'p1', kind: 'agent', displayName: 'Agent 1' }],
+      messages: [
+        { id: 'm1', participantId: 'p1', body: fromPlainText('Other turn') },
+        { id: 'm2', participantId: 'p1', body: fromPlainText('Cited turn') },
+      ],
+    },
+  };
+  const { client, calls } = clientFor(() => Response.json(response));
+  const inspect = (q: Parameters<typeof inspectKnowledgeReference>[1]) =>
+    inspectKnowledgeReference(client, q, { accountId, authorization });
+  const origin = 'https://reader.test';
+  const link = `/en/conversations/${target.conversationId}?revisionId=${target.revisionId}#message-m2`;
+  const check = (address: string) => inspectPastedReference(address, origin, 'en', inspect, 'conversation');
+  for (const invalid of [
+    'https://elsewhere.test' + link,
+    link.replace(target.conversationId, documentId),
+    link + '?block=b1',
+    link.replace('/en/', '/en/../en/'),
+    link.split('#')[0]!,
+  ]) {
+    expect((await check(invalid)).state).toBe('invalid');
+  }
+  expect((await inspect({ target, locale: 'en', notebookId })).state).toBe('unavailable');
+  expect(calls).toHaveLength(0);
+
+  const result = await check(origin + link);
+  expect(result).toMatchObject({
+    state: 'ready',
+    target,
+    turn: { state: 'turn', speaker: 'Agent 1', title: 'Discussion' },
+  });
+  expect(JSON.stringify(result)).toContain('Cited turn');
+  expect(JSON.stringify(result)).not.toContain('Other turn');
+  expect(calls).toHaveLength(1);
+  const requested = new URL(calls[0]!.url);
+  expect(requested.pathname).toBe('/v1/conversations/' + target.conversationId);
+  expect(requested.searchParams.get('revisionId')).toBe(target.revisionId);
+  expect(calls[0]!.headers.has('authorization')).toBe(false);
+  expect((await check(link.replace('message-m2', 'message-m3'))).state).toBe('unavailable');
+  response.revisionId = crypto.randomUUID();
+  expect((await check(link)).state).toBe('unavailable');
+  expect(calls).toHaveLength(3);
+});

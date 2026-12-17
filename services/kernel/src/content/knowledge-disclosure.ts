@@ -6,6 +6,7 @@ import {
 } from '@rezics/definitions/knowledge-media';
 import { prepareKnowledgeSubjectDisclosure } from './knowledge-subject-disclosure.ts';
 import { snapshot } from './reads.ts';
+import { publicConversationTurnVisible } from './conversation-reads.ts';
 import { routeOf } from '../route/route.ts';
 import type { AccountActor } from '../request/access.ts';
 import { knowledgePublicSelection } from './knowledge-store.ts';
@@ -37,6 +38,14 @@ async function referenceVisible(
     const visible = await prepareKnowledgeSubjectDisclosure(deps, [target.subjectId], context);
     return visible();
   }
+  if (target.kind === 'conversation')
+    return publicConversationTurnVisible(
+      deps,
+      target.conversationId,
+      target.revisionId,
+      target.messageId,
+      context.deadline,
+    );
   const route = routeOf(target.documentId);
   if (route === null) return false;
   const revisionId = target.kind === 'revision' ? target.revisionId : undefined;
@@ -86,7 +95,7 @@ export async function projectKnowledgePublicBody(
   const isPendingTarget = (target: KnowledgeReferenceTarget | null) =>
     pendingSelection !== undefined &&
     target !== null &&
-    target.kind !== 'subject' &&
+    (target.kind === 'document' || target.kind === 'revision') &&
     target.documentId === pendingSelection.documentId &&
     (target.kind === 'document' ||
       (target.revisionId === pendingSelection.revisionId &&
