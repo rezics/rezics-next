@@ -18,6 +18,7 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./conversation": "./src/conversation.ts",
     "./atlas": "./src/atlas.ts",
     "./templates": "./src/templates.ts",
     "./template-library": "./src/template-library.ts",

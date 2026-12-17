@@ -271,3 +271,7 @@ its existing native Zone scopes. [Community](../../services/kernel/src/community
 
 Object storage, image delivery and production moderation operations require configured services. Isolated repository
 acceptance proves lifecycle and disclosure behavior; private operational setup remains external.
+
+## Native conversation publication
+
+[Conversations](../conversations.md) coordinates Content storage, publication and exact reads, Semantic model identities, Studio import and reading, and the portable agent workflow. Accept an imported multi-speaker exchange with two answer branches, model and topic references. Review an anonymous excerpt, publish, discover through the correct model, cite the exact answer, fork privately and withdraw. Verify hidden turns, old citations, change conflicts, owner isolation and account erasure through the native contract. Check the reader and publisher journeys separately. Live inference and Messaging delivery remain distinct operations.
