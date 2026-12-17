@@ -34,6 +34,25 @@ unsupported fields may be absent. Files and links are never fetched. Plain text 
 breaks. AI transcripts use the shared Markdown reader with a literal text fallback. Treat exports as claims.
 The `sourceModelName` of one reply says nothing about the other replies.
 
+## Prepare an excerpt before upload
+
+Keep the original on the author's machine. Run `project` to create a second portable record with
+only the approved turns. Inspect the resulting [native example](echo-public.json) before proceeding.
+This operation works offline. Only the projected record is used by the remaining examples.
+
+```sh
+jq '{conversation,selection:{
+  title:"How far away is an echo?",anonymous:true,edited:true,messageIds:["m1","m2"],
+  replacements:[{find:"by my house on Hawthorn Road",replace:"nearby"}]
+}}' "$review/import.json" > "$review/project.json"
+bun examples/conversations/cli.ts project < "$review/project.json" > "$review/excerpt.json"
+jq .conversation "$review/excerpt.json"
+```
+
+Aliases replace all participant identities. Model and application links, topic IDs and visible words
+survive. Local projection does not verify Subjects or grant publication rights. Preserve the
+`excerpt` and `edited` markers on subsequent edits.
+
 ## Match a real model
 
 Set `REZICS_ORIGIN` to the Kernel's bare HTTPS origin or an HTTP loopback development origin. After a model
@@ -43,7 +62,10 @@ label is found in source evidence, search the Catalogue for candidates.
 jq -n --arg text "$MODEL_LABEL" '{text:$text,language:"en"}' | bun examples/conversations/cli.ts resolve
 ```
 
-Check IDs, type, provenance and version before editing the imported JSON. In each message's `generation`,
+Use `inspect` with a candidate `subjectId` to check its exact ID, type, revision and up to ten
+statements per supported identity property. Compare the source model label to the version, developer
+and `rezics:releaseOfAIModel` evidence. Watch for deprecated ranks or missing links. Resolve discrepancies
+before editing the imported JSON. In each message's `generation`,
 put the model Subject UUID in `modelSubjectId`, an exact release in `modelReleaseSubjectId` and the application in
 `applicationSubjectId`. Keep `provenance` as `imported` for recorded evidence or `declared` for a publisher claim.
 If the evidence identifies only an application, leave the model unlinked. Use `subjectIds` on the turn or
@@ -60,12 +82,11 @@ sending it so the same command can be replayed after an uncertain response.
 ```sh
 export REZICS_CONVERSATION_ACCESS=draft
 jq --arg key "$(bun -e 'console.log(crypto.randomUUID())')" \
-  '{key:$key,conversation}' "$review/import.json" > "$review/create.json"
+  '{key:$key,conversation}' "$review/excerpt.json" > "$review/create.json"
 bun examples/conversations/cli.ts create < "$review/create.json" > "$review/draft.json"
 jq '{id,expectedRevisionId:.revisionId,selection:{
-  title:"How far away is an echo?",
-  anonymous:true,edited:true,messageIds:["m1","m2"],
-  replacements:[{find:"on Hawthorn Road",replace:"nearby"}]
+  title:.conversation.title,
+  anonymous:true,edited:true,messageIds:[.conversation.messages[].id]
 }}' "$review/draft.json" > "$review/selection.json"
 bun examples/conversations/cli.ts preview < "$review/selection.json" > "$review/preview.json"
 jq . "$review/preview.json"
@@ -77,8 +98,9 @@ publication also carries the source, description, available photos or file links
 other metadata if supplied. Review every field, including the URLs and visible summary, even when the selected
 turns are harmless.
 
-Replacements match literal strings within individual text nodes in a single pass. A match cannot span separate
-formatting runs. Give priority to longer matches. A replacement never becomes another search term. Up to 32 pairs
+Replacements match literal strings in a single pass, including names split across adjacent formatting
+runs. Paragraph boundaries and embedded breaks end a match. Longer matches take priority. A replacement
+never becomes another search term. Up to 32 pairs
 are supported, with 1–256 characters to find and 0–256 to replace. Edit the private source for changes outside
 the projection rules. Use `update` with `id`, `expectedRevisionId`, `key` and the complete revised `conversation`.
 Review again after any edit. Keeping a selected turn private can also remove context from later turns.
@@ -105,7 +127,30 @@ The public ID and revision pin are separate from the private IDs. A stale precon
 read and preview. Replacing or withdrawing a publication hides the old pin. A new draft leaves the public version
 unchanged. To withdraw, call `withdraw` with a new key, the private `id` and the current `expectedPublicationId`.
 To permanently discard an unpublished draft, the account must also enable `REZICS_CONVERSATION_DISCARD=1`
-and provide `discardConfirmed:true`, `id`, `expectedRevisionId` and a new key to `discard`.
+and provide `discardConfirmed:true`, `id`, `expectedRevisionId` and a new key to `discard`. Take the expected
+revision from the withdrawal receipt or the latest draft read.
+
+## Append one question privately
+
+An agent can add messages without resending earlier text. Each new message needs an unused ID, a speaker
+and a native Document. The following example continues the first answer. For an alternative answer to
+the first question, use `parentId:"m1"` and the appropriate speaker. Include a `participants` array only
+for newly introduced speakers.
+
+```sh
+jq --arg key "$(bun -e 'console.log(crypto.randomUUID())')" '
+  {key:$key,id,expectedRevisionId:.revisionId,messages:[{
+    id:"m3",participantId:"p1",parentId:"m2",
+    body:{version:"rezics-document-v1",profile:"blocks",doc:{type:"doc",content:[
+      {type:"paragraph",attrs:{id:"b1"},content:[{type:"text",text:"How would you check that estimate?"}]}
+    ]}}
+  }]}' "$review/receipt.json" > "$review/append.json"
+bun examples/conversations/cli.ts append < "$review/append.json" > "$review/appended.json"
+jq '{id}' "$review/appended.json" | bun examples/conversations/cli.ts draft > "$review/updated.json"
+```
+
+Use the resulting draft to build the next selection. The published two-turn excerpt stays unchanged
+until another authorized preview is published.
 
 ## Retrieve a useful branch
 
@@ -117,6 +162,9 @@ and provide `discardConfirmed:true`, `id`, `expectedRevisionId` and a new key to
   ancestry. Supply the local `agentId` to include that agent's own turns and replies or structured addresses to
   it. Include specific extra message IDs with `include`. The default budget is 16 messages and 16,000 UTF-16 text
   units. A limit of 100 messages and 64,000 units applies. The client selects text after authorized retrieval.
+- `draft_find` and `draft_context` apply these same selections to a private draft using the `id` and
+  `revisionId` returned by `list`. A changed draft requires a new selection. The host reads the authorized
+  snapshot and passes only the selected results into the agent's context.
 - `fork` uses the same three IDs to prepare a local branch with exact provenance. Review it before saving with
   `create`. Export `.conversation` from `get` or `draft` for a portable native file.
 
@@ -144,7 +192,7 @@ the working directory. The process reads newline-delimited JSON-RPC and accepts 
 The tool name is the CLI verb prefixed with `conversation_`. The import tool accepts an inline `source` string.
 Use `bun examples/conversations/cli.ts tools` for currently available input schemas.
 
-No origin enables local import only. With an origin, `read` is the default. Supplying the account credentials
-also permits private reads and preview. Grant `draft` to save or update drafts, and `publish` to allow publication
+With no configured origin, only local import and projection are available. With an origin, `read` is the default. Supplying the account credentials
+also permits private reads and preview. Grant `draft` to save, append or update drafts, and `publish` to allow publication
 and withdrawal. A grant controls which tools the caller can invoke during that session. Use the least authority
 needed and keep publication disabled until the intended recipient and content are authorized.

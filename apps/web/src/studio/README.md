@@ -15,9 +15,15 @@ public replies. For an individual Book's publication history, use Insights.
 ## Conversations
 
 Open **Conversations** in Studio to resume a private [Conversation](../../../../docs/conversations.md).
-Start with a single exported chat or write messages manually. Apply each turn to the working copy,
-then choose **Save privately**. Use **Edit message and references** on an AI response to link its model,
-release or application. Keep models mentioned in the text under **Topics discussed**.
+Start with a single exported chat or write messages manually. Apply each turn to the working copy.
+Use **Edit message and references** on an AI response to link its model, release or application.
+Keep models mentioned in the text under **Topics discussed**.
+
+Choose **Save privately** to keep the entire working copy. To leave sensitive turns off the server,
+choose **Review before saving**. Select a branch, replace sensitive words and choose **Preview on
+this device**. Check the title, text, links and Subject associations. Choose **Save only this version
+privately** to send just that copy to REZICS. Keep the original export on your device if you need
+it again. Publication requires a separate review.
 
 Choose a saved version and select turns or a branch. Anonymous review starts enabled. Review every page
 of the proposed public transcript, including the title, model labels and references. Export the preview to

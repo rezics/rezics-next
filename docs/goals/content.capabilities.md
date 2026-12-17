@@ -411,3 +411,15 @@ bunx oxfmt --check docs/goals/content.capabilities.md specs/content-user-cases-o
 This checks every declared literal scenario fails with exactly the missing-driver error, with no skipped cases.
 It advances only **specified red**, never **user-case acceptance passed**. A future registered driver must pass the
 suite through real production boundaries before the capability advances; promotion needs recorded revision evidence.
+
+## Conversation publication
+
+The [native journey](../conversations.md) spans draft authority, model identity, excerpt review,
+discovery, exact citation, continuation and withdrawal. Source cases cover
+[imports](../../packages/document/tests/conversation-import.test.ts),
+[private projections](../../packages/document/tests/conversation.test.ts),
+[agent permissions](../../packages/client/tests/conversation-agent.test.ts),
+[Kernel publication](../../services/kernel/test/content/knowledge-first-loop.test.ts),
+[Knowledge disclosure](../../services/kernel/test/content/knowledge-publication-preview.test.ts)
+and [saved items](../../services/kernel/test/content/favorites-http.test.ts).
+Composed publisher and independent reader acceptance remains specified red.

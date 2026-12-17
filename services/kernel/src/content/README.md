@@ -1,5 +1,12 @@
 # Content
 
+## Conversation publication
+
+[Conversations](../../../../docs/conversations.md) owns the portable transcript, selection, consent,
+disclosure and revision rules. Content stores the private draft, the current public excerpt and
+Subject role edges. [Knowledge](../../../../docs/knowledge-workspaces.md) and
+[Favorites](private-favorites.md) recheck the publication through Content at read time.
+
 ## Realm Subject discussion
 
 A discussion has one publication place and up to 128 Subjects. The place is Global or a Realm. The Subject identifies

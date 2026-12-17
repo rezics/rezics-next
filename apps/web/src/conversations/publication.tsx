@@ -1,4 +1,9 @@
-import type { ConversationDraft, ConversationSelection } from '@rezics/document/conversation';
+import {
+  projectConversation,
+  type Conversation,
+  type ConversationDraft,
+  type ConversationSelection,
+} from '@rezics/document/conversation';
 import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState } from 'react';
@@ -10,15 +15,17 @@ import { CheckField, TextField } from './fields';
 import { ExportConversation, Transcript } from './transcript';
 
 type Props = {
-  draft: ConversationDraft;
+  source: { draft: ConversationDraft; preview: Preview | undefined; clear: () => void } | { local: Conversation };
   disabled: boolean;
   send: (action: Command) => void;
-  preview: Preview | undefined;
-  clear: () => void;
   cancel: () => void;
 };
-export function Publication({ draft, disabled, send, preview, clear, cancel }: Props) {
-  const { conversation, id, revisionId: expectedRevisionId, publicationId: expectedPublicationId } = draft;
+export function Publication({ source, disabled, send, cancel }: Props) {
+  const [localPreview, setLocalPreview] = useState<Conversation>();
+  const [invalid, setInvalid] = useState(false);
+  const conversation = 'local' in source ? source.local : source.draft.conversation;
+  const preview = 'local' in source ? localPreview : source.preview?.conversation;
+  const previewTitle = 'local' in source ? m.conversation_local_preview() : m.conversation_public_preview();
   const { messages } = conversation;
   const [selection, update] = useState<ConversationSelection>({
     title: conversation.title,
@@ -32,6 +39,30 @@ export function Publication({ draft, disabled, send, preview, clear, cancel }: P
   const selected = new Set(selection.messageIds);
   const replacements = selection.replacements ?? [];
   const change = (patch: Partial<ConversationSelection>) => update({ ...selection, ...patch });
+  function prepare() {
+    if ('draft' in source) {
+      send({ kind: 'preview', id: source.draft.id, expectedRevisionId: source.draft.revisionId, selection });
+      return;
+    }
+    try {
+      setLocalPreview(projectConversation(source.local, selection));
+      setInvalid(false);
+    } catch {
+      setInvalid(true);
+    }
+  }
+  function publish() {
+    if (!('draft' in source) || !source.preview || !permission) return;
+    send({
+      kind: 'publish',
+      id: source.draft.id,
+      expectedRevisionId: source.draft.revisionId,
+      expectedPublicationId: source.draft.publicationId,
+      selection,
+      permissionConfirmed: true,
+      previewSha256: source.preview.previewSha256,
+    });
+  }
   function toggled(messageId: string, checked: boolean) {
     if (checked) selected.add(messageId);
     else selected.delete(messageId);
@@ -40,51 +71,51 @@ export function Publication({ draft, disabled, send, preview, clear, cancel }: P
   return (
     <div ref={top} className="scroll-mt-24">
       {preview ? (
-        <FormSection title={m.conversation_public_preview()} description={m.conversation_review_warning()}>
+        <FormSection title={previewTitle} description={m.conversation_review_warning()}>
           <div className={row}>
             <Button
               type="button"
               variant="outline"
               disabled={disabled}
               onClick={() => {
-                clear();
+                if ('local' in source) setLocalPreview(undefined);
+                else source.clear();
                 confirm(false);
               }}
             >
               {m.contribute_back()}
             </Button>
-            <ExportConversation conversation={preview.conversation} />
+            <ExportConversation conversation={preview} />
           </div>
-          <Transcript conversation={preview.conversation} />
-          {expectedPublicationId && <p className={help}>{m.conversation_replace_warning()}</p>}
-          <CheckField disabled={disabled} label={m.conversation_permission()} value={permission} change={confirm} />
+          <Transcript conversation={preview} />
+          {'draft' in source && source.draft.publicationId && (
+            <p className={help}>{m.conversation_replace_warning()}</p>
+          )}
+          {'draft' in source && (
+            <CheckField disabled={disabled} label={m.conversation_permission()} value={permission} change={confirm} />
+          )}
           <FormActions>
-            <Button
-              type="button"
-              disabled={disabled || !permission}
-              onClick={() =>
-                send({
-                  kind: 'publish',
-                  id,
-                  expectedRevisionId,
-                  expectedPublicationId,
-                  selection,
-                  permissionConfirmed: true,
-                  previewSha256: preview.previewSha256,
-                })
-              }
-            >
-              {m.conversation_publish()}
-            </Button>
+            {'local' in source ? (
+              <Button type="button" disabled={disabled} onClick={() => send({ kind: 'create', conversation: preview })}>
+                {m.conversation_save_excerpt()}
+              </Button>
+            ) : (
+              <Button type="button" disabled={disabled || !permission} onClick={publish}>
+                {m.conversation_publish()}
+              </Button>
+            )}
             <Button type="button" variant="outline" disabled={disabled} onClick={cancel}>
               {m.action_cancel()}
             </Button>
           </FormActions>
         </FormSection>
       ) : (
-        <FormSection title={m.conversation_select()} description={m.conversation_review_warning()}>
+        <FormSection
+          title={'local' in source ? m.conversation_prepare() : m.conversation_select()}
+          description={m.conversation_review_warning()}
+        >
           <TextField
-            label={m.conversation_public_title()}
+            label={'local' in source ? m.thread_title_label() : m.conversation_public_title()}
             value={selection.title}
             change={(title) => change({ title })}
           />
@@ -152,13 +183,14 @@ export function Publication({ draft, disabled, send, preview, clear, cancel }: P
               {selected.size} / {messages.length}
             </span>
           </div>
+          {invalid && <p role="alert">{m.conversation_invalid()}</p>}
           <FormActions>
             <Button
               type="button"
               disabled={disabled || !selection.title.trim() || !selected.size || replacements.some((p) => !p.find)}
-              onClick={() => send({ kind: 'preview', id, expectedRevisionId, selection })}
+              onClick={prepare}
             >
-              {m.conversation_public_preview()}
+              {previewTitle}
             </Button>
             <Button type="button" disabled={disabled} variant="outline" onClick={cancel}>
               {m.action_cancel()}

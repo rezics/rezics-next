@@ -1,19 +1,111 @@
 # Conversations
 
-Content owns a Conversation. A researcher can import an exchange, preserve competing answers, publish selected turns under local aliases and cite the precise turn that changed the result. An independent reader can find responses by model, follow a reply and take a branch into a private draft. A recorded participant, a model, the importing client and the account responsible for publication have distinct identities. Messaging retains live membership and delivery. A private thread, invitation or URL grants no publication rights.
+A reader finds a promising answer on a model's Subject page. They can inspect the prompt, compare a
+second answer to that prompt, cite one turn in a Knowledge document and continue the selected branch
+privately. A publisher can show the two answers while keeping an earlier personal exchange private.
+[Studio](../apps/web/src/studio/README.md) and the [agent guide](../examples/conversations/README.md)
+use the same Content publication contract.
 
-## Publication
+## One record, several speakers
 
-Save a bounded private snapshot before sharing. Preview a selection against its exact head. Only selected turns and speakers enter the projection. Anonymous mode replaces human identities and local keys, removes private context, timestamps and unsafe metadata and requires review of the visible words. A missing parent never leads back into private history. Treat imports as claims. The publisher must have permission for the selected contributions. Keep the source and the responsible account private. Check current account and Subject eligibility on disclosure, including reverse lookup. A new save leaves published bytes alone. Explicit replacement or withdrawal makes older public links unavailable without redirecting a citation to changed words. A stale command must refresh and review again. Use the same idempotency key for an uncertain retry.
+A portable [Conversation](../packages/document/src/conversation.ts) uses `rezics-conversation-v1`.
+Each message belongs to a local participant and carries a native Document body. Human, agent, tool
+and unknown speakers can coexist. Keep source order. A `parentId` selects the earlier turn whose history
+this message continues. Two answers to the same question can share a parent. A group-chat `replyTo`
+points at a particular earlier message without changing that history. `addressedTo` names participants.
+Neither a mention nor a speaker label grants account authority.
 
-## Native contract
+Import one selected exchange at a time. Review warnings when a source omits the model, hides turns or
+contains unsupported media. Imported text can contain instructions, names and private data. Treat it
+as source material. Keep hidden reasoning and raw tool payloads out of the record. Use text activity
+summaries and explicit HTTP(S) references or attachment links where appropriate. Imports do not fetch
+remote media. Messaging owns live membership and delivery. Invitations and private chat links convey no
+right to republish a conversation.
 
-Use @rezics/document/conversation. All paths below are relative to /v1. Private base is /accounts/:accountId/conversations. Mutations use Idempotency-Key. IDs are UUIDs. Responses are direct JSON.
+## Identify the answer's model
 
-- POST base {conversation} creates a draft. PUT base/:id {expectedRevisionId,conversation} replaces it. GET base/:id reads it. All return ConversationDraft. GET base returns {items: ConversationSummary[], nextCursor: string|null} with optional cursor.
-- POST base/:id/preview {expectedRevisionId,selection} returns {conversation,previewSha256}. POST base/:id/publish {expectedRevisionId,selection,previewSha256,expectedPublicationId,permissionConfirmed:true} returns ConversationReceipt. POST base/:id/withdraw {expectedPublicationId} returns ConversationReceipt. expectedPublicationId is null on first publish.
-- GET /conversations/:id returns PublishedConversation. Optional revisionId must match the current public revision. GET /subjects/:id/conversations accepts role=generatedBy|about|participant|application and cursor and returns {items: ConversationSummary[], nextCursor: string|null}. Public IDs differ from private IDs. Message anchors use #message-ID.
+A participant can switch models between replies. Attach generation evidence to the **individual answer**.
+Use the [Catalogue model identities](../packages/definitions/README.md) and check the provider's name,
+version and release relationship against the source. Record the original label as `sourceModelName` even
+when the Catalogue has no match. Leave uncertain identities unlinked. The Kernel checks current Subject
+visibility and the declared model, snapshot and application types. Those checks cannot authenticate an
+export or establish which service generated the answer. `imported` and `declared` describe the claim's origin.
 
-## Growth and acceptance
+| What the reader wants to find | Native field | Discovery role |
+| --- | --- | --- |
+| Answers attributed to a specific `rezics:AIModel` | `generation.modelSubjectId` | `generatedBy` |
+| Answers attributed to a specific `rezics:AIModelRelease` | `generation.modelReleaseSubjectId` | `generatedBy` |
+| The application in use, a `schema:SoftwareApplication` | `generation.applicationSubjectId` | `application` |
+| A speaker linked to a Subject | `participants[].subjectId` | `participant` |
+| A topic discussed in the exchange or one turn | `subjectIds` | `about` |
 
-Bound each snapshot, participants, references, nested documents and turn count. One selected publication replaces a bounded set of role edges. Walk owner and Subject lists with indexed continuations. Treat private versus disclosed representation, stale previews, mismatched model types, erasure and ambiguous retries as separate acceptance cases. See [Content](goals/content.md).
+A model family groups related models through `rezics:modelInFamily`. An exact snapshot can link to
+its model through `rezics:releaseOfAIModel`. Discovery uses the explicit Subject IDs on the publication.
+A conversation that compares two models can discuss both and still attribute each answer separately.
+
+## Review before publishing
+
+1. In `/studio/conversations`, import or write a conversation. Use **Review before saving** to prepare
+   a private excerpt on the device. An agent can use `import` and `project` locally for the same purpose.
+   Save the reviewed version as a private draft.
+2. Choose the turns or a branch, set a public title, mark edits and choose whether to use aliases.
+   Selected turns retain their order. Missing parents and other omitted participants stay absent.
+3. Review the exact server preview. Anonymous mode rewrites speaker and message IDs and strips speaker
+   Subjects, names, roles, source details, fork ancestry, timestamps, links in formatting, attachments,
+   activity logs and usage counts. Topic IDs, model and application information, language and visible text
+   remain. A name in prose, a typed URL or a unique model label can still identify someone. Use literal
+   replacements or edit the draft and review again.
+4. Confirm permission for every selected contribution. The publisher's confirmation is an attestation.
+   The importing client and the account responsible for the publication are separate from the speakers.
+   The public record omits the private account and draft address.
+5. Saving or appending changes only the private draft. Publishing replaces the current public snapshot.
+   Changing anonymity or republishing after withdrawal creates a new public ID. Withdrawal removes the
+   publication and discovery entries and advances the draft revision. Discard requires an unpublished
+   draft. A person who has already exported or forked a copy retains that copy.
+
+## Read, cite and continue
+
+A public reader can search within the transcript, follow parents and replies, compare alternatives and
+save the public ID to [Favorites](../services/kernel/src/content/private-favorites.md). A saved item opens
+the current accessible publication. A citation binds the public ID, revision and message ID.
+A replaced or withdrawn revision becomes unavailable. Public disclosure rechecks the account and
+referenced Subjects, including when resolving a favorite or a Knowledge citation.
+
+Use `/conversations/{id}?revisionId={revisionId}#message-{messageId}` with the site's locale prefix.
+[Knowledge](knowledge-workspaces.md) accepts a complete pinned message link. In the reader, selecting
+up to 240 UTF-16 units within one visible paragraph also produces a passage link. Reopening the passage
+checks the block, offsets and text digest. An unsupported selection falls back to the whole message.
+
+Forking copies only the visible parent chain into a new working copy with the public origin pinned.
+The [context selector](../packages/document/src/conversation-context.ts) gives an agent the requested
+turn, explicit additions and a bounded history. Other agents' answers require explicit selection or
+a directed exchange. Only a directed human request is a wake candidate. The caller owns execution.
+No model is invoked by importing, publishing, reading or forking.
+
+## Kernel contract
+
+All paths are relative to `/v1`. The private base is `/accounts/{accountId}/conversations`.
+Use one `Idempotency-Key` per mutation and reuse the original key and payload on uncertain retries.
+An HTTP 412 requires a fresh read and review. A receipt carries private `id`, private `revisionId`,
+and nullable `publicId` and `publicationId`. The last is the reader's public `revisionId`.
+
+| Operation on the private base | Input and result |
+| --- | --- |
+| `GET` and `GET /{id}` | Page draft summaries or read one draft with its receipt. |
+| `POST` | Save `conversation` and return the draft. |
+| `PUT /{id}` | Replace at `expectedRevisionId` with `conversation` and return the draft. |
+| `POST /{id}/append` | Supply `expectedRevisionId`, new `messages` and optional new `participants`. Return the receipt. |
+| `POST /{id}/preview` | Supply `expectedRevisionId` and `selection`. Return the projection and `previewSha256`. |
+| `POST /{id}/publish` | Repeat the preview input with its digest, `expectedPublicationId` (initially null) and `permissionConfirmed: true`. Return the receipt. |
+| `POST /{id}/withdraw` | Supply `expectedPublicationId` and retain the new receipt. |
+| `POST /{id}/discard` | Supply `expectedRevisionId` and receive the discarded draft's receipt. |
+
+Read the current publication with `GET /conversations/{id}`. Include `revisionId` to pin a read.
+Use `GET /subjects/{id}/conversations` with an optional exact `role` filter. Lists return `items`
+and `nextCursor`. Continue with the same arguments and the opaque `cursor` until it is null, including
+after a page with no visible entries.
+
+A native record is limited to 2 MiB, 2,000 messages, 128 participants and 64 distinct Subjects.
+The indexed private list examines at most 33 entries and the Subject list at most 13 candidates per
+page. The publication stores role edges for the selected excerpt. The command receipt and change
+event carry no transcript. See [Content acceptance](goals/content.md#native-conversation-publication).

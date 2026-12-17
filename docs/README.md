@@ -54,6 +54,10 @@ the chapter and can choose a translation. The essay keeps its author and revisio
 A correction can reach one edition while the other keeps its original citation. The shared
 content and the two editorial decisions are all knowledge worth preserving.
 
+A researcher publishes a [Conversation](conversations.md) with two different answers to one question.
+Each answer links to the model that produced it. A reader can open the exact exchange from a model's
+Subject page, cite one reply in a Knowledge document and continue that branch in private.
+
 ## One centre of knowledge
 
 REZICS connects the work, the people around it and what they know. A platform listing is

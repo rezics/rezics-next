@@ -1,9 +1,10 @@
 import { fromPlainText } from '@rezics/document';
 import { projectConversation, type Conversation } from '@rezics/document/conversation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import { forkHref, readingHref, branchIds } from '../../conversations/addresses';
 import { selectedCitation } from '../../conversations/citation';
+import { Publication } from '../../conversations/publication';
 import { Transcript } from '../../conversations/transcript';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -99,5 +100,33 @@ export const AnonymousBranch: Story = {
       'href',
       forkHref(getLocale(), source, 'm3'),
     );
+  },
+};
+
+// A pre-upload preview must never send the entire private transcript to the draft command.
+const send = fn();
+export const LocalExcerpt: Story = {
+  render: () => <Publication source={{ local: draft }} disabled={false} send={send} cancel={() => {}} />,
+  play: async ({ canvasElement }) => {
+    send.mockClear();
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getAllByRole('button', { name: m.conversation_select_branch() })[1]!);
+    await userEvent.click(canvas.getByRole('button', { name: m.conversation_local_preview() }));
+    await expect(send).not.toHaveBeenCalled();
+    await expect(canvas.getAllByRole('article')).toHaveLength(2);
+    await expect(canvasElement).not.toHaveTextContent('Pilot');
+    await expect(canvasElement).not.toHaveTextContent('Weather model');
+    await expect(canvas.queryByRole('button', { name: m.conversation_publish() })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.conversation_save_excerpt() }));
+    await expect(send).toHaveBeenCalledTimes(1);
+    await expect(send).toHaveBeenCalledWith({
+      kind: 'create',
+      conversation: projectConversation(draft, {
+        title: draft.title,
+        anonymous: true,
+        edited: false,
+        messageIds: ['question', 'second'],
+      }),
+    });
   },
 };

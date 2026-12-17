@@ -2,6 +2,7 @@ import { Type as t, type Static, type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import { parseFilter } from '@rezics/filter';
 import {
+  type Conversation,
   conversationAppendSchema,
   conversationSchema,
   conversationSelectionSchema,
@@ -27,6 +28,33 @@ const role = t.Union([
   t.Literal('application'),
 ]);
 const exact = { id, revisionId: id };
+const contextInput = t.Object(
+  {
+    ...exact,
+    messageId: local,
+    agentId: t.Optional(local),
+    include: t.Optional(t.Array(local, { maxItems: 100 })),
+    limit: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
+    maxCharacters: t.Optional(t.Integer({ minimum: 1, maximum: 64000 })),
+  },
+  closed,
+);
+const findInput = t.Object({ ...exact, text: t.String({ minLength: 1, maxLength: 256 }) }, closed);
+function findMatches(conversation: Conversation, text: string) {
+  const matches = [];
+  for (const message of conversation.messages) {
+    const body = documentText(message.body);
+    const index = body.toLowerCase().indexOf(text.toLowerCase());
+    if (index < 0) continue;
+    matches.push({
+      messageId: message.id,
+      participantId: message.participantId,
+      excerpt: body.slice(Math.max(0, index - 64), index + text.length + 64),
+    });
+    if (matches.length === 50) break;
+  }
+  return matches;
+}
 const command = (key: string) => ({ headers: { 'idempotency-key': JSON.stringify(key) } });
 
 export class ConversationAgentError extends Error {}
@@ -120,6 +148,12 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
         .get({ query: revisionId ? { revisionId } : {} }),
     );
   }
+  async function privateRevision(id: string, revisionId: string) {
+    const draft = result(await author()({ id }).get());
+    if (draft.id !== id || draft.revisionId !== revisionId)
+      throw new ConversationAgentError('Stale private draft. Reload its revision before selecting context.');
+    return draft.conversation;
+  }
   const tools = [
     tool(
       'import',
@@ -176,6 +210,29 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
       },
     ),
     tool(
+      'inspect',
+      'Review one exact Catalogue Subject and its model, family, version and developer statements before attribution.',
+      t.Object({ subjectId: id }, closed),
+      async ({ subjectId }) => {
+        const response = await kernel()
+          .subjects({ id: subjectId })
+          .get({ query: { includeViewerActions: false } });
+        if (response.status !== 200 || response.error || response.data?.subject?.id !== subjectId)
+          throw new ConversationAgentError('Exact Subject unavailable. Resolve the label again.');
+        const { id, type, labels, descriptions, revision, statements } = response.data.subject;
+        const evidence = [
+          'rezics:releaseOfAIModel',
+          'rezics:modelInFamily',
+          'rezics:versionLabel',
+          'wdt:P178',
+          'schema:datePublished',
+        ].flatMap((property) =>
+          (statements[property] ?? []).slice(0, 10).map(({ id, rank, value }) => ({ property, id, rank, value })),
+        );
+        return { id, type, labels, descriptions, revision, evidence };
+      },
+    ),
+    tool(
       'search',
       'Find publications by exact Subject ID and role. Use generatedBy for answers produced by a model.',
       t.Object(
@@ -202,38 +259,16 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
     tool(
       'find',
       'Locate matching message IDs inside an exact publication, with short text excerpts.',
-      t.Object({ ...exact, text: t.String({ minLength: 1, maxLength: 256 }) }, closed),
+      findInput,
       async ({ id, revisionId, text }) => {
         const { conversation } = await published(id, revisionId);
-        const matches = [];
-        for (const message of conversation.messages) {
-          const body = documentText(message.body);
-          const index = body.toLowerCase().indexOf(text.toLowerCase());
-          if (index < 0) continue;
-          matches.push({
-            messageId: message.id,
-            participantId: message.participantId,
-            excerpt: body.slice(Math.max(0, index - 64), index + text.length + 64),
-          });
-          if (matches.length === 50) break;
-        }
-        return { id, revisionId, matches };
+        return { id, revisionId, matches: findMatches(conversation, text) };
       },
     ),
     tool(
       'context',
       'Read one published branch with a bounded text budget. Include other agent turns explicitly by ID.',
-      t.Object(
-        {
-          ...exact,
-          messageId: local,
-          agentId: t.Optional(local),
-          include: t.Optional(t.Array(local, { maxItems: 100 })),
-          limit: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
-          maxCharacters: t.Optional(t.Integer({ minimum: 1, maximum: 64000 })),
-        },
-        closed,
-      ),
+      contextInput,
       async ({ id, revisionId, ...budget }) =>
         conversationContext((await published(id, revisionId)).conversation, budget),
     ),
@@ -256,6 +291,22 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
       'List private drafts owned by the configured account.',
       t.Object({ cursor }, closed),
       async ({ cursor }) => result(await author().get({ query: cursor ? { cursor } : {} })),
+    ),
+    tool(
+      'draft_find',
+      'Find a message in an exact private draft. Use the private id and revisionId from conversation_list.',
+      findInput,
+      async ({ id, revisionId, text }) => ({
+        id,
+        revisionId,
+        matches: findMatches(await privateRevision(id, revisionId), text),
+      }),
+    ),
+    tool(
+      'draft_context',
+      'Select bounded context for a private continuation without returning the full draft to the agent.',
+      contextInput,
+      async ({ id, revisionId, ...budget }) => conversationContext(await privateRevision(id, revisionId), budget),
     ),
     tool(
       'draft',
@@ -339,7 +390,9 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
     if (!client) return ['conversation_import', 'conversation_project'].includes(entry.spec.name);
     if (!accountId || !token)
       return (
-        !['list', 'draft', 'preview'].includes(entry.spec.name.slice('conversation_'.length)) && entry.access === 'read'
+        !['list', 'draft', 'draft_find', 'draft_context', 'preview'].includes(
+          entry.spec.name.slice('conversation_'.length),
+        ) && entry.access === 'read'
       );
     if (entry.access === 'discard') return allowDiscard && access !== 'read';
     return entry.access === 'read' || access === 'publish' || (access === 'draft' && entry.access === 'draft');

@@ -150,6 +150,19 @@ function Workspace({ viewer, draft, initial, warning }: StudioProps) {
                 >
                   {m.conversation_save()}
                 </Button>
+                {!saved && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={locked || !conversation.messages.length || !conversation.title.trim()}
+                    onClick={() => {
+                      reset();
+                      setMode('publication');
+                    }}
+                  >
+                    {m.conversation_prepare()}
+                  </Button>
+                )}
                 {saved && (
                   <>
                     <Button
@@ -198,13 +211,11 @@ function Workspace({ viewer, draft, initial, warning }: StudioProps) {
             />
           </>
         )}
-        {mode === 'publication' && saved && (
+        {mode === 'publication' && (
           <Publication
-            draft={saved}
+            source={saved ? { draft: saved, preview, clear: () => setPreview(undefined) } : { local: conversation }}
             disabled={locked}
             send={send}
-            preview={preview}
-            clear={() => setPreview(undefined)}
             cancel={reset}
           />
         )}

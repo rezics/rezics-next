@@ -38,6 +38,10 @@ test('agent publication requires the publisher grant, exact review, explicit per
     expectedPublicationId: null,
     permissionConfirmed: true,
   };
+  const publicTools = conversationAgent({ origin: settings.origin }).tools.map(({ name }) => name);
+  expect(publicTools).toContain('conversation_inspect');
+  expect(publicTools).not.toContain('conversation_draft_context');
+  expect(publicTools).not.toContain('conversation_draft_find');
   const editor = conversationAgent({ ...settings, access: 'draft' });
   const publisher = conversationAgent({ ...settings, access: 'publish' });
   await expect(editor.call('conversation_publish', input)).rejects.toThrow();
@@ -63,4 +67,26 @@ test('agent publication requires the publisher grant, exact review, explicit per
     expect(await request.json()).toEqual(body);
   }
   expect(publisher.tools.map((tool) => tool.name)).not.toContain('conversation_discard');
+});
+
+test('private context pins the draft before revealing any selected text', async () => {
+  const id = crypto.randomUUID(),
+    revisionId = crypto.randomUUID();
+  const imported = await conversationAgent().call('conversation_import', {
+    source: '## User\nWhere?\n## Assistant\nPrivate alternative\n## User\nContinue here.',
+  });
+  const agent = conversationAgent({
+    origin: 'https://kernel.test',
+    accountId: crypto.randomUUID(),
+    token: 'test-only',
+    fetch: (async () =>
+      Response.json({ ...(imported as object), id, revisionId, publicationId: null, publicId: null })) as typeof fetch,
+  });
+  const selected = { id, revisionId, messageId: 'm3' };
+  const result = await agent.call('conversation_draft_context', selected);
+  expect(JSON.stringify(result)).not.toContain('Private alternative');
+  expect(JSON.stringify(result)).toContain('Continue here.');
+  await expect(
+    agent.call('conversation_draft_context', { ...selected, revisionId: crypto.randomUUID() }),
+  ).rejects.toThrow('Stale private draft');
 });
