@@ -47,6 +47,22 @@ const terms = {
   price,
 };
 const creator = t.Object({ accountId: subject, shareBps: t.Integer({ minimum: 1, maximum: 10000 }) }, closed);
+const plan = t.Object(
+  {
+    id,
+    title: label,
+    terms: t.String({ minLength: 1, maxLength: 2048 }),
+    cadence: t.Union([t.Literal('month'), t.Literal('year')]),
+    price,
+    access: t.Array(id, { minItems: 1, maxItems: 8, uniqueItems: true }),
+    keep: t.Integer({ minimum: 0, maximum: 8 }),
+    discountTargets: required,
+    discountBps: t.Integer({ minimum: 0, maximum: 9999 }),
+    credits: minor,
+  },
+  closed,
+);
+export type ShopPlan = Static<typeof plan>;
 export const approved = t.Object(
   { ...terms, creators: t.Array(creator, { minItems: 1, maxItems: 8 }), active: t.Boolean() },
   closed,
@@ -60,6 +76,7 @@ export const inventorySchema = t.Object(
     feeAccountId: t.String({ maxLength: 36 }),
     offers: t.Array(approved, { minItems: 1, maxItems: 32 }),
     promotions: t.Optional(t.Array(promotionRule, { maxItems: 64 })),
+    plans: t.Optional(t.Array(plan, { maxItems: 8 })),
   },
   closed,
 );
@@ -96,12 +113,34 @@ export const orderAction = t.Union([
 export const receiptSchema = t.Object(
   {
     orders: t.Array(subject, { maxItems: 12 }),
-    operation: t.Union([t.Literal('checkout'), t.Literal('settle'), t.Literal('refund'), t.Literal('listing')]),
+    subscriptionId: t.Optional(subject),
+    operation: t.Union([
+      t.Literal('checkout'),
+      t.Literal('settle'),
+      t.Literal('refund'),
+      t.Literal('listing'),
+      t.Literal('subscribe'),
+      t.Literal('renew'),
+      t.Literal('cancel'),
+      t.Literal('claim'),
+    ]),
   },
   closed,
 );
 export type ShopReceipt = Static<typeof receiptSchema>;
+const current = { subscriptionId: subject, revision };
+export const subscriptionAction = t.Union([
+  t.Object(
+    { kind: t.Literal('subscribe'), planId: id, review: hash, allowRenewal: t.Boolean(), acceptTerms: t.Literal(true) },
+    closed,
+  ),
+  t.Object({ kind: t.Literal('renew'), ...current }, closed),
+  t.Object({ kind: t.Literal('cancel'), ...current }, closed),
+  t.Object({ kind: t.Literal('claim'), ...current, offerId: id, acceptTerms: t.Literal(true) }, closed),
+]);
+export type SubscriptionAction = Static<typeof subscriptionAction>;
 export type ShopCommand =
+  | SubscriptionAction
   | Static<typeof checkout>
   | Static<typeof orderAction>
   | Static<typeof listing>
@@ -111,6 +150,16 @@ export const fileRequest = t.Object(
   { orderId: subject, sha256: hash, offset: t.Integer({ minimum: 0, maximum: shopFileBytes - 1 }) },
   closed,
 );
+export const benefitRequest = t.Object(
+  {
+    subscriptionId: subject,
+    offerId: id,
+    sha256: hash,
+    offset: fileRequest.properties.offset,
+  },
+  closed,
+);
+export type BenefitRequest = Static<typeof benefitRequest>;
 export const chunkSchema = t.Object(
   { sha256: hash, offset: t.Integer(), size: t.Integer(), data: t.String({ maxLength: 350000 }) },
   closed,
@@ -145,6 +194,39 @@ export const shopPage = t.Object(
   closed,
 );
 export type ShopPage = Static<typeof shopPage>;
+const planReview = { plan, contents: t.Array(t.Object(terms, closed), { maxItems: 8 }), review: hash };
+export const subscriptionPage = t.Object(
+  {
+    assetId: inventorySchema.properties.assetId,
+    feeBps: inventorySchema.properties.feeBps,
+    plans: t.Array(t.Object(planReview, closed), { maxItems: 8 }),
+    subscriptions: t.Array(
+      t.Object(
+        {
+          ...current,
+          ...planReview,
+          periodId: subject,
+          transactionId: t.String(),
+          startsAt: t.String(),
+          endsAt: t.String(),
+          renewing: t.Boolean(),
+          active: t.Boolean(),
+          due: t.Boolean(),
+          remainingClaims: t.Integer(),
+          remainingCredits: minor,
+          claimed: required,
+          downloadable: required,
+          claimable: required,
+        },
+        closed,
+      ),
+      { maxItems: 4 },
+    ),
+    next: t.Union([subject, t.Null()]),
+  },
+  closed,
+);
+export type SubscriptionPage = Static<typeof subscriptionPage>;
 const submissionId = t.String({ pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$' });
 export const submissionCommand = t.Union([
   t.Object(
@@ -197,7 +279,14 @@ export type ShopInput = Static<typeof fileRequest>;
 export type ShopQuote = Static<typeof quoteSchema>;
 export type ShopRequest = { accountId: string; deadline: number };
 export interface AssetShopPort {
+  settledLicense?(
+    tx: import('pg').PoolClient,
+    buyerId: string,
+    orderId: string,
+  ): Promise<ShopPage['orders'][number]['offer'] | null>;
   page(request: ShopRequest, seller: boolean, before?: string): Promise<ShopPage>;
+  subscriptions(request: ShopRequest, before?: string): Promise<SubscriptionPage>;
+  benefit(request: ShopRequest, input: BenefitRequest): Promise<Static<typeof chunkSchema>>;
   quote(request: ShopRequest, ids: string[], code?: string): Promise<ShopQuote>;
   submissions(request: ShopRequest, before?: string): Promise<SubmissionPage>;
   publish(request: ShopRequest, input: SubmissionCommand): Promise<SubmissionView>;

@@ -140,6 +140,12 @@ is no separate credit to redeem or withdraw.
 
 ## Test asset sales
 
+The [Commerce subscription owner](commerce.md#wallet-subscriptions-in-development) can charge and settle
+one reviewed test Wallet period in the same transaction. Period-specific member pricing and shop credits
+use the ordinary promotion calculator. A credit budget is reduced by committed discounts for its period
+and buyer. It has no Wallet transfer, payout or minting operation. A cancellation stops future periods
+without reversing the posted period or unrelated orders.
+
 Use the [development asset shop](asset-shop.md) to provision a book and follow a purchase through Wallet.
 
 The [native asset sale ledger](../services/kernel/src/economy/storage/asset-sale.ts) accepts a transferable

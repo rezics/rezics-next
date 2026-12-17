@@ -66,6 +66,23 @@ The retained 348 points pay 34 in fees and 219 and 95 to the two creators, round
 Inspect `submission`, `cart`, `sale`, `receipt` and `balances` in the report. Use the
 [project commands](../packages/distribution/PROJECT.md) to see which purchases still cover an intended use.
 
+### Try a subscription and a permanent claim
+
+From `services/kernel`, use a separate disposable shop.
+
+```sh
+NODE_ENV=development bun scripts/asset-shop.ts --demo --subscription --output ../../.temp/asset-membership
+```
+
+The buyer approves the 55-point monthly plan with renewal enabled. An exact retry returns the
+same subscription. Two personal releases download under the paid month. The buyer spends the
+single permanent claim on the chime, then buys the festival kit. The chime now costs zero as a
+prerequisite. The locale costs 120 for a separate permanent purchase. A 25-point member credit
+beats the 20-point percentage saving on the 200-point kit. The total is 295. The buyer settles
+those orders, stops renewal and retains access for the rest of the paid month. Inspect
+`receipts.json` for the original agreement, claim, cart, final subscription state and balances.
+The buyer keeps 650 points. The creators receive 222 and 94, and the platform receives 34.
+
 ## Configure a private development shop
 
 Use a migrated local Kernel database and the normal development Auth and Web hosts. Keep the identities,
@@ -112,6 +129,7 @@ stays private and the link does not place an order.
 | --- | --- |
 | Open Wallet | `wallet:read` |
 | Review stock, prices and buyer history | `asset_shop:read` |
+| Review plans and paid periods, manage subscriptions and claim benefits, download included files | `asset_shop:read`, `asset_shop:subscribe`, `asset_shop:download` |
 | Purchase, retrieve files, accept or refund | `asset_shop:buy`, `asset_shop:download`, `asset_shop:decide` |
 | Review primary seller history, set price or visibility, return units | `asset_shop:sales`, `asset_shop:manage`, `asset_shop:credit` |
 | Review, submit, upload, approve a share or withdraw a proposal | `asset_shop:publish` |
@@ -179,6 +197,49 @@ for an automatic campaign. The sample stock has three optional codes, each usabl
 Buyers review the original subtotal, savings, net amount and terms. Resubmit the exact code at
 checkout. When a code is invalid, exhausted or worse than the automatic discount, get a fresh
 quote without it. A returned order never replenishes the campaign budget.
+
+## Manage subscriptions
+
+Open **Subscriptions** in the Wallet shop or use the [typed commands](../examples/assets/SHOP.md#subscribe-and-claim-a-release).
+Read the plan terms, price, cadence, included licenses and files. A single period is the default.
+Authorize future Wallet charges separately. The purchase settles to the listed beneficiaries
+immediately with no refund window. The receipt link opens the buyer's Wallet statement. A paid
+period may be used from its start up to its exclusive end. Stop renewal at any time before the
+next debit. This preserves the paid period and every independent grant.
+
+An operator can approve up to eight `plans` in the [stock manifest](../services/kernel/scripts/asset-shop-catalogue.ts).
+Use one to eight independently usable offers in `access` and a common ordered creator split across
+the entire plan. Set `keep` to the number of included releases a member may permanently claim per
+paid period. Each claim chooses one exact offer under its captured license. A temporary download
+does not use a claim, create a Library holding or cover a permanent purchase prerequisite. A claim
+covers that exact prerequisite and remains downloadable through the subscription after expiry
+while the file and rights are still approved. Changes to an included release need fresh terms.
+
+Use `discountTargets` with `discountBps`, `credits` or both for preferential pricing.
+Give the operator's own campaign IDs a prefix other than `member-`. Eligible member savings enter
+the ordinary Economy promotion comparison. Shop credits are a nontransferable discount budget in
+the book's unit. They cannot fund the subscription. Unused credits and unclaimed slots expire
+at the period boundary. Each settled renewal starts a fresh allowance. The annual studio example
+offers five seats only during its paid term.
+
+### Process due renewals
+
+A member can pay for a due renewal from Wallet. To process prior authorizations in a batch,
+run the following on the configured private development host from `services/kernel`.
+
+```sh
+bun scripts/asset-shop-renew.ts
+bun scripts/asset-shop-renew.ts --execute
+```
+
+The first command reports up to 32 due IDs without charging. Supply `--after "$NEXT"` when a page
+has a continuation. The second command processes the then-current due page. It rechecks buyer
+and creator admission, consent, terms, funds, revision and period under the shop lock. Run it
+periodically in the test environment if automatic processing is desired. No scheduler is installed.
+Review failed rows (exit code 2), refresh the subscription and retry the scan. Different attempts
+for a paid period cannot charge again. An elapsed unpaid period has no access. After missing an
+entire period the buyer must enroll again. A changed or withdrawn plan blocks renewal under the
+old terms. An existing buyer can stop renewal even after the plan is withdrawn.
 
 ## Review, receive and close an order
 

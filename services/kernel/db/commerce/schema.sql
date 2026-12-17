@@ -1433,6 +1433,66 @@ CREATE TABLE commerce.test_asset_upload (
 
 
 --
+-- Name: test_subscription; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.test_subscription (
+    book_id text NOT NULL,
+    product text NOT NULL,
+    subscription_id uuid NOT NULL,
+    buyer_id uuid NOT NULL,
+    plan_id text NOT NULL,
+    terms jsonb NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    renewal_consent boolean NOT NULL,
+    cancelled_at timestamp with time zone,
+    starts_at timestamp with time zone NOT NULL,
+    ends_at timestamp with time zone NOT NULL,
+    renew_before timestamp with time zone NOT NULL,
+    period_id uuid NOT NULL,
+    CONSTRAINT test_subscription_book_id_check CHECK ((book_id ~~ 'test:%'::text)),
+    CONSTRAINT test_subscription_check CHECK ((renew_before > ends_at)),
+    CONSTRAINT test_subscription_check1 CHECK ((starts_at < ends_at)),
+    CONSTRAINT test_subscription_check2 CHECK (((cancelled_at IS NULL) OR (NOT renewal_consent))),
+    CONSTRAINT test_subscription_revision_check CHECK ((revision > 0))
+);
+
+
+--
+-- Name: test_subscription_claim; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.test_subscription_claim (
+    book_id text NOT NULL,
+    product text NOT NULL,
+    buyer_id uuid NOT NULL,
+    target text NOT NULL,
+    period_id uuid NOT NULL,
+    subscription_id uuid NOT NULL,
+    benefit_key text NOT NULL,
+    binding text NOT NULL,
+    claimed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL
+);
+
+
+--
+-- Name: test_subscription_period; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.test_subscription_period (
+    book_id text NOT NULL,
+    product text NOT NULL,
+    subscription_id uuid NOT NULL,
+    period_id uuid NOT NULL,
+    starts_at timestamp with time zone NOT NULL,
+    ends_at timestamp with time zone NOT NULL,
+    charge_tx uuid NOT NULL,
+    settlement jsonb NOT NULL,
+    CONSTRAINT test_subscription_period_check CHECK ((starts_at < ends_at))
+);
+
+
+--
 -- Name: work_programme_assignment; Type: TABLE; Schema: commerce; Owner: -
 --
 
@@ -1857,6 +1917,38 @@ ALTER TABLE ONLY commerce.test_asset_upload
 
 
 --
+-- Name: test_subscription_claim test_subscription_claim_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_subscription_claim
+    ADD CONSTRAINT test_subscription_claim_pkey PRIMARY KEY (book_id, product, buyer_id, target);
+
+
+--
+-- Name: test_subscription_period test_subscription_period_book_id_product_subscription_id_st_key; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_subscription_period
+    ADD CONSTRAINT test_subscription_period_book_id_product_subscription_id_st_key UNIQUE (book_id, product, subscription_id, starts_at);
+
+
+--
+-- Name: test_subscription_period test_subscription_period_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_subscription_period
+    ADD CONSTRAINT test_subscription_period_pkey PRIMARY KEY (book_id, product, period_id);
+
+
+--
+-- Name: test_subscription test_subscription_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_subscription
+    ADD CONSTRAINT test_subscription_pkey PRIMARY KEY (book_id, product, subscription_id);
+
+
+--
 -- Name: work_programme_assignment work_programme_assignment_identity; Type: CONSTRAINT; Schema: commerce; Owner: -
 --
 
@@ -2155,6 +2247,34 @@ CREATE INDEX test_asset_submission_creators ON commerce.test_asset_submission US
 --
 
 CREATE INDEX test_asset_submission_owner ON commerce.test_asset_submission USING btree (book_id, owner_id);
+
+
+--
+-- Name: test_subscription_active; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX test_subscription_active ON commerce.test_subscription USING btree (book_id, product, buyer_id, ends_at);
+
+
+--
+-- Name: test_subscription_claims; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX test_subscription_claims ON commerce.test_subscription_claim USING btree (book_id, product, subscription_id);
+
+
+--
+-- Name: test_subscription_due; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX test_subscription_due ON commerce.test_subscription USING btree (book_id, product, ends_at, subscription_id) WHERE (renewal_consent AND (cancelled_at IS NULL));
+
+
+--
+-- Name: test_subscription_history; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX test_subscription_history ON commerce.test_subscription USING btree (book_id, product, buyer_id, subscription_id);
 
 
 --
@@ -2470,6 +2590,30 @@ ALTER TABLE ONLY commerce.purchase_order_retention_policy
 
 ALTER TABLE ONLY commerce.test_asset_upload
     ADD CONSTRAINT test_asset_upload_book_id_submission_id_fkey FOREIGN KEY (book_id, submission_id) REFERENCES commerce.test_asset_submission(book_id, submission_id);
+
+
+--
+-- Name: test_subscription_claim test_subscription_claim_book_id_product_period_id_fkey; Type: FK CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_subscription_claim
+    ADD CONSTRAINT test_subscription_claim_book_id_product_period_id_fkey FOREIGN KEY (book_id, product, period_id) REFERENCES commerce.test_subscription_period(book_id, product, period_id);
+
+
+--
+-- Name: test_subscription_claim test_subscription_claim_book_id_product_subscription_id_fkey; Type: FK CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_subscription_claim
+    ADD CONSTRAINT test_subscription_claim_book_id_product_subscription_id_fkey FOREIGN KEY (book_id, product, subscription_id) REFERENCES commerce.test_subscription(book_id, product, subscription_id);
+
+
+--
+-- Name: test_subscription_period test_subscription_period_book_id_product_subscription_id_fkey; Type: FK CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_subscription_period
+    ADD CONSTRAINT test_subscription_period_book_id_product_subscription_id_fkey FOREIGN KEY (book_id, product, subscription_id) REFERENCES commerce.test_subscription(book_id, product, subscription_id);
 
 
 --

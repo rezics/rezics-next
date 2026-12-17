@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { routeOf } from '../route/contract.ts';
+import { periodEnds } from './subscription-period.ts';
 import { workBuyoutAcquisitionKey, type WorkBuyoutScope } from './work-buyout.ts';
 
 export type SubscriptionIntent = Readonly<{
@@ -110,16 +111,6 @@ function sameTerms(a: SubscriptionIntent, b: SubscriptionIntent): boolean {
     a.amountMinor === b.amountMinor &&
     a.cadence === b.cadence
   );
-}
-
-/** UTC anniversary, clamped to the last day of the target month. */
-function periodEnds(start: number, cadence: SubscriptionIntent['cadence']): number {
-  const end = new Date(start);
-  const day = end.getUTCDate();
-  end.setUTCDate(1);
-  end.setUTCMonth(end.getUTCMonth() + (cadence === 'month' ? 1 : 12) + 1, 0);
-  end.setUTCDate(Math.min(day, end.getUTCDate()));
-  return end.getTime();
 }
 
 function validPeriod(period: SubscriptionPeriod, cadence: SubscriptionIntent['cadence']): boolean {

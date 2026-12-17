@@ -36,6 +36,25 @@ export function loadStock(directory: string): Stock {
   const ids = new Set(inventory.offers.map((row) => row.id));
   if (ids.size !== inventory.offers.length) throw new Error('Duplicate offer ID.');
   validatePromotions(inventory.promotions ?? [], inventory.assetId, ids);
+  if (inventory.promotions?.some((rule) => rule.id.startsWith('member-')))
+    throw new Error('Reserved membership campaign ID.');
+  const plans = new Set<string>();
+  for (const plan of inventory.plans ?? []) {
+    const access = plan.access.map((id) => inventory.offers.find((offer) => offer.id === id));
+    const seller = fingerprint(access[0]?.creators ?? []);
+    if (
+      plans.has(plan.id) ||
+      !plan.terms.trim() ||
+      plan.keep > plan.access.length ||
+      plan.discountTargets.length > 0 !== (plan.discountBps > 0 || plan.credits !== '0') ||
+      access.some((offer) => !offer || offer.requires.length > 0 || fingerprint(offer.creators) !== seller) ||
+      plan.discountTargets.some(
+        (id) => !inventory.offers.some((offer) => offer.id === id && fingerprint(offer.creators) === seller),
+      )
+    )
+      throw new Error('Invalid subscription or mismatched beneficiaries.');
+    plans.add(plan.id);
+  }
   const files = new Map<string, StockFile>();
   let total = 0;
   for (const offer of inventory.offers) {

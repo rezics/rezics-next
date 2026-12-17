@@ -102,6 +102,34 @@ export function prepareStock(
     feeAccountId: config.feeAccountId,
     escrowAccountId: config.escrowAccountId,
     feeBps: 1000,
+    plans: [
+      {
+        id: 'quay-monthly',
+        title: 'Quay membership',
+        terms:
+          'Synthetic license. Use the two personal releases during the paid month. Permanently claim one per period under its stated license. Unused claims and shop discounts expire. No refunds on paid periods.',
+        price: '55',
+        cadence: 'month',
+        access: ['quay-locale', 'quay-chime'],
+        keep: 1,
+        discountTargets: ['festival-kit', 'quay-pro'],
+        discountBps: 1000,
+        credits: '25',
+      },
+      {
+        id: 'quay-yearly',
+        title: 'Quay studio membership',
+        terms:
+          'Synthetic license. Five studio seats while the annual subscription is active. No permanent claims or refunds on paid periods.',
+        price: '150',
+        cadence: 'year',
+        access: ['quay-pro'],
+        keep: 0,
+        discountTargets: [],
+        discountBps: 0,
+        credits: '0',
+      },
+    ],
     promotions: [
       {
         id: 'festival',
