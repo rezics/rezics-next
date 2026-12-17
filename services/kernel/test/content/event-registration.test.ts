@@ -71,6 +71,7 @@ const fixtures = {
     revisionId,
     subjectId: threadId,
   },
+  'com.rezics.content.conversation.changed.v1': {},
   'com.rezics.content.knowledge.notebook.created.v1': {
     notebookId: containerId,
     subjectId: itemId,

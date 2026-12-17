@@ -7,6 +7,7 @@ import markDocument from './knowledge-account-erasure-mark.sql';
 import prepareDocument from './knowledge-account-erasure-document.sql';
 
 const phases = [
+  'conversations',
   'mark',
   'documents',
   'selections',
@@ -34,7 +35,7 @@ export type KnowledgeAccountErasureCursor = Readonly<{
   after: readonly (string | null)[] | null;
 }>;
 const initial = (): KnowledgeAccountErasureCursor => ({
-  phase: 'mark',
+  phase: 'conversations',
   afterNotebook: null,
   notebookId: null,
   afterDocument: null,
@@ -59,7 +60,7 @@ export function isKnowledgeAccountErasureCursor(value: unknown): value is Knowle
   const phase = row.phase as Phase;
   if (row.notebookId === null)
     return (
-      (phase === 'mark' || phase === 'documents') &&
+      (phase === 'conversations' || phase === 'mark' || phase === 'documents') &&
       row.documentId === null &&
       row.afterDocument === null &&
       row.after === null
@@ -215,6 +216,21 @@ export async function advanceKnowledgeAccountErasure(
   const recordedAt = authoritativeTimeValue(time);
   let used = 0;
   let found = 0;
+  // The same owner lock fences new drafts. Each deleted row cascades at most 320 role edges.
+  if (cursor.phase === 'conversations') {
+    const size = Math.min(limit, 4);
+    const removed = await tx.query(
+      `DELETE FROM content.conversation c USING (
+          SELECT conversation_id FROM content.conversation
+          WHERE route=$1 AND owner_account_id=$2 ORDER BY conversation_id LIMIT $3 FOR UPDATE
+        ) page WHERE c.route=$1 AND c.conversation_id=page.conversation_id`,
+      [route, accountId, size],
+    );
+    found = removed.rowCount ?? 0;
+    if (found === size) return { next: cursor, found };
+    used += found;
+    cursor = { ...initial(), phase: 'mark' };
+  }
   while (used < limit) {
     if (cursor.notebookId === null) {
       const selected = (

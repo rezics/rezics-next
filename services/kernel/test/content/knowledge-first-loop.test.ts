@@ -250,3 +250,90 @@ test('knowledge ancestry and current Subject checks stay within their declared b
   expect(knowledgeSubjectTargets(anchor, references)).toHaveLength(KNOWLEDGE_REFERENCE_LIMIT + 1);
   expect(() => knowledgeSubjectTargets(anchor, [...references, newId(route)])).toThrow();
 });
+
+test('an anonymous conversation preserves the chosen model and exact turn, with independent draft and publication authority', async () => {
+  const { call, command, author } = fixture;
+  const base = `/v1/accounts/${author.actor.accountId}/conversations`;
+  const createSubject = async (type: string) =>
+    (await command('/v1/subjects', { type, labels: { en: 'Research assistant' } })).subject.id as string;
+  const model = await createSubject('rezics:AIModel');
+  const app = await createSubject('schema:SoftwareApplication');
+  const conversation = {
+    version: 'rezics-conversation-v1',
+    title: 'Private study',
+    subjectIds: [app],
+    participants: [
+      { id: 'alice', kind: 'human', displayName: 'Alice' },
+      { id: 'assistant', kind: 'agent', displayName: 'Research assistant' },
+    ],
+    messages: [
+      { id: 'question', participantId: 'alice', body: fromPlainText('Alice asks why.') },
+      { id: 'hidden', parentId: 'question', participantId: 'assistant', body: fromPlainText('Unselected branch') },
+      {
+        id: 'answer',
+        parentId: 'question',
+        participantId: 'assistant',
+        body: fromPlainText('Consider opportunity cost.'),
+        generation: { provenance: 'declared', modelSubjectId: model, applicationSubjectId: app },
+      },
+    ],
+  };
+  const invalid = structuredClone(conversation);
+  invalid.messages[2]!.generation!.modelSubjectId = app;
+  expect((await call('POST', base, { conversation: invalid })).status).toBe(400);
+  const draft = await command(base, { conversation }, 200);
+  const path = base + '/' + draft.id;
+  expect((await call('GET', path, undefined, { other: true })).status).toBe(404);
+  const selection = {
+    messageIds: ['question', 'answer'],
+    title: 'A public study',
+    anonymous: true,
+    edited: false,
+    replacements: [{ find: 'Alice', replace: 'A researcher' }],
+  };
+  const request = { expectedRevisionId: draft.revisionId, selection };
+  const preview = await command(path + '/preview', request, 200);
+  expect(JSON.stringify(preview)).not.toContain('Alice');
+  expect(JSON.stringify(preview)).not.toContain('Unselected branch');
+  const publish = {
+    ...request,
+    previewSha256: preview.previewSha256,
+    expectedPublicationId: null,
+    permissionConfirmed: true,
+  };
+  expect(
+    (await call('POST', path + '/publish', { ...publish, selection: { ...selection, anonymous: false } })).status,
+  ).toBe(412);
+  const key = crypto.randomUUID();
+  const published = await call('POST', path + '/publish', publish, { key });
+  expect(published.status, JSON.stringify(published.value)).toBe(200);
+  expect((await call('POST', path + '/publish', publish, { key })).value).toEqual(published.value);
+  const { publicId, publicationId } = published.value;
+  expect(publicId).not.toBe(draft.id);
+  const exact = `/v1/conversations/${publicId}?revisionId=${publicationId}`;
+  const read = (url: string) => call('GET', url, undefined, { anonymous: true });
+  const byModel = `/v1/subjects/${model}/conversations?role=generatedBy`;
+  expect((await read(byModel)).value.items).toEqual([
+    { id: publicId, revisionId: publicationId, title: selection.title, messageCount: 2 },
+  ]);
+  expect((await read(byModel.replace('generatedBy', 'about'))).value.items).toEqual([]);
+  expect((await read(byModel.replace(model, app))).value.items).toEqual([]);
+  const revised = await command(
+    path,
+    { expectedRevisionId: draft.revisionId, conversation: { ...conversation, title: 'Later draft' } },
+    200,
+    'PUT',
+  );
+  const visible = await read(exact);
+  expect(visible.status).toBe(200);
+  expect(visible.value.conversation).toEqual(preview.conversation);
+  expect(visible.value.conversation.messages[1].generation.modelSubjectId).toBe(model);
+  expect(JSON.stringify(visible.value)).not.toContain(author.actor.accountId);
+  expect((await call('POST', path + '/publish', publish)).status).toBe(412);
+  expect((await call('POST', path + '/discard', { expectedRevisionId: revised.revisionId })).status).toBe(412);
+  await command(path + '/withdraw', { expectedPublicationId: publicationId }, 200);
+  expect((await read(exact)).status).toBe(404);
+  expect((await read(byModel)).value.items).toEqual([]);
+  await command(path + '/discard', { expectedRevisionId: revised.revisionId }, 200);
+  expect((await call('GET', path)).status).toBe(404);
+});

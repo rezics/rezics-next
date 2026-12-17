@@ -12,7 +12,7 @@ Use @rezics/document/conversation. All paths below are relative to /v1. Private 
 
 - POST base {conversation} creates a draft. PUT base/:id {expectedRevisionId,conversation} replaces it. GET base/:id reads it. All return ConversationDraft. GET base returns {items: ConversationSummary[], nextCursor: string|null} with optional cursor.
 - POST base/:id/preview {expectedRevisionId,selection} returns {conversation,previewSha256}. POST base/:id/publish {expectedRevisionId,selection,previewSha256,expectedPublicationId,permissionConfirmed:true} returns ConversationReceipt. POST base/:id/withdraw {expectedPublicationId} returns ConversationReceipt. expectedPublicationId is null on first publish.
-- GET /conversations/:id returns PublishedConversation. Optional revisionId must match the current public revision. GET /subjects/:subjectId/conversations accepts role=generatedBy|about|participant|application and cursor and returns {items: ConversationSummary[], nextCursor: string|null}. Public IDs differ from private IDs. Message anchors use #message-ID.
+- GET /conversations/:id returns PublishedConversation. Optional revisionId must match the current public revision. GET /subjects/:id/conversations accepts role=generatedBy|about|participant|application and cursor and returns {items: ConversationSummary[], nextCursor: string|null}. Public IDs differ from private IDs. Message anchors use #message-ID.
 
 ## Growth and acceptance
 

@@ -87,7 +87,7 @@ function routed(id: string): number {
   return route;
 }
 
-async function accountUpdateAuthorization(
+export async function accountUpdateAuthorization(
   deps: KnowledgeDependencies,
   actor: Actor,
   ownerId: string,

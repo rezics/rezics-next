@@ -2541,6 +2541,34 @@ CREATE TABLE content.community_poll_option (
 
 
 --
+-- Name: conversation; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.conversation (
+    route integer NOT NULL,
+    conversation_id uuid NOT NULL,
+    owner_account_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    title text NOT NULL,
+    message_count integer NOT NULL,
+    draft jsonb NOT NULL,
+    public_id uuid,
+    publication_id uuid,
+    publication jsonb,
+    disclosed_title text,
+    disclosed_count integer,
+    disclosed_subjects uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    CONSTRAINT conversation_check CHECK ((route = ((get_byte(uuid_send(conversation_id), 10) * 256) + get_byte(uuid_send(conversation_id), 11)))),
+    CONSTRAINT conversation_check1 CHECK ((route = ((get_byte(uuid_send(owner_account_id), 10) * 256) + get_byte(uuid_send(owner_account_id), 11)))),
+    CONSTRAINT conversation_check2 CHECK ((route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11)))),
+    CONSTRAINT conversation_check3 CHECK ((num_nonnulls(public_id, publication_id, publication, disclosed_title, disclosed_count) = ANY (ARRAY[0, 5]))),
+    CONSTRAINT conversation_disclosed_subjects_check CHECK ((cardinality(disclosed_subjects) <= 64)),
+    CONSTRAINT conversation_message_count_check CHECK (((message_count >= 1) AND (message_count <= 2000))),
+    CONSTRAINT conversation_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
 -- Name: conversation_activity_board_frontier; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -2649,6 +2677,18 @@ CREATE TABLE content.conversation_notice_mute (
     mute_id uuid DEFAULT gen_random_uuid() NOT NULL,
     CONSTRAINT conversation_notice_mute_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT conversation_notice_mute_unmuted_at_check CHECK (isfinite(unmuted_at))
+);
+
+
+--
+-- Name: conversation_subject; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.conversation_subject (
+    subject_id uuid NOT NULL,
+    public_id uuid NOT NULL,
+    role text NOT NULL,
+    CONSTRAINT conversation_subject_role_check CHECK ((role = ANY (ARRAY['about'::text, 'generatedBy'::text, 'participant'::text, 'application'::text, 'any'::text])))
 );
 
 
@@ -6827,6 +6867,30 @@ ALTER TABLE ONLY content.conversation_notice_mute
 
 
 --
+-- Name: conversation conversation_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.conversation
+    ADD CONSTRAINT conversation_pkey PRIMARY KEY (route, conversation_id);
+
+
+--
+-- Name: conversation conversation_public_id_key; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.conversation
+    ADD CONSTRAINT conversation_public_id_key UNIQUE (public_id);
+
+
+--
+-- Name: conversation_subject conversation_subject_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.conversation_subject
+    ADD CONSTRAINT conversation_subject_pkey PRIMARY KEY (subject_id, role, public_id);
+
+
+--
 -- Name: creator_edition creator_edition_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -8663,6 +8727,20 @@ CREATE INDEX conversation_notice_mute_expire_idx ON content.conversation_notice_
 
 
 --
+-- Name: conversation_owned; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX conversation_owned ON content.conversation USING btree (route, owner_account_id, conversation_id);
+
+
+--
+-- Name: conversation_subject_public; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX conversation_subject_public ON content.conversation_subject USING btree (public_id);
+
+
+--
 -- Name: favorite_created_idx; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -10465,6 +10543,14 @@ ALTER TABLE ONLY content.community_poll
 
 ALTER TABLE ONLY content.conversation_activity_repair_frontier
     ADD CONSTRAINT conversation_activity_repair_frontier_partition_no_fkey FOREIGN KEY (partition_no) REFERENCES core.partition(partition_no);
+
+
+--
+-- Name: conversation_subject conversation_subject_public_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.conversation_subject
+    ADD CONSTRAINT conversation_subject_public_id_fkey FOREIGN KEY (public_id) REFERENCES content.conversation(public_id) ON DELETE CASCADE;
 
 
 --
