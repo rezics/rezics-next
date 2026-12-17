@@ -77,6 +77,12 @@ export function CreatorCenter({ section, children }: { section: StudioSection; c
             </SidebarMenuItem>
           ))}
           <SidebarMenuItem>
+            <Link to="/studio/conversations" search={{}} className={shellNavigationLinkClass}>
+              <MessagesSquare aria-hidden="true" className="size-4" />
+              {m.conversation_title()}
+            </Link>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
             <Link to="/insights/studio" className={shellNavigationLinkClass}>
               <ChartNoAxesColumn aria-hidden="true" className="size-4 shrink-0" />
               {m.rw_insights_title()}
@@ -104,6 +110,10 @@ export function CreatorCenter({ section, children }: { section: StudioSection; c
         {section === 'overview' ? (
           <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
             <StudioAtlasLinks />
+            <Link className="ui-touch-target studio-skip min-h-10 gap-2 text-sm" to="/studio/conversations" search={{}}>
+              <MessagesSquare aria-hidden="true" className="size-4" />
+              {m.conversation_title()}
+            </Link>
             <Link className="ui-touch-target studio-skip min-h-10 gap-2 text-sm" to="/insights/studio">
               <ChartNoAxesColumn aria-hidden="true" className="size-4" />
               {m.rw_insights_title()}
