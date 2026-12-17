@@ -44,18 +44,20 @@ type Authoring = {
     preview: { post: Method<Draft, Preview, PreviewInput> };
     publish: { post: Method<Draft, ConversationReceipt, Publish, unknown, Command> };
     withdraw: { post: Method<Draft, ConversationReceipt, { expectedPublicationId: string }, unknown, Command> };
+    discard: { post: Method<Draft, ConversationReceipt, { expectedRevisionId: string }, unknown, Command> };
   };
 };
 
 type SubjectQuery = Cursor & { role?: 'generatedBy' | 'about' | 'participant' | 'application' };
 
-// Follow the installed Kernel declarations once their next publication includes these routes.
-export type ConversationAccounts<Mounted> = Mounted extends { ':accountId': { conversations: unknown } }
-  ? Mounted
-  : Mounted & { ':accountId': { conversations: Authoring } };
+// Content validates DocumentSnapshot beyond its wire schema. Refine just these endpoints
+// so every caller receives the same portable body and participant kinds as parseConversation.
+export type ConversationAccounts<Mounted extends { ':accountId': unknown }> = Omit<Mounted, ':accountId'> & {
+  ':accountId': Omit<Mounted[':accountId'], 'conversations'> & { conversations: Authoring };
+};
 export type ConversationSubjects<Mounted> = Mounted extends { ':id': { conversations: unknown } }
   ? Mounted
   : Mounted & { ':id': { conversations: { get: Method<Id, Page, unknown, SubjectQuery> } } };
-export type ConversationRoutes = Routes extends { conversations: infer Mounted }
-  ? Mounted
-  : { ':id': { get: Method<Id, PublishedConversation, unknown, { revisionId?: string }> } };
+export type ConversationRoutes = {
+  ':id': { get: Method<Id, PublishedConversation, unknown, { revisionId?: string }> };
+};
