@@ -31,6 +31,11 @@ export declare function readKnowledgePublicDocument(deps: KnowledgeDependencies,
                     kind: "document";
                     documentId: string;
                 } | {
+                    kind: "conversation";
+                    conversationId: string;
+                    revisionId: string;
+                    messageId: string;
+                } | {
                     kind: "revision";
                     documentId: string;
                     revisionId: string;
@@ -106,6 +111,11 @@ export declare function readKnowledgePrivateDocument(deps: KnowledgeDependencies
                 } | {
                     kind: "document";
                     documentId: string;
+                } | {
+                    kind: "conversation";
+                    conversationId: string;
+                    revisionId: string;
+                    messageId: string;
                 } | {
                     kind: "revision";
                     documentId: string;
@@ -274,6 +284,11 @@ export declare function readKnowledgeDocumentCompare(deps: KnowledgeDependencies
                     kind: "document";
                     documentId: string;
                 } | {
+                    kind: "conversation";
+                    conversationId: string;
+                    revisionId: string;
+                    messageId: string;
+                } | {
                     kind: "revision";
                     documentId: string;
                     revisionId: string;
@@ -302,6 +317,11 @@ export declare function readKnowledgeDocumentCompare(deps: KnowledgeDependencies
                 } | {
                     kind: "document";
                     documentId: string;
+                } | {
+                    kind: "conversation";
+                    conversationId: string;
+                    revisionId: string;
+                    messageId: string;
                 } | {
                     kind: "revision";
                     documentId: string;

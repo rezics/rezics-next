@@ -2,6 +2,7 @@ import { type KnowledgeProvenance } from './knowledge-portable.ts';
 import type { Actor } from '../request/access.ts';
 import { type CommandAuthorization } from '../command/command.ts';
 import { type KnowledgeCommandContext, type KnowledgeCreateDocumentInput, type KnowledgeCreateNotebookInput, type KnowledgeDependencies, type KnowledgeDocumentInput, type KnowledgeMovePlacementInput, type KnowledgePublicationInput, type KnowledgeRenameNotebookInput, type KnowledgeReviseDocumentInput } from './knowledge-model.ts';
+export declare function accountUpdateAuthorization(deps: KnowledgeDependencies, actor: Actor, ownerId: string, context: KnowledgeCommandContext): Promise<CommandAuthorization>;
 export declare function createKnowledgeNotebook(deps: KnowledgeDependencies, actor: Actor, input: KnowledgeCreateNotebookInput, context: KnowledgeCommandContext): Promise<import("../command/command.ts").CommandOutcome<{
     notebookId: string;
     structureRevisionId: string;

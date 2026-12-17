@@ -265,6 +265,7 @@ export declare function CONTENT_EVENTS(): {
         revisionId: Type.TString;
         subjectId: Type.TString;
     }>;
+    readonly 'com.rezics.content.conversation.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.knowledge.notebook.created.v1': Type.TObject<{
         notebookId: Type.TString;
         subjectId: Type.TString;

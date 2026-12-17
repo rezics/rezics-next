@@ -7473,7 +7473,7 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                                 postId: string | null;
                                 title: string | null;
                             } | {
-                                resourceKind: "collection" | "realm" | "subject" | "zone";
+                                resourceKind: "collection" | "conversation" | "realm" | "subject" | "zone";
                                 resourceId: string;
                                 title: string | null;
                             } | null;
@@ -7576,7 +7576,7 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                     query: {
                         collectionId?: string;
                         threadId?: string;
-                        resourceKind?: "collection" | "realm" | "subject" | "zone";
+                        resourceKind?: "collection" | "conversation" | "realm" | "subject" | "zone";
                         resourceId?: string;
                         postIds?: string;
                     };
@@ -7586,7 +7586,7 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                             collectionId?: string;
                             available: boolean;
                             resource?: {
-                                resourceKind: "collection" | "realm" | "subject" | "zone";
+                                resourceKind: "collection" | "conversation" | "realm" | "subject" | "zone";
                                 resourceId: string;
                                 favoriteId: string | null;
                             };
@@ -7694,7 +7694,7 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                         threadId: string;
                         postId?: string;
                     } | {
-                        resourceKind: "collection" | "realm" | "subject" | "zone";
+                        resourceKind: "collection" | "conversation" | "realm" | "subject" | "zone";
                         resourceId: string;
                         collectionId?: string;
                     };

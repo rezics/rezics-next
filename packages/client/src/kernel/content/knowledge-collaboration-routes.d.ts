@@ -28961,6 +28961,11 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                             kind: "document";
                                             documentId: string;
                                         } | {
+                                            kind: "conversation";
+                                            conversationId: string;
+                                            revisionId: string;
+                                            messageId: string;
+                                        } | {
                                             kind: "revision";
                                             documentId: string;
                                             revisionId: string;
@@ -29157,6 +29162,11 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                                         } | {
                                                             kind: "document";
                                                             documentId: string;
+                                                        } | {
+                                                            kind: "conversation";
+                                                            conversationId: string;
+                                                            revisionId: string;
+                                                            messageId: string;
                                                         } | {
                                                             kind: "revision";
                                                             documentId: string;
@@ -29364,6 +29374,11 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                                             } | {
                                                                 kind: "document";
                                                                 documentId: string;
+                                                            } | {
+                                                                kind: "conversation";
+                                                                conversationId: string;
+                                                                revisionId: string;
+                                                                messageId: string;
                                                             } | {
                                                                 kind: "revision";
                                                                 documentId: string;
@@ -29917,6 +29932,11 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                                                 kind: "document";
                                                                 documentId: string;
                                                             } | {
+                                                                kind: "conversation";
+                                                                conversationId: string;
+                                                                revisionId: string;
+                                                                messageId: string;
+                                                            } | {
                                                                 kind: "revision";
                                                                 documentId: string;
                                                                 revisionId: string;
@@ -29957,6 +29977,11 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                                             } | {
                                                                 kind: "document";
                                                                 documentId: string;
+                                                            } | {
+                                                                kind: "conversation";
+                                                                conversationId: string;
+                                                                revisionId: string;
+                                                                messageId: string;
                                                             } | {
                                                                 kind: "revision";
                                                                 documentId: string;
@@ -30165,6 +30190,11 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                             kind: "document";
                                             documentId: string;
                                         } | {
+                                            kind: "conversation";
+                                            conversationId: string;
+                                            revisionId: string;
+                                            messageId: string;
+                                        } | {
                                             kind: "revision";
                                             documentId: string;
                                             revisionId: string;
@@ -30369,6 +30399,11 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                                         } | {
                                                             kind: "document";
                                                             documentId: string;
+                                                        } | {
+                                                            kind: "conversation";
+                                                            conversationId: string;
+                                                            revisionId: string;
+                                                            messageId: string;
                                                         } | {
                                                             kind: "revision";
                                                             documentId: string;
@@ -30902,6 +30937,11 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                                         } | {
                                                             kind: "document";
                                                             documentId: string;
+                                                        } | {
+                                                            kind: "conversation";
+                                                            conversationId: string;
+                                                            revisionId: string;
+                                                            messageId: string;
                                                         } | {
                                                             kind: "revision";
                                                             documentId: string;
@@ -31865,6 +31905,11 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                         kind: "document";
                                         documentId: string;
                                     } | {
+                                        kind: "conversation";
+                                        conversationId: string;
+                                        revisionId: string;
+                                        messageId: string;
+                                    } | {
                                         kind: "revision";
                                         documentId: string;
                                         revisionId: string;
@@ -32213,6 +32258,11 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                         } | {
                                             kind: "document";
                                             documentId: string;
+                                        } | {
+                                            kind: "conversation";
+                                            conversationId: string;
+                                            revisionId: string;
+                                            messageId: string;
                                         } | {
                                             kind: "revision";
                                             documentId: string;
@@ -32881,6 +32931,11 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                                         kind: "document";
                                                         documentId: string;
                                                     } | {
+                                                        kind: "conversation";
+                                                        conversationId: string;
+                                                        revisionId: string;
+                                                        messageId: string;
+                                                    } | {
                                                         kind: "revision";
                                                         documentId: string;
                                                         revisionId: string;
@@ -33085,6 +33140,11 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                                             kind: "document";
                                                             documentId: string;
                                                         } | {
+                                                            kind: "conversation";
+                                                            conversationId: string;
+                                                            revisionId: string;
+                                                            messageId: string;
+                                                        } | {
                                                             kind: "revision";
                                                             documentId: string;
                                                             revisionId: string;
@@ -33125,6 +33185,11 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                                         } | {
                                                             kind: "document";
                                                             documentId: string;
+                                                        } | {
+                                                            kind: "conversation";
+                                                            conversationId: string;
+                                                            revisionId: string;
+                                                            messageId: string;
                                                         } | {
                                                             kind: "revision";
                                                             documentId: string;
@@ -33307,6 +33372,11 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                             } | {
                                                 kind: "document";
                                                 documentId: string;
+                                            } | {
+                                                kind: "conversation";
+                                                conversationId: string;
+                                                revisionId: string;
+                                                messageId: string;
                                             } | {
                                                 kind: "revision";
                                                 documentId: string;

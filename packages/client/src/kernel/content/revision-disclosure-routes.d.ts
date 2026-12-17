@@ -28962,6 +28962,11 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                             kind: "document";
                                             documentId: string;
                                         } | {
+                                            kind: "conversation";
+                                            conversationId: string;
+                                            revisionId: string;
+                                            messageId: string;
+                                        } | {
                                             kind: "revision";
                                             documentId: string;
                                             revisionId: string;
@@ -29158,6 +29163,11 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                                         } | {
                                                             kind: "document";
                                                             documentId: string;
+                                                        } | {
+                                                            kind: "conversation";
+                                                            conversationId: string;
+                                                            revisionId: string;
+                                                            messageId: string;
                                                         } | {
                                                             kind: "revision";
                                                             documentId: string;
@@ -29365,6 +29375,11 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                                             } | {
                                                                 kind: "document";
                                                                 documentId: string;
+                                                            } | {
+                                                                kind: "conversation";
+                                                                conversationId: string;
+                                                                revisionId: string;
+                                                                messageId: string;
                                                             } | {
                                                                 kind: "revision";
                                                                 documentId: string;
@@ -29918,6 +29933,11 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                                                 kind: "document";
                                                                 documentId: string;
                                                             } | {
+                                                                kind: "conversation";
+                                                                conversationId: string;
+                                                                revisionId: string;
+                                                                messageId: string;
+                                                            } | {
                                                                 kind: "revision";
                                                                 documentId: string;
                                                                 revisionId: string;
@@ -29958,6 +29978,11 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                                             } | {
                                                                 kind: "document";
                                                                 documentId: string;
+                                                            } | {
+                                                                kind: "conversation";
+                                                                conversationId: string;
+                                                                revisionId: string;
+                                                                messageId: string;
                                                             } | {
                                                                 kind: "revision";
                                                                 documentId: string;
@@ -30166,6 +30191,11 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                             kind: "document";
                                             documentId: string;
                                         } | {
+                                            kind: "conversation";
+                                            conversationId: string;
+                                            revisionId: string;
+                                            messageId: string;
+                                        } | {
                                             kind: "revision";
                                             documentId: string;
                                             revisionId: string;
@@ -30370,6 +30400,11 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                                         } | {
                                                             kind: "document";
                                                             documentId: string;
+                                                        } | {
+                                                            kind: "conversation";
+                                                            conversationId: string;
+                                                            revisionId: string;
+                                                            messageId: string;
                                                         } | {
                                                             kind: "revision";
                                                             documentId: string;
@@ -30903,6 +30938,11 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                                         } | {
                                                             kind: "document";
                                                             documentId: string;
+                                                        } | {
+                                                            kind: "conversation";
+                                                            conversationId: string;
+                                                            revisionId: string;
+                                                            messageId: string;
                                                         } | {
                                                             kind: "revision";
                                                             documentId: string;
@@ -31866,6 +31906,11 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                         kind: "document";
                                         documentId: string;
                                     } | {
+                                        kind: "conversation";
+                                        conversationId: string;
+                                        revisionId: string;
+                                        messageId: string;
+                                    } | {
                                         kind: "revision";
                                         documentId: string;
                                         revisionId: string;
@@ -32214,6 +32259,11 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                         } | {
                                             kind: "document";
                                             documentId: string;
+                                        } | {
+                                            kind: "conversation";
+                                            conversationId: string;
+                                            revisionId: string;
+                                            messageId: string;
                                         } | {
                                             kind: "revision";
                                             documentId: string;

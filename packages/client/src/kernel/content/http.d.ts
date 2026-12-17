@@ -6,6 +6,7 @@ import type { Dependencies as MediaDependencies } from './media-routes.ts';
 import { mediaRoutes } from './media-routes.ts';
 import { hostedChapterRoutes } from './hosted-chapters-routes.ts';
 import { knowledgeRoutes } from './knowledge-routes.ts';
+import { conversationRoutes } from './conversation-routes.ts';
 import { knowledgeCollaborationRoutes } from './knowledge-collaboration-routes.ts';
 import { revisionDisclosureRoutes } from './revision-disclosure-routes.ts';
 import { communityPollDirectoryRoutes } from './community-poll-directory-routes.ts';
@@ -28981,6 +28982,11 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                                 kind: "document";
                                                 documentId: string;
                                             } | {
+                                                kind: "conversation";
+                                                conversationId: string;
+                                                revisionId: string;
+                                                messageId: string;
+                                            } | {
                                                 kind: "revision";
                                                 documentId: string;
                                                 revisionId: string;
@@ -29177,6 +29183,11 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                                             } | {
                                                                 kind: "document";
                                                                 documentId: string;
+                                                            } | {
+                                                                kind: "conversation";
+                                                                conversationId: string;
+                                                                revisionId: string;
+                                                                messageId: string;
                                                             } | {
                                                                 kind: "revision";
                                                                 documentId: string;
@@ -29384,6 +29395,11 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                                                 } | {
                                                                     kind: "document";
                                                                     documentId: string;
+                                                                } | {
+                                                                    kind: "conversation";
+                                                                    conversationId: string;
+                                                                    revisionId: string;
+                                                                    messageId: string;
                                                                 } | {
                                                                     kind: "revision";
                                                                     documentId: string;
@@ -29937,6 +29953,11 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                                                     kind: "document";
                                                                     documentId: string;
                                                                 } | {
+                                                                    kind: "conversation";
+                                                                    conversationId: string;
+                                                                    revisionId: string;
+                                                                    messageId: string;
+                                                                } | {
                                                                     kind: "revision";
                                                                     documentId: string;
                                                                     revisionId: string;
@@ -29977,6 +29998,11 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                                                 } | {
                                                                     kind: "document";
                                                                     documentId: string;
+                                                                } | {
+                                                                    kind: "conversation";
+                                                                    conversationId: string;
+                                                                    revisionId: string;
+                                                                    messageId: string;
                                                                 } | {
                                                                     kind: "revision";
                                                                     documentId: string;
@@ -30185,6 +30211,11 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                                 kind: "document";
                                                 documentId: string;
                                             } | {
+                                                kind: "conversation";
+                                                conversationId: string;
+                                                revisionId: string;
+                                                messageId: string;
+                                            } | {
                                                 kind: "revision";
                                                 documentId: string;
                                                 revisionId: string;
@@ -30389,6 +30420,11 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                                             } | {
                                                                 kind: "document";
                                                                 documentId: string;
+                                                            } | {
+                                                                kind: "conversation";
+                                                                conversationId: string;
+                                                                revisionId: string;
+                                                                messageId: string;
                                                             } | {
                                                                 kind: "revision";
                                                                 documentId: string;
@@ -30922,6 +30958,11 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                                             } | {
                                                                 kind: "document";
                                                                 documentId: string;
+                                                            } | {
+                                                                kind: "conversation";
+                                                                conversationId: string;
+                                                                revisionId: string;
+                                                                messageId: string;
                                                             } | {
                                                                 kind: "revision";
                                                                 documentId: string;
@@ -31885,6 +31926,11 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                             kind: "document";
                                             documentId: string;
                                         } | {
+                                            kind: "conversation";
+                                            conversationId: string;
+                                            revisionId: string;
+                                            messageId: string;
+                                        } | {
                                             kind: "revision";
                                             documentId: string;
                                             revisionId: string;
@@ -32233,6 +32279,11 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                             } | {
                                                 kind: "document";
                                                 documentId: string;
+                                            } | {
+                                                kind: "conversation";
+                                                conversationId: string;
+                                                revisionId: string;
+                                                messageId: string;
                                             } | {
                                                 kind: "revision";
                                                 documentId: string;
@@ -43591,7 +43642,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
     }>;
 };
 /** The route surface Content contributes to the kernel's composed type. */
-export type ContentHttpRoutes = ReturnType<typeof contentRoutes> & ReturnType<typeof communityPollDirectoryRoutes> & ReturnType<typeof hostedChapterRoutes> & ReturnType<typeof favoriteRoutes> & ReturnType<typeof revisionDisclosureRoutes> & ReturnType<typeof knowledgeRoutes> & ReturnType<typeof knowledgeCollaborationRoutes> & ReturnType<typeof noticeRoutes> & ReturnType<typeof subjectReactionRoutes> & ReturnType<typeof mediaRoutes>;
+export type ContentHttpRoutes = ReturnType<typeof contentRoutes> & ReturnType<typeof communityPollDirectoryRoutes> & ReturnType<typeof hostedChapterRoutes> & ReturnType<typeof favoriteRoutes> & ReturnType<typeof revisionDisclosureRoutes> & ReturnType<typeof knowledgeRoutes> & ReturnType<typeof knowledgeCollaborationRoutes> & ReturnType<typeof conversationRoutes> & ReturnType<typeof noticeRoutes> & ReturnType<typeof subjectReactionRoutes> & ReturnType<typeof mediaRoutes>;
 export { prepareContentHttpValidators } from './routes.ts';
 /** HTTP composition reads the same declaration as the worker: events, operations, permissions, work,
  * effects, plus the mount function this module owns. */

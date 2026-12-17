@@ -15,6 +15,11 @@ export declare const KnowledgeReferenceSchema: import("typebox").TObject<{
         kind: import("typebox").TLiteral<"document">;
         documentId: import("typebox").TString;
     }>, import("typebox").TObject<{
+        kind: import("typebox").TLiteral<"conversation">;
+        conversationId: import("typebox").TString;
+        revisionId: import("typebox").TString;
+        messageId: import("typebox").TString;
+    }>, import("typebox").TObject<{
         kind: import("typebox").TLiteral<"revision">;
         documentId: import("typebox").TString;
         revisionId: import("typebox").TString;
@@ -32,6 +37,11 @@ export declare const KnowledgeReferencesSchema: import("typebox").TArray<import(
     }>, import("typebox").TObject<{
         kind: import("typebox").TLiteral<"document">;
         documentId: import("typebox").TString;
+    }>, import("typebox").TObject<{
+        kind: import("typebox").TLiteral<"conversation">;
+        conversationId: import("typebox").TString;
+        revisionId: import("typebox").TString;
+        messageId: import("typebox").TString;
     }>, import("typebox").TObject<{
         kind: import("typebox").TLiteral<"revision">;
         documentId: import("typebox").TString;
@@ -84,6 +94,11 @@ export declare const KnowledgeExportSchema: import("typebox").TObject<{
         }>, import("typebox").TObject<{
             kind: import("typebox").TLiteral<"document">;
             documentId: import("typebox").TString;
+        }>, import("typebox").TObject<{
+            kind: import("typebox").TLiteral<"conversation">;
+            conversationId: import("typebox").TString;
+            revisionId: import("typebox").TString;
+            messageId: import("typebox").TString;
         }>, import("typebox").TObject<{
             kind: import("typebox").TLiteral<"revision">;
             documentId: import("typebox").TString;

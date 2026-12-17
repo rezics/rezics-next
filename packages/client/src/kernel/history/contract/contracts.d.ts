@@ -285,6 +285,7 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.content.edition.published.v1': EventClassification;
     'com.rezics.content.edition.unpublished.v1': EventClassification;
     'com.rezics.content.edition.creator-indexed.v1': EventClassification;
+    'com.rezics.content.conversation.changed.v1': EventClassification;
     'com.rezics.content.knowledge.notebook.created.v1': EventClassification;
     'com.rezics.content.knowledge.notebook.renamed.v1': EventClassification;
     'com.rezics.content.knowledge.collaborator.changed.v1': EventClassification;

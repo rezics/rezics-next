@@ -29148,6 +29148,11 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                             kind: "document";
                                             documentId: string;
                                         } | {
+                                            kind: "conversation";
+                                            conversationId: string;
+                                            revisionId: string;
+                                            messageId: string;
+                                        } | {
                                             kind: "revision";
                                             documentId: string;
                                             revisionId: string;
@@ -29344,6 +29349,11 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                                         } | {
                                                             kind: "document";
                                                             documentId: string;
+                                                        } | {
+                                                            kind: "conversation";
+                                                            conversationId: string;
+                                                            revisionId: string;
+                                                            messageId: string;
                                                         } | {
                                                             kind: "revision";
                                                             documentId: string;
@@ -29551,6 +29561,11 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                                             } | {
                                                                 kind: "document";
                                                                 documentId: string;
+                                                            } | {
+                                                                kind: "conversation";
+                                                                conversationId: string;
+                                                                revisionId: string;
+                                                                messageId: string;
                                                             } | {
                                                                 kind: "revision";
                                                                 documentId: string;
@@ -30104,6 +30119,11 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                                                 kind: "document";
                                                                 documentId: string;
                                                             } | {
+                                                                kind: "conversation";
+                                                                conversationId: string;
+                                                                revisionId: string;
+                                                                messageId: string;
+                                                            } | {
                                                                 kind: "revision";
                                                                 documentId: string;
                                                                 revisionId: string;
@@ -30144,6 +30164,11 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                                             } | {
                                                                 kind: "document";
                                                                 documentId: string;
+                                                            } | {
+                                                                kind: "conversation";
+                                                                conversationId: string;
+                                                                revisionId: string;
+                                                                messageId: string;
                                                             } | {
                                                                 kind: "revision";
                                                                 documentId: string;
@@ -30352,6 +30377,11 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                             kind: "document";
                                             documentId: string;
                                         } | {
+                                            kind: "conversation";
+                                            conversationId: string;
+                                            revisionId: string;
+                                            messageId: string;
+                                        } | {
                                             kind: "revision";
                                             documentId: string;
                                             revisionId: string;
@@ -30556,6 +30586,11 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                                         } | {
                                                             kind: "document";
                                                             documentId: string;
+                                                        } | {
+                                                            kind: "conversation";
+                                                            conversationId: string;
+                                                            revisionId: string;
+                                                            messageId: string;
                                                         } | {
                                                             kind: "revision";
                                                             documentId: string;
@@ -31089,6 +31124,11 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                                         } | {
                                                             kind: "document";
                                                             documentId: string;
+                                                        } | {
+                                                            kind: "conversation";
+                                                            conversationId: string;
+                                                            revisionId: string;
+                                                            messageId: string;
                                                         } | {
                                                             kind: "revision";
                                                             documentId: string;
@@ -32052,6 +32092,11 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                         kind: "document";
                                         documentId: string;
                                     } | {
+                                        kind: "conversation";
+                                        conversationId: string;
+                                        revisionId: string;
+                                        messageId: string;
+                                    } | {
                                         kind: "revision";
                                         documentId: string;
                                         revisionId: string;
@@ -32400,6 +32445,11 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                         } | {
                                             kind: "document";
                                             documentId: string;
+                                        } | {
+                                            kind: "conversation";
+                                            conversationId: string;
+                                            revisionId: string;
+                                            messageId: string;
                                         } | {
                                             kind: "revision";
                                             documentId: string;
