@@ -1,0 +1,282 @@
+import { Type as t, type Static } from 'typebox';
+import { pickText } from '@rezics/composition';
+import { checkSubjectStructure } from '@rezics/definitions/validate';
+import { parseFilter } from '@rezics/filter';
+import type { KernelClient, SubjectRead } from '../index.ts';
+import { AgentError, closed, command, id, result, tool, type AgentContext } from './runtime.ts';
+
+const language = t.String({ pattern: '^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$', maxLength: 35 });
+const offset = t.Optional(t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }));
+const term = t.String({ pattern: '^\\S(?:.*\\S)?$', maxLength: 250 });
+const curie = t.String({ pattern: '^[a-z][a-z0-9_]*:[A-Za-z0-9_.-]+$', maxLength: 256 });
+const cursor = t.Optional(t.String({ minLength: 1, maxLength: 32768 }));
+const identity = t.Object({ typeId: curie, language, label: term, description: t.Optional(term) }, closed);
+const confirmed = { key: id, permissionConfirmed: t.Literal(true) };
+const searchInput = t.Object(
+  {
+    text: t.String({ pattern: '\\S', maxLength: 512 }),
+    language: t.Optional(language),
+    typeId: t.Optional(curie),
+    cursor,
+  },
+  closed,
+);
+
+function item({ typeId, language, label, description }: Static<typeof identity>) {
+  const body = {
+    type: typeId,
+    labels: { [language]: label },
+    ...(description ? { descriptions: { [language]: description } } : {}),
+  };
+  if (checkSubjectStructure(body).violations.length)
+    throw new AgentError('Check the Subject label, language and description.');
+  return body;
+}
+
+// A consistency check on the reviewed fields, independent of transport sessions. Kernel owns authorization and replay.
+async function reviewDigest(body: ReturnType<typeof item>) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(body)));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function search(client: KernelClient, { text, language, typeId, cursor }: Static<typeof searchInput>) {
+  const page = result(
+    await client.subjects.$search.post({
+      text,
+      descriptions: true,
+      emptyRecovery: false,
+      limit: 10,
+      languages: [language ?? 'en'],
+      ...(typeId ? { filter: parseFilter({ type: { in: [typeId] } }) } : {}),
+      ...(cursor ? { cursor } : {}),
+    }),
+  );
+  if (!('subjects' in page)) throw new AgentError('Subject search unavailable. Retry the same query.');
+  return {
+    items: page.subjects.map(({ id, type, labels, descriptions }) => ({ id, type, labels, descriptions })),
+    nextCursor: page.next,
+  };
+}
+
+async function descriptor(client: KernelClient, typeId: string) {
+  const data = result(await client.definitionTypes({ typeId }).get({ query: {} }));
+  if (data.typeId !== typeId || !Array.isArray(data.definition.properties))
+    throw new AgentError('Current Type unavailable. Repeat subject_types.');
+  return data;
+}
+
+// Only retain one page and a lookahead. A relation-heavy Subject can expose many statement rows.
+function statementPage(groups: SubjectRead['subject']['statements'], propertyId: string | undefined, offset: number) {
+  let skip = offset;
+  const page: SubjectRead['subject']['statements'][string] = [];
+  for (const id of propertyId ? [propertyId] : Object.keys(groups).sort()) {
+    const group = groups[id];
+    if (!group) continue;
+    if (skip >= group.length) {
+      skip -= group.length;
+      continue;
+    }
+    page.push(...group.slice(skip, skip + 11 - page.length));
+    if (page.length === 11) break;
+    skip = 0;
+  }
+  return page;
+}
+
+function snak(property: string, content: string) {
+  return { property: { id: property }, value: { type: 'value' as const, content } };
+}
+
+function publicUrl(source: string) {
+  let url;
+  try {
+    url = new URL(source);
+  } catch {
+    throw new AgentError('A public source URL is required.');
+  }
+  if (url.username || url.password || !['https:', 'http:'].includes(url.protocol))
+    throw new AgentError('Use a public HTTP(S) source without credentials.');
+  return source;
+}
+
+export function subjectTools(context: AgentContext) {
+  return [
+    tool(
+      'subject_types',
+      'Browse released Subject Types by case-sensitive English label prefix. Reuse nextCursor with the same query.',
+      t.Object(
+        {
+          query: t.Optional(t.String({ maxLength: 512 })),
+          cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
+        },
+        closed,
+      ),
+      async (input) => {
+        const page = result(await context.kernel().definitionTypes.get({ query: { ...input, limit: 20 } }));
+        return { items: page.types, nextCursor: page.next };
+      },
+      'read',
+    ),
+    tool(
+      'subject_describe',
+      'Read the exact active Type and its available properties. Use propertyId for value rules or offset for the next 20 properties.',
+      t.Object({ typeId: curie, propertyId: t.Optional(curie), offset }, closed),
+      async ({ typeId, propertyId, offset = 0 }) => {
+        const current = await descriptor(context.kernel(), typeId);
+        const ids: string[] = current.definition.properties;
+        if (propertyId && (!ids.includes(propertyId) || offset !== 0))
+          throw new AgentError('Use a property on this Type and omit the offset for a single property.');
+        const selected = propertyId ? [propertyId] : ids.slice(offset, offset + 20);
+        const properties = selected.map((id) => {
+          const field = current.properties[id];
+          if (!field) throw new AgentError('Incomplete Type descriptor.');
+          const { datatype, multivalued, targets, qualifiers, labels, disclosure, value } = field;
+          return {
+            id,
+            label: pickText(labels, 'en').text,
+            datatype,
+            multivalued,
+            ...(propertyId ? { targets, qualifiers, disclosure, value } : {}),
+          };
+        });
+        return {
+          typeId,
+          label: current.label,
+          description: current.description,
+          releaseDigest: current.releaseDigest,
+          properties,
+          nextOffset: !propertyId && ids.length > offset + 20 ? offset + 20 : null,
+        };
+      },
+      'read',
+    ),
+    tool(
+      'subject_search',
+      'Find candidate Subjects by name or alias, optionally by typeId. Inspect exact IDs before linking or creating.',
+      searchInput,
+      (input) => search(context.kernel(), input),
+      'read',
+    ),
+    tool(
+      'subject_inspect',
+      'Read one exact Subject with current statements and citations. Filter by propertyId. Continue using nextOffset with the same revision.',
+      t.Object(
+        {
+          subjectId: id,
+          propertyId: t.Optional(curie),
+          language: t.Optional(language),
+          offset,
+          revision: t.Optional(t.Integer({ minimum: 1 })),
+        },
+        closed,
+      ),
+      async ({ subjectId, propertyId, language = 'en', offset = 0, revision }) => {
+        const response = await context
+          .kernel()
+          .subjects({ id: subjectId })
+          .get({ query: { language, includeViewerActions: false, includeDocuments: false } });
+        if (response.status !== 200 || response.error || response.data?.subject?.id !== subjectId)
+          throw new AgentError('Exact Subject unavailable. Search again.');
+        const { subject } = response.data;
+        if ((offset && !revision) || (revision !== undefined && subject.revision !== revision))
+          throw new AgentError('Repeat subject_inspect from the first page of the current revision.');
+        const statements = statementPage(subject.statements, propertyId, offset);
+        const selected = statements.slice(0, 10).map(({ id, property, rank, value, qualifiers, references }) => ({
+          id,
+          property,
+          rank,
+          ...(property.data_type === 'document' ? { documentOmitted: true } : { value }),
+          qualifiers: qualifiers.slice(0, 8),
+          qualifierCount: qualifiers.length,
+          references: references
+            .slice(0, 4)
+            .map(({ parts }) => ({ parts: parts.slice(0, 8), partCount: parts.length })),
+          referenceCount: references.length,
+        }));
+        return {
+          id: subject.id,
+          type: subject.type,
+          label: pickText(subject.labels, language),
+          description: pickText(subject.descriptions, language),
+          revision: subject.revision,
+          release: subject.release,
+          statements: selected,
+          nextOffset: statements.length > 10 ? offset + 10 : null,
+        };
+      },
+      'read',
+    ),
+    tool(
+      'subject_create_review',
+      'Review a proposed public Subject. Check the exact Type and search across Types for duplicates. Show the user the proposed identity and any matches.',
+      t.Object({ identity }, closed),
+      async ({ identity }) => {
+        const body = item(identity);
+        const client = context.kernel();
+        const type = await descriptor(client, identity.typeId);
+        const matches = await search(client, { text: identity.label, language: identity.language });
+        return {
+          identity,
+          type: {
+            id: type.typeId,
+            label: type.label,
+            description: type.description,
+            releaseDigest: type.releaseDigest,
+          },
+          matches,
+          reviewSha256: await reviewDigest(body),
+        };
+      },
+      'read',
+    ),
+    tool(
+      'subject_create',
+      'Create a public Subject only after duplicate review and explicit permission. Supply the reviewed identity and digest. Reuse the same request and key on uncertain retry.',
+      t.Object(
+        {
+          ...confirmed,
+          identity,
+          reviewSha256: t.String({ pattern: '^[0-9a-f]{64}$' }),
+          duplicatesReviewed: t.Literal(true),
+        },
+        closed,
+      ),
+      async ({ identity, reviewSha256, key }) => {
+        const body = item(identity);
+        if ((await reviewDigest(body)) !== reviewSha256)
+          throw new AgentError('Identity changed. Repeat subject_create_review.');
+        // Replay the write directly. A second search could already include this creation.
+        const { subject } = result(await context.kernel().subjects.post(body, command(key)));
+        return { id: subject.id, type: subject.type, revision: subject.revision };
+      },
+      'publish',
+    ),
+    tool(
+      'subject_propose',
+      'Propose a cited string, external ID, URL or related Subject UUID on one existing Subject. Requires permission. Creates one candidate awaiting editorial review.',
+      t.Object(
+        {
+          ...confirmed,
+          subjectId: id,
+          propertyId: curie,
+          value: t.String({ pattern: '\\S', maxLength: 1500 }),
+          sourceUrl: t.String({ maxLength: 1500, pattern: '^https?://[^\\s]+$' }),
+        },
+        closed,
+      ),
+      async ({ subjectId, propertyId, value, sourceUrl, key }) => {
+        if (/^https?:\/\//i.test(value)) publicUrl(value);
+        const statement = {
+          ...snak(propertyId, value),
+          rank: 'normal' as const,
+          references: [{ parts: [snak('schema:url', publicUrl(sourceUrl))] }],
+        };
+        const { candidate, revision } = result(
+          await context.kernel().subjects({ id: subjectId }).candidates.post({ statement }, command(key)),
+        );
+        return { subjectId, candidate, revision, state: 'proposed' };
+      },
+      'publish',
+    ),
+  ];
+}
