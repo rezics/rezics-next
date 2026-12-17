@@ -15,6 +15,7 @@ import {
 } from './asset-shop';
 import { ShopOffers } from './asset-shop-offers';
 import { ShopReceipt } from './asset-shop-orders';
+import { ShopSubmissions } from './asset-shop-submissions';
 import { EconomyNotice, EconomySection } from './frame';
 
 const views = {
@@ -22,6 +23,7 @@ const views = {
   purchases: m.economy_shop_purchases,
   listings: m.economy_shop_listings,
   sales: m.economy_shop_sales,
+  submissions: m.economy_shop_submissions,
 };
 type View = keyof typeof views;
 function seller(view: View) {
@@ -30,13 +32,27 @@ function seller(view: View) {
 function commandSummary(command: ShopCommand) {
   switch (command.kind) {
     case 'checkout':
-      return [m.economy_confirm_purchase(), command.ids.join(', '), command.quote];
+      return [
+        m.economy_confirm_purchase(),
+        command.ids.join(', '),
+        ...(command.code ? [command.code] : []),
+        command.quote,
+      ];
     case 'refund':
       return [m.economy_shop_review_refund(), command.orderId];
     case 'settle':
       return [m.economy_shop_settle(), command.orderId];
     case 'listing':
-      return [command.active ? m.economy_list_item() : m.economy_cancel_listing(), command.id, command.price];
+      return [
+        command.active ? m.economy_list_item() : m.economy_cancel_listing(),
+        command.id,
+        command.price,
+        ...(command.sale
+          ? [`−${command.sale.bps / 100}%`, command.sale.startsAt, command.sale.endsAt]
+          : command.sale === null
+            ? [m.economy_shop_stop_sale()]
+            : []),
+      ];
     case 'credit':
       return [m.economy_shop_issue(), command.orderId, command.units];
   }
@@ -57,6 +73,7 @@ function canRetry(admission: ShopAdmission, command: ShopCommand) {
 
 export function AssetShop({
   admission,
+  shopSubject,
   subject,
   locale,
   request,
@@ -64,6 +81,7 @@ export function AssetShop({
   refreshWallet,
 }: {
   admission: ShopAdmission;
+  shopSubject: string | undefined;
   subject: string;
   locale: string;
   request: (request: ShopRequest, signal: AbortSignal) => Promise<ShopResult>;
@@ -73,7 +91,7 @@ export function AssetShop({
   const visit = useId();
   const storage = pendingShopCommand(subject);
   const [retained, setRetained] = useState(() => storage.read());
-  const [view, setView] = useState<View | null>(null);
+  const [view, setView] = useState<View | null>(shopSubject && admission.browse ? 'browse' : null);
   const [before, setBefore] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const [quote, setQuote] = useState<ShopQuote | null>(null);
@@ -81,6 +99,7 @@ export function AssetShop({
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [orders, setOrders] = useState<string[]>([]);
+  const [opening, setOpening] = useState<string>();
   const status = useRef<HTMLDivElement>(null);
   const active = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => active.current?.abort(), []);
@@ -88,7 +107,7 @@ export function AssetShop({
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['economy-asset-shop', visit, subject, selling, before, revision],
     queryFn: ({ signal }) => request({ kind: 'page', seller: selling, ...(before ? { before } : {}) }, signal),
-    enabled: view !== null,
+    enabled: view !== null && view !== 'submissions',
     gcTime: 0,
     retry: false,
     staleTime: 0,
@@ -97,12 +116,17 @@ export function AssetShop({
   });
   useEffect(() => {
     const restored = (event: PageTransitionEvent) => {
-      if (event.persisted && view) void refetch();
+      if (event.persisted && view && view !== 'submissions') {
+        setOpening(undefined);
+        setQuote(null);
+        void refetch();
+      }
     };
     window.addEventListener('pageshow', restored);
     return () => window.removeEventListener('pageshow', restored);
   }, [view, refetch]);
   function navigate(next: View, cursor: string | null = null) {
+    setOpening(undefined);
     setView(next);
     setBefore(cursor);
     setQuote(null);
@@ -129,16 +153,23 @@ export function AssetShop({
     }
   }
 
-  function preview(ids: string[] | null) {
+  function preview(ids: string[] | null, code?: string) {
     if (!ids) {
       setQuote(null);
       setNotice(null);
       return;
     }
     void run(async (signal) => {
-      const result = await request({ kind: 'quote', ids }, signal);
+      const result = await request({ kind: 'quote', ids, ...(code ? { code } : {}) }, signal);
       if (result.kind === 'quote') setQuote(result.quote);
-      else setNotice(result.kind === 'conflict' ? m.economy_shop_changed() : m.economy_unavailable());
+      else
+        setNotice(
+          result.kind === 'conflict' || result.kind === 'rejected'
+            ? code
+              ? m.economy_shop_code_failed()
+              : m.economy_shop_changed()
+            : m.economy_unavailable(),
+        );
     });
   }
 
@@ -168,12 +199,13 @@ export function AssetShop({
     });
   }
 
-  function download(orderId: string, file: ShopFile) {
+  function download(orderId: string, file: ShopFile, open?: (file: File) => void) {
     void run(async (signal) => {
+      if (open) setOpening(orderId);
       try {
         const blob = await verifiedShopFile(file, async (offset) => {
           setProgress(
-            m.economy_shop_download({ file: file.name }) +
+            (open ? m.authored_preview_step() + ' · ' + file.name : m.economy_shop_download({ file: file.name })) +
               ' · ' +
               new Intl.NumberFormat(locale, { style: 'percent', roundingMode: 'floor' }).format(offset / file.size),
           );
@@ -182,8 +214,11 @@ export function AssetShop({
           return result.chunk;
         });
         if (!signal.aborted && stillOwns()) {
-          downloadLocalBlob(blob, file.name);
-          setNotice(m.library_export_downloaded());
+          if (open) open(new File([blob], file.name));
+          else {
+            downloadLocalBlob(blob, file.name);
+            setNotice(m.library_export_downloaded());
+          }
         }
       } catch {
         setNotice(m.economy_shop_unavailable());
@@ -197,7 +232,9 @@ export function AssetShop({
     <EconomySection id="wallet-shop" title={m.economy_shop_title()}>
       <div className="flex flex-wrap gap-2">
         {(Object.keys(views) as View[])
-          .filter((key) => (seller(key) ? admission.sales : admission.browse))
+          .filter((key) =>
+            key === 'submissions' ? admission.submissions : seller(key) ? admission.sales : admission.browse,
+          )
           .map((key) => (
             <Button
               className="ui-control-sm"
@@ -211,7 +248,7 @@ export function AssetShop({
               {views[key]()}
             </Button>
           ))}
-        {view && (
+        {view && view !== 'submissions' && (
           <Button
             className="ui-control-sm"
             size="sm"
@@ -246,7 +283,10 @@ export function AssetShop({
           </>
         )}
       </div>
-      {view &&
+      {view === 'submissions' ? (
+        <ShopSubmissions request={request} subject={subject} locale={locale} admission={admission} />
+      ) : (
+        view &&
         (isPending ? (
           <p role="status">{m.economy_loading()}</p>
         ) : page ? (
@@ -267,6 +307,7 @@ export function AssetShop({
                           admission={retained ? { ...admission, credit: false, decide: false } : admission}
                           submit={submit}
                           download={download}
+                          opening={opening === order.orderId}
                         />
                       ))}
                     </ul>
@@ -295,6 +336,7 @@ export function AssetShop({
                 <ShopOffers
                   key={view + ':' + page.offers.map((offer) => offer.stamp + offer.owned).join(',')}
                   page={page}
+                  shopSubject={selling ? undefined : shopSubject}
                   locale={locale}
                   seller={selling}
                   canEdit={!retained && (selling ? admission.listing : admission.buy)}
@@ -307,7 +349,8 @@ export function AssetShop({
           </>
         ) : (
           <EconomyNotice kind="unavailable" retry={() => void refetch()} />
-        ))}
+        ))
+      )}
     </EconomySection>
   );
 }

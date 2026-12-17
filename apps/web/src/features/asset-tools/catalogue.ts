@@ -48,6 +48,11 @@ export function acceptsFile(tool: Tool, file: Pick<File, 'name' | 'size'>) {
   );
 }
 
+/** Prefer self-contained formats. JSON alone does not identify a particle profile. */
+export function previewTool(file: Pick<File, 'name' | 'size'>) {
+  return toolNames.find((tool) => tool !== 'particles' && acceptsFile(tool, file));
+}
+
 export function toolHref(locale: string, tool: Tool) {
   return '/' + encodeURIComponent(locale) + '/catalogue/tools?tool=' + tool;
 }

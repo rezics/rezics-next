@@ -129,6 +129,21 @@ function Preview({ tool, locale, settings, side }: { side: 'A' | 'B' | undefined
   );
 }
 
+/** Use a file that is already present in this browser, without a picker or a demo fallback. */
+export function FilePreview({ tool, file, locale }: { tool: Tool; file: File; locale: string }) {
+  if (!acceptsFile(tool, file)) return null;
+  const Engine = engines[tool];
+  return (
+    <div className="@container min-w-0">
+      <EngineBoundary locale={locale}>
+        <Suspense fallback={<p role="status">{m.asset_tool_loading({}, { locale: locale as never })}</p>}>
+          <Engine locale={locale} file={file} />
+        </Suspense>
+      </EngineBoundary>
+    </div>
+  );
+}
+
 export function ToolWorkspace(props: Workspace) {
   const { locale } = props;
   const o = { locale: locale as never };

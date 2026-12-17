@@ -67,9 +67,14 @@ async function admission(client: KernelClient, subject: string, signal?: AbortSi
   );
   return {
     wallet: operations.has('wallet.list'),
-    ...(operations.has('wallet.list') && (operations.has('asset_shop.browse') || operations.has('asset_shop.sales'))
+    ...(operations.has('wallet.list') &&
+    (operations.has('asset_shop.browse') ||
+      operations.has('asset_shop.sales') ||
+      operations.has('asset_shop.submissions'))
       ? {
           shop: {
+            submissions: operations.has('asset_shop.submissions'),
+            publish: operations.has('asset_shop.publish'),
             browse: operations.has('asset_shop.browse'),
             sales: operations.has('asset_shop.sales'),
             buy: operations.has('asset_shop.quote') && operations.has('asset_shop.checkout'),
@@ -111,8 +116,10 @@ export async function readEconomyMenuDestination(
   client: KernelClient,
   subject: string,
   signal?: AbortSignal,
+  shopOnly = false,
 ): Promise<EconomyDestination | null> {
-  const { wallet, spot, items, auctions } = await admission(client, subject, signal);
+  const { wallet, spot, items, auctions, shop } = await admission(client, subject, signal);
+  if (shopOnly && !shop?.browse) return null;
   if (wallet) return { kind: 'wallet', search: {} };
   if (spot) return { kind: 'market', search: {} };
   if (items) return { kind: 'market', search: { panel: 'items' } };

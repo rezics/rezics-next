@@ -1,4 +1,5 @@
 export type WalletSearch = {
+  shopSubject?: string;
   asset?: string;
   after?: string;
   before?: string;
@@ -28,6 +29,11 @@ export type EconomyDestination = { kind: 'wallet'; search: WalletSearch } | { ki
 
 const nativeId = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 const transactionId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const subjectId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+export function isShopSubject(value: unknown): value is string {
+  return typeof value === 'string' && subjectId.test(value);
+}
 const marketId = /^[a-f0-9]{64}$/;
 const spotId = /^[A-Za-z0-9_-]{1,64}$/;
 const positiveInteger = /^[1-9][0-9]{0,18}$/;
@@ -70,9 +76,10 @@ function cursor(value: unknown) {
 }
 
 export function walletSearch(value: Record<string, unknown>): WalletSearch {
-  const { asset, after, before, operation, transaction, intent } = value;
+  const { asset, after, before, operation, transaction, intent, shopSubject } = value;
   const walletAsset = isNativeEconomyId(asset) ? asset : undefined;
   return {
+    ...(isShopSubject(shopSubject) ? { shopSubject } : {}),
     ...(walletAsset ? { asset: walletAsset } : {}),
     ...(isNativeEconomyId(after) ? { after } : {}),
     ...(isPositiveUnits(before) ? { before } : {}),

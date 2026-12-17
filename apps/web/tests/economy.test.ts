@@ -1,7 +1,13 @@
-import { createKernelClient } from '@rezics/client';
+import { createKernelClient, SHOP_CHUNK_BYTES, type ShopSubmission } from '@rezics/client';
 import { expect, test } from 'bun:test';
 import * as v from 'valibot';
-import { pendingShopCommand, shopRequest, type ShopCommand } from '../src/economy/asset-shop';
+import {
+  filterShopOffers,
+  pendingShopCommand,
+  scheduledSale,
+  shopRequest,
+  type ShopCommand,
+} from '../src/economy/asset-shop';
 import { requestShop } from '../src/economy/asset-shop-native';
 import { economyHref, marketSearch, walletSearch, walletStatementEntryHref } from '../src/economy/address';
 import { formatEconomyAmount } from '../src/economy/amount';
@@ -370,16 +376,58 @@ test('Wallet exposes only discovered shop actions and does not read private orde
   expect(calls).toEqual(['/v1/viewerActions', '/v1/economy/wallets']);
 });
 
-test('shop checkout retains explicit consent, exact quote and command key across an interrupted response', async () => {
+test('Catalogue checks buyer admission without reading offers or exposing a seller-only wallet', async () => {
+  const calls: string[] = [];
+  for (const operations of [
+    ['wallet.list', 'asset_shop.sales'],
+    ['asset_shop.browse'],
+    ['wallet.list', 'asset_shop.browse'],
+  ]) {
+    const client = clientWith((request) => {
+      calls.push(new URL(request.url).pathname);
+      return actionResponse(subject, operations);
+    });
+    const target = await readEconomyMenuDestination(client, subject, undefined, true);
+    expect(target?.kind).toBe(
+      operations.includes('wallet.list') && operations.includes('asset_shop.browse') ? 'wallet' : undefined,
+    );
+  }
+  expect(calls).toEqual(Array(3).fill('/v1/viewerActions'));
+  const shopSubject = '0193d000-0000-7000-8000-000000000512';
+  expect(walletSearch({ shopSubject })).toEqual({ shopSubject });
+  expect(walletSearch({ shopSubject: 'untrusted text' })).toEqual({});
+});
+
+test('scheduled sale preserves exact basis points in UTC and clearing differs from keeping a sale', async () => {
+  const sale = scheduledSale('0.29', '2027-02-28T05:10', '2027-03-01T05:10:12.38');
+  expect(sale).toEqual({ bps: 29, startsAt: '2027-02-28T05:10:00.000Z', endsAt: '2027-03-01T05:10:12.380Z' });
+  expect(scheduledSale('0.29', '2027-02-29T05:10', '2027-03-02T05:10')).toBeNull();
+  expect(scheduledSale('100', '2027-02-28T05:10', '2027-03-02T05:10')).toBeNull();
+  expect(scheduledSale('10', '2027-03-02T05:10', '2027-03-02T05:10')).toBeNull();
+  const calls: unknown[] = [];
+  const client = clientWith(async (request) => {
+    calls.push(await request.json());
+    return Response.json({ operation: 'listing', orders: [] });
+  });
+  const listing = { id: 'lamp', price: '2500', active: true, stamp: 'f'.repeat(64) };
+  for (const edit of [{ sale }, { sale: null }, {}]) {
+    await requestShop(client, { kind: 'listing', key: crypto.randomUUID(), ...listing, ...edit });
+  }
+  expect(calls).toEqual([{ ...listing, sale }, { ...listing, sale: null }, listing]);
+});
+
+test('shop checkout retains explicit consent, promotion code, exact quote and command key across an interrupted response', async () => {
   const storage = commandStorage();
   const command: ShopCommand = {
     kind: 'checkout',
     key: crypto.randomUUID(),
     ids: ['font'],
+    code: 'QUAY_10',
     quote: 'a'.repeat(64),
     acceptTerms: true,
   };
   expect(v.safeParse(shopRequest, { ...command, acceptTerms: false }).success).toBe(false);
+  expect(v.safeParse(shopRequest, { ...command, code: 'wrong space' }).success).toBe(false);
   expect(v.safeParse(shopRequest, { ...command, ids: ['font', 'font'] }).success).toBe(false);
   expect(pendingShopCommand(subject, storage).retain(command)).toBe(true);
   expect(pendingShopCommand(other, storage).read()).toBeNull();
@@ -396,7 +444,94 @@ test('shop checkout retains explicit consent, exact quote and command key across
   const write = [
     '/v1/assetShop/checkout',
     JSON.stringify(command.key),
-    { ids: command.ids, quote: command.quote, acceptTerms: true },
+    { ids: command.ids, code: command.code, quote: command.quote, acceptTerms: true },
   ];
   expect(calls).toEqual([write, write]);
+});
+
+const owner = '0193d000-0000-7000-8000-000000000001';
+const lamp: ShopSubmission['proposal'] = {
+  id: 'lamp',
+  title: 'Quay lamp',
+  kind: 'asset',
+  price: '200',
+  version: '1.0',
+  active: false,
+  requires: [],
+  productId: '0193d000-0000-7000-8000-000000000002',
+  targetId: '0193d000-0000-7000-8000-000000000003',
+  license: {
+    name: 'Studio',
+    terms: 'Credit the creator.',
+    seats: 2,
+    commercial: true,
+    attribution: true,
+    training: false,
+    modify: true,
+    redistribute: false,
+  },
+  files: [{ name: 'lamp.glb', size: 1, sha256: 'a'.repeat(64) }],
+  creators: [{ accountId: owner, shareBps: 10000 }],
+};
+
+test('a direct Catalogue filter matches product or target IDs even when a different offer mentions that ID', () => {
+  const offer = { ...lamp, active: true, stamp: 'f'.repeat(64), owned: false, sale: null };
+  const otherOffer = { ...offer, id: 'other', owned: true, title: lamp.targetId, productId: owner, targetId: owner };
+  const search = (query: string, owned = false) =>
+    filterShopOffers([offer, otherOffer], { query, kind: 'asset', commercial: true, owned });
+  expect(search(lamp.targetId)).toEqual([offer]);
+  expect(search(lamp.productId)).toEqual([offer]);
+  expect(search('QUAY')).toEqual([offer]);
+  expect(search('QUAY', true)).toEqual([]);
+});
+
+test('a reviewed upload resumes from the stored offset only after the entire selection matches the pin', async () => {
+  const { uploadAsset } = await import('../src/economy/asset-shop-upload');
+  const file = new File([new Uint8Array(SHOP_CHUNK_BYTES), 'A'], 'lamp.glb');
+  const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+  const pin = { name: file.name, sha256, size: file.size };
+  const row: ShopSubmission = {
+    submissionId: crypto.randomUUID(),
+    stamp: 'e'.repeat(64),
+    accepted: [owner],
+    assetId: 'credit',
+    feeBps: 500,
+    withdrawn: false,
+    ready: false,
+    files: [{ sha256, received: String(SHOP_CHUNK_BYTES) }],
+    proposal: { ...lamp, files: [pin] },
+  };
+  const { submissionId, stamp, proposal } = row;
+  const validate = (active: boolean) =>
+    v.safeParse(shopRequest, {
+      kind: 'publish',
+      command: {
+        kind: 'submit',
+        submissionId,
+        proposal: { ...proposal, active },
+        expectedAssetId: row.assetId,
+        expectedFeeBps: row.feeBps,
+      },
+    }).success;
+  expect(validate(false)).toBe(true);
+  expect(validate(true)).toBe(false);
+  const uploads: unknown[] = [];
+  const resume = (selection: File) =>
+    uploadAsset(
+      row,
+      pin,
+      selection,
+      async (command) => {
+        uploads.push(command);
+        return { ...row, ready: true, files: [{ sha256, received: String(file.size) }] };
+      },
+      new AbortController().signal,
+      () => {},
+    );
+  await expect(resume(new File(['B', file.slice(1)], file.name))).rejects.toThrow();
+  expect(uploads).toEqual([]);
+  await resume(file);
+  expect(uploads).toEqual([{ kind: 'upload', stamp, submissionId, sha256, offset: SHOP_CHUNK_BYTES, data: 'QQ==' }]);
 });

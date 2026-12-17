@@ -190,8 +190,9 @@ export function EconomyCurrent({
       ? {
           shop: data.admission.shop && session.csrfToken && (
             <AssetShop
-              key={JSON.stringify([observation.id, data.admission.shop])}
+              key={JSON.stringify([observation.id, data.admission.shop, destination.search.shopSubject])}
               admission={data.admission.shop}
+              shopSubject={destination.search.shopSubject}
               subject={observation.subject}
               locale={locale}
               stillOwns={stillOwns}

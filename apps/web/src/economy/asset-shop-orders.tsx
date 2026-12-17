@@ -1,11 +1,13 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { previewTool } from '../features/asset-tools/catalogue';
+import { FilePreview } from '../features/asset-tools/workspace';
 import { m } from '../paraglide/messages.js';
 import { walletStatementEntryHref } from './address';
 import { formatEconomyAmount } from './amount';
-import type { ShopAdmission, ShopFile, ShopOrder } from './asset-shop';
+import { shopWebFileLimit, type ShopAdmission, type ShopFile, type ShopOrder } from './asset-shop';
 import { Terms, type SubmitShop } from './asset-shop-offers';
 import { EconomyFacts, EconomyLink, EconomyTime } from './frame';
 
@@ -19,6 +21,7 @@ export function ShopReceipt({
   admission,
   submit,
   download,
+  opening,
 }: {
   order: ShopOrder;
   locale: string;
@@ -26,15 +29,23 @@ export function ShopReceipt({
   seller: boolean;
   admission: ShopAdmission;
   submit: SubmitShop;
-  download: (orderId: string, file: ShopFile) => void;
+  download: (orderId: string, file: ShopFile, open?: (file: File) => void) => void;
+  opening: boolean;
 }) {
   const [credit, setCredit] = useState('');
   const [decision, setDecision] = useState<'refund' | 'settle' | null>(null);
   const id = useId();
   const { offer, orderId, revision } = order;
   const units = (value: string) => formatEconomyAmount(locale, value);
-  const remaining = BigInt(offer.price) - BigInt(order.refunded);
+  const remaining = BigInt(order.paid) - BigInt(order.refunded);
   const canDownload = !seller && admission.file && order.downloadable;
+  const [preview, setPreview] = useState<File>();
+  const previewBox = useRef<HTMLDivElement>(null);
+  const engine = preview && previewTool(preview);
+  useEffect(() => {
+    if (!opening || !canDownload) setPreview(undefined);
+    else if (preview) previewBox.current?.focus();
+  }, [opening, canDownload, preview]);
   const refund = m.economy_shop_refund({ amount: units(String(remaining)) });
   return (
     <li className="space-y-3 py-4">
@@ -60,6 +71,13 @@ export function ShopReceipt({
         <EconomyFacts
           entries={[
             [m.economy_listing_price(), units(offer.price)],
+            ...(order.promotion
+              ? ([
+                  [m.economy_shop_promotion(), order.promotion],
+                  [m.economy_shop_discount(), units(order.discount)],
+                ] as const)
+              : []),
+            [m.economy_shop_paid(), units(order.paid)],
             [m.economy_shop_refunded(), units(order.refunded)],
             [m.economy_fee_units({ asset }), units(order.fee)],
             [m.economy_seller_net(), units(order.proceeds)],
@@ -69,21 +87,53 @@ export function ShopReceipt({
       </div>
       <details>
         <summary className="cursor-pointer py-1 text-sm font-medium">{m.economy_shop_terms()}</summary>
-        <Terms offer={offer} />
+        <Terms offer={offer} locale={locale} />
       </details>
       {canDownload && (
         <div className="flex flex-wrap gap-2">
-          {offer.files.map((file) => (
-            <Button
-              key={file.sha256}
-              className="ui-control-sm h-auto max-w-full whitespace-normal"
-              size="sm"
-              variant="outline"
-              onClick={() => download(orderId, file)}
-            >
-              {m.economy_shop_download({ file: file.name })}
+          {offer.files.map((file) =>
+            file.size > shopWebFileLimit ? (
+              <p className="text-sm" key={file.sha256}>
+                {m.economy_shop_large_file({ file: file.name })}
+              </p>
+            ) : (
+              <div key={file.sha256} className="flex max-w-full flex-wrap items-center gap-2">
+                <Button
+                  className="ui-control-sm h-auto max-w-full whitespace-normal"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => download(orderId, file)}
+                >
+                  {m.economy_shop_download({ file: file.name })}
+                </Button>
+                {previewTool(file) && (
+                  <Button
+                    className="ui-control-sm"
+                    size="sm"
+                    variant="ghost"
+                    aria-label={m.authored_preview_step() + ' · ' + file.name}
+                    onClick={() => {
+                      setPreview(undefined);
+                      download(orderId, file, setPreview);
+                    }}
+                  >
+                    {m.authored_preview_step()}
+                  </Button>
+                )}
+              </div>
+            ),
+          )}
+        </div>
+      )}
+      {canDownload && opening && preview && engine && (
+        <div ref={previewBox} tabIndex={-1} className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <bdi className="font-medium">{preview.name}</bdi>
+            <Button size="sm" variant="outline" className="ui-control-sm" onClick={() => setPreview(undefined)}>
+              {m.presentation_preview_close()}
             </Button>
-          ))}
+          </div>
+          <FilePreview key={preview.name} locale={locale} tool={engine} file={preview} />
         </div>
       )}
       {!seller && !order.downloadable && order.status !== 'refunded' && <p>{m.economy_shop_unavailable()}</p>}

@@ -1,0 +1,333 @@
+import type { ShopSubmission } from '@rezics/client';
+import { Button } from '@rezics/ui/shadcn/button';
+import { FieldLabel } from '@rezics/ui/shadcn/field';
+import { Input } from '@rezics/ui/shadcn/input';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { m } from '../paraglide/messages.js';
+import type { ShopAdmission, ShopFile, ShopRequest, ShopResult } from './asset-shop';
+import { ProposalForm, SaleTerms, prepareProposal, type Draft } from './asset-shop-proposal';
+import { receivedBytes, uploadAsset, type Progress, type Publish } from './asset-shop-upload';
+import { EconomyNotice } from './frame';
+
+type Entry = { row: ShopSubmission; pin: ShopFile; file: File };
+type Task = (publish: Publish, signal: AbortSignal, progress: Progress) => Promise<void>;
+
+function ResumeFile({
+  row,
+  pin,
+  resume,
+  locale,
+}: {
+  row: ShopSubmission;
+  pin: ShopFile;
+  resume: (entry: Entry) => void;
+  locale: string;
+}) {
+  const id = useId();
+  const count = receivedBytes(row, pin);
+  if (count === pin.size) return null;
+  return (
+    <div className="space-y-2">
+      <FieldLabel htmlFor={id}>
+        {m.economy_shop_resume({ file: pin.name })} ·{' '}
+        {new Intl.NumberFormat(locale, { style: 'percent', roundingMode: 'floor' }).format(count / pin.size)}
+      </FieldLabel>
+      <Input
+        type="file"
+        id={id}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (file) resume({ row, pin, file });
+        }}
+      />
+    </div>
+  );
+}
+
+function Submission({
+  row,
+  subject,
+  locale,
+  publish,
+  run,
+}: {
+  row: ShopSubmission;
+  subject: string;
+  locale: string;
+  publish: boolean;
+  run: (task: Task) => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const owner = row.proposal.creators[0]?.accountId === subject;
+  const { submissionId, stamp } = row;
+  return (
+    <li className="space-y-3 py-4">
+      <SaleTerms value={row} locale={locale} accepted={row.accepted} />
+      <p className="text-sm">
+        <code>{submissionId}</code> · {row.ready ? m.economy_shop_staged() : m.economy_shop_pending()}
+      </p>
+      {publish &&
+        owner &&
+        row.proposal.files.map((pin) => (
+          <ResumeFile
+            key={pin.sha256}
+            row={row}
+            pin={pin}
+            locale={locale}
+            resume={(entry) =>
+              run(async (send, signal, progress) => {
+                await uploadAsset(entry.row, entry.pin, entry.file, send, signal, progress);
+              })
+            }
+          />
+        ))}
+      {publish && owner && (
+        <div className="space-y-2">
+          {confirm ? (
+            <>
+              <p className="text-sm">{m.economy_shop_withdraw_warning()}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  className="ui-control-sm"
+                  size="sm"
+                  onClick={() =>
+                    run(async (send) => {
+                      await send({ kind: 'withdraw', submissionId, stamp });
+                    })
+                  }
+                >
+                  {m.realm_publication_withdraw()}
+                </Button>
+                <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => setConfirm(false)}>
+                  {m.action_cancel()}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => setConfirm(true)}>
+              {m.realm_publication_withdraw()}
+            </Button>
+          )}
+        </div>
+      )}
+      {publish && !owner && !row.accepted.includes(subject) && (
+        <Button
+          className="ui-control-sm"
+          size="sm"
+          onClick={() =>
+            run(async (send) => {
+              await send({ kind: 'consent', submissionId, stamp });
+            })
+          }
+        >
+          {m.economy_shop_consent()}
+        </Button>
+      )}
+    </li>
+  );
+}
+
+export function ShopSubmissions({
+  request,
+  subject,
+  locale,
+  admission,
+}: {
+  request: (input: ShopRequest, signal: AbortSignal) => Promise<ShopResult>;
+  subject: string;
+  locale: string;
+  admission: ShopAdmission;
+}) {
+  const visit = useId();
+  const [before, setBefore] = useState<string>();
+  const [draft, setDraft] = useState<Draft>();
+  const [formRevision, setFormRevision] = useState(0);
+  const [featured, setFeatured] = useState<ShopSubmission>();
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const task = useRef<AbortController | null>(null);
+  const statusMessage = useRef<HTMLDivElement>(null);
+  useLayoutEffect(
+    () => () => {
+      task.current?.abort();
+      task.current = null;
+    },
+    [],
+  );
+  const { data, isError, isPending, refetch } = useQuery({
+    queryKey: ['economy-asset-submissions', visit, subject, before],
+    queryFn: ({ signal }) => request({ kind: 'submissions', ...(before ? { before } : {}) }, signal),
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
+  });
+  useEffect(() => {
+    const refresh = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setFeatured(undefined);
+        void refetch();
+      }
+    };
+    window.addEventListener('pageshow', refresh);
+    return () => window.removeEventListener('pageshow', refresh);
+  }, [refetch]);
+  const page = !isError && data?.kind === 'submissions' ? data.page : null;
+  function navigate(next?: string) {
+    setBefore(next);
+    setFeatured(undefined);
+    setStatus('');
+  }
+  async function run(work: Task) {
+    if (task.current || !admission.publish) return;
+    const controller = new AbortController();
+    task.current = controller;
+    const { signal } = controller;
+    setStatus(m.economy_sending());
+    setBusy(true);
+    let sent = false;
+    let latest: ShopSubmission | undefined;
+    const publish: Publish = async (command) => {
+      signal.throwIfAborted();
+      sent = true;
+      const result = await request({ kind: 'publish', command }, signal);
+      signal.throwIfAborted();
+      if (
+        result.kind !== 'submission' ||
+        result.submission.submissionId !== command.submissionId ||
+        ('stamp' in command && result.submission.stamp !== command.stamp) ||
+        result.submission.withdrawn !== (command.kind === 'withdraw')
+      )
+        throw new Error('Proposal unavailable');
+      latest = result.submission;
+      return latest;
+    };
+    const percent = new Intl.NumberFormat(locale, { style: 'percent', roundingMode: 'floor' });
+    try {
+      await work(publish, signal, (name, fraction, uploading) => {
+        if (!signal.aborted)
+          setStatus([uploading ? m.library_import_upload() : 'SHA-256', name, percent.format(fraction)].join(' · '));
+      });
+      if (task.current === controller) setStatus(sent ? m.economy_command_accepted() : '');
+    } catch {
+      if (task.current === controller)
+        setStatus(sent || signal.aborted ? m.economy_shop_resume_help() : m.economy_shop_draft_invalid());
+    } finally {
+      if (task.current === controller) {
+        task.current = null;
+        if (latest) setFeatured(latest.withdrawn ? undefined : latest);
+        if (sent) void refetch();
+        setBusy(false);
+        statusMessage.current?.focus();
+      }
+    }
+  }
+  const start = (form: FormData) =>
+    void run(async (_, signal, progress) => {
+      const fields = await prepareProposal(form, subject, signal, progress);
+      const result = await request({ kind: 'page', seller: true }, signal);
+      signal.throwIfAborted();
+      if (result.kind !== 'page') throw new Error('Selling unavailable');
+      setDraft({ ...fields, assetId: result.page.assetId, feeBps: result.page.feeBps });
+    });
+  function submit(review: Draft) {
+    void run(async (send, signal, progress) => {
+      const { submissionId, proposal, assetId, feeBps } = review;
+      let row = await send({
+        kind: 'submit',
+        submissionId,
+        proposal,
+        expectedAssetId: assetId,
+        expectedFeeBps: feeBps,
+      });
+      setDraft(undefined);
+      setFormRevision((current) => current + 1);
+      for (const [index, pin] of proposal.files.entries()) {
+        row = await uploadAsset(row, pin, review.selected[index]!, send, signal, progress);
+      }
+    });
+  }
+  if (isPending) return <p role="status">{m.economy_loading()}</p>;
+  if (!page) return <EconomyNotice kind="unavailable" retry={() => void refetch()} />;
+  const pinned =
+    featured && !page.submissions.some((row) => row.submissionId === featured.submissionId) ? [featured] : [];
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div ref={statusMessage} tabIndex={-1} role="status" className="text-sm">
+          {status}
+        </div>
+        {busy ? (
+          <Button size="sm" variant="outline" className="ui-control-sm" onClick={() => task.current?.abort()}>
+            {m.action_cancel()}
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            className="ui-control-sm"
+            onClick={() => {
+              setFeatured(undefined);
+              void refetch();
+            }}
+          >
+            {m.economy_refresh()}
+          </Button>
+        )}
+      </div>
+      <div className="space-y-4" inert={busy}>
+        {admission.sales && admission.publish && (
+          <details key={formRevision} className="space-y-3">
+            <summary className="cursor-pointer font-medium">{m.creator_new_offer()}</summary>
+            <div hidden={!!draft}>
+              <ProposalForm review={start} subject={subject} />
+            </div>
+            {draft && (
+              <div className="space-y-3">
+                <SaleTerms value={draft} locale={locale} />
+                <p className="text-sm text-muted-foreground">{m.economy_shop_test({ asset: draft.assetId })}</p>
+                <p className="text-sm">{m.economy_shop_submit_terms()}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" className="ui-control-sm" onClick={() => submit(draft)}>
+                    {m.economy_shop_send_files()}
+                  </Button>
+                  <Button size="sm" variant="outline" className="ui-control-sm" onClick={() => setDraft(undefined)}>
+                    {m.economy_back()}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </details>
+        )}
+        {!pinned.length && !page.submissions.length && <p>{m.economy_shop_no_submissions()}</p>}
+        <ul className="divide-y">
+          {[...pinned, ...page.submissions].map((row) => (
+            <Submission
+              key={row.submissionId}
+              row={row}
+              subject={subject}
+              locale={locale}
+              publish={admission.publish}
+              run={run}
+            />
+          ))}
+        </ul>
+        <div className="flex flex-wrap gap-2">
+          {before && (
+            <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => navigate()}>
+              {m.economy_first_page()}
+            </Button>
+          )}
+          {page.next && (
+            <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => navigate(page.next!)}>
+              {m.economy_next_page()}
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

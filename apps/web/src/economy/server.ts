@@ -40,7 +40,10 @@ async function currentAuthorization(expectedSubject: string) {
 }
 
 export const readEconomyMenu = createServerFn({ method: 'GET' })
-  .validator((value: unknown) => viewerInput(inputRecord(value)))
+  .validator((value: unknown) => {
+    const input = inputRecord(value);
+    return { ...viewerInput(input), shopOnly: input.shopOnly === true };
+  })
   .handler(async ({ data }): Promise<EconomyDestination | null> => {
     try {
       const authorization = await currentAuthorization(data.subject);
@@ -49,6 +52,7 @@ export const readEconomyMenu = createServerFn({ method: 'GET' })
         kernelClient(data.locale, authorization),
         data.subject,
         getRequest().signal,
+        data.shopOnly,
       );
     } catch {
       return null;

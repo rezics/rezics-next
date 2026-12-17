@@ -3,16 +3,46 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { useId, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { formatEconomyAmount } from './amount';
-import type { ShopCommand, ShopOrder, ShopPage, ShopQuote } from './asset-shop';
-import { EconomyFacts } from './frame';
+import {
+  filterShopOffers,
+  shopCode,
+  shopWebFileLimit,
+  type ShopCommand,
+  type ShopFilter,
+  type ShopOrder,
+  type ShopPage,
+  type ShopQuote,
+} from './asset-shop';
+import { Listing, SaleSchedule } from './asset-shop-pricing';
+import { EconomyFacts, EconomyTime } from './frame';
 
 type Offer = ShopPage['offers'][number];
 export type SubmitShop = (command: ShopCommand) => void;
 
-export function Terms({ offer }: { offer: ShopOrder['offer'] }) {
+export const kinds = {
+  asset: m.economy_shop_asset,
+  package: m.economy_shop_package,
+  bundle: m.economy_shop_bundle,
+  file: m.economy_shop_file,
+};
+
+function catalogueLink(locale: string, subjectId: string) {
+  return (
+    <a
+      href={`/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(subjectId)}`}
+      referrerPolicy="no-referrer"
+      className="ui-touch-target underline underline-offset-4"
+    >
+      <code>{subjectId}</code>
+    </a>
+  );
+}
+
+export function Terms({ offer, locale }: { offer: ShopOrder['offer']; locale: string }) {
   const { license } = offer;
   const yesNo = (value: boolean) => (value ? m.economy_yes() : m.economy_no());
   return (
@@ -33,12 +63,12 @@ export function Terms({ offer }: { offer: ShopOrder['offer'] }) {
       </div>
       <div className="space-y-2">
         <p>
-          <code>{offer.id}</code> · {offer.kind} · {offer.version}
+          <code>{offer.id}</code> · {kinds[offer.kind]()} · {offer.version}
         </p>
         <EconomyFacts
           entries={[
-            [m.economy_shop_product(), <code>{offer.productId}</code>],
-            [m.economy_shop_target(), <code>{offer.targetId}</code>],
+            [m.economy_shop_product(), catalogueLink(locale, offer.productId)],
+            [m.economy_shop_target(), catalogueLink(locale, offer.targetId)],
           ]}
         />
         {offer.requires.length > 0 && <p>{m.economy_shop_requires({ items: offer.requires.join(', ') })}</p>}
@@ -48,6 +78,7 @@ export function Terms({ offer }: { offer: ShopOrder['offer'] }) {
               {file.name} · {file.size} B
             </p>
             <code className="text-xs text-muted-foreground">SHA-256 {file.sha256}</code>
+            {file.size > shopWebFileLimit && <p>{m.economy_shop_large_file({ file: file.name })}</p>}
           </div>
         ))}
       </div>
@@ -55,49 +86,9 @@ export function Terms({ offer }: { offer: ShopOrder['offer'] }) {
   );
 }
 
-function Listing({ offer, submit }: { offer: Offer; submit: SubmitShop }) {
-  const [price, setPrice] = useState(offer.price);
-  const id = useId();
-  function update(active: boolean) {
-    submit({
-      kind: 'listing',
-      id: offer.id,
-      price: active ? price : offer.price,
-      stamp: offer.stamp,
-      active,
-      key: crypto.randomUUID(),
-    });
-  }
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <FieldLabel htmlFor={id}>{m.economy_listing_price()}</FieldLabel>
-      <Input
-        id={id}
-        className="w-44"
-        inputMode="numeric"
-        maxLength={15}
-        value={price}
-        onChange={(event) => setPrice(event.currentTarget.value)}
-      />
-      <Button
-        className="ui-control-sm"
-        size="sm"
-        disabled={!/^[1-9][0-9]{0,14}$/.test(price) || (offer.active && price === offer.price)}
-        onClick={() => update(true)}
-      >
-        {offer.active ? m.economy_shop_save_price() : m.economy_list_item()}
-      </Button>
-      {offer.active && (
-        <Button className="ui-control-sm" variant="outline" size="sm" onClick={() => update(false)}>
-          {m.economy_cancel_listing()}
-        </Button>
-      )}
-    </div>
-  );
-}
-
 export function ShopOffers({
   page,
+  shopSubject,
   locale,
   seller,
   canEdit,
@@ -106,14 +97,24 @@ export function ShopOffers({
   submit,
 }: {
   page: ShopPage;
+  shopSubject: string | undefined;
   locale: string;
   seller: boolean;
   canEdit: boolean;
   quote: ShopQuote | null;
-  preview: (ids: string[] | null) => void;
+  preview: (ids: string[] | null, code?: string) => void;
   submit: SubmitShop;
 }) {
   const [ids, setIds] = useState<string[]>([]);
+  const [filter, setFilter] = useState<ShopFilter>({
+    query: shopSubject ?? '',
+    owned: false,
+    commercial: false,
+    kind: '',
+  });
+  const [code, setCode] = useState('');
+  const validCode = !code || shopCode.test(code);
+  const visible = filterShopOffers(page.offers, filter);
   const [accepted, setAccepted] = useState<ShopQuote | null>(null);
   const id = useId();
   const units = (value: string) => formatEconomyAmount(locale, value);
@@ -125,7 +126,7 @@ export function ShopOffers({
         {lines ? (
           <>
             <ul className="divide-y">
-              {lines.map(({ offer, units: amount, required }) => (
+              {lines.map(({ offer, units: amount, required, discount }) => (
                 <li key={offer.id} className="space-y-3 py-3">
                   <div className="flex flex-wrap justify-between gap-2 font-semibold">
                     <h4>
@@ -134,16 +135,42 @@ export function ShopOffers({
                     </h4>
                     <span>
                       {offer.owned && m.economy_shop_owned() + ' · '}
+                      {discount !== '0' && (
+                        <>
+                          <s className="text-muted-foreground">{units(offer.price)}</s>{' '}
+                        </>
+                      )}
                       {units(amount)}
                     </span>
                   </div>
-                  <Terms offer={offer} />
+                  <Terms offer={offer} locale={locale} />
                 </li>
               ))}
             </ul>
             {quote.cycles.map((group) => (
               <p key={group.join(',')}>{m.economy_shop_cycle({ items: group.join(' → ') })}</p>
             ))}
+            {code && (
+              <p className="text-sm">
+                {m.economy_shop_code()} · <code>{code}</code>
+              </p>
+            )}
+            {quote.promotion && (
+              <div className="max-w-xl">
+                <EconomyFacts
+                  entries={[
+                    [m.economy_shop_subtotal(), units(quote.subtotal)],
+                    [m.economy_shop_promotion(), quote.promotion.label],
+                    ...(quote.promotion.endsAt
+                      ? ([
+                          [m.economy_shop_ends(), <EconomyTime time={quote.promotion.endsAt} locale={locale} />],
+                        ] as const)
+                      : []),
+                    [m.economy_shop_discount(), units(quote.discount)],
+                  ]}
+                />
+              </div>
+            )}
             <p className="font-semibold">
               {m.economy_shop_total({
                 amount: m.economy_amount_and_asset({ asset: quote.assetId, amount: units(quote.total) }),
@@ -165,7 +192,14 @@ export function ShopOffers({
                   size="sm"
                   disabled={accepted !== quote}
                   onClick={() =>
-                    submit({ kind: 'checkout', key: crypto.randomUUID(), ids, quote: quote.quote, acceptTerms: true })
+                    submit({
+                      kind: 'checkout',
+                      key: crypto.randomUUID(),
+                      ids,
+                      quote: quote.quote,
+                      acceptTerms: true,
+                      ...(code ? { code } : {}),
+                    })
                   }
                 >
                   {m.economy_confirm_purchase()}
@@ -190,9 +224,70 @@ export function ShopOffers({
       </div>
     );
   }
-  if (!page.offers.length) return <p>{m.economy_no_listings()}</p>;
   return (
     <>
+      {shopSubject && (
+        <p className="text-sm">
+          {m.economy_shop_origin()} · {catalogueLink(locale, shopSubject)}
+        </p>
+      )}
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-0 flex-auto space-y-1">
+          <FieldLabel htmlFor={id + '-find'}>{m.economy_shop_search()}</FieldLabel>
+          <Input
+            id={id + '-find'}
+            type="search"
+            maxLength={144}
+            value={filter.query}
+            onChange={(event) => setFilter({ ...filter, query: event.currentTarget.value })}
+          />
+        </div>
+        <div className="space-y-1">
+          <FieldLabel htmlFor={id + '-kind'}>{m.home_kind_label()}</FieldLabel>
+          <NativeSelect
+            id={id + '-kind'}
+            value={filter.kind}
+            onChange={(event) => setFilter({ ...filter, kind: event.currentTarget.value as ShopFilter['kind'] })}
+          >
+            <NativeSelectOption value="">{m.home_kind_all()}</NativeSelectOption>
+            {(Object.keys(kinds) as Offer['kind'][]).map((kind) => (
+              <NativeSelectOption key={kind} value={kind}>
+                {kinds[kind]()}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <FieldLabel htmlFor={id + '-commercial'}>
+          <Checkbox
+            id={id + '-commercial'}
+            checked={filter.commercial}
+            onCheckedChange={(next) => setFilter({ ...filter, commercial: next === true })}
+          />
+          {m.economy_shop_commercial()}
+        </FieldLabel>
+        {!seller && (
+          <FieldLabel htmlFor={id + '-owned'}>
+            <Checkbox
+              id={id + '-owned'}
+              checked={filter.owned}
+              onCheckedChange={(next) => setFilter({ ...filter, owned: next === true })}
+            />
+            {m.economy_shop_owned()}
+          </FieldLabel>
+        )}
+        {(filter.kind || filter.owned || filter.commercial || filter.query) && (
+          <Button
+            size="sm"
+            className="ui-control-sm"
+            variant="ghost"
+            onClick={() => setFilter({ query: '', kind: '', owned: false, commercial: false })}
+          >
+            {m.refinement_clear()}
+          </Button>
+        )}
+      </div>
       {seller && (
         <p className="text-sm">
           {m.economy_shop_fee({
@@ -202,8 +297,9 @@ export function ShopOffers({
           })}
         </p>
       )}
+      {!visible.length && <p role="status">{m.economy_no_listings()}</p>}
       <ul className="divide-y">
-        {page.offers.map((offer) => {
+        {visible.map((offer) => {
           const title = (
             <span>
               {offer.title} · {offer.version}
@@ -214,9 +310,9 @@ export function ShopOffers({
             <li className="space-y-2 py-3" key={offer.stamp}>
               <div className="flex flex-wrap items-baseline justify-between gap-2 font-semibold">
                 {!seller && canEdit && offer.active && !offer.owned ? (
-                  <FieldLabel className="font-semibold" htmlFor={id + '-' + offer.id}>
+                  <FieldLabel className="font-semibold" htmlFor={id + '-offer-' + offer.id}>
                     <Checkbox
-                      id={id + '-' + offer.id}
+                      id={id + '-offer-' + offer.id}
                       checked={checked}
                       disabled={!checked && ids.length >= 8}
                       onCheckedChange={(value) =>
@@ -239,9 +335,10 @@ export function ShopOffers({
                   )}
                 </span>
               </div>
+              {offer.sale && <SaleSchedule sale={offer.sale} locale={locale} />}
               <details>
                 <summary className="cursor-pointer py-1 text-sm font-medium">{m.economy_shop_terms()}</summary>
-                <Terms offer={offer} />
+                <Terms offer={offer} locale={locale} />
               </details>
               {seller && canEdit && <Listing offer={offer} submit={submit} />}
             </li>
@@ -249,17 +346,38 @@ export function ShopOffers({
         })}
       </ul>
       {!seller && canEdit && (
-        <Button
-          className="ui-control-sm"
-          size="sm"
-          disabled={!ids.length}
-          onClick={() => {
-            setAccepted(null);
-            preview(ids);
-          }}
-        >
-          {m.economy_review_purchase()} ({ids.length}/8)
-        </Button>
+        <div className="space-y-2">
+          {ids.length > 0 && (
+            <p className="text-sm">
+              {ids.map((item) => page.offers.find((offer) => offer.id === item)?.title).join(' · ')}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <FieldLabel htmlFor={id + '-code'}>{m.economy_shop_code()}</FieldLabel>
+            <Input
+              id={id + '-code'}
+              className="w-56"
+              maxLength={32}
+              autoComplete="off"
+              spellCheck={false}
+              aria-invalid={!validCode}
+              value={code}
+              onChange={(event) => setCode(event.currentTarget.value.toUpperCase())}
+            />
+            <Button
+              className="ui-control-sm"
+              size="sm"
+              disabled={!ids.length || !validCode}
+              onClick={() => {
+                setAccepted(null);
+                preview(ids, code);
+              }}
+            >
+              {m.economy_review_purchase()} ({ids.length}/8)
+            </Button>
+          </div>
+          {!validCode && <p className="text-sm">{m.economy_shop_code_help()}</p>}
+        </div>
       )}
     </>
   );

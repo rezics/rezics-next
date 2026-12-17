@@ -10,10 +10,19 @@ function send(
   const options = { headers: { 'idempotency-key': JSON.stringify(command.key) }, fetch };
   switch (command.kind) {
     case 'checkout':
-      return shop.checkout.post({ ids: command.ids, quote: command.quote, acceptTerms: true }, options);
+      return shop.checkout.post(
+        { ids: command.ids, quote: command.quote, acceptTerms: true, ...(command.code ? { code: command.code } : {}) },
+        options,
+      );
     case 'listing':
       return shop.listing.post(
-        { id: command.id, stamp: command.stamp, price: command.price, active: command.active },
+        {
+          id: command.id,
+          stamp: command.stamp,
+          price: command.price,
+          active: command.active,
+          ...(command.sale === undefined ? {} : { sale: command.sale }),
+        },
         options,
       );
     case 'credit':
@@ -42,13 +51,24 @@ export async function requestShop(
     return { kind: fallback };
   }
   try {
+    if (request.kind === 'submissions') {
+      const result = await shop.submissions.get({ query: request.before ? { before: request.before } : {}, fetch });
+      return !result.error && result.data ? { kind: 'submissions', page: result.data } : failure(result.status);
+    }
+    if (request.kind === 'publish') {
+      const result = await shop.submissions.post(request.command, { fetch });
+      return !result.error && result.data ? { kind: 'submission', submission: result.data } : failure(result.status);
+    }
     if (request.kind === 'page') {
       const route = request.seller ? shop.sales : shop;
       const result = await route.get({ query: request.before ? { before: request.before } : {}, fetch });
       return !result.error && result.data ? { kind: 'page', page: result.data } : failure(result.status);
     }
     if (request.kind === 'quote') {
-      const result = await shop.quote.post({ ids: request.ids }, { fetch });
+      const result = await shop.quote.post(
+        { ids: request.ids, ...(request.code ? { code: request.code } : {}) },
+        { fetch },
+      );
       return !result.error && result.data ? { kind: 'quote', quote: result.data } : failure(result.status);
     }
     if (request.kind === 'file') {

@@ -1,5 +1,6 @@
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { useMemo } from 'react';
+import { SubjectShopEntry } from '../../economy/account-menu-link';
 import { m } from '../../paraglide/messages.js';
 import { searchFilterWithScope } from '../../search/advanced-scope';
 import { discoverySearchHref } from '../../search/search-params';
@@ -75,7 +76,8 @@ export function AssetDiscovery({
   locale,
   realm,
   assetKind,
-}: Identity & { assetKind?: string | undefined }) {
+  viewer,
+}: Identity & { assetKind?: string | undefined; viewer?: string | null | undefined }) {
   if (!definitions?.types[subject.type]) return null;
   const { type } = subject;
   const usedBy = new Map([
@@ -114,6 +116,12 @@ export function AssetDiscovery({
         ]
       : [];
   });
+  const shop =
+    viewer &&
+    !realm &&
+    ['rezics:CreativeAsset', 'rezics:AssetVersion', 'rezics:Package', 'rezics:PackageRelease'].includes(type) ? (
+      <SubjectShopEntry viewer={viewer} subjectId={subject.id} className={action} />
+    ) : null;
   return links.length ? (
     <nav
       data-slot="asset-discovery"
@@ -121,8 +129,11 @@ export function AssetDiscovery({
       aria-label={m.subject_asset_explore({}, { locale: locale as never })}
     >
       {links}
+      {shop}
     </nav>
-  ) : null;
+  ) : (
+    shop
+  );
 }
 
 type Reading = Identity & { related: Related; reader: Reader; link: PageLink };
@@ -310,7 +321,7 @@ export function AssetOverview({
           <PackagePlan {...props} viewer={viewer} />
         </>
       )}
-      <AssetDiscovery {...props} assetKind={kind} />
+      <AssetDiscovery {...props} assetKind={kind} viewer={viewer} />
     </div>
   );
 }
