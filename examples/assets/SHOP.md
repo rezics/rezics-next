@@ -55,6 +55,44 @@ The receipt gives one order ID per newly charged offer. Match IDs to `orders[].o
 captured license and files. The balance stays in escrow while the order is `held`. Repeat
 `orders`, `browse` or `sales` with `--before "$NEXT"` using that view's `next` until it is null.
 
+## Subscribe and claim a release
+
+Use the same buyer session. The `subscriptions` page shows the current plans, captured licenses,
+periods, remaining discounts and claims. Copy `review` from the chosen plan and bind each write
+to its own retained key. Review the price, settlement unit and licenses before accepting.
+
+```sh
+bun --no-env-file examples/assets/shop.ts subscriptions
+bun --no-env-file examples/assets/shop.ts subscribe --id quay-monthly --review "$REVIEW" \
+  --renewal false --accept --key "$START_KEY"
+bun --no-env-file examples/assets/shop.ts subscriptions
+```
+
+Choose `--renewal true` only with explicit approval for recurring debits. Each paid period settles
+immediately. Use `--before "$NEXT"` to page through four subscriptions at a time. The current
+`subscriptionId` and `revision` bind writes. Read the page again after every change.
+Choose a `claimable` offer for one permanent claim. Read its license first. Otherwise simply
+download an included release during the paid period with its current file pins.
+
+```sh
+bun --no-env-file examples/assets/shop.ts claim --subscription "$SUB" --revision "$REV" \
+  --id quay-chime --accept --key "$CLAIM_KEY"
+bun --no-env-file examples/assets/shop.ts benefit --subscription "$SUB" --id quay-chime \
+  --sha256 "$SHA256" --size "$SIZE" --output "$FILE"
+```
+
+The download uses the same verification and `--resume` procedure as a purchase. To stop renewals
+without shortening paid time, choose `cancel`. To process an already authorized renewal when
+`due` is true, choose `renew`. These are alternative actions on the current revision.
+
+```sh
+bun --no-env-file examples/assets/shop.ts cancel --subscription "$SUB" --revision "$REV" --accept --key "$CANCEL_KEY"
+bun --no-env-file examples/assets/shop.ts renew --subscription "$SUB" --revision "$REV" --accept --key "$RENEW_KEY"
+```
+
+The [operator guide](../../docs/asset-shop.md#manage-subscriptions) describes automatic renewal
+processing, failed periods, member credits and permanent claims.
+
 ## Download before deciding
 
 Choose a `downloadable` order. For the Factorio locale ZIP, set `ORDER` to the order ID for
@@ -168,3 +206,22 @@ request succeeded. Read the relevant page for current state. A changed payload u
 key is rejected (422). On a conflict (409), check funds, availability, quote, stamp or order
 revision. Review changes before starting a new operation with a new key. If access is denied,
 stop and resolve account permissions. Never switch accounts to retry an uncertain write.
+
+## Watch wish list prices
+
+Use the same trusted origin and account token with shop admission, `asset_shop:read`,
+`library_entry:list`, `library_entry:read`, `progress_session:list`, `gate:personal_library`
+and `gate:reading_progress`. Create a [private wish list](../../docs/library-labels.md#private-wish-list)
+and add the exact Catalogue asset or release to it.
+
+```sh
+bun --no-env-file examples/assets/wishes.ts
+bun --no-env-file examples/assets/wishes.ts --watch 60
+```
+
+The first observation lists matching unowned offers and their current base or scheduled sale price.
+The watch command polls every 60 to 86,400 seconds in the foreground. It prints one JSON line per
+decrease for the same offer, release, license, files, dependencies and unit. Changing the wish list
+resets the comparison. The process keeps its previous observation in memory and stops on errors,
+including wishes exceeding 20 pages of 100 assignments. Restarting takes a fresh observation.
+Use a checkout quote to compare the complete basket with member benefits, codes and prerequisites.

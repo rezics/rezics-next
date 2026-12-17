@@ -1,0 +1,88 @@
+import type { KernelClient } from './index.ts';
+import type { ShopPage } from './asset-shop.ts';
+
+/** Catalogues, holdings and the current shop portfolio stay independent. Only exact identities join. */
+export function libraryOffers(offers: ShopPage['offers'], subjects: readonly string[] | null, now: string) {
+  const selected = subjects ? new Set(subjects) : null;
+  return offers.flatMap((offer) => {
+    const matching = selected?.has(offer.targetId)
+      ? offer.targetId
+      : selected?.has(offer.productId)
+        ? offer.productId
+        : null;
+    if (selected ? !matching : !offer.owned) return [];
+    if (!offer.owned && !offer.active) return [];
+    const sale = offer.sale;
+    const saving =
+      !offer.owned && sale && sale.startsAt <= now && now < sale.endsAt
+        ? (BigInt(offer.price) * BigInt(sale.bps)) / 10000n
+        : 0n;
+    return [
+      {
+        id: offer.id,
+        subject: matching ?? offer.targetId,
+        title: offer.title,
+        version: offer.version,
+        license: offer.license.name,
+        owned: offer.owned,
+        price: offer.price,
+        reduced: saving > 0n ? String(BigInt(offer.price) - saving) : null,
+        end: saving > 0n ? sale?.endsAt : undefined,
+      },
+    ];
+  });
+}
+
+type Price = ReturnType<typeof libraryOffers>[number];
+export type WishPrice = Price & { assetId: string; effective: string; identity: string };
+
+// Keep the comparison independent of price and stamp, while retaining the full license and
+// exact immutable selection. Matching titles or matching file digests alone are insufficient.
+export function wishRows(page: ShopPage, subjects: readonly string[], now: string): WishPrice[] {
+  const offers = new Map(page.offers.map((offer) => [offer.id, offer]));
+  return libraryOffers(page.offers, subjects, now)
+    .filter((row) => !row.owned)
+    .map((row) => {
+      const { id, productId, targetId, version, license, files, requires } = offers.get(row.id)!;
+      const identity = JSON.stringify([page.assetId, id, productId, targetId, version, license, files, requires]);
+      return { ...row, identity, assetId: page.assetId, effective: row.reduced ?? row.price };
+    });
+}
+export function priceDrops(before: readonly WishPrice[], current: readonly WishPrice[]) {
+  const previous = new Map(before.map((row) => [row.identity, row.effective]));
+  return current.flatMap(({ identity, ...row }) => {
+    const old = previous.get(identity);
+    return old && BigInt(row.effective) < BigInt(old) ? [{ ...row, previous: old }] : [];
+  });
+}
+
+/** One foreground observation. Return only currently disclosed, exact wishes from this session. */
+export async function wishlistPrices(client: KernelClient, signal?: AbortSignal) {
+  const fetch = { cache: 'no-store', redirect: 'error', ...(signal ? { signal } : {}) } as const;
+  const label = await client.libraryLabels.get({ query: { purpose: 'wishlist' }, fetch });
+  if (!label.data || label.error) throw new Error('Wishlist unavailable.');
+  const labelId = label.data.labels[0]?.id;
+  if (!labelId) return { labelId: null, prices: [] as WishPrice[] };
+  const subjects = new Set<string>();
+  let cursor: string | null = null;
+  type Page = NonNullable<Awaited<ReturnType<KernelClient['libraryLabelAssignments']['get']>>['data']>;
+  for (let i = 0; i < 20; i++) {
+    const result = await client.libraryLabelAssignments.get({
+      query: { view: 'FULL', labelId, limit: 100, ...(cursor ? { cursor } : {}) },
+      fetch,
+    });
+    const page: Page | null = result.data;
+    if (!page || result.error) throw new Error('Cannot read this wishlist. Review Library access.');
+    for (const entry of page.assignments) {
+      if (entry.labelId === labelId && 'subject' in entry && entry.subject?.id === entry.subjectId)
+        subjects.add(entry.subjectId);
+    }
+    cursor = page.next;
+    if (!cursor) break;
+  }
+  if (cursor) throw new Error('Wishlist exceeds the 20-page observation limit.');
+  if (!subjects.size) return { labelId, prices: [] as WishPrice[] };
+  const portfolio = await client.assetShop.get({ query: {}, fetch });
+  if (!portfolio.data || portfolio.error) throw new Error('Shop unavailable.');
+  return { labelId, prices: wishRows(portfolio.data, [...subjects], new Date().toISOString()) };
+}
