@@ -58,6 +58,10 @@ A researcher publishes a [Conversation](conversations.md) with two different ans
 Each answer links to the model that produced it. A reader can open the exact exchange from a model's
 Subject page, cite one reply in a Knowledge document and continue that branch in private.
 
+An [agent](../examples/agents/README.md) can help a researcher check a model's identity and draft a
+note that cites a particular answer. The author decides what to share. The note and the Conversation
+have separate publication controls.
+
 ## One centre of knowledge
 
 REZICS connects the work, the people around it and what they know. A platform listing is

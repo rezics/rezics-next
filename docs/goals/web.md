@@ -12,6 +12,15 @@ manager opening or worker prompt. Operational evidence and unresolved handoffs b
 Decision: this documentation-only relocation preserves product, native and visual acceptance under the linked
 owners; verification here covers the diff, formatting, links and headings, with manager-opening measurement separate.
 
+## Agent discovery
+
+An unfamiliar agent can start from the [public entry](../../apps/web/public/llms.txt), find the
+[task guides and local host](../../examples/agents/README.md) and look up one viewer-visible Kernel
+operation. Walk an anonymous reader through identity selection and an authorized author through a
+private note citing one exact published answer. An absent grant must remove the corresponding tool
+and refuse direct calls. Public changes require independent review. The [Access owner](../../services/kernel/src/access/gates/README.md#discover-operations)
+controls operation visibility. Semantic and Content retain their own write and disclosure rules.
+
 ## Delivery constraints
 
 Deliver complete independent frontend outcomes through Goal; confirm worker process and first product source, and

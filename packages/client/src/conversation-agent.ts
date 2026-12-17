@@ -1,5 +1,4 @@
-import { Type as t, type Static, type TSchema } from 'typebox';
-import { Value } from 'typebox/value';
+import { Type as t } from 'typebox';
 import { parseFilter } from '@rezics/filter';
 import {
   type Conversation,
@@ -13,10 +12,20 @@ import {
 import { importConversation } from '@rezics/document/conversation-import';
 import { conversationContext } from '@rezics/document/conversation-context';
 import { documentText } from '@rezics/document';
-import { createKernelClient } from './index.ts';
+import {
+  tool,
+  result,
+  command,
+  id,
+  closed,
+  AgentError as ConversationAgentError,
+  dispatcher,
+  type AgentContext,
+  type AgentOptions,
+} from './agent/runtime.ts';
+export { ConversationAgentError };
+export type ConversationAgentOptions = AgentOptions;
 
-const closed = { additionalProperties: false };
-const id = t.String({ pattern: '^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$' });
 const local = t.String({ pattern: '^[A-Za-z0-9_-]{1,80}$' });
 const cursor = t.Optional(t.String({ minLength: 1, maxLength: 32768 }));
 const conversation = conversationSchema;
@@ -55,91 +64,14 @@ function findMatches(conversation: Conversation, text: string) {
   }
   return matches;
 }
-const command = (key: string) => ({ headers: { 'idempotency-key': JSON.stringify(key) } });
 
-export class ConversationAgentError extends Error {}
-
-function result<T>({ status, data }: { status: number; data: T | null }): T {
-  if (status !== 200 || !data) {
-    if (status === 412) throw new ConversationAgentError('Stale version. Reload and review again.');
-    throw new ConversationAgentError('Kernel request failed with HTTP ' + status + '.');
-  }
-  return data;
-}
-
-function tool<T extends TSchema>(
-  name: string,
-  description: string,
-  inputSchema: T,
-  invoke: (input: Static<T>) => unknown,
-  access: 'read' | 'draft' | 'publish' | 'discard' = 'read',
-) {
-  const spec = {
-    name: 'conversation_' + name,
-    description,
-    inputSchema,
-    annotations: { readOnlyHint: access === 'read', destructiveHint: access === 'discard' || access === 'publish' },
-  };
-  return {
-    spec,
-    access,
-    async call(input: unknown) {
-      if (!Value.Check(inputSchema, input))
-        throw new ConversationAgentError('Invalid arguments for ' + spec.name + '.');
-      return invoke(input as Static<T>);
-    },
-  };
-}
-
-export interface ConversationAgentOptions {
-  origin?: string;
-  accountId?: string;
-  token?: string;
-  /** Grant the caller only the operations it needs. Discard always requires a separate opt-in. */
-  access?: 'read' | 'draft' | 'publish';
-  allowDiscard?: boolean;
-  fetch?: typeof fetch;
-}
-
-/** All network calls are pinned to the host's Kernel origin and viewer. Tool input cannot choose either. */
 export function conversationAgent(options: ConversationAgentOptions = {}) {
-  const { origin, accountId, token, access = 'read', allowDiscard = false } = options;
-  if (accountId && !Value.Check(id, accountId)) throw new ConversationAgentError('Invalid account ID.');
-  function connect(address: string) {
-    const url = new URL(address);
-    if (
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash ||
-      url.pathname !== '/' ||
-      (url.protocol !== 'https:' &&
-        !(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)))
-    )
-      throw new ConversationAgentError('Expected an HTTPS Kernel origin or a loopback development origin.');
-    return createKernelClient(url.origin, {
-      ...(token ? { headers: { authorization: 'Bearer ' + token } } : {}),
-      fetch: ((input, init) => {
-        const target = new URL(input instanceof Request ? input.url : String(input));
-        if (target.origin !== url.origin) throw new ConversationAgentError('Unexpected origin.');
-        return (options.fetch ?? globalThis.fetch)(input, {
-          ...init,
-          cache: 'no-store',
-          redirect: 'error',
-          credentials: 'omit',
-          signal: AbortSignal.timeout(30000),
-        });
-      }) as typeof fetch,
-    });
-  }
-  const client = origin ? connect(origin) : undefined;
-  function kernel() {
-    if (!client) throw new ConversationAgentError('Configure the Kernel origin first.');
-    return client;
-  }
+  return dispatcher(options, conversationTools);
+}
+
+export function conversationTools({ kernel, account }: AgentContext) {
   function author() {
-    if (!accountId || !token) throw new ConversationAgentError('Configure the author account and token first.');
-    return kernel().accounts({ accountId }).conversations;
+    return kernel().accounts({ accountId: account() }).conversations;
   }
   async function published(id: string, revisionId?: string) {
     return result(
@@ -154,9 +86,9 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
       throw new ConversationAgentError('Stale private draft. Reload its revision before selecting context.');
     return draft.conversation;
   }
-  const tools = [
+  return [
     tool(
-      'import',
+      'conversation_import',
       'Normalize one selected export or speaker Markdown locally. Check warnings and private text before saving.',
       t.Object(
         {
@@ -165,17 +97,19 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
         closed,
       ),
       ({ source }) => importConversation(source),
+      'local',
     ),
     tool(
-      'project',
+      'conversation_project',
       'Prepare selected turns and redact text locally before uploading any draft. A server preview is still required to publish.',
       t.Object({ conversation, selection: conversationSelectionSchema }, closed),
       ({ conversation, selection }) => ({
         conversation: projectConversation(parseConversation(conversation), selection),
       }),
+      'local',
     ),
     tool(
-      'resolve',
+      'conversation_resolve',
       'Look up candidate model, release and application Subjects. Confirm the identity against source evidence.',
       t.Object(
         {
@@ -210,7 +144,7 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
       },
     ),
     tool(
-      'inspect',
+      'conversation_inspect',
       'Review one exact Catalogue Subject and its model, family, version and developer statements before attribution.',
       t.Object({ subjectId: id }, closed),
       async ({ subjectId }) => {
@@ -233,7 +167,7 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
       },
     ),
     tool(
-      'search',
+      'conversation_search',
       'Find publications by exact Subject ID and role. Use generatedBy for answers produced by a model.',
       t.Object(
         {
@@ -251,13 +185,13 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
         ),
     ),
     tool(
-      'get',
+      'conversation_get',
       'Read or export a publication. Pin revisionId when citing or continuing a turn.',
       t.Object({ id, revisionId: t.Optional(id) }, closed),
       ({ id, revisionId }) => published(id, revisionId),
     ),
     tool(
-      'find',
+      'conversation_find',
       'Locate matching message IDs inside an exact publication, with short text excerpts.',
       findInput,
       async ({ id, revisionId, text }) => {
@@ -266,14 +200,14 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
       },
     ),
     tool(
-      'context',
+      'conversation_context',
       'Read one published branch with a bounded text budget. Include other agent turns explicitly by ID.',
       contextInput,
       async ({ id, revisionId, ...budget }) =>
         conversationContext((await published(id, revisionId)).conversation, budget),
     ),
     tool(
-      'fork',
+      'conversation_fork',
       'Prepare a local private branch from an exact public message. Review before saving with conversation_create.',
       t.Object(
         {
@@ -287,13 +221,14 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
       }),
     ),
     tool(
-      'list',
+      'conversation_list',
       'List private drafts owned by the configured account.',
       t.Object({ cursor }, closed),
       async ({ cursor }) => result(await author().get({ query: cursor ? { cursor } : {} })),
+      'private',
     ),
     tool(
-      'draft_find',
+      'conversation_draft_find',
       'Find a message in an exact private draft. Use the private id and revisionId from conversation_list.',
       findInput,
       async ({ id, revisionId, text }) => ({
@@ -301,21 +236,24 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
         revisionId,
         matches: findMatches(await privateRevision(id, revisionId), text),
       }),
+      'private',
     ),
     tool(
-      'draft_context',
+      'conversation_draft_context',
       'Select bounded context for a private continuation without returning the full draft to the agent.',
       contextInput,
       async ({ id, revisionId, ...budget }) => conversationContext(await privateRevision(id, revisionId), budget),
+      'private',
     ),
     tool(
-      'draft',
+      'conversation_draft',
       'Read or export a private draft and its version identifiers.',
       t.Object({ id }, closed),
       async ({ id }) => result(await author()({ id }).get()),
+      'private',
     ),
     tool(
-      'create',
+      'conversation_create',
       'Save a reviewed native Conversation privately. Retry an uncertain write with the same key and input.',
       t.Object({ key: id, conversation }, closed),
       async ({ key, conversation }) =>
@@ -323,7 +261,7 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
       'draft',
     ),
     tool(
-      'update',
+      'conversation_update',
       'Replace a private snapshot after editing or appending. Use the saved revision as the precondition.',
       t.Object({ id, key: id, expectedRevisionId: id, conversation }, closed),
       async ({ id, key, conversation, expectedRevisionId }) =>
@@ -336,14 +274,14 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
       'draft',
     ),
     tool(
-      'append',
+      'conversation_append',
       'Append new turns and optional new speakers to an exact private draft. Link parentId to the chosen branch. No publication changes.',
       t.Object({ id, key: id, ...conversationAppendSchema.properties }, closed),
       async ({ id, key, ...payload }) => result(await author()({ id }).append.post(payload, command(key))),
       'draft',
     ),
     tool(
-      'preview',
+      'conversation_preview',
       'Inspect the exact public projection. Check aliases, text, links, subjects and permission before publishing.',
       t.Object(preview, closed),
       async ({ id, expectedRevisionId, selection }) =>
@@ -353,9 +291,10 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
             selection,
           }),
         ),
+      'private',
     ),
     tool(
-      'publish',
+      'conversation_publish',
       'Publish only the authorized preview. Confirm permission from every contributor. Use null for the first publication.',
       t.Object(
         {
@@ -371,7 +310,7 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
       'publish',
     ),
     tool(
-      'withdraw',
+      'conversation_withdraw',
       'Withdraw the exact public revision and keep the private draft.',
       t.Object({ id, key: id, expectedPublicationId: id }, closed),
       async ({ id, key, expectedPublicationId }) =>
@@ -379,37 +318,12 @@ export function conversationAgent(options: ConversationAgentOptions = {}) {
       'publish',
     ),
     tool(
-      'discard',
+      'conversation_discard',
       'Permanently discard an unpublished private draft after explicit authorization.',
       t.Object({ id, key: id, expectedRevisionId: id, discardConfirmed: t.Literal(true) }, closed),
       async ({ id, key, expectedRevisionId }) =>
         result(await author()({ id }).discard.post({ expectedRevisionId }, command(key))),
       'discard',
     ),
-  ].filter((entry) => {
-    if (!client) return ['conversation_import', 'conversation_project'].includes(entry.spec.name);
-    if (!accountId || !token)
-      return (
-        !['list', 'draft', 'draft_find', 'draft_context', 'preview'].includes(
-          entry.spec.name.slice('conversation_'.length),
-        ) && entry.access === 'read'
-      );
-    if (entry.access === 'discard') return allowDiscard && access !== 'read';
-    return entry.access === 'read' || access === 'publish' || (access === 'draft' && entry.access === 'draft');
-  });
-  return {
-    tools: tools.map(({ spec }) => spec),
-    async call(name: string, input: unknown) {
-      const entry = tools.find((item) => item.spec.name === name);
-      if (!entry) throw new ConversationAgentError('Unknown or disabled tool.');
-      try {
-        return await entry.call(input);
-      } catch (error) {
-        if (error instanceof ConversationAgentError) throw error;
-        throw new ConversationAgentError(
-          'Check the selected source, inputs, access and Kernel connection. Retry an uncertain mutation with its original key and payload.',
-        );
-      }
-    },
-  };
+  ];
 }

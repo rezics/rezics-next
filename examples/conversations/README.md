@@ -4,6 +4,9 @@ An author wants to share a useful exchange without revealing where they live. Us
 [echo conversation](echo.md) to prepare an anonymous excerpt. The examples run from the checkout root
 with the installed Bun workspace and jq. [Content](../../docs/conversations.md) owns publication and withdrawal.
 
+The [combined agent host](../agents/README.md) exposes the same `conversation_*` tools alongside
+Subject and Knowledge workflows. Use that entry for a note that cites a published turn.
+
 ## Prepare the source locally
 
 ```sh

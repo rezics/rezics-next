@@ -18,6 +18,11 @@ if (error) {
 Each client keeps its own session token. It sends the initial `session` token, then stores and sends back any updated
 token returned by the kernel. Use `onSession` to observe token changes, for example to persist the latest token.
 
+Use [the agent dispatcher](../../examples/agents/README.md) through `@rezics/client/agent` to offer
+a host-selected set of Subject, Conversation and Knowledge tools. It uses one viewer's typed Kernel
+client. The MCP host reads guides from the public site sources and exposes the same schemas as the CLI.
+`@rezics/client/conversation-agent` retains the focused Conversation entry and its own tool set.
+
 The declarations in `src/kernel/` are generated through managed compiler placement by
 `bun run --cwd services/kernel typecheck --emit-client`.
 

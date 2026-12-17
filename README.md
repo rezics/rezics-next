@@ -26,6 +26,8 @@ The index also describes software and its releases, films, games, music, people,
 
 ## Explore the project
 
+- **[Use REZICS with an agent](examples/agents/README.md).** Discover tools, link Subjects, prepare a
+  Conversation and cite a published answer in a private Knowledge document. [Public entry](apps/web/public/llms.txt)
 - **Workspace.** `apps/` contains the product clients and account site. `services/` contains the native Kernel,
   Auth, and Importer. `packages/` contains shared contracts, domain logic, and UI. `tools/` contains project tooling.
 - **Architecture.** The [architecture check](docs/architecture/README.md) describes the boundaries enforced by the

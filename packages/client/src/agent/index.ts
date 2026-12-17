@@ -1,0 +1,71 @@
+import { Type as t } from 'typebox';
+import { conversationTools } from '../conversation-agent.ts';
+import { catalogueTools } from './catalogue.ts';
+import { subjectTools } from './subjects.ts';
+import { knowledgeTools } from './knowledge.ts';
+import { AgentError, closed, dispatcher, tool, type AgentOptions, type AgentTool } from './runtime.ts';
+
+export { AgentError, type AgentOptions };
+
+export interface Guide {
+  topic: string;
+  name: string;
+  description: string;
+  href: string;
+  read: () => Promise<string>;
+}
+export interface RezicsAgentOptions extends AgentOptions {
+  /** The host binds guide readers to trusted local files. */
+  guides?: readonly Guide[];
+  /** An optional host allowlist further restricts domain tools. Local guides remain available. */
+  topics?: readonly ('subjects' | 'knowledge' | 'conversations' | 'api')[];
+}
+
+/** One per-host dispatcher feeds CLI and MCP. The tools listed here are the only callable names. */
+export function rezicsAgent(options: RezicsAgentOptions = {}) {
+  const guides = options.guides ?? [];
+  const summaries = guides.map(({ topic, name, description, href }) => ({ topic, name, description, href }));
+  const enabled = (topic: NonNullable<RezicsAgentOptions['topics']>[number]) =>
+    !options.topics || options.topics.includes(topic);
+  let permissions: ReturnType<typeof dispatcher>['permissions'] = [];
+  const agent = dispatcher(options, (context) => {
+    const tools: AgentTool[] = [
+      tool(
+        'rezics_capabilities',
+        'Start here. List the guides and actual tools granted by this host, including each access level. Kernel permission is checked separately.',
+        t.Object({}, closed),
+        () => ({
+          kernelConfigured: !!options.origin,
+          accountConfigured: !!(options.origin && options.accountId && options.token),
+          guides: summaries,
+          tools: permissions,
+        }),
+        'local',
+      ),
+    ];
+    if (guides.length)
+      tools.push(
+        tool(
+          'rezics_guide',
+          'Read one local REZICS skill before starting an unfamiliar workflow. Topics are listed by rezics_capabilities.',
+          t.Object(
+            { topic: t.String({ minLength: 1, maxLength: 64, enum: summaries.map((guide) => guide.topic) }) },
+            closed,
+          ),
+          async ({ topic }) => {
+            const guide = guides.find((entry) => entry.topic === topic);
+            if (!guide) throw new AgentError('Unknown guide. Read rezics_capabilities for available topics.');
+            return { topic, markdown: await guide.read() };
+          },
+          'local',
+        ),
+      );
+    if (enabled('api')) tools.push(...catalogueTools(context));
+    if (enabled('subjects')) tools.push(...subjectTools(context));
+    if (enabled('conversations')) tools.push(...conversationTools(context));
+    if (enabled('knowledge')) tools.push(...knowledgeTools(context));
+    return tools;
+  });
+  permissions = agent.permissions;
+  return agent;
+}

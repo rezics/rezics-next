@@ -30,13 +30,20 @@ The host operator configures the environment. Keep credentials out of prompts, c
 - Set `REZICS_ORIGIN` to the Kernel origin provided by the installation operator. The website and Kernel
   can use different origins.
 - For account operations, configure `REZICS_ACCOUNT_ID` and `REZICS_ACCESS_TOKEN` through the host's private
-  environment. Use anonymous reads when they are sufficient.
+  environment for the same account. The token determines who performs a write. Use anonymous reads
+  when they are sufficient.
 - `REZICS_AGENT_ACCESS` defaults to `read`. Grant `draft` for private writes or `publish` for authorized
   public changes. Each request is still subject to the account's permissions and current platform gates.
+- To limit the tool list, set `REZICS_AGENT_TOPICS` to a comma-separated selection of the topics above.
+  For example, `subjects,conversations` lets an importer check model identities and work on transcripts.
+  All four local guides remain readable.
+- Discarding an unpublished Conversation also requires `REZICS_AGENT_ALLOW_DISCARD=1` and confirmation
+  for the specific draft.
 
 Use `rezics_operations` to find an operation and `rezics_operation` to examine its contract by operation ID.
-For a direct integration, read `GET /v1/openapi.json` on the configured Kernel. That catalogue is filtered
-for the current viewer. Use the same viewer when performing the operation. A listed route alone grants no
+For a direct integration, read `GET /v1/openapi.json?view=index` on the configured Kernel. Request
+`GET /v1/openapi.json?operationId=conversation.publish` to load just that operation. Both responses are
+filtered for the current viewer. Use the same viewer when performing the operation. A listed route alone grants no
 permission to call it.
 
 ## Example journey
