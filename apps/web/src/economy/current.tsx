@@ -6,12 +6,14 @@ import { m } from '../paraglide/messages.js';
 import { browserObservation } from '../session/observation';
 import { useSession } from '../session/query';
 import { economyHref, walletFundingHref, type EconomyDestination, type MarketSearch } from './address';
+import { AssetShop } from './asset-shop-view';
 import { AuctionView } from './auctions';
 import { EconomyFrame, EconomyLink, EconomyNotice } from './frame';
 import { ItemView } from './items';
 import { PredictionView } from './prediction';
 import { SellerItemView } from './seller-item';
 import {
+  accessAssetShop,
   commitEconomyCommand,
   readEconomyFundingIntent,
   readEconomyPage,
@@ -186,6 +188,34 @@ export function EconomyCurrent({
   const walletActions =
     data.kind === 'wallet' && destination.kind === 'wallet' && !destination.search.transaction
       ? {
+          shop: data.admission.shop && session.csrfToken && (
+            <AssetShop
+              key={JSON.stringify([observation.id, data.admission.shop])}
+              admission={data.admission.shop}
+              subject={observation.subject}
+              locale={locale}
+              stillOwns={stillOwns}
+              refreshWallet={refresh}
+              request={async (request, signal) => {
+                if (!stillOwns() || signal.aborted || !session.csrfToken) return { kind: 'denied' };
+                try {
+                  const result = await accessAssetShop({
+                    data: { subject: observation.subject, locale, request },
+                    headers: { 'X-CSRF-Token': session.csrfToken },
+                    signal,
+                  });
+                  if (!stillOwns() || signal.aborted) return { kind: 'denied' };
+                  if (result.kind === 'denied') {
+                    withdrawAccess();
+                    refresh();
+                  }
+                  return result;
+                } catch {
+                  return { kind: 'key' in request ? 'uncertain' : 'unavailable' };
+                }
+              }}
+            />
+          ),
           transfer: data.admission.transfer && session.csrfToken && data.data.balance?.asset.transferable && (
             <WalletTransferForm
               key={`${observation.subject}:${data.data.balance.asset.id}`}

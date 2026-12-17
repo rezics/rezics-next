@@ -41,7 +41,13 @@ const statementExplanations: Partial<Record<WalletStatementEntry['kind'], () => 
   withdrawal_refusal: m.economy_withdrawal_refusal_explanation,
 };
 
-export const walletSectionIds = ['wallet-balances', 'wallet-statement', 'wallet-transfer', 'wallet-funding'] as const;
+export const walletSectionIds = [
+  'wallet-balances',
+  'wallet-statement',
+  'wallet-transfer',
+  'wallet-funding',
+  'wallet-shop',
+] as const;
 const [balancesId, statementId] = walletSectionIds;
 
 function WalletSection({
@@ -79,6 +85,7 @@ export function WalletView({
   readForExport,
   transfer,
   funding,
+  shop,
 }: {
   data: WalletViewData;
   search: WalletSearch;
@@ -86,6 +93,7 @@ export function WalletView({
   readForExport: ReadStatementForExport;
   transfer?: ReactNode;
   funding?: ReactNode;
+  shop?: ReactNode;
 }) {
   const { directory, balance, statement } = data;
   const { before, after, transaction, ...selection } = search;
@@ -161,6 +169,7 @@ export function WalletView({
   );
   const actionLinks = (
     <>
+      {shop && <EconomyLink href="#wallet-shop">{m.economy_shop_title()}</EconomyLink>}
       {transfer && <EconomyLink href="#wallet-transfer">{m.economy_wallet_send()}</EconomyLink>}
       {funding && (
         <EconomyLink href="#wallet-funding">
@@ -203,7 +212,9 @@ export function WalletView({
           </strong>
           <span className="font-medium text-muted-foreground">{balance.asset.id}</span>
         </p>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm @4xl:hidden [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center">
+        <div
+          className={`flex flex-wrap items-center gap-x-5 gap-y-2 text-sm ${shop ? '' : '@4xl:hidden'} [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center`}
+        >
           <EconomyLink href={`#${balancesId}`}>{balancesTitle}</EconomyLink>
           {actionLinks}
         </div>
@@ -283,11 +294,15 @@ export function WalletView({
     </div>
   );
 
-  if (!activity)
-    return actions ? (
-      <div className="grid min-w-0 items-start gap-8 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+  const body = !activity ? (
+    actions || shop ? (
+      <div
+        className={actions ? 'grid min-w-0 items-start gap-8 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : 'min-w-0'}
+      >
         <div className="min-w-0 space-y-4">
-          <div className="flex flex-wrap gap-3 text-sm @4xl:hidden [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center">
+          <div
+            className={`flex flex-wrap gap-3 text-sm ${shop ? '' : '@4xl:hidden'} [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center`}
+          >
             {actionLinks}
           </div>
           {balances}
@@ -296,9 +311,8 @@ export function WalletView({
       </div>
     ) : (
       balances
-    );
-
-  return (
+    )
+  ) : (
     <div className="grid min-w-0 items-start gap-8 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       {activity}
       <div className="min-w-0 space-y-8">
@@ -306,5 +320,11 @@ export function WalletView({
         {balances}
       </div>
     </div>
+  );
+  return (
+    <>
+      {body}
+      {shop}
+    </>
   );
 }

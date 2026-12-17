@@ -157,3 +157,17 @@ This prints a proposed statement with a grouped citation. Follow the
 to review and submit it under an authorized account. For permitted preview imports, the same CLI
 offers `image-submit` for `schema:image` or `rezics:galleryImage` with independent image credits.
 Search reflects selected facts after indexing.
+
+## Retrieve an account-authorized file offline
+
+Run `bun examples/assets/private.ts --source github-release` to review a private release and
+verify one selected file with local responses. Try `github-file`, `gitlab-file` or `https` to
+read the same content from another source. The [private file guide](../../packages/distribution/PRIVATE.md)
+covers access denial, local saving and integration with a host's account transport.
+
+## Buy a test asset and review a game pack
+
+Use the [agent shop guide](SHOP.md) to review a development Kernel quote, buy with test units,
+download a verified file and settle or refund an order. It also covers seller listings and credits.
+For a supported ZIP from any reviewed source, [preview a local game pack](../../docs/launcher/game-packs.md)
+with `game-pack.ts` before installing it for Factorio, Mindustry or Terraria.

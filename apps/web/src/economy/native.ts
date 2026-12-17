@@ -7,6 +7,7 @@ import {
   type MarketSearch,
   type WalletSearch,
 } from './address';
+import type { ShopAdmission } from './asset-shop';
 import type { CommandOutcome, EconomyCommand } from './commands';
 
 const limit = 12;
@@ -14,6 +15,7 @@ const fetch = { cache: 'no-store', redirect: 'manual' } as const;
 
 export type EconomyAdmission = {
   wallet: boolean;
+  shop?: ShopAdmission;
   transfer?: boolean;
   testFunding?: boolean;
   beginTestFunding?: boolean;
@@ -65,6 +67,19 @@ async function admission(client: KernelClient, subject: string, signal?: AbortSi
   );
   return {
     wallet: operations.has('wallet.list'),
+    ...(operations.has('wallet.list') && (operations.has('asset_shop.browse') || operations.has('asset_shop.sales'))
+      ? {
+          shop: {
+            browse: operations.has('asset_shop.browse'),
+            sales: operations.has('asset_shop.sales'),
+            buy: operations.has('asset_shop.quote') && operations.has('asset_shop.checkout'),
+            decide: operations.has('asset_shop.decide'),
+            file: operations.has('asset_shop.file'),
+            listing: operations.has('asset_shop.listing'),
+            credit: operations.has('asset_shop.credit'),
+          },
+        }
+      : {}),
     ...(operations.has('wallet.transfer') && operations.has('wallet.read_transfer_recipient')
       ? { transfer: true }
       : {}),

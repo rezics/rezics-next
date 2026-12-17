@@ -207,15 +207,31 @@ export function readCommand(value: unknown): EconomyCommand | null {
 /** Keep one exact unacknowledged command of each kind per viewer across tab reloads. */
 export function pendingCommand<Kind extends RetainedCommand['kind']>(subject: string, kind: Kind, storage?: Storage) {
   type Command = Extract<RetainedCommand, { kind: Kind }>;
-  const key = `rezics:economy:${kind}:${subject}`;
   const matches = (command: EconomyCommand | null): command is Command => command?.kind === kind;
+  return retainedCommand<Command>(
+    subject,
+    kind,
+    (value) => {
+      const command = readCommand(value);
+      return matches(command) ? command : null;
+    },
+    storage,
+  );
+}
+
+export function retainedCommand<Command extends { key: string }>(
+  subject: string,
+  kind: string,
+  parse: (input: unknown) => Command | null,
+  storage?: Storage,
+) {
+  const key = `rezics:economy:${kind}:${subject}`;
   return {
     read(): Command | null {
       try {
         const text = (storage ?? window.sessionStorage).getItem(key);
         if (!text) return null;
-        const command = readCommand(JSON.parse(text));
-        return matches(command) ? command : null;
+        return parse(JSON.parse(text));
       } catch {
         return null;
       }

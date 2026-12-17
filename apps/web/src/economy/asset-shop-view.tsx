@@ -1,0 +1,313 @@
+import { verifiedShopFile } from '@rezics/client';
+import { Button } from '@rezics/ui/shadcn/button';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { m } from '../paraglide/messages.js';
+import { downloadLocalBlob } from '../shell/local-download';
+import {
+  pendingShopCommand,
+  type ShopAdmission,
+  type ShopCommand,
+  type ShopFile,
+  type ShopQuote,
+  type ShopRequest,
+  type ShopResult,
+} from './asset-shop';
+import { ShopOffers } from './asset-shop-offers';
+import { ShopReceipt } from './asset-shop-orders';
+import { EconomyNotice, EconomySection } from './frame';
+
+const views = {
+  browse: m.economy_open_listings,
+  purchases: m.economy_shop_purchases,
+  listings: m.economy_shop_listings,
+  sales: m.economy_shop_sales,
+};
+type View = keyof typeof views;
+function seller(view: View) {
+  return view === 'sales' || view === 'listings';
+}
+function commandSummary(command: ShopCommand) {
+  switch (command.kind) {
+    case 'checkout':
+      return [m.economy_confirm_purchase(), command.ids.join(', '), command.quote];
+    case 'refund':
+      return [m.economy_shop_review_refund(), command.orderId];
+    case 'settle':
+      return [m.economy_shop_settle(), command.orderId];
+    case 'listing':
+      return [command.active ? m.economy_list_item() : m.economy_cancel_listing(), command.id, command.price];
+    case 'credit':
+      return [m.economy_shop_issue(), command.orderId, command.units];
+  }
+}
+function canRetry(admission: ShopAdmission, command: ShopCommand) {
+  switch (command.kind) {
+    case 'checkout':
+      return admission.browse && admission.buy;
+    case 'refund':
+    case 'settle':
+      return admission.browse && admission.decide;
+    case 'listing':
+      return admission.sales && admission.listing;
+    case 'credit':
+      return admission.sales && admission.credit;
+  }
+}
+
+export function AssetShop({
+  admission,
+  subject,
+  locale,
+  request,
+  stillOwns,
+  refreshWallet,
+}: {
+  admission: ShopAdmission;
+  subject: string;
+  locale: string;
+  request: (request: ShopRequest, signal: AbortSignal) => Promise<ShopResult>;
+  stillOwns: () => boolean;
+  refreshWallet: () => void;
+}) {
+  const visit = useId();
+  const storage = pendingShopCommand(subject);
+  const [retained, setRetained] = useState(() => storage.read());
+  const [view, setView] = useState<View | null>(null);
+  const [before, setBefore] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [quote, setQuote] = useState<ShopQuote | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [orders, setOrders] = useState<string[]>([]);
+  const status = useRef<HTMLDivElement>(null);
+  const active = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => active.current?.abort(), []);
+  const selling = view !== null && seller(view);
+  const { data, isPending, isError, refetch } = useQuery({
+    queryKey: ['economy-asset-shop', visit, subject, selling, before, revision],
+    queryFn: ({ signal }) => request({ kind: 'page', seller: selling, ...(before ? { before } : {}) }, signal),
+    enabled: view !== null,
+    gcTime: 0,
+    retry: false,
+    staleTime: 0,
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
+  });
+  useEffect(() => {
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted && view) void refetch();
+    };
+    window.addEventListener('pageshow', restored);
+    return () => window.removeEventListener('pageshow', restored);
+  }, [view, refetch]);
+  function navigate(next: View, cursor: string | null = null) {
+    setView(next);
+    setBefore(cursor);
+    setQuote(null);
+    setNotice(null);
+    setOrders([]);
+  }
+
+  async function run(action: (signal: AbortSignal) => Promise<void>) {
+    if (active.current || !stillOwns()) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setBusy(true);
+    setNotice(null);
+    setOrders([]);
+    try {
+      await action(controller.signal);
+    } finally {
+      active.current = null;
+      if (!controller.signal.aborted) {
+        setBusy(false);
+        setProgress(null);
+        status.current?.focus();
+      }
+    }
+  }
+
+  function preview(ids: string[] | null) {
+    if (!ids) {
+      setQuote(null);
+      setNotice(null);
+      return;
+    }
+    void run(async (signal) => {
+      const result = await request({ kind: 'quote', ids }, signal);
+      if (result.kind === 'quote') setQuote(result.quote);
+      else setNotice(result.kind === 'conflict' ? m.economy_shop_changed() : m.economy_unavailable());
+    });
+  }
+
+  function submit(command: ShopCommand) {
+    if ((retained && retained.key !== command.key) || !canRetry(admission, command)) return;
+    void run(async (signal) => {
+      if (!storage.retain(command)) {
+        setNotice(m.economy_command_storage());
+        return;
+      }
+      setRetained(command);
+      const result = await request(command, signal);
+      if (result.kind === 'uncertain' || result.kind === 'denied') return;
+      storage.accept(command);
+      setRetained(null);
+      setQuote(null);
+      setRevision((n) => n + 1);
+      if (result.kind === 'accepted') {
+        if (command.kind === 'checkout') navigate('purchases');
+        if (command.kind === 'listing') navigate('listings');
+        if (command.kind === 'credit' && view !== 'sales') navigate('sales');
+        if ((command.kind === 'settle' || command.kind === 'refund') && view !== 'purchases') navigate('purchases');
+        setOrders(result.orders);
+        setNotice(m.economy_command_accepted());
+        refreshWallet();
+      } else setNotice(result.kind === 'conflict' ? m.economy_shop_changed() : m.economy_command_rejected());
+    });
+  }
+
+  function download(orderId: string, file: ShopFile) {
+    void run(async (signal) => {
+      try {
+        const blob = await verifiedShopFile(file, async (offset) => {
+          setProgress(
+            m.economy_shop_download({ file: file.name }) +
+              ' · ' +
+              new Intl.NumberFormat(locale, { style: 'percent', roundingMode: 'floor' }).format(offset / file.size),
+          );
+          const result = await request({ kind: 'file', orderId, offset, sha256: file.sha256 }, signal);
+          if (result.kind !== 'file') throw new Error('File unavailable');
+          return result.chunk;
+        });
+        if (!signal.aborted && stillOwns()) {
+          downloadLocalBlob(blob, file.name);
+          setNotice(m.library_export_downloaded());
+        }
+      } catch {
+        setNotice(m.economy_shop_unavailable());
+      }
+    });
+  }
+
+  const page = !isError && data?.kind === 'page' ? data.page : null;
+  const history = view === 'sales' || view === 'purchases';
+  return (
+    <EconomySection id="wallet-shop" title={m.economy_shop_title()}>
+      <div className="flex flex-wrap gap-2">
+        {(Object.keys(views) as View[])
+          .filter((key) => (seller(key) ? admission.sales : admission.browse))
+          .map((key) => (
+            <Button
+              className="ui-control-sm"
+              size="sm"
+              key={key}
+              aria-pressed={key === view}
+              variant={key === view ? 'default' : 'outline'}
+              disabled={busy}
+              onClick={() => navigate(key)}
+            >
+              {views[key]()}
+            </Button>
+          ))}
+        {view && (
+          <Button
+            className="ui-control-sm"
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              setNotice(null);
+              setQuote(null);
+              setRevision((n) => n + 1);
+            }}
+          >
+            {m.economy_refresh()}
+          </Button>
+        )}
+      </div>
+      <div ref={status} tabIndex={-1} role="status" className="space-y-2 text-sm">
+        {busy ? (progress ?? m.economy_sending()) : notice}
+        {orders.map((id) => (
+          <p key={id}>
+            <code>{id}</code>
+          </p>
+        ))}
+        {!busy && retained && (
+          <>
+            <p>{m.economy_command_uncertain()}</p>
+            <p>{commandSummary(retained).join(' · ')}</p>
+            {canRetry(admission, retained) && (
+              <Button className="ui-control-sm" size="sm" onClick={() => submit(retained)}>
+                {m.economy_retry()}
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+      {view &&
+        (isPending ? (
+          <p role="status">{m.economy_loading()}</p>
+        ) : page ? (
+          <>
+            <p className="text-sm text-muted-foreground">{m.economy_shop_test({ asset: page.assetId })}</p>
+            <div inert={busy} className="space-y-3">
+              {history ? (
+                <>
+                  {page.orders.length ? (
+                    <ul className="divide-y">
+                      {page.orders.map((order) => (
+                        <ShopReceipt
+                          key={order.orderId + ':' + order.revision + ':' + order.downloadable}
+                          order={order}
+                          locale={locale}
+                          asset={page.assetId}
+                          seller={selling}
+                          admission={retained ? { ...admission, credit: false, decide: false } : admission}
+                          submit={submit}
+                          download={download}
+                        />
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>{m.economy_no_orders()}</p>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {before && (
+                      <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => navigate(view)}>
+                        {m.economy_first_page()}
+                      </Button>
+                    )}
+                    {page.next && (
+                      <Button
+                        className="ui-control-sm"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate(view, page.next)}
+                      >
+                        {m.economy_next_page()}
+                      </Button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <ShopOffers
+                  key={view + ':' + page.offers.map((offer) => offer.stamp + offer.owned).join(',')}
+                  page={page}
+                  locale={locale}
+                  seller={selling}
+                  canEdit={!retained && (selling ? admission.listing : admission.buy)}
+                  quote={retained ? null : quote}
+                  preview={preview}
+                  submit={submit}
+                />
+              )}
+            </div>
+          </>
+        ) : (
+          <EconomyNotice kind="unavailable" retry={() => void refetch()} />
+        ))}
+    </EconomySection>
+  );
+}

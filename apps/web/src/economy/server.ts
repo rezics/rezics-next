@@ -1,11 +1,14 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
+import * as v from 'valibot';
 import { kernelClient } from '../kernel/client';
 import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { isMarketId, isWalletRecipientHandle, marketSearch, walletSearch, type EconomyDestination } from './address';
+import { shopRequest, type ShopResult } from './asset-shop';
+import { requestShop } from './asset-shop-native';
 import { readCommand, type CommandOutcome } from './commands';
 import { readEconomy, readEconomyMenuDestination, runEconomyCommand, type EconomyPage } from './native';
 import {
@@ -112,4 +115,20 @@ export const readEconomyFundingIntent = createServerFn({ method: 'GET' })
     const authorization = await currentAuthorization(data.subject);
     if (!authorization) return { kind: 'denied' };
     return readWalletFundingIntent(kernelClient(data.locale, authorization), data.intentId);
+  });
+
+export const accessAssetShop = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    const input = inputRecord(value);
+    return { ...viewerInput(input), request: v.parse(shopRequest, input.request) };
+  })
+  .handler(async ({ data }): Promise<ShopResult> => {
+    try {
+      const authorization = await currentAuthorization(data.subject);
+      if (!authorization) return { kind: 'denied' };
+      return requestShop(kernelClient(data.locale, authorization), data.request, getRequest().signal);
+    } catch (error) {
+      if (error instanceof Response && error.status === 403) return { kind: 'denied' };
+      return { kind: 'key' in data.request ? 'uncertain' : 'unavailable' };
+    }
   });

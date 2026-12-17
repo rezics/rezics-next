@@ -1,5 +1,8 @@
 import { createKernelClient } from '@rezics/client';
 import { expect, test } from 'bun:test';
+import * as v from 'valibot';
+import { pendingShopCommand, shopRequest, type ShopCommand } from '../src/economy/asset-shop';
+import { requestShop } from '../src/economy/asset-shop-native';
 import { economyHref, marketSearch, walletSearch, walletStatementEntryHref } from '../src/economy/address';
 import { formatEconomyAmount } from '../src/economy/amount';
 import { pendingCommand, readCommand, type PlaceOrder } from '../src/economy/commands';
@@ -229,27 +232,7 @@ test('an interrupted order reload keeps the exact structured idempotency key and
     price: '3',
     lots: '4',
   };
-  const entries = new Map<string, string>();
-  const storage = {
-    get length() {
-      return entries.size;
-    },
-    clear() {
-      entries.clear();
-    },
-    key(index: number) {
-      return [...entries.keys()][index] ?? null;
-    },
-    getItem(key: string) {
-      return entries.get(key) ?? null;
-    },
-    setItem(key: string, value: string) {
-      entries.set(key, value);
-    },
-    removeItem(key: string) {
-      entries.delete(key);
-    },
-  };
+  const storage = commandStorage();
   expect(pendingCommand(subject, 'place', storage).retain(command)).toBe(true);
   expect(pendingCommand(other, 'place', storage).read()).toBeNull();
   const attempts: unknown[] = [];
@@ -343,4 +326,77 @@ test('a prediction order sends only current participant consent and retains exac
     [`/v1/economy/prediction/${encodeURIComponent(market)}/orders`, terms],
     [`/v1/economy/prediction/${encodeURIComponent(market)}/orders`, terms],
   ]);
+});
+
+function commandStorage() {
+  const entries = new Map<string, string>();
+  return {
+    get length() {
+      return entries.size;
+    },
+    clear() {
+      entries.clear();
+    },
+    key(index: number) {
+      return [...entries.keys()][index] ?? null;
+    },
+    getItem(key: string) {
+      return entries.get(key) ?? null;
+    },
+    setItem(key: string, value: string) {
+      entries.set(key, value);
+    },
+    removeItem(key: string) {
+      entries.delete(key);
+    },
+  };
+}
+
+test('Wallet exposes only discovered shop actions and does not read private orders on landing', async () => {
+  const calls: string[] = [];
+  const client = clientWith((request) => {
+    const path = new URL(request.url).pathname;
+    calls.push(path);
+    return path === '/v1/viewerActions'
+      ? actionResponse(subject, ['wallet.list', 'asset_shop.browse', 'asset_shop.quote', 'asset_shop.file'])
+      : Response.json({ balances: [], next: null });
+  });
+  expect(await readEconomy(client, subject, { kind: 'wallet', search: {} })).toMatchObject({
+    kind: 'wallet',
+    admission: {
+      shop: { browse: true, buy: false, file: true, sales: false, decide: false, listing: false, credit: false },
+    },
+  });
+  expect(calls).toEqual(['/v1/viewerActions', '/v1/economy/wallets']);
+});
+
+test('shop checkout retains explicit consent, exact quote and command key across an interrupted response', async () => {
+  const storage = commandStorage();
+  const command: ShopCommand = {
+    kind: 'checkout',
+    key: crypto.randomUUID(),
+    ids: ['font'],
+    quote: 'a'.repeat(64),
+    acceptTerms: true,
+  };
+  expect(v.safeParse(shopRequest, { ...command, acceptTerms: false }).success).toBe(false);
+  expect(v.safeParse(shopRequest, { ...command, ids: ['font', 'font'] }).success).toBe(false);
+  expect(pendingShopCommand(subject, storage).retain(command)).toBe(true);
+  expect(pendingShopCommand(other, storage).read()).toBeNull();
+  const calls: unknown[] = [];
+  const client = clientWith(async (request) => {
+    calls.push([new URL(request.url).pathname, request.headers.get('idempotency-key'), await request.json()]);
+    if (calls.length === 1) throw new Error('Lost receipt');
+    return Response.json({ operation: 'checkout', orders: ['receipt'] });
+  });
+  expect(await requestShop(client, command)).toEqual({ kind: 'uncertain' });
+  const retry = pendingShopCommand(subject, storage).read();
+  expect(retry).toEqual(command);
+  expect(await requestShop(client, retry!)).toEqual({ kind: 'accepted', orders: ['receipt'] });
+  const write = [
+    '/v1/assetShop/checkout',
+    JSON.stringify(command.key),
+    { ids: command.ids, quote: command.quote, acceptTerms: true },
+  ];
+  expect(calls).toEqual([write, write]);
 });
