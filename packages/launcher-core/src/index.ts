@@ -273,6 +273,7 @@ async function waitForMinecraftExit(child: ChildProcess, signal: AbortSignal) {
 
 export { openOverlayPreferences } from './overlay-preferences.ts';
 export { syncPreferences } from './preference-sync.ts';
+export { applyGamePack, listGamePacks, reviewGamePack, type GamePackRequest, type GamePackTarget } from './game-packs.ts';
 export { packExtension, validateExtensionFile } from './extensions/registry.ts';
 export { searchMarketplace } from './extensions/marketplace.ts';
 export type { LoaderRequest } from './extensions/mods.ts';

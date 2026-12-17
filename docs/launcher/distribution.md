@@ -16,6 +16,8 @@ See the [capability inventory](workbench.md#capabilities-and-gaps) for remaining
 The Launcher renderer ties each catalogue result and continuation to the requested selection and cursor.
 Changing either starts a fresh read. Retrying the same read can retain the last result for those operands.
 
+For a local Factorio, Mindustry or Terraria ZIP, use the [game pack installer](game-packs.md).
+
 ## Download locations
 
 Review the preferred download origin and any ordered mirror origins for every selected add-on or
