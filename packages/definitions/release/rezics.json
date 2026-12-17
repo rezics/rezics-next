@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.24"
+    "version": "1.0.25"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -19,6 +19,183 @@
     "foaf": "http://xmlns.com/foaf/0.1/"
   },
   "types": {
+    "rezics:AIModel": {
+      "iri": "https://rezics.com/vocab/AIModel",
+      "labels": {
+        "de": "KI-Modell",
+        "en": "AI model",
+        "es": "Modelo de IA",
+        "fr": "Modèle d’IA",
+        "ja": "AI モデル",
+        "ko": "AI 모델",
+        "zh-Hans": "AI 模型",
+        "zh-Hant": "AI 模型"
+      },
+      "mappings": [],
+      "bases": [
+        "schema:Thing"
+      ],
+      "properties": [
+        "rezics:distributedOn",
+        "rezics:modelInFamily",
+        "rezics:softwareLicense",
+        "schema:abstract",
+        "schema:alternateName",
+        "schema:datePublished",
+        "schema:image",
+        "schema:keywords",
+        "schema:license",
+        "schema:name",
+        "schema:sameAs",
+        "schema:url",
+        "wdt:P178"
+      ],
+      "facets": [
+        "rezics:modelInFamily",
+        "wdt:P178",
+        "schema:datePublished",
+        "schema:keywords",
+        "rezics:distributedOn",
+        "rezics:softwareLicense"
+      ],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": [
+          "rezics:modelInFamily",
+          "wdt:P178",
+          "schema:datePublished"
+        ]
+      },
+      "schemaOrgType": "https://schema.org/Thing",
+      "library": {
+        "profileId": "catalogue.copies"
+      },
+      "descriptions": {
+        "de": "Ein Modell, das mehrere Anwendungen nutzen können. Zu einem Modell kann es mehrere Versionen geben.",
+        "en": "A model identified independently of the apps that use it. Several releases can share this identity.",
+        "es": "Modelo que pueden utilizar varias aplicaciones. Puede haber distintas versiones del mismo modelo.",
+        "fr": "Modèle utilisable dans plusieurs applications. Il peut exister plusieurs versions du même modèle.",
+        "ja": "複数のアプリで利用できる特定のモデルです。同じモデルに複数のリリースがある場合があります。",
+        "ko": "여러 앱에서 사용할 수 있는 특정 모델입니다. 같은 모델에 여러 릴리스가 있을 수 있습니다.",
+        "zh-Hans": "可供多个应用使用的特定模型，同一模型可以有多个发行版。",
+        "zh-Hant": "可由多個應用程式使用的特定模型，同一模型可以有多個發行版。"
+      }
+    },
+    "rezics:AIModelFamily": {
+      "iri": "https://rezics.com/vocab/AIModelFamily",
+      "labels": {
+        "de": "KI-Modellfamilie",
+        "en": "AI model family",
+        "es": "Familia de modelos de IA",
+        "fr": "Famille de modèles d’IA",
+        "ja": "AI モデルファミリー",
+        "ko": "AI 모델 제품군",
+        "zh-Hans": "AI 模型家族",
+        "zh-Hant": "AI 模型家族"
+      },
+      "mappings": [],
+      "bases": [
+        "schema:Thing"
+      ],
+      "properties": [
+        "schema:abstract",
+        "schema:alternateName",
+        "schema:image",
+        "schema:keywords",
+        "schema:name",
+        "schema:sameAs",
+        "schema:url",
+        "wdt:P178"
+      ],
+      "facets": [
+        "wdt:P178",
+        "schema:keywords"
+      ],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": [
+          "wdt:P178"
+        ]
+      },
+      "schemaOrgType": "https://schema.org/Thing",
+      "descriptions": {
+        "de": "Gruppe verwandter Modelle mit einem gemeinsamen Namen. Für einzelne Antworten das verwendete Modell oder die genaue Version auswählen.",
+        "en": "A named group of related models. Use a model or release for a specific response.",
+        "es": "Grupo de modelos relacionados con un nombre común. Para atribuir una respuesta, elige el modelo o la versión que se utilizó.",
+        "fr": "Ensemble de modèles apparentés portant un nom commun. Pour attribuer une réponse, indiquez le modèle ou la version utilisée.",
+        "ja": "共通の名称を持つモデルのグループです。個々の回答には使用したモデルまたはリリースを指定します。",
+        "ko": "같은 이름으로 묶이는 관련 모델의 집합입니다. 개별 답변에는 실제로 사용한 모델이나 릴리스를 지정하세요.",
+        "zh-Hans": "使用同一系列名称的一组相关模型。标注具体回答时，请选择实际使用的模型或发行版。",
+        "zh-Hant": "有共同名稱的一組相關模型。標註單則回答時，請選擇實際使用的模型或發行版。"
+      }
+    },
+    "rezics:AIModelRelease": {
+      "iri": "https://rezics.com/vocab/AIModelRelease",
+      "labels": {
+        "de": "KI-Modellversion",
+        "en": "AI model release",
+        "es": "Versión de modelo de IA",
+        "fr": "Version de modèle d’IA",
+        "ja": "AI モデルのリリース",
+        "ko": "AI 모델 릴리스",
+        "zh-Hans": "AI 模型发行版",
+        "zh-Hant": "AI 模型發行版"
+      },
+      "mappings": [],
+      "bases": [
+        "schema:Thing"
+      ],
+      "properties": [
+        "rezics:distributedOn",
+        "rezics:hasFile",
+        "rezics:releaseOfAIModel",
+        "rezics:softwareLicense",
+        "rezics:versionLabel",
+        "schema:abstract",
+        "schema:alternateName",
+        "schema:datePublished",
+        "schema:image",
+        "schema:license",
+        "schema:name",
+        "schema:sameAs",
+        "schema:url",
+        "wdt:P178"
+      ],
+      "facets": [
+        "rezics:releaseOfAIModel",
+        "rezics:versionLabel",
+        "schema:datePublished",
+        "wdt:P178",
+        "rezics:distributedOn",
+        "rezics:softwareLicense",
+        "rezics:hasFile"
+      ],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": [
+          "rezics:releaseOfAIModel",
+          "rezics:versionLabel",
+          "schema:datePublished"
+        ]
+      },
+      "schemaOrgType": "https://schema.org/Thing",
+      "library": {
+        "profileId": "catalogue.copies"
+      },
+      "descriptions": {
+        "de": "Stand eines Modells, den der Anbieter durch Datum, Versionsnummer oder eine andere feste Kennung ausweist.",
+        "en": "A specific snapshot that the provider identifies by date, version or another stable identifier.",
+        "es": "Versión concreta que el proveedor identifica mediante una fecha, un número de versión u otro identificador estable.",
+        "fr": "Version précise que le fournisseur désigne par une date, un numéro de version ou un autre identifiant stable.",
+        "ja": "提供元が日付やバージョン番号などの固定識別子で区別するモデルのスナップショットです。",
+        "ko": "제공자가 날짜나 버전 번호 등 고정된 식별자로 구분하는 모델 스냅샷입니다.",
+        "zh-Hans": "提供商用日期、版本号或其他固定标识符标明的模型快照。",
+        "zh-Hant": "供應者以日期、版本號或其他固定識別碼標示的特定模型快照。"
+      }
+    },
     "rezics:AnimeRelease": {
       "iri": "https://rezics.com/vocab/AnimeRelease",
       "labels": {
@@ -3651,6 +3828,106 @@
     }
   },
   "properties": {
+    "rezics:modelInFamily": {
+      "iri": "https://rezics.com/vocab/modelInFamily",
+      "labels": {
+        "de": "Modellfamilie",
+        "en": "Model family",
+        "es": "Familia de modelos",
+        "fr": "Famille de modèles",
+        "ja": "モデルファミリー",
+        "ko": "모델 제품군",
+        "zh-Hans": "模型家族",
+        "zh-Hant": "模型家族"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "date",
+        "inverse": "rezics:modelsInFamily",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Modelle dieser Familie",
+          "en": "Models in this family",
+          "es": "Modelos de esta familia",
+          "fr": "Modèles de cette famille",
+          "ja": "このファミリーのモデル",
+          "ko": "제품군에 속한 모델",
+          "zh-Hans": "家族成员",
+          "zh-Hant": "家族成員"
+        }
+      },
+      "targets": [
+        "rezics:AIModelFamily"
+      ],
+      "descriptions": {
+        "de": "Die Familie, die dieses Modell mit verwandten Modellen zusammenfasst.",
+        "en": "The family that groups this model with its related models.",
+        "es": "Familia a la que pertenecen este modelo y otros modelos relacionados.",
+        "fr": "Famille regroupant ce modèle et les modèles apparentés.",
+        "ja": "このモデルと関連モデルが属するファミリーです。",
+        "ko": "이 모델과 관련 모델이 속한 제품군입니다.",
+        "zh-Hans": "此模型与其他相关模型共同所属的家族。",
+        "zh-Hant": "此模型與其他相關模型共同隸屬的家族。"
+      }
+    },
+    "rezics:releaseOfAIModel": {
+      "iri": "https://rezics.com/vocab/releaseOfAIModel",
+      "labels": {
+        "de": "Zugehöriges Modell",
+        "en": "Model",
+        "es": "Modelo",
+        "fr": "Modèle",
+        "ja": "対象モデル",
+        "ko": "해당 모델",
+        "zh-Hans": "所属模型",
+        "zh-Hant": "所屬模型"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "derivation",
+        "order": "date",
+        "inverse": "rezics:aiModelReleases",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Modellversionen",
+          "en": "Model releases",
+          "es": "Versiones del modelo",
+          "fr": "Versions du modèle",
+          "ja": "モデルのリリース",
+          "ko": "모델 릴리스",
+          "zh-Hans": "模型发行版",
+          "zh-Hant": "模型發行版"
+        }
+      },
+      "targets": [
+        "rezics:AIModel"
+      ],
+      "descriptions": {
+        "de": "Das Modell, zu dem diese Version laut Veröffentlichung des Anbieters gehört.",
+        "en": "The model that this exact snapshot belongs to. Check the provider’s release record.",
+        "es": "Modelo al que corresponde esta versión según el historial de lanzamientos del proveedor.",
+        "fr": "Modèle auquel correspond cette version d’après l’historique des publications du fournisseur.",
+        "ja": "このスナップショットの対象モデルです。提供元のリリース情報を確認してください。",
+        "ko": "이 스냅샷에 해당하는 모델입니다. 제공자의 릴리스 기록에서 확인하세요.",
+        "zh-Hans": "此快照所属的模型，请根据提供商的发行记录确认。",
+        "zh-Hant": "此快照所屬的模型，請依供應者的發行紀錄確認。"
+      }
+    },
     "bf:hasPart": {
       "iri": "http://id.loc.gov/ontologies/bibframe/hasPart",
       "labels": {
@@ -15871,6 +16148,27 @@
         "type": {
           "in": [
             "bf:Instance"
+          ]
+        }
+      }
+    },
+    "catalogue/ai-models": {
+      "labels": {
+        "de": "KI-Modellfamilien, Modelle und Versionen",
+        "en": "AI model families, models and releases",
+        "es": "Familias, modelos y versiones de IA",
+        "fr": "Familles, modèles et versions d’IA",
+        "ja": "AI モデルファミリー、モデル、リリース",
+        "ko": "AI 모델 제품군, 모델 및 릴리스",
+        "zh-Hans": "AI 模型家族、模型和发行版",
+        "zh-Hant": "AI 模型家族、模型與發行版"
+      },
+      "filter": {
+        "type": {
+          "in": [
+            "rezics:AIModelFamily",
+            "rezics:AIModel",
+            "rezics:AIModelRelease"
           ]
         }
       }

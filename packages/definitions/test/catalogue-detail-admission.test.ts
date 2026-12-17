@@ -68,7 +68,12 @@ test('the catalogue admits external Gallery videos on the supported Subject type
 });
 
 test('a native Software license declaration keeps a citation to its source', () => {
-  for (const type of ['schema:SoftwareApplication', 'rezics:SoftwareRelease']) {
+  for (const type of [
+    'schema:SoftwareApplication',
+    'rezics:SoftwareRelease',
+    'rezics:AIModel',
+    'rezics:AIModelRelease',
+  ]) {
     expect(checkSubjectInput(input(type, license, 'MIT'), bundledRelease).violations).toEqual([]);
     expect(checkSubjectInput(input(type, license, 'MIT', []), bundledRelease).violations).toContainEqual({
       pointer: '/statements/rezics:softwareLicense/0/references',

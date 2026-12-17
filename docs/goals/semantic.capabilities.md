@@ -214,6 +214,13 @@ Native acceptance for the existing bound slice (full pending job is not claimed 
 bun run --cwd services/kernel check test/semantic/outcomes.test.ts test/semantic/targets.test.ts test/semantic/recipe-structure.test.ts
 ```
 
+For [AI models](../../packages/definitions/README.md#ai-models), an editor records a family, model and
+dated snapshot with cited links. An acceptor adopts each relationship. An anonymous reader can then open
+the exact snapshot through the family and model. A same-named application fails as a model target. The
+[native fixture](../../services/kernel/test/semantic/software-release.test.ts) exercises those paths.
+The [creation matrix](../catalogue-editing.md#creation-regression-matrix) owns the localized shortcuts
+and exact-target review. [Conversation](../conversations.md) owns how a message identifies its model.
+
 ## Editorial adoption, Contexts and provenance
 
 Job: Editor proposes cited competing claims; acceptor accepts/rejects and adopts with ranks, disputes, suppression and revision preconditions; readers see selected public facts.

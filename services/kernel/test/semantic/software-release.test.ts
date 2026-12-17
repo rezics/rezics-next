@@ -153,3 +153,40 @@ test('normal candidate adoption publishes independent software licenses and re-d
   );
   expect(body(noCitation, 400).errors).toContainEqual({ pointer: '/statement/references', code: 'required' });
 }, 180_000);
+
+test('a model release links back to a model and family even when the app has the same name', async () => {
+  const family = await fixture.createSubject('rezics:AIModelFamily', 'Drift');
+  const model = await fixture.createSubject('rezics:AIModel', 'Drift 2');
+  const snapshot = await fixture.createSubject('rezics:AIModelRelease', 'Drift 2 February');
+  const app = await fixture.createSubject(applicationType, 'Drift 2');
+  const familyLink = 'rezics:modelInFamily';
+  const releaseLink = 'rezics:releaseOfAIModel';
+  const snapshotVersion = 'rezics:versionLabel';
+  await fixture.adopt(model, cited(familyLink, family.id, '/models/drift-2'));
+  await fixture.adopt(snapshot, cited(releaseLink, model.id, '/models/drift-2/feb'));
+  await fixture.adopt(snapshot, cited(snapshotVersion, 'drift-2-2026-02', '/models/drift-2/feb'));
+
+  const release = await exact(snapshot);
+  expect(release.statements[snapshotVersion]?.map((fact) => fact.value.content)).toEqual(['drift-2-2026-02']);
+  expect(release.statements[releaseLink]?.map((fact) => fact.value.content)).toEqual([model.id]);
+  expect((await exact(model)).statements[familyLink]?.map((fact) => fact.value.content)).toEqual([family.id]);
+
+  await fixture.catchUp([family, model, snapshot, app]);
+  for (const [target, property, type, expected] of [
+    [family.id, familyLink, 'rezics:AIModel', model.id],
+    [model.id, releaseLink, 'rezics:AIModelRelease', snapshot.id],
+  ] as const) {
+    const params = new URLSearchParams({ property, type, language: 'en' });
+    const page = body(await fixture.request('anonymous', 'GET', `/v1/subjects/${target}/links?${params}`), 200);
+    expect((page.links as { subject: string }[]).map((link) => link.subject)).toEqual([expected]);
+  }
+
+  const wrong = await fixture.request(
+    'editor',
+    'POST',
+    `/v1/subjects/${snapshot.id}/candidates`,
+    { statement: cited(releaseLink, app.id, '/apps/drift-2') },
+    discoveryKey(),
+  );
+  expect(body(wrong, 400).errors).toContainEqual({ pointer: '/statement/value/content', code: 'out_of_range' });
+}, 180_000);

@@ -231,6 +231,8 @@ export function releaseWith(profile: unknown = compiledProfile(libraryProfile())
   } as unknown as Release;
 }
 export const copyOnlyTypes = [
+  'rezics:AIModel',
+  'rezics:AIModelRelease',
   'rezics:CreativeAsset',
   'rezics:AssetVersion',
   'rezics:Package',

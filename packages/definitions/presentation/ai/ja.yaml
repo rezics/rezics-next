@@ -1,0 +1,17 @@
+types:
+  rezics:AIModelFamily: AI モデルファミリー
+  rezics:AIModel: AI モデル
+  rezics:AIModelRelease: AI モデルのリリース
+properties:
+  rezics:modelInFamily: モデルファミリー
+  rezics:releaseOfAIModel: 対象モデル
+inverseProperties:
+  rezics:modelInFamily: このファミリーのモデル
+  rezics:releaseOfAIModel: モデルのリリース
+typeDescriptions:
+  rezics:AIModelFamily: 共通の名称を持つモデルのグループです。個々の回答には使用したモデルまたはリリースを指定します。
+  rezics:AIModel: 複数のアプリで利用できる特定のモデルです。同じモデルに複数のリリースがある場合があります。
+  rezics:AIModelRelease: 提供元が日付やバージョン番号などの固定識別子で区別するモデルのスナップショットです。
+propertyDescriptions:
+  rezics:modelInFamily: このモデルと関連モデルが属するファミリーです。
+  rezics:releaseOfAIModel: このスナップショットの対象モデルです。提供元のリリース情報を確認してください。

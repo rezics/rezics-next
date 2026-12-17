@@ -6,7 +6,7 @@ import type { CreateType } from '../src/features/catalogue/create-subject';
 
 const { window, contributor } = installCatalogueCreationDom();
 
-test('the generic Type-directory route preserves terms, hands off specialized Types, reviews Food facts and resolves one unknown create', async () => {
+test('the Type directory offers model release and asset fields, preserves terms through handoff and retries a Food submission', async () => {
   mock.module('cloudflare:workers', () => ({ env: {} }));
 
   const { act, createElement: h } = await import('react');
@@ -43,6 +43,7 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
       ),
     };
   };
+  const modelRelease = makeType('rezics:AIModelRelease');
   const food = makeType('wd:Q2095');
   const asset = makeType('rezics:CreativeAsset');
   const { genericCreateDescriptor, genericCreateFact, genericCreateStatementEntered } =
@@ -66,7 +67,7 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
         return { ok: true as const, types: summary ? [summary] : [], next: null };
       },
       descriptor: async (id: string) => {
-        const selected = [food, book, asset].find((target) => target.id === id);
+        const selected = [food, book, asset, modelRelease].find((target) => target.id === id);
         return selected ? { ok: true as const, type: selected } : { ok: false as const, reason: 'missing' as const };
       },
     },
@@ -101,6 +102,11 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
 
   try {
     await render();
+    await user.click(canvas().getByRole('button', { name: m.rw_catalogue_ai_release() }));
+    const model = release.properties['rezics:releaseOfAIModel']!.labels.en!;
+    await user.choose(await canvas().findByRole('combobox', { name: m.correction_add() }), model);
+    expect(canvas().getByRole('button', { name: m.people_profile_add_fact({ field: model }) })).toBeDefined();
+    await user.click(canvas().getByRole('button', { name: m.rw_catalogue_change() }));
     await user.click(canvas().getByRole('button', { name: m.rw_catalogue_asset() }));
     const kind = release.properties['rezics:assetKind']!.labels.en!;
     await user.choose(await canvas().findByRole('combobox', { name: m.correction_add() }), kind);
