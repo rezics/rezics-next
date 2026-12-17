@@ -11,6 +11,10 @@ module map. Specified behavior, source presence, native proof and delivery on ma
 
 ## What is bought
 
+The [development asset shop](../../../../docs/asset-shop.md) captures each approved license and file set
+on a private test order. Its delivery check uses the current buyer grant and the native Economy ledger.
+The provider-backed Post and Edition benefit types stay unchanged.
+
 Keep these identities separate:
 
 - A **subject** is the public catalogue identity, not protected content or authority to sell it.

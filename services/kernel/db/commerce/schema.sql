@@ -1337,6 +1337,64 @@ CREATE TABLE commerce.subject_offer_reference (
 
 
 --
+-- Name: test_asset_command; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.test_asset_command (
+    book_id text NOT NULL,
+    actor_id uuid NOT NULL,
+    command_key text NOT NULL,
+    fingerprint text NOT NULL,
+    receipt jsonb NOT NULL,
+    CONSTRAINT test_asset_command_book_id_check CHECK ((book_id ~~ 'test:%'::text))
+);
+
+
+--
+-- Name: test_asset_listing; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.test_asset_listing (
+    book_id text NOT NULL,
+    offer_id text NOT NULL,
+    definition text NOT NULL,
+    revision integer NOT NULL,
+    price bigint NOT NULL,
+    active boolean NOT NULL,
+    CONSTRAINT test_asset_listing_book_id_check CHECK ((book_id ~~ 'test:%'::text)),
+    CONSTRAINT test_asset_listing_price_check CHECK ((price > 0)),
+    CONSTRAINT test_asset_listing_revision_check CHECK ((revision > 0))
+);
+
+
+--
+-- Name: test_asset_order; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.test_asset_order (
+    book_id text NOT NULL,
+    order_id uuid NOT NULL,
+    buyer_id uuid NOT NULL,
+    seller_id uuid NOT NULL,
+    offer_id text NOT NULL,
+    capture jsonb NOT NULL,
+    gross bigint NOT NULL,
+    refunded bigint DEFAULT 0 NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    charge_tx uuid NOT NULL,
+    adjustments jsonb DEFAULT '[]'::jsonb NOT NULL,
+    settlement jsonb,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT test_asset_order_book_id_check CHECK ((book_id ~~ 'test:%'::text)),
+    CONSTRAINT test_asset_order_check CHECK (((refunded >= 0) AND (refunded <= gross))),
+    CONSTRAINT test_asset_order_check1 CHECK ((buyer_id <> seller_id)),
+    CONSTRAINT test_asset_order_check2 CHECK (((settlement IS NULL) OR (refunded < gross))),
+    CONSTRAINT test_asset_order_gross_check CHECK ((gross > 0)),
+    CONSTRAINT test_asset_order_revision_check CHECK ((revision > 0))
+);
+
+
+--
 -- Name: work_programme_assignment; Type: TABLE; Schema: commerce; Owner: -
 --
 
@@ -1721,6 +1779,30 @@ ALTER TABLE ONLY commerce.subject_offer_reference
 
 
 --
+-- Name: test_asset_command test_asset_command_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_asset_command
+    ADD CONSTRAINT test_asset_command_pkey PRIMARY KEY (book_id, actor_id, command_key);
+
+
+--
+-- Name: test_asset_listing test_asset_listing_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_asset_listing
+    ADD CONSTRAINT test_asset_listing_pkey PRIMARY KEY (book_id, offer_id);
+
+
+--
+-- Name: test_asset_order test_asset_order_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_asset_order
+    ADD CONSTRAINT test_asset_order_pkey PRIMARY KEY (book_id, order_id);
+
+
+--
 -- Name: work_programme_assignment work_programme_assignment_identity; Type: CONSTRAINT; Schema: commerce; Owner: -
 --
 
@@ -1984,6 +2066,27 @@ CREATE INDEX royalty_line_statement_page ON commerce.royalty_line USING btree (r
 --
 
 CREATE INDEX subject_offer_original ON commerce.subject_offer_reference USING btree (route, subject_id, original_subject_id, offer_id);
+
+
+--
+-- Name: test_asset_current; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE UNIQUE INDEX test_asset_current ON commerce.test_asset_order USING btree (book_id, buyer_id, offer_id) WHERE (refunded < gross);
+
+
+--
+-- Name: test_asset_purchases; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX test_asset_purchases ON commerce.test_asset_order USING btree (book_id, buyer_id, order_id);
+
+
+--
+-- Name: test_asset_sales; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX test_asset_sales ON commerce.test_asset_order USING btree (book_id, seller_id, order_id);
 
 
 --

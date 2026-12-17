@@ -12,6 +12,7 @@ import { createNativeEconomyAuction, readEconomyAuctionConfig } from './composit
 import { createNativeEconomyMarket, readEconomyMarketConfig } from './composition/economy-market.ts';
 import { createNativeEconomyMarketRepair } from './composition/economy-market-repair.ts';
 import { bindEconomyTestFunding, readEconomyTestFundingConfig } from './composition/economy-test-funding.ts';
+import { bindAssetShop, readAssetShopConfig } from './composition/asset-shop.ts';
 import { createNativeEconomyPrediction, readEconomyPredictionConfig } from './composition/economy-prediction.ts';
 import { readFirstPostTrialConfig, type FirstPostTrialConfig } from './incentive/trial-config.ts';
 import type { WriteRateLimiter } from './access/write-rate.ts';
@@ -129,6 +130,7 @@ export type ServerConfig = {
   economyMarket?: NonNullable<ReturnType<typeof readEconomyMarketConfig>>;
   economyAuction?: NonNullable<ReturnType<typeof readEconomyAuctionConfig>>;
   economyTestFunding?: NonNullable<ReturnType<typeof readEconomyTestFundingConfig>>;
+  assetShop?: NonNullable<ReturnType<typeof readAssetShopConfig>>;
   economyPrediction?: NonNullable<ReturnType<typeof readEconomyPredictionConfig>>;
   firstPostTrial?: FirstPostTrialConfig;
   content: ContentRuntime & { shelfTitleInputs?: ReturnType<typeof composeNativeContentShelfTitleInputs> };
@@ -164,6 +166,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
   const economyMarket = readEconomyMarketConfig(env);
   const economyAuction = readEconomyAuctionConfig(env, economyMarket);
   const economyTestFunding = readEconomyTestFundingConfig(env);
+  const assetShop = readAssetShopConfig(env);
   const economyPrediction = readEconomyPredictionConfig(env);
   const firstPostTrial = readFirstPostTrialConfig(env);
   const requiresEconomyOwner = economyMarket || economyTestFunding || economyPrediction;
@@ -189,6 +192,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     ...(economyMarket === undefined ? {} : { economyMarket }),
     ...(economyAuction === undefined ? {} : { economyAuction }),
     ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
+    ...(assetShop === undefined ? {} : { assetShop }),
     ...(economyPrediction === undefined ? {} : { economyPrediction }),
     ...(firstPostTrial === undefined ? {} : { firstPostTrial }),
     moneyPolicy: readCommerceMoneyPolicy(env),
@@ -403,6 +407,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
         ? undefined
         : createNativeEconomyAuction(pool, { ...config.economyAuction, ...economyConfig }).port;
     const economyTestFunding = bindEconomyTestFunding(pool, config, process.env.NODE_ENV);
+    const assetShop = bindAssetShop(pool, config, process.env.NODE_ENV);
     const economyPrediction =
       process.env.NODE_ENV !== 'development' || economyConfig === undefined || config.economyPrediction === undefined
         ? undefined
@@ -434,6 +439,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
           }),
       ...(economyAuction === undefined ? {} : { economyAuction }),
       ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
+      ...(assetShop === undefined ? {} : { assetShop }),
       ...(economyPrediction === undefined ? {} : { economyPrediction }),
       rating: createNativeRatingCapabilities({ clock: defaults.clock }),
       moneyPolicy,

@@ -222,6 +222,10 @@ and exposes their files for review across clients. A file may have several locat
 [GitHub Release](../packages/distribution/GITHUB.md).
 [Add an asset](catalogue-editing.md#assets-and-packages) · [Find one with an agent](../examples/assets/README.md)
 
+Try the [development asset shop](asset-shop.md) to price a bundle, review usage rights and deliver files
+with test Wallet units. [Private file sources](../packages/distribution/PRIVATE.md) use a separate local account
+approval. [Game packs](launcher/game-packs.md) support reviewed installs from either source.
+
 The [desktop Launcher](launcher.md) manages local games, Minecraft instances, mods and saves offline.
 Players can add support for another game, share the extension through GitHub and optionally link games to
 REZICS Subjects. [Building a game extension](launcher/extension-sdk.md) · [Cloud sync](launcher/cloud-sync.md)

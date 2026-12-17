@@ -24,6 +24,7 @@ export async function kernelContract(): Promise<string> {
           // Contract construction mounts routes but never authorizes a request.
           access: createAccess({ actions: new Map() }),
           describeEconomyAuction: true,
+          describeAssetShop: true,
         }),
       ),
     );

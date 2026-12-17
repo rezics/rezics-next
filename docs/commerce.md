@@ -15,6 +15,9 @@ require explicit platform gate admission in addition to their existing scopes, o
 Provider ingress remains disabled or unmounted while Commerce is closed; a valid provider signature alone does
 not open the system. Commerce pages and native purchase entry follow the same closure. Public catalogue links to other shops remain independent.
 
+The [development asset shop](asset-shop.md) exercises fixed file and package licenses against test Wallet
+units. It has its own explicit opt-in and account grants. Public release policy and provider access stay closed.
+
 ## Private consumer commerce
 
 Implement and verify these paths with deterministic provider evidence and explicit account admission.

@@ -67,6 +67,7 @@
     "@rezics/client": "workspace:*",
     "@types/pg": "8.23.1",
     "@types/spdx-license-ids": "3.0.0",
-    "dbmate": "2.38.2"
+    "dbmate": "2.38.2",
+    "fflate": "0.8.3"
   }
 }

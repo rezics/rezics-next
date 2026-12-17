@@ -226,6 +226,8 @@ export async function developmentWebsiteConfiguration(env?: Record<string, strin
     const pool = new Pool({ connectionString: config.databaseUrl });
     try {
       const economyTestFunding = bindEconomyTestFunding(pool, config, environment.NODE_ENV);
+      const { bindAssetShop } = await import('../../kernel/src/composition/asset-shop.ts');
+      const assetShop = bindAssetShop(pool, config, environment.NODE_ENV);
       // The reusable projection is produced only by this real native mount, without compiling HTTP handlers.
       const catalogue = await phase('catalogue-native-mount', () =>
         createKernelActionCatalogue({
@@ -233,6 +235,7 @@ export async function developmentWebsiteConfiguration(env?: Record<string, strin
           tokens: config.tokens,
           routeKey: config.routeKey,
           ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
+          ...(assetShop === undefined ? {} : { assetShop }),
           ...(config.receiptKeys ? { receiptKeys: config.receiptKeys } : {}),
         }),
       );
@@ -618,7 +621,8 @@ export async function kernelEnvironment(checkout = root): Promise<Record<string,
   );
   if (ordinaryAuthWalk() || firstPublicWebWalk()) {
     const { readCommerceConfig } = await import('../../kernel/src/commerce/config.ts');
-    if (readCommerceConfig({ ...process.env, ...environment }))
+    const bindings = { ...process.env, ...environment };
+    if (readCommerceConfig(bindings) || bindings.KERNEL_TEST_ASSET_SHOP !== undefined)
       throw new Error('This first-public fixture requires Commerce to be unconfigured');
   }
   return environment;
@@ -751,7 +755,7 @@ export async function assemble(options?: {
     );
   });
   const config = readConfig(env);
-  if (registrationOnly && config.commerce)
+  if (registrationOnly && (config.commerce || config.assetShop))
     throw new Error('The first-public fixture requires Commerce to be unconfigured');
   const authUrl = options?.authDatabaseUrl ?? authDatabaseUrl(env);
   const kernelPool = new Pool({ connectionString: config.databaseUrl });
@@ -813,11 +817,14 @@ export async function assemble(options?: {
       },
     };
     const economyTestFunding = bindEconomyTestFunding(kernelPool, config, env.NODE_ENV);
+    const { bindAssetShop } = await import('../../kernel/src/composition/asset-shop.ts');
+    const assetShop = bindAssetShop(kernelPool, config, env.NODE_ENV);
     const kernel = createKernel({
       pool: kernelPool,
       tokens: config.tokens,
       routeKey: config.routeKey,
       ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
+      ...(assetShop === undefined ? {} : { assetShop }),
       ...(config.receiptKeys ? { receiptKeys: config.receiptKeys } : {}),
       access: (mounted) => createAccess({ ...mounted, auth: kernelAuth }),
     });
