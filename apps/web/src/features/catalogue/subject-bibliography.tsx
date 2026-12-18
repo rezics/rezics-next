@@ -2,7 +2,7 @@ import { catalogueWebUrl } from '@rezics/definitions/contract';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ExternalLink } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { useId, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, isLocale } from '../../paraglide/runtime.js';
 import type { Related } from '../../subject/types';
@@ -22,9 +22,8 @@ type Use = {
 type Reference = { number: number; parts: SourcePart[]; uses: Use[] };
 type Inspect = (use: Use, number: number, triggerId: string) => void;
 type Props = Reading & {
-  fields: SourceField[];
-  preview?: boolean;
-  index?: ReturnType<typeof bibliographyIndex>;
+  anchorPrefix?: string;
+  index: ReturnType<typeof bibliographyIndex>;
   onInspect?: Inspect;
 };
 const locatorProperties = new Set(['schema:pagination', 'rezics:chapterLocator', 'rezics:timecode', 'wdt:P518']);
@@ -37,10 +36,6 @@ function citedWork(fact: SourceFact) {
     fact.snak.value.type === 'value' &&
     typeof fact.snak.value.content === 'string'
   );
-}
-
-export function hasBibliography(fields: SourceField[]) {
-  return fields.some(({ facts }) => facts.some((fact) => citedWork(fact) || fact.citations.some((parts) => parts.length)));
 }
 
 function identifiesSource({ snak }: SourcePart) {
@@ -75,7 +70,7 @@ export function bibliographyIndex(fields: SourceField[], preview = false) {
         }
         const locators = key ? parts.filter((part) => locatorProperties.has(part.snak.property.id)) : [];
         row.uses.push({ field, fact, fieldIndex, factIndex, locators, direct });
-        if (!preview && !direct) numbers.set(parts, row.number);
+        if (!direct) numbers.set(parts, row.number);
       }
       // A work this Subject cites is independent of the evidence that supports the relationship.
       if (citedWork(fact)) add([{ label: field.label, snak: fact.snak }, ...fact.qualifiers], true);
@@ -108,7 +103,9 @@ function ReferenceRow({
   reference: { parts, uses, number },
   reading,
   onInspect,
+  anchor,
 }: {
+  anchor: string | undefined;
   reference: Reference;
   reading: Reading;
   onInspect: Inspect | undefined;
@@ -118,7 +115,8 @@ function ReferenceRow({
   const prefix = useId();
   const [open, setOpen] = useState(false);
   const work = parts.find((part) => part.snak.property.id === 'schema:citation' && part.snak.value.type === 'value');
-  const title = work ?? parts.find((part) => part.snak.property.id === 'schema:name' && part.snak.value.type === 'value');
+  const title =
+    work ?? parts.find((part) => part.snak.property.id === 'schema:name' && part.snak.value.type === 'value');
   const address = parts.find((part) => part.snak.property.id === 'schema:url' && part.snak.value.type === 'value');
   const url = catalogueWebUrl(address?.snak.value.content);
   const lead = title ?? (url ? undefined : parts[0]);
@@ -127,7 +125,11 @@ function ReferenceRow({
   const details = extra.filter((part) => !bylineProperties.has(part.snak.property.id));
   const labels = [...new Set(uses.map(({ field }) => field.label))];
   return (
-    <li className="min-w-0 py-1 marker:text-muted-foreground">
+    <li
+      id={anchor}
+      tabIndex={anchor ? -1 : undefined}
+      className="min-w-0 scroll-mt-32 py-1 marker:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+    >
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
         {lead && (
           <bdi className="min-w-0 font-medium">
@@ -217,8 +219,7 @@ function ReferenceRow({
 }
 
 /** A bounded preview walks the same selected facts to retain later uses of the first five sources. */
-export function SubjectBibliography({ fields, preview = false, onInspect, index, ...reading }: Props) {
-  const { rows } = useMemo(() => index ?? bibliographyIndex(fields, preview), [index, fields, preview]);
+export function SubjectBibliography({ anchorPrefix, onInspect, index: { rows }, ...reading }: Props) {
   if (!rows.length) return null;
   return (
     <ol
@@ -226,7 +227,13 @@ export function SubjectBibliography({ fields, preview = false, onInspect, index,
       className="min-w-0 list-decimal space-y-1 ps-5 text-sm leading-relaxed wrap-anywhere [&_a]:max-w-full [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-ring"
     >
       {rows.map((reference) => (
-        <ReferenceRow key={reference.number} reference={reference} reading={reading} onInspect={onInspect} />
+        <ReferenceRow
+          key={reference.number}
+          anchor={anchorPrefix && anchorPrefix + reference.number}
+          reference={reference}
+          reading={reading}
+          onInspect={onInspect}
+        />
       ))}
     </ol>
   );

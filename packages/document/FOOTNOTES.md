@@ -97,6 +97,11 @@ The first two strings are prefixes: the renderer appends a space and the supplie
 Keep the existing spoiler/task/component/image labels. Web adds these messages in every supported locale and passes
 them through `apps/web/src/document-body.tsx`; footnote bodies retain their authored language independently.
 
+An optional `footnoteNavigation.container` places the single live list in a reader-owned element. Until the
+element mounts, the list stays with the document. A detached list withholds a note until a reference outside
+an inline spoiler is available or the reader reveals that spoiler. Following a marker opens its disclosure,
+and return targets the original occurrence in the document.
+
 ## Disclosure lifetime
 
 `DocumentBody` owns disclosure per mounted reader. Changed structural document content or a changed `visitKey`

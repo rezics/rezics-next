@@ -1,4 +1,3 @@
-import { SynopsisFootnoteProvider } from './synopsis-footnotes';
 import { sourceFact, type SourceField } from '../catalogue/source-fields';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { subjectPurchaseChannels } from './subject-purchase-channels';
@@ -322,8 +321,13 @@ const BOOK_EDITION_FACT_PROPERTIES = ['schema:keywords', 'schema:numberOfPages',
 const DATE_PROPERTIES = ['schema:datePublished', 'schema:startDate', 'schema:dateCreated'];
 const MAX_CREATORS = 4;
 const SOURCE_PREVIEWS = new Set([
-  'rezics:editorialNote', 'schema:citation', 'rezics:furtherReading', 'rezics:furtherReadingUrl',
-  'schema:url', 'wdt:P973', 'schema:sameAs',
+  'rezics:editorialNote',
+  'schema:citation',
+  'rezics:furtherReading',
+  'rezics:furtherReadingUrl',
+  'schema:url',
+  'wdt:P973',
+  'schema:sameAs',
 ]);
 
 /** A name compared as written: no case, one space for any run of whitespace. */
@@ -790,9 +794,10 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
   const fields: SourceField[] = [];
   const labelFor = (id: string) => {
     const label = relatedLabel(id);
-    const fallback = options.propertyLabels && Object.hasOwn(options.propertyLabels, id)
-      ? options.propertyLabels[id]?.labels
-      : undefined;
+    const fallback =
+      options.propertyLabels && Object.hasOwn(options.propertyLabels, id)
+        ? options.propertyLabels[id]?.labels
+        : undefined;
     return fieldLabel(label.text ? label : pageText(fallback, options.locale), options.locale);
   };
   const records = (() => {
@@ -867,11 +872,13 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       ? pageText(translator.definitions.properties[property]?.labels, options.locale)
       : relatedLabel(property);
     const blocked = translator && translator.state !== 'admitted' ? translator.state : undefined;
-    const preview = blocked ? [] : options.overview && !translator
-      ? SOURCE_PREVIEWS.has(property)
-        ? chosen.filter((statement) => spoilerLevel(statement) <= reader.spoilerLevel).slice(0, 5)
-        : chosen.slice(0, 3)
-      : chosen;
+    const preview = blocked
+      ? []
+      : options.overview && !translator
+        ? SOURCE_PREVIEWS.has(property)
+          ? chosen.filter((statement) => spoilerLevel(statement) <= reader.spoilerLevel).slice(0, 5)
+          : chosen.slice(0, 3)
+        : chosen;
     const evidence: SourceField['facts'] = [];
     const values = preview.flatMap((statement) => {
       const snakValue = statement.value;
@@ -894,7 +901,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       const gated = spoilerLevel(statement) > reader.spoilerLevel;
       const content = snakValue?.type === 'value' ? snakValue.content : undefined;
       if (!gated) {
-        evidence.push(...sourceFact(statement, read.related, labelFor));
+        if (snakValue) evidence.push(...sourceFact(statement, read.related, labelFor, true));
         if (CREATOR_PROPERTIES.includes(property) && statement.property.data_type === 'wikibase-item') {
           if (typeof content === 'string') {
             const entry = Object.hasOwn(read.related, content) ? read.related[content] : undefined;
@@ -1195,7 +1202,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
     sources: {
       credit: coverSource(read.summary?.cover),
       records,
-      selection: { id: read.subject.id, related: read.related, fields, labelFor },
+      selection: { id: read.subject.id, revision: read.subject.revision, related: read.related, fields, labelFor },
     },
   };
 }
@@ -1314,7 +1321,7 @@ export function PageData({
   detailsHref?: string | undefined;
   /** The caller page owns its artwork and its public link sections. Equal replacements start a new visit. */
   pageSource?: object;
-  /** Only standalone templates can omit an explicit Sources slot for their primary cover. */
+  /** Standalone templates can omit the Sources slot for their primary cover or synopsis. */
   appendCoverSources?: boolean;
   children?: ReactNode;
 }) {
@@ -1497,10 +1504,11 @@ export function PageData({
   // A linked subject or a list of recommendations cannot supply the page's own cover.
   const placesPrimary = (type: 'Cover' | 'SubjectHeader' | 'Sources' | 'Summary') =>
     nodesOfType(composition.content, type).some(({ id }) => nodes.get(id)?.sources === sources);
-  const needsCoverSources =
+  const needsPrimarySources =
     appendCoverSources &&
     sources &&
-    (placesPrimary('Summary') || (sources.credit && (placesPrimary('Cover') || (!profile && placesPrimary('SubjectHeader'))))) &&
+    (placesPrimary('Summary') ||
+      (sources.credit && (placesPrimary('Cover') || (!profile && placesPrimary('SubjectHeader'))))) &&
     !placesPrimary('Sources');
   // About gathers the first Statements node's facts and the tags after the summary, when the page places a Summary.
   const firstStatements = primaryStatements;
@@ -1521,7 +1529,7 @@ export function PageData({
       : undefined;
   const overviewValue: overview.OverviewValue = {
     locale,
-    ...(firstSummary ? { hasSynopsis: true } : {}),
+    ...(sources && placesPrimary('Summary') ? { hasSynopsis: true } : {}),
     ...(contentLanguage ? { contentLanguage } : {}),
     // Public pages intentionally use a null reader partition; do not interpret that as a missing page identity.
     cacheReader: cacheReader ?? null,
@@ -1607,7 +1615,6 @@ export function PageData({
         label={overviewSubjectLabel || resolved.unlabelled}
       >
         <overview.OverviewRoot value={overviewValue} PageValue={CandidateValue}>
-          <SynopsisFootnoteProvider>
           <CharacterReadingBinding>
             <TypeListContext.Provider
               value={{
@@ -1646,7 +1653,7 @@ export function PageData({
                 }}
               >
                 {children}
-                {needsCoverSources && (
+                {needsPrimarySources && (
                   <div className="mt-8 min-w-0">
                     <SubjectSources />
                   </div>
@@ -1654,7 +1661,6 @@ export function PageData({
               </PageContext.Provider>
             </TypeListContext.Provider>
           </CharacterReadingBinding>
-          </SynopsisFootnoteProvider>
         </overview.OverviewRoot>
       </SubjectArtworkBoundary>
     </StatementReadingBinding>

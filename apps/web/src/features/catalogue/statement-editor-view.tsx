@@ -675,7 +675,10 @@ function AddPart({
   const choices = visibleIds.flatMap((id) => {
     const definition = read.release.properties[id];
     const name = pageText(definition?.labels, locale).text;
-    const supportedItem = (allowItems || (lazy && id === citedWorkProperty)) && definition?.datatype === 'wikibase-item' && !!definition.targets?.length;
+    const supportedItem =
+      (allowItems || (lazy && id === citedWorkProperty)) &&
+      definition?.datatype === 'wikibase-item' &&
+      !!definition.targets?.length;
     return (supportedItem || editableScalar(definition)) && name ? [{ id, name }] : [];
   });
   const selected = choices.find((choice) => choice.id === property);
@@ -1109,7 +1112,8 @@ export function StatementFields({
                     definition.qualifiers.includes('schema:sha256') &&
                     definition.qualifiers.includes('wdt:P3575') &&
                     current.release.properties['schema:sha256']?.datatype === 'string' &&
-                    current.release.properties['wdt:P3575']?.units?.includes('http://www.wikidata.org/entity/Q8799') === true
+                    current.release.properties['wdt:P3575']?.units?.includes('http://www.wikidata.org/entity/Q8799') ===
+                      true
                   }
                   useUrl={(url) => {
                     if (lifetime.active()) change({ ...draft, value: { type: 'value', content: url } });
@@ -1217,8 +1221,13 @@ export function StatementFields({
                   const custom = partControl?.(item, update);
                   if (custom != null) return custom;
                   const definition = current.release.properties[item.property.id];
-                  if (item.property.id !== citedWorkProperty || definition?.datatype !== 'wikibase-item' ||
-                    !definition.targets?.length || item.value.type !== 'value') return;
+                  if (
+                    item.property.id !== citedWorkProperty ||
+                    definition?.datatype !== 'wikibase-item' ||
+                    !definition.targets?.length ||
+                    item.value.type !== 'value'
+                  )
+                    return;
                   return <CitedWorkPicker part={item} read={current} locale={locale} onChange={update} />;
                 }}
                 feedback={scalarFeedback(`reference-${index}-part-${partIndex}`, part)}

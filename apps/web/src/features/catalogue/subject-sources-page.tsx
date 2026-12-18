@@ -107,7 +107,11 @@ export function SubjectSourcesPage({
   const bibliography = useMemo(() => bibliographyIndex(reading?.fields ?? []), [reading?.fields]);
   const indexVisit = useMemo(() => ({}), [reading, locale, returnTo, observation?.visitKey]);
   const [picked, setPicked] = useState<{ visit: object; index: number }>();
-  const fragment = useSyncExternalStore(watchFragment, () => window.location.hash, () => '');
+  const fragment = useSyncExternalStore(
+    watchFragment,
+    () => window.location.hash,
+    () => '',
+  );
   const visit = useMemo(() => ({}), [indexVisit, fragment]);
   const [selection, setSelection] = useState<{ visit: object; sources: boolean; from?: ReferenceReturn }>();
   const o = { locale: isLocale(locale) ? locale : getLocale() };
@@ -143,12 +147,7 @@ export function SubjectSourcesPage({
                       : m.sources_unavailable({}, o)}
         </p>
         {onRetry && !['loading', 'missing', 'unsupported'].includes(result.kind) && (
-          <Button
-            variant="outline"
-            className="ui-control"
-            disabled={busy}
-            onClick={onRetry}
-          >
+          <Button variant="outline" className="ui-control" disabled={busy} onClick={onRetry}>
             {m.sources_retry({}, o)}
           </Button>
         )}
@@ -301,7 +300,13 @@ export function SubjectSourcesPage({
           inspect={observation.inspect}
         />
       )}
-      <SubjectNotes fields={page.fields} locale={locale} onChoose={showFact} />
+      <SubjectNotes
+        fields={page.fields}
+        locale={locale}
+        related={page.related}
+        link={ContextLink}
+        onChoose={showFact}
+      />
       {canGroup && (
         <ToggleGroup
           id={readerHeadingId === 'subject-sources-heading' ? 'references' : `${headingId}-mode`}
@@ -328,7 +333,7 @@ export function SubjectSourcesPage({
             {m.sources_references({}, o)}
           </h2>
           <SubjectBibliography
-            fields={page.fields}
+            key={indexScope}
             index={bibliography}
             related={page.related}
             locale={locale}

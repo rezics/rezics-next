@@ -313,7 +313,8 @@ admitted window. If the title link is no longer available there, focus returns t
 
 Book Overview leads with the work. Read the synopsis directly below the score without a visible section title.
 Show short prose in full. Fade the last line of a long preview and expand the original document in place.
-Keep evidence, correction advice and sign-in together under the synopsis information control.
+Keep the synopsis free of evidence controls. [Sources](#selected-fact-sources) holds the selected version’s
+notes, citations, correction advice and sign-in together.
 Use the [shared More and Less pattern](development/feature-design.md#shared-interface-components) for credits
 and tags. Start with three credits. Link to Credits when there are more than eight entries or more than three
 roles and the view is available. About the author spans the section, with Follow at the far end of the author
@@ -355,7 +356,7 @@ Place the [resource More menu](development/feature-design.md#shared-interface-co
 the Book overview, outside the sticky cover column. Save, copy and report target the displayed Subject.
 Place Follow, Share and Record a footprint in that same menu when available. Keep the cover column free
 of secondary action disclosures.
-Aliases, citation export, synopsis evidence and correction stay available through their reading disclosures.
+Keep aliases and citation export in their reading disclosures. The selected synopsis has its own return address in Sources.
 The linked review post supplies its licence. The review preview and full list use the review itself for discovery.
 
 Contents shows published volumes and hosted Web catalogues for literary series. Manga uses volumes (collected
@@ -1152,6 +1153,36 @@ An unclassified response can be retried. The ordinary localized Subject route st
 and reads current disclosure when opened.
 
 ### Selected-fact sources
+
+The overview ends with a single Sources section. Keep only groups with content, in this order.
+
+- **Notes** gathers footnotes from the displayed synopsis, explanatory notes attached to specific facts and
+  standalone editorial notes. A fact note names its field and value. A standalone note can cite its own evidence.
+  A synopsis marker opens the shared document disclosure and offers a return to the same occurrence.
+- **References** groups sources in first-use order. Preserve every use and its own page, chapter or timecode.
+  Share a row only when the complete ordered source parts agree after removing locators and include a work,
+  external identifier or source URL. Withheld parts, different editions and matching titles alone stay separate.
+- **Further reading** offers explicitly selected works and reading URLs. **External links** offers the subject’s
+  own web addresses, descriptive pages and identity links. Keep a supplied title, host and language visible.
+  A purchase destination stays with its listing. A link becomes evidence only through an explicit citation.
+- **Credits and licences** lists image rights and reviewed provider records independently, including when their
+  addresses also appear in References. Keep the exact attribution and licence of each occurrence.
+
+The preview uses existing admitted Subject data with no per-entry requests. Show up to five entries in each
+bibliography, editorial notes and navigation preview. Retain all uses within the selected preview and all
+referenced footnotes of the displayed document. Leave the full reader reachable even without citations.
+It offers views by fact and by source when citations exist. Opening a use moves focus to the exact value.
+The return control restores the same citation disclosure. A general visit with `#references` starts by source.
+
+Keep the selected synopsis separate from a general Sources visit. Only the active disclosed passage can publish
+its statement, footnotes and correction controls to this Subject’s footer. Switching languages or candidates,
+hiding the passage or replacing the reading retires the previous selection. The [exact reading](#exact-selected-synopsis-sources-contract)
+checks the original binding again and returns to the selected version in Sources.
+
+On the general Global reader, offer **Cited by** for a work when the matching released vocabulary declares
+the inverse of `schema:citation`. Open the existing paged inverse relation reader. Count only explicit citations
+from one work to another. A reference attached to a catalogue fact, an outbound URL or a related work supplies
+no such edge. Keep Realm visits and focused synopsis visits within their own scope.
 
 The overview's Sources entry also opens `/subjects/{id}/{slug}/sources`, a companion reader outside the
 Composition view template. It uses the ordinary anonymous `GET /v1/subjects/{id}` with the existing language chain,
@@ -2162,8 +2193,9 @@ Connected Current Reading stories cover anonymous/member/writer, admitted action
 changed current scale, retired/merged targets and concealed context. 390px/1280px light/dark browser review remains
 for the controller; frozen acceptance entrypoints are unchanged.
 
-9. **Lists.** Public collections and reading orders that include the subject. 10. **Sources.** Cover credits, source records for the facts shown with each source's licence and attribution,
-   external identifiers, and a link to Details.
+9. **Lists.** Public collections and reading orders that include the subject.
+10. **[Sources](#selected-fact-sources).** Notes, references, further reading, external links and credits.
+    The full reader opens from this section. External identifiers stay with their facts in Details.
 
 Community pages decode only against their planned native request and its row limit; missing request metadata or malformed rows make that region unavailable. The DTO omits place, so native board placement remains authoritative.
 
@@ -3363,7 +3395,7 @@ Growth checks use 64/512/4096 irrelevant same-Subject candidates, slot/revision 
 
 Correction retains the exact validated via locator through authored addresses and refresh/review as intent only. Inspect the current Global best-rank assertion after matching active release and exact candidate/document/digest/language. Explain unsupported Context/Realm before Global labels or editor reads; an explicit fresh Global visit drops selection. Inspection creates no draft/action. Authoring owns current advice, proposals, confirmation and uncertain-result recovery. Replaced visits, including A/B/A, retire payload/focus; return rereads and restores only an exact current match, otherwise announcing changed/unavailable. Retained authored search stays within 2,048 characters and bytes; metadata remains 512 entries/262,144 bytes and summary fragments 2,048 characters.
 
-The return reading focuses the current synopsis when its saved binding changed. Correction and sign-in links remain inside the selected association's spoiler gate. Imports owns Sources/editor integration, Web owns mounted lifetime/navigation, Semantic owns exact public fact meaning, and Content owns document admission, erasure and publication.
+The return reading focuses the current synopsis when its saved binding changed. The spoiler gate controls whether Sources can show correction and sign-in for that association. Imports owns Sources/editor integration, Web owns mounted lifetime/navigation, Semantic owns exact public fact meaning, and Content owns document admission, erasure and publication.
 
 ## Person correction current visit
 

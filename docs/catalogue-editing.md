@@ -1701,6 +1701,13 @@ definitions, identity search and authority stay independent.
 
 ## Sources correction visit
 
+Follow the [released citation properties](../packages/definitions/README.md#subject-reading-and-citations)
+for work relationships, explanatory notes and reading links. Offer only properties admitted for this Type.
+In the statement editor, keep a source’s work or edition, title, URL, archive, retrieval date and passage
+locators in one reference group. Give each independent source its own group. The work picker uses public
+suggestions and the current released targets. Native proposal validation still decides admission.
+See [Sources presentation](subject-pages.md#selected-fact-sources) for how readers inspect each use.
+
 Sources keeps selected evidence, reviewed source-record attribution and licence, authored-text rights and cover rights separate. A visible fact, validation result, citation or historical revision grants neither correction authority nor provenance. Current native subject:propose action is the only mutation authority; missing action data is unavailable, while a confirmed empty action set refuses correction. Private action data is never emitted by SSR.
 
 Correction eligibility is limited to the exact currently disclosed own scalar evidence allowed by the native action projection. Selected or historical evidence does not establish a writable candidate. If the selected Context or Realm is unsupported, the page explains that scope and drops its unsupported intent. A Global-only correction requires an explicit fresh Global choice before the existing editor mounts; the editor then reacquires the current Global Subject and action advice, and commands reauthorize.

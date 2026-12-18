@@ -106,13 +106,7 @@ import type { RelationDefinition } from '../../subject/relations';
 import type { Related, Subject, Summary } from '../../subject/types';
 import { accountHref, canonicalRedirect, subjectHref } from '../../subject/subject-href';
 import { m } from '../../paraglide/messages.js';
-import {
-  dataComponents,
-  PageData,
-  PublicationOverlayView,
-  SubjectSources,
-  type PageMessages,
-} from './data';
+import { dataComponents, PageData, PublicationOverlayView, SubjectSources, type PageMessages } from './data';
 import { layoutComponents, PageHost, PageRoot, pageDefinitions } from './layout';
 import { CompositionRender, type PageDocument } from './render';
 import { linkClass, linkColor, pageText, PlainLink, spoilerLevel, type PageLink } from './shared';
@@ -2340,13 +2334,10 @@ export function SubjectPage({
                     ) : !software ? (
                       editorialReview
                     ) : null}
-                    {(overview || view === 'details') && (
-                      <>
-                        {(readingLayout || software || !placesType(page.document.content, 'Sources')) && (
-                          <SubjectSources />
-                        )}
-                      </>
-                    )}
+                    {(overview || view === 'details') &&
+                      (readingLayout || software || !placesType(page.document.content, 'Sources')) && (
+                        <SubjectSources />
+                      )}
                   </BookOverviewTabs>
                 </div>
               </PageData>

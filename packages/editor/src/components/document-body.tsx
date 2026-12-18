@@ -111,6 +111,7 @@ type DocumentRenderValue = {
   labels: DocumentBodyLabels;
   revealed: ReadonlySet<number>;
   footnoteTargets: ReadonlyMap<string, string>;
+  discloseReference?: (label: string) => void;
   followFootnote?: (reference: HTMLAnchorElement, label: string) => void;
   reveal: (index: number) => void;
   spoilerIndex: (node: object) => number;
@@ -121,10 +122,11 @@ const DocumentRenderContext = createContext<DocumentRenderValue | null>(null);
 /** Index definitions and visible references once; footnote bodies are rendered only on disclosure. */
 function indexDocumentFootnotes(document: DocumentSnapshot) {
   const definitions = new Map<string, { document: DocumentSnapshot; definition: DocumentNode }>();
-  const references = new Set<string>();
+  const references = new Map<string, boolean>();
   const visit = (node: DocumentNode) => {
     if (node.type === 'footnoteReference') {
-      references.add(String(node.attrs?.label));
+      const label = String(node.attrs?.label);
+      if (!references.get(label)) references.set(label, !node.marks?.some((mark) => mark.type === 'spoiler'));
       return;
     }
     for (const child of node.content ?? []) visit(child);
@@ -142,7 +144,11 @@ function indexDocumentFootnotes(document: DocumentSnapshot) {
       });
     } else visit(node);
   }
-  return new Map([...definitions].filter(([label]) => references.has(label)));
+  return new Map(
+    [...definitions].flatMap(([label, value]) =>
+      references.has(label) ? [[label, { ...value, concealed: !references.get(label) }] as const] : [],
+    ),
+  );
 }
 
 /** Stable mark component; visit-scoped revealed indices restore after a parent re-render remounts. */
@@ -172,6 +178,11 @@ function FootnoteReference({
   const render = useContext(DocumentRenderContext);
   const label = String(node.attrs?.label ?? '');
   const target = render?.footnoteTargets.get(label);
+  const concealed = useContext(ConcealedSpoiler);
+  useLayoutEffect(() => {
+    if (target && !concealed) render?.discloseReference?.(label);
+  }, [render, target, concealed, label]);
+  if (concealed) return <sup aria-hidden="true">{label}</sup>;
   if (!render || !target) return <>[{label}]</>;
   return (
     <a
@@ -297,6 +308,7 @@ export function DocumentBody({
   );
   const [visit, setVisit] = useState(() => ({ semanticSnapshot, visitKey, id: 0 }));
   const [, setFootnoteRevision] = useState(false);
+  const [disclosed, setDisclosed] = useState<{ visit: number; labels: Set<string> }>();
   const [footnoteReturn, setFootnoteReturn] = useState<{ visitId: number; label: string } | null>(null);
   const pendingFootnoteReturn = useRef<{ visitId: number; target: string; ownerDocument: Document } | null>(null);
   const concealment = useRef({ id: 0, revealed: new Set<number>(), revealedFootnotes: new Set<string>() });
@@ -342,9 +354,18 @@ export function DocumentBody({
       (footnoteNavigation?.container ?? reference.closest('[data-slot="document-body"]'))?.contains(summary) &&
       footnoteNavigation?.follow(reference, summary)
     ) {
-      if (footnoteNavigation.container) toggleFootnote(label, true);
+      if (footnoteNavigation?.container) toggleFootnote(label, true);
       setFootnoteReturn({ visitId, label });
     }
+  };
+  // A detached notes list must not offer a note whose only references are still under a spoiler.
+  const detached = footnoteNavigation && 'container' in footnoteNavigation;
+  const discloseReference = (label: string) => {
+    if (!footnotes.get(label)?.concealed || (disclosed?.visit === visitId && disclosed.labels.has(label))) return;
+    setDisclosed((previous) => {
+      const labels = new Set(previous?.visit === visitId ? previous.labels : []);
+      return { visit: visitId, labels: labels.add(label) };
+    });
   };
   let spoilerIndex = 0;
   const spoilerPositions = new WeakMap<object, number>();
@@ -354,6 +375,7 @@ export function DocumentBody({
     revealed: concealment.current.revealed,
     footnoteTargets,
     ...(footnoteNavigation ? { followFootnote } : {}),
+    ...(detached ? { discloseReference } : {}),
     reveal,
     spoilerIndex: (node) => {
       const known = spoilerPositions.get(node);
@@ -549,64 +571,67 @@ export function DocumentBody({
     },
   });
   const content = hasVisibleBlocks ? renderedContent : null;
-  const notes = footnotes.size ? (
-          <section
-            className="mt-4 border-t pt-3"
-            data-slot="document-footnotes"
-            aria-label={resolved.footnotes ?? 'Footnotes'}
-          >
-            <ol className="list-decimal space-y-2 pl-5">
-              {[...footnotes].map(([label, footnote]) => {
-                const target = footnoteTargets.get(label)!;
-                const expanded = concealment.current.revealedFootnotes.has(label);
-                return (
-                  <li key={label}>
-                    <details open={expanded} onToggle={(event) => toggleFootnote(label, event.currentTarget.open)}>
-                      <summary
-                        id={target}
-                        className="cursor-pointer list-none underline underline-offset-4 [&::-webkit-details-marker]:hidden"
-                      >
-                        {resolved.footnote ?? 'Footnote'} {label}
-                      </summary>
-                      {expanded ? (
-                        <div className="mt-2" {...authoredBlockAttributes(footnote.definition)}>
-                          <DocumentBody
-                            document={footnote.document}
-                            {...(labels ? { labels } : {})}
-                            {...(mentions ? { mentions } : {})}
-                            locale={locale}
-                            visitKey={JSON.stringify([visitId, visitKey, 'footnote', label])}
-                            {...(renderImage ? { renderImage } : {})}
-                            {...(renderMedia ? { renderMedia } : {})}
-                            {...(renderExtension ? { renderExtension } : {})}
-                            {...(renderCodeBlock ? { renderCodeBlock } : {})}
-                            {...(renderTable ? { renderTable } : {})}
-                          />
-                        </div>
-                      ) : null}
-                    </details>
-                    {footnoteNavigation && footnoteReturn?.visitId === visitId && footnoteReturn.label === label ? (
-                      <button
-                        type="button"
-                        className="mt-2 min-h-8 text-sm font-medium underline underline-offset-4"
-                        onClick={(event) => {
-                          if (concealment.current.id !== visitId) return;
-                          pendingFootnoteReturn.current = {
-                            visitId,
-                            target,
-                            ownerDocument: event.currentTarget.ownerDocument,
-                          };
-                          setFootnoteReturn(null);
-                        }}
-                      >
-                        {footnoteNavigation.returnLabel}
-                      </button>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
+  const listed = [...footnotes].filter(
+    ([label, note]) => !detached || !note.concealed || (disclosed?.visit === visitId && disclosed.labels.has(label)),
+  );
+  const notes = listed.length ? (
+    <section
+      className="mt-4 border-t pt-3"
+      data-slot="document-footnotes"
+      aria-label={resolved.footnotes ?? 'Footnotes'}
+    >
+      <ol className="list-decimal space-y-2 pl-5">
+        {listed.map(([label, footnote]) => {
+          const target = footnoteTargets.get(label)!;
+          const expanded = concealment.current.revealedFootnotes.has(label);
+          return (
+            <li key={label}>
+              <details open={expanded} onToggle={(event) => toggleFootnote(label, event.currentTarget.open)}>
+                <summary
+                  id={target}
+                  className="cursor-pointer list-none underline underline-offset-4 [&::-webkit-details-marker]:hidden"
+                >
+                  {resolved.footnote ?? 'Footnote'} {label}
+                </summary>
+                {expanded ? (
+                  <div className="mt-2" {...authoredBlockAttributes(footnote.definition)}>
+                    <DocumentBody
+                      document={footnote.document}
+                      {...(labels ? { labels } : {})}
+                      {...(mentions ? { mentions } : {})}
+                      locale={locale}
+                      visitKey={JSON.stringify([visitId, visitKey, 'footnote', label])}
+                      {...(renderImage ? { renderImage } : {})}
+                      {...(renderMedia ? { renderMedia } : {})}
+                      {...(renderExtension ? { renderExtension } : {})}
+                      {...(renderCodeBlock ? { renderCodeBlock } : {})}
+                      {...(renderTable ? { renderTable } : {})}
+                    />
+                  </div>
+                ) : null}
+              </details>
+              {footnoteNavigation && footnoteReturn?.visitId === visitId && footnoteReturn.label === label ? (
+                <button
+                  type="button"
+                  className="mt-2 min-h-8 text-sm font-medium underline underline-offset-4"
+                  onClick={(event) => {
+                    if (concealment.current.id !== visitId) return;
+                    pendingFootnoteReturn.current = {
+                      visitId,
+                      target,
+                      ownerDocument: event.currentTarget.ownerDocument,
+                    };
+                    setFootnoteReturn(null);
+                  }}
+                >
+                  {footnoteNavigation.returnLabel}
+                </button>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   ) : null;
   return (
     <DocumentRenderContext.Provider value={renderValue}>

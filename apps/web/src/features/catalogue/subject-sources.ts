@@ -30,7 +30,10 @@ export { synopsisVisit };
 export type SourceDefinitions = {
   digest?: string;
   types: Record<string, { bases?: readonly string[]; labels?: Record<string, string>; properties?: readonly string[] }>;
-  properties: Record<string, { labels?: Record<string, string>; relation?: { group?: string; inverse?: string }; targets?: readonly string[] }>;
+  properties: Record<
+    string,
+    { labels?: Record<string, string>; relation?: { group?: string; inverse?: string }; targets?: readonly string[] }
+  >;
 };
 export type { SourcePart, SourceFact, SourceField } from './source-fields';
 export type SourcesPageData = {
@@ -77,9 +80,14 @@ export function explainSubjectSources(
   const identity = { id: subject.id, label: title.text };
   // This inverse stream contains explicit work citations, never links inferred from evidence URLs.
   const citation = definitions?.properties['schema:citation'];
-  const citedBy = !exact && subject.context === PAGE_GLOBAL_CONTEXT && definitions?.digest === subject.release &&
+  const citedBy =
+    !exact &&
+    subject.context === PAGE_GLOBAL_CONTEXT &&
+    definitions?.digest === subject.release &&
     citation?.relation?.inverse === 'rezics:citedBy' &&
-    citation.targets?.some((target) => target === subject.type || definitions?.types[subject.type]?.bases?.includes(target));
+    citation.targets?.some(
+      (target) => target === subject.type || definitions?.types[subject.type]?.bases?.includes(target),
+    );
   const exactIds = admittedExact
     ? new Set(
         [

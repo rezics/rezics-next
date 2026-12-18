@@ -220,7 +220,16 @@ test('Composed and default Sources preserve artwork, citations, locale and keybo
         const links = [...section.querySelectorAll<HTMLAnchorElement>('a')];
         const fullHref = `/${locale}/subjects/${subject}/lectures/sources#references`;
         expect(links.map((link) => link.getAttribute('href'))).toEqual([
-          fullHref, sourceUrl, bareUrl, viaUrl, sourceUrl, licenceUrl, records[1]!.url, sourceUrl, licenceUrl, records[3]!.url,
+          fullHref,
+          sourceUrl,
+          bareUrl,
+          viaUrl,
+          sourceUrl,
+          licenceUrl,
+          records[1]!.url,
+          sourceUrl,
+          licenceUrl,
+          records[3]!.url,
         ]);
         const full = links[0]!;
         expect(full.textContent).toBe(m.sources_open_detail({}, options));

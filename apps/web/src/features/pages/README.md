@@ -624,15 +624,16 @@ full reviews own reactions, reporting and continuation. Synopsis retains languag
 Context, names, tags and editorial tools stay in Details after primary reading. Sources remains visible below
 the tools. Collect the admitted image credit with the work's references there, preserving distinct licence
 scopes. The [image viewer](../../../../../docs/development/feature-design.md#image-credits) shows the same
-credit with the enlarged artwork. Standalone route templates, Zone pages and published previews that
-display the primary subject's cover append its sources once if the template omitted them. A list or a
+credit with the enlarged artwork. Standalone route templates, Zone pages and published previews
+displaying the primary subject’s credited cover or synopsis append its Sources once if the template omitted them. A list or a
 reference to another subject never supplies this footer. Keep action-specific warnings with their owning
 component.
 
 The synopsis picker names the language when the reader can switch languages. It numbers only competing
 versions in the same language. All displayed versions have already passed the same rank selection. Keep the
-selected citations and the exact source link bound to that document. A reader can still inspect the work's
-other sources separately. The [Anime example](../../stories/subjects/screen-works/anime-showcase.stories.tsx)
+selected citations and exact return bound to that document in the [Sources footer](../../../../../docs/subject-pages.md#selected-fact-sources).
+The mounted passage owns disclosure. Its footnote list moves into Notes with the same targets and return focus.
+The general Sources link opens a separate reader. The [Anime example](../../stories/subjects/screen-works/anime-showcase.stories.tsx)
 switches between English and Japanese and follows the evidence address.
 
 The [composition checks](../../../tests/subject-reading-composition.test.tsx) cover reading order, both personal

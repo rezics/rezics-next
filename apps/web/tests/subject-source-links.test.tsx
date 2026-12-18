@@ -59,11 +59,7 @@ test.each([
     const anchors = [...window.document.querySelectorAll('a')];
     expect(anchors.map((anchor) => anchor.getAttribute('href'))).toEqual(linked ? [url, url, url] : []);
     if (linked)
-      expect(anchors.map((anchor) => anchor.textContent)).toEqual([
-        'Cover Archive',
-        'Original Archive',
-        'CC-BY-4.0',
-      ]);
+      expect(anchors.map((anchor) => anchor.textContent)).toEqual(['Cover Archive', 'Original Archive', 'CC-BY-4.0']);
     for (const text of [
       'Cover Artist',
       'Cover Archive',

@@ -119,6 +119,12 @@ export const CreditsAndReviewActions: Story = {
     await expect(await actions.findByText(bookRatingText(8.5, getLocale()))).toBeVisible();
     await expect(actions.queryByRole('link', { name: m.book_reader_open_books() })).toBeNull();
 
+    const sources = canvasElement.querySelector<HTMLElement>('[data-slot="subject-sources"]')!;
+    const catalogue = within(sources).getByText('Lantern Quay Press · Autumn catalogue').closest('li')!;
+    await userEvent.click(catalogue.querySelector('summary')!);
+    await expect(await within(catalogue).findByText('18')).toBeVisible();
+    await expect(within(catalogue).getByText('19')).toBeVisible();
+    await expect(within(catalogue).getByText(bookAuthor.label)).toBeVisible();
     const details = await openBookDetails(context);
     const editions = details.querySelector<HTMLElement>('[data-slot="subject-list"]')!;
     await expect(within(editions).getByRole('link', { name: bookEditions[0]!.labels.en! })).toBeVisible();

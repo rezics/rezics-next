@@ -36,7 +36,7 @@ export type Release = FilterRelease & {
       targets?: readonly string[];
       units?: readonly string[];
       value?: { pattern?: string };
-      relation?: { group?: string; symmetric?: boolean; inverseLabels?: Record<string, string> };
+      relation?: { group?: string; inverse?: string; symmetric?: boolean; inverseLabels?: Record<string, string> };
     }
   >;
 };

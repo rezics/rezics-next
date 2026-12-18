@@ -42,6 +42,12 @@ test('Explain the currently selected subject facts and their sources through the
   expect(result.kind).toBe('ready');
   if (result.kind !== 'ready') throw new Error('Expected selected public facts');
   expect(result.page.viewer?.state).toBe('signed-in');
+  const definitions = { ...sourceDefinitions, digest: fixture.read.subject.release };
+  const inverse = explainSubjectSources(fixture.read, 'en', definitions);
+  expect(inverse.citedByHref).toBe(`${inverse.href}/relations?property=schema%3Acitation`);
+  expect(explainSubjectSources(fixture.read, 'en', { ...definitions, digest: 'other' }).citedByHref).toBeUndefined();
+  const realm = { ...fixture.read, subject: { ...fixture.read.subject, context: crypto.randomUUID() } };
+  expect(explainSubjectSources(realm, 'en', definitions).citedByHref).toBeUndefined();
   const html = render(result);
   expect(html).toContain('Publication date');
   expect(html).toContain('1943');

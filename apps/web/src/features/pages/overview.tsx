@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import { sourceFact } from '../catalogue/source-fields';
 import { SubjectNotes } from '../catalogue/subject-notes';
-import { SubjectBibliography, hasBibliography } from '../catalogue/subject-bibliography';
+import { SubjectBibliography, bibliographyIndex } from '../catalogue/subject-bibliography';
 import { SubjectResourceLinks } from '../catalogue/subject-resource-links';
 import { SynopsisFootnoteOutlet } from './synopsis-footnotes';
 import { SynopsisSources, SynopsisSourcesProvider, useSynopsisSources } from './synopsis-sources';
@@ -1719,16 +1719,34 @@ export function SourcesSection({
     if (!synopsis) return selection.fields;
     const rest = selection.fields.filter(({ property }) => property !== SUMMARY_PROPERTY);
     if (!synopsis.statement) return rest;
-    const facts = sourceFact(synopsis.statement, selection.related, selection.labelFor);
+    const facts = sourceFact(synopsis.statement, selection.related, selection.labelFor, true);
     return [{ property: SUMMARY_PROPERTY, label: selection.labelFor(SUMMARY_PROPERTY), facts }, ...rest];
   }, [selection, synopsis]);
   const options = { locale: value.locale as never };
-  const reading = selection && { fields, related: selection.related, locale: value.locale, link: Link };
-  const references = hasBibliography(fields);
+  const reading = selection && { related: selection.related, locale: value.locale, link: Link };
+  const bibliography = useMemo(() => bibliographyIndex(fields, true), [fields]);
+  const references = bibliography.rows.length > 0;
+  const anchorPrefix = `${id}-reference-`;
   const footnotes = synopsis?.document?.doc.content?.some((block) => block.type === 'footnoteDefinition');
   const credits = !!credit || !!gallerySource || records.length > 0;
   const href = primary && viewHref(value, 'sources');
   const full = href && (fields.length || credits || synopsis?.content || footnotes) ? href : null;
+  const visit = JSON.stringify([
+    selection?.id,
+    selection?.revision,
+    value.context?.id,
+    value.realm,
+    value.cacheReader,
+    value.locale,
+    value.reader.spoilerLevel,
+    synopsis?.statement?.id,
+  ]);
+  if (href && !full && value.readingView)
+    return (
+      <Link href={href} className="ui-touch-target text-sm font-medium text-primary underline underline-offset-4">
+        {m.sources_open_detail({}, options)}
+      </Link>
+    );
   if (!credits && !full && !fields.length && !synopsis?.content && !footnotes) return null;
   return (
     <OverviewSection
@@ -1737,77 +1755,97 @@ export function SourcesSection({
       headingId={`${id}-title`}
       title={value.sources}
       headingClassName="text-xl font-semibold tracking-tight in-data-[heading-scale=lg]:text-2xl"
-      action={full && (
-        <Link href={references ? `${full}#references` : full} className="ui-touch-target text-sm font-medium underline-offset-4 hover:underline">
-          {m.sources_open_detail({}, options)}
-        </Link>
-      )}
+      action={
+        full && (
+          <Link
+            href={references ? `${full}#references` : full}
+            className="ui-touch-target text-sm font-medium underline-offset-4 hover:underline"
+          >
+            {m.sources_open_detail({}, options)}
+          </Link>
+        )
+      }
       className={`space-y-5 border-t border-border/60 pt-5 ${anchorClass}`}
     >
       {reading && (
         <>
-          <SubjectNotes fields={fields} locale={value.locale} preview={{ related: reading.related, link: Link }}>
+          <SubjectNotes
+            key={visit}
+            {...reading}
+            fields={fields}
+            preview={{ anchorPrefix, numbers: bibliography.numbers }}
+          >
             {footnotes && <SynopsisFootnoteOutlet />}
           </SubjectNotes>
           {(references || synopsis?.content) && (
             <div className="min-w-0 space-y-2">
               {references && <h3 className="text-base font-medium">{m.sources_references({}, options)}</h3>}
-              {references && <SubjectBibliography {...reading} preview />}
+              {references && (
+                <SubjectBibliography key={visit} {...reading} anchorPrefix={anchorPrefix} index={bibliography} />
+              )}
               {synopsis?.content}
             </div>
           )}
-          <SubjectResourceLinks {...reading} preview />
+          <SubjectResourceLinks {...reading} fields={fields} preview />
         </>
       )}
-      {credits && <ul data-slot="source-credits" aria-label={m.sources_credits({}, options)}
-        className="min-w-0 space-y-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-        {credit && (
-          <li>
-            <CoverCreditLine credit={credit} label={imageLabel} via={value.coverVia} />
-          </li>
-        )}
-        {gallerySource}
-        {records.map((record, index) => (
-          <li key={index}>
-            <h3 className="inline font-medium text-foreground">
-              {webUrl(record.url) ? (
-                <a
-                  className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  rel="noopener noreferrer nofollow"
-                  href={record.url}
-                >
-                  <bdi>{record.name}</bdi>
-                </a>
-              ) : (
-                <bdi>{record.name}</bdi>
-              )}
-            </h3>
-            {record.licence && (
-              <span>
-                {' · '}
-                {value.licence}{' '}
-                {record.licence.url && webUrl(record.licence.url) ? (
-                  <a
-                    className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    rel="noopener noreferrer nofollow"
-                    href={record.licence.url}
-                  >
-                    <bdi>{record.licence.id}</bdi>
-                  </a>
-                ) : (
-                  <bdi>{record.licence.id}</bdi>
+      {credits && (
+        <div className={selection ? 'space-y-2 border-t border-border/60 pt-4' : undefined}>
+          {selection && <h3 className="text-base font-medium">{m.sources_credits({}, options)}</h3>}
+          <ul
+            data-slot="source-credits"
+            aria-label={m.sources_credits({}, options)}
+            className="min-w-0 space-y-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]"
+          >
+            {credit && (
+              <li>
+                <CoverCreditLine credit={credit} label={imageLabel} via={value.coverVia} />
+              </li>
+            )}
+            {gallerySource}
+            {records.map((record, index) => (
+              <li key={index}>
+                <h3 className="inline font-medium text-foreground">
+                  {webUrl(record.url) ? (
+                    <a
+                      className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      rel="noopener noreferrer nofollow"
+                      href={record.url}
+                    >
+                      <bdi>{record.name}</bdi>
+                    </a>
+                  ) : (
+                    <bdi>{record.name}</bdi>
+                  )}
+                </h3>
+                {record.licence && (
+                  <span>
+                    {' · '}
+                    {value.licence}{' '}
+                    {record.licence.url && webUrl(record.licence.url) ? (
+                      <a
+                        className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        rel="noopener noreferrer nofollow"
+                        href={record.licence.url}
+                      >
+                        <bdi>{record.licence.id}</bdi>
+                      </a>
+                    ) : (
+                      <bdi>{record.licence.id}</bdi>
+                    )}
+                  </span>
                 )}
-              </span>
-            )}
-            {record.attribution && (
-              <>
-                {' '}
-                · <bdi>{record.attribution}</bdi>
-              </>
-            )}
-          </li>
-        ))}
-      </ul>}
+                {record.attribution && (
+                  <>
+                    {' '}
+                    · <bdi>{record.attribution}</bdi>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </OverviewSection>
   );
 }

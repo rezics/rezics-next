@@ -132,7 +132,16 @@ test('the book leads with its reading, keeps secondary views and counts in More,
   const sources = document.querySelector('[data-slot="subject-sources"]')!;
   expect(nav.compareDocumentPosition(sources) & 4).toBeTruthy();
   expect(sources.querySelector(`a[href="${bookSource}"]`)).not.toBeNull();
-  expect(sources.textContent).toContain('Lantern Quay editorial collective');
+  expect(sources.querySelector('[data-slot="source-credits"]')?.textContent).toContain(
+    'Lantern Quay editorial collective',
+  );
+  expect(sources.querySelector('[data-slot="subject-notes"]')?.textContent).toContain('Japanese hardback');
+  expect(
+    sources.querySelector('[data-slot="subject-bibliography"]')?.textContent?.match(/Autumn catalogue/g),
+  ).toHaveLength(1);
+  expect(sources.querySelector('[data-slot="subject-further-reading"] a')?.textContent).toContain('Mapping a city');
+  expect(sources.querySelector('[data-slot="subject-external-links"] a')?.getAttribute('href')).toBe(bookSource);
+  expect(about.querySelector('a[href*="/sources"]')).toBeNull();
   expect(sources.querySelector(`a[href="${subjectViewHref(book, 'en', 'details')}"]`)).toBeNull();
   expect(sources.querySelector(`a[href="${subjectViewHref(book, 'en', 'sources')}#references"]`)?.textContent).toBe(
     m.sources_open_detail(),

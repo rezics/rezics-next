@@ -4,6 +4,7 @@ import { createContext, useContext, useLayoutEffect, useState, type ReactNode } 
 import { m } from '../../paraglide/messages.js';
 import { SignInPrompt } from '../../threads/write-prompts';
 import { OverviewContext } from './overview-context';
+import { SynopsisFootnoteProvider } from './synopsis-footnotes';
 import type { OverviewValue } from './overview';
 import { linkClass, linkColor, type PageLink, type Stmt } from './shared';
 import { withSubjectVisitReturn } from './subject-visit-navigation';
@@ -29,7 +30,9 @@ export function SynopsisSourcesProvider({ children }: { children: ReactNode }) {
   const selection = reading && reading.owner === owner ? reading.selection : owner?.hasSynopsis ? hidden : undefined;
   return (
     <Publish.Provider value={publish}>
-      <Selected.Provider value={selection}>{children}</Selected.Provider>
+      <Selected.Provider value={selection}>
+        <SynopsisFootnoteProvider>{children}</SynopsisFootnoteProvider>
+      </Selected.Provider>
     </Publish.Provider>
   );
 }

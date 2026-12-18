@@ -36,6 +36,7 @@ export type Sources = {
 export type OverviewSources = Sources & {
   selection?: {
     id: string;
+    revision: Subject['revision'];
     related: Related;
     fields: import('../catalogue/source-fields').SourceField[];
     labelFor: (property: string) => ReturnType<typeof pageText>;
