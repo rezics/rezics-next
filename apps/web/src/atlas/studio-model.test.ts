@@ -71,7 +71,7 @@ test('a promoted map seeds only an exact locator and leaves both titles for the 
 
 test('copy pins the selected revision and home while a historical edit uses the original head version', () => {
   const draft = journey();
-  const atlas: AtlasDetail = {
+  const atlas = {
     ...draft,
     id: '019323bb-1156-749d-a908-ef61b9afaa8d',
     ownerId: '019323bb-1156-749d-a908-ef61b9afaa8e',
@@ -87,7 +87,7 @@ test('copy pins the selected revision and home while a historical edit uses the 
     nextHistory: null,
     updatedAt: '',
     source: null,
-  };
+  } satisfies AtlasDetail;
   const edit = { ...origin, atlas, realmId: 'different' };
   const copy = { ...edit, copy: true };
   expect(startDraft(copy, 'Year')).toEqual(draft);
@@ -128,7 +128,11 @@ test('removing a sheet drops only its events and incoming portals and retains un
 });
 
 function progressTarget(sheet: AtlasSheet, marker: string) {
-  return atlasTarget(sheet.key, marker, sheet.bindings.find((binding) => binding.marker === marker));
+  return atlasTarget(
+    sheet.key,
+    marker,
+    sheet.bindings.find((binding) => binding.marker === marker),
+  );
 }
 
 test('replacing an exact map rekeys inbound references without binding old marker progress to a reused key', () => {

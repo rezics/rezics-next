@@ -40,7 +40,10 @@ const ids = v.pipe(
   v.maxLength(8),
   v.check((items) => new Set(items).size === items.length),
 );
-const orderId = v.pipe(v.string(), v.check(isShopSubject));
+const orderId = v.pipe(
+  v.string(),
+  v.check((value) => isShopSubject(value)),
+);
 const hash = v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/));
 const revision = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(2147483647));
 const key = v.pipe(v.string(), v.uuid());

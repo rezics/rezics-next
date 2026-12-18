@@ -47,7 +47,7 @@ export function LocalReferencePicker({
   const id = useId();
   const options = { locale: locale as never };
   const copy = referenceCopy(locale);
-  const button = { type: 'button' as const, variant: 'outline' as const, className: knowledgeControl };
+  const button = { type: 'button' as const, variant: 'outline' as const };
   const open = view !== null;
   useLayoutEffect(() => {
     onOpenChange(open);
@@ -125,7 +125,7 @@ export function LocalReferencePicker({
 
   if (!view)
     return (
-      <Button className="ui-control" {...button} ref={opener} onClick={(event) => void read(event, root)}>
+      <Button className={knowledgeControl} {...button} ref={opener} onClick={(event) => void read(event, root)}>
         {m.knowledge_reference_local({}, options)}
       </Button>
     );
@@ -151,17 +151,19 @@ export function LocalReferencePicker({
                 <bdi className="min-w-0 flex-1 basis-40">{row.title}</bdi>
                 {row.documentId !== source.documentId && (
                   <Button
-                    className="ui-control-sm"
+                    className="ui-control-sm text-start leading-snug"
                     size="sm"
                     {...button}
                     aria-label={`${copy.inspect} — ${row.title}`}
-                    onClick={(event) => void read(event, view.request, { kind: 'document', documentId: row.documentId })}
+                    onClick={(event) =>
+                      void read(event, view.request, { kind: 'document', documentId: row.documentId })
+                    }
                   >
                     {copy.inspect}
                   </Button>
                 )}
                 <Button
-                  className="ui-control-sm"
+                  className="ui-control-sm text-start leading-snug"
                   size="sm"
                   {...button}
                   aria-label={`${m.knowledge_navigation_children({}, options)} — ${row.title}`}
@@ -173,7 +175,11 @@ export function LocalReferencePicker({
             ))}
           </ul>
           {view.page.next && (
-            <Button className="ui-control" {...button} onClick={(event) => void read(event, { ...view.request, cursor: view.page.next })}>
+            <Button
+              className={knowledgeControl}
+              {...button}
+              onClick={(event) => void read(event, { ...view.request, cursor: view.page.next })}
+            >
               {m.knowledge_navigation_more({}, options)}
             </Button>
           )}
@@ -189,24 +195,28 @@ export function LocalReferencePicker({
             <KnowledgeValue label={copy.revisionId} value={view.target.revisionId} exact />
             <KnowledgeValue label={copy.digest} value={view.target.sha256} exact />
           </dl>
-          <Button className="ui-control" {...button} onClick={(event) => void read(event, view.request, view.target)}>
+          <Button
+            className={knowledgeControl}
+            {...button}
+            onClick={(event) => void read(event, view.request, view.target)}
+          >
             {m.knowledge_reference_localConfirm({}, options)}
           </Button>
         </>
       )}
       <div className="flex flex-wrap gap-2">
         {(view.state === 'review' || view.state === 'failed') && (
-          <Button className="ui-control" {...button} onClick={(event) => void read(event, view.request)}>
+          <Button className={knowledgeControl} {...button} onClick={(event) => void read(event, view.request)}>
             {m.knowledge_navigation_outline({}, options)}
           </Button>
         )}
         {view.state === 'outline' && (view.request.parentPlacementId || view.request.cursor) && (
-          <Button className="ui-control" {...button} onClick={(event) => void read(event, root)}>
+          <Button className={knowledgeControl} {...button} onClick={(event) => void read(event, root)}>
             {m.knowledge_navigation_root({}, options)}
           </Button>
         )}
         <Button
-          className="ui-control"
+          className={knowledgeControl}
           {...button}
           onClick={(event) => {
             sequence.current++;

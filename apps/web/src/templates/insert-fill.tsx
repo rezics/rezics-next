@@ -33,7 +33,8 @@ type Props = {
 
 /** Review only. No reply, export, disclosure registration or links which could discard the current writing. */
 function PreviewContent({ occurrence }: { occurrence: DocumentExtensionOccurrence }) {
-  const data = readInput(occurrence);
+  const input = readInput(occurrence);
+  const data = input && !('markers' in input) ? input : null;
   const ids = data
     ? 'items' in data
       ? data.items.flatMap((item) => (item.subjectId ? [item.subjectId] : []))

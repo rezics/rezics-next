@@ -84,7 +84,7 @@ function Current({
 }) {
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState<WishRead>();
-  const [name, setName] = useState(() => m.library_wishlist());
+  const [name, setName] = useState<string>(() => m.library_wishlist());
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
   const [retry, setRetry] = useState<WishCreation>();

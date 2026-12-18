@@ -109,7 +109,7 @@ const meta = {
   id: 'pages-catalogue-ordinary-identifier-evidence-editor',
   component: IdentifiersProfile,
   subcomponents: { IdentifierOriginChoice },
-  render: (args) => <Example {...args} />,
+  render: (args: ComponentProps<typeof Example>) => <Example {...args} />,
   parameters: {
     layout: 'fullscreen',
     viewport: {

@@ -386,8 +386,11 @@ function ArcWindow({
                     );
                   const summary = row.summary;
                   const inspected = selected === key;
+                  const cover = summary?.cover;
                   const image =
-                    summary?.cover?.withheld && settings.suitability !== 'show' ? undefined : summary?.cover;
+                    cover && 'withheld' in cover && cover.withheld && settings.suitability !== 'show'
+                      ? undefined
+                      : cover;
                   const memberWork =
                     !arc &&
                     page.subject.type === storyArcType &&

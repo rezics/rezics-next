@@ -184,7 +184,7 @@ export const ReviewActions: Story = {
       return picker;
     };
     const picker = await openPicker();
-    const confirm = await picker.findByRole('button', { name: m.favorites_save(), exact: true });
+    const confirm = await picker.findByRole('button', { name: m.favorites_save() });
     await waitFor(() => expect(confirm).toBeEnabled());
     await userEvent.click(confirm);
     await waitFor(() => expect(save).toHaveFocus());
@@ -221,7 +221,7 @@ export const SaveBookState: Story = {
     await waitFor(() => expect(trigger).toBeEnabled());
     await chooseSelectOptionByName(trigger, planned);
     await userEvent.click(await canvas.findByRole('button', { name: m.library_entry_review_save() }));
-    await expect(await canvas.findByRole('link', { name: m.book_subject_read(), exact: true })).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: m.book_subject_read() })).toBeVisible();
     const linkLabel = m.library_tracked_entries_state({ status: planned });
     const link = await canvas.findByRole('link', { name: linkLabel });
     await expect(canvas.getByText(m.library_subject_state_saved({ state: planned }))).toBeVisible();

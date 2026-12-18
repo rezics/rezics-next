@@ -25,7 +25,7 @@ export async function currentWishLabel(
       { name: create.name, purpose: 'wishlist' },
       {
         ...options,
-        headers: { authorization, 'idempotency-key': JSON.stringify(create.key) },
+        headers: { ...options.headers, 'idempotency-key': JSON.stringify(create.key) },
       },
     );
     if (!reply.data || reply.error || reply.status !== 201) {

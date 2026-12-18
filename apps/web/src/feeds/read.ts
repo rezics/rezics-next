@@ -154,17 +154,26 @@ export async function readFeedPage(
       pages.push({
         key: 'follows',
         feed: following,
-        read: followed(reader, channels ? 'actor' : selector(following), cursor.follows, channels ? size / 2 : size),
+        read: followed(
+          reader,
+          channels ? 'actor' : selector(following),
+          cursor.follows ?? undefined,
+          channels ? size / 2 : size,
+        ),
       });
     if (channels && !exhausted('organizations'))
       pages.push({
         key: 'organizations',
         feed: following,
-        read: followed(reader, 'organization', cursor.organizations, size / 2),
+        read: followed(reader, 'organization', cursor.organizations ?? undefined, size / 2),
       });
   }
   if (selected && feed.collectionId && !exhausted('members'))
-    pages.push({ key: 'members', feed: selected, read: members(reader, feed.collectionId, cursor.members, size) });
+    pages.push({
+      key: 'members',
+      feed: selected,
+      read: members(reader, feed.collectionId, cursor.members ?? undefined, size),
+    });
   const results = await Promise.allSettled(pages.map((page) => page.read));
   signal.throwIfAborted();
   if (!results.some((result) => result.status === 'fulfilled')) throw new Error('Feed sources unavailable');

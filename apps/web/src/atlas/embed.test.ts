@@ -56,7 +56,7 @@ const map: SubjectMap = {
   ],
   markers: [{ key: 'hall', layer: 'rooms', label: 'Grand Hall', shape: 'point', points: [{ x: 1, y: 2 }] }],
 };
-const view: AtlasReference = {
+const view = {
   id,
   revision: 3,
   sheet: 'winter',
@@ -65,7 +65,7 @@ const view: AtlasReference = {
   marker: 'hall',
   layers: ['rooms'],
   note: 'Meet here',
-};
+} satisfies AtlasReference;
 
 test('a localized shared view keeps zero and pins the actual release, even for a draft editor', () => {
   const origin = 'https://example.test';

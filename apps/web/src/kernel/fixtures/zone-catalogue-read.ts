@@ -1,3 +1,4 @@
+import type { Release } from '@rezics/definitions';
 import type { SubjectRead } from '@rezics/client';
 import {
   PAGE_GLOBAL_CONTEXT,
@@ -14,7 +15,7 @@ import { discoveryArtwork } from './manga-anime-discovery-artwork';
 import { catalogue, entryById, stores, type CatalogueEntry } from './zone-catalogue';
 
 const types: Record<string, { bases: string[] }> = release.release.types;
-const properties: Record<string, { datatype: string }> = release.release.properties;
+const { properties } = release.release as Release;
 
 function summary(entry: CatalogueEntry, locale: string): NonNullable<SubjectRead['summary']> {
   const label = pickText(entry.labels, locale);

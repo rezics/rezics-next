@@ -32,7 +32,10 @@ export function conversationTree(
     else children.set(key, [row]);
     const post = row.readable ? posts?.get(row.id) : undefined;
     const votes = post && 'reactions' in post ? post.reactions : undefined;
-    scores.set(row.index, (votes?.upvote ?? 0) - (votes?.downvote ?? 0));
+    const counts = votes && typeof votes === 'object' ? votes : {};
+    const up = 'upvote' in counts && typeof counts.upvote === 'number' ? counts.upvote : 0;
+    const down = 'downvote' in counts && typeof counts.downvote === 'number' ? counts.downvote : 0;
+    scores.set(row.index, up - down);
     dates.set(row.index, post && 'createdAt' in post ? (post.createdAt ?? null) : null);
   }
 

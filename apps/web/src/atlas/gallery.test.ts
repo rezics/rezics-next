@@ -30,7 +30,7 @@ test('search, Subject changes and reset all discard the previous cursor without 
 });
 
 test('releasing an old selection and withdrawing the live release keep the publication concurrency token', () => {
-  const expected = { action: 'publish', id: atlas.id, version: 12 };
+  const expected = { action: 'publish', id: atlas.id, version: 12 } as const;
   expect(releaseCommand(atlas, 'publish')).toEqual({ ...expected, revision: 2, visibility: 'public' });
   expect(releaseCommand({ ...atlas, realmId }, 'publish')).toEqual({ ...expected, revision: 2, visibility: 'realm' });
   expect(releaseCommand(atlas, 'withdraw')).toEqual({ ...expected, revision: 7, visibility: 'private' });

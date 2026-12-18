@@ -19,7 +19,7 @@ function Example({ flow, onCreate = () => {} }: { flow: Flow; onCreate?: Observe
     case 'facts':
       return <facts.component />;
     case 'identifiers':
-      return <identifiers.component />;
+      return <identifiers.render />;
     case 'recipe-correction':
       return <recipe.component correction />;
     case 'album':

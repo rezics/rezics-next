@@ -1,5 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Release } from '@rezics/definitions';
 import type { Related } from '../../../subject/read-contract';
 import { catalogueEntries } from '../catalogue-entry';
@@ -138,7 +138,7 @@ export function WorkTagReadingView({
   if (previewHref) {
     if (!definitions || !model.disclosedCount) return null;
     const seen = new Set<string>();
-    const tags = [];
+    const tags: ReactNode[] = [];
     let complex = false;
     const limit = 6;
     let selectedBeyondPreview = false;

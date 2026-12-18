@@ -1329,7 +1329,7 @@ function HeaderSearchController({
   }, [state.expanded, presentation]);
   useLayoutEffect(() => {
     if (!state.phoneSheet && !editorOpen) return;
-    const surface = editorOpen ? panel.current : form.current;
+    const surface: HTMLElement | null = editorOpen ? panel.current : form.current;
     if (!surface) return;
     const { body, defaultView: view, documentElement: root } = surface.ownerDocument;
     if (!view) return;

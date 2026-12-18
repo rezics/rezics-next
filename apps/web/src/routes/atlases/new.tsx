@@ -10,16 +10,16 @@ import { newSearch } from '../../atlas/address';
 import { AtlasStudio } from '../../atlas/studio';
 
 export const Route = createFileRoute('/atlases/new')({
+  beforeLoad: async (ctx) => {
+    preparePrivatePage();
+    await requireSignedIn(ctx);
+  },
   staticData: { publicCache: false },
   staleTime: 0,
   gcTime: 0,
   head: ({ match }) =>
     pageHead({ title: m.atlas_gallery_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   validateSearch: newSearch,
-  beforeLoad: async (ctx) => {
-    preparePrivatePage();
-    await requireSignedIn(ctx);
-  },
   component: function CreateAtlas() {
     const search = Route.useSearch();
     if ('invalid' in search) return <BadAtlasAddress />;

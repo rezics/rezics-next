@@ -110,7 +110,7 @@ export const ToggleSavedRealm: Story = {
     };
     const dismiss = async (label: string) => {
       const dialog = within(portal.getByRole('dialog', { name: m.favorites_save_to() }));
-      await userEvent.click(dialog.getByRole('button', { name: label, exact: true }));
+      await userEvent.click(dialog.getByRole('button', { name: label }));
       await waitFor(() => expect(portal.queryByRole('dialog', { name: m.favorites_save_to() })).toBeNull());
     };
     await open();
@@ -120,7 +120,7 @@ export const ToggleSavedRealm: Story = {
     await userEvent.click(first.getByRole('radio', { name: 'For reference' }));
     await dismiss(m.favorites_save());
     const second = await open();
-    expect(second.getByRole('button', { name: m.favorites_save(), exact: true })).toBeEnabled();
+    expect(second.getByRole('button', { name: m.favorites_save() })).toBeEnabled();
     await userEvent.click(second.getByRole('radio', { name: 'For reference' }));
     await dismiss(m.favorites_unsave());
   },

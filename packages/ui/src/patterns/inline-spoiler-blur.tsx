@@ -40,7 +40,7 @@ export function InlineSpoilerBlur({
   const { value: revealed, setValue } = useIncarnationState(scope, () => initialRevealed);
   const id = useId();
   const passage = useRef<HTMLSpanElement>(null);
-  const trigger = useRef<HTMLElement>(null);
+  const trigger = useRef<HTMLSpanElement>(null);
   const moveFocus = useRef(restoreFocus);
   useLayoutEffect(() => {
     if (!moveFocus.current) return;
@@ -65,11 +65,10 @@ export function InlineSpoilerBlur({
   if (!revealed) {
     return (
       <Button
-        ref={trigger}
         data-slot="inline-spoiler-blur"
         data-state="concealed"
         nativeButton={false}
-        render={<span />}
+        render={<span ref={trigger} />}
         variant={null}
         size={null}
         title={label}

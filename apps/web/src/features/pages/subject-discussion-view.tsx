@@ -236,7 +236,6 @@ function DiscussionRow({
           href={href}
           locale={locale}
           now={now}
-          details={source}
           actions={actions}
           headingLevel={2}
         />
@@ -414,10 +413,7 @@ export function SubjectDiscussionView({
             (publishHref || selectedRealm) && (
               <>
                 {publishHref && authoring && (
-                  <a
-                    className={cn(buttonVariants(), 'ui-control')}
-                    href={publishHref}
-                  >
+                  <a className={cn(buttonVariants(), 'ui-control')} href={publishHref}>
                     {authoring.kind === 'realm'
                       ? m.subject_question_ask_realm({ realm: authoring.title }, options)
                       : questions
@@ -578,11 +574,7 @@ export function SubjectDiscussionView({
               unavailable={m.subject_discussion_realms_unavailable({}, options)}
               onRetry={onRetry}
             />
-            {settings && (
-              <div className="min-w-0 wrap-anywhere [&_fieldset]:min-w-0">
-                {settings}
-              </div>
-            )}
+            {settings && <div className="min-w-0 wrap-anywhere [&_fieldset]:min-w-0">{settings}</div>}
           </section>
         )}
       </div>

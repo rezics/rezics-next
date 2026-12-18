@@ -52,9 +52,7 @@ type NotebookView = ({ state: 'loading' } | NotebookRead) & { cursor: string | n
 function sourceChoices(items: Ready['page']['items'], locale: string) {
   const options = { locale: locale as never };
   const copy = referenceCopy(locale);
-  const choices: { value: Relationship; label: string }[] = [
-    { value: 'all', label: m.rwkbsource_all({}, options) },
-  ];
+  const choices: { value: Relationship; label: string }[] = [{ value: 'all', label: m.rwkbsource_all({}, options) }];
   const roles = new Set(items.flatMap((item) => item.references.map((reference) => reference.role)));
   if (roles.size && items.some((item) => !item.references.length))
     choices.push({ value: 'references', label: copy.title });
@@ -265,7 +263,7 @@ export function KnowledgeBacklinksPanel({
     setSelection(row?.notebookId === address.notebookId ? null : row);
   }
 
-  const common = { type: 'button' as const, variant: 'outline' as const, className: knowledgeControl };
+  const common = { type: 'button' as const, variant: 'outline' as const };
   const roleCopy = referenceCopy(locale);
   const { page, navigation, relationship } =
     view.state === 'ready' ? view : { page: null, navigation: null, relationship: 'all' };
@@ -273,12 +271,13 @@ export function KnowledgeBacklinksPanel({
   const choices = page ? sourceChoices(page.items, locale) : [];
   const hasFilter = choices.length > 1;
   const role = referenceRoles.find((role) => role === relationship);
-  const rows = page?.items.map((item) => {
-    const references = role ? item.references.filter((ref) => ref.role === role) : item.references;
-    const visible =
-      relationship === 'all' || (relationship === 'copies' ? item.copiedFromTarget : references.length > 0);
-    return { item, references, visible };
-  }) ?? [];
+  const rows =
+    page?.items.map((item) => {
+      const references = role ? item.references.filter((ref) => ref.role === role) : item.references;
+      const visible =
+        relationship === 'all' || (relationship === 'copies' ? item.copiedFromTarget : references.length > 0);
+      return { item, references, visible };
+    }) ?? [];
   const first =
     operations.repairAdmission === 'available' && (rows.length > 1 || (rows[0]?.item.references.length ?? 0) > 1)
       ? rows.find((row) => row.visible && row.references.length)?.references[0]
@@ -292,7 +291,7 @@ export function KnowledgeBacklinksPanel({
     moveTo(chooser.current ?? jump.current);
   }
   const back = (
-    <Button className="ui-control" {...common} variant="ghost" onClick={returnToSources}>
+    <Button className={knowledgeControl} {...common} variant="ghost" onClick={returnToSources}>
       {m.rwkbsource_return({}, options)}
     </Button>
   );
@@ -345,7 +344,13 @@ export function KnowledgeBacklinksPanel({
               <ul className="divide-y divide-border">
                 {notebooks.page.notebooks.map((row) => (
                   <li key={row.notebookId}>
-                    <Button className="ui-control-sm" size="sm" {...common} variant="ghost" onClick={(event) => selectNotebook(row, event)}>
+                    <Button
+                      className="ui-control-sm text-start leading-snug"
+                      size="sm"
+                      {...common}
+                      variant="ghost"
+                      onClick={(event) => selectNotebook(row, event)}
+                    >
                       <bdi>{row.title}</bdi>
                     </Button>
                   </li>
@@ -365,26 +370,34 @@ export function KnowledgeBacklinksPanel({
           {notebooks.state === 'unavailable' && <p role="alert">{m.knowledge_navigation_unavailable({}, options)}</p>}
           <div className="flex flex-wrap gap-2">
             {notebooks.state === 'ready' && notebooks.page.next !== null && (
-              <Button className="ui-control" {...common} onClick={(event) => void readNotebooks(notebooks.page.next, event)}>
+              <Button
+                className={knowledgeControl}
+                {...common}
+                onClick={(event) => void readNotebooks(notebooks.page.next, event)}
+              >
                 {m.knowledge_navigation_more({}, options)}
               </Button>
             )}
             {notebooks.state === 'unavailable' && (
-              <Button className="ui-control" {...common} onClick={(event) => void readNotebooks(notebooks.cursor, event)}>
+              <Button
+                className={knowledgeControl}
+                {...common}
+                onClick={(event) => void readNotebooks(notebooks.cursor, event)}
+              >
                 {m.knowledge_navigation_retry({}, options)}
               </Button>
             )}
             {notebooks.state === 'changed' && (
-              <Button className="ui-control" {...common} onClick={(event) => void readNotebooks(null, event)}>
+              <Button className={knowledgeControl} {...common} onClick={(event) => void readNotebooks(null, event)}>
                 {m.knowledge_backlinks_restart({}, options)}
               </Button>
             )}
             {selection !== null && (
-              <Button className="ui-control" {...common} onClick={(event) => selectNotebook(null, event)}>
+              <Button className={knowledgeControl} {...common} onClick={(event) => selectNotebook(null, event)}>
                 {m.knowledge_backlinks_current_notebook({}, options)}
               </Button>
             )}
-            <Button className="ui-control" {...common} onClick={dismissNotebooks}>
+            <Button className={knowledgeControl} {...common} onClick={dismissNotebooks}>
               {m.editor_cancel({}, options)}
             </Button>
           </div>
@@ -485,7 +498,10 @@ export function KnowledgeBacklinksPanel({
                               </Link>
                               {repeated && (
                                 <p id={`${id}-document`} className="text-sm text-muted-foreground">
-                                  {roleCopy.documentId} <bdi dir="ltr" className="font-mono">{item.documentId}</bdi>
+                                  {roleCopy.documentId}{' '}
+                                  <bdi dir="ltr" className="font-mono">
+                                    {item.documentId}
+                                  </bdi>
                                 </p>
                               )}
                             </div>
@@ -505,7 +521,9 @@ export function KnowledgeBacklinksPanel({
                                           {item.references.length > 1 && (
                                             <>
                                               {' '}
-                                              <bdi dir="ltr" className="font-mono">{reference.referenceId}</bdi>
+                                              <bdi dir="ltr" className="font-mono">
+                                                {reference.referenceId}
+                                              </bdi>
                                             </>
                                           )}
                                         </span>
@@ -560,7 +578,9 @@ export function KnowledgeBacklinksPanel({
                                           <dd key={reference.referenceId}>
                                             {roleCopy.roles[reference.role]}{' '}
                                             {item.references.length > 1 && (
-                                              <bdi dir="ltr" className="me-2 font-mono">{reference.referenceId}</bdi>
+                                              <bdi dir="ltr" className="me-2 font-mono">
+                                                {reference.referenceId}
+                                              </bdi>
                                             )}
                                             <bdi dir="ltr">{reference.sourceBlockId}</bdi>
                                           </dd>
@@ -588,20 +608,24 @@ export function KnowledgeBacklinksPanel({
                 <div className="flex flex-wrap gap-2">
                   {navigation.previous.length > 0 ? (
                     <Button
-                      className="ui-control"
+                      className={knowledgeControl}
                       {...common}
                       onClick={(event) => void read(previousKnowledgeHistoryPage(navigation), event)}
                     >
                       {m.knowledge_backlinks_previous({}, options)}
                     </Button>
                   ) : navigation.truncated ? (
-                    <Button className="ui-control" {...common} onClick={(event) => void read(firstKnowledgeHistoryPage(), event)}>
+                    <Button
+                      className={knowledgeControl}
+                      {...common}
+                      onClick={(event) => void read(firstKnowledgeHistoryPage(), event)}
+                    >
                       {m.knowledge_backlinks_restart({}, options)}
                     </Button>
                   ) : null}
                   {next !== null && (
                     <Button
-                      className="ui-control"
+                      className={knowledgeControl}
                       {...common}
                       onClick={(event) => void read(nextKnowledgeHistoryPage(navigation, next), event)}
                     >
@@ -617,7 +641,7 @@ export function KnowledgeBacklinksPanel({
             {view.state === 'unavailable' && (
               <>
                 <p role="alert">{m.knowledge_backlinks_unavailable({}, options)}</p>
-                <Button className="ui-control" {...common} onClick={(event) => void read(view.navigation, event)}>
+                <Button className={knowledgeControl} {...common} onClick={(event) => void read(view.navigation, event)}>
                   {m.knowledge_navigation_retry({}, options)}
                 </Button>
               </>

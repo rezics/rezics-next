@@ -6,5 +6,5 @@ export function templateIntent(hash: string): TemplateSource | null {
   const match = /^#?template=([a-f0-9-]{36})\.([1-9][0-9]{0,9})$/.exec(hash);
   if (!match || !templateId.test(match[1]!)) return null;
   const { revision } = detailAddress({ revision: match[2] });
-  return revision ? { id: match[1]!, revision } : null;
+  return revision ? { id: match[1]!, revision: Number(revision) } : null;
 }
