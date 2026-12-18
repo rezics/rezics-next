@@ -121,8 +121,9 @@ Keep headings and controls that disclose the spoiler inside the wrapper. Key the
 occurrence. Changing `ReadingDisclosureScope` or `resetKey` clears a previous reveal. Keep the same wrapper
 with `gated={false}` when a settings change admits a visible child whose state should survive.
 
-Only supply content the reader is allowed to receive. The normal blurred children remain in the DOM. For
-media, portals, focus effects or evidence that should mount only on request, use `defer`. Supply a passive
+Only supply content the reader is allowed to receive. The normal blurred children remain in the DOM.
+Nested `Cover` and `MediaImage` frames defer their image URLs until disclosure. For other media, portals,
+focus effects or evidence that should mount only on request, use `defer`. Supply a passive
 `placeholder` matching the row with an admitted excerpt or a cover frame. The fallback has two blurred lines
 and can change height on reveal. Re-hiding unmounts deferred children. `canReveal` checks a retained interaction
 at activation time. Use `onOpenChange` to retire any related panel mounted outside the wrapper.

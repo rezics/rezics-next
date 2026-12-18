@@ -27,7 +27,7 @@ import {
   type CoverSubject,
   type CoverSummary,
 } from './cover-model.ts';
-import { useIncarnationState } from './media-image-sources.ts';
+import { SpoilerMediaConcealed, useIncarnationState } from './media-image-sources.ts';
 
 export {
   previewArtworkDefaults,
@@ -131,7 +131,7 @@ type Status = { outcome: 'loaded' | 'failed' | null; backdrop: string | null };
  */
 export function Cover({
   subject,
-  cover,
+  cover: suppliedCover,
   size,
   maxBlockSize,
   inline,
@@ -148,6 +148,7 @@ export function Cover({
   labels,
   className,
 }: CoverProps) {
+  const cover = useContext(SpoilerMediaConcealed) ? null : suppliedCover;
   const text = { ...coverLabels, ...labels };
   const memberPresentation = parseListPresentation(listPresentation);
   const frameRatio =

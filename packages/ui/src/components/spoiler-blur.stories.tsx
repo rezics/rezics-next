@@ -5,7 +5,8 @@ import { InlineSpoilerBlur } from '@rezics/ui/inline-spoiler-blur';
 import { SpoilerBlur, type SpoilerBlurProps } from '@rezics/ui/spoiler-blur';
 import { Button } from '../shadcn/button.tsx';
 import { withSurface } from '../stories/support.tsx';
-import { ReadingDisclosureScope } from './cover.tsx';
+import { Cover, ReadingDisclosureScope, type CoverSummary } from './cover.tsx';
+import { MediaImage } from './media-image.tsx';
 import { CoverCard } from './cover-card.tsx';
 
 const subject = { id: 'performer', title: 'Ada Finch', types: ['schema:Person'] };
@@ -180,5 +181,51 @@ export const Deferred: Story = {
     await userEvent.click(change);
     await expect(reveal()).toHaveAttribute('aria-expanded', 'false');
     await expect(canvasElement.querySelector('a')).toBeNull();
+  },
+};
+
+const portrait: CoverSummary = {
+  media: 'portrait',
+  width: 32,
+  height: 32,
+  placeholder: { thumbhash: '3OcRJYB4d3h/iIeHeEh3eIhw+j3A', color: '#5f6b80' },
+  variants: [{ format: 'webp', width: 32 }],
+  focalPoint: null,
+  credit: null,
+  withheld: 'suitability',
+};
+const swatch = () =>
+  `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#5f6b80"/></svg>')}`;
+
+export const NestedMedia: Story = {
+  render: (args) => (
+    <div className="max-w-xs">
+      <SpoilerBlur {...args}>
+        <div className="flex items-center gap-4">
+          <Cover subject={subject} cover={portrait} src={swatch} size="xs" suitability="blur" />
+          <MediaImage
+            media="sample"
+            width={32}
+            height={32}
+            variants={portrait.variants}
+            src={swatch}
+            sizes="32px"
+            alt="Colour sample"
+          />
+        </div>
+      </SpoilerBlur>
+    </div>
+  ),
+  async play({ canvasElement, args }) {
+    const canvas = within(canvasElement);
+    const cover = canvasElement.querySelector('[data-slot="cover"]');
+    await expect(cover).toHaveAttribute('data-state', 'placeholder');
+    await expect(canvasElement.querySelector('img, source')).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: args.label }));
+    await expect(cover).toHaveAttribute('data-state', 'withheld');
+    await expect(cover?.querySelector('img, source')).toBeNull();
+    await expect(canvas.getByRole('img', { name: 'Colour sample' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: args.hideLabel }));
+    await expect(canvasElement.querySelector('img, source')).toBeNull();
   },
 };

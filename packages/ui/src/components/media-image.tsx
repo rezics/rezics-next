@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ComponentProps } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ComponentProps } from 'react';
 import { cn } from '../utils.ts';
 import {
   mediaImageIncarnation,
   mediaSourcesFromVariants,
   placeholderColor,
   resolveMediaVariants,
+  SpoilerMediaConcealed,
   useIncarnationState,
   type MediaSrc,
   type MediaSummary,
@@ -69,7 +70,8 @@ export function MediaImage({
 }: MediaImageProps) {
   const attempt = useRef<ImageAttempt | null>(null);
   const callbacks = useRef<ImageCallbacks>({ onImageLoad, onImageError });
-  const resolved = resolveMediaVariants({ media, variants }, src);
+  const concealed = useContext(SpoilerMediaConcealed);
+  const resolved = concealed ? [] : resolveMediaVariants({ media, variants }, src);
   const { sources, image: fallback } = mediaSourcesFromVariants(resolved);
   const incarnation = mediaImageIncarnation({ media, width, height, placeholder }, resolved);
   const lifetime = useIncarnationState(incarnation, () => false);
@@ -127,7 +129,7 @@ export function MediaImage({
   return (
     <span
       data-slot="media-image"
-      data-state={failed ? 'unavailable' : 'image'}
+      data-state={concealed ? 'placeholder' : failed ? 'unavailable' : 'image'}
       className={cn('relative block w-full overflow-hidden rounded-xl bg-muted', className)}
       style={{
         // The frame keeps its intrinsic width as a ceiling; a framed tile fills its parent.
@@ -138,7 +140,7 @@ export function MediaImage({
       }}
       {...rest}
     >
-      {failed ? (
+      {concealed ? null : failed ? (
         <span
           data-slot="media-image-fallback"
           role={alt ? 'img' : undefined}

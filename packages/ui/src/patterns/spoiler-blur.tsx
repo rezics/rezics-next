@@ -1,6 +1,7 @@
 import { EyeOffIcon } from 'lucide-react';
 import { useContext, useId, type ReactNode } from 'react';
 import { ReadingDisclosureScope, useIncarnationState } from '../components/cover.tsx';
+import { SpoilerMediaConcealed } from '../components/media-image-sources.ts';
 import { Button } from '../shadcn/button.tsx';
 import { cn } from '../utils.ts';
 
@@ -45,6 +46,7 @@ export function SpoilerBlur({
   onOpenChange,
 }: SpoilerBlurProps) {
   const scope = useContext(ReadingDisclosureScope);
+  const parentConcealed = useContext(SpoilerMediaConcealed);
   const identity = JSON.stringify([scope, gated, resetKey, disabled]);
   const { value: revealed, setValue: reveal } = useIncarnationState(identity, () => false);
   const id = useId();
@@ -77,7 +79,7 @@ export function SpoilerBlur({
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
-            if (canReveal?.() === false) return;
+            if (!event.currentTarget.isConnected || parentConcealed || canReveal?.() === false) return;
             event.currentTarget.focus({ preventScroll: true });
             reveal(!revealed);
             onOpenChange?.(!revealed);
@@ -98,7 +100,9 @@ export function SpoilerBlur({
           concealed && 'pointer-events-none opacity-70 blur-md select-none',
         )}
       >
-        {deferred ? (placeholder ?? <DeferredPreview />) : children}
+        <SpoilerMediaConcealed.Provider value={parentConcealed || concealed}>
+          {deferred ? (placeholder ?? <DeferredPreview />) : children}
+        </SpoilerMediaConcealed.Provider>
       </div>
     </div>
   );

@@ -36,6 +36,18 @@ export const SubjectReviewProfileContext = createContext<Readonly<Record<string,
 const disclosureClass =
   'w-fit cursor-pointer rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11';
 
+const reviewPreviewClass =
+  'line-clamp-6 max-w-prose text-base leading-relaxed whitespace-pre-line wrap-anywhere text-foreground';
+
+function reviewPreview(thread: CommunityThread) {
+  const text = thread.reviewBody
+    ? documentExcerpt(thread.reviewBody, 1040, { maxParagraphs: Infinity, paragraphSeparator: '\n', plain: true })
+    : { text: thread.summary, complete: !thread.reviewBodyTruncated };
+  // Empty paragraphs and embedded blank lines share the same six-line preview budget.
+  const previewText = text.text.replace(/\n\s*\n/gu, '\n');
+  return { previewText, complete: text.complete };
+}
+
 function ReviewPassage({
   thread,
   locale,
@@ -49,11 +61,7 @@ function ReviewPassage({
   retainDisclosure: boolean;
   actionEnd: RefObject<HTMLDivElement | null>;
 }) {
-  const text = thread.reviewBody
-    ? documentExcerpt(thread.reviewBody, 1040, { maxParagraphs: Infinity, paragraphSeparator: '\n', plain: true })
-    : { text: thread.summary, complete: !thread.reviewBodyTruncated };
-  // Empty paragraphs and embedded blank lines share the same six-line preview budget.
-  const previewText = text.text.replace(/\n\s*\n/gu, '\n');
+  const { previewText, complete } = reviewPreview(thread);
   const fullRef = useRef<HTMLDivElement>(null);
   const [collapseTarget, setCollapseTarget] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
@@ -64,7 +72,7 @@ function ReviewPassage({
   }, [collapseTarget]);
   const previewRef = useRef<HTMLParagraphElement>(null);
   const [clipped, setClipped] = useState<boolean>();
-  const canFit = text.complete && !retainDisclosure;
+  const canFit = complete && !retainDisclosure;
   useLayoutEffect(() => {
     const preview = previewRef.current;
     if (!preview) return;
@@ -97,7 +105,7 @@ function ReviewPassage({
             data-content-item-slot="preview"
             data-slot="subject-review-excerpt"
             className={cn(
-              'line-clamp-6 max-w-prose text-base leading-relaxed whitespace-pre-line wrap-anywhere text-foreground',
+              reviewPreviewClass,
               clipped && '[mask-image:linear-gradient(to_bottom,black_91%,transparent)]',
             )}
           >
@@ -197,17 +205,17 @@ function SubjectReviewBody({
     </ReviewPassage>
   );
 
-  return native?.presentation?.spoiler ? (
+  if (!native?.presentation?.spoiler) return content;
+  const { previewText } = reviewPreview(thread);
+  return (
     <SpoilerBlur
       label={m.subject_spoiler_show({}, options)}
       hideLabel={m.subject_spoiler_hide({}, options)}
       defer
-      placeholder={thread.summary ? <p className={previewClass}>{thread.summary}</p> : null}
+      placeholder={previewText ? <p className={reviewPreviewClass}>{previewText}</p> : null}
     >
       {content}
     </SpoilerBlur>
-  ) : (
-    content
   );
 }
 

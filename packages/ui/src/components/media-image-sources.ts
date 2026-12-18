@@ -1,4 +1,7 @@
-import { useCallback, useState } from 'react';
+import { createContext, useCallback, useState } from 'react';
+
+/** Preserve nested media frames without resolving their URLs inside a concealed reading. */
+export const SpoilerMediaConcealed = createContext(false);
 
 /**
  * What an image in a summary needs to render, shared by `MediaImage` and any component that draws an image of the

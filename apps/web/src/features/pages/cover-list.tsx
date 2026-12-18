@@ -136,7 +136,7 @@ function ItemCard({
         title={title}
         titleLang={item.label.lang}
         href={href}
-        cover={preview ? { ...cover, cover: null } : cover}
+        cover={cover}
         notes={notes}
         qualified={item.qualified ?? []}
         creditedSubject={
@@ -171,7 +171,7 @@ function ItemCard({
         {...(!preview && (!catalogue || catalogue.context.target) ? { href } : {})}
         title={title}
         {...(item.label.lang ? { titleLang: item.label.lang } : {})}
-        cover={preview ? { ...cover, cover: null } : cover}
+        cover={cover}
         secondary={
           !preview && catalogue?.context.state === 'ready' ? (
             <CatalogueSecondary context={catalogue.context} title={title} value={value} />
@@ -199,8 +199,11 @@ function ItemCard({
       resetKey={value.reader.spoilerLevel}
       label={value.spoilerShow}
       hideLabel={value.labels.spoilerHide ?? m.subject_spoiler_hide({}, { locale: value.locale as never })}
-      defer
-      placeholder={renderCard(true)}
+      defer={!credit || !!gatedDetails}
+      placeholder={credit && !gatedDetails ? undefined : renderCard(true)}
+      onOpenChange={(open) => {
+        if (!open) retireInspection?.();
+      }}
     >
       {card}
       {gatedDetails}
