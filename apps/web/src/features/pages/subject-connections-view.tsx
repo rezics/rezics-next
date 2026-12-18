@@ -251,7 +251,9 @@ function ConnectionsReading({
           (element.dataset.workStatement ?? element.dataset.connectionStatement) === target.focus &&
           (element.dataset.workHolder ?? element.dataset.connectionHolder) === target.holder,
       );
-      if (row) row.querySelector<HTMLElement>('a, summary')?.focus();
+      const concealed = row?.closest('[data-slot="spoiler-blur"][data-state="concealed"]');
+      if (concealed) concealed.querySelector<HTMLButtonElement>('[data-slot="spoiler-blur-toggle"]')?.focus();
+      else if (row) row.querySelector<HTMLElement>('a, summary')?.focus();
       else {
         setReturnMissing(true);
         setCompletion(m.character_work_return_missing({}, { locale: value.locale as never }));

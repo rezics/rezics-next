@@ -286,7 +286,8 @@ Full views use the same components with `paged: true`, which read one page and r
 continuation link.
 
 The platform declares credit roles in reading order, with principal jobs ahead of general
-contributors. A forward preview reuses the Subject read. For a full directory consisting only of
+contributors. The full forward contributor stream requests twelve rows to keep its multiple
+detailed jobs together within the existing native limit. A forward preview reuses the Subject read. For a full directory consisting only of
 paged Credits, `projectCreditDirectory` selects roles witnessed by the current disclosed preview
 or a positive relation count. A requested node or cursor preserves that role even when the
 preview is empty. An unavailable preview leaves the directory intact. Inverse Works directories

@@ -21,7 +21,7 @@ export function SpoilerBlur({ label, hideLabel, children }: SpoilerBlurProps) {
     <div
       data-slot="spoiler-blur"
       data-state={revealed ? 'revealed' : 'concealed'}
-      className={cn('relative isolate min-w-0', !revealed && 'overflow-clip')}
+      className={cn('relative isolate min-h-8 min-w-0', !revealed && 'overflow-clip')}
     >
       <Button
         data-slot="spoiler-blur-toggle"

@@ -20,6 +20,7 @@ function CreditExample(props: SpoilerBlurProps) {
             title={subject.title}
             href="#performer"
             density="small"
+            creditAvatar="person"
             cover={{ subject, cover: null, src: () => '' }}
             essentialCredit={props.children}
             onClick={(event) => {

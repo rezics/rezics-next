@@ -3,7 +3,8 @@ import { OverviewContext } from './overview-context';
 import { holderItems } from './overview-holder-items';
 import { CoverList } from './cover-list';
 import { CandidateValue } from './scalar-value';
-import { SpoilerGate } from './values';
+import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
+import { m } from '../../paraglide/messages.js';
 import { createConnectionWindow, connectionReturn } from './subject-connections-window';
 import { connectionReturnHref, withSubjectVisitReturn } from './subject-visit-navigation';
 import { relationTargetHref } from './edition-work';
@@ -76,9 +77,9 @@ function BoundCandidateValue(props: CharacterCandidateValueProps) {
 
 function BoundSpoilerGate({ label, hideLabel, children }: CharacterSpoilerGateProps) {
   return (
-    <SpoilerGate label={label} hideLabel={hideLabel}>
+    <SpoilerBlur label={label} hideLabel={hideLabel ?? m.subject_spoiler_hide()}>
       {children}
-    </SpoilerGate>
+    </SpoilerBlur>
   );
 }
 

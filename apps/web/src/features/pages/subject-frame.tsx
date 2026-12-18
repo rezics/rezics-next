@@ -506,8 +506,7 @@ export function SubjectViewPage({
     (streams.length > 0
       ? visibleStreams.every(({ props }) => emptyRoles.has(String(props.id)))
       : !page.page.document.content.length);
-  const ownHeading =
-    !emptyCredits && visibleStreams.length === 1 && !bookContents && !literaryEditions && !catalogueDetail;
+  const ownHeading = !credits && visibleStreams.length === 1 && !bookContents && !literaryEditions && !catalogueDetail;
   const ownContinuation = streams.length > 0 && catalogueDetail !== 'requirements';
   return (
     <div className="flex w-full min-w-0 flex-col gap-8">
@@ -545,7 +544,7 @@ export function SubjectViewPage({
           {credits ? (
             <CreditsPage
               key={JSON.stringify([page.page.subject, page.page.context?.id, page.locale, directory?.selected])}
-              label={ownHeading ? undefined : label}
+              label={label}
               locale={page.locale}
               actions={actions}
               showOrder={showOrder}
@@ -594,7 +593,7 @@ function CreditsPage({
   locale,
   children,
 }: {
-  label: string | undefined;
+  label: string;
   locale: string;
   actions?: ReactNode;
   showOrder: boolean;
@@ -611,11 +610,7 @@ function CreditsPage({
   );
   return (
     <CreditOrder value={order}>
-      {label ? (
-        <ViewHeadingActions label={label} actions={controls} />
-      ) : controls ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-2">{controls}</div>
-      ) : null}
+      <ViewHeadingActions label={label} actions={controls} />
       {children}
     </CreditOrder>
   );

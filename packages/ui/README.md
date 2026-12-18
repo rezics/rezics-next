@@ -414,7 +414,9 @@ mode, relation, edition and character tiles) follows one pattern:
 
 Use `essentialCredit` for a credit row with a subject link and independently linked qualifiers. At small
 density, the image uses a 48 px track beside the wrapping name and details. Even a name with no additional
-details keeps this row layout. Preserve the supplied cover ratio and suitability handling.
+details keeps this row layout. For a credited person or organization, pass `creditAvatar` to show a
+32 px portrait or company mark with shared initials when no image is supplied. Subject covers keep
+their supplied ratio. Both treatments honor the same suitability rules.
 
 A tile with progress takes `progress={{ value, label }}` and renders `ProgressRow` in its state line. A known fraction
 shows the bar and percentage on one line; unknown progress shows its position label without a bar. Pages do not build

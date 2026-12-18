@@ -45,7 +45,7 @@ test('shipped work and inverse credit views retain every released role and selec
         kind: direction === 'inverse' ? 'links' : 'relations',
         id: subject,
         property: entry.property,
-        limit: 8,
+        limit: direction === 'forward' && entry.property === 'schema:contributor' ? 12 : 8,
       });
     }
     expect(selectSubjectStream(entries, undefined, entries.at(-1)!.node)?.selected).toBe(entries.at(-1)!.node);

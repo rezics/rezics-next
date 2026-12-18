@@ -92,6 +92,8 @@ paths were unreached because Kernel never became ready. No reached product failu
 - **Credits acceptance** — Follow a book byline to [Credits](../subject-pages.md#credits-directory), compare
   the original and alphabetical orders, open a named role and inspect the translation on its own edition.
   Check the game team, software application and release, actor and voice pairings, and the Character return.
+  Check that the book's jobs have peer headings and one column of names, without per-name Sources links.
+  Reveal a blurred row once without navigating, then conceal it again without shifting the list.
   A hidden row cannot name a group or influence sorting. A continued or failed page retains its controls.
   The source includes Storybook examples and focused cases. Runtime acceptance remains unverified.
 

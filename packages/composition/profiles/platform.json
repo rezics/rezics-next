@@ -1557,7 +1557,7 @@
                 },
                 "direction": "forward",
                 "property": "schema:contributor",
-                "limit": 8,
+                "limit": 12,
                 "paged": true
               }
             }
@@ -2999,7 +2999,7 @@
                 },
                 "direction": "forward",
                 "property": "schema:contributor",
-                "limit": 8,
+                "limit": 12,
                 "paged": true
               }
             }
@@ -3781,7 +3781,7 @@
                 },
                 "direction": "forward",
                 "property": "schema:contributor",
-                "limit": 8,
+                "limit": 12,
                 "paged": true
               }
             }
@@ -6285,7 +6285,7 @@
                 },
                 "direction": "forward",
                 "property": "schema:contributor",
-                "limit": 8,
+                "limit": 12,
                 "paged": true
               }
             }
@@ -7726,7 +7726,7 @@
                 },
                 "direction": "forward",
                 "property": "schema:contributor",
-                "limit": 8,
+                "limit": 12,
                 "paged": true
               }
             }

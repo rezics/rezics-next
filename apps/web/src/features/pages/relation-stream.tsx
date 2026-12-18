@@ -2,7 +2,7 @@ import { nativePageMessage, PageReadState } from './page-read-state';
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { PAGE_GLOBAL_CONTEXT, isView } from '@rezics/composition';
+import { isView } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
@@ -12,7 +12,6 @@ import { subjectVisitReturn, workCastVisitReturn } from './subject-visit-navigat
 import { sessionQuery } from '../../session/query';
 import { isRecord } from './shared';
 import { CoverList } from './cover-list';
-import { ValueExplanationEntry } from '../catalogue/value-explanation-entry';
 import { creditVisit } from '../catalogue/credit-inspection/model';
 import {
   holderItems,
@@ -550,26 +549,6 @@ function StreamState({
       }
     : undefined;
   const options = { locale: value.locale as never };
-  const creditSource = (item: Item) => {
-    const credit = item.credit;
-    if (view !== 'credits' || item.gated || !credit?.statement.references.length) return;
-    return {
-      details: (
-        <ValueExplanationEntry
-          id={credit.holder}
-          property={credit.statement.property.id}
-          statement={credit.statement.id}
-          context={value.context?.id ?? PAGE_GLOBAL_CONTEXT}
-          {...(value.context?.population.kind === 'realm' ? { realm: value.context.population.id } : {})}
-          title={value.subjectLabel ?? value.unlabelled}
-          locale={value.locale}
-          label={m.subject_sources({}, options)}
-          returnTo={returnTo}
-          link={value.link}
-        />
-      ),
-    };
-  };
   const evidenceVisit =
     evidenceHref && visiblePage?.ok && visiblePage.read.kind === 'relations'
       ? (item: Item) => {
@@ -749,25 +728,48 @@ function StreamState({
     return null;
 
   const showContinuation = href && cursor && !retryWait;
-  const showRestart = base && (stopped || (visibleError && !retryWait) || !section.ok || readerUnavailable);
+  const showRestart =
+    base &&
+    ((view === 'credits' && !!pageCursor && !hasPrevious) ||
+      stopped ||
+      (visibleError && !retryWait) ||
+      !section.ok ||
+      readerUnavailable);
+  const directory = view === 'credits' && items.length > 0 && !castWindowReady;
+  const contributors =
+    directory &&
+    visiblePage?.ok &&
+    visiblePage.read.kind === 'relations' &&
+    visiblePage.read.property === 'schema:contributor';
+  const heading = (
+    <StreamHeading
+      level={headingLevel}
+      node={node}
+      id={`${node}-title`}
+      lang={titleLang}
+      className={
+        directory ? undefined : view === 'credits' ? 'text-base font-semibold' : 'text-2xl font-semibold tracking-tight'
+      }
+    >
+      {title}
+    </StreamHeading>
+  );
+  const previousCreditPage = view === 'credits' && !castWindowReady ? previousHref : undefined;
   return (
     <section
       id={node}
       data-slot="relation-stream"
       data-node={node}
-      aria-labelledby={`${node}-title`}
+      data-credit-stream={view === 'credits' ? '' : undefined}
+      {...(contributors ? { 'aria-label': title } : { 'aria-labelledby': `${node}-title` })}
       aria-busy={visiblePending}
-      className="min-w-0 space-y-4 scroll-mt-32"
+      className={cn(
+        'min-w-0 scroll-mt-32',
+        directory ? '@container' : 'space-y-4',
+        view === 'credits' && !directory && 'border-t border-border py-4',
+      )}
     >
-      <StreamHeading
-        level={headingLevel}
-        node={node}
-        id={`${node}-title`}
-        lang={titleLang}
-        className={view === 'credits' ? 'text-lg font-semibold' : 'text-2xl font-semibold tracking-tight'}
-      >
-        {title}
-      </StreamHeading>
+      {!directory && heading}
       {readerUnavailable ? (
         <p role="alert">{m.subject_relation_unavailable({}, options)}</p>
       ) : castWindowReady && (items.length > 0 || hasPrevious || returnState) ? (
@@ -798,18 +800,14 @@ function StreamState({
         />
       ) : items.length && (view === 'credits' || view === 'works') ? (
         <CreditList
-          contributors={
-            view === 'credits' &&
-            !!visiblePage?.ok &&
-            visiblePage.read.kind === 'relations' &&
-            visiblePage.read.property === 'schema:contributor'
-          }
+          contributors={!!contributors}
+          heading={directory ? heading : undefined}
           items={items}
           value={value}
           label={title}
           creditVisit={currentCreditVisit}
           returnTo={returnTo}
-          itemVisit={evidenceVisit ?? creditSource}
+          {...(evidenceVisit ? { itemVisit: evidenceVisit } : {})}
         />
       ) : items.length ? (
         <CoverList
@@ -874,8 +872,13 @@ function StreamState({
           )}
         </p>
       )}
-      {(showContinuation || showRestart) && (
-        <div className="flex flex-wrap items-center gap-5">
+      {(showContinuation || showRestart || previousCreditPage) && (
+        <div className={cn('flex flex-wrap items-center gap-3', directory && 'pb-4 @md:ps-[22%]')}>
+          {previousCreditPage && (
+            <a href={previousCreditPage} rel="prev" className={cn(buttonVariants({ variant: 'outline' }), actionClass)}>
+              {m.subject_connections_previous({}, options)}
+            </a>
+          )}
           {showContinuation && (
             <a
               data-slot="continue-group"
@@ -886,7 +889,11 @@ function StreamState({
               aria-describedby={`${node}-status`}
               className={cn(buttonVariants({ variant: 'outline' }), actionClass)}
             >
-              {visibleError ? m.subject_section_retry({}, options) : m.subject_section_more({ label: title }, options)}
+              {visibleError
+                ? m.subject_section_retry({}, options)
+                : view === 'credits'
+                  ? m.subject_connections_next({}, options)
+                  : m.subject_section_more({ label: title }, options)}
             </a>
           )}
           {showRestart && (

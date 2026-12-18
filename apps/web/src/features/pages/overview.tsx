@@ -353,7 +353,7 @@ export function statementItems(
         statement,
       );
       const originalCredit =
-        typeof property === 'string' && value.subject && (isCastProperty(property) || value.readingView === 'credits')
+        value.subject && isCastProperty(property)
           ? creditAssertion({
               subject: value.subject,
               property,

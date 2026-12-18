@@ -16,6 +16,7 @@ export const pageDefinitions = platformRegistry.components.map((component) => ({
 const rootClass = [
   'flex w-full flex-col gap-8 font-sans text-base text-foreground',
   'data-[density=compact]:gap-4',
+  '[&:has(>[data-credit-stream])]:gap-0',
   'data-[surface=cards]:[&>*]:rounded-lg',
   'data-[surface=cards]:[&>*]:bg-card data-[surface=cards]:[&>*]:text-card-foreground',
   'data-[surface=cards]:[&>*]:px-6 data-[surface=cards]:[&>*]:py-5',
@@ -256,10 +257,7 @@ function LinkGrid(props: Record<string, unknown>) {
             <a
               href={href}
               lang={label.lang}
-              className={cn(
-                buttonVariants({ variant: 'outline' }),
-                'ui-control w-full text-center',
-              )}
+              className={cn(buttonVariants({ variant: 'outline' }), 'ui-control w-full text-center')}
             >
               <span className="min-w-0 wrap-anywhere">{label.text}</span>
             </a>

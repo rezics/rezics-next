@@ -1,4 +1,4 @@
-import { createContext, useContext, type ComponentProps } from 'react';
+import { createContext, useContext, type ComponentProps, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { pagePositions, type PageOrder } from '../page-order';
 import { PageOrderSelect } from '../page-order-select';
@@ -22,6 +22,7 @@ export function CreditOrderSelect({
   return (
     <PageOrderSelect
       label={m.rw_collections_page_order({}, o)}
+      compact
       value={order}
       onChange={change}
       orders={[
@@ -67,25 +68,41 @@ export function contributorGroups(items: Item[]) {
   return { groups, other };
 }
 
+/** A role and its names form one row of the directory. Narrow containers stack the same reading order. */
+function CreditRole({ heading, children }: { heading: ReactNode; children: ReactNode }) {
+  return (
+    <div
+      data-slot="credit-role"
+      className="grid min-w-0 gap-y-2 border-t border-border py-3 @md:grid-cols-[22%_minmax(0,1fr)]"
+    >
+      <div className="min-w-0 pe-4 text-sm leading-5 font-semibold wrap-anywhere @md:pt-3">{heading}</div>
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
 export function CreditList({
   contributors,
   items,
+  heading,
   ...props
-}: ComponentProps<typeof CoverList> & { contributors: boolean }) {
+}: ComponentProps<typeof CoverList> & { contributors: boolean; heading?: ReactNode }) {
   const order = useContext(CreditOrder);
   const { value, label } = props;
   const list = (rows: Item[], role: string) => (
     <CoverList {...props} label={role} creditRole={role} items={orderedCredits(rows, order, value.locale)} />
   );
-  if (!contributors) return list(items, label);
+  const standard = (rows: Item[]) =>
+    heading ? <CreditRole heading={heading}>{list(rows, label)}</CreditRole> : list(rows, label);
+  if (!contributors) return standard(items);
   const { groups, other } = contributorGroups(items);
-  if (!groups.size) return list(items, label);
-  const remaining = m.subject_credit_other({}, { locale: value.locale as never });
+  if (!groups.size) return standard(items);
+  const Heading = heading ? 'h2' : 'h3';
   return (
-    <div className="min-w-0 space-y-5">
-      {Array.from(groups, ([key, { role, items: rows }]) => (
-        <div key={key} className="min-w-0 space-y-2">
-          <h3 lang={role.language} className="text-base font-semibold wrap-anywhere">
+    <div className={heading ? 'min-w-0' : 'min-w-0 space-y-4'}>
+      {Array.from(groups, ([key, { role, items: rows }]) => {
+        const job = (
+          <Heading lang={role.language} className="font-semibold wrap-anywhere">
             {role.subject ? (
               <value.link
                 href={relationTargetHref(role.subject, value.locale, value.context)}
@@ -96,16 +113,28 @@ export function CreditList({
             ) : (
               role.value
             )}
-          </h3>
-          {list(rows, role.value!)}
-        </div>
-      ))}
-      {other.length > 0 && (
-        <div className="min-w-0 space-y-2">
-          <h3 className="text-base font-semibold">{remaining}</h3>
-          {list(other, remaining)}
-        </div>
-      )}
+          </Heading>
+        );
+        return heading ? (
+          <CreditRole key={key} heading={job}>
+            {list(rows, role.value!)}
+          </CreditRole>
+        ) : (
+          <div key={key} className="min-w-0 space-y-1">
+            {job}
+            {list(rows, role.value!)}
+          </div>
+        );
+      })}
+      {other.length > 0 &&
+        (heading ? (
+          standard(other)
+        ) : (
+          <div className="min-w-0 space-y-1">
+            <h3 className="font-semibold">{m.subject_credit_other({}, { locale: value.locale as never })}</h3>
+            {list(other, label)}
+          </div>
+        ))}
     </div>
   );
 }
