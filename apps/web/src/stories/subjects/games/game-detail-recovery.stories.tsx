@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { GameDetail } from '../../../features/catalogue/game-reader/view';
+import { GameWork } from '../../../features/catalogue/game-reader/view';
 import { WorkReadingBinding } from '../../../features/pages/work-reading-binding';
 import { gameExample } from '../../../features/catalogue/game-reader/examples';
 import { getLocale } from '../../../paraglide/runtime';
@@ -37,7 +37,7 @@ function RecoveryExample({ scenario = 'inspection' }: { scenario?: Scenario }) {
           <h1 className="text-3xl font-semibold">Harbour game</h1>
           <QueryClientProvider client={client}>
             <WorkReadingBinding>
-              <GameDetail
+              <GameWork
                 {...fixture.address}
                 locale={locale}
                 realm="games"
@@ -56,7 +56,7 @@ function RecoveryExample({ scenario = 'inspection' }: { scenario?: Scenario }) {
   );
 }
 const meta = {
-  title: 'Subjects/Games/Game Detail Recovery',
+  title: 'Subjects/Games/Game Work Recovery',
   id: 'pages-catalogue-game-facts-recovery',
   component: RecoveryExample,
   parameters: {

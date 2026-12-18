@@ -56,6 +56,7 @@ function SoftwareShowcase({
         visitor={member ? 'Signed In' : 'Signed Out'}
         accountId={member ? accounts.accounts[0]!.id : undefined}
         credentialMode={member ? 'session' : anonymousReadMode}
+        audienceFixture={rich && current === 'available' && !artworkRetry ? 'software' : undefined}
         prepareFixture={prepare}
       />
     </SoftwareDemoContext.Provider>

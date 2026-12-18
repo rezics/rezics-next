@@ -122,7 +122,7 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     const { page } = readingOverviewExample(domain);
     const read = await renderPage(page, sources);
     const facts = read.querySelector(
-      `[data-slot="${domain === 'book' ? 'subject-summary' : domain === 'game' ? 'game-detail' : 'screen-profile-reader'}"]`,
+      `[data-slot="${domain === 'book' ? 'subject-summary' : domain === 'game' ? 'game-work' : 'screen-profile-reader'}"]`,
     )!;
     const ratings = read.getElementById('book-ratings-and-reviews')!;
     const reviews = read.querySelector('[data-slot="review-list"]')!;

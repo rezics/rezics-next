@@ -1,9 +1,10 @@
 import { createContext, useContext, type ComponentProps, type ReactNode } from 'react';
-import { CalendarDays, ChevronRight, Gamepad2 } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../../../paraglide/messages.js';
-import { FactRow, FactRows, FactValue } from '../../../pages/fact-rows';
+import { FactRow, FactValue } from '../../../pages/fact-rows';
 import type { WorkReadingLink } from '../../work-reading-port';
+import { WorkPublication } from '../../../pages/work-publication';
 import { spoilerLevel } from '../../../pages/shared';
 import type { GameReaderField, GameReaderReady } from '../model';
 import { GameFactValue } from './evidence';
@@ -17,12 +18,7 @@ export type GameDestinations = {
   requirements?: string | undefined;
 };
 
-export const GameLeadContext = createContext<ReactNode>(null);
-
-/** Only the live work detail can supply facts to the shared subject header. */
-export function GameLeadFacts() {
-  return useContext(GameLeadContext);
-}
+export const GameLeadContext = createContext<PreviewProps | null>(null);
 
 type PreviewProps = {
   page: GameReaderReady;
@@ -77,74 +73,37 @@ function PreviewValues({
   );
 }
 
-export function GameByline(props: PreviewProps) {
-  const visualNovel = props.page.public.subject.type === 'wd:Q689445';
-  const fields = previewFields(props, [
-    visualNovel ? 'schema:author' : 'wdt:P178',
-    'schema:datePublished',
-    'schema:gamePlatform',
+export function GameLeadFacts() {
+  const props = useContext(GameLeadContext);
+  if (!props) return null;
+  const [field] = previewFields(props, [
+    props.page.public.subject.type === 'wd:Q689445' ? 'schema:author' : 'wdt:P178',
   ]);
-  if (!fields.length) return null;
+  if (!field) return null;
   return (
-    <dl data-slot="game-lead-facts" className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-      {fields.map((field) => {
-        const creator = field.property === 'wdt:P178' || field.property === 'schema:author';
-        const Icon = field.date ? CalendarDays : Gamepad2;
-        return (
-          <div
-            key={field.property}
-            data-property={field.property}
-            className={cn('flex min-w-0 items-center gap-2', creator && 'w-full text-base font-medium')}
-          >
-            <dt className={creator ? 'sr-only' : 'shrink-0 text-muted-foreground'}>
-              {!creator && <Icon className="size-4" aria-hidden="true" />}
-              <span className="sr-only" lang={field.label.lang ?? undefined}>
-                {field.label.text}
-              </span>
-            </dt>
-            <dd className="min-w-0">
-              <PreviewValues
-                {...props}
-                field={field}
-                limit={creator ? 2 : 3}
-                href={creator ? props.destinations?.credits : props.destinations?.details}
-              />
-            </dd>
-          </div>
-        );
-      })}
-    </dl>
+    <div data-slot="game-lead-facts" data-property={field.property} className="min-w-0 text-base font-medium">
+      <PreviewValues {...props} field={field} href={props.destinations?.credits} />
+    </div>
   );
 }
 
-/** The overview only previews values. Each exact assertion and its qualifiers stay in the full facts. */
-export function GameCapabilities(props: PreviewProps) {
-  const fields = previewFields(props, [
-    'schema:publisher',
-    'schema:numberOfPlayers',
-    'wdt:P408',
-    'schema:inLanguage',
-    'schema:creativeWorkStatus',
-  ]);
-  if (!fields.length) return null;
+export function GamePublication() {
+  const props = useContext(GameLeadContext);
+  if (!props) return null;
+  const [platforms] = previewFields(props, ['schema:gamePlatform']);
+  const [date] = previewFields(props, ['schema:datePublished']);
+  const { grain } = props.page;
   return (
-    <FactRows data-slot="game-capabilities">
-      {fields.map((field) => (
-        <GameFactRow
-          key={field.property}
-          property={field.property}
-          label={field.label.text || m.subject_value_unlabelled({}, { locale: props.locale as never })}
-          labelLang={field.label.lang ?? undefined}
-          className="grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-x-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] [&_dt]:font-normal [&_dt]:text-muted-foreground [&_dt]:first-letter:uppercase"
-        >
-          <PreviewValues
-            {...props}
-            field={field}
-            href={field.property === 'schema:publisher' ? props.destinations?.credits : props.destinations?.details}
-          />
-        </GameFactRow>
-      ))}
-    </FactRows>
+    <WorkPublication
+      parts={
+        <div className="flex flex-wrap items-center gap-x-3">
+          {grain.text && <span lang={grain.lang ?? undefined}>{grain.text}</span>}
+          {platforms && <PreviewValues {...props} field={platforms} href={props.destinations?.editions} />}
+        </div>
+      }
+      dateLabel={m.work_overview_first_released({}, { locale: props.locale as never })}
+      published={date && <PreviewValues {...props} field={date} href={props.destinations?.details} />}
+    />
   );
 }
 

@@ -17,8 +17,8 @@ export function SafeNavigation({ id, locale, realm }: Address) {
   const active = useCallback(() => true, []);
   const heading = useCallback(() => {
     nav.current
-      ?.closest('[data-slot="game-detail"]')
-      ?.querySelector<HTMLHeadingElement>('[data-game-detail-heading]')
+      ?.closest('[data-slot="game-work"]')
+      ?.querySelector<HTMLHeadingElement>('[data-game-work-heading]')
       ?.focus();
   }, []);
   const focus = useReaderFocus(active, heading);

@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
+import { GamePublication } from './presentation';
 import { cn } from '@rezics/ui/utils';
 
 export const GameLeadMediaContext = createContext<ReactNode>(null);
@@ -19,6 +20,7 @@ export function GameLeadLayout({
   actions,
   menu,
   tags,
+  audience,
 }: {
   title: ReactNode;
   portrait: ReactNode;
@@ -28,6 +30,7 @@ export function GameLeadLayout({
   actions: ReactNode;
   menu?: ReactNode;
   tags?: ReactNode;
+  audience?: ReactNode;
 }) {
   const media = useContext(GameLeadMediaContext) ?? portrait;
   const play = useContext(GamePlayContext);
@@ -70,11 +73,13 @@ export function GameLeadLayout({
           {identity}
           {rating}
         </div>
-        <div className="min-w-0 space-y-3 text-[0.9375rem] leading-relaxed empty:hidden max-lg:order-last">
+        <div className="min-w-0 space-y-3 text-[0.9375rem] leading-relaxed empty:hidden max-lg:order-1">
           {summary}
           {tags}
+          <GamePublication />
         </div>
         {play}
+        {audience && <div className="order-last empty:hidden">{audience}</div>}
       </div>
     </header>
   );

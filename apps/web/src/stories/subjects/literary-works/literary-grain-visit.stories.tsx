@@ -76,6 +76,7 @@ function LiteraryVisit({
       credentialMode={visitor ? 'anonymous' : 'session'}
       path={subjectViewHref({ id, label }, locale, view)}
       prepareFixture={prepareFixture}
+      audienceFixture={state === 'rich' ? 'book' : undefined}
       ratingsFixture="subject-ratings-global"
     />
   );

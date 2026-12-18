@@ -1,22 +1,36 @@
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { m } from '../src/paraglide/messages.js';
-import { ScreenFactRows, screenPublicationYear } from '../src/features/catalogue/screen-overview-presentation';
-import {
-  anime,
-  animeRelease,
-  animeSeasons,
-  animeStatement,
-  animeSubjectMap,
-} from '../src/kernel/fixtures/anime-showcase';
+import { ScreenFactRows } from '../src/features/catalogue/screen-overview-presentation';
+import { WorkPublicationProvider, SubjectWorkPublication } from '../src/features/pages/work-publication';
+import type { SubjectPageData } from '../src/features/pages/page-model';
+import { animeRelease, animeSeasons, animeStatement } from '../src/kernel/fixtures/anime-showcase';
+import { defaultReader } from '../src/subject/reader';
+import type { Subject } from '../src/subject/types';
 
 const publication = 'schema:datePublished';
 
-test('Screen headline uses a unique admitted Gregorian year without exposing spoiler or unreleased statements', () => {
-  const subject = structuredClone(animeSubjectMap.get(anime.id)!);
-  expect(screenPublicationYear(subject, animeRelease, 'en')).toBe(2023);
-  expect(screenPublicationYear(animeSeasons[2]!, animeRelease, 'en')).toBeUndefined();
-  expect(screenPublicationYear(subject, undefined, 'en')).toBeUndefined();
+function headline(subject: Subject, digest = subject.release) {
+  const page: SubjectPageData = {
+    subject: subject.id,
+    profile: '',
+    template: { scope: 'type', key: subject.type },
+    document: { root: { props: {} }, content: [] },
+    reads: {},
+    catalogue: { state: 'released', type: subject.type, digest, definitions: animeRelease },
+  };
+  return renderToStaticMarkup(
+    <WorkPublicationProvider subject={subject} page={page} locale="en" reader={defaultReader}>
+      <SubjectWorkPublication typeLabel={undefined} />
+    </WorkPublicationProvider>,
+  );
+}
+
+test('the publication line preserves native precision and excludes unreleased, ambiguous or spoiler dates', () => {
+  const subject = structuredClone(animeSeasons[0]!);
+  expect(headline(subject)).toContain('April 2023');
+  expect(headline(animeSeasons[2]!)).toBe('');
+  expect(headline(subject, 'stale')).toBe('');
 
   const later = animeStatement(publication, {
     calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
@@ -24,16 +38,30 @@ test('Screen headline uses a unique admitted Gregorian year without exposing spo
     time: '+2024-03-00T00:00:00Z',
   });
   subject.statements[publication]!.push(later);
-  expect(screenPublicationYear(subject, animeRelease, 'en')).toBeUndefined();
+  expect(headline(subject)).not.toContain('<time');
   later.rank = 'preferred';
-  expect(screenPublicationYear(subject, animeRelease, 'en')).toBe(2024);
+  expect(headline(subject)).toContain('March 2024');
   later.qualifiers = [
     {
       property: { id: 'rezics:spoilerLevel', data_type: 'quantity' },
       value: { type: 'value', content: { amount: '+2', unit: '1' } },
     },
   ];
-  expect(screenPublicationYear(subject, animeRelease, 'en')).toBe(2023);
+  expect(headline(subject)).toContain('April 2023');
+});
+
+test('a manga series advertises only exact chapter quantities, never its volume count or a bounded estimate', () => {
+  const property = 'wdt:P2635';
+  const subject: Subject = { ...animeSeasons[0]!, type: 'schema:ComicSeries', statements: {} };
+  const chapters = { amount: '+96', unit: 'http://www.wikidata.org/entity/Q1980247' };
+  subject.statements[property] = [animeStatement(property, chapters)];
+  expect(headline(subject)).toContain('96 chapters');
+  subject.statements[property] = [
+    animeStatement(property, { amount: '+8', unit: 'http://www.wikidata.org/entity/Q1238720' }),
+  ];
+  expect(headline(subject)).toBe('');
+  subject.statements[property] = [animeStatement(property, { ...chapters, lowerBound: '+90' })];
+  expect(headline(subject)).toBe('');
 });
 
 test('Screen fact rows preserve separate value links and use a chevron only for the supplied full destination', () => {

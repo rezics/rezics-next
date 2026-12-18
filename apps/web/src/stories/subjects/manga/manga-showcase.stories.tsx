@@ -23,6 +23,7 @@ function MangaShowcase({
       credentialMode={member ? 'session' : 'anonymous'}
       previewNewTabs
       prepareFixture={prepareNarrativeShowcase}
+      audienceFixture="manga"
       ratingsFixture={entry === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
     />
   );

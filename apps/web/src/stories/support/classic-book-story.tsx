@@ -23,6 +23,7 @@ export function ClassicBookStory({ member = true, view = 'overview' }: { member?
       accountId={member ? accounts.accounts[0]!.id : undefined}
       credentialMode={member ? 'session' : 'anonymous'}
       path={subjectViewHref({ id, label: summary.label.value }, locale, view)}
+      audienceFixture="classic"
       ratingsFixture="subject-ratings-global"
     />
   );

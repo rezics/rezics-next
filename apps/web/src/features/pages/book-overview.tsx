@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { BookReadActionContext } from '../../books/reader/book-read-action-context';
-import { MetaLine } from '@rezics/ui/meta-line';
+import { WorkPublication } from './work-publication';
 import { ResourceDetails } from '../../resource-details';
 import { m } from '../../paraglide/messages.js';
 import { platformRegistry } from '@rezics/composition';
@@ -116,21 +116,13 @@ export function BookPublication({
   if (reading) formats.add(m.book_contents_web({}, o));
   const parts = [...formats];
   if (words !== undefined) parts.unshift(m.book_overview_words({ count: words }, o));
-  if (!parts.length && !published) return null;
   return (
-    <div data-slot="book-publication" className="space-y-1 text-sm leading-relaxed text-muted-foreground">
-      {parts.length > 0 && (
-        <p>
-          <MetaLine items={parts} />
-        </p>
-      )}
-      {published && (
-        <p className="flex flex-wrap items-baseline gap-x-2">
-          <span>{edition ? m.book_overview_published({}, o) : m.book_overview_first_published({}, o)}</span>
-          {published}
-        </p>
-      )}
-    </div>
+    <WorkPublication
+      parts={parts}
+      published={published}
+      dateLabel={edition ? m.book_overview_published({}, o) : m.book_overview_first_published({}, o)}
+      slot="book-publication"
+    />
   );
 }
 

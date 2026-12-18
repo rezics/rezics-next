@@ -1,7 +1,8 @@
-# Game and Visual Novel details
+# Game and visual novel works
 
-`GameDetail` keeps the selected artwork, title, studio or author, supplied date and platforms, synopsis, tags,
-rating, primary action and personal controls above the subject tabs. A supplied cover fills the artwork space when
+`GameWork` pairs artwork with the title, studio or author, rating, synopsis and tags. The type, platforms and
+first release date follow the tags. The play or download action and available player and wish-list counts
+remain above the tabs. A supplied cover fills the artwork space when
 there is no admitted gallery. On phones the title comes first, followed by the selected image and media chooser.
 The shared artwork inspector owns zoom, credits, suitability, retry and focus return. The route supplies the
 synopsis, tags, menu, library and rating controls and selects the body below this lead.
@@ -24,9 +25,9 @@ Decision: VN tag reading uses the Subject's exact pinned catalogue metadata, inc
 it shares tag admission with VideoGame and TVSeries rather than inferring metadata from the game’s active Release.
 
 Decision: exact destinations open in a new tab, preserving the source window; keyboard return restores its surviving
-opener, or the detail heading if the opener disappeared, without overriding moved focus.
+opener, or the work heading if the opener disappeared, without overriding moved focus.
 
-The mounted detail observes the existing session and exposure caches without starting another session read.
+The mounted work page observes the existing session and exposure caches without starting another session read.
 Decision: initial unknown session to signed-out or the source's matching reader, and undefined to the first prepared
 spoiler setting, preserve the same work reading, optional-section state and pending release request. Until preferences
 prepare, spoiler disclosure uses zero; closed spoiler gates unmount their evidence. The route's session serialization
@@ -185,13 +186,17 @@ Game identities and media use a UUID namespace distinct from the other routed fi
 Original CC0 cover illustrations and their WebP variants live in `.storybook/media/`; no provider recording is claimed.
 All installed tabs remain reachable. Native references use the reserved `north-quay.example` catalogue address.
 
-The integrated overview previews up to four releases from the current inverse window. An exact release name
-opens its own public subject. A separate system requirements link preserves the return address. The overview also
-previews up to five related expansions and a compact metadata list. The complete Releases, Credits, Relations,
-Requirements and Details views retain their route ownership. Empty and failed release windows never create
-invented offers. Edition comparison and association inspection share the live release window. The full work facts
-are available in a disclosure. Standalone fact examples show those same values immediately. An explicit
-current-assertion return opens the matching facts without opening Editions or comparison.
+The overview shows up to three edition cards. Each title leads to its exact REZICS release and the
+all-releases link opens the filterable `/editions` page. Explicit package selections match the current work,
+Context and admitted release. Show a package only when every included item is visible. An expansion relationship
+alone cannot imply inclusion. Without that selection, show admitted releases in native order, with their own
+platforms and artwork. The routed fixture supplies example contents and prices. The catalogue read supplies
+neither bundle prices nor checkout authority.
+
+The full Releases, Credits, Relations, Requirements and Details views retain their routes. In page tools the
+association inspector, release comparison and exact requirements links share the live release window.
+Current-assertion return exposes the matching work fact directly. Standalone fact examples show the same
+values immediately.
 
 Facts use a two-column rhythm where space permits and retain released property and related-Subject labels. Ordinary
 Gregorian dates use natural language at the supplied year/month/day precision; uncertainty, unsupported calendars and

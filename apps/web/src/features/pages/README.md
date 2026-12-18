@@ -672,7 +672,7 @@ builds and captures to the dev verifier; existing current-reader and episode-ret
 ### Routed Game reading
 
 The Game showcase uses the same generated `PageStory` route tree and provider boundary. `game-overview.ts` admits
-the planned inverse release window through the game detail component.
+the planned inverse release window through the game work component.
 An unavailable release section retains work facts and its exact retry address, while withheld admission removes both.
 Its independent synthetic fixture family supplies every internal catalogue destination and exact release return.
-Canonical entries and the source/deferred-verification decision live in the game detail owner README and web README.
+Canonical entries and the source/deferred-verification decision live in the game work owner README and web README.

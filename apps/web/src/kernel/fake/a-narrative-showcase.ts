@@ -33,6 +33,10 @@ const series = {
   ...item(1, mangaCatalogueStress.type, mangaCatalogueStress.label, [
     ...publication(),
     date('2021-08-19'),
+    fact('wdt:P2635', {
+      amount: `+${mangaCatalogueStress.volumeCount * mangaCatalogueStress.chaptersPerVolume}`,
+      unit: 'http://www.wikidata.org/entity/Q1980247',
+    }),
     fact('schema:keywords', id(25)),
     fact('schema:keywords', id(26)),
     synopsis(
@@ -70,8 +74,8 @@ const volumes = Array.from({ length: mangaCatalogueStress.volumeCount }, (_, ind
       ...(inArc
         ? [
             fact('rezics:storyArc', arc.id, [
-              snak('rezics:firstPart', String(index * 12 + 1)),
-              snak('rezics:lastPart', String(number * 12)),
+              snak('rezics:firstPart', String(index * mangaCatalogueStress.chaptersPerVolume + 1)),
+              snak('rezics:lastPart', String(number * mangaCatalogueStress.chaptersPerVolume)),
             ]),
             fact('schema:character', id(27), [position(1), snak('wdt:P518', arc.id)]),
             fact('schema:character', id(28), [position(2), snak('wdt:P518', arc.id)]),

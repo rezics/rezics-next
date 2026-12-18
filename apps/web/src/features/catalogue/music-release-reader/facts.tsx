@@ -7,7 +7,8 @@ import { m } from '../../../paraglide/messages.js';
 import { FactRow, FactRows, FactValue } from '../../pages/fact-rows';
 import { fieldLabel } from '../../pages/shared';
 import { SubjectListPreview } from '../../pages/subject-list-preview';
-import { screenQuantity } from '../screen-overview-presentation';
+import { workQuantity } from '../../pages/work-quantity';
+import { useWorkPublicationStatements } from '../../pages/work-publication';
 import { MusicFact } from '../music-overview';
 import { CandidateValue } from '../../pages/data';
 import { subjectHref } from '../../../subject/subject-href';
@@ -40,6 +41,7 @@ export function MusicReleaseFacts({
   const base = subjectHref({ id: page.identity.id, label: page.identity.label.text }, locale).href;
   const returnTo = musicReleaseReturnHref(current);
   const sources = profileSourceRecords(page.public.subject);
+  const publication = useWorkPublicationStatements(page.public.subject);
   const Link = (props: ComponentProps<'a'>) => (
     <a
       {...props}
@@ -77,7 +79,8 @@ export function MusicReleaseFacts({
   const additional: Ready['facts'] = [];
   const absent: Ready['facts'] = [];
   for (const fact of page.facts) {
-    if (featured(fact)) primary.push(fact);
+    const inLead = fact.statements.length > 0 && fact.statements.every((statement) => publication?.has(statement.id));
+    if (featured(fact) && !inLead) primary.push(fact);
     else if (fact.statements.length) additional.push(fact);
     else absent.push(fact);
   }
@@ -140,7 +143,7 @@ export function MusicReleaseFacts({
                     !Object.values(page.public.related[statement.value.content]?.labels ?? {}).some(Boolean) ? (
                     <p>{m.work_parts_unresolved({}, o)}</p>
                   ) : (
-                    (screenQuantity(statement, locale) ?? (
+                    (workQuantity(statement, locale) ?? (
                       <CandidateValue snak={statement} related={page.public.related} locale={locale} link={Link} />
                     ))
                   );

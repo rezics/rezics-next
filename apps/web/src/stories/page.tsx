@@ -1,3 +1,5 @@
+import { WorkAudienceProvider } from '../features/pages/work-audience';
+import { workAudienceFixtures } from './support/work-audience-fixture';
 import { StorySavedResources } from './support/story-saved-resources';
 import { NativeAccountsProvider } from '../settings/adapters/accounts-browser';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
@@ -155,6 +157,7 @@ export function PageStory({
   credentialMode = anonymousReadMode,
   ratings,
   ratingsFixture,
+  audienceFixture,
   labelsFixture,
   homeFeedFixture,
   prepareFixture,
@@ -168,6 +171,7 @@ export function PageStory({
   credentialMode?: ReadCredentialMode;
   ratings?: Ratings | RatingSources;
   ratingsFixture?: RatingsFixtureName;
+  audienceFixture?: keyof typeof workAudienceFixtures | undefined;
   labelsFixture?: Parameters<typeof selectLabelStory>[0];
   homeFeedFixture?: HomeFeedStory;
   prepareFixture?: PreparePageFixture;
@@ -288,7 +292,9 @@ export function PageStory({
     <RatingsPreviewContext.Provider value={ratings}>
       <QueryClientProvider client={visit.queryClient}>
         <StorySavedResources signedIn={visitor === 'Signed In'}>
-          <RouterProvider router={visit.router} />
+          <WorkAudienceProvider value={audienceFixture && workAudienceFixtures[audienceFixture]}>
+            <RouterProvider router={visit.router} />
+          </WorkAudienceProvider>
         </StorySavedResources>
         {limitation && <aside role="note">{limitation}</aside>}
       </QueryClientProvider>

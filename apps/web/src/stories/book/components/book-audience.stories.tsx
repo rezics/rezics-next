@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
-import { BookAudienceProvider, BookFriendsFollowing, BookReadingStatus } from '../../../features/pages/book-audience';
+import { BookAudienceProvider, BookFriendsFollowing } from '../../../features/pages/book-audience';
+import { WorkAudienceProvider, WorkAudienceStatus } from '../../../features/pages/work-audience';
 import { book, bookSparse } from '../../../kernel/fixtures/book-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { bookAudienceFixture } from '../../support/book-audience-fixture';
+import { workAudienceFixtures } from '../../support/work-audience-fixture';
 
 type Props = { sparse?: boolean; followedReaders?: boolean };
 
@@ -18,8 +20,10 @@ function AudienceExample({ sparse = false, followedReaders = false }: Props) {
     >
       <div className="mx-auto grid max-w-3xl gap-8 p-4">
         <h1 className="text-2xl font-semibold">{subject.label}</h1>
-        <BookReadingStatus subjectId={subject.id} locale={locale} />
-        <BookFriendsFollowing subjectId={subject.id} locale={locale} />
+        <WorkAudienceProvider value={workAudienceFixtures.book}>
+          <WorkAudienceStatus subjectId={subject.id} locale={locale} />
+        </WorkAudienceProvider>
+        <BookFriendsFollowing subjectId={subject.id} />
       </div>
     </BookAudienceProvider>
   );
@@ -44,10 +48,10 @@ type Story = StoryObj<typeof meta>;
 
 export const ReadersAndEmptyFriends: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
-    const status = canvas.getByRole('list', { name: 'Reading status' });
+    const status = canvas.getByRole('list', { name: m.work_audience_reading_status() });
     const numbers = new Intl.NumberFormat(getLocale());
-    await expect(within(status).getByText(numbers.format(1438) + ' people are currently reading')).toBeVisible();
-    await expect(within(status).getByText(numbers.format(4094) + ' people want to read')).toBeVisible();
+    await expect(within(status).getByText(m.work_audience_reading({ count: numbers.format(1438) }))).toBeVisible();
+    await expect(within(status).getByText(m.work_audience_want_to_read({ count: numbers.format(4094) }))).toBeVisible();
     const groups = status.querySelectorAll('[data-slot="avatar-group"]');
     await expect(groups).toHaveLength(2);
     for (const group of groups) await expect(group.querySelectorAll('[data-slot="avatar"]')).toHaveLength(3);
@@ -78,7 +82,7 @@ export const FollowedReaders: Story = {
 export const Sparse: Story = {
   args: { sparse: true },
   play: async ({ canvas }) => {
-    await expect(canvas.queryByRole('list', { name: 'Reading status' })).toBeNull();
+    await expect(canvas.queryByRole('list')).toBeNull();
     await expect(canvas.queryByRole('region', { name: 'Friends & Following' })).toBeNull();
   },
 };

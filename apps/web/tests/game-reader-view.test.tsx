@@ -12,8 +12,8 @@ import type {
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
-const { GameDetail } = await import('../src/features/catalogue/game-reader/view');
-const { GameLeadFacts } = await import('../src/features/catalogue/game-reader/reading/presentation');
+const { GameWork } = await import('../src/features/catalogue/game-reader/view');
+const { GameLeadFacts, GamePublication } = await import('../src/features/catalogue/game-reader/reading/presentation');
 const { isolatedWorkReading } = await import('../src/features/catalogue/work-reading-port');
 const { m } = await import('../src/paraglide/messages.js');
 
@@ -21,8 +21,8 @@ async function ui() {
   const mounted = await mountCatalogueReader();
   return {
     ...mounted,
-    render: (props: Parameters<typeof GameDetail>[0]) =>
-      mounted.renderContent(createElement(GameDetail, { ...props, reading: isolatedWorkReading })),
+    render: (props: Parameters<typeof GameWork>[0]) =>
+      mounted.renderContent(createElement(GameWork, { ...props, reading: isolatedWorkReading })),
   };
 }
 
@@ -60,6 +60,7 @@ test('the mounted lead lists independently linked companies and leaves hidden or
       <header>
         <h1>Harbour game</h1>
         <GameLeadFacts />
+        <GamePublication />
       </header>
     );
     const about = <div data-test-game-about="">Longer About reading</div>;
@@ -72,7 +73,9 @@ test('the mounted lead lists independently linked companies and leaves hidden or
     expect(companies[1]!.getAttribute('href')).toContain(second);
     expect(companies.every((link) => link.target === '_blank')).toBe(true);
     expect(mounted.host.textContent).not.toContain('Undisclosed studio');
-    expect(facts.querySelector('time')?.dateTime).toBe('2024-05');
+    expect(mounted.host.querySelector<HTMLTimeElement>('[data-slot="work-publication"] time')?.dateTime).toBe(
+      '2024-05',
+    );
     const options = mounted.host.querySelector('[data-slot="game-release-options"]')!;
     expect(options.querySelector('a')?.getAttribute('href')).toBe(editions);
     expect(options.previousElementSibling?.hasAttribute('data-test-game-about')).toBe(true);
@@ -695,7 +698,7 @@ test('edition and requirement links preserve the Realm on the exact public relea
   const mounted = await ui();
   try {
     const reader = (
-      <GameDetail
+      <GameWork
         {...fixture.address}
         locale="en"
         realm={realm}
@@ -712,7 +715,8 @@ test('edition and requirement links preserve the Realm on the exact public relea
     const preview = mounted.host.querySelector('[data-slot="game-edition-preview"] a');
     expect(preview?.getAttribute('href')).toBe(`${path}?realm=${realm}`);
     expect(mounted.host.querySelector(`a[href="${path}/release?realm=${realm}"]`)).not.toBeNull();
-    const requirements = mounted.host.querySelector('[data-slot="game-edition-preview"] a[href*="/requirements"]');
+    expect(mounted.host.querySelector('[data-slot="game-edition-preview"] a[href*="/requirements"]')).toBeNull();
+    const requirements = mounted.host.querySelector('[data-slot="game-release-destination"] a[href*="/requirements"]');
     expect(requirements?.getAttribute('href')).toContain(`${path}/requirements?realm=${realm}`);
   } finally {
     await mounted.close();

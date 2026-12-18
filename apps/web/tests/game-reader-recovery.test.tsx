@@ -12,7 +12,7 @@ import type {
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
-const { GameDetail } = await import('../src/features/catalogue/game-reader/view');
+const { GameWork } = await import('../src/features/catalogue/game-reader/view');
 const { isolatedWorkReading } = await import('../src/features/catalogue/work-reading-port');
 const { m } = await import('../src/paraglide/messages.js');
 
@@ -31,13 +31,13 @@ async function ui() {
   const root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['session'], { state: 'signed-out' });
-  const render = async (props: Parameters<typeof GameDetail>[0]) => {
+  const render = async (props: Parameters<typeof GameWork>[0]) => {
     await act(async () => {
       root.render(
         createElement(
           QueryClientProvider,
           { client },
-          createElement(GameDetail, { ...props, reading: isolatedWorkReading }),
+          createElement(GameWork, { ...props, reading: isolatedWorkReading }),
         ),
       );
     });

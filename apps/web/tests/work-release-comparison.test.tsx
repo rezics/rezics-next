@@ -14,7 +14,7 @@ import type { GameReaderTransport } from '../src/features/catalogue/game-reader/
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
-const { GameDetail } = await import('../src/features/catalogue/game-reader/view');
+const { GameWork } = await import('../src/features/catalogue/game-reader/view');
 const { isolatedWorkReading } = await import('../src/features/catalogue/work-reading-port');
 const { m } = await import('../src/paraglide/messages.js');
 
@@ -63,7 +63,7 @@ async function mounted() {
         createElement(
           QueryClientProvider,
           { client },
-          createElement(GameDetail, {
+          createElement(GameWork, {
             ...fixture.address,
             locale: 'en',
             realm: 'games',

@@ -155,7 +155,9 @@ type Options = {
         typeLabel: string | undefined;
         summary: ReactNode;
         tags: ReactNode;
+        audience: ReactNode;
         destinations: ReactNode;
+        workPublication: ReactNode;
         menu: ReactNode;
         creditsHref: string | undefined;
         reviewCount: ReactNode;
@@ -169,6 +171,7 @@ type Options = {
     | {
         audience: ReactNode;
         destinations: ReactNode;
+        workPublication: ReactNode;
         body: ReactNode;
         creditsHref: string | undefined;
         reviewCount: ReactNode;
@@ -618,7 +621,7 @@ function subjectHeader(
         }
       >
         {options.bookLead.body}
-        {publication}
+        {options.bookLead.workPublication ?? publication}
         {options.bookLead.destinations}
         {options.bookLead.audience}
         <CharacterRelationshipsSlot
@@ -683,6 +686,7 @@ function subjectHeader(
           identity={<GameLeadFacts />}
           summary={detail.summary}
           tags={detail.tags}
+          audience={detail.audience}
           rating={rating}
           actions={actions}
         />
@@ -698,7 +702,7 @@ function subjectHeader(
           <>
             {heading}
             {software ? <SoftwareDeveloperLine subject={subject.id}>{byline}</SoftwareDeveloperLine> : credit}
-            {facts.length > 0 && (
+            {!detail.workPublication && facts.length > 0 && (
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
                 {facts.map((fact, index) => (
                   <span key={index}>{fact}</span>
@@ -720,7 +724,9 @@ function subjectHeader(
       >
         {detail.summary}
         {detail.tags}
+        {detail.workPublication}
         {detail.destinations}
+        {detail.audience}
       </SubjectDetailLead>
     );
   }

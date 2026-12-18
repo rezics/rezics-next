@@ -85,7 +85,9 @@ import { typeExtends } from './type-inheritance';
 import { RatingControlContext } from './subject-ratings-view';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { WorkRatingSourcesProvider } from './work-rating-sources';
-import { BookFriendsFollowing, BookReadingStatus } from './book-audience';
+import { BookFriendsFollowing } from './book-audience';
+import { WorkAudienceStatus } from './work-audience';
+import { WorkPublicationProvider, SubjectWorkPublication, isPublicationWork } from './work-publication';
 import { BookOverviewSimilar } from './book-overview-similar';
 import { LiterarySeriesPreview } from '../catalogue/literary-reader/series-preview';
 import { BookRatingProvider, BookRatingsAuthoring, DetailRatingInvitation } from './book-ratings-authoring';
@@ -766,7 +768,7 @@ export function SubjectPage({
     const target =
       document.querySelector<HTMLElement>('[data-game-return-restart]') ??
       document.querySelector<HTMLElement>('[data-game-correction-entry]') ??
-      document.querySelector<HTMLElement>('[data-slot="game-detail"] h2') ??
+      document.querySelector<HTMLElement>('[data-slot="game-work"] h2') ??
       document.querySelector<HTMLElement>('main h1');
     if (!target) return;
     if (!target.matches('input, select, textarea, button, a')) target.tabIndex = -1;
@@ -1229,7 +1231,9 @@ export function SubjectPage({
     tabs?.length && tabLabels
       ? {
           tabs,
-          labels: tabLabels,
+          labels: semanticProfiles?.gameReader
+            ? { ...tabLabels, names: { ...tabLabels.names, editions: tabLabels.names.releases } }
+            : tabLabels,
           locale,
           realm,
           returnTo: visitReturn,
@@ -1447,7 +1451,7 @@ export function SubjectPage({
           </WorkRatingSourcesProvider>
         </NativeDisclosure>
       )}
-      {readingDomain === 'book' && read && <BookFriendsFollowing subjectId={read.subject.id} locale={locale} />}
+      {readingDomain === 'book' && read && <BookFriendsFollowing subjectId={read.subject.id} />}
       <CompositionRender
         document={readingParts.reviews}
         definitions={pageDefinitions}
@@ -1564,12 +1568,24 @@ export function SubjectPage({
         {m.subject_work_tags_unavailable({}, { locale: locale as never })}
       </p>
     ));
+  const workTypeLabel =
+    read && vocabulary && !peopleFamily
+      ? fieldLabel(pageText(vocabulary.types[read.subject.type]?.labels, locale), locale).text
+      : undefined;
+  const workPublication =
+    detailTop && read && isPublicationWork(read.subject.type) ? (
+      <SubjectWorkPublication typeLabel={workTypeLabel} />
+    ) : null;
+  const audience = detailTop && read && !peopleFamily && page.context?.population.kind !== 'realm' && (
+    <WorkAudienceStatus subjectId={read.subject.id} locale={locale} />
+  );
   const bookLead = bookParts
     ? {
         creditsHref: viewHref('credits'),
         reviewCount,
         destinations: factLinks,
-        audience: read && <BookReadingStatus subjectId={read.subject.id} locale={locale} />,
+        workPublication,
+        audience,
         edition: bookEdition,
         showRatings: () => select('overview'),
         menu: (
@@ -1672,10 +1688,9 @@ export function SubjectPage({
     detailTop && read && !bookTop
       ? {
           family,
-          typeLabel:
-            vocabulary && !readingDomain && !peopleFamily
-              ? fieldLabel(pageText(vocabulary.types[read.subject.type]?.labels, locale), locale).text
-              : undefined,
+          typeLabel: !readingDomain ? workTypeLabel : undefined,
+          workPublication,
+          audience,
           follow: !!peopleFamily && !!actions,
           showScore: !!workVisit || placesType(composition.remaining.content, 'RatingSummary'),
           showLibrary:
@@ -1931,7 +1946,7 @@ export function SubjectPage({
       )}
     </div>
   );
-  function renderDetailPanels(gameBody?: ReactNode): ReactNode {
+  function renderDetailPanels(gameBody?: ReactNode, gameTools?: ReactNode): ReactNode {
     return (
       <SubjectDetailTabs
         key={detailScope}
@@ -2379,6 +2394,7 @@ export function SubjectPage({
         )}
         {readingLayout ? (
           <ReadingOverviewTools locale={locale}>
+            {gameTools}
             {detailTop && discoveryLinks}
             {!software && !peopleFamily && !readingOverview && (
               <CharacterAssociationBridge source={page}>{connections}</CharacterAssociationBridge>
@@ -2430,142 +2446,152 @@ export function SubjectPage({
     <DefaultReaderProvider>
       <SubjectArtworkSession locale={locale}>
         <ReadingDomainContext.Provider value={readingDomain}>
-          <SubjectDetailContext.Provider value={detailTop}>
-            <BookOverviewContext.Provider value={readingOverview || detailTop}>
-              <PageHost
-                actions={
-                  page.account ? (
-                    <>
-                      {renderedActions}
-                      {accountActions}
-                    </>
-                  ) : null
-                }
-                afterHeader={header ? afterHeader : null}
-              >
-                <PageData
-                  pageSource={page}
-                  propertyLabels={
-                    page.catalogue?.state === 'released' ? page.catalogue.definitions?.properties : undefined
-                  }
-                  editionTranslator={editionTranslator}
-                  bookLead={bookLead}
-                  locale={locale}
-                  readingView={view}
-                  reviewsHref={viewHref('reviews')}
-                  software={software}
-                  detailsHref={bookOverview ? undefined : viewHref('details')}
-                  detailLead={detailLead}
-                  {...(contentLanguage ? { contentLanguage } : {})}
-                  subject={page.subject}
-                  subjectType={detailIdentity?.subject.type ?? read?.subject.type}
-                  {...(currentHref !== undefined ? { currentHref } : {})}
-                  listTarget={
-                    page.account
-                      ? { account: page.account.handle, ...(view ? { view } : {}) }
-                      : page.subject
-                        ? {
-                            subject: page.subject,
-                            ...(view ? { view } : {}),
-                            ...(page.context?.population.kind === 'realm' ? { realm: page.context.population.id } : {}),
-                          }
-                        : undefined
-                  }
-                  pageTarget={
-                    page.account
-                      ? { account: page.account.handle, ...(view ? { view } : {}) }
-                      : page.subject
-                        ? {
-                            subject: page.subject,
-                            ...(view ? { view } : {}),
-                            ...(realm ? { realm } : {}),
-                          }
-                        : undefined
-                  }
-                  {...(subjectLabel !== undefined ? { subjectLabel } : {})}
-                  {...(read ? { subjectLabel: subjectPageTitle(page, locale) } : {})}
-                  {...(page.account ? { account: page.account } : {})}
-                  accountProfile={page.accountProfileSource ? pageProfile(page) : undefined}
-                  {...(operator ? { operator } : {})}
-                  {...(base ? { base } : {})}
-                  document={page.document}
-                  selectedStream={page.streams?.selected}
-                  streamDocument={
-                    view === 'relations' && detailIdentity
-                      ? renderedDocument
-                      : page.streams?.selected
-                        ? selectedDocument
-                        : undefined
-                  }
-                  reads={page.reads}
-                  context={page.context}
-                  {...(realm !== undefined ? { realm } : {})}
-                  {...(page.viewer && 'state' in page.viewer ? { viewer: page.viewer } : {})}
-                  {...(page.catalogue?.digest ? { releaseDigest: page.catalogue.digest } : {})}
-                  cacheReader={page.requestedReader}
-                  continuation={page.continuation}
-                  messages={messages}
-                  link={ContextLink}
-                  {...(reader ? { reader } : {})}
-                  {...(typeLabel ? { typeLabel } : {})}
-                  {...(ratio ? { ratio } : {})}
-                  {...(relations ? { relations } : {})}
-                  {...(page.catalogue?.directions !== undefined ? { directions: page.catalogue.directions } : {})}
-                  {...(!page.account && {
-                    headerActions: (
+          <WorkPublicationProvider
+            subject={detailTop ? read?.subject : undefined}
+            related={read?.related}
+            page={page}
+            reader={publicationReader}
+            locale={locale}
+          >
+            <SubjectDetailContext.Provider value={detailTop}>
+              <BookOverviewContext.Provider value={readingOverview || detailTop}>
+                <PageHost
+                  actions={
+                    page.account ? (
                       <>
                         {renderedActions}
-                        {!detailTop && citationExport}
+                        {accountActions}
                       </>
-                    ),
-                  })}
+                    ) : null
+                  }
+                  afterHeader={header ? afterHeader : null}
                 >
-                  <div
-                    data-shell-layout={software || gameOverview ? 'wide' : undefined}
-                    data-software-layout={software ? '' : undefined}
-                    className={cn(
-                      'flex w-full flex-col gap-8',
-                      (gameOverview || software) && 'mx-auto max-w-[78rem] px-4 sm:px-6 sm:pt-2',
-                    )}
+                  <PageData
+                    pageSource={page}
+                    propertyLabels={
+                      page.catalogue?.state === 'released' ? page.catalogue.definitions?.properties : undefined
+                    }
+                    editionTranslator={editionTranslator}
+                    bookLead={bookLead}
+                    locale={locale}
+                    readingView={view}
+                    reviewsHref={viewHref('reviews')}
+                    software={software}
+                    detailsHref={bookOverview ? undefined : viewHref('details')}
+                    detailLead={detailLead}
+                    {...(contentLanguage ? { contentLanguage } : {})}
+                    subject={page.subject}
+                    subjectType={detailIdentity?.subject.type ?? read?.subject.type}
+                    {...(currentHref !== undefined ? { currentHref } : {})}
+                    listTarget={
+                      page.account
+                        ? { account: page.account.handle, ...(view ? { view } : {}) }
+                        : page.subject
+                          ? {
+                              subject: page.subject,
+                              ...(view ? { view } : {}),
+                              ...(page.context?.population.kind === 'realm'
+                                ? { realm: page.context.population.id }
+                                : {}),
+                            }
+                          : undefined
+                    }
+                    pageTarget={
+                      page.account
+                        ? { account: page.account.handle, ...(view ? { view } : {}) }
+                        : page.subject
+                          ? {
+                              subject: page.subject,
+                              ...(view ? { view } : {}),
+                              ...(realm ? { realm } : {}),
+                            }
+                          : undefined
+                    }
+                    {...(subjectLabel !== undefined ? { subjectLabel } : {})}
+                    {...(read ? { subjectLabel: subjectPageTitle(page, locale) } : {})}
+                    {...(page.account ? { account: page.account } : {})}
+                    accountProfile={page.accountProfileSource ? pageProfile(page) : undefined}
+                    {...(operator ? { operator } : {})}
+                    {...(base ? { base } : {})}
+                    document={page.document}
+                    selectedStream={page.streams?.selected}
+                    streamDocument={
+                      view === 'relations' && detailIdentity
+                        ? renderedDocument
+                        : page.streams?.selected
+                          ? selectedDocument
+                          : undefined
+                    }
+                    reads={page.reads}
+                    context={page.context}
+                    {...(realm !== undefined ? { realm } : {})}
+                    {...(page.viewer && 'state' in page.viewer ? { viewer: page.viewer } : {})}
+                    {...(page.catalogue?.digest ? { releaseDigest: page.catalogue.digest } : {})}
+                    cacheReader={page.requestedReader}
+                    continuation={page.continuation}
+                    messages={messages}
+                    link={ContextLink}
+                    {...(reader ? { reader } : {})}
+                    {...(typeLabel ? { typeLabel } : {})}
+                    {...(ratio ? { ratio } : {})}
+                    {...(relations ? { relations } : {})}
+                    {...(page.catalogue?.directions !== undefined ? { directions: page.catalogue.directions } : {})}
+                    {...(!page.account && {
+                      headerActions: (
+                        <>
+                          {renderedActions}
+                          {!detailTop && citationExport}
+                        </>
+                      ),
+                    })}
                   >
-                    {gameOverview ? (
-                      <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
-                        <SubjectCommunityContext.Provider
-                          value={page.community ? { ...page.community, queryKey: communityQueryKey } : undefined}
+                    <div
+                      data-shell-layout={software || gameOverview ? 'wide' : undefined}
+                      data-software-layout={software ? '' : undefined}
+                      className={cn(
+                        'flex w-full flex-col gap-8',
+                        (gameOverview || software) && 'mx-auto max-w-[78rem] px-4 sm:px-6 sm:pt-2',
+                      )}
+                    >
+                      {gameOverview ? (
+                        <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
+                          <SubjectCommunityContext.Provider
+                            value={page.community ? { ...page.community, queryKey: communityQueryKey } : undefined}
+                          >
+                            <SubjectCommunityVerificationContext.Provider value={verification}>
+                              {gameOverview}
+                            </SubjectCommunityVerificationContext.Provider>
+                          </SubjectCommunityContext.Provider>
+                        </SubjectCommunityRefreshContext.Provider>
+                      ) : overview &&
+                        read?.subject.type === gameReleaseType &&
+                        !page.account &&
+                        !read.account &&
+                        read.subject.context === factsContext &&
+                        releasedDefinitions &&
+                        page.catalogue?.digest ? (
+                        <GameReleaseLinks
+                          source={page}
+                          reader={page.requestedReader ?? null}
+                          realm={realm}
+                          spoiler={reader && reader !== defaultReader ? reader.spoilerLevel : undefined}
+                          subject={read.subject}
+                          locale={locale}
+                          digest={page.catalogue.digest}
+                          definitions={releasedDefinitions}
                         >
-                          <SubjectCommunityVerificationContext.Provider value={verification}>
-                            {gameOverview}
-                          </SubjectCommunityVerificationContext.Provider>
-                        </SubjectCommunityContext.Provider>
-                      </SubjectCommunityRefreshContext.Provider>
-                    ) : overview &&
-                      read?.subject.type === gameReleaseType &&
-                      !page.account &&
-                      !read.account &&
-                      read.subject.context === factsContext &&
-                      releasedDefinitions &&
-                      page.catalogue?.digest ? (
-                      <GameReleaseLinks
-                        source={page}
-                        reader={page.requestedReader ?? null}
-                        realm={realm}
-                        spoiler={reader && reader !== defaultReader ? reader.spoilerLevel : undefined}
-                        subject={read.subject}
-                        locale={locale}
-                        digest={page.catalogue.digest}
-                        definitions={releasedDefinitions}
-                      >
-                        {overviewHeader}
-                      </GameReleaseLinks>
-                    ) : (
-                      overviewHeader
-                    )}
-                    {!gameOverview && renderDetailPanels()}
-                  </div>
-                </PageData>
-              </PageHost>
-            </BookOverviewContext.Provider>
-          </SubjectDetailContext.Provider>
+                          {overviewHeader}
+                        </GameReleaseLinks>
+                      ) : (
+                        overviewHeader
+                      )}
+                      {!gameOverview && renderDetailPanels()}
+                    </div>
+                  </PageData>
+                </PageHost>
+              </BookOverviewContext.Provider>
+            </SubjectDetailContext.Provider>
+          </WorkPublicationProvider>
         </ReadingDomainContext.Provider>
         {renderJsonLd && jsonLd !== undefined && (
           <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: jsonLd }} />

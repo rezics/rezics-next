@@ -7,7 +7,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
 
-function VisualNovelDetail() {
+function VisualNovelWork() {
   const locale = getLocale();
   const prepare = useMemo(() => () => prepareGameShowcase('rich', 'show'), []);
   const label = gameSummary(visualNovel.id, locale).label.value;
@@ -19,15 +19,16 @@ function VisualNovelDetail() {
       previewNewTabs
       path={subjectHref({ id: visualNovel.id, label }, locale).href}
       prepareFixture={prepare}
+      audienceFixture="game"
       ratingsFixture="subject-ratings-empty"
     />
   );
 }
 
 const meta = {
-  title: 'Subjects/Visual Novels/Visual Novel Details',
+  title: 'Subjects/Visual Novels/Works',
   id: 'pages-library-visual-novel-detail',
-  component: VisualNovelDetail,
+  component: VisualNovelWork,
   parameters: {
     layout: 'fullscreen',
     docs: {
@@ -37,7 +38,7 @@ const meta = {
       },
     },
   },
-} satisfies Meta<typeof VisualNovelDetail>;
+} satisfies Meta<typeof VisualNovelWork>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

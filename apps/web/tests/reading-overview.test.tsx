@@ -37,7 +37,7 @@ const [
   { SubjectPage },
   { SubjectLibrarySlot },
   { RatingsPreviewContext },
-  { GameDetail },
+  { GameWork },
   { ScreenProfileReader },
   { ScreenReadingBoundary },
   { WorkReadingBinding },
@@ -478,7 +478,7 @@ test('compact Game and Anime details keep their native facts, natural dates and 
     <QueryClientProvider client={gameClient}>
       <ReadingOverviewContext.Provider value={true}>
         <WorkReadingBinding>
-          <GameDetail
+          <GameWork
             {...game.address}
             locale="en"
             source={game}

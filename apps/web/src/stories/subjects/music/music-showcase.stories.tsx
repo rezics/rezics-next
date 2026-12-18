@@ -15,6 +15,7 @@ function MusicShowcase({ entry = 'album', member = false }: { entry?: keyof type
       {...(member ? { accountId: accounts.accounts[0]!.id } : {})}
       credentialMode={member ? 'session' : 'anonymous'}
       previewNewTabs
+      audienceFixture="music"
       ratingsFixture={entry === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
     />
   );

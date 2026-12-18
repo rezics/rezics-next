@@ -52,7 +52,9 @@ import { sumCounts } from '../count';
 import { CAST_PROPERTIES } from '../../subject/cast';
 import { relationPreviewCount } from '../pages/subject-relations-preview';
 import { defaultReader } from '../../subject/reader';
-import { ScreenDetailDestination, ScreenFactRows, screenQuantity } from './screen-overview-presentation';
+import { workQuantity } from '../pages/work-quantity';
+import { useWorkPublicationStatements } from '../pages/work-publication';
+import { ScreenDetailDestination, ScreenFactRows } from './screen-overview-presentation';
 
 const castPreviewLimit = 6;
 const castProperties = new Set<string>(CAST_PROPERTIES);
@@ -244,7 +246,7 @@ function ScreenOccurrence({
         />
       ) : (
         <>
-          {(inline && screenQuantity(statement, locale)) || (
+          {(inline && workQuantity(statement, locale)) || (
             <ScreenPart part={statement} read={read} locale={locale} link={link} />
           )}
           {roleList}
@@ -544,6 +546,7 @@ export function ScreenProfileReader({
   returnNotice?: boolean;
 } & ScreenOverviewDestinations) {
   const Link = link;
+  const publication = useWorkPublicationStatements(publicRead?.subject);
   const visit: ScreenReaderVisit = screenReaderVisit({
     locale,
     ...(publicRead !== undefined ? { public: publicRead } : {}),
@@ -635,7 +638,7 @@ export function ScreenProfileReader({
       const group = release?.properties[field.property]?.relation?.group;
       const href = group === 'appearance' ? charactersHref : group === 'credit' ? creditsHref : undefined;
       const values = statements.filter((statement) => {
-        if (statement.rank === 'deprecated') return false;
+        if (statement.rank === 'deprecated' || publication?.has(statement.id)) return false;
         const { content } = statement.value;
         return (
           statement.property.data_type !== 'wikibase-item' ||

@@ -873,7 +873,10 @@ Fixtures live independently in `kernel/fixtures/game-showcase.ts` and `kernel/fa
 
 Canonical Game entries for the existing publisher:
 
-- `pages-library-games--main` opens the populated **Subjects → Games → Game Details** page.
+- `pages-library-games--main` opens the populated **Subjects → Games → Works** overview.
+  Its player and wish-list counts, included items and prices are synthetic. The linked titles lead to
+  actual REZICS routes. No fixture grants ownership or starts checkout.
+- `pages-library-games--releases` opens the separate, filterable catalogue of all six releases.
 - `pages-library-games--series`, `--game-release` and `--expansion` open the series, exact release and add-on.
 - `pages-library-visual-novel-detail--main` shows the same layout for a visual novel.
 - The [routed examples](../../docs/development/detail-page-story-acceptance.md#routed-subject-examples) cover
@@ -886,7 +889,7 @@ Canonical Game entries for the existing publisher:
 
 Entries have no automatic tab/history traversal and do not pin viewport, theme or locale. Separate Game interaction
 examples are linked in their story documentation. The existing publisher owns deployment; these IDs are stable.
-See the [game detail contract](src/features/catalogue/game-reader/README.md#routed-product-visit) for fixture ownership
+See the [game work contract](src/features/catalogue/game-reader/README.md#routed-product-visit) for fixture ownership
 and [review publication cadence](../../docs/development/storybook.md#review-publication-cadence) for publishing and
 deferred verification. Source completion does not claim mounted or deployed acceptance.
 

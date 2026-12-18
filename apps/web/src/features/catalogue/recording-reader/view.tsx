@@ -12,7 +12,8 @@ import { FactRows, FactRow, FactValue } from '../../pages/fact-rows';
 import { OverviewSection } from '../../pages/overview-section';
 import { fieldLabel } from '../../pages/shared';
 import { MusicFact, MusicList } from '../music-overview';
-import { screenQuantity } from '../screen-overview-presentation';
+import { workQuantity } from '../../pages/work-quantity';
+import { useWorkPublicationStatements } from '../../pages/work-publication';
 import { CandidateValue } from '../../pages/data';
 import { OverviewContext } from '../../pages/overview-context';
 import { ReadingOverviewContext } from '../../pages/reading-overview';
@@ -135,7 +136,7 @@ function valueContent({
       <span className="text-muted-foreground">{m.subject_value_unlabelled({}, options(locale))}</span>
     );
   } else {
-    value = screenQuantity(fact, locale) ?? (
+    value = workQuantity(fact, locale) ?? (
       <CandidateValue snak={fact} related={read.related} locale={locale} link={link} subject={read.subject.id} />
     );
   }
@@ -195,26 +196,15 @@ function FieldGroup({
   onInspect: (statement: string, button: HTMLButtonElement) => void;
   onClose: () => void;
 }) {
-  // A composed Subject has one Sources destination. Standalone recording inspection owns its own controls.
   const inSubject = useContext(OverviewContext)?.subject === read.subject.id;
-  const visible = inSubject
-    ? fields.filter(
-        (field) =>
-          field.facts.some((fact) => fact.id === selectedStatement) ||
-          (!['schema:genre', 'schema:keywords', 'schema:url', 'wdt:P973', 'rezics:furtherReadingUrl'].includes(
-            field.property,
-          ) &&
-            field.definition.datatype !== 'document'),
-      )
-    : fields;
-  if (!visible.length) return null;
+  if (!fields.length) return null;
   return (
     <section className="min-w-0 space-y-1">
       {group !== 'details' && (
         <h3 className="text-lg font-semibold leading-snug wrap-anywhere">{fieldGroupTitle(group, locale)}</h3>
       )}
       <FactRows>
-        {visible.map((field) => (
+        {fields.map((field) => (
           <FactRow
             key={field.property}
             label={
@@ -442,6 +432,24 @@ export function RecordingReader({
   const selectedFact = selection.selectedStatement ? selected(selection.selectedStatement) : undefined;
   const returnStatement = recordingStatementFromHref(currentHref, read.subject.id, locale);
   const inSubject = useContext(OverviewContext)?.subject === read.subject.id;
+  const publication = useWorkPublicationStatements(read.subject);
+  // A return anchor must remain reachable even when this fact also appears in the lead.
+  const groups = (['details', 'contributions', 'associations'] as const).map((group) => {
+    const fields = visit.groups[group];
+    if (!inSubject) return { group, fields };
+    const visible = fields.filter((field) => {
+      if (field.facts.some((fact) => fact.id === selection.selectedStatement || fact.id === returnStatement))
+        return true;
+      return (
+        !field.facts.every((fact) => publication?.has(fact.id)) &&
+        !['schema:genre', 'schema:keywords', 'schema:url', 'wdt:P973', 'rezics:furtherReadingUrl'].includes(
+          field.property,
+        ) &&
+        field.definition.datatype !== 'document'
+      );
+    });
+    return { group, fields: visible };
+  });
   const details = subjectViewHref({ id: read.subject.id, label: subjectTitle }, locale, 'details');
   const relations = subjectViewHref({ id: read.subject.id, label: subjectTitle }, locale, 'relations');
   const stateCopy =
@@ -480,6 +488,15 @@ export function RecordingReader({
       />
     ) : null;
   const showRecovery = retryAvailable || retrying;
+  if (
+    inSubject &&
+    visit.state === 'ready' &&
+    !showRecovery &&
+    !selection.selectedStatement &&
+    !incomplete.length &&
+    groups.every(({ fields }) => !fields.length)
+  )
+    return null;
   const handleRetry = () => {
     if (!retryAvailable || retrying || !onRetry || !active()) return;
     const ownsFocus = typeof document !== 'undefined' && document.activeElement === retryRef.current;
@@ -529,11 +546,11 @@ export function RecordingReader({
 
       {visit.state === 'ready' && release ? (
         <div className="min-w-0 space-y-5">
-          {(['details', 'contributions', 'associations'] as const).map((group) => (
+          {groups.map(({ group, fields }) => (
             <FieldGroup
               key={JSON.stringify([group, returnStatement])}
               group={group}
-              fields={visit.groups[group]}
+              fields={fields}
               read={read}
               release={release}
               locale={locale}

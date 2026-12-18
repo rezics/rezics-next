@@ -5,10 +5,10 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../../paraglide/messages.js';
 import { subjectHref, subjectUrlForView } from '../../../../subject/load-subject';
+import { withSubjectVisitReturn } from '../../../pages/subject-visit-navigation';
 import { contextHref } from '../../../pages/context-navigation';
 import { spoilerLevel } from '../../../pages/shared';
 import { SpoilerBlur } from '../../../pages/values';
-import { readGameRequirementEditions } from '../../game-requirements/read';
 import type { WorkReadingLink } from '../../work-reading-port';
 import type { GameReaderReady } from '../model';
 import { WorkReleaseComparison } from './comparison';
@@ -16,12 +16,13 @@ import { action } from './controls';
 import { EditionInspection, type EditionSelection } from './edition';
 import { GameEvidence } from './evidence';
 import { GameDestination, type GameDestinations } from './presentation';
-import { GameEditionPreview } from './related';
 import type { useEditionWindow } from './window';
 
 type EditionWindow = ReturnType<typeof useEditionWindow>;
 type EditionProps = {
   page: GameReaderReady;
+  destinations?: GameDestinations | undefined;
+  visitHref?: string | undefined;
   locale: string;
   realm?: string | undefined;
   spoiler: number;
@@ -31,7 +32,17 @@ type EditionProps = {
 };
 
 /** The exact assertion owns inspection. Replacement and spoiler hiding both discard the selected row. */
-function ReleaseRows({ page, locale, realm, spoiler, current, link: Link, navigate }: EditionProps) {
+function ReleaseRows({
+  page,
+  locale,
+  realm,
+  spoiler,
+  current,
+  link: Link,
+  navigate,
+  destinations,
+  visitHref,
+}: EditionProps) {
   const o = { locale: locale as never };
   const inspectionId = useId();
   const [selected, setSelected] = useState<EditionSelection>();
@@ -97,6 +108,17 @@ function ReleaseRows({ page, locale, realm, spoiler, current, link: Link, naviga
                 >
                   {m.game_reader_release_detail({}, o)}
                 </Link>
+              )}
+              {destination && destinations?.requirements && (
+                <GameDestination
+                  href={withSubjectVisitReturn(
+                    contextHref(subjectUrlForView(destination, 'requirements'), realm),
+                    visitHref ?? destinations.requirements,
+                    locale,
+                  )}
+                >
+                  {m.subject_requirements({}, o)}
+                </GameDestination>
               )}
               <Button
                 type="button"
@@ -172,47 +194,19 @@ function ReleaseRows({ page, locale, realm, spoiler, current, link: Link, naviga
 
 export function GameReleases({
   window,
-  preview,
-  destinations,
-  visitHref,
   failureNotice,
   request,
   ...props
 }: EditionProps & {
   window: EditionWindow;
-  preview: boolean;
-  destinations?: GameDestinations | undefined;
-  visitHref?: string | undefined;
   failureNotice: ReactNode;
   request: (operation: () => Promise<boolean>) => (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
-  const { page, locale, realm } = props;
+  const { page, locale } = props;
   const { busy, failure } = window;
   const o = { locale: locale as never };
-  const editions = preview && !busy && !failure ? readGameRequirementEditions(page).slice(0, 4) : [];
   return (
-    <section data-slot="game-release-options" className="min-w-0 space-y-2">
-      {(editions.length > 0 || destinations?.editions) && (
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4">
-          <h2 className="text-xl font-semibold">{m.subject_releases({}, o)}</h2>
-          {destinations?.editions && (
-            <GameDestination
-              href={destinations.editions}
-              aria-label={m.subject_view_all({ label: m.subject_editions({}, o) }, o)}
-              className="min-h-9 gap-1 font-medium"
-            >
-              {m.home_see_all({}, o)}
-            </GameDestination>
-          )}
-        </div>
-      )}
-      <GameEditionPreview
-        editions={editions}
-        locale={locale}
-        realm={realm}
-        requirements={destinations?.requirements}
-        visitHref={visitHref}
-      />
+    <section className="min-w-0">
       <details data-slot="game-release-destination" className="group/editions min-w-0 border-y border-border">
         <NativeDisclosureSummary className="flex min-h-11 items-center justify-between gap-3 py-3 text-sm font-medium wrap-anywhere">
           {m.subject_editions({}, o)}

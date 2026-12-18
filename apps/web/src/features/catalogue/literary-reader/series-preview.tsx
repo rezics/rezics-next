@@ -1,19 +1,18 @@
 import { CoverCard, CoverPreview } from '@rezics/ui/cover-card';
 import { ChevronRight } from 'lucide-react';
-import { useId } from 'react';
+import { useContext, useId } from 'react';
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { qualifiedNotes } from '../../../subject/qualified-relations';
-import { defaultReader, type Reader } from '../../../subject/reader';
+import type { Reader } from '../../../subject/reader';
 import { OverviewSection, OverviewSectionCount } from '../../pages/overview-section';
 import type { SubjectPageData } from '../../pages/page-model';
 import { pageText, type PageLink } from '../../pages/shared';
-import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
+import { SeriesMembershipContext } from '../../pages/series-membership';
 import { SubjectListPreview } from '../../pages/subject-list-preview';
 import { subjectPageRealm } from '../../pages/subject-page-summary';
 import { subjectBody } from '../../pages/subject-read';
-import { profileRelationWindows } from '../../pages/views';
-import { literaryGrain, literaryWindow } from './model';
+import { literaryGrain } from './model';
 import { literaryAddress, literaryDestination } from './navigation';
 import { LiteraryStatus } from './sections';
 
@@ -31,31 +30,12 @@ export function LiterarySeriesPreview({
 }) {
   const headingId = useId();
   const catalogue = page.catalogue;
-  const reading = useSubjectCommunityReading({
-    source: page,
-    reader: page.requestedReader ?? null,
-    descriptor: JSON.stringify([page.subject, page.context?.id, catalogue?.digest, locale]),
-    spoiler: reader === defaultReader ? undefined : reader.spoilerLevel,
-    suitability: reader === defaultReader ? undefined : reader.suitability,
-  });
-  if (!reading.available || catalogue?.state !== 'released' || !catalogue.definitions) return null;
+  const membership = useContext(SeriesMembershipContext);
+  if (!membership || !catalogue?.definitions) return null;
   const root = subjectBody(page)?.subject;
   if (!root || root.type !== catalogue.type || literaryGrain(root.type, catalogue.definitions) !== 'series')
     return null;
-  const property = 'wdt:P179';
-  const admitted = catalogue.directions?.some(
-    (direction) =>
-      direction.state === 'admitted' &&
-      direction.property === property &&
-      direction.direction === 'inverse' &&
-      direction.release === catalogue.digest,
-  );
-  if (!admitted) return null;
-  const native = profileRelationWindows(page).find(
-    (window) => window.property === property && window.direction === 'inverse',
-  );
-  if (!native) return null;
-  const { rows, state, withheld } = literaryWindow(native, root.id, locale, reader);
+  const { rows, state, withheld, native } = membership;
   if (state === 'empty' || state === 'withheld') return null;
   const o = { locale: locale as never };
   const realm = subjectPageRealm(page);
@@ -86,7 +66,7 @@ export function LiterarySeriesPreview({
       {state !== 'ready' && <LiteraryStatus state={state} locale={locale} />}
       {rows.length > 0 && (
         <SubjectListPreview
-          key={reading.key}
+          key={membership.key}
           locale={locale}
           label={title}
           count={rows.length}

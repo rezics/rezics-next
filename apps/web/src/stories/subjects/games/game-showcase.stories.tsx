@@ -10,6 +10,7 @@ import {
   gameSparse,
   gameSeries,
   gameAddon,
+  gameAddOns,
   gameRelated,
   gameReleases,
   gameSummary,
@@ -26,11 +27,31 @@ import {
 } from '../../../kernel/fake/game-showcase';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
-import type { View } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, type View } from '@rezics/composition';
+import { GamePackagesProvider } from '../../../features/catalogue/game-reader/reading/editions';
 import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
 import { harbourShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
 import { SubjectReviewProfileStory } from '../../support/subject-review-profile-story';
+
+// These editorial offers are fictional and have no authority to initiate checkout.
+const harbourPackages = {
+  work: game.id,
+  context: PAGE_GLOBAL_CONTEXT,
+  packages: [
+    { edition: gameReleases[0]!.id, items: [game.id], price: { currency: 'USD', amount: 14.99 } },
+    {
+      edition: gameReleases[3]!.id,
+      items: [game.id, gameAddon.id],
+      price: { currency: 'USD', amount: 19.99, original: 24.99 },
+    },
+    {
+      edition: gameReleases[1]!.id,
+      items: [game.id, gameAddon.id, gameAddOns[1]!.id],
+      price: { currency: 'USD', amount: 26.99, original: 29.99 },
+    },
+  ],
+};
 
 function GameShowcase({
   state = 'rich',
@@ -99,20 +120,23 @@ function GameShowcase({
     [state, signedIn, artwork],
   );
   const page = (
-    <PageStory
-      key={`${state}:${entry}:${view}:${locale}`}
-      visitor={signedIn ? 'Signed In' : 'Signed Out'}
-      {...(signedIn ? { accountId: accounts.accounts[0]!.id } : {})}
-      credentialMode={signedIn ? 'session' : 'anonymous'}
-      previewNewTabs
-      path={
-        entry === 'release' && view === 'overview'
-          ? subjectUrlForView(address, 'release')
-          : subjectUrlForView(address, view)
-      }
-      ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
-      prepareFixture={configure}
-    />
+    <GamePackagesProvider value={state === 'rich' ? harbourPackages : undefined}>
+      <PageStory
+        key={`${state}:${entry}:${view}:${locale}`}
+        visitor={signedIn ? 'Signed In' : 'Signed Out'}
+        {...(signedIn ? { accountId: accounts.accounts[0]!.id } : {})}
+        credentialMode={signedIn ? 'session' : 'anonymous'}
+        previewNewTabs
+        path={
+          entry === 'release' && view === 'overview'
+            ? subjectUrlForView(address, 'release')
+            : subjectUrlForView(address, view)
+        }
+        audienceFixture={state === 'rich' ? 'game' : undefined}
+        ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
+        prepareFixture={configure}
+      />
+    </GamePackagesProvider>
   );
   return state === 'rich' && entry === 'work' ? (
     <SubjectReviewProfileStory
@@ -130,7 +154,7 @@ function GameShowcase({
 }
 
 const meta = {
-  title: 'Subjects/Games/Game Details',
+  title: 'Subjects/Games/Works',
   id: 'pages-library-games',
   component: GameShowcase,
   parameters: {
@@ -177,13 +201,15 @@ async function libraryLinks(canvasElement: HTMLElement, id: string) {
   return { progress, copies };
 }
 
+export const Visitor: Story = { name: 'Signed-out overview', args: { entry: 'visitor' } };
+
 export const Main: Story = {
   name: 'Work Overview',
   play: async ({ canvasElement }) => {
     const lead = await waitFor(
       () => {
         const header = canvasElement.querySelector<HTMLElement>('[data-game-lead]');
-        if (!header) throw new Error('Waiting for game details');
+        if (!header) throw new Error('Waiting for the game page');
         return within(header);
       },
       { timeout: 15_000 },
@@ -193,12 +219,19 @@ export const Main: Story = {
     await expect(play).toHaveAttribute('target', '_blank');
     await expect(play).toHaveTextContent(m.game_reader_external_play());
     await expect(lead.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(lead.getByRole('list', { name: m.work_audience_playing_status() })).toHaveTextContent(
+      m.work_audience_wishlist({ count: new Intl.NumberFormat(getLocale()).format(38210) }),
+    );
+    const packages = await within(canvasElement).findByRole('heading', { name: m.game_overview_editions() });
+    const section = packages.closest('section')!;
+    await expect(within(section).getByText(m.game_overview_includes({ count: '3' }))).toBeVisible();
+    await expect(section.querySelector('a[href*="/requirements"]')).toBeNull();
   },
   parameters: {
     docs: {
       description: {
         story:
-          'Select artwork, open the play destination, or follow an edition to its exact release. System requirements are linked per edition.',
+          'Compare fictional package contents and prices. Each title opens its REZICS release. See all releases for the full catalogue or use More for system requirements.',
       },
     },
   },
@@ -363,6 +396,10 @@ export const Credits: Story = {
     await expect(within(voice).getByRole('link', { name: 'Sam Rivera' })).toBeVisible();
   },
 };
+export const Releases: Story = {
+  name: 'All releases',
+  args: { view: 'editions' },
+};
 export const Gallery: Story = { args: { view: 'gallery' } };
 export const GalleryFailure: Story = { args: { view: 'gallery', state: 'gallery-failure' } };
 export const Requirements: Story = { args: { view: 'requirements' } };
@@ -484,7 +521,7 @@ export const WithheldReleaseEvidence: Story = {
     docs: {
       description: {
         story:
-          'Open Editions, then Release comparison on the macOS release. Its date is to be announced, its publisher is withheld, and its other company credits have no current value.',
+          'Open the page tools, then Editions and Release comparison on the macOS release. Its date is to be announced, its publisher is withheld, and its other company credits have no current value.',
       },
     },
   },
@@ -495,7 +532,7 @@ export const ReleaseSectionFailure: Story = {
     docs: {
       description: {
         story:
-          'Only the inverse release window is unavailable. Current work facts, cover, ratings and reviews remain readable, with Editions closed initially. Open Editions to see the section failure and retry. Retry reacquires the native window; it never substitutes an empty result.',
+          'Only the inverse release window is unavailable. Current work facts, cover, ratings and reviews remain readable, with Editions closed initially. Open Editions in the page tools to see the section failure and retry. Retry reacquires the native window; it never substitutes an empty result.',
       },
     },
   },

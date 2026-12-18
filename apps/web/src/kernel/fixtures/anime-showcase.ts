@@ -189,6 +189,7 @@ export const animeEpisodes = episodeTitles.map((title, index) => {
   const item = subject(animeId(200 + index), 'schema:Episode', title, [
     animeStatement('schema:isPartOf', season.id, position(String(order))),
     animeStatement('schema:episodeNumber', String(order)),
+    ...(index === 20 ? [animeStatement('schema:datePublished', date('2023-08-26'))] : []),
     animeStatement('schema:duration', { amount: '+1440', unit: 'http://www.wikidata.org/entity/Q11574' }),
     animeStatement('schema:inLanguage', 'ja'),
     animeStatement('schema:director', animeDirector.id),

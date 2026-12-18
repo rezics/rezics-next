@@ -60,6 +60,7 @@ export function BookStory({
         accountId={member ? accounts.accounts[0]!.id : undefined}
         credentialMode={member ? 'session' : 'anonymous'}
         path={`${subjectViewHref(localized, locale, view)}${search.size ? `?${search}` : ''}`}
+        audienceFixture={state === 'rich' && !realm ? 'book' : undefined}
         ratingsFixture={state === 'sparse' || state === 'short' ? 'subject-ratings-empty' : 'book-showcase-ratings'}
       />
     </BookAudienceProvider>

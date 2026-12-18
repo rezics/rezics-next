@@ -39,7 +39,7 @@ test('Game source admission preserves Realm, refuses contradictory intent, and n
   const { createRoot } = await import('react-dom/client');
   const { GameProfile } = await import('../src/features/catalogue/game-profile-view');
   const { GameProfileEntry } = await import('../src/features/catalogue/game-profile-entry');
-  const { GameDetail } = await import('../src/features/catalogue/game-reader/view');
+  const { GameWork } = await import('../src/features/catalogue/game-reader/view');
   const { isolatedWorkReading } = await import('../src/features/catalogue/work-reading-port');
   const { collectEditorialEntries } = await import('../src/features/catalogue/editorial-entry');
   const { gameVisitSearch, parseGameVisit } = await import('../src/features/catalogue/game-current-visit');
@@ -292,7 +292,7 @@ test('Game source admission preserves Realm, refuses contradictory intent, and n
     await act(async () =>
       readerRoot.render(
         <QueryClientProvider client={client}>
-          <GameDetail
+          <GameWork
             id={gameId}
             context={candidateContext}
             type="schema:VideoGame"
@@ -340,7 +340,7 @@ test('Game source admission preserves Realm, refuses contradictory intent, and n
     await act(async () =>
       cancelledRoot.render(
         <QueryClientProvider client={client}>
-          <GameDetail
+          <GameWork
             id={gameId}
             context={candidateContext}
             type="schema:VideoGame"

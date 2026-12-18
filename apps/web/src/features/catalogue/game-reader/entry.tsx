@@ -1,12 +1,12 @@
 import { useRouter } from '@tanstack/react-router';
 import { loadGameReader } from './actions';
-import { GameDetail } from './view';
+import { GameWork } from './view';
 import type { GameReaderTransport } from './model';
 const transport: GameReaderTransport = (data) => loadGameReader({ data });
-export function GameOverview(props: Omit<Parameters<typeof GameDetail>[0], 'transport' | 'refresh'>) {
+export function GameOverview(props: Omit<Parameters<typeof GameWork>[0], 'transport' | 'refresh'>) {
   const router = useRouter();
   return (
-    <GameDetail
+    <GameWork
       {...props}
       transport={transport}
       refresh={async () => {

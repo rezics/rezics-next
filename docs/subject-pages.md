@@ -36,6 +36,17 @@ Only offer actions with a real destination or an admitted command. Preserve fact
 during a partial failure. Keep the retry with the affected section. Never create a play, install, streaming
 or purchase destination from the type alone.
 
+Use the area immediately below the tags for the work's extent and form. Put its first publication, release
+or broadcast date on the next line, preserving the precision of the source. Use a release's own date on
+a specific edition. Show words for books, chapters for manga, runtime for films and episodes, episode
+counts for television series and seasons, and disclosed membership counts for series. Omit missing values.
+Keep the byline and rating together and avoid repeating these facts above the synopsis.
+
+When supplied, show public current activity and intent together with small groups of portraits. Use the
+appropriate verbs for reading, watching, listening, playing or using the work. The game intent is a wish list.
+Use only aggregates and portraits disclosed for this Subject and population. A person's private Library entry,
+wish, review or rating supplies none of these figures.
+
 - **Book.** On wide screens the cover and primary REZICS actions stay visible in the left column while the title,
   contributor credits, rating, synopsis, editions and other leading facts scroll with the document in the right
   column. The sticky column ends with the two-column region. Both columns then leave the viewport as the full-width
@@ -49,10 +60,10 @@ or purchase destination from the type alone.
   with the page. Keep edition and relation links with the bibliography.
 - **Film, television and animation.** Present production credits, release facts, synopsis and any admitted
   media beside the cover. Keep cast, seasons and episodes easy to scan. A clip is identified as a clip.
-- **Games and visual novels.** Pair a landscape gallery with title, developer, date, platforms, score,
-  synopsis, tags and the primary play or download action. On phones place that action before the prose.
-  Present release choices, expansions and system requirements below the tabs. An exact release leads with
-  its own version, platform and work link.
+- **Games and visual novels.** Pair the gallery with title, developer or author, score, synopsis and tags.
+  Group the form, platforms and release date below the tags. On phones place Play or Download before the prose.
+  Below the tabs, lead with a few editions and their included items. Link each title to the exact REZICS release.
+  Keep the full release catalogue, requirements, credits and technical facts in their own views.
 - **Manga, series and story arcs.** Lead from the work to its volumes, chapters or members in native order.
   Keep the parent series and the return to an exact volume or chapter available.
 - **Music.** Show artists, album artwork, publication facts, editions and track order. A recording keeps its
@@ -180,7 +191,7 @@ Software release history keeps its dedicated reader.
 Select two or three distinct literary editions from the visible list to compare. Fetch exact edition facts
 only after the reader requests comparison. Keep the edition identity and available language, format, date,
 publisher, translator, ISBN and page count in each column. Changing the filter retires the comparison.
-The game reader keeps its existing release comparison. The [literary window](#read-a-literary-work) still
+The game work page keeps its existing release comparison. The [literary window](#read-a-literary-work) still
 owns continuation and return to an individual edition.
 
 ## Reader Type display
@@ -337,7 +348,7 @@ Decision: Comparison cards retain the native inverse-link order of the current b
 
 Decision: Game edition/evidence and Manga evidence values use the catalogue-owned WorkReadingPort; the Subject page binds CandidateValue at composition and the readers do not import pages/data.
 
-The ordinary Game and Visual Novel overview uses the [game detail layout](../apps/web/src/features/catalogue/game-reader/README.md).
+The ordinary Game and Visual Novel overview uses the [game work layout](../apps/web/src/features/catalogue/game-reader/README.md).
 It groups admitted work facts, classifications, qualified credits and relations using the active immutable Release.
 Work, software release and independently referable add-on remain separate identities. Missing platform, engine,
 language or status configuration stays unsupported, with existing generic Details and Edit facts paths. Unknown
@@ -1426,7 +1437,7 @@ Generic fact, identifier and single-assertion corrections protect pathname and s
 The [2026-10-31 product comparison](research/subject-page-ia-current.md#comparative-product-evidence) informs
 the reading order. Bangumi gives episodes their own place alongside credits. Steam keeps key facts near the
 work identity. VNDB's API distinguishes the work from its releases. Here the Screen reader keeps each episode's
-native position with its title, and the game detail page previews disclosed platform, date and language beside the
+native position with its title, and the release comparison previews disclosed platform, date and language beside the
 specific edition. Opening evidence preserves its holder and source. A returned selection opens once per visit
 and can be closed or replaced. Keyboard dismissal returns to the surviving trigger.
 
@@ -1511,7 +1522,7 @@ evidence, draft, credential, advice or result is carried. The optional return de
 characters and 2,048 UTF-8 bytes after encoding, and the combined address respects any lower outer-address cap. It
 retains at most one source and one exact selection/focus intent. Duplicate, unknown, oversized or contradictory
 fields, foreign subjects/locales, mismatched Realms and non-Global sources without a Realm address are rejected as a
-whole. The public destination rereads through its installed Subject and game detail page; an href never proves readback.
+whole. The public destination rereads through its installed Subject and game work page; an href never proves readback.
 Only the exact still-disclosed occurrence can receive focus. A one-use same-tab session marker binds deferred focus
 to the complete return address; a copied URL or new tab cannot restore it. A changed or unsupported selection is
 announced and falls back to the current Game correction entry or reading heading; direct visits and missing
@@ -1523,7 +1534,7 @@ explicit Context, active Definition pointer and immutable release. The Subject c
 ceiling is 4 MiB with at most 1,024 Types; oversized responses are unavailable, never truncated. Selection uses the
 already admitted statement window; no related-target hydration, scan, search, candidate refill or new read family is
 added. Existing classification review remains a 20-candidate window, with at most twelve explicitly included scalar
-commands. Return adds no reads beyond the ordinary Subject page and game detail page's existing current first window;
+commands. Return adds no reads beyond the ordinary Subject page and game work page's existing current first window;
 source and return keep their existing finite page limits. These consumer ceilings do not establish native indexed
 growth evidence.
 

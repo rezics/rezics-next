@@ -270,7 +270,7 @@ primary.statements['rezics:sameSetting'] = [gameStatement('rezics:sameSetting', 
 /** Dates belong to distinct authored release identities, never platform/language cross products. */
 const releaseSpecs = [
   {
-    name: 'Original PC release',
+    name: 'Standard Edition',
     platform: 20,
     languages: ['en', 'ja'],
     date: gameDate('2023-10-12'),
@@ -279,10 +279,10 @@ const releaseSpecs = [
     format: 29,
   },
   {
-    name: 'Switch game card',
+    name: 'North Quay Bundle',
     platform: 21,
     languages: ['en', 'ja', 'zh-Hant'],
-    date: gameDate('2024-05-23'),
+    date: gameDate('2025-05-23'),
     version: '1.2',
     complete: 31,
     format: 30,
@@ -297,7 +297,7 @@ const releaseSpecs = [
     format: 29,
   },
   {
-    name: 'Complete PC release',
+    name: 'Deluxe Edition',
     platform: 20,
     languages: ['en', 'ja', 'zh-Hant'],
     date: gameDate('2025-02-20'),
@@ -345,6 +345,9 @@ export const gameReleases = releaseSpecs.map((spec, index) => {
     ],
     `${spec.name} (${spec.version}). ${spec.complete === 32 ? 'A trial containing the opening act, not the complete work.' : 'A complete release of Harbour Lights.'} ${spec.date ? 'Its date and languages are specific to this release.' : 'The release date has not been announced.'}`,
   );
+  if (index === 1) {
+    item.descriptions.en += ' The Switch game card includes The Last Ferry and Jetty Field Notes.';
+  }
   if (index === 3) {
     // The native association is multivalued only when the installed release admits it. This catalogue
     // describes the add-on in prose rather than inventing a second exampleOfWork assertion.
@@ -388,6 +391,19 @@ export const gameReleases = releaseSpecs.map((spec, index) => {
 primary.statements['rezics:gamePlayUrl'] = [
   gameStatement('rezics:gamePlayUrl', 'https://play.north-quay.example/harbour'),
 ];
+for (const [index, traditional, simplified] of [
+  [0, '標準版', '标准版'],
+  [3, '豪華版', '豪华版'],
+  [1, '北碼頭組合包', '北码头捆绑包'],
+] as const) {
+  const release = gameReleases[index]!;
+  release.labels['zh-Hant'] = `港灣燈火 · ${traditional}`;
+  release.labels['zh-Hans'] = `港湾灯火 · ${simplified}`;
+}
+gameAddon.labels['zh-Hant'] = '末班渡輪';
+gameAddon.labels['zh-Hans'] = '末班渡轮';
+gameAddOns[1]!.labels['zh-Hant'] = '棧橋手記';
+gameAddOns[1]!.labels['zh-Hans'] = '栈桥手记';
 gameReleases[0]!.statements['schema:softwareVersion'] = [gameStatement('schema:softwareVersion', '1.0')];
 gameReleases[0]!.statements['schema:downloadUrl'] = [
   gameStatement('schema:downloadUrl', 'https://files.north-quay.example/harbour/pc/1.0'),
@@ -707,6 +723,10 @@ for (const item of gameSubjects)
   );
 // The model and its GLB use the lamp close-up. The add-ons show their setting on the quay.
 const settingArt = new Map([
+  [gameReleases[1]!.id, gameGallery[0]!],
+  [gameReleases[3]!.id, gameGallery[1]!],
+  [gameAddon.id, gameGallery[0]!],
+  [gameAddOns[1]!.id, gameGallery[1]!],
   [gameSeries.id, gameGallery[0]!],
   [gameRelated[0]!.id, gameGallery[0]!],
   [gameRelated[1]!.id, gameGallery[1]!],

@@ -112,6 +112,7 @@ function AnimeStory({
         accountId={member ? accounts.accounts[0]!.id : undefined}
         credentialMode={member ? 'session' : 'anonymous'}
         path={entryPath(entry, locale, view, realm)}
+        audienceFixture={scenario === 'rich' && !realm ? 'screen' : undefined}
         ratingsFixture={
           entry === 'sparse-season'
             ? 'subject-ratings-empty'
@@ -235,6 +236,10 @@ export const SeriesInteractions: Story = {
     const episodes = canvasElement.querySelector('[data-screen-episode-list]')!;
     const metadata = slot('screen-metadata')!;
     await expect(episodes.compareDocumentPosition(metadata) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const publication = slot('work-publication')!;
+    await expect(publication).toHaveTextContent(m.work_overview_episodes({ count: '28' }));
+    await expect(publication.querySelector('time[datetime="2023-04"]')).toBeVisible();
+    await expect(publication.querySelector('time[datetime="2025-09-27"]')).toBeVisible();
     await expect(metadata.querySelector('[data-screen-field="schema:datePublished"] time')).toHaveAttribute(
       'datetime',
       '2023',
@@ -310,25 +315,13 @@ export const FilmInteractions: Story = {
     const facts = canvasElement.querySelector('[data-slot="screen-metadata"]')!;
     const rows = facts.querySelectorAll('[data-slot="fact-row"]');
     await expect(rows.length).toBeLessThanOrEqual(6);
-    const list = facts.querySelector('[data-slot="screen-metadata-facts"]')!;
-    const frame = getComputedStyle(list);
-    await expect([
-      frame.borderTopWidth,
-      frame.borderInlineEndWidth,
-      frame.borderBottomWidth,
-      frame.borderInlineStartWidth,
-    ]).toEqual(['0px', '0px', '0px', '0px']);
-    const duration = facts.querySelector('[data-screen-field="schema:duration"]')!;
-    await expect(duration).toBeVisible();
+    const publication = canvasElement.querySelector('[data-slot="subject-header"] [data-slot="work-publication"]')!;
     const unit = (unit: string, amount: number) =>
       new Intl.NumberFormat(getLocale(), { style: 'unit', unit, unitDisplay: 'short' }).format(amount);
-    await expect(duration).toHaveTextContent(unit('hour', 1) + ' ' + unit('minute', 16));
-    await expect(
-      Math.abs(
-        duration.querySelector('dt')!.getBoundingClientRect().y -
-          duration.querySelector('dd')!.getBoundingClientRect().y,
-      ),
-    ).toBeLessThan(3);
+    await expect(publication).toHaveTextContent(unit('hour', 1) + ' ' + unit('minute', 16));
+    await expect(publication).toHaveTextContent('Animated feature');
+    await expect(publication.querySelector('time')).toHaveAttribute('datetime', '2024-08');
+    await expect(facts.querySelector('[data-screen-field="schema:duration"]')).toBeNull();
     const company = canvasElement.querySelector(
       '[data-slot="screen-credits-facts"] [data-screen-field="schema:productionCompany"]',
     )!;

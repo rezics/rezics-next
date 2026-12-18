@@ -3,6 +3,7 @@ import { useSubjectCommunityReading } from '../pages/subject-community-lifetime'
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { OverviewSection } from '../pages/overview-section';
 import { OverviewContext } from '../pages/overview-context';
+import { useWorkPublicationStatements } from '../pages/work-publication';
 import { ReadingOverviewContext } from '../pages/reading-overview';
 import { FactRows, FactRow, FactValue } from '../pages/fact-rows';
 import { SubjectListPreview } from '../pages/subject-list-preview';
@@ -178,6 +179,7 @@ function AlbumFacts({
 }) {
   const inSubject = useContext(OverviewContext)?.subject === read.subject.id;
   const heading = useId();
+  const publication = useWorkPublicationStatements(read.subject);
   // Summary, tags, external identifiers and the bibliography have their own Subject destinations.
   const fields = groups.flatMap((group) =>
     group.id === 'authored' || group.id === 'classification'
@@ -185,9 +187,11 @@ function AlbumFacts({
       : group.fields
           .filter(
             (field) =>
+              !field.values.every((value) => publication?.has(value.id)) &&
               !['schema:keywords', 'schema:genre', 'schema:url', 'wdt:P973', 'rezics:furtherReadingUrl'].includes(
                 field.property,
-              ) && read.subject.statements[field.property]?.[0]?.property.data_type !== 'external-id',
+              ) &&
+              read.subject.statements[field.property]?.[0]?.property.data_type !== 'external-id',
           )
           .map((field) => ({ group: group.id, field })),
   );

@@ -258,6 +258,7 @@ export const seriesVolumes = [
   ),
 ];
 const series = subject(bookSeries.id, 'schema:BookSeries', bookSeries.label, [
+  bookStatement('schema:datePublished', date('2014-09-18')),
   bookStatement('schema:author', bookAuthor.id),
 ]);
 series.descriptions = { en: 'Four novels set around the same changing harbour, in publication order.' };

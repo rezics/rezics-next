@@ -26,15 +26,9 @@ import { gameReaderReturnMessage, resolveGameReaderReturn } from './reading/retu
 import { GameLeadMediaContext } from './reading/lead';
 import { GameWorkFacts } from './reading/facts';
 import { GameReleases } from './reading/releases';
-import { GameExpansionPreview } from './reading/related';
+import { GameEditions } from './reading/editions';
 import type { GameClassificationReturn } from '../game-current-visit-descriptor';
-import {
-  GameDestination,
-  GameByline,
-  GameCapabilities,
-  GameLeadContext,
-  type GameDestinations,
-} from './reading/presentation';
+import { GameLeadContext, type GameDestinations } from './reading/presentation';
 
 type Props = GameReaderAddress & {
   locale: string;
@@ -51,7 +45,7 @@ type Props = GameReaderAddress & {
   reading?: WorkReadingPort;
   /** The page's existing header and About/Summary mounts. */
   lead?: ReactNode;
-  panel?: (overview: ReactNode) => ReactNode;
+  panel?: (overview: ReactNode, tools?: ReactNode) => ReactNode;
   media?: ReactNode;
   about?: ReactNode;
   community?: ReactNode;
@@ -60,7 +54,7 @@ type Props = GameReaderAddress & {
 };
 
 /** Source and authority replacement retire the entire window, its cursors, reveal consent and focus intent. */
-export function GameDetail({ compact = false, ...props }: Props) {
+export function GameWork({ compact = false, ...props }: Props) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const focused = useRef<EventTarget | null>(null);
@@ -136,7 +130,7 @@ export function GameDetail({ compact = false, ...props }: Props) {
     <h2
       id={id}
       ref={heading}
-      data-game-detail-heading=""
+      data-game-work-heading=""
       tabIndex={-1}
       className={props.lead ? 'sr-only focus:not-sr-only' : 'text-xl font-semibold'}
     >
@@ -155,7 +149,7 @@ export function GameDetail({ compact = false, ...props }: Props) {
     <WorkReadingProvider port={port}>
       <section
         ref={section}
-        data-slot="game-detail"
+        data-slot="game-work"
         aria-labelledby={id}
         className="min-w-0 space-y-4 [overflow-wrap:anywhere]"
         onFocusCapture={(event) => {
@@ -305,25 +299,49 @@ function GameWindow({
         </button>
       </div>
     ) : null;
-  const expansion = compact
-    ? page?.groups
-        .find(({ id }) => id === 'relations')
-        ?.fields.find(({ property }) => property === 'rezics:expansionCounterpart')
-    : undefined;
   const header = lead ? (
     <GameLeadMediaContext value={page?.admitted ? media : null}>
-      <GameLeadContext
-        value={
-          page?.admitted ? (
-            <GameByline page={page} locale={locale} spoiler={spoiler} link={Link} destinations={destinations} />
-          ) : null
-        }
-      >
+      <GameLeadContext value={page?.admitted ? { page, locale, spoiler, link: Link, destinations } : null}>
         {lead}
       </GameLeadContext>
     </GameLeadMediaContext>
   ) : null;
   const embedded = !!(lead || community);
+  const inspection = page?.admitted && (
+    <GameReleases
+      page={page}
+      locale={locale}
+      realm={realm}
+      spoiler={spoiler}
+      window={window}
+      destinations={destinations}
+      visitHref={visitHref}
+      current={current}
+      link={Link}
+      navigate={focus.navigate}
+      request={request}
+      failureNotice={failureNotice}
+    />
+  );
+  const selection = returnState?.kind === 'current' ? returnState.statement.id : undefined;
+  const facts = page && (
+    <GameWorkFacts
+      key={window.revision}
+      page={page}
+      locale={locale}
+      spoiler={spoiler}
+      current={current}
+      link={Link}
+      selection={selection}
+      embedded={embedded}
+    />
+  );
+  const tools = panel && (
+    <>
+      {inspection}
+      {!selection && facts}
+    </>
+  );
   const overview = (
     <div className="min-w-0 space-y-7" aria-busy={busy}>
       {busy && !page && <p role="status">{m.candidate_loading({}, o)}</p>}
@@ -354,78 +372,12 @@ function GameWindow({
         <p role="status">{m.game_reader_advice_unavailable({}, o)}</p>
       ) : null}
       {page && !page.admitted ? <p role="status">{m.game_reader_unsupported({}, o)}</p> : null}
-      {embedded && about && !page?.admitted && about}
-      {page?.admitted && (
-        <div
-          className={cn(
-            'grid min-w-0 items-start gap-7',
-            embedded && 'lg:grid-cols-[minmax(0,1.85fr)_minmax(17rem,1fr)] lg:gap-10 xl:gap-14',
-          )}
-        >
-          <div className="min-w-0 space-y-7">
-            {about}
-            <GameReleases
-              page={page}
-              locale={locale}
-              realm={realm}
-              spoiler={spoiler}
-              window={window}
-              preview={embedded}
-              destinations={destinations}
-              visitHref={visitHref}
-              current={current}
-              link={Link}
-              navigate={focus.navigate}
-              request={request}
-              failureNotice={failureNotice}
-            />
-            {expansion && (
-              <GameExpansionPreview
-                field={expansion}
-                page={page}
-                locale={locale}
-                spoiler={spoiler}
-                realm={realm}
-                href={destinations?.details}
-              />
-            )}
-          </div>
-          {embedded && (
-            <aside aria-label={m.subject_details({}, o)} className="min-w-0 space-y-3">
-              <h2 className="text-xl font-semibold">{m.subject_details({}, o)}</h2>
-              <GameCapabilities page={page} locale={locale} spoiler={spoiler} link={Link} destinations={destinations} />
-              <nav aria-label={m.subject_details({}, o)} className="min-w-0 divide-y divide-border/70">
-                {destinations?.requirements && (
-                  <GameDestination data-slot="game-overview-requirements" href={destinations.requirements}>
-                    {m.subject_requirements({}, o)}
-                  </GameDestination>
-                )}
-                {destinations?.credits && (
-                  <GameDestination href={destinations.credits}>{m.subject_credits({}, o)}</GameDestination>
-                )}
-                {destinations?.relations && (
-                  <GameDestination href={destinations.relations}>{m.subject_relations({}, o)}</GameDestination>
-                )}
-                {destinations?.details && (
-                  <GameDestination href={destinations.details}>{m.game_reader_fallback({}, o)}</GameDestination>
-                )}
-              </nav>
-            </aside>
-          )}
-        </div>
+      {(embedded || page?.admitted) && about}
+      {page?.admitted && embedded && !busy && !failure && (
+        <GameEditions page={page} locale={locale} realm={realm} spoiler={spoiler} href={destinations?.editions} />
       )}
-      {page && (
-        <GameWorkFacts
-          key={window.revision}
-          page={page}
-          locale={locale}
-          spoiler={spoiler}
-          current={current}
-          link={Link}
-          selection={returnState?.kind === 'current' ? returnState.statement.id : undefined}
-          embedded={embedded}
-        />
-      )}
+      {!panel && inspection}
+      {(!panel || selection) && facts}
       {community}
     </div>
   );
@@ -450,7 +402,7 @@ function GameWindow({
         header
       )}
       {detailHeading}
-      {panel ? panel(overview) : overview}
+      {panel ? panel(overview, tools) : overview}
     </div>
   );
 }

@@ -10,7 +10,7 @@ import {
   type ComparisonExample,
 } from '../../../features/catalogue/game-reader/comparison-example';
 import type { GameReaderTransport } from '../../../features/catalogue/game-reader/model';
-import { GameDetail } from '../../../features/catalogue/game-reader/view';
+import { GameWork } from '../../../features/catalogue/game-reader/view';
 import { WorkReadingBinding } from '../../../features/pages/work-reading-binding';
 import { getLocale } from '../../../paraglide/runtime';
 import { m } from '../../../paraglide/messages.js';
@@ -34,7 +34,7 @@ function WorkReleaseComparisonStory({ scenario = 'partial' }: { scenario?: Compa
         <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
           <h1 className="text-3xl font-semibold">Harbour game</h1>
           <WorkReadingBinding>
-            <GameDetail {...fixture.address} locale={locale} source={fixture} reader={null} transport={transport} />
+            <GameWork {...fixture.address} locale={locale} source={fixture} reader={null} transport={transport} />
           </WorkReadingBinding>
         </div>
       </AppShell>
