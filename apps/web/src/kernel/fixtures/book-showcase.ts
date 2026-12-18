@@ -322,6 +322,20 @@ export const bookParts = bookPartSpecs.map(([title, description], index) => {
   part.sourceRecords = sources;
   return part;
 });
+const atlasKeywords = [
+  ['Cartography', '製圖', '制图', '地図作り'],
+  ['Port cities', '港口城市', '港口城市', '港町'],
+  ['Time', '時間', '时间', '時間'],
+  ['Friendship', '友情', '友情', '友情'],
+  ['Homecoming', '歸鄉', '归乡', '帰郷'],
+  ['Lost letters', '失落的書信', '遗失的书信', '失われた手紙'],
+] as const;
+const extraTopics = atlasKeywords.map(([en, traditional, simplified, ja], index) => ({
+  ...subject(bookId(24 + index), 'skos:Concept', en),
+  labels: { en, 'zh-Hant': traditional, 'zh-Hans': simplified, ja },
+}));
+primary.statements['schema:keywords']!.push(...extraTopics.map(({ id }) => bookStatement('schema:keywords', id)));
+primary.statements['wdt:P7937'] = [bookStatement('wdt:P7937', bookId(23))];
 export const bookSubjects: Subject[] = [
   primary,
   series,
@@ -335,8 +349,19 @@ export const bookSubjects: Subject[] = [
   sparse,
   short,
   long,
-  subject(bookId(20), 'skos:Concept', 'Literary fantasy'),
-  subject(bookId(21), 'skos:Concept', 'Memory and belonging'),
+  {
+    ...subject(bookId(20), 'skos:Concept', 'Literary fantasy'),
+    labels: { en: 'Literary fantasy', 'zh-Hant': '奇幻文學', 'zh-Hans': '奇幻文学', ja: '幻想文学' },
+  },
+  {
+    ...subject(bookId(21), 'skos:Concept', 'Memory and belonging'),
+    labels: { en: 'Memory and belonging', 'zh-Hant': '記憶與歸屬', 'zh-Hans': '记忆与归属', ja: '記憶と居場所' },
+  },
+  {
+    ...subject(bookId(23), 'skos:Concept', 'Bunko novel'),
+    labels: { en: 'Bunko novel', 'zh-Hant': '文庫小說', 'zh-Hans': '文库小说', ja: '文庫小説', ko: '문고 소설' },
+  },
+  ...extraTopics,
   subject(illustratorRole, 'skos:Concept', 'Illustrator'),
   ...catalogueStressSubjects(digest),
 ];

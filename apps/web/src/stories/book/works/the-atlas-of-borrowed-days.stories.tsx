@@ -21,7 +21,15 @@ import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures
 import { subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
-import { BookStory, atView, bookReady, historyTo, openBookDetails, tabs, visit } from '../../support/book-showcase-story';
+import {
+  BookStory,
+  atView,
+  bookReady,
+  historyTo,
+  openBookDetails,
+  tabs,
+  visit,
+} from '../../support/book-showcase-story';
 import { pageReady } from '../../page';
 
 const meta = {
@@ -71,6 +79,15 @@ export const CreditsAndReviewActions: Story = {
     const { canvasElement } = context;
     const lead = canvasElement.querySelector('[data-book-lead]')!;
     const canvas = within(canvasElement);
+    const tags = lead.querySelector<HTMLElement>('[data-slot="book-tags"]')!;
+    await expect(tags.querySelectorAll('[data-tag-action="browse"]')).toHaveLength(6);
+    await expect(tags.querySelector(':scope > a')).toHaveAttribute(
+      'href',
+      expect.stringContaining('/details#work-tags'),
+    );
+    await expect(lead.querySelector('[data-slot="book-publication"]')).toHaveTextContent(
+      m.book_overview_words({ count: new Intl.NumberFormat(getLocale()).format(128400) }),
+    );
     const byline = within(lead.querySelector<HTMLElement>('[data-slot="subject-creators"]')!);
     for (const credit of [bookAuthor, bookCoauthor, bookIllustrator]) {
       await expect(byline.getByRole('link', { name: credit.label })).toHaveAttribute(
@@ -106,7 +123,7 @@ export const CreditsAndReviewActions: Story = {
     const community = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
     const rows = within(community).getAllByRole('article');
     await expect(rows).toHaveLength(10);
-    await expect(within(community).getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('');
+    await expect(within(community).queryByRole('searchbox')).toBeNull();
     await expect(community.querySelector('[data-slot="book-review-window"]')).toHaveTextContent(
       m.subject_book_review_window({ first: '1', last: '10', count: '181' }),
     );
@@ -159,9 +176,18 @@ export const CreditsAndReviewActions: Story = {
     await expect(within(rows[7]!).getByRole('button', { name: m.subject_spoiler_show() })).toBeVisible();
     const more = within(community).getByRole('link', { name: m.subject_book_more_reviews() });
     await expect(rows[9]!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const region of [author, review])
+      await expect(bar.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(within(author).getByRole('link', { name: bookAuthor.label })).toBeVisible();
+    await expect(within(author).queryByRole('link', { name: bookCoauthor.label })).toBeNull();
+    await expect(within(author).queryByRole('link', { name: bookIllustrator.label })).toBeNull();
+    await expect(community.querySelector('[data-slot="work-rating-distribution"]')).toBeNull();
+    await userEvent.click(community.querySelector<HTMLElement>('[data-slot="work-ratings"]')!);
+    await atView(context, 'reviews');
+    await expect(canvas.getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('');
     const distribution = await waitFor(
       () => {
-        const ratings = community.querySelector('[data-slot="work-ratings"]');
+        const ratings = canvasElement.querySelector('[data-slot="work-ratings"]');
         expect(ratings).toHaveTextContent(formatCount.format(922));
         const chart = ratings!.querySelector<HTMLElement>('[data-slot="work-rating-distribution"]');
         expect(chart).toBeVisible();
@@ -173,12 +199,6 @@ export const CreditsAndReviewActions: Story = {
     await expect(buckets).toHaveLength(5);
     for (const [index, count] of [380, 346, 131, 47, 18].entries())
       await expect(buckets[index]).toHaveTextContent(formatCount.format(count));
-
-    for (const region of [author, review])
-      await expect(bar.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await expect(within(author).getByRole('link', { name: bookAuthor.label })).toBeVisible();
-    await expect(within(author).queryByRole('link', { name: bookCoauthor.label })).toBeNull();
-    await expect(within(author).queryByRole('link', { name: bookIllustrator.label })).toBeNull();
   },
 };
 export const Editions: Story = {

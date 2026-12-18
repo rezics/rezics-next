@@ -38,7 +38,7 @@ export const ExpandLongSynopsis: Story = {
     const bar = tabs(canvasElement);
     const view = canvasElement.ownerDocument.defaultView!;
     await canvasElement.ownerDocument.fonts.ready;
-    const expand = within(summary).getByText(m.subject_summary_expand(), { exact: true });
+    const expand = within(summary).getByText(m.disclosure_show_more(), { exact: true });
     const closedHeight = summary.getBoundingClientRect().height;
     await userEvent.click(expand);
     await waitFor(() => expect(summary.getBoundingClientRect().height).toBeGreaterThan(closedHeight + 20));
@@ -70,8 +70,9 @@ export const ExpandLongSynopsis: Story = {
         const actions = lead.querySelector('[data-slot="subject-primary-actions"]')!.getBoundingClientRect();
         await expect(view.getComputedStyle(rail).display).toBe('contents');
         await expect(cover.width).toBeGreaterThan(0);
-        await expect(cover.bottom).toBeLessThan(titleBox.top);
-        await expect(Math.abs(cover.left + cover.width / 2 - (leadBox.left + leadBox.width / 2))).toBeLessThan(2);
+        await expect(cover.right).toBeLessThan(identity.left);
+        await expect(Math.abs(cover.top - identity.top)).toBeLessThan(2);
+        await expect(cover.bottom).toBeLessThan(actions.top);
         await expect(identity.bottom).toBeLessThan(actions.top);
         await expect(Math.abs(actions.width - leadBox.width)).toBeLessThan(2);
         await expect(summary.getBoundingClientRect().top).toBeGreaterThan(actions.bottom);

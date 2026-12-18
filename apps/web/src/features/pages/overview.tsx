@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Info } from 'lucide-react';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ReadingDomainContext } from './reading-overview';
 import { BookOverviewContext } from './book-overview';
@@ -935,7 +935,10 @@ function SummaryPassage({
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
 }) {
-  const excerpt = documentExcerpt(document);
+  const book = useContext(ReadingDomainContext) === 'book';
+  const excerpt = book
+    ? documentExcerpt(document, 900, { maxParagraphs: 5, paragraphSeparator: '\n', plain: true })
+    : documentExcerpt(document);
   const body = (
     <DocumentValue
       document={document}
@@ -946,6 +949,7 @@ function SummaryPassage({
   );
   return (
     <SubjectPassage
+      book={book}
       excerpt={excerpt}
       language={language}
       locale={value.locale}
@@ -1309,7 +1313,7 @@ function SummaryContent({
     !selectedUnavailable &&
     !failed &&
     !legacyUnavailable &&
-    !noSynopsis &&
+    (!noSynopsis || literary) &&
     !selectorUnavailable &&
     !descriptionText &&
     !facts &&
@@ -1419,17 +1423,6 @@ function SummaryContent({
         )}
       </div>
     ) : null;
-  const candidateEvidence =
-    literary && candidateEvidenceBody ? (
-      <details data-slot="synopsis-evidence" className="mt-3 max-w-prose text-sm text-muted-foreground">
-        <DisclosureSummary className="py-1.5 font-medium hover:text-foreground">
-          {m.subject_synopsis_evidence({}, options)}
-        </DisclosureSummary>
-        <div className="mt-2 border-s border-border ps-4">{candidateEvidenceBody}</div>
-      </details>
-    ) : (
-      candidateEvidenceBody
-    );
   const spoilered = !!selectedChoice && spoilerLevel(selectedChoice.statement) > value.reader.spoilerLevel;
   const currentAction = value.viewer;
   const adviceMatches = !!(
@@ -1475,14 +1468,62 @@ function SummaryContent({
       )}
     </>
   );
+  const adviceStatus = (
+    <>
+      {advice === 'denied' && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.subject_synopsis_advice_refused({}, options)}
+        </p>
+      )}
+      {advice === 'unavailable' && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.subject_synopsis_advice_unavailable({}, options)}
+        </p>
+      )}
+    </>
+  );
+  const evidence =
+    literary && candidateEvidenceBody ? (
+      <details data-slot="synopsis-evidence" className="max-w-prose text-sm text-muted-foreground">
+        <DisclosureSummary
+          aria-label={m.subject_synopsis_evidence({}, options)}
+          title={m.subject_synopsis_evidence({}, options)}
+          className="absolute end-0 top-0 grid size-7 place-items-center rounded-full hover:bg-muted hover:text-foreground"
+        >
+          <Info aria-hidden="true" className="size-4" />
+        </DisclosureSummary>
+        <div className="mt-2 space-y-2 border-s border-border ps-4">
+          {candidateEvidenceBody}
+          {correctionIntent}
+          {adviceStatus}
+        </div>
+      </details>
+    ) : (
+      <>
+        {candidateEvidenceBody}
+        {correctionIntent}
+        {literary && adviceStatus}
+      </>
+    );
+  const reading =
+    literary && candidateEvidenceBody ? (
+      <div className="relative max-w-prose pe-8">
+        {passage}
+        {evidence}
+      </div>
+    ) : (
+      <>
+        {passage}
+        {evidence}
+      </>
+    );
   return (
     <OverviewSection
       id={id}
       data-slot="subject-summary"
       headingId={`${id}-title`}
       title={title}
-      headingClassName={literary ? 'font-work-title text-3xl' : undefined}
-      className={anchorClass}
+      className={literary ? `${anchorClass} [&>[data-slot=subject-section-heading]]:sr-only` : anchorClass}
     >
       {choiceSet.kind === 'ready' && candidateChoices.length > 1 && selectedChoice && (
         <div className="max-w-prose space-y-2">
@@ -1523,7 +1564,7 @@ function SummaryContent({
         )}
       {changedReturn === sourceKey && <p role="status">{m.subject_synopsis_return_changed({}, options)}</p>}
       {selectorUnavailable && <p role="status">{m.subject_synopsis_choices_unavailable({}, options)}</p>}
-      {noSynopsis && <p role="status">{m.subject_synopsis_none({}, options)}</p>}
+      {noSynopsis && !literary && <p role="status">{m.subject_synopsis_none({}, options)}</p>}
       <div id="subject-summary-reading" tabIndex={-1} className="scroll-mt-32 focus-visible:outline-2">
         {legacyUnavailable && <SubjectReadingState locale={value.locale} href={documentFallbackHref} />}
         {selectedUnavailable && (
@@ -1559,42 +1600,26 @@ function SummaryContent({
               label={value.spoilerShow}
               hideLabel={value.labels.spoilerHide}
             >
-              <>
-                {passage}
-                {candidateEvidence}
-                {correctionIntent}
-              </>
+              {reading}
             </SpoilerGate>
           ) : (
-            <>
-              {passage}
-              {candidateEvidence}
-              {correctionIntent}
-            </>
+            reading
           ))}
       </div>
       {description && descriptionText && (
         <div className="space-y-1">
-          <p className="text-sm font-medium">{m.subject_short_description({}, options)}</p>
+          {!literary && <p className="text-sm font-medium">{m.subject_short_description({}, options)}</p>}
           <DescriptionPassage
+            book={literary}
             key={`${read.subject.id}/${value.locale}/${read.subject.context}/${description.lang}`}
             text={descriptionText}
             language={description.lang}
             locale={value.locale}
           />
-          <LanguageTag lang={description.lang} locale={value.locale} />
+          {!literary && <LanguageTag lang={description.lang} locale={value.locale} />}
         </div>
       )}
-      {advice === 'denied' && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.subject_synopsis_advice_refused({}, options)}
-        </p>
-      )}
-      {advice === 'unavailable' && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.subject_synopsis_advice_unavailable({}, options)}
-        </p>
-      )}
+      {!literary && adviceStatus}
       {!value.about?.bookDetails && facts}
       {tags}
       {value.readingView !== 'details' &&

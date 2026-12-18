@@ -3,7 +3,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { subjectPurchaseChannels } from './subject-purchase-channels';
 import { ReadingDomainContext } from './reading-overview';
 import { FactRow, FactRows, FactValue } from './fact-rows';
-import { BookOverviewLead, bookCreditProperties } from './book-overview';
+import { BookOverviewLead, BookPublication, bookCreditProperties } from './book-overview';
 import { cn } from '@rezics/ui/utils';
 import { WorkRatingHeadline } from './work-rating-headline';
 import { BookPersonalRating } from './book-ratings-authoring';
@@ -152,7 +152,9 @@ type Options = {
   literaryOverview?: boolean;
   software?: SoftwareOverviewReading | undefined;
   gameLead?: ReturnType<typeof pageText> | undefined;
-  bookLead?: { body: ReactNode; edition: boolean; menu: ReactNode; showRatings(): void } | undefined;
+  bookLead?:
+    | { audience: ReactNode; body: ReactNode; edition: boolean; menu: ReactNode; showRatings(): void }
+    | undefined;
   propertyLabels?: Record<string, { labels?: Record<string, string> }> | undefined;
   headerActions?: ReactNode;
   editionTranslator?: EditionTranslatorScope;
@@ -372,14 +374,35 @@ function bookCreators(read: SubjectRead, options: Options): Creator[] {
           id: statement.id,
           name,
           node: itemLink(related?.redirect ?? target, related?.labels, { ...options, link }),
-          role: selectedRole?.text ? selectedRole : defaultRole,
+          ...(selectedRole?.text ? { role: selectedRole } : property === 'schema:author' ? {} : { role: defaultRole }),
         },
       ];
     });
   });
 }
 
-function BookByline({ creators }: { creators: Creator[] }) {
+function BookByline({ creators, locale }: { creators: Creator[]; locale: string }) {
+  const o = { locale: locale as never };
+  return (
+    <div data-slot="subject-creators" className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <CreditList creators={creators.slice(0, 3)} />
+      {creators.length > 3 && (
+        <details className="min-w-0 text-sm open:basis-full">
+          <NativeDisclosureSummary
+            className="font-medium text-muted-foreground"
+            moreLabel={m.subject_section_more({ label: m.subject_credits({}, o) }, o)}
+            lessLabel={m.disclosure_show_less({}, o)}
+          />
+          <div className="pt-1">
+            <CreditList creators={creators.slice(3)} />
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function CreditList({ creators }: { creators: Creator[] }) {
   const groups: { role: Creator['role']; members: Creator[] }[] = [];
   for (const creator of creators) {
     const current = groups.at(-1);
@@ -388,10 +411,7 @@ function BookByline({ creators }: { creators: Creator[] }) {
     else groups.push({ role: creator.role, members: [creator] });
   }
   return (
-    <ul
-      data-slot="subject-creators"
-      className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm font-medium lg:justify-start"
-    >
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-base font-medium sm:text-lg">
       {groups.map(({ role, members }) => (
         <li key={members[0]!.id} className="min-w-0 wrap-anywhere">
           {members.map(({ id, node }, index) => (
@@ -414,7 +434,13 @@ function BookByline({ creators }: { creators: Creator[] }) {
   );
 }
 
-function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, options: Options) {
+function subjectHeader(
+  read: SubjectRead,
+  creators: Creator[],
+  date: ReactNode,
+  options: Options,
+  publication: ReactNode,
+) {
   const { subject, summary } = read;
   const software = options.software?.subject === subject.id ? options.software : undefined;
   const gameLead = options.subject === subject.id ? options.gameLead : undefined;
@@ -520,7 +546,10 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
           <>
             <h1
               lang={label.lang}
-              className="font-work-title text-4xl leading-[1.05] font-semibold tracking-tight text-balance wrap-anywhere sm:text-5xl lg:text-[3.35rem]"
+              className={cn(
+                'font-work-title leading-tight font-semibold tracking-tight text-balance wrap-anywhere',
+                title.length > 50 ? 'text-xl sm:text-3xl lg:text-4xl' : 'text-[1.75rem] sm:text-4xl lg:text-[2.625rem]',
+              )}
             >
               {title}
             </h1>
@@ -529,18 +558,13 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
                 {quiet.text}
               </p>
             )}
-            {creators.length > 0 && <BookByline creators={creators} />}
-            {facts.length > 0 && (
-              <p className="text-sm text-muted-foreground">
-                <MetaLine items={facts} />
-              </p>
-            )}
+            {creators.length > 0 && <BookByline creators={creators} locale={options.locale} />}
             <WorkRatingHeadline locale={options.locale} showRatings={options.bookLead.showRatings} />
           </>
         }
         cover={
           <>
-            <div className="w-28 sm:w-36 lg:hidden">{cover('md')}</div>
+            <div className="w-full lg:hidden">{cover('md')}</div>
             <div className="hidden lg:block">{cover('lg')}</div>
           </>
         }
@@ -553,6 +577,8 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         }
       >
         {options.bookLead.body}
+        {publication}
+        {options.bookLead.audience}
         <CharacterRelationshipsSlot
           context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale, label: title }}
         />
@@ -746,6 +772,8 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
   const identifiers: Sources['identifiers'] = [];
   const named: Record<string, Creator[]> = {};
   const dates: Record<string, ReactNode> = {};
+  const bookForms: string[] = [];
+  let words: string | undefined;
 
   const presentable = (statement: Stmt): ReactNode => {
     const { value, property } = statement;
@@ -856,6 +884,23 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
               name,
               node: itemLink(id, entry?.labels, options),
             });
+          }
+        }
+        if (options.bookLead && statement.rank !== 'deprecated') {
+          if (
+            property === 'schema:wordCount' &&
+            chosen.length === 1 &&
+            isRecord(content) &&
+            content.unit === '1' &&
+            typeof content.amount === 'string' &&
+            /^\+?\d+$/.test(content.amount) &&
+            !('lowerBound' in content || 'upperBound' in content)
+          ) {
+            words = new Intl.NumberFormat(options.locale).format(BigInt(content.amount));
+          }
+          if (property === 'wdt:P7937' && typeof content === 'string' && Object.hasOwn(read.related, content)) {
+            const form = pageText(read.related[content]?.labels, options.locale).text;
+            if (form) bookForms.push(form);
           }
         }
         if (DATE_PROPERTIES.includes(property) && isRecord(content) && !(property in dates)) {
@@ -1087,7 +1132,21 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       : (named[CREATOR_PROPERTIES.find((property) => named[property]?.length) ?? ''] ?? []).slice(0, MAX_CREATORS);
   const date = dates[DATE_PROPERTIES.find((property) => property in dates) ?? ''] ?? null;
   return {
-    header: subjectHeader(read, creators, date, options),
+    header: subjectHeader(
+      read,
+      creators,
+      date,
+      options,
+      options.bookLead && (
+        <BookPublication
+          words={words}
+          forms={bookForms}
+          published={dates['schema:datePublished']}
+          edition={options.bookLead.edition}
+          locale={options.locale}
+        />
+      ),
+    ),
     groups,
     tags,
     more: [...groups].filter(([property]) => !shown.has(property)).map(([, group]) => group),

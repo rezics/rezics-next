@@ -36,11 +36,13 @@ export const ShortSynopsis: Story = {
     await expect(byline.getByRole('link', { name: bookAuthor.label })).toBeVisible();
     const author = within(await canvas.findByRole('region', { name: m.subject_about_author() }));
     await expect(author.getByRole('link', { name: bookAuthor.label })).toBeVisible();
-    await expect(await author.findByText('68 books')).toBeVisible();
+    await expect(await author.findByText(m.book_overview_author_books({ count: '68' }))).toBeVisible();
     await expect(author.queryByText(/followers/)).toBeNull();
     await expect(author.queryByRole('button', { name: m.library_follow() })).toBeNull();
     await expect(canvas.getByText(bookShortSynopsis)).toBeVisible();
-    await expect(canvas.queryByText(m.subject_summary_expand(), { exact: true })).toBeNull();
+    await expect(
+      context.canvasElement.querySelector('[data-slot="subject-summary"] [data-slot="summary-disclosure"]'),
+    ).toBeNull();
     await expect(canvas.queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
   },
 };

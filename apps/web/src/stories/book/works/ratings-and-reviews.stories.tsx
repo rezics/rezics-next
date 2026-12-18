@@ -140,10 +140,10 @@ export const PublicRatingRetry: Story = {
     retry.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => {
-      expect(status.querySelector('[data-slot="work-rating-distribution"]')).toBeVisible();
+      expect(status.querySelector('[data-slot="work-ratings"]')).toBeVisible();
       expect(context.canvasElement.querySelector('[data-slot="work-rating-headline"]')).toHaveAttribute(
         'href',
-        '#work-ratings',
+        expect.stringContaining('/reviews'),
       );
       expect(status).toHaveFocus();
     });
@@ -190,6 +190,8 @@ export const CommunityReviewSearch: Story = {
   render: () => <BookStory />,
   play: async (context) => {
     await atView(context, 'overview');
+    await userEvent.click(context.canvasElement.querySelector<HTMLElement>('[data-slot="work-rating-headline"]')!);
+    await atView(context, 'reviews');
     const canvas = within(context.canvasElement);
     const title = bookReviewTitles[10]!;
     const reviewRegion = () => context.canvasElement.querySelector<HTMLElement>('[data-slot="review-list"]')!;
@@ -220,6 +222,8 @@ export const CommunityReviewFilter: Story = {
   render: () => <BookStory />,
   play: async (context) => {
     await atView(context, 'overview');
+    await userEvent.click(context.canvasElement.querySelector<HTMLElement>('[data-slot="work-rating-headline"]')!);
+    await atView(context, 'reviews');
     const controls = () =>
       within(context.canvasElement.querySelector<HTMLElement>('[data-slot="book-review-controls"]')!);
     await userEvent.click(await controls().findByText(m.search_filters(), { exact: true }));

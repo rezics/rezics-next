@@ -97,7 +97,7 @@ export function WorkRatingDistribution({
   const label = m.subject_ratings_distribution({}, options);
   const grid =
     display === 'stars'
-      ? 'grid grid-cols-[4.25rem_minmax(0,1fr)_minmax(3rem,auto)] items-center gap-2 text-sm tabular-nums sm:gap-4'
+      ? 'grid grid-cols-subgrid col-span-full items-center text-sm tabular-nums'
       : 'grid grid-cols-[4rem_minmax(0,1fr)_minmax(2rem,auto)] items-center gap-2 text-xs tabular-nums sm:gap-4';
   return (
     <figure
@@ -106,7 +106,14 @@ export function WorkRatingDistribution({
       className="m-0 min-w-0 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
     >
       <figcaption className={display === 'stars' ? 'sr-only' : 'mb-2 text-sm font-medium'}>{label}</figcaption>
-      <ol className={display === 'stars' && starFilter ? 'grid gap-1' : 'grid gap-1.5'} aria-label={label}>
+      <ol
+        className={
+          display === 'stars'
+            ? 'grid grid-cols-[max-content_minmax(0,1fr)_max-content] gap-x-3 gap-y-1 sm:gap-x-5'
+            : 'grid gap-1.5'
+        }
+        aria-label={label}
+      >
         {bands.map((band, index) => {
           const stars = display === 'stars' ? BOOK_REVIEW_STAR_BANDS[index] : undefined;
           const active = stars !== undefined && starFilter?.selected === stars;
@@ -131,7 +138,7 @@ export function WorkRatingDistribution({
             </>
           );
           return (
-            <li key={band.min}>
+            <li key={band.min} className={display === 'stars' ? 'col-span-full grid grid-cols-subgrid' : undefined}>
               {stars !== undefined && starFilter ? (
                 <a
                   href={starFilter.href(stars)}

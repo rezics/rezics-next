@@ -1428,8 +1428,26 @@ export function SubjectPage({
       context={page.context}
     />
   );
+  const tagDestination = bookTop && viewHref('details');
+  const overviewTags = (
+    <>
+      {read && !page.account && (showcaseWork || page.catalogue?.state === 'released') && (
+        <SubjectConceptTags
+          previewHref={tagDestination ? `${tagDestination}#work-tags` : undefined}
+          subject={read.subject}
+          related={read.related}
+          definitions={subjectCatalogueTagDefinitions(read.subject, page.catalogue)}
+          locale={locale}
+          {...(realm !== undefined ? { realm } : {})}
+          {...(currentHref !== undefined ? { currentHref } : {})}
+          spoilerThreshold={(reader ?? defaultReader).spoilerLevel}
+        />
+      )}
+    </>
+  );
   const bookLead = bookParts
     ? {
+        audience: read && <BookReadingStatus subjectId={read.subject.id} locale={locale} />,
         edition: bookEdition,
         showRatings: () => select('overview'),
         menu: (
@@ -1473,8 +1491,8 @@ export function SubjectPage({
               components={pageComponents(framed)}
               root={CompositionRoot}
             />
+            {tagDestination && overviewTags}
             {literaryFocus}
-            {read && <BookReadingStatus subjectId={read.subject.id} locale={locale} />}
           </>
         ),
       }
@@ -1507,21 +1525,6 @@ export function SubjectPage({
           sourcesHref={contextHref(`${workAddress.href}/sources`, realm)}
         />
       ) : null}
-    </>
-  );
-  const overviewTags = (
-    <>
-      {read && !page.account && (showcaseWork || page.catalogue?.state === 'released') && (
-        <SubjectConceptTags
-          subject={read.subject}
-          related={read.related}
-          definitions={subjectCatalogueTagDefinitions(read.subject, page.catalogue)}
-          locale={locale}
-          {...(realm !== undefined ? { realm } : {})}
-          {...(currentHref !== undefined ? { currentHref } : {})}
-          spoilerThreshold={(reader ?? defaultReader).spoilerLevel}
-        />
-      )}
     </>
   );
   const gameGalleryHref = viewHref('gallery');
@@ -1722,6 +1725,29 @@ export function SubjectPage({
     </>
   ) : null;
   const contents = bookTop && viewHref('contents');
+  const discoveryLinks = overview && !page.account && read && (
+    <div className="flex min-w-0 flex-wrap gap-2">
+      <a
+        href={atlasListHref({ scope: 'public', subjectId: read.subject.id })}
+        className={buttonVariants({
+          variant: 'outline',
+          size: 'sm',
+          className: 'ui-control-sm',
+        })}
+      >
+        {m.atlas_entry_subject()}
+      </a>
+      <SubjectGeographyEntry subjectId={read.subject.id} locale={locale} zone={geographyZone} />
+      {!read.account && !isAssetProfile(read.subject.type) && read.subject.context === factsContext && (
+        <AssetDiscovery
+          subject={read.subject}
+          locale={locale}
+          realm={realm}
+          definitions={subjectCatalogueTagDefinitions(read.subject, page.catalogue)}
+        />
+      )}
+    </div>
+  );
   const surface = (
     <DefaultReaderProvider>
       <SubjectArtworkSession locale={locale}>
@@ -1879,31 +1905,7 @@ export function SubjectPage({
                       />
                     )}
                   >
-                    {overview && !page.account && read && (
-                      <div className="flex min-w-0 flex-wrap gap-2">
-                        <a
-                          href={atlasListHref({ scope: 'public', subjectId: read.subject.id })}
-                          className={buttonVariants({
-                            variant: 'outline',
-                            size: 'sm',
-                            className: 'ui-control-sm',
-                          })}
-                        >
-                          {m.atlas_entry_subject()}
-                        </a>
-                        <SubjectGeographyEntry subjectId={read.subject.id} locale={locale} zone={geographyZone} />
-                        {!read.account &&
-                          !isAssetProfile(read.subject.type) &&
-                          read.subject.context === factsContext && (
-                            <AssetDiscovery
-                              subject={read.subject}
-                              locale={locale}
-                              realm={realm}
-                              definitions={subjectCatalogueTagDefinitions(read.subject, page.catalogue)}
-                            />
-                          )}
-                      </div>
-                    )}
+                    {!bookTop && discoveryLinks}
                     {overview && recipeReturnInput.kind !== 'absent' && (
                       <RecipeCurrentVisitReturn
                         locale={locale}
@@ -2294,6 +2296,7 @@ export function SubjectPage({
                     )}
                     {readingLayout ? (
                       <ReadingOverviewTools locale={locale}>
+                        {bookTop && discoveryLinks}
                         {bookParts && (
                           <CompositionRender
                             document={bookParts.related}
@@ -2319,7 +2322,7 @@ export function SubjectPage({
                           />
                         )}
 
-                        {overviewTags}
+                        {!tagDestination && overviewTags}
                         {contextAndNames}
                         {editorialActions}
                         {editorialReview}

@@ -68,7 +68,8 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
     queryFn: ({ signal }) =>
       readBookOverviewAuthorCounts({ data: { id: author.id, locale: value.locale, viewer }, signal }),
   }).data;
-  const title = m.subject_about_author({}, { locale: value.locale as never });
+  const o = { locale: value.locale as never };
+  const title = m.subject_about_author({}, o);
   const href = subjectHref({ id: author.id, label: author.label.text }, value.locale).href;
   const portrait = author.summary?.cover;
   const variant = portrait?.variants[0];
@@ -80,7 +81,7 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
       data-slot="book-about-author"
       headingId={`${node}-title`}
       title={title}
-      className="border-t border-border pt-5"
+      className="max-w-3xl"
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <Avatar className="size-14 sm:size-16">
@@ -98,16 +99,19 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
           {(counts?.books || counts?.followers !== undefined) && (
             <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
               {counts.books && (
-                <span lang="en">
-                  {formatCount(counts.books, value.locale)}{' '}
-                  {counts.books.value === 1 && counts.books.relation === 'exact' ? 'book' : 'books'}
+                <span>
+                  {(counts.books.value === 1 && counts.books.relation === 'exact'
+                    ? m.book_overview_author_book
+                    : m.book_overview_author_books)({ count: formatCount(counts.books, value.locale) }, o)}
                 </span>
               )}
               {counts.books && counts.followers !== undefined && <span aria-hidden="true">·</span>}
               {counts.followers !== undefined && (
-                <span lang="en">
-                  {new Intl.NumberFormat(value.locale).format(counts.followers)}{' '}
-                  {counts.followers === 1 ? 'follower' : 'followers'}
+                <span>
+                  {(counts.followers === 1 ? m.book_overview_author_follower : m.book_overview_author_followers)(
+                    { count: new Intl.NumberFormat(value.locale).format(counts.followers) },
+                    o,
+                  )}
                 </span>
               )}
             </p>

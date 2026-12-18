@@ -133,7 +133,9 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(document.querySelectorAll('h1')).toHaveLength(1);
     expect(header.querySelector('h1')?.textContent).toContain(fixture.identity.title);
     expect(header.querySelector('[data-slot=subject-library-actions]')).not.toBeNull();
-    const headline = header.querySelector('a[href="#work-ratings"]')!;
+    const headline = header.querySelector('[data-slot="work-rating-headline"]')!;
+    if (domain === 'book') expect(headline.getAttribute('href')).toContain('/reviews');
+    else expect(headline.getAttribute('href')).toBe('#work-ratings');
     expect(headline.textContent).toContain('8.4 out of 10');
     expect(headline.textContent).toContain('1,203');
     expect(document.querySelectorAll('#work-ratings')).toHaveLength(1);
@@ -145,7 +147,9 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     const review = fixture.page.community!.regions.review!;
     if (review.state !== 'ready') throw new Error('Expected a review preview');
     expect(reviews.querySelector(`a[href="${threadLocation('en', review.threads[0]!)}"]`)).not.toBeNull();
-    expect(document.querySelector('[data-slot=subject-summary]')?.textContent).toContain(m.subject_summary_expand());
+    expect(document.querySelector('[data-slot=subject-summary]')?.textContent).toContain(
+      domain === 'book' ? m.disclosure_show_more() : m.subject_summary_expand(),
+    );
 
     const community = document.querySelector('[data-slot=reading-community]')!;
     expect(community.querySelector('[data-view=discussion]')).not.toBeNull();
@@ -170,7 +174,11 @@ for (const domain of ['book', 'game', 'anime'] as const) {
       );
       expect(document.querySelectorAll('#book-ratings-and-reviews [data-slot=book-rating-star]')).toHaveLength(5);
       expect(headline.querySelectorAll('[data-slot=book-rating-mark]')).toHaveLength(5);
-      expect(header.querySelector('[data-slot=book-more-actions] [data-slot=resource-details]')?.getAttribute('data-details-label')).toBe(m.subject_details());
+      expect(
+        header
+          .querySelector('[data-slot=book-more-actions] [data-slot=resource-details]')
+          ?.getAttribute('data-details-label'),
+      ).toBe(m.subject_details());
       expect(header.querySelector('[data-slot=book-reading-lead] [data-slot=subject-list]')).toBeNull();
       expect(document.querySelector('[data-slot=literary-overview-destinations]')).toBeNull();
       expect(document.querySelectorAll('#literary-reader #literary-reader-title')).toHaveLength(1);

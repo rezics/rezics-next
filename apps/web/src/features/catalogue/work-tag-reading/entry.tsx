@@ -12,6 +12,8 @@ export function WorkTagReading({
   locale,
   spoilerThreshold,
   currentHref,
+  previewHref,
+  standalone,
   realm,
 }: WorkTagReadingProps) {
   const model = useMemo(
@@ -43,6 +45,8 @@ export function WorkTagReading({
     <WorkTagReadingView
       key={model.sourceKey}
       model={model}
+      previewHref={previewHref}
+      standalone={standalone}
       related={related}
       definitions={definitions}
       locale={locale}

@@ -1,3 +1,6 @@
+import { subjectBody } from './subject-read';
+import { subjectPageRealm } from './subject-page-summary';
+import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/index';
 import { BookReviewsContext } from './subject-community-view';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { isMangaReaderType } from '../catalogue/manga-reader/model';
@@ -27,6 +30,7 @@ import {
   CatalogueFileSlot,
   OrganizationHistorySlot,
   ReleaseFidelitySlot,
+  SubjectConceptTags,
   SubjectExploreSlot,
   SubjectKnowledgeSlot,
 } from './subject-slots';
@@ -55,7 +59,7 @@ import { catalogueDetailView, SubjectCatalogueDetail } from './catalogue-detail-
 import { SubjectViewDirectory, viewNavigationHref, withZoneListReturn, type ViewTabLabels } from './view-tabs';
 import type { ViewTab } from './views';
 import { contextHref } from './context-navigation';
-import { withSubjectVisitReturn, zoneVisitReturn } from './subject-visit-navigation';
+import { withSubjectVisitReturn, workTagOriginatingReturn, zoneVisitReturn } from './subject-visit-navigation';
 import { PageStreamHeadingContext, ViewHeadingActions } from './view-heading';
 import { useLocation } from '@tanstack/react-router';
 import type { SubjectFrameData } from './subject-frame-model';
@@ -409,6 +413,34 @@ export function SubjectViewPage({
   bookReviews = false,
   ...page
 }: SubjectViewPageProps) {
+  // A focused section of Details reuses the same read, disclosure scope and Concept return address.
+  const tagged =
+    page.view === 'details' && workTagOriginatingReturn(page.currentHref, page.locale)
+      ? subjectBody(page.page)
+      : undefined;
+  if (
+    tagged &&
+    !tagged.account &&
+    !page.page.account &&
+    (literaryReaderType(tagged.subject.type, tagged.summary?.types) ||
+      literaryGrain(tagged.subject.type, subjectCatalogueTagDefinitions(tagged.subject, page.page.catalogue)))
+  ) {
+    return (
+      <div className="flex min-w-0 flex-col gap-6">
+        {frame}
+        <SubjectConceptTags
+          standalone
+          subject={tagged.subject}
+          related={tagged.related}
+          definitions={subjectCatalogueTagDefinitions(tagged.subject, page.page.catalogue)}
+          locale={page.locale}
+          spoilerThreshold={(page.reader ?? defaultReader).spoilerLevel}
+          realm={subjectPageRealm(page.page)}
+          currentHref={page.currentHref}
+        />
+      </div>
+    );
+  }
   const catalogueDetail = catalogueDetailView(page.page, page.view);
   // Full-page stream leaves already own their title and continuation. Multi-group documents still need a page title.
   const streams: { type: string; props: Record<string, unknown> }[] = [];

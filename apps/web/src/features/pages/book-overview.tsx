@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 import { cn } from '@rezics/ui/utils';
+import { BookReadActionContext } from '../../books/reader/book-read-action-context';
+import { MetaLine } from '@rezics/ui/meta-line';
 import { ResourceDetails } from '../../resource-details';
 import { m } from '../../paraglide/messages.js';
 import { platformRegistry } from '@rezics/composition';
@@ -96,6 +98,43 @@ export function bookOverviewParts(document: PageDocument, edition: boolean) {
   };
 }
 
+export function BookPublication({
+  words,
+  forms,
+  published,
+  edition,
+  locale,
+}: {
+  words: string | undefined;
+  forms: string[];
+  published: ReactNode;
+  edition: boolean;
+  locale: string;
+}) {
+  const reading = useContext(BookReadActionContext);
+  const o = { locale: locale as never };
+  const formats = new Set(forms);
+  if (reading) formats.add(m.book_contents_web({}, o));
+  const parts = [...formats];
+  if (words !== undefined) parts.unshift(m.book_overview_words({ count: words }, o));
+  if (!parts.length && !published) return null;
+  return (
+    <div data-slot="book-publication" className="space-y-1 text-sm leading-relaxed text-muted-foreground">
+      {parts.length > 0 && (
+        <p>
+          <MetaLine items={parts} />
+        </p>
+      )}
+      {published && (
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span>{edition ? m.book_overview_published({}, o) : m.book_overview_first_published({}, o)}</span>
+          {published}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function BookOverviewLead({
   identity,
   menu,
@@ -114,14 +153,11 @@ export function BookOverviewLead({
       id="subject-identity"
       data-slot="subject-header"
       data-book-lead=""
-      className="relative grid min-w-0 gap-y-6 max-lg:[reading-flow:grid-rows] lg:grid-cols-[clamp(12rem,24%,16rem)_minmax(0,1fr)] lg:gap-x-10 xl:gap-x-14"
+      className="relative grid min-w-0 grid-cols-[clamp(5.5rem,25%,8rem)_minmax(0,1fr)] items-start gap-4 lg:grid-cols-[clamp(12rem,23%,15rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10 xl:gap-x-12"
     >
       <div
         data-slot="subject-identity"
-        className={cn(
-          'row-start-2 min-w-0 space-y-3 text-center lg:col-start-2 lg:row-start-1 lg:text-start',
-          menu && 'lg:pe-14',
-        )}
+        className={cn('col-start-2 row-start-1 min-w-0 space-y-2 text-start', menu && '[&_h1]:pe-9')}
       >
         {identity}
         {menu && (
@@ -137,20 +173,20 @@ export function BookOverviewLead({
         data-slot="book-cover-rail"
         className="contents lg:sticky lg:top-[calc(var(--shell-header-height,4rem)+1rem)] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:grid lg:min-w-0 lg:items-start lg:gap-4 lg:self-start lg:has-[details[open]]:static"
       >
-        <div
-          data-slot="book-lead-cover"
-          className="row-start-1 min-w-0 justify-self-center lg:row-auto lg:justify-self-stretch"
-        >
+        <div data-slot="book-lead-cover" className="col-start-1 row-start-1 min-w-0 lg:row-auto">
           {cover}
         </div>
         <div
           data-slot="subject-primary-actions"
-          className="row-start-3 flex min-w-0 flex-col gap-3 [reading-flow:flex-visual] lg:row-auto"
+          className="col-span-full row-start-2 flex min-w-0 flex-col gap-2.5 [reading-flow:flex-visual] sm:max-lg:grid sm:max-lg:grid-cols-2 sm:max-lg:[&>*:last-child]:col-span-full lg:row-auto lg:gap-3"
         >
           {actions}
         </div>
       </div>
-      <div data-slot="book-reading-lead" className="row-start-4 min-w-0 space-y-7 lg:col-start-2 lg:row-start-2">
+      <div
+        data-slot="book-reading-lead"
+        className="col-span-full row-start-3 min-w-0 space-y-3 lg:col-start-2 lg:row-start-2 lg:col-end-3"
+      >
         {children}
       </div>
     </div>

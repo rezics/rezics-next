@@ -20,12 +20,15 @@ export function WorkRatingHeadline({ locale, showRatings }: { locale: string; sh
   if (!figure || !hasPublicMean(figure)) return null;
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const options = { locale: locale as never };
+  const book = domain === 'book';
+  const reviews = book ? page?.reviewsHref : undefined;
   return (
     <a
       data-slot="work-rating-headline"
-      href="#work-ratings"
+      href={reviews ?? '#work-ratings'}
       onClick={(event) => {
-        if (!showRatings || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        if (reviews || !showRatings || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+          return;
         const document = event.currentTarget.ownerDocument;
         if (document.getElementById('work-ratings')) return;
         event.preventDefault();
@@ -34,19 +37,28 @@ export function WorkRatingHeadline({ locale, showRatings }: { locale: string; sh
       }}
       className="inline-flex min-h-8 max-w-full flex-wrap items-center gap-x-2 rounded-sm text-sm text-foreground hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
     >
-      {domain === 'book' ? (
-        <BookRatingMarks value={(figure.mean * 5) / PUBLIC_RATING_SCALE.max} className="text-lg" />
+      {book ? (
+        <BookRatingMarks value={(figure.mean * 5) / PUBLIC_RATING_SCALE.max} className="text-lg sm:text-xl" />
       ) : (
         <Star aria-hidden className="size-4 shrink-0 fill-current" />
       )}
-      <strong className="font-semibold tabular-nums">
+      {book && (
+        <strong aria-hidden="true" className="text-lg font-semibold tabular-nums sm:text-xl">
+          {number.format(figure.mean)}
+          <span className="ms-0.5 text-sm font-normal text-muted-foreground">
+            /{number.format(PUBLIC_RATING_SCALE.max)}
+          </span>
+        </strong>
+      )}
+      <strong className={book ? 'sr-only' : 'font-semibold tabular-nums'}>
         {m.rating_public_mean(
           { mean: number.format(figure.mean), maximum: number.format(PUBLIC_RATING_SCALE.max) },
           options,
         )}
       </strong>
       <span className="text-muted-foreground">
-        {m.work_rating_audience({}, options)} · {m.work_rating_count({ count: number.format(figure.count) }, options)}
+        {!book && <>{m.work_rating_audience({}, options)} · </>}
+        {m.work_rating_count({ count: number.format(figure.count) }, options)}
       </span>
     </a>
   );

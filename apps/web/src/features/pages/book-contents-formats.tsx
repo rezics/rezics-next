@@ -45,12 +45,12 @@ export function BookContentsFormats({
       <Tabs defaultValue={showChapters ? 'chapters' : 'volumes'} className="min-w-0 gap-5">
         <TabsList
           aria-label={m.subject_contents({}, options)}
-          className="h-auto max-w-full flex-wrap justify-start p-1"
+          className="group-data-horizontal/tabs:h-auto max-w-full flex-wrap justify-start p-1"
         >
-          <TabsTrigger value="volumes" className="min-h-9 whitespace-normal">
+          <TabsTrigger value="volumes" className="h-auto min-h-9 max-w-full flex-auto whitespace-normal wrap-anywhere">
             {published}
           </TabsTrigger>
-          <TabsTrigger value="chapters" className="min-h-9 whitespace-normal">
+          <TabsTrigger value="chapters" className="h-auto min-h-9 max-w-full flex-auto whitespace-normal wrap-anywhere">
             {online}
           </TabsTrigger>
         </TabsList>

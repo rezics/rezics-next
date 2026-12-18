@@ -9,6 +9,8 @@ type Related = SubjectRead['related'] & Record<string, SubjectRead['related'][st
 export type SemanticPageComponent<Props extends object> = (props: Props) => ReactNode;
 
 export type WorkTagReadingProps = {
+  previewHref?: string | undefined;
+  standalone?: boolean | undefined;
   subject: Subject;
   related: Related;
   definitions?: Pick<Release, 'types' | 'properties'> | undefined;

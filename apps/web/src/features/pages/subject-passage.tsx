@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useRef, useLayoutEffect, useState, type ReactNode } from 'react';
+import { cn } from '@rezics/ui/utils';
 import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
 
@@ -23,6 +24,7 @@ function descriptionExcerpt(text: string): Excerpt {
 /** Native disclosure hides the excerpt when open and keeps one intact body available without JavaScript. */
 export function SubjectPassage({
   excerpt,
+  book = false,
   language,
   locale,
   children,
@@ -30,28 +32,65 @@ export function SubjectPassage({
   onOpenChange,
 }: {
   excerpt: Excerpt;
+  book?: boolean;
   language: string | undefined;
   locale: string;
   children: ReactNode;
   open?: boolean | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;
 }) {
-  if (excerpt.complete) return children;
+  const preview = useRef<HTMLParagraphElement>(null);
+  const [clipped, setClipped] = useState(false);
+  const fits = book && excerpt.complete && !clipped;
+  useLayoutEffect(() => {
+    const element = preview.current;
+    if (!book || !element || !excerpt.complete) return;
+    // The server sends short plain text once. Only introduce a disclosure if the actual lines overflow.
+    const measure = () => {
+      if (!element.clientWidth) return;
+      const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
+      if (lineHeight > 0) setClipped(element.scrollHeight > 5 * lineHeight + 1);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [book, excerpt.text, excerpt.complete, fits]);
+  if (excerpt.complete && (!book || !excerpt.text)) return children;
+  const previewText = excerpt.text ? (
+    <p
+      ref={preview}
+      lang={language}
+      className={cn(
+        'max-w-prose leading-7 whitespace-pre-wrap wrap-anywhere',
+        !book && 'text-pretty',
+        book && !fits && 'line-clamp-5 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.6rem),transparent)]',
+      )}
+    >
+      {excerpt.text}
+      {!book && '…'}
+    </p>
+  ) : null;
+  if (fits) return previewText;
   const options = { locale: locale as never };
   return (
     <NativeTextDisclosure
       data-slot="summary-disclosure"
+      className={cn(
+        book && [
+          '[&>details[open]]:flex [&>details[open]]:flex-col [&>details[open]>div]:mt-0',
+          '[&>details[open]>summary]:order-last [&>details[open]>summary]:mt-2',
+          '[&>details>summary]:inline-flex [&>details>summary]:items-center [&>details>summary]:gap-2',
+          '[&>details>summary]:after:size-1.5 [&>details>summary]:after:rotate-45',
+          '[&>details>summary]:after:border-e [&>details>summary]:after:border-b [&>details[open]>summary]:after:rotate-225',
+        ],
+      )}
       open={open}
       onOpenChange={onOpenChange}
-      moreLabel={m.subject_summary_expand({}, options)}
-      lessLabel={m.subject_summary_collapse({}, options)}
-      preview={
-        excerpt.text ? (
-          <p lang={language} className="max-w-prose text-pretty leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]">
-            {excerpt.text}…
-          </p>
-        ) : null
-      }
+      moreLabel={book ? m.disclosure_show_more({}, options) : m.subject_summary_expand({}, options)}
+      lessLabel={book ? m.disclosure_show_less({}, options) : m.subject_summary_collapse({}, options)}
+      preview={previewText}
     >
       {children}
     </NativeTextDisclosure>
@@ -59,16 +98,18 @@ export function SubjectPassage({
 }
 
 export function DescriptionPassage({
+  book = false,
   text,
   language,
   locale,
 }: {
+  book?: boolean;
   text: string;
   language: string | undefined;
   locale: string;
 }) {
   return (
-    <SubjectPassage excerpt={descriptionExcerpt(text)} language={language} locale={locale}>
+    <SubjectPassage book={book} excerpt={descriptionExcerpt(text)} language={language} locale={locale}>
       <p lang={language} className="max-w-prose text-pretty leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]">
         {text}
       </p>

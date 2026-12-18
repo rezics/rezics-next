@@ -193,9 +193,18 @@ type BookRatingProps = BookReviewRatingsProps & {
   subjectId: string;
   sources: Pick<RatingSources, ReviewRatingSource> | null | undefined;
   retryPage?: (source: ReviewRatingSource) => void;
+  overviewHref?: string | undefined;
 };
 
-function BookReviewRatings({ subjectId, locale, reviewTotal, starFilter, sources, retryPage }: BookRatingProps) {
+function BookReviewRatings({
+  subjectId,
+  locale,
+  reviewTotal,
+  starFilter,
+  sources,
+  retryPage,
+  overviewHref,
+}: BookRatingProps) {
   const retryOverview = useContext(RatingsRecoveryContext);
   const retry = retryPage ?? retryOverview;
   if (!sources) return null;
@@ -225,6 +234,24 @@ function BookReviewRatings({ subjectId, locale, reviewTotal, starFilter, sources
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const options = { locale: locale as never };
   const stars = (headline.mean * 5) / PUBLIC_RATING_SCALE.max;
+  if (overviewHref) {
+    return status(
+      'figure',
+      <a
+        id="work-ratings"
+        data-slot="work-ratings"
+        className="inline-flex flex-wrap items-center gap-x-2 text-sm underline-offset-4 hover:underline"
+        href={overviewHref}
+        onClick={starFilter.onClick}
+      >
+        <BookRatingMarks value={stars} className="text-base" />
+        <strong>
+          {number.format(headline.mean)}/{number.format(PUBLIC_RATING_SCALE.max)}
+        </strong>
+        <span className="text-muted-foreground">{m.subject_ratings_distribution({}, options)} →</span>
+      </a>,
+    );
+  }
   const distribution =
     question && figure ? (
       <WorkRatingDistribution
@@ -353,10 +380,7 @@ export function BookWriteReviewLink({
       data-slot="book-write-review"
       href={guest ? websiteSignInHref(composer) : composer}
       aria-label={guest ? m.thread_review_sign_in({}, options) : undefined}
-      className={cn(
-        buttonVariants({ size: 'lg' }),
-        'ui-control-lg px-7 text-base font-semibold',
-      )}
+      className={cn(buttonVariants({ size: 'lg' }), 'ui-control-lg px-7 text-base font-semibold')}
       onClick={(event) => {
         if (!current()) event.preventDefault();
         else if (!guest) followBookReviewLink(router, true, event);
@@ -424,14 +448,22 @@ function BookReviewSearch({
   };
   const options = { locale: locale as never };
   const label = m.subject_book_review_search({}, options);
+  const ratings =
+    request?.place === PAGE_GLOBAL_CONTEXT &&
+    (paged && queryClient && sources === undefined ? (
+      <BookReviewPageRatings {...ratingProps} subjectId={request.id} />
+    ) : (
+      <BookReviewRatings
+        {...ratingProps}
+        subjectId={request.id}
+        sources={sources}
+        overviewHref={paged ? undefined : href}
+      />
+    ));
+  if (!paged) return ratings;
   return (
     <>
-      {request?.place === PAGE_GLOBAL_CONTEXT &&
-        (paged && queryClient && sources === undefined ? (
-          <BookReviewPageRatings {...ratingProps} subjectId={request.id} />
-        ) : (
-          <BookReviewRatings {...ratingProps} subjectId={request.id} sources={sources} />
-        ))}
+      {ratings}
       <div data-slot="book-review-controls" className="flex min-w-0 max-w-3xl flex-wrap items-start gap-2">
         <form
           role="search"

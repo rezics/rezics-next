@@ -167,7 +167,7 @@ test('About omits prose when the subject has neither summary nor description', (
   const html = render(page);
   expect(html).not.toContain(summary);
   expect(html).not.toContain(description);
-  expect(aboutOf(html)).toContain('No work synopsis is available.');
+  expect(aboutOf(html)).not.toContain('No work synopsis is available.');
 });
 
 test('meta description, JSON-LD, search and card snippets keep the description unchanged from base', async () => {

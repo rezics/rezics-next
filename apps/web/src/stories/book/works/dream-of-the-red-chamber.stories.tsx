@@ -242,6 +242,9 @@ export const CommunityReviewStars: Story = {
     await classicBookReady()(context);
     const canvas = within(context.canvasElement);
     const list = () => context.canvasElement.querySelector<HTMLElement>('[data-slot="review-list"]')!;
+    await expect(list().querySelector('[data-star-band]')).toBeNull();
+    await userEvent.click(context.canvasElement.querySelector<HTMLElement>('[data-slot="work-rating-headline"]')!);
+    await atView(context, 'reviews');
     const band = (stars: number) => list().querySelector<HTMLElement>(`[data-star-band="${stars}"]`)!;
     await waitFor(() => expect(band(4)).toBeVisible());
     await expect(list().querySelectorAll('[data-star-band]')).toHaveLength(5);
@@ -587,7 +590,10 @@ export const ExpandReview: Story = {
     const heading = await canvas.findByRole('heading', { level: 1, name: openingReview });
     await expect(heading).toBeVisible();
     const header = heading.closest('header')!;
-    await expect(header.querySelector('[data-content-item-link="thread-subject-return"]')).toHaveAttribute('href', origin!);
+    await expect(header.querySelector('[data-content-item-link="thread-subject-return"]')).toHaveAttribute(
+      'href',
+      origin!,
+    );
     await expect(header.querySelector('[data-slot="thread-reader-actions"]')).toBeNull();
     await expect(header.querySelectorAll('[data-slot="book-rating-mark"]')).toHaveLength(5);
     const opening = context.canvasElement.querySelector<HTMLElement>('[data-slot="conversation-opening"]')!;
@@ -599,7 +605,9 @@ export const ExpandReview: Story = {
     await expect(canvas.queryByText(m.gapreplysearch_title())).toBeNull();
     const replies = context.canvasElement.querySelectorAll('[data-slot="conversation-reply"]');
     await expect(replies).toHaveLength(3);
-    const toggle = within(replies[0]! as HTMLElement).getByRole('button', { name: m.thread_branch_collapse({ count: 1 }) });
+    const toggle = within(replies[0]! as HTMLElement).getByRole('button', {
+      name: m.thread_branch_collapse({ count: 1 }),
+    });
     await userEvent.click(toggle);
     await expect(replies[1]).not.toBeVisible();
     await expect(replies[2]).toBeVisible();

@@ -28,7 +28,8 @@ determines the order of information. Each family reuses its existing release, co
   column. The sticky column ends with the two-column region. Both columns then leave the viewport as the full-width
   view navigation arrives. About the author presents the first admitted author in the native author order below
   the navigation. The title byline and Credits view retain the other admitted credits. Related works and community
-  content remain below the navigation. Narrow screens use document flow for the same content and actions.
+  content remain below the navigation. On narrow screens, align the cover beside the title, byline and score.
+  Place the full-width actions below that pair, followed by the synopsis, tags and publication facts.
   Present the Library state and collection actions as two aligned controls with the same width and height.
   Use the theme's primary fill for Library state and its outline treatment for the collection action. Put hosted
   reading, admitted public offers and the personal rating under the cover. Let a long expanded control scroll
@@ -290,8 +291,8 @@ content, keep the shelf-state control. Keep Add to collection and the reader's r
 More → Book language offers admitted synopsis languages and updates the displayed title
 and synopsis without changing the interface locale. Book Overview shows the first ten admitted community reviews in
 native order. The reviewer appears beside the text on desktop and above it on phone. Long reviews start with a six-line
-excerpt. Book Overview links to the canonical Reviews view after the window. Review text search opens that view and
-starts a fresh review window in the current place. When an admitted rating criterion is available, Filters uses its
+excerpt. The compact public score and the link after the review window open the canonical Reviews view.
+Keep the distribution, review text search and filters on that view. Search starts a fresh window in the current place. When an admitted rating criterion is available, Filters uses its
 native query and retains the text query. The query matches titles and the current opening's unspoiled text.
 The Book community rating distribution links each star band to the canonical Reviews view. Activating the
 selected bar again clears the star band and starts a new window with the current text and rating criterion.
@@ -310,7 +311,18 @@ counts from the same native card. Write controls follow that card's current advi
 Browser Back from a review opened through the full Reviews view restores the exact title link in the current
 admitted window. If the title link is no longer available there, focus returns to the Reviews heading.
 
-Book Overview opens with the synopsis. Choose Details from the book’s More menu to view the admitted
+Book Overview leads with the work. Read the synopsis directly below the score without a visible section title.
+Show short prose in full. Fade the last line of a long preview and expand the original document in place.
+Keep evidence, correction advice and sign-in together under the synopsis information control. Show up to six distinct, readable concept
+links in one flat list, applying the reader’s spoiler threshold before selection. More leads to the complete
+tag reader at `/details#work-tags`, where readers can explore facets, weights and further pages. Keep classification tools
+and personal annotation out of the preview. Use this separation for subsequent Subject family redesigns.
+
+Show an admitted exact word count and named work forms. Keep those forms out of the tag preview.
+Add Web when hosted reading is available. Keep the
+publication date at its supplied precision. Label a work’s publication separately from an edition’s date.
+Omit missing facts from this short line. Keep detailed unknown states with their owning fields.
+Choose Details from the book’s More menu to view the admitted
 bibliography and edition previews in a dialog. Closing the dialog returns focus to More.
 Book community destinations show the current disclosed count beside a large icon. A terminal initial discussion
 window gives the exact count for that read. A continuation gives a lower bound. The link opens the canonical
@@ -319,7 +331,7 @@ Discussion view for the same place.
 Show the same five-star control below the cover and in Ratings and Reviews. A signed-in reader can set,
 change or clear one rating from either place. Both controls show the same value, pending state and recovery.
 Signed-out readers return to the same work after signing in. The public average and count remain separate
-beside the title and link to the distribution.
+beside the title and link to the Reviews view with its distribution.
 
 Ratings and Reviews uses the same width, heading and spacing as the surrounding Book Overview sections.
 Center the portrait, prompt and actions within the section. Place one **Write a Review** link beside the
