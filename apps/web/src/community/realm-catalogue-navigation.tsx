@@ -5,9 +5,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
-import { searchOverlayHref } from '../search/search-overlay-address';
 import type { RealmCatalogueEntry } from './realm-catalogue-entry';
-import { realmCatalogueOverlayHost } from './realm-community/views';
 
 const actionClass = 'ui-control sm:justify-start';
 
@@ -16,20 +14,16 @@ export function RealmCatalogueNavigation({
   entry,
   headingId,
   locale,
-  hostHref,
   isCurrent,
 }: {
   entry: RealmCatalogueEntry | null;
   headingId?: string;
   locale: Locale;
-  hostHref: string;
   isCurrent: () => boolean;
 }) {
   const id = useId();
   const navigate = useNavigate();
-  const browseHref = entry
-    ? searchOverlayHref(realmCatalogueOverlayHost(hostHref), new URLSearchParams({ filter: entry.filter }))
-    : undefined;
+  const browseHref = entry?.searchAction;
   const options = { locale };
   const heading = headingId ?? `${id}-heading`;
   const guard = (event: SyntheticEvent) => {
@@ -48,7 +42,7 @@ export function RealmCatalogueNavigation({
     )
       return;
     event.preventDefault();
-    void navigate({ href: browseHref, resetScroll: false, hashScrollIntoView: false });
+    void navigate({ href: browseHref });
   };
   return (
     <section

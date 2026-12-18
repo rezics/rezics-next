@@ -285,13 +285,13 @@ async function walkPersonas(stack: Origins, identities: Identities, evidence: Ev
       .locator('[data-slot="realm-catalogue-navigation"]')
       .getByRole('link', { name: 'Browse all works', exact: true })
       .click();
-    await page.waitForURL((url) => url.href.startsWith(catalogue + '#search?'));
-    checkScope(new URLSearchParams(new URL(page.url()).hash.slice('#search?'.length)));
-    await expect(page.locator('[data-search-overlay-panel]')).toBeVisible();
+    await page.waitForURL((url) => url.pathname === '/en/search' && url.hash === '');
+    checkScope(new URL(page.url()).searchParams);
+    await expect(page.locator('[data-search-page] [data-search-results]')).toBeVisible();
     evidence.sequence.push('anonymous-browse-catalogue');
     await page.goBack();
     await expect(page).toHaveURL(catalogue);
-    await expect(page.locator('[data-search-overlay-panel]')).toBeHidden();
+    await expect(subject).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(home);
     await thread.click();

@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { useLocation } from '@tanstack/react-router';
 import { Bell, LogIn, MessageCircle, Plus } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
@@ -12,7 +11,6 @@ import { ShellCreationMenu, ShellInboxLink, shellSignInHref } from './phone-navi
 import { navigationPathMatches, type NavigationSession } from './navigation';
 import { ShellPathLink } from './path-link';
 import { ShellSearch } from '../search/header-search/shell-search';
-import { searchOverlayAt } from '../search/search-overlay-address';
 import { useShellZoneHeader, ZoneHeaderBrand, ZoneHeaderTitle } from './zone-header';
 import { useMessagingAdmission } from '../messaging/admission';
 
@@ -66,9 +64,7 @@ export function TopBar({
 }: Record<'skipNavigation' | 'navigation' | 'logo' | 'search' | 'actions', ReactNode>) {
   const zoneHeader = useShellZoneHeader();
   const zone = zoneHeader?.origin;
-  const searchOpen = useLocation({ select: (location) => !!searchOverlayAt(location.publicHref) });
-  const scrollState = zoneHeader?.state ?? 'normal';
-  const state = searchOpen && scrollState === 'hidden' ? 'normal' : scrollState;
+  const state = zoneHeader?.state ?? 'normal';
   const compactZone = state === 'replaced' ? zone : null;
   const hidden = state === 'hidden';
   const { space, icon } = useZoneSearchWidth(!!compactZone);

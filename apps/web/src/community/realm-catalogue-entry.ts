@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { searchPageHref } from '../search/search-address';
 import { parseRealmView } from './realm-community/views';
 import { realmReadingSearch } from './realm-reading-return';
 
@@ -29,7 +30,7 @@ export function realmCatalogueEntry(realmId: string | null | undefined, locale: 
   const filter = JSON.stringify({ realm: { id } });
   return {
     realmId: id,
-    searchAction: `/${encodeURIComponent(locale)}/search?filter=${encodeURIComponent(filter)}`,
+    searchAction: searchPageHref(locale, new URLSearchParams({ filter })),
     filter,
   };
 }

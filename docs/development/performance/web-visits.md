@@ -980,10 +980,10 @@ would move the submit-to-frame p50 from 1,273 to 1,149 ms and from 1,099 to
 1,010 ms respectively. That assumes all the lag delays the result and no
 competing work changes. Loading both modules can slow query startup.
 
-The [request for code](../../../apps/web/src/search/search-overlay-code.ts) starts
+The [request for code](../../../apps/web/src/search/search-visit-code.ts) starts
 both imports on an admitted header navigation. A focus, incomplete composition
 or input correction must never initiate a result read. Leave actual intake,
-session ownership, errors, cancellation and the query with the rendered overlay.
+session ownership, errors, cancellation and the query with the rendered Search page.
 Compare load starts, result frames, exact targets and Back after submission.
 Reject premature data access, a lost draft, a second submission or a slower
 full visit. The [A pair](#same-actions-on-a) includes other changes and cannot isolate this price.

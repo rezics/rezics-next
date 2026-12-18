@@ -35,7 +35,7 @@ export const Reader: Story = {
     await expect(main.queryByRole('link', { name: m.rwfollowdesk_title() })).toBeNull();
     await expect(main.getByRole('link', { name: m.search_heading() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/catalogue#search`,
+      `/${getLocale()}/search`,
     );
   },
 };
@@ -119,7 +119,7 @@ export const SameTitle: Story = {
     await userEvent.keyboard('{Escape}');
     await expect(await main.findByRole('link', { name: m.header_search_global() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/catalogue#search?q=Glass+%26+Ink`,
+      `/${getLocale()}/search?q=Glass+%26+Ink`,
     );
   },
 };
@@ -134,12 +134,12 @@ export const UnavailableSuggestions: Story = {
     await userEvent.keyboard('{Escape}');
     await expect(main.queryByRole('link', { name: m.wikidesk_read() })).toBeNull();
     const search = await main.findByRole('link', { name: m.header_search_global() });
-    await expect(search).toHaveAttribute('href', `/${getLocale()}/catalogue#search?q=${recording.query}`);
+    await expect(search).toHaveAttribute('href', `/${getLocale()}/search?q=${recording.query}`);
     search.focus();
     await userEvent.keyboard('{Enter}');
-    const dialog = await within(canvasElement).findByRole('dialog', { name: m.search_label() });
-    await waitFor(() =>
-      expect(within(dialog).getByRole('combobox', { name: m.search_label() })).toHaveValue(recording.query),
-    );
+    await waitFor(() => {
+      expect(canvasElement.querySelector('main [data-search-page]')).toBeInTheDocument();
+      expect(canvasElement.querySelector('[data-header-search] input[name="q"]')).toHaveValue(recording.query);
+    });
   },
 };

@@ -335,12 +335,10 @@ test(
       expect(await search.count(), 'the centered shell search field remains available after navigation').toBe(1);
       await search.fill('The');
       await search.press('Enter');
-      await page.waitForURL((url) => url.pathname === paths.library && url.hash === '#search?q=The');
-      const dialog = page.getByRole('dialog', { name: 'Search subjects' });
-      await dialog.locator('[data-search-overlay-settled]').waitFor();
-      expect(await dialog.getByRole('combobox', { name: 'Search subjects' }).inputValue()).toBe('The');
-      await page.keyboard.press('Escape');
-      await dialog.waitFor({ state: 'hidden' });
+      await page.waitForURL((url) => url.pathname === '/en/search' && url.searchParams.get('q') === 'The');
+      await page.locator('[data-search-page-settled]').waitFor();
+      expect(await search.inputValue()).toBe('The');
+      await page.goBack();
       expect(new URL(page.url()).pathname).toBe(paths.library);
       await page.locator('nav a[href="/en"]').first().click();
       await page.waitForURL('**/en');

@@ -102,7 +102,7 @@ test('the Home header carries the reader language chain through suggestions, res
         expect(suggest.search.getAll('languages')).toEqual(languages);
         expect(suggest.acceptLanguage).toBe(accept);
         await input.press('Enter');
-        const results = page.locator('[data-search-overlay-results] [data-search-results]');
+        const results = page.locator('[data-search-page] [data-search-results]');
         const hit = results.getByRole('link', { name: title, exact: true });
         expect(await hit.getAttribute('lang')).toBe(titleLanguage);
         expect(await hit.getAttribute('href')).toStartWith(`/${locale}/subjects/${cat.id}/`);

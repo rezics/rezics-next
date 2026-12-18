@@ -8,7 +8,6 @@ import { realmCatalogueEntry } from '../src/community/realm-catalogue-entry';
 import type { RealmClaimRead } from '../src/community/realm-claim';
 import type { RealmPageData } from '../src/community/realm-page-model';
 import { realmCatalogueSearchLoaderDeps, searchLoaderDeps } from '../src/search/search-params';
-import { searchOverlayAt } from '../src/search/search-overlay-address';
 import { parseSearch, stringifySearch } from '../src/router-search';
 import type { HeaderSearchPreset } from '../src/search/header-search/types';
 
@@ -141,7 +140,12 @@ const communityRoute = createRoute({
   path: '/en/realms/by-address/$address',
   component: Community,
 });
-const routeTree = rootRoute.addChildren([communityRoute]);
+const searchRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/en/search',
+  component: () => null,
+});
+const routeTree = rootRoute.addChildren([communityRoute, searchRoute]);
 let router: ReturnType<typeof makeRouter>;
 function makeRouter(initialHref: string) {
   return createRouter({
@@ -178,7 +182,7 @@ async function mount(
   const session = signedIn ? actor : { state: 'signed-out' as const, subject: null, csrfToken: null };
   client.setQueryData(sessionQuery.queryKey, session);
   if (supplyCatalogue) {
-    // Supply the embedded Search window independently of the publication shelf and header overlay.
+    // Supply the embedded Search window independently of the publication shelf and results page.
     const params = realmCatalogueSearchLoaderDeps({}, value.realm.id);
     client.setQueryData(searchApplication.queryKey('en', params, searchSessionOwner(session) ?? undefined), {
       ...searchApplication.unavailablePage(params),
@@ -252,8 +256,9 @@ test('the catalogue jump focuses the section and Browse opens Search scoped to t
   expect(router.state.location.publicHref).toBe(visit);
   expect(browse().textContent?.trim()).toBe(m.realm_catalogue_browse());
   const browseAddress = new URL(browse().href);
-  expect(browseAddress.pathname).toBe('/en/realms/by-address/reading');
-  const browseState = searchLoaderDeps(parseSearch(searchOverlayAt(browseAddress.href)!.search));
+  expect(browseAddress.pathname).toBe('/en/search');
+  expect(browseAddress.hash).toBe('');
+  const browseState = searchLoaderDeps(parseSearch(browseAddress.search));
   expect(browseState.resourceScope).toEqual({ kind: 'realm', id: id(2) });
   expect(browseState.ratingPopulation).toBeUndefined();
   expect(host.querySelectorAll('[data-header-search]')).toHaveLength(1);
@@ -268,10 +273,8 @@ test('the catalogue jump focuses the section and Browse opens Search scoped to t
     expect(cancelled(form(), 'submit')).toBe(true);
     await tick();
   });
-  expect(router.state.location.pathname).toBe('/en/realms/by-address/reading');
-  const overlay = searchOverlayAt(router.state.location.publicHref);
-  expect(overlay).toBeDefined();
-  expect(searchLoaderDeps(parseSearch(overlay!.search))).toMatchObject({
+  expect(router.state.location.pathname).toBe('/en/search');
+  expect(searchLoaderDeps(parseSearch(router.state.location.searchStr))).toMatchObject({
     query: submitted.query,
     resourceScope: submitted.resourceScope,
   });
@@ -281,77 +284,34 @@ test('the catalogue jump focuses the section and Browse opens Search scoped to t
   });
   expect(browse().href).toContain(encodeURIComponent(id(2)));
   expect(currentPreset?.scope?.id).toBe(id(2));
-  expect(searchOverlayAt(router.state.location.publicHref)).toBeUndefined();
+  expect(router.state.location.publicHref).toBe(visit);
 });
 
-test('closing a directly opened Book search returns to the addressed community shelf', async () => {
-  const shelf = '/en/realms/by-address/reading?node=publications&cursor=shelf%2Btwo';
-  await mount(page(), false, shelf + '#search-filters?q=Prince&type=schema%3ABook');
-  const panel = host.querySelector<HTMLElement>('[data-search-overlay-panel]')!;
-  expect(formRequest()).toMatchObject({ query: 'Prince', type: 'schema:Book' });
-  const close = panel.querySelector<HTMLButtonElement>(`button[aria-label="${m.header_search_close()}"]`)!;
-  await act(async () => {
-    close.click();
-    await tick();
-  });
-  expect(router.state.location.publicHref).toBe(shelf);
-  expect(host.querySelector('[data-search-overlay-panel]')).toBeNull();
-});
-
-test('shared Catalogue links keep their view through Browse and header Search', async () => {
+test('Browse and header Search keep shelf state on the Realm history entry only', async () => {
   const shared = '/en/realms/by-address/reading?node=publications&cursor=shelf%2Btwo#realm-catalogue-works';
   await mount(page(), false, shared);
-  const expectCatalogueOverlay = () => {
-    const address = new URL(router.state.location.publicHref, 'https://site.test');
-    expect(address.searchParams.get('view')).toBe('catalogue');
-    expect(address.searchParams.get('node')).toBe('publications');
-    expect(address.searchParams.get('cursor')).toBe('shelf+two');
-    const overlay = searchOverlayAt(address.href)!;
-    expect(searchLoaderDeps(parseSearch(overlay.search)).resourceScope).toEqual({ kind: 'realm', id: id(2) });
-  };
-  const dismiss = async () => {
-    const close = host.querySelector<HTMLButtonElement>(
-      `[data-search-overlay-panel] button[aria-label="${m.header_search_close()}"]`,
-    )!;
+  for (const source of ['browse', 'header']) {
+    if (source === 'header') await query('Prince');
     await act(async () => {
-      close.click();
+      if (source === 'browse') browse().click();
+      else expect(cancelled(form(), 'submit')).toBe(true);
+      await tick();
+    });
+    const address = new URL(router.state.location.publicHref, 'https://site.test');
+    expect(address.pathname).toBe('/en/search');
+    expect(address.hash).toBe('');
+    for (const key of ['view', 'node', 'cursor', 'searchCursor']) expect(address.searchParams.has(key)).toBe(false);
+    expect(searchLoaderDeps(parseSearch(address.search))).toMatchObject({
+      query: source === 'header' ? 'Prince' : '',
+      resourceScope: { kind: 'realm', id: id(2) },
+    });
+    await act(async () => {
+      router.history.back();
       await tick();
     });
     expect(router.state.location.publicHref).toBe(shared);
-  };
-
-  await act(async () => {
-    browse().click();
-    await tick();
-  });
-  expectCatalogueOverlay();
-  await dismiss();
-
-  await query('Prince');
-  await act(async () => {
-    expect(cancelled(form(), 'submit')).toBe(true);
-    await tick();
-  });
-  expectCatalogueOverlay();
-  await dismiss();
-});
-
-test('Escape returns a search launched from a community section to its original anchor', async () => {
-  const section = '/en/realms/by-address/reading?node=publications#realm-published-heading';
-  await mount(page(), false, section);
-  await query('Prince');
-  await act(async () => {
-    expect(cancelled(form(), 'submit')).toBe(true);
-    await tick();
-  });
-  expect(host.querySelector('[data-search-overlay-panel]')).not.toBeNull();
-  await act(async () => {
-    field().dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    await tick();
-  });
-  expect(router.state.location.publicHref).toBe(section);
-  expect(host.querySelector('[data-search-overlay-panel]')).toBeNull();
-  expect(host.querySelector('#realm-published-heading')).not.toBeNull();
+    expect(region()).not.toBeNull();
+  }
 });
 
 test('bounded navigation is independent of 1/6/12 supplied publications and does not start a read', async () => {
@@ -393,7 +353,7 @@ test('read, Realm, route and locale replacements retire the old scoped entry and
     expect(currentPreset?.isCurrent?.()).toBe(true);
     expect(formRequest().resourceScope).toEqual({ kind: 'realm', id: current.page.realm!.id });
   }
-  expect(new URL(browse().href).pathname).toBe('/en/realms/by-address/different');
+  expect(new URL(browse().href).pathname).toBe('/de/search');
   expect(new URL(form().action).pathname).toBe('/de/search');
 });
 
@@ -508,5 +468,5 @@ test('a cached signed-in reader cannot put a protected community destination int
   expect(html).toContain(m.realm_catalogue_unavailable());
   expect(html).not.toContain(protectedPage.realm!.title);
   expect(html).not.toContain(protectedPage.realm!.id);
-  expect(html).not.toContain('#search?');
+  expect(html).not.toContain('/en/search?');
 });

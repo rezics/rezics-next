@@ -24,7 +24,7 @@ export const Home: Story = {
       expect(view.getByRole('link', { name })).toHaveAttribute('href', '/' + getLocale() + path + '?view=all');
     expect(view.getByRole('link', { name: m.discover_video_creators() })).toHaveAttribute(
       'href',
-      expect.stringContaining('/discover#search?type=schema%3APerson&'),
+      expect.stringContaining(`/${getLocale()}/search?type=schema%3APerson&`),
     );
   },
 };

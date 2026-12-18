@@ -1,6 +1,6 @@
 import { PageReadState } from './page-read-state';
 import { m } from '../../paraglide/messages.js';
-import { searchOverlayHref } from '../../search/search-overlay-address';
+import { searchPageHref } from '../../search/search-address';
 import { PageData } from './data';
 import type { RoutePageLoad } from './route';
 import { isRecord } from './shared';
@@ -67,7 +67,7 @@ export function CatalogueLists({
         </div>
       )}
       <a
-        href={searchOverlayHref(hostHref)}
+        href={searchPageHref(locale)}
         className="inline-flex ui-touch-target min-h-9 max-w-full items-center whitespace-normal text-primary underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
       >
         {m.search_heading({}, o)}

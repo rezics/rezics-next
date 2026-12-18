@@ -8,7 +8,6 @@ import { ResultRow } from '../src/search/results';
 import { realmCatalogueSearchLoaderDeps } from '../src/search/search-params';
 import { realmSearchRequest } from '../src/search/search-request';
 import { parseLegacySearchPage } from '../src/search/discovery';
-import { searchOverlayHref } from '../src/search/search-overlay-address';
 
 const realm = '11111111-1111-4111-8111-111111111111';
 const subject = '22222222-2222-4222-8222-222222222222';
@@ -50,41 +49,16 @@ test('Realm page work links retain separate shelf and Search cursors and reject 
   expect(realmCatalogueReturnHref(`/en/realms/${realm}?q=Mira`, 'en')).toBeUndefined();
 });
 
-test('Connections returns to the current Realm overlay and keeps the two independent cursors', () => {
-  const filters = new URLSearchParams({
-    q: 'Mira + 海',
-    filter: JSON.stringify({ realm: { id: realm } }),
-    cursor: 'works/next+opaque',
-  });
-  const host = `/en/realms/${realm}?node=publications&cursor=shelf%2Fnext%2Bopaque`;
-  const expected = searchOverlayHref(host, filters);
-  const href = realmCatalogueSubjectHref({ id: subject, label: 'Mira' }, 'en', searchOverlayHref(host, filters, true));
-  const via = new URL(href, 'https://rezics.invalid').searchParams.get('via');
-
-  expect(
-    realmCatalogueReturnHref(searchOverlayHref(host.replace('node=publications', 'node=boards'), filters), 'en'),
-  ).toBeUndefined();
-  expect(via).toBe(expected);
-  expect(subjectVisitReturn(via, 'en')).toBe(expected);
-  expect(realmCatalogueReturnHref(searchOverlayHref('/en', filters), 'en')).toBe(searchOverlayHref('/en', filters));
-  expect(realmCatalogueReturnHref(searchOverlayHref(`/en/realms/${otherRealm}`, filters), 'en')).toBeUndefined();
-  expect(
-    realmCatalogueReturnHref(searchOverlayHref(`/en/realms/by-address/anime?token=private`, filters), 'en'),
-  ).toBeUndefined();
-  expect(
-    realmCatalogueReturnHref(
-      searchOverlayHref(`/en/realms/by-address/anime?node=characters&node=publications`, filters),
-      'en',
-    ),
-  ).toBeUndefined();
-  expect(realmCatalogueReturnHref(searchOverlayHref('/ja/realms/by-address/anime', filters), 'en')).toBeUndefined();
-  expect(realmCatalogueReturnHref(`${expected}&node=boards`, 'en')).toBeUndefined();
-  const catalogue = searchOverlayHref('/en/realms/by-address/reading?view=catalogue', filters);
-  expect(realmCatalogueReturnHref(catalogue, 'en')).toBe(catalogue);
-  expect(realmCatalogueReturnHref(searchOverlayHref(`/en/realms/${realm}/manage`, filters), 'en')).toBeUndefined();
-  expect(
-    realmCatalogueReturnHref(searchOverlayHref('/en/realms/by-address/reading?view=polls', filters), 'en'),
-  ).toBeUndefined();
+test('a scoped Search return rejects foreign state, fragments and embedded shelf parameters', () => {
+  for (const suffix of ['&node=publications', '&view=catalogue', '&searchCursor=other', '#other']) {
+    expect(realmCatalogueReturnHref(scopedVisit + suffix, 'en')).toBeUndefined();
+  }
+  const catalogue = `/en/realms/by-address/reading?view=catalogue&filter=${encodeURIComponent(
+    JSON.stringify({ realm: { id: realm } }),
+  )}`;
+  expect(realmCatalogueReturnHref(catalogue, 'en')).toBe(`${catalogue}#search-results`);
+  expect(realmCatalogueReturnHref(catalogue.replace('view=catalogue', 'view=polls'), 'en')).toBeUndefined();
+  expect(realmCatalogueReturnHref(`${catalogue}&node=characters&node=publications`, 'en')).toBeUndefined();
 });
 
 test('Realm route preserves Search query state beside its independent shelf cursor', () => {

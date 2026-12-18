@@ -1,10 +1,9 @@
 import { expect } from 'bun:test';
 import { expect as browserExpect } from 'playwright/test';
 import type { Locator, Page } from 'playwright';
-import { readSearchOverlay } from '../../src/search/search-overlay-address.ts';
 import type { BookCatalogueIdentity, BookCatalogueType } from './book-catalogue-journey-fixture.ts';
 
-export const searchResultsSelector = '#header-search-results';
+export const searchResultsSelector = '[data-search-page] [data-search-results]';
 export const searchResultLinkSelector = 'a:is([data-slot="list-row-link"], [data-slot="cover-card-title"])[href]';
 
 export function subjectPathPrefix(id: string): string {
@@ -14,16 +13,12 @@ export function subjectPathPrefix(id: string): string {
 export function assertSearchAddress(href: string, web: string, type: BookCatalogueType, query?: string): string {
   const address = new URL(href);
   expect(address.origin).toBe(new URL(web).origin);
-  expect(address.pathname).toBe('/en');
-  expect(address.search).toBe('');
-  const overlay = readSearchOverlay(address.hash);
-  if (!overlay) throw new Error(`Expected a Home Search overlay at ${href}`);
-  expect(overlay.filters).toBe(false);
-  expect(overlay.zone).toBeUndefined();
-  const fields = new URLSearchParams(overlay.search);
+  expect(address.pathname).toBe('/en/search');
+  expect(address.hash).toBe('');
+  const fields = address.searchParams;
   expect(fields.getAll('q')).toEqual(query === undefined ? [] : [query]);
   expect(fields.getAll('type')).toEqual([type]);
-  return `${address.pathname}${address.hash}`;
+  return `${address.pathname}${address.search}`;
 }
 
 export function exactSearchLink(page: Page, id: string): Locator {
@@ -32,7 +27,7 @@ export function exactSearchLink(page: Page, id: string): Locator {
 
 export async function assertAppliedSearch(page: Page, query: string, type: BookCatalogueType): Promise<void> {
   await browserExpect(page.locator(searchResultsSelector)).toBeVisible();
-  const coverage = page.locator('[data-search-overlay-results] [data-search-coverage]');
+  const coverage = page.locator('[data-search-page] [data-search-coverage]');
   // Search renders this disclosure from the completed response and retains the raw Type.
   await browserExpect(coverage.locator('code'), 'executed Search query and Type').toHaveText([query, type], {
     timeout: 20_000,

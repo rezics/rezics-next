@@ -16,7 +16,7 @@ test(
   async () => {
     const origin = await publicRenderSite();
     const cookie = await signedInCookie(origin);
-    for (const [route, path] of Object.entries(publicCacheSamples)) {
+    for (const path of Object.values(publicCacheSamples)) {
       const html: string[] = [];
       publicRenderState.sessionReads = 0;
       publicRenderState.credentialReads = 0;
@@ -25,19 +25,10 @@ test(
 
       for (const signedIn of [false, true]) {
         const response = await fetch(`${origin}${path}`, {
-          redirect: route === '/search' ? 'manual' : 'follow',
           headers: signedIn
             ? { cookie: `${cookie.name}=${cookie.value}; rezics_theme=dark; rezics_nav=collapsed` }
             : {},
         });
-        if (route === '/search') {
-          expect(response.status).toBe(307);
-          const location = response.headers.get('location');
-          if (!location) throw new Error('Expected an address for the Search overlay');
-          expect(new URL(location, origin).href).toBe(`${origin}/en#search?q=The`);
-          await response.body?.cancel();
-          continue;
-        }
         expect(response.status, path).toBe(200);
         const nonce = /'nonce-([^']+)'/.exec(response.headers.get('content-security-policy')!)![1]!;
         const body = (await response.text()).replaceAll(nonce, 'NONCE');
@@ -49,10 +40,8 @@ test(
       expect(publicRenderState.credentialReads, `${path} must not read credentials`).toBe(0);
       expect(publicRenderState.identityReads, `${path} must not query session identity`).toBe(0);
       expect(publicRenderState.authRequests, `${path} must not contact Auth`).toBe(0);
-      if (route !== '/search') {
-        expect(html).toHaveLength(2);
-        expect(html[1]).toBe(html[0]);
-      }
+      expect(html).toHaveLength(2);
+      expect(html[1]).toBe(html[0]);
     }
   },
   timeout,

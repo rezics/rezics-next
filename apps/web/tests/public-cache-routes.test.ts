@@ -52,7 +52,6 @@ const originalHtmlRewriter = globalThis.HTMLRewriter;
 test('the generated router marks only the public page routes for shared caching', () => {
   const expected = [
     '/',
-    '/search',
     '/realms/$id',
     '/realms/by-address/$address',
     '/threads/$id_/$slug',
@@ -71,6 +70,7 @@ test('the generated router marks only the public page routes for shared caching'
   }
 
   for (const path of [
+    '/en/search?q=The',
     '/en/library/',
     '/en/settings',
     '/en/checkout',

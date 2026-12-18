@@ -16,7 +16,7 @@ The recovery window and public selection remain native decisions.
 
 Discover opens [the encyclopedia](../../routes/catalogue/index.tsx) on desktop and phone. The directory
 reuses the public list definitions on Home. It does not query the mixed feed or construct a second list
-of categories. Follow a list to browse further. Search stays on the directory when the overlay closes.
+of categories. Follow a list to browse further. Browser Back returns from Search to the directory.
 
 Choose an entry by name to open it, follow its discussion, inspect sources or read its history. A signed-in
 reader can open proposals. The selection belongs to this visit and disappears on a reader change. Its title
@@ -30,7 +30,7 @@ when it can be matched. A missing decision on a review page says nothing about r
 The picker uses Search's bounded Subject suggestions. The whole page must pass identity and summary checks
 before any option can lead to an entry. Equal titles keep separate IDs, type labels and recorded years.
 Editing retires the selected actions immediately. A failed lookup stays distinct from an empty list. Search
-REZICS opens the directory's localized overlay with just the typed query, including when the text exceeds the
+REZICS opens the localized Search page with just the typed query, including when the text exceeds the
 suggestion limit. Typing alone never saves a query or changes the address.
 
 The import queue reads one provider, status and resolved Context. It covers suggestions from that source.

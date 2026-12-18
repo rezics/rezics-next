@@ -24,7 +24,7 @@ test('the Home catalogue consumes the native route template from one page read',
   if (loaded.kind !== 'page') throw new Error('expected the home page');
   expect(loaded.page.template).toEqual({ scope: 'route', key: '/' });
   const html = renderToString(createElement(HomeCatalogue, { result: loaded, locale: 'ja' }));
-  expect(html).toContain('href="/ja#search"');
+  expect(html).toContain('href="/ja/search"');
   expect(html).toContain('href="/ja/search/list?list=books');
   const book = home.reads.r0.body.subjects[0]!;
   expect(html).toContain(`href="/ja/subjects/${book.id}/`);

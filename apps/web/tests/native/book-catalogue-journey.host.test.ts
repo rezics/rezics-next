@@ -432,11 +432,11 @@ async function runBookCatalogueJourney(): Promise<void> {
     const documents = browserResponses.filter((response) => response.boundary === 'document');
     const entry = documents.find(({ path }) => new URL(path, origin).pathname === '/en/search');
     if (!entry) throw new Error('The Books search form did not reach the /en/search document');
-    expect(entry).toMatchObject({ method: 'GET', status: 307 });
+    expect(entry).toMatchObject({ method: 'GET', status: 200 });
     const submittedFields = new URL(entry.path, origin).searchParams;
     expect(submittedFields.getAll('q')).toEqual([marker]);
     expect(submittedFields.getAll('type')).toEqual([subjects.book.type]);
-    expect(documents).toContainEqual({ boundary: 'document', method: 'GET', path: '/en', status: 200 });
+    expect(documents).toHaveLength(1);
     await assertSearchResult(formSearch, subjects.book, marker);
     stage('Books search', {
       url: formSearchUrl,
@@ -460,11 +460,7 @@ async function runBookCatalogueJourney(): Promise<void> {
   // Keep the Book's Library popup for the write after checking Back on its Search tab.
   const { readerUrl: bookReaderUrl, shelf: bookShelf } = await openReaderShelf(formSearch, subjects.book, true);
   const searches = [await returnToSearch(formSearch, subjects.book, marker, formSearchUrl)];
-  const panel = formSearch.locator('[data-search-overlay-panel]');
-  await panel.getByRole('button', { name: 'Close search', exact: true }).click();
-  await browserExpect(formSearch).toHaveURL(new URL('/en', origin).href);
-  await browserExpect(panel).toHaveCount(0);
-  stage('Books search overlay closed', { url: new URL(formSearch.url()).pathname });
+  await browserExpect(books).toHaveURL(new URL('/en/books', origin).href);
   await formSearch.close();
 
   await browserExpect(bookShelf.getByRole('button', { name: `Actions for ${subjects.book.label}` })).toBeVisible();

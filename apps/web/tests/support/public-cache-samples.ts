@@ -10,7 +10,6 @@ const agentPath = `/en/@${agent.handle}`;
 
 export const publicCacheSamples: Record<string, string> = {
   '/': '/en/',
-  '/search': '/en/search?q=The',
   '/realms/$id': `/en/realms/${realm.realm.realmId}`,
   '/realms/by-address/$address': `/en/realms/by-address/${address.address}`,
   '/threads/$id_/$slug': threadPath,

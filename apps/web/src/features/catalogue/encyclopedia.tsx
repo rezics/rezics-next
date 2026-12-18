@@ -19,7 +19,7 @@ import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import type { locales } from '../../paraglide/runtime.js';
 import { SubjectMeta } from '../../search/results';
-import { searchOverlayHref } from '../../search/search-overlay-address';
+import { searchPageHref } from '../../search/search-address';
 import { suggestionErrorState, validSuggestionText } from '../../search/typeahead';
 import { useOperation } from '../../session/reader';
 import { PageHeading } from '../../shell/page-heading';
@@ -61,7 +61,7 @@ function EntryLookup({
   const options = { locale };
   const selection = editor && { ...editor, id: hit?.id, locale, current, returnToLookup };
   const entry = !disabled && hit && { id: hit.id, label: hit.title };
-  const href = disabled ? searchOverlayHref(`/${locale}/catalogue`) : encyclopediaSearchHref(locale, draft);
+  const href = disabled ? searchPageHref(locale) : encyclopediaSearchHref(locale, draft);
   const prefix = draft.trim();
   const status = disabled
     ? m.search_suggestions_unavailable({}, options)
@@ -149,7 +149,7 @@ function EntryLookup({
               )
                 return;
               event.preventDefault();
-              void router.navigate({ href, resetScroll: false, hashScrollIntoView: false });
+              void router.navigate({ href });
             }}
           >
             {m.header_search_global({}, options)}

@@ -2,7 +2,6 @@ import { afterAll, expect, test } from 'bun:test';
 import { readExampleWorkerVars } from '../scripts/dev-vars.ts';
 import { startDevServer } from './support/dev-server.ts';
 import { m } from '../src/paraglide/messages.js';
-import { searchOverlayAt } from '../src/search/search-overlay-address';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 
 const desktop = { width: 1280, height: 860 };
@@ -114,8 +113,9 @@ test(
       const recovery = page.getByRole('alert').filter({ hasText: m.shell_client_unavailable({}, zh) });
       await recovery.waitFor();
       const visit = new URL(page.url());
-      expect(visit.pathname).toBe('/zh-Hant');
-      expect(visit.hash).toBe('#search?q=Steins%3BGate');
+      expect(visit.pathname).toBe('/zh-Hant/search');
+      expect(visit.searchParams.get('q')).toBe('Steins;Gate');
+      expect(visit.hash).toBe('');
       expect(await page.locator('html[data-hydrated]').count()).toBe(0);
       expect(await page.locator('[data-session-pending]:visible').count()).toBe(0);
       let rejected = 0;
@@ -128,46 +128,45 @@ test(
       await recovery.getByRole('button', { name: m.shell_client_reload({}, zh) }).click();
       await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
       expect(page.url()).toBe(visit.href);
-      const dialog = page.getByRole('dialog', { name: m.search_label({}, zh) });
-      await dialog.locator('[data-search-recovery="unavailable"]').waitFor();
-      expect(await dialog.locator('[data-search-recovery="loading"]').count()).toBe(0);
-      expect(await dialog.getByRole('combobox', { name: m.search_label({}, zh) }).inputValue()).toBe('Steins;Gate');
+      const results = page.locator('[data-search-page]');
+      const query = page.locator('[data-header-search] input[name="q"]');
+      await results.locator('[data-search-recovery="unavailable"]').waitFor();
+      expect(await results.locator('[data-search-recovery="loading"]').count()).toBe(0);
+      expect(await query.inputValue()).toBe('Steins;Gate');
       expect(rejected).toBeGreaterThan(0);
 
-      const population = dialog.getByLabel(m.search_population_label({}, zh), { exact: true });
+      const population = results.getByLabel(m.search_population_label({}, zh), { exact: true });
       expect((await population.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      const help = dialog.locator(`[id="${await population.getAttribute('aria-describedby')}"]`);
-      await dialog.locator('summary').filter({ hasText: m.search_reader_rating_help_title({}, zh) }).click();
+      const help = results.locator(`[id="${await population.getAttribute('aria-describedby')}"]`);
+      await results.locator('summary').filter({ hasText: m.search_reader_rating_help_title({}, zh) }).click();
       await help.waitFor();
       const box = (await population.boundingBox())!;
       expect((await help.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height);
 
-      // Apply a native selection while results are unavailable. Only the overlay query should change.
-      const sort = dialog.getByRole('combobox', { name: m.search_sort_label({}, zh), exact: true });
+      // Apply a native selection while results are unavailable. Only the results query should change.
+      const sort = results.getByRole('combobox', { name: m.search_sort_label({}, zh), exact: true });
       await sort.selectOption('rating');
       expect(page.url()).toBe(visit.href);
-      await dialog.getByRole('button', { name: m.search_sort_submit_button({}, zh) }).click();
-      await page.waitForURL((url) => new URLSearchParams(searchOverlayAt(url.href)?.search).get('sort') === 'rating');
+      await results.getByRole('button', { name: m.search_sort_submit_button({}, zh) }).click();
+      await page.waitForURL((url) => url.searchParams.get('sort') === 'rating');
       const destination = new URL(page.url());
-      expect(destination.search).toBe('');
-      expect(new URLSearchParams(searchOverlayAt(destination.href)!.search).get('q')).toBe('Steins;Gate');
-      await dialog.locator('[data-search-recovery="unavailable"]').waitFor();
-      await page.keyboard.press('Escape');
-      await dialog.waitFor({ state: 'hidden' });
+      expect(destination.pathname).toBe('/zh-Hant/search');
+      expect(destination.hash).toBe('');
+      expect(destination.searchParams.get('q')).toBe('Steins;Gate');
+      await results.locator('[data-search-recovery="unavailable"]').waitFor();
       await page
         .locator('[data-account-unavailable]')
         .getByRole('status')
         .filter({ hasText: m.shell_account_unavailable({}, zh) })
         .waitFor();
 
-      destination.pathname = '/ja';
+      destination.pathname = '/ja/search';
       await page.goto(destination.href, { waitUntil: 'domcontentloaded' });
       await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
-      const translated = page.getByRole('dialog', { name: m.search_label({}, ja) });
-      await translated.getByLabel(m.search_population_label({}, ja), { exact: true }).waitFor();
-      expect(await translated.getByRole('combobox', { name: m.search_sort_label({}, ja) }).inputValue()).toBe('rating');
-      expect(await translated.getByRole('combobox', { name: m.search_label({}, ja) }).inputValue()).toBe('Steins;Gate');
-      expect(new URL(page.url()).hash).toBe(destination.hash);
+      await results.getByLabel(m.search_population_label({}, ja), { exact: true }).waitFor();
+      expect(await results.getByRole('combobox', { name: m.search_sort_label({}, ja) }).inputValue()).toBe('rating');
+      expect(await query.inputValue()).toBe('Steins;Gate');
+      expect(new URL(page.url()).search).toBe(destination.search);
     } finally {
       await page.context().close();
     }

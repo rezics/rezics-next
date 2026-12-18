@@ -120,7 +120,6 @@ export function RealmCatalogueCurrent({
         headingId={headingId}
         entry={admitted ? entry : null}
         locale={locale}
-        hostHref={location.publicHref}
         isCurrent={isCurrent}
       />
       {admitted && entry ? (

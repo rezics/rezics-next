@@ -176,7 +176,7 @@ test(
           nonce(response!.headers()['content-security-policy'] ?? null);
           await tab.locator('html[data-hydrated]').waitFor();
           if (path === searchEntry) {
-            const results = tab.locator('[data-search-overlay-results] [data-search-results]');
+            const results = tab.locator('[data-search-page] [data-search-results]');
             for (const book of generalSearch.subjects)
               await results.getByRole('link', { name: book.labels.en, exact: true }).waitFor();
           }

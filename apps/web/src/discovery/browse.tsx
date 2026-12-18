@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { searchOverlayHref } from '../search/search-overlay-address';
+import { searchPageHref } from '../search/search-address';
 import { PageHeading } from '../shell/page-heading';
 
 const roles = ['writers', 'video', 'artists', 'developers'] as const;
@@ -58,7 +58,7 @@ function Group({ heading, items }: { heading: string; items: Destination[] }) {
     const href = event.currentTarget.getAttribute('href');
     if (!href) return;
     event.preventDefault();
-    void navigate(href.includes('#search') ? { href, resetScroll: false, hashScrollIntoView: false } : { href });
+    void navigate({ href });
   };
   return (
     <section className="min-w-0">
@@ -91,15 +91,16 @@ function Group({ heading, items }: { heading: string; items: Destination[] }) {
 }
 
 export function BrowseByType({ occupations }: { occupations: Occupations }) {
-  const root = '/' + getLocale();
+  const locale = getLocale();
+  const root = '/' + locale;
   const search = (type: string, query?: Record<string, string>) =>
-    searchOverlayHref(root + '/discover', new URLSearchParams({ type, ...query }));
+    searchPageHref(locale, new URLSearchParams({ type, ...query }));
   const browseAssets = (kind?: string) => {
     const query = new URLSearchParams();
     query.append('f.type', 'rezics:CreativeAsset');
     query.append('f.type', 'rezics:AssetVersion');
     if (kind) query.set('f.rezics:assetKind', kind);
-    return searchOverlayHref(root + '/discover', query);
+    return searchPageHref(locale, query);
   };
   const creators = (role: Role, keyword: string) => {
     const concept = occupations[role];
@@ -137,8 +138,8 @@ export function BrowseByType({ occupations }: { occupations: Occupations }) {
             {
               title: m.discover_ai_models(),
               icon: BrainCircuit,
-              href: searchOverlayHref(
-                root + '/discover',
+              href: searchPageHref(
+                locale,
                 new URLSearchParams([
                   ['f.type', 'rezics:AIModel'],
                   ['f.type', 'rezics:AIModelRelease'],

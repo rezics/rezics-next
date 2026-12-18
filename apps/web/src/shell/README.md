@@ -28,7 +28,7 @@ Zone at the destination. The top bar owns search and Create. Inbox stays in the 
 
 [Browse by type](../discovery/browse.tsx) at `/discover` links to the owners of each catalogue.
 Zones and Realms offer both a discovery home and a full listing. Work and People shortcuts open
-typed Search in place, so closing it restores the index. Set `DISCOVER_OCCUPATIONS` to a query string
+the typed Search page. Browser Back restores the index. Set `DISCOVER_OCCUPATIONS` to a query string
 with any of `writers`, `video`, `artists`, and `developers` mapped to public occupation Concept UUIDs.
 Each configured link applies the Person occupation predicate (`wdt:P106`). Without a binding, a link
 starts a localized keyword search within People. A Person can have multiple occupations.
@@ -240,7 +240,7 @@ check exercises the same entries through the rail, drawer and bottom tabs.
 | Reader task                                  | Installed callers and mature behavior                                                                                                                                                                                 | Gap and migration priority                                                                                                                                                                      |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Move between site areas                      | `ShellContent` and `TopBar` mount the same shell around all production routes. `NavigationEntries` owns placement and admission. `ShellPathLink` owns activation for ordinary destinations across surfaces.           | App Shell and Global Destinations stories cover session states, current destinations and the routed entrances.                                                                                  |
-| Resume search from the header                | `TopBar` embeds `ShellSearch`; the root installs `RecentSearchBinding` around the header and outlet. Search owns the overlay address, input, filters, results and its return state.                                   | Keep the single header slot and shared search binding in place. Search owns migrations inside the composer or results.                                                                          |
+| Resume search from the header                | `TopBar` embeds `ShellSearch`; the root installs `RecentSearchBinding` around the header and outlet. Search owns the composer, filters, results page and its return state.                                   | Keep the single header slot and shared search binding in place. Search owns migrations inside the composer or results.                                                                          |
 | Browse or return within a Zone               | `ZoneShell`, mounted by the Zone routes, supplies `SecondaryNavigation` with admitted links, branch tree, branding, breadcrumb trail and the header search preset. The shell holds the compact slot and search mount. | Breadcrumb visibility defaults to off. Zone owns where an authored hierarchy should be shown and which ancestors are disclosed. Its branch and list-return stories remain the acceptance entry. |
 | Switch workspace documents                   | Book Reader, Studio and Knowledge use `ShellContextNavigation`. The Contextual Selection stories cover keyboard selection, draft retention and consumer-owned focus.                                                  | Keep workspace selection and departure in the consumer. The shell continues to move the one admitted region between the desktop rail and phone drawer.                                          |
 | Return to a specific item or recover a route | Inbox, Library, Zone, Knowledge and Board retain their own return state, admitted addresses and focus restoration. The root Pending and RouteState stories cover preparation, closed, missing and failure outcomes.   | Keep page-specific return and recovery controls at their current owners. A global Back control cannot reconstruct a page's selected window or retry permission.                                 |
@@ -286,7 +286,9 @@ The overflow menu keeps the same groups, landing pages and current links in its 
 If resizing moves a focused control off the row, focus follows it to the chevron. If the chevron disappears,
 focus moves to the first newly exposed destination.
 The admitted links also provide page suggestions to the shared [header search](../search/README.md). The active
-branch identifies the current page.
+branch identifies the current page. A page-only Zone sends a selected suggestion to its own destination.
+A catalogue preset hands its actual conditions and languages to the localized results page. The Zone label
+stays with its originating page. Browser Back restores that page and its preset.
 Breadcrumb rendering is off by default.
 
 The platform header appears on entry. The Zone hero groups the artwork or avatar, linked title and local

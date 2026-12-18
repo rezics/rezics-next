@@ -216,18 +216,19 @@ test(
 );
 
 test(
-  'a closed search reports the refusal inside the redirected search overlay',
+  'a closed search reports the refusal on the results page',
   async () => {
     reset();
     closedReads = true;
     const page = await open('/en/search?q=stars', false);
     try {
-      const dialog = page.getByRole('dialog', { name: m.search_label({}, { locale: 'en' }) });
-      await dialog
+      await page
+        .locator('[data-search-page]')
         .getByRole('alert')
         .getByRole('heading', { name: m.discovery_closed({}, { locale: 'en' }), exact: true })
         .waitFor();
-      expect(new URL(page.url()).hash).toBe('#search?q=stars');
+      expect(new URL(page.url()).pathname).toBe('/en/search');
+      expect(new URL(page.url()).searchParams.get('q')).toBe('stars');
       expect(calls.filter((call) => call.path === '/v1/subjects:search')).toEqual([
         expect.objectContaining({
           method: 'POST',

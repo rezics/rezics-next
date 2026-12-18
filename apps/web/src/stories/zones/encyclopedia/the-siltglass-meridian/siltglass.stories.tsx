@@ -413,11 +413,10 @@ export const ArchiveCatalogueQueryJourney: Story = {
     await userEvent.click(within(header).getByRole('button', { name: new RegExp(`^${m.search_filters()}`) }));
     const results = () =>
       waitFor(() => {
-        const panel = header.querySelector<HTMLElement>('[data-search-overlay-results]');
-        expect(panel).toBeInTheDocument();
-        return panel!;
+        const region = canvasElement.querySelector<HTMLElement>('[data-search-page] [data-search-results]');
+        expect(region).toBeInTheDocument();
+        return region!;
       });
-    await results();
     await expect(canvasElement.querySelector('main h1')).toHaveTextContent(directoryTitle);
     const removeLanguage = await menuPanel(canvasElement).findByRole('button', {
       name: m.condition_languages_remove({ language: 'zh-Hant' }),
@@ -435,28 +434,21 @@ export const ArchiveCatalogueQueryJourney: Story = {
       expect(committed.get('q')).toBe(seriesTitle);
       expect(JSON.parse(String(committed.get('condition')))).toEqual(archiveSearchCondition);
     });
-    const scopeLabel = m.header_search_remove_scope({ scope: archiveName });
-    await expect(await within(header).findByRole('button', { name: scopeLabel })).toBeVisible();
-    const panel = await results();
-    const work = await within(panel).findByRole('link', { name: seriesTitle }, { timeout: 5000 });
-    panel.scrollTop = panel.scrollHeight;
-    const scroll = panel.scrollTop;
+    const region = await results();
+    const current = new URL(archiveSearchVisit!.router.state.location.publicHref, 'https://site.test');
+    await expect(current.pathname).toBe(appPath('/search'));
+    await expect(current.hash).toBe('');
+    await expect(current.searchParams.getAll('language')).toEqual(['en']);
+    await expect(JSON.parse(current.searchParams.get('condition')!)).toEqual(archiveSearchCondition);
+    const work = await within(region).findByRole('link', { name: seriesTitle }, { timeout: 5000 });
     await userEvent.click(work);
     await expect(await canvas.findByRole('heading', { level: 1, name: seriesTitle })).toBeVisible();
     archiveSearchVisit!.router.history.back();
     const returned = await results();
     await expect(await within(returned).findByRole('link', { name: seriesTitle }, { timeout: 5000 })).toBeVisible();
-    await waitFor(() => expect(Math.abs(returned.scrollTop - scroll)).toBeLessThan(2));
-    await expect(canvasElement.querySelector('main h1')).toHaveTextContent(directoryTitle);
-    await expect(within(header).getAllByRole('combobox', { name: m.search_label() })).toHaveLength(1);
-    await userEvent.click(within(header).getByRole('button', { name: scopeLabel }));
-    await waitFor(() => {
-      const composer = within(header).getByRole<HTMLFormElement>('search');
-      const retained = new FormData(composer);
-      expect(within(header).queryByRole('button', { name: scopeLabel })).toBeNull();
-      expect(retained.get('q')).toBe(seriesTitle);
-      expect(JSON.parse(String(retained.get('condition')))).toEqual(archiveSearchCondition);
-    });
+    archiveSearchVisit!.router.history.back();
+    await expect(await canvas.findByRole('heading', { level: 1, name: directoryTitle })).toBeVisible();
+    await waitFor(() => expect(header.textContent).toContain(archiveName));
   },
 };
 

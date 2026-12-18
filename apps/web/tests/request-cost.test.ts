@@ -261,20 +261,20 @@ afterAll(async () => {
   await server?.stop();
 });
 
-test('locale and Search redirects perform no page, result or Auth reads', async () => {
+test('locale redirect and Search shell perform no page, result or Auth reads', async () => {
   const origin = await site();
   for (const [path, status] of [
     ['/', 302],
-    ['/en/search?q=results', 307],
+    ['/en/search?q=results', 200],
   ] as const) {
     kernelCalls.length = kernelAuthorizations.length = authCalls.length = 0;
     const response = await fetch(origin + path, { redirect: 'manual', headers: { 'accept-language': 'en' } });
     expect(response.status).toBe(status);
-    // The localized route passes through the root's cached anonymous admission before redirecting.
+    // The localized shell can read platform exposure before the browser mounts Search.
     if (path === '/') expect(kernelCalls).toEqual([]);
     else {
-      const target = new URL(response.headers.get('location')!, origin);
-      expect(target.href).toBe(`${origin}/en#search?q=results`);
+      expect(response.headers.get('location')).toBeNull();
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
       expect(kernelCalls.length).toBeLessThanOrEqual(1);
       if (kernelCalls.length) {
         expect(kernelCalls).toEqual(['GET /v1/platform/exposure']);
