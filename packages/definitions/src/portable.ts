@@ -33,6 +33,13 @@ export type {
 /** Exact released bibliographic grains used by the Book Catalogue and its public Search. */
 export const BOOK_CATALOGUE_TYPES = ['schema:Book', 'schema:BookSeries', 'bf:Instance'] as const;
 
+/** Only these performance relations support an indexed Character-qualified lookup. */
+export const CAST_PROPERTIES = ['wdt:P725', 'wdt:P161'] as const;
+
+export function isCastCreditProperty(property: unknown): property is (typeof CAST_PROPERTIES)[number] {
+  return CAST_PROPERTIES.some((id) => id === property);
+}
+
 export const RELEASE_FORMAT = 'https://rezics.com/definitions/release/1';
 // Headroom over the bundled catalogue plus 100 launch-grain verticals (3 types and 12 properties each).
 export const RELEASE_LIMITS = {

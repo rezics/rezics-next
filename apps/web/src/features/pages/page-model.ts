@@ -54,11 +54,12 @@ export type SubjectPageData = {
 
 /** The context the page's reads are planned in. */
 export function pageContext(
-  page: Pick<SubjectPageData, 'subject' | 'account' | 'context' | 'continuation' | 'board' | 'reviewQuery'>,
+  page: Pick<SubjectPageData, 'subject' | 'account' | 'context' | 'continuation' | 'board' | 'reviewQuery' | 'streams'>,
 ) {
   return {
     subject: page.subject,
     account: page.account ?? null,
+    ...(page.streams?.selected ? { stream: page.streams.selected } : {}),
     ...(page.context ? { context: page.context } : {}),
     ...(page.board ? { board: page.board } : {}),
     ...(page.reviewQuery ? { reviewQuery: page.reviewQuery } : {}),

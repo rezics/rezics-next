@@ -999,7 +999,7 @@ The per-subject cap of 512 applies to descriptive facts, including labels, descr
 
 Relations retain ordinary candidates, Context acceptance/adoption, revisions, disputes, references and history.
 Slots use `(subject, property, target)` plus an optional `relation.slotKey` item qualifier
-(`wdt:P725` uses `wdt:P453` for actor–character pairs); absent keys are empty. Unresolved `somevalue`
+(`wdt:P161` and `wdt:P725` use `wdt:P453` for actor–character pairs). An absent key is empty. Unresolved `somevalue`
 uses its `schema:sameAs` IRI slot, otherwise the property slot, as does `novalue`. Resolution
 proposes a new target-slot candidate without moving the unresolved one.
 
@@ -1094,7 +1094,10 @@ The projection stores a base row with the nil UUID and a row per distinct value 
 
 Rows and `inbound_link_count` counters change in one partition-fenced transaction, including replay, removal and merge moves. Property and qualifier counts are exact. A type-filtered count samples the first 1,000 rows in the selected property/filter range; it is exact when that range has at most 1,000 rows and otherwise is an "at least" count. This bounded count sample is separate from the page scan. The page scan examines at most `4 × limit + 1` rows under a type filter and can return an empty or short page with a continuation. A continuation advances past examined rows, never past an unexamined match. Freshness waits, authorization and deadline failures follow the existing subject-link read.
 
-The released Character voice lookup is GET /v1/subjects/:id/links with property wdt:P725, Character filter and wdt:P453 qualifier. Admission requires the active release to declare wdt:P725 as a credit relation with wdt:P453 as both slot key and qualifier targeting Character. The performer remains the main value. The reader accepts at most 20 output rows and examines at most 20 ordered keys, including suppressed and otherwise ineligible candidates; a partial continuation begins after the last examined key. Ordinary inverse behavior is unchanged, and same-Character degree/history growth stays within the existing index bounds.
+The released Character lookup uses `GET /v1/subjects/:id/links` with property `wdt:P161` for cast
+or `wdt:P725` for voice actors, the Character filter and the `wdt:P453` qualifier. Admission requires
+the active release to declare that property as a credit relation with `wdt:P453` as both slot key
+and qualifier targeting Character. The performer remains the main value. The reader accepts at most 20 output rows and examines at most 20 ordered keys, including suppressed and otherwise ineligible candidates; a partial continuation begins after the last examined key. Ordinary inverse behavior is unchanged, and same-Character degree/history growth stays within the existing index bounds.
 
 Character visits may compose two windows of at most 20 assertions and 256 related-reference summaries, subject to tighter installed limits. Direct native Subject reads opt into includeDocuments=true; aggregate pages keep their dependent document plan. Content owns the shared public document schema, types, mapper and HTTP disclosure and erasure. A preview body must match its exact document, Subject, candidate, digest and language, be available and validated, or remain unreadable. Semantic adds no second document hydration or mapper.
 

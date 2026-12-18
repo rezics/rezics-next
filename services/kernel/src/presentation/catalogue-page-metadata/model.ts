@@ -1,5 +1,6 @@
 import {
   createReleasedRelationDirectionResolver,
+  isCastCreditProperty,
   type Release,
   type ReleasedRelationDirectionResult,
 } from '@rezics/definitions/contract';
@@ -106,10 +107,22 @@ export function cataloguePageMetadata(
   const facetIds = facetProperties(release, [...hierarchy]);
   const propertyIds = new Set([...(release.types[type]?.properties ?? []), ...facetIds]);
   const inversePropertyIds = new Set<string>();
+  const characterCredits = new Set<string>();
   for (const [id, property] of Object.entries(release.properties)) {
     if (property.relation && (property.targets ?? []).some((target) => typeIsA(release, type, target))) {
       propertyIds.add(id);
       inversePropertyIds.add(id);
+    } else if (
+      character &&
+      isCastCreditProperty(id) &&
+      property.relation?.group === 'credit' &&
+      property.relation.slotKey === 'wdt:P453' &&
+      property.qualifiers.includes('wdt:P453') &&
+      release.properties['wdt:P453']?.targets?.some((target) => typeIsA(release, type, target))
+    ) {
+      propertyIds.add(id);
+      inversePropertyIds.add(id);
+      characterCredits.add(id);
     }
   }
   const pendingProperties = [...propertyIds];
@@ -128,7 +141,16 @@ export function cataloguePageMetadata(
     .filter((id) => release.properties[id]?.relation)
     .sort()
     .flatMap((id) => [
-      ...(inversePropertyIds.has(id) ? [resolveDirection.resolve(type, id, 'inverse')] : []),
+      ...(inversePropertyIds.has(id)
+        ? [
+            resolveDirection.resolve(
+              type,
+              id,
+              'inverse',
+              characterCredits.has(id) ? { viaQualifier: 'wdt:P453' } : undefined,
+            ),
+          ]
+        : []),
       ...(release.types[type]!.properties.includes(id) || facetIds.includes(id)
         ? [resolveDirection.resolve(type, id, 'forward')]
         : []),

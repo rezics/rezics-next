@@ -32,9 +32,11 @@ test('the platform profile is valid and gives every bundled type a default page'
   expect(validateProfile(platformRegistry, platformProfile())).toEqual([]);
   expect(platformProfile().bases.map(({ base }) => base)).toEqual(['schema:CreativeWork', 'schema:CreativeWorkSeries']);
   expect(platformProfile().types.map(({ type }) => type)).toEqual([
+    'rezics:SoftwareRelease',
     'schema:Organization',
     'schema:Person',
     'schema:Recipe',
+    'schema:SoftwareApplication',
     'skos:Concept',
     'wd:Q20631656',
     'wd:Q95074',
@@ -43,6 +45,8 @@ test('the platform profile is valid and gives every bundled type a default page'
   for (const [type, definition] of Object.entries(bundledRelease.types)) {
     const { scope, key } = resolveTemplate(platformProfile(), { type, bases: definition.bases });
     const typeKey =
+      type === 'rezics:SoftwareRelease' ||
+      type === 'schema:SoftwareApplication' ||
       type === 'schema:Organization' ||
       type === 'schema:Person' ||
       type === 'schema:Recipe' ||

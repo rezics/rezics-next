@@ -15,6 +15,13 @@ test('released character appearances and voice credits keep one original propert
   expect(bundledRelease.properties['rezics:voiceActorOf']).toBeUndefined();
 
   const directions = createReleasedRelationDirectionResolver(bundledRelease, bundledDigest);
+  expect(directions.resolve('wd:Q95074', 'wdt:P161', 'inverse', { viaQualifier: 'wdt:P453' })).toMatchObject({
+    state: 'admitted',
+    property: 'wdt:P161',
+    direction: 'inverse',
+    viaQualifier: 'wdt:P453',
+    release: bundledDigest,
+  });
   expect(directions.resolve('schema:Person', 'wdt:P725', 'inverse')).toMatchObject({
     state: 'admitted',
     property: 'wdt:P725',

@@ -9,6 +9,7 @@ prefixes:
 default_range: string
 imports:
   - core
+  - book
   - gallery
 classes:
   SoftwareApplication:
@@ -22,9 +23,14 @@ classes:
       - galleryImage
       - galleryVideo
       - softwareLicense
+      - author
+      - developer
+      - publisher
+      - maintainer
+      - contributor
       - currentSoftwareRelease
     annotations:
-      facets: distributedOn clientOf
+      facets: distributedOn clientOf developer maintainer author publisher contributor
       cover_ratio: 5:7
       schema_org_type: https://schema.org/SoftwareApplication
   SoftwareRelease:
@@ -32,12 +38,18 @@ classes:
     class_uri: rezics:SoftwareRelease
     description: An independently identified upstream release of an application.
     slots:
+      - translator
       - releaseOfSoftware
       - softwareVersion
       - datePublished
       - softwareLicense
+      - author
+      - developer
+      - publisher
+      - maintainer
+      - contributor
     annotations:
-      facets: distributedOn
+      facets: distributedOn developer maintainer author publisher contributor translator
       schema_org_type: https://schema.org/Thing
 slots:
   releaseOfSoftware:

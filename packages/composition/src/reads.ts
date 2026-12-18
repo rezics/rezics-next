@@ -108,6 +108,45 @@ export function* walkStructuralContent(registry: CompositionRegistry, content: u
   yield* visit(content);
 }
 
+/** A pure role directory can be reduced without touching mixed content or authored layouts. */
+function creditDirectory(document: CompositionDocument) {
+  return (
+    document.content.length > 0 &&
+    document.content.every((node) => node.type === 'Credits' && node.props.paged === true)
+  );
+}
+
+/** Only a disclosed preview or positive count opens a role by default. An exact address can still resume it. */
+export function projectCreditDirectory(
+  document: CompositionDocument,
+  subject: { statements?: unknown; relationCounts?: unknown } | undefined,
+  requested?: string,
+): CompositionDocument {
+  const statements = subject?.statements;
+  if (!creditDirectory(document) || !statements || typeof statements !== 'object' || Array.isArray(statements))
+    return document;
+  const counts = subject?.relationCounts;
+  const content = document.content.filter(({ props }) => {
+    if (props.direction !== 'forward' || props.id === requested) return true;
+    const property = props.property as string;
+    const rows = Object.hasOwn(statements, property) ? (statements as Record<string, unknown>)[property] : undefined;
+    if (Array.isArray(rows) && rows.length > 0) return true;
+    if (!counts || typeof counts !== 'object' || !Object.hasOwn(counts, property)) return false;
+    const count = (counts as Record<string, unknown>)[property];
+    return typeof count === 'number' && count > 0;
+  });
+  return content.length === document.content.length ? document : { ...document, content };
+}
+
+/** Reserve capacity for the holder and disclosure guards. Only one window executes above either budget. */
+export function singleCreditStream(document: CompositionDocument): boolean {
+  return (
+    creditDirectory(document) &&
+    (document.content.length > MAX_PAGE_READS - 4 ||
+      document.content.reduce((slots, { props }) => slots + Math.min(12, props.limit as number), 0) > MAX_PAGE_COST - 4)
+  );
+}
+
 type Candidate = { cost: number; positions: Set<string> };
 
 /**
@@ -118,6 +157,7 @@ type Candidate = { cost: number; positions: Set<string> };
  */
 export function allPlansFit(registry: CompositionRegistry, document: CompositionDocument, page: PageContext): boolean {
   const components = new Map(registry.components.map((component) => [component.type, component]));
+  const directory = singleCreditStream(document);
   const groups = new Map<string, string>();
   const candidates = new Map<string, Candidate>();
   for (const node of walkStructuralContent(registry, document.content)) {
@@ -129,7 +169,7 @@ export function allPlansFit(registry: CompositionRegistry, document: Composition
     if (!read) continue;
     const key = canonicalize(read)!;
     const candidate = candidates.get(key) ?? { cost: readCost(read), positions: new Set<string>() };
-    candidate.positions.add(groups.get(node.props.id) ?? node.props.id);
+    candidate.positions.add(directory ? document.content[0]!.props.id : (groups.get(node.props.id) ?? node.props.id));
     candidates.set(key, candidate);
   }
 
@@ -167,7 +207,11 @@ export function planReads(
   const nodes = new Map<string, string>();
   let continued = false;
   let cost = 0;
+  const selected = singleCreditStream(document)
+    ? (page.stream ?? page.continuation?.node ?? document.content[0]!.props.id)
+    : undefined;
   for (const node of walkNodes(registry, document)) {
+    if (selected !== undefined && node.props.id !== selected) continue;
     let read = components.get(node.type)!.read?.(node.props, page);
     if (page.continuation?.node === node.props.id) {
       if (

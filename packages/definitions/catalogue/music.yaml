@@ -47,7 +47,7 @@ slots:
     multivalued: true
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs detailedRole instrumentUsed position appliesToPart
+      qualifiers: creditedAs detailedRole instrumentUsed position appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: none
       relation_order: name

@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:5401a715dcf29f4dfcdaed54b902b7e6c39b4b21f5c3ae88f9b7655538db2734",
+  "digest": "sha256:406b92b4d7cecc30e48d342d2f9824b71e1d624702d86e65dd15645c18faeb2a",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -374,6 +374,7 @@
           "schema:creativeWorkStatus",
           "schema:datePublished",
           "schema:director",
+          "schema:editor",
           "schema:exampleOfWork",
           "schema:genre",
           "schema:illustrator",
@@ -420,6 +421,8 @@
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "facets": [
           "schema:author",
+          "schema:illustrator",
+          "schema:editor",
           "schema:character",
           "schema:genre",
           "schema:keywords",
@@ -474,7 +477,9 @@
           "schema:contributor",
           "schema:creativeWorkStatus",
           "schema:datePublished",
+          "schema:editor",
           "schema:genre",
+          "schema:illustrator",
           "schema:image",
           "schema:inLanguage",
           "schema:keywords",
@@ -699,6 +704,7 @@
           "schema:datePublished",
           "schema:director",
           "schema:duration",
+          "schema:editor",
           "schema:genre",
           "schema:illustrator",
           "schema:image",
@@ -711,11 +717,13 @@
           "schema:sameAs",
           "schema:url",
           "wdt:P155",
+          "wdt:P161",
           "wdt:P178",
           "wdt:P179",
           "wdt:P361",
           "wdt:P5732",
           "wdt:P58",
+          "wdt:P6942",
           "wdt:P725",
           "wdt:P7937",
           "wdt:P973"
@@ -1043,6 +1051,7 @@
           "schema:datePublished",
           "schema:director",
           "schema:duration",
+          "schema:editor",
           "schema:episodeNumber",
           "schema:genre",
           "schema:illustrator",
@@ -1059,10 +1068,12 @@
           "schema:translator",
           "schema:url",
           "wdt:P155",
+          "wdt:P161",
           "wdt:P178",
           "wdt:P179",
           "wdt:P361",
           "wdt:P58",
+          "wdt:P6942",
           "wdt:P725",
           "wdt:P973"
         ],
@@ -1147,6 +1158,7 @@
           "schema:contributor",
           "schema:datePublished",
           "schema:director",
+          "schema:editor",
           "schema:endDate",
           "schema:genre",
           "schema:illustrator",
@@ -1162,11 +1174,13 @@
           "schema:startDate",
           "schema:url",
           "wdt:P155",
+          "wdt:P161",
           "wdt:P178",
           "wdt:P179",
           "wdt:P361",
           "wdt:P5732",
           "wdt:P58",
+          "wdt:P6942",
           "wdt:P725",
           "wdt:P7937",
           "wdt:P973"
@@ -1271,6 +1285,7 @@
           "schema:startDate",
           "schema:url",
           "wdt:P155",
+          "wdt:P161",
           "wdt:P178",
           "wdt:P179",
           "wdt:P361",
@@ -1760,6 +1775,7 @@
           "schema:creativeWorkStatus",
           "schema:datePublished",
           "schema:director",
+          "schema:editor",
           "schema:exampleOfWork",
           "schema:genre",
           "schema:illustrator",
@@ -1775,10 +1791,12 @@
           "schema:translator",
           "schema:url",
           "wdt:P155",
+          "wdt:P161",
           "wdt:P179",
           "wdt:P361",
           "wdt:P437",
           "wdt:P58",
+          "wdt:P6942",
           "wdt:P725",
           "wdt:P973"
         ],
@@ -1934,7 +1952,15 @@
       "schema:SoftwareApplication": {
         "iri": "http://schema.org/SoftwareApplication",
         "bases": ["schema:Thing"],
-        "facets": ["rezics:distributedOn", "rezics:clientOf"],
+        "facets": [
+          "rezics:distributedOn",
+          "rezics:clientOf",
+          "wdt:P178",
+          "schema:maintainer",
+          "schema:author",
+          "schema:publisher",
+          "schema:contributor"
+        ],
         "labels": {
           "de": "Softwareanwendung",
           "en": "software application",
@@ -1957,10 +1983,15 @@
           "rezics:galleryImage",
           "rezics:galleryVideo",
           "rezics:softwareLicense",
+          "schema:author",
+          "schema:contributor",
           "schema:image",
+          "schema:maintainer",
           "schema:name",
+          "schema:publisher",
           "schema:sameAs",
           "schema:url",
+          "wdt:P178",
           "wdt:P973"
         ],
         "schemaOrgType": "https://schema.org/SoftwareApplication",
@@ -2588,15 +2619,29 @@
           "rezics:furtherReadingUrl",
           "rezics:releaseOfSoftware",
           "rezics:softwareLicense",
+          "schema:author",
+          "schema:contributor",
           "schema:datePublished",
           "schema:image",
+          "schema:maintainer",
           "schema:name",
+          "schema:publisher",
           "schema:sameAs",
           "schema:softwareVersion",
+          "schema:translator",
           "schema:url",
+          "wdt:P178",
           "wdt:P973"
         ],
-        "facets": ["rezics:distributedOn"],
+        "facets": [
+          "rezics:distributedOn",
+          "wdt:P178",
+          "schema:maintainer",
+          "schema:author",
+          "schema:publisher",
+          "schema:contributor",
+          "schema:translator"
+        ],
         "coverRatio": "5:7",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
         "schemaOrgType": "https://schema.org/Thing",
@@ -4261,7 +4306,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.26" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.27" },
     "generator": { "name": "@neverblink/linkml", "version": "0.17.2" },
     "properties": {
       "wdt:P31": {
@@ -4340,7 +4385,17 @@
             "zh-Hant": "編劇作品"
           }
         },
-        "qualifiers": ["schema:position", "wdt:P1932", "wdt:P3831", "wdt:P518"],
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P518"
+        ],
         "multivalued": true,
         "descriptions": {
           "de": "Eine Person oder Organisation, die für das Drehbuch genannt wird.",
@@ -4475,7 +4530,17 @@
             "zh-Hant": "開發作品"
           }
         },
-        "qualifiers": ["schema:position", "wdt:P1932", "wdt:P3831", "wdt:P518"],
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P518"
+        ],
         "multivalued": true,
         "descriptions": {
           "de": "Eine Person oder Organisation, die für die Entwicklung genannt wird.",
@@ -4781,14 +4846,14 @@
         "qualifiers": [],
         "multivalued": false,
         "descriptions": {
-          "de": "Die fiktive Figur, die bei dieser Sprechrolle dargestellt wird.",
-          "en": "The fictional character portrayed in this voice credit.",
-          "es": "El personaje ficticio interpretado en este crédito de voz.",
-          "fr": "Le personnage fictif interprété dans ce crédit vocal.",
-          "ja": "この声の出演で演じられた架空のキャラクター。",
-          "ko": "이 음성 크레딧에서 연기한 허구의 캐릭터입니다.",
-          "zh-Hans": "此次配音署名所饰演的虚构角色。",
-          "zh-Hant": "這筆配音署名所飾演的虛構角色。"
+          "de": "Die bei diesem Auftritt oder dieser Sprechrolle dargestellte Figur.",
+          "en": "The character portrayed in this acting or voice performance.",
+          "es": "El personaje interpretado en esta actuación o doblaje.",
+          "fr": "Le personnage incarné ou doublé dans cette prestation.",
+          "ja": "この出演または声の出演で演じたキャラクター。",
+          "ko": "이 출연 또는 더빙에서 연기한 캐릭터입니다.",
+          "zh-Hans": "这次演出或配音所饰演的角色。",
+          "zh-Hant": "這次演出或配音所飾演的角色。"
         }
       },
       "wdt:P518": {
@@ -4882,7 +4947,18 @@
             "zh-Hant": "配音作品"
           }
         },
-        "qualifiers": ["schema:position", "wdt:P1932", "wdt:P3831", "wdt:P453", "wdt:P518"],
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P453",
+          "wdt:P518"
+        ],
         "multivalued": true,
         "descriptions": {
           "de": "Eine genannte Stimme; der Qualifikator für die Figurenrolle bezeichnet die gespielte Figur.",
@@ -5573,7 +5649,17 @@
             "zh-Hant": "發行的影片版本"
           }
         },
-        "qualifiers": ["schema:position", "wdt:P1932", "wdt:P3831", "wdt:P518"],
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P518"
+        ],
         "multivalued": true,
         "descriptions": {
           "de": "Eine Person oder Organisation, die für den Vertrieb dieser Filmveröffentlichung genannt wird; keine fremden Werk-Credits übernehmen.",
@@ -5867,8 +5953,13 @@
           }
         },
         "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
           "schema:position",
           "schema:sameAs",
+          "schema:startDate",
           "wdt:P1932",
           "wdt:P3180",
           "wdt:P3831",
@@ -6158,7 +6249,17 @@
             "zh-Hant": "作曲作品"
           }
         },
-        "qualifiers": ["schema:position", "wdt:P1932", "wdt:P3831", "wdt:P518"],
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P518"
+        ],
         "multivalued": true,
         "descriptions": {
           "de": "Eine Person oder Organisation, die als Komponist der Musik genannt wird.",
@@ -6380,7 +6481,17 @@
             "zh-Hant": "執導作品"
           }
         },
-        "qualifiers": ["schema:position", "wdt:P1932", "wdt:P3831", "wdt:P518"],
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P518"
+        ],
         "multivalued": true,
         "descriptions": {
           "de": "Eine Person oder Organisation, die für die Regie dieses Werks oder dieser Ausgabe genannt wird.",
@@ -6622,7 +6733,17 @@
             "zh-Hant": "製作作品"
           }
         },
-        "qualifiers": ["schema:position", "wdt:P1932", "wdt:P3831", "wdt:P518"],
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P518"
+        ],
         "multivalued": true,
         "descriptions": {
           "de": "Eine Person oder Organisation, die für die Produktion genannt wird.",
@@ -6959,7 +7080,19 @@
             "zh-Hant": "出版作品"
           }
         },
-        "qualifiers": ["schema:position", "schema:sameAs", "wdt:P1932", "wdt:P3180", "wdt:P3831", "wdt:P518"],
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:sameAs",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3180",
+          "wdt:P3831",
+          "wdt:P518"
+        ],
         "multivalued": true,
         "descriptions": {
           "de": "Eine Person oder Organisation, die als Herausgeber oder Verlag dieser Ausgabe oder Veröffentlichung genannt wird.",
@@ -7117,7 +7250,19 @@
             "zh-Hant": "翻譯作品"
           }
         },
-        "qualifiers": ["schema:position", "schema:sameAs", "wdt:P1932", "wdt:P3831", "wdt:P518", "wdt:P648"],
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:sameAs",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P518",
+          "wdt:P648"
+        ],
         "multivalued": true,
         "descriptions": {
           "de": "Eine Person oder Organisation, die für die Übersetzung dieser Ausgabe oder Veröffentlichung genannt wird.",
@@ -7271,9 +7416,20 @@
             "ko": "참여한 작품",
             "zh-Hans": "参与作品",
             "zh-Hant": "參與作品"
-          }
+          },
+          "slotKey": "wdt:P3831"
         },
-        "qualifiers": ["schema:position", "wdt:P1932", "wdt:P3831", "wdt:P518"],
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P518"
+        ],
         "multivalued": true,
         "descriptions": {
           "de": "Eine Person oder Organisation mit einer anderen Aufgabe; deren genaue Funktion wird als Rollenkonzept angegeben.",
@@ -7318,7 +7474,17 @@
             "zh-Hant": "插畫作品"
           }
         },
-        "qualifiers": ["schema:position", "wdt:P1932", "wdt:P3831", "wdt:P518"],
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P518"
+        ],
         "multivalued": true,
         "descriptions": {
           "de": "Eine Person oder Organisation, die für Illustrationen dieses Werks oder dieser Ausgabe genannt wird.",
@@ -8013,7 +8179,17 @@
             "zh-Hant": "參與製作的作品"
           }
         },
-        "qualifiers": ["schema:position", "wdt:P1932", "wdt:P3831", "wdt:P518"],
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P518"
+        ],
         "multivalued": true,
         "descriptions": {
           "de": "Die Person oder Organisation, die als Produktionsfirma genannt wird.",
@@ -8649,7 +8825,17 @@
         "mappings": ["wd:P175"],
         "datatype": "wikibase-item",
         "multivalued": true,
-        "qualifiers": ["schema:position", "wdt:P1932", "wdt:P3831", "wdt:P518"],
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P518"
+        ],
         "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
         "relation": {
           "group": "credit",
@@ -9915,7 +10101,18 @@
         "mappings": [],
         "datatype": "wikibase-item",
         "multivalued": true,
-        "qualifiers": ["schema:position", "wdt:P1303", "wdt:P1932", "wdt:P3831", "wdt:P518"],
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:startDate",
+          "wdt:P1303",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P518"
+        ],
         "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
         "relation": {
           "group": "credit",
@@ -9995,7 +10192,17 @@
         "mappings": ["wd:P6942"],
         "datatype": "wikibase-item",
         "multivalued": true,
-        "qualifiers": ["schema:position", "wdt:P1932", "wdt:P3831", "wdt:P518"],
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P518"
+        ],
         "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
         "relation": {
           "group": "credit",
@@ -10033,7 +10240,17 @@
         "mappings": [],
         "datatype": "wikibase-item",
         "multivalued": true,
-        "qualifiers": ["schema:position", "wdt:P1932", "wdt:P3831", "wdt:P518"],
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P518"
+        ],
         "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
         "relation": {
           "group": "credit",
@@ -10071,7 +10288,17 @@
         "mappings": ["wd:P676"],
         "datatype": "wikibase-item",
         "multivalued": true,
-        "qualifiers": ["schema:position", "wdt:P1932", "wdt:P3831", "wdt:P518"],
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P518"
+        ],
         "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
         "relation": {
           "group": "credit",
@@ -14148,6 +14375,148 @@
           "ko": "녹음이나 영상의 재생 위치 또는 구간입니다. 예시 01:24–01:48.",
           "zh-Hans": "录音或视频中的播放位置或时段，例如 01:24–01:48。",
           "zh-Hant": "錄音或影片中的播放位置或時段，例如 01:24–01:48。"
+        }
+      },
+      "wdt:P161": {
+        "iri": "http://www.wikidata.org/prop/direct/P161",
+        "labels": {
+          "de": "Darsteller",
+          "en": "cast member",
+          "es": "intérprete",
+          "fr": "interprète",
+          "ja": "出演者",
+          "ko": "출연자",
+          "zh-Hans": "演员",
+          "zh-Hant": "演員"
+        },
+        "mappings": ["wd:P161"],
+        "datatype": "wikibase-item",
+        "multivalued": true,
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P453",
+          "wdt:P518"
+        ],
+        "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "relation": {
+          "group": "credit",
+          "order": "position",
+          "inverse": "rezics:castMemberOf",
+          "filter": ["wdt:P3831", "wdt:P518"],
+          "slotKey": "wdt:P453",
+          "inverseLabels": {
+            "de": "Mitgewirkt in",
+            "en": "Acted in",
+            "es": "Actuó en",
+            "fr": "A joué dans",
+            "ja": "出演作品",
+            "ko": "출연 작품",
+            "zh-Hans": "参演作品",
+            "zh-Hant": "參演作品"
+          }
+        },
+        "targets": ["schema:Person"],
+        "descriptions": {
+          "de": "Eine genannte Schauspielerin oder ein genannter Schauspieler, gegebenenfalls mit der gespielten Figur.",
+          "en": "A credited actor, optionally paired with the character played.",
+          "es": "Intérprete que figura en los créditos, con su personaje si se conoce.",
+          "fr": "Interprète au générique, avec son personnage si celui-ci est précisé.",
+          "ja": "クレジットに記載された出演者。演じた役を指定できます。",
+          "ko": "크레딧에 기재된 출연자입니다. 연기한 배역도 지정할 수 있습니다.",
+          "zh-Hans": "署名的演员，可指明所饰演的角色。",
+          "zh-Hant": "具署名的演員，可指明所飾演的角色。"
+        }
+      },
+      "schema:affiliation": {
+        "iri": "http://schema.org/affiliation",
+        "labels": {
+          "de": "Team",
+          "en": "team",
+          "es": "equipo",
+          "fr": "équipe",
+          "ja": "所属チーム",
+          "ko": "소속 팀",
+          "zh-Hans": "所属团队",
+          "zh-Hant": "所屬團隊"
+        },
+        "mappings": [],
+        "datatype": "wikibase-item",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "relation": { "group": "association", "order": "name", "inverse": "none" },
+        "targets": ["schema:Organization"],
+        "descriptions": {
+          "de": "Die an diesem Beitrag beteiligte Organisation oder das Team.",
+          "en": "The organization or team associated with this contribution.",
+          "es": "Organización o equipo asociado a esta contribución.",
+          "fr": "L’organisation ou l’équipe associée à cette contribution.",
+          "ja": "この作業を担当した際の所属組織またはチーム。",
+          "ko": "이 작업에 참여했을 때 소속된 단체 또는 팀입니다.",
+          "zh-Hans": "参与这项工作时所属的组织或团队。",
+          "zh-Hant": "參與這項工作時所屬的組織或團隊。"
+        }
+      },
+      "schema:maintainer": {
+        "iri": "http://schema.org/maintainer",
+        "labels": {
+          "de": "Wartung",
+          "en": "maintainer",
+          "es": "responsable de mantenimiento",
+          "fr": "responsable de la maintenance",
+          "ja": "メンテナー",
+          "ko": "유지 관리자",
+          "zh-Hans": "维护者",
+          "zh-Hant": "維護者"
+        },
+        "mappings": [],
+        "datatype": "wikibase-item",
+        "multivalued": true,
+        "qualifiers": [
+          "rezics:spoilerLevel",
+          "schema:affiliation",
+          "schema:endDate",
+          "schema:inLanguage",
+          "schema:position",
+          "schema:startDate",
+          "wdt:P1932",
+          "wdt:P3831",
+          "wdt:P518"
+        ],
+        "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "relation": {
+          "group": "credit",
+          "order": "position",
+          "inverse": "rezics:maintainerOf",
+          "filter": ["wdt:P3831", "wdt:P518"],
+          "inverseLabels": {
+            "de": "Betreute Software",
+            "en": "Maintains",
+            "es": "Software que mantiene",
+            "fr": "Logiciels maintenus",
+            "ja": "保守を担当したソフトウェア",
+            "ko": "유지 관리한 소프트웨어",
+            "zh-Hans": "维护的软件",
+            "zh-Hant": "維護的軟體"
+          }
+        },
+        "targets": ["schema:Organization", "schema:Person"],
+        "descriptions": {
+          "de": "Die für die Pflege dieser Software oder Version verantwortliche Person oder Organisation.",
+          "en": "The person or organization responsible for maintaining this software or release.",
+          "es": "Persona u organización responsable del mantenimiento de este programa o versión.",
+          "fr": "La personne ou l’organisation qui assure la maintenance de ce logiciel ou de cette version.",
+          "ja": "このソフトウェアまたはリリースの保守を担当する個人または組織。",
+          "ko": "이 소프트웨어 또는 릴리스의 유지 관리를 담당한 개인이나 단체입니다.",
+          "zh-Hans": "负责维护本软件或此版本的个人或组织。",
+          "zh-Hant": "負責維護本軟體或此版本的個人或組織。"
         }
       }
     },

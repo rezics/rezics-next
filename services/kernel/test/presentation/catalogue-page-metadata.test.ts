@@ -47,6 +47,16 @@ test('released Recipe and SoftwareApplication join catalogue page metadata witho
     expect(recipe?.definitions?.properties).toHaveProperty(property);
 });
 
+test('character page credits carry the exact inverse path through the character qualifier', () => {
+  const page = cataloguePageMetadata(bundledRelease, bundledDigest, 'wd:Q95074');
+  for (const property of ['wdt:P161', 'wdt:P725']) {
+    expect(page?.definitions?.properties[property]).toEqual(bundledRelease.properties[property]);
+    expect(page?.directions).toContainEqual(
+      expect.objectContaining({ state: 'admitted', property, direction: 'inverse', viaQualifier: 'wdt:P453' }),
+    );
+  }
+});
+
 test('platform pages carry the operator and incoming listings and clients from the pinned release', () => {
   const type = 'rezics:Platform';
   const page = cataloguePageMetadata(bundledRelease, bundledDigest, type);

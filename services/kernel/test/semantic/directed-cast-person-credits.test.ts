@@ -91,6 +91,21 @@ test('released inverse descriptors keep the original cast property and pin quali
   const role = await create('skos:Concept', 'Narration');
   const actor = await create('schema:Person', 'Voice actor');
   const characterSubject = await create('wd:Q95074', 'The traveller');
+  const contributor = await create('schema:SoftwareApplication', 'Map viewer', {
+    'schema:contributor': [
+      statement('schema:contributor', actor.id),
+      statement('schema:contributor', actor.id, [statement('wdt:P3831', role.id)]),
+    ],
+  });
+  const contributions = await call('GET', `/v1/subjects/${actor.id}/links?property=schema%3Acontributor`);
+  expect(contributions.response.status).toBe(200);
+  expect(contributions.body.links.map((item: any) => item.subject)).toEqual([contributor.id, contributor.id]);
+  expect(contributions.body.links.map((item: any) => item.creditSlot)).toEqual(
+    expect.arrayContaining([
+      { property: 'schema:contributor', target: actor.id },
+      { property: 'schema:contributor', target: actor.id, key: role.id },
+    ]),
+  );
   const works: { id: string }[] = [];
   for (const [index, language] of ['en', 'ja'].entries()) {
     const credited = `Credit ${index + 1}`;
@@ -101,6 +116,12 @@ test('released inverse descriptors keep the original cast property and pin quali
           statement('wdt:P3831', role.id),
           statement('wdt:P1932', credited),
           statement('rezics:spoilerLevel', { amount: '+2', unit: '1' }),
+        ]),
+      ],
+      'wdt:P161': [
+        statement('wdt:P161', actor.id, [
+          statement('wdt:P453', characterSubject.id),
+          statement('schema:inLanguage', language),
         ]),
       ],
       'wdt:P725': [
@@ -143,6 +164,18 @@ test('released inverse descriptors keep the original cast property and pin quali
     `/v1/subjects/${characterSubject.id}/links?property=wdt%3AP725&filter=${characterSubject.id}&qualifier=wdt%3AP453&limit=21`,
   );
   expect(oversizedQualifiedPage.response.status).toBe(400);
+  const cast = await call(
+    'GET',
+    `/v1/subjects/${characterSubject.id}/links?property=wdt%3AP161&filter=${characterSubject.id}&qualifier=wdt%3AP453`,
+  );
+  expect(cast.response.status).toBe(200);
+  expect(cast.body.links.map((link: any) => link.subject).sort()).toEqual(works.map(({ id }) => id).sort());
+  for (const link of cast.body.links) {
+    expect(link.creditSlot).toEqual({ property: 'wdt:P161', target: actor.id, key: characterSubject.id });
+    expect(link.assertion.qualifiers).toContainEqual(
+      expect.objectContaining({ property: { id: 'schema:inLanguage', data_type: 'string' } }),
+    );
+  }
   const voice = await call(
     'GET',
     `/v1/subjects/${characterSubject.id}/links?property=wdt%3AP725&filter=${characterSubject.id}&qualifier=wdt%3AP453`,

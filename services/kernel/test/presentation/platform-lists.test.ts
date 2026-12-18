@@ -25,14 +25,9 @@ const lists = (type: string, view: View = 'overview') => {
 };
 
 test('people, organisations, concepts, characters and series list their works', () => {
-  expect(lists('schema:Person', 'works')).toEqual([
-    'schema:author',
-    'schema:illustrator',
-    'schema:director',
-    'schema:musicBy',
-  ]);
+  expect(lists('schema:Person', 'works')).toEqual(['schema:author']);
   expect(lists('schema:Person', 'characters')).toEqual(['wdt:P725']);
-  expect(lists('schema:Organization', 'works')).toEqual(['schema:publisher', 'schema:productionCompany', 'wdt:P178']);
+  expect(lists('schema:Organization', 'works')).toEqual(['schema:publisher']);
   expect(lists('skos:Concept', 'works')).toEqual(['schema:genre']);
   expect(lists('wd:Q95074', 'appearances')).toEqual(['schema:character']);
   expect(pick('wd:Q7725310')).toMatchObject({ scope: 'base', key: 'schema:CreativeWorkSeries' });
