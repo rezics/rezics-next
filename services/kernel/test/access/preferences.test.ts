@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { editorCommandIds } from '@rezics/editor/preferences';
 import { DEFAULT_NOTIFICATIONS } from '../../src/access/notification-kinds.ts';
 import { withReadingPreferencePage, type AccountPreferences } from '../../src/access/preferences.ts';
+import type { SidebarSettings } from '../../src/access/sidebar-settings.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { receiptKeyCandidates } from '../../src/command/receipt-key.ts';
@@ -125,23 +126,43 @@ test('the account preferences API refuses application settings without changing 
   expect((await call(accountId, bearer)).value).toEqual(shown({ version: 0 }));
 });
 
-test('sidebar replacement drops cleared directory choices and rejects ambiguous sections atomically', async () => {
+test('sidebar replacement preserves saved feeds and rejects ambiguous or incompatible selections atomically', async () => {
   const { accountId, bearer } = await fixture.person('sidebar-preferences-owner');
   const section = { id: 'mine', title: 'Quick links', visible: true, collapsed: false, limit: 5, items: ['home'] };
-  const sidebar = {
+  const feed: NonNullable<SidebarSettings['feeds']>[number] = {
+    id: Bun.randomUUIDv7(),
+    title: 'New books by favorite authors',
+    sources: ['books', 'authors'],
+    events: ['releases'],
+    collectionId: Bun.randomUUIDv7(),
+    collectionSources: ['authors'],
+    pinned: true,
+  };
+  const sidebar: SidebarSettings = {
     sections: [section],
     favorites: ['home'],
     hidden: [],
     directories: { zone: Bun.randomUUIDv7() },
+    feeds: [feed, { id: 'channels', title: 'Channels', sources: ['channels'], events: ['posts'], pinned: false }],
   };
   const saved = await call(accountId, bearer, { expectedVersion: 0, sidebar });
   expect(saved.value).toEqual(shown({ version: 1, sidebar }));
-  const invalid = await call(accountId, bearer, {
-    expectedVersion: 1,
-    spoilerLevel: 2,
-    sidebar: { ...sidebar, sections: [section, { ...section, visible: false }] },
-  });
-  expect(invalid.response.status).toBe(400);
+  for (const change of [
+    { sections: [section, { ...section, visible: false }] },
+    { feeds: [feed, { ...feed, pinned: false }] },
+    { feeds: [{ ...feed, events: ['updates'] }] },
+    { feeds: [{ ...feed, events: ['releases', 'posts'] }] },
+    { feeds: [{ ...feed, collectionSources: ['games'] }] },
+    { feeds: [{ ...feed, collectionSources: undefined }] },
+    { feeds: [{ ...feed, collectionId: undefined }] },
+  ]) {
+    const invalid = await call(accountId, bearer, {
+      expectedVersion: 1,
+      spoilerLevel: 2,
+      sidebar: { ...sidebar, ...change },
+    });
+    expect(invalid.response.status).toBe(400);
+  }
   expect((await call(accountId, bearer)).value).toEqual(saved.value);
   const cleared = { ...sidebar, directories: {} };
   await call(accountId, bearer, { expectedVersion: 1, sidebar: cleared });

@@ -151,7 +151,7 @@ export {
   type PreferenceSpoilerLevel,
   type PreferenceSuitability,
 } from './preference-page.ts';
-export { isSidebarSettings, type SidebarSettings } from './kernel/access/sidebar-settings.ts';
+export { feedEventsBySource, isSidebarSettings, type SidebarSettings } from './kernel/access/sidebar-settings.ts';
 export {
   applicationDataLimits,
   isApplicationDataKey,

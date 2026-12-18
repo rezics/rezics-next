@@ -4,7 +4,38 @@ import { Value } from 'typebox/value';
 const closed = { additionalProperties: false } as const;
 const key = Type.String({ minLength: 1, maxLength: 512, pattern: '^[^\\s\\u0000-\\u001f\\u007f]+$' });
 const keys = Type.Array(key, { maxItems: 256, uniqueItems: true });
-const directory = Type.String({ pattern: '^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$' });
+const uuid = Type.String({ pattern: '^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$' });
+const title = Type.String({ minLength: 1, maxLength: 80, pattern: '^[^\\u0000-\\u001f\\u007f]+$' });
+
+export const feedEventsBySource = {
+  channels: ['posts', 'replies'],
+  books: ['releases', 'updates'],
+  authors: ['releases'],
+  games: ['releases', 'updates'],
+  realms: ['discussions'],
+  collections: ['collections'],
+  subjects: ['discussions'],
+} as const;
+
+const sources = Object.keys(feedEventsBySource) as (keyof typeof feedEventsBySource)[];
+const collectionSources = sources.filter((kind) => kind !== 'realms' && kind !== 'collections');
+const events = [...new Set(Object.values(feedEventsBySource).flat())];
+const literals = <const T extends readonly string[]>(values: T) =>
+  Type.Unsafe<T[number]>(Type.Union(values.map((value) => Type.Literal(value))));
+const selection = <const T extends readonly string[]>(values: T) =>
+  Type.Array(literals(values), { minItems: 1, maxItems: values.length, uniqueItems: true });
+const feed = Type.Object(
+  {
+    id: Type.Union([uuid, literals(sources)]),
+    title,
+    sources: selection(sources),
+    events: selection(events),
+    collectionId: Type.Optional(uuid),
+    collectionSources: Type.Optional(selection(collectionSources)),
+    pinned: Type.Boolean(),
+  },
+  closed,
+);
 
 export const sidebarSettingsSchema = Type.Object(
   {
@@ -12,7 +43,7 @@ export const sidebarSettingsSchema = Type.Object(
       Type.Object(
         {
           id: key,
-          title: Type.Optional(Type.String({ minLength: 1, maxLength: 80, pattern: '^[^\\u0000-\\u001f\\u007f]+$' })),
+          title: Type.Optional(title),
           visible: Type.Boolean(),
           collapsed: Type.Boolean(),
           limit: Type.Integer({ minimum: 0, maximum: 256 }),
@@ -24,11 +55,13 @@ export const sidebarSettingsSchema = Type.Object(
     ),
     favorites: keys,
     hidden: keys,
-    directories: Type.Object({ zone: Type.Optional(directory), realm: Type.Optional(directory) }, closed),
+    directories: Type.Object({ zone: Type.Optional(uuid), realm: Type.Optional(uuid) }, closed),
+    feeds: Type.Optional(Type.Array(feed, { maxItems: 32 })),
   },
   {
     ...closed,
-    description: 'Private sidebar layout. Section IDs must be unique. At most 48 KiB of compact UTF-8 JSON.',
+    description:
+      'Private sidebar layout and feeds. IDs are unique within each list. At most 48 KiB of compact UTF-8 JSON.',
   },
 );
 
@@ -42,6 +75,20 @@ export function isSidebarSettings(value: unknown): value is SidebarSettings {
     if (ids.has(id) || !validText(id) || !items.every(validText)) return false;
     if (title !== undefined && (!title.trim() || !validText(title))) return false;
     ids.add(id);
+  }
+  const feedIds = new Set<string>();
+  for (const { id, title, sources, events, collectionId, collectionSources } of value.feeds ?? []) {
+    if (feedIds.has(id) || !title.trim() || !validText(title)) return false;
+    if ((collectionId === undefined) !== (collectionSources === undefined)) return false;
+    if (collectionSources?.some((kind) => !sources.includes(kind))) return false;
+    const unmatchedEvents = new Set(events);
+    for (const source of sources) {
+      const options = feedEventsBySource[source];
+      if (!options.some((event) => events.includes(event))) return false;
+      for (const event of options) unmatchedEvents.delete(event);
+    }
+    if (unmatchedEvents.size) return false;
+    feedIds.add(id);
   }
   if (!value.favorites.every(validText) || !value.hidden.every(validText)) return false;
   return new TextEncoder().encode(JSON.stringify(value)).byteLength <= 48 * 1024;

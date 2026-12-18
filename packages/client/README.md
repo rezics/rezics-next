@@ -30,7 +30,9 @@ Read the signed-in owner's [account preferences](../../services/kernel/src/acces
 with `client.accounts({ accountId }).preferences.get()`. Use `decodePreferencePage` to read the confirmed
 version and `sidebar` together. A null layout selects the site's defaults. The same `isSidebarSettings`
 validator runs on both sides. Replace the layout through the preference PATCH with `expectedVersion`, a
-`sidebar` value and an idempotency key. Other preferences stay unchanged.
+`sidebar` value and an idempotency key. Preserve `sidebar.feeds` when replacing the layout and preserve
+the layout when changing feeds. Use `feedEventsBySource` to offer compatible sources and events.
+Other preferences stay unchanged.
 
 `client.follows.get` accepts `targetType: 'subject'` and an optional `accountKind` of `'actor'` or
 `'organization'`. Use the same selector on continuation. A filtered FULL page uses the point read's live
