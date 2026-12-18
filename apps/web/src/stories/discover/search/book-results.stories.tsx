@@ -4,7 +4,6 @@ import { expect, waitFor, within } from 'storybook/test';
 import { bookReviewCursor, selectBookListReview } from '../../../kernel/fake/a-collection-review';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { searchOverlayAt, searchOverlayHref } from '../../../search/search-overlay-address';
 import { BookListVisit } from '../../book/book-list-visit';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
 import { searchStoryResults } from './search-results-story';
@@ -61,15 +60,15 @@ export const UnavailableRecovery: Story = {
   ),
 };
 
-const bookOverlayEntry = searchOverlayHref('/', new URLSearchParams({ q: 'Weather Ledger', type: 'schema:Book' }));
+const bookResultsEntry = `/search?${new URLSearchParams({ q: 'Weather Ledger', type: 'schema:Book' })}`;
 const resultVisits = new WeakMap<HTMLDivElement, PageStoryContext>();
 
-function prepareBookOverlay() {
+function prepareBookResults() {
   selectBookListReview('large');
   return () => selectBookListReview(undefined, false);
 }
 
-function BookOverlayReturn() {
+function BookResultsReturn() {
   const host = useRef<HTMLDivElement>(null);
   const onReady = useCallback((visit: PageStoryContext) => {
     const element = host.current;
@@ -80,8 +79,8 @@ function BookOverlayReturn() {
     };
   }, []);
   return (
-    <div ref={host} data-book-overlay-return-story>
-      <PageStory visitor="Signed Out" path={bookOverlayEntry} prepareFixture={prepareBookOverlay} onReady={onReady} />
+    <div ref={host} data-book-results-return-story>
+      <PageStory visitor="Signed Out" path={bookResultsEntry} prepareFixture={prepareBookResults} onReady={onReady} />
     </div>
   );
 }
@@ -95,15 +94,16 @@ async function tabTo(target: () => HTMLElement | null, tab: () => Promise<void>)
   throw new Error('Tab did not reach the current Search control.');
 }
 
-export const OverlayBookReturn: Story = {
+export const BookPageReturn: Story = {
+  parameters: { __id: 'discover-search-book-results--overlay-book-return' },
   globals: { locale: 'en' },
-  render: () => <BookOverlayReturn />,
+  render: () => <BookResultsReturn />,
   play: async ({ canvasElement, userEvent }) => {
     await pageReady({ canvasElement });
     const visit = await waitFor(() => {
-      const host = canvasElement.querySelector<HTMLDivElement>('[data-book-overlay-return-story]');
+      const host = canvasElement.querySelector<HTMLDivElement>('[data-book-results-return-story]');
       const current = host && resultVisits.get(host);
-      if (!current) throw new Error('The Book overlay router has not mounted');
+      if (!current) throw new Error('The Book results router has not mounted');
       return current;
     });
     const { router } = visit;
@@ -111,33 +111,29 @@ export const OverlayBookReturn: Story = {
     const resultName = { name: m.search_results() };
     const subjectId = '0193c000-0000-7000-8000-000000001150';
     const resultLink = `a[data-slot="list-row-link"][href*="/subjects/${subjectId}/"]`;
-    const dialogName = { name: m.search_label() };
-    const dialog = within(await canvas.findByRole('dialog', dialogName));
-    const first = await dialog.findByRole('region', resultName);
+    const page = within(await searchStoryResults(canvasElement));
+    const first = await page.findByRole('region', resultName);
     await expect(first.querySelector(resultLink)).toBeNull();
     const moreName = { name: m.search_more() };
-    await dialog.findByRole('link', moreName);
+    await page.findByRole('link', moreName);
     // Storybook's Tab simulation can stall on a nested summary inside the closed coverage disclosure.
     const refreshName = { name: m.search_context_refresh() };
-    const refresh = dialog.queryByRole('button', refreshName) ?? dialog.getByRole('link', refreshName);
+    const refresh = page.queryByRole('button', refreshName) ?? page.getByRole('link', refreshName);
     refresh.focus();
     const tab = () => userEvent.tab();
-    const more = await tabTo(() => dialog.queryByRole('link', moreName), tab);
-    const cursor = new URLSearchParams(searchOverlayAt(more.getAttribute('href')!)?.search).get('cursor');
+    const more = await tabTo(() => page.queryByRole('link', moreName), tab);
+    const cursor = new URL(more.getAttribute('href')!, 'https://rezics.invalid').searchParams.get('cursor');
     await expect(cursor).toBeTruthy();
     await userEvent.keyboard('{Enter}');
 
-    const bookLink = () => {
-      const overlay = canvas.queryByRole('dialog', dialogName);
-      if (!overlay) return null;
-      return within(overlay).queryByRole('region', resultName)?.querySelector<HTMLAnchorElement>(resultLink) ?? null;
-    };
+    const bookLink = () =>
+      canvas.queryByRole('region', resultName)?.querySelector<HTMLAnchorElement>(resultLink) ?? null;
     await waitFor(() => expect(bookLink()).toBeVisible());
     const original = await tabTo(bookLink, tab);
     const title = original.textContent!.trim();
     const detail = original.getAttribute('href');
     const origin = router.state.location.publicHref;
-    await expect(new URLSearchParams(searchOverlayAt(origin)?.search).get('cursor')).toBe(cursor);
+    await expect(new URL(origin, 'https://rezics.invalid').searchParams.get('cursor')).toBe(cursor);
     const detailReady = () =>
       waitFor(() => {
         expect(router.state.location.publicHref).toBe(detail);
@@ -158,7 +154,7 @@ export const OverlayBookReturn: Story = {
     await waitFor(() => {
       expect(router.state.location.publicHref).toBe(origin);
       expect(bookLink()).toBeVisible();
-      expect(within(canvas.getByRole('dialog', dialogName)).getByRole('combobox', dialogName)).toHaveFocus();
+      expect(canvas.queryByRole('dialog', { name: m.search_label() })).toBeNull();
     });
   },
 };

@@ -1,20 +1,45 @@
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
-import { searchOverlayAt, searchOverlayHref } from '../../../search/search-overlay-address';
-
-export function searchStoryPath(address: string) {
-  return searchOverlayHref('/', new URL(address, 'https://rezics.invalid').search);
-}
 
 export function searchStoryResults(canvasElement: HTMLElement) {
   return waitFor(() => {
-    const results = canvasElement.querySelector<HTMLElement>('[data-search-overlay-results]');
+    const results = canvasElement.querySelector<HTMLElement>('main [data-search-page]');
     expect(results).toBeInTheDocument();
     return results!;
   });
 }
 
-// Extend the existing canonical mixed-results story without changing its catalogue identity.
+export async function openStoryFilters(canvasElement: HTMLElement) {
+  const page = await searchStoryResults(canvasElement);
+  const desktop = window.matchMedia('(min-width: 1024px)').matches;
+  if (!desktop) {
+    const trigger = await within(page).findByRole('button', { name: new RegExp(`^${m.search_filters()}`) });
+    await userEvent.click(trigger);
+  }
+  return waitFor(() => {
+    const editor = desktop
+      ? page.querySelector<HTMLFormElement>('#desktop-filter-form')
+      : canvasElement.ownerDocument.querySelector<HTMLFormElement>('form#search-filters');
+    expect(editor).toBeVisible();
+    return editor!;
+  });
+}
+
+export function searchStoryField(canvasElement: HTMLElement) {
+  const input = canvasElement.querySelector<HTMLInputElement>('[data-header-search] input[name="q"]');
+  if (!input) throw new Error('Missing the header search field.');
+  return input;
+}
+
+export async function openStorySearch(canvasElement: HTMLElement) {
+  const input = searchStoryField(canvasElement);
+  const owner = input.closest<HTMLElement>('[data-header-search]')!;
+  const trigger = owner.querySelector<HTMLElement>('.header-search-trigger');
+  await userEvent.click(trigger?.getClientRects().length ? trigger : input);
+  await waitFor(() => expect(input).toHaveFocus());
+  return { input, header: within(owner) };
+}
+
 export async function mixedResultKindNavigation(context: { canvasElement: HTMLElement }) {
   const currentLinks = async () => {
     const results = within(await searchStoryResults(context.canvasElement));
@@ -25,7 +50,7 @@ export async function mixedResultKindNavigation(context: { canvasElement: HTMLEl
   const account = links
     .getAllByRole('link')
     .find(
-      (link) => new URLSearchParams(searchOverlayAt(link.getAttribute('href')!)?.search).get('kinds') === 'account',
+      (link) => new URL(link.getAttribute('href')!, 'https://rezics.invalid').searchParams.get('kinds') === 'account',
     )!;
   await expect(all).toHaveAttribute('aria-current', 'page');
   const accountName = account.textContent!;
@@ -40,8 +65,8 @@ export async function mixedResultKindNavigation(context: { canvasElement: HTMLEl
     );
   });
   await waitFor(() => {
-    const panel = context.canvasElement.querySelector('[data-search-overlay-panel]');
-    expect(panel?.contains(context.canvasElement.ownerDocument.activeElement)).toBe(true);
+    const main = within(context.canvasElement).getByRole('main');
+    expect(main.contains(context.canvasElement.ownerDocument.activeElement)).toBe(true);
   });
   await userEvent.click((await currentLinks()).getByRole('link', { name: m.search_kind_navigation_all() }));
   await waitFor(async () =>

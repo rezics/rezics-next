@@ -19,6 +19,6 @@ Review these exact IDs at 390 and 1280, with locale and light/dark toolbar globa
 - `patterns-discovery-mixed-results--loading`
 - `patterns-discovery-mixed-results--current-link-refusal`
 
-Discover/Search/Header Results adds Mixed cards, Mixed unavailable and Mixed preparing
+Discover/Search/Results adds Mixed cards, Mixed unavailable and Mixed preparing
 through the actual page loader and existing fake transport. Pattern plays exercise keyboard links; page plays
 submit the real header query and observe its unavailable response. No viewport, locale or theme variant exports.

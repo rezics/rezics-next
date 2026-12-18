@@ -1,5 +1,4 @@
 import type { DiscoveryHit, DiscoveryPage } from '../../search/discovery';
-import { searchOverlayHref } from '../../search/search-overlay-address';
 import type { FakeRoute } from '../fake-modules';
 import {
   fixtureAsOf,
@@ -47,7 +46,7 @@ export function searchWindowKey(dataset: SearchWindowDataset): string {
 export function searchWindowPath(dataset: SearchWindowDataset, offset = 0): string {
   const params = new URLSearchParams({ q: searches[dataset].text });
   if (offset > 0) params.set('cursor', fixtureCursor(searchWindowKey(dataset), offset));
-  return searchOverlayHref('/', `?${params}`);
+  return `/search?${params}`;
 }
 
 const kinds: DiscoveryPage['kinds'] = {

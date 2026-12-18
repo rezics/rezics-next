@@ -287,7 +287,7 @@ async function instrument(page: Page) {
       // An early native GET replaces the time origin, so retain the browser's cross-document clock.
       let framePending = false;
       const result = new MutationObserver(() => {
-        if (framePending || (!marks.submits && !location.hash.startsWith('#search'))) return;
+        if (framePending || (!marks.submits && !location.pathname.endsWith('/search'))) return;
         if (!document.querySelector(target)) return;
         framePending = true;
         requestAnimationFrame(() => {
@@ -345,7 +345,7 @@ async function instrument(page: Page) {
         );
       }
     },
-    { selector: shell, target: `[data-search-overlay-results] a[href*="/subjects/${encodeURIComponent(subjectId)}/"]` },
+    { selector: shell, target: `main [data-search-page] a[href*="/subjects/${encodeURIComponent(subjectId)}/"]` },
   );
   return cdp;
 }
@@ -373,7 +373,7 @@ async function sample(page: Page) {
         status: match.responseStatus,
       };
     };
-    const results = document.querySelector('[data-search-overlay-results]');
+    const results = document.querySelector('main [data-search-page]');
     const input = document.querySelector<HTMLInputElement>(selector);
     return {
       ...marks,
@@ -388,15 +388,15 @@ async function sample(page: Page) {
             .filter((entry) => entry.responseStatus >= 400)
             .map((entry) => entry.responseStatus)
             .slice(0, 8),
-          overlay: module(/\/search-overlay-[\w-]+\.js$/),
-          page: module(/\/search-(?!overlay-)[\w-]{8}\.js$/),
+          visit: module(/\/search-visit-[\w-]+\.js$/),
+          page: module(/\/search-[\w-]{8}\.js$/),
         },
       }),
       resultRows: results?.querySelectorAll('a[href*="/subjects/"]').length,
-      recovery: !!results?.querySelector('[data-search-recovery], [data-search-input-first]'),
+      recovery: !!document.querySelector('main [data-search-recovery], main [data-search-input-first]'),
       loading: !!results?.querySelector('[data-search-results][aria-busy]'),
       results: !!results?.querySelector('[data-search-results]'),
-      query: new URLSearchParams(location.hash.split('?')[1]).get('q'),
+      query: new URLSearchParams(location.search).get('q'),
       observedPath: location.pathname,
       observedLocale: document.documentElement.lang,
       laterScripts: all.length - entries.length,
@@ -548,10 +548,10 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
     interval.intent = Date.now();
     await page.keyboard.press('Enter');
     const result = page
-      .locator(`[data-search-overlay-results] a[href*="/subjects/${encodeURIComponent(subjectId)}/"]:visible`)
+      .locator(`main [data-search-page] a[href*="/subjects/${encodeURIComponent(subjectId)}/"]:visible`)
       .first();
     const refused = page.locator(
-      '[data-search-overlay-results] [data-search-recovery]:not([data-search-recovery="loading"]):visible',
+      'main [data-search-page] [data-search-recovery]:not([data-search-recovery="loading"]):visible',
     );
     await result.or(refused).first().waitFor({ state: 'visible', timeout: 30_000 });
     if (!(await result.isVisible())) {
@@ -569,12 +569,12 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
     const back = performance.now();
     await page.goBack({ waitUntil: 'commit' });
     await page.waitForFunction(
-      (path) =>
-        location.pathname === path && !location.hash && !document.querySelector('[data-search-overlay-results]'),
+      (path) => location.pathname === path && !location.hash && !document.querySelector('main [data-search-page]'),
       path,
     );
     report.backMs = performance.now() - back;
     report.ok =
+      after.observedPath === `/${trial.locale}/search` &&
       after.query === text &&
       (!trial.compression || (draft.encoded > 0 && draft.encoded < draft.decoded)) &&
       errors.length === 0 &&
@@ -586,24 +586,24 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
     report.error = error instanceof Error ? error.message.split('\n')[0] : 'unknown';
     report.final = await sample(page).catch(() => null);
     report.failure = await page
-      .locator('[data-search-overlay-results]')
+      .locator('main [data-search-page]')
       .evaluateAll(
         (matches, expected) => {
-          const panel = matches[0];
+          const view = matches[0];
           return {
             elements: document.getElementsByTagName('*').length,
             bodyChildren: Array.from(document.body?.children ?? [], (item) => item.tagName).slice(0, 12),
             hydrated: document.documentElement.hasAttribute('data-hydrated'),
             header: !!document.querySelector('[data-shell-header-search]'),
             recovery: document.documentElement.hasAttribute('data-client-load-failed'),
-            hasTarget: !!panel?.innerHTML.includes(expected.id),
-            hasTitle: !!panel?.textContent?.includes(expected.title),
+            hasTarget: !!view?.innerHTML.includes(expected.id),
+            hasTitle: !!view?.textContent?.includes(expected.title),
             slots: [
               ...new Set(
-                Array.from(panel?.querySelectorAll('[data-slot]') ?? [], (node) => node.getAttribute('data-slot')),
+                Array.from(view?.querySelectorAll('[data-slot]') ?? [], (node) => node.getAttribute('data-slot')),
               ),
             ].slice(0, 32),
-            status: panel?.querySelector('[role=status]')?.textContent?.slice(0, 120),
+            status: view?.querySelector('[role=status]')?.textContent?.slice(0, 120),
           };
         },
         { id: subjectId, title: text },

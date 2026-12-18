@@ -11,9 +11,10 @@ one, scoped submission and suggestions stay unavailable. Removing the chip expli
 Global suggestions never run with a scope. An optional scoped suggestion loader must enforce that scope itself.
 No advanced search admission or Zone source is opened. `slots.ask` is empty and renders nothing.
 
-Filters use `HeaderSearchFilterProvider` and `useRegisterHeaderSearchFilters`. SearchPage registers its real current
-named Type/facet controls only when available. The header opens that control and transfers keyboard focus. Other
-routes may register an existing control through this seam; absent controls leave Filters disabled.
+The Search page owns one filter draft. Opening Filters in the header moves the editor into the panel.
+Dismissing it returns the same draft to the desktop sidebar or phone sheet. On other pages, Search opens
+an editor for the active preset when it has a general Search destination. Preview shows up to three matches
+without leaving the page. Enter submits the full query to the localized Search page.
 
 The stories use a suggestion boundary adapted from the existing search recording. Errors reject; loading stays
 pending until cancelled. FiltersOpen uses SearchPage and its ordinary fake route boundary. Every state is reached

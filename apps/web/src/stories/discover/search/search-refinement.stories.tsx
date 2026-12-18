@@ -8,7 +8,7 @@ import { Refinement, type RefinementData } from '../../../search/refinement/refi
 import { refinementProperties, type RefinementConditions } from '../../../search/refinement/model';
 import type { FacetState } from '../../../search/refinement/request';
 import { PageStory, PatternStory, pageReady } from '../../page';
-import { searchStoryPath, searchStoryResults } from './search-results-story';
+import { openStoryFilters } from './search-results-story';
 
 const properties = refinementProperties(releaseRecording.release, 'schema:Book');
 const types = Object.entries(releaseRecording.release.types)
@@ -128,12 +128,10 @@ export const Restart: Story = {
   ),
 };
 export const PageFilters: Story = {
-  render: () => <PageStory visitor="Signed Out" path={searchStoryPath('/search?q=The&type=schema%3ABook')} />,
+  render: () => <PageStory visitor="Signed Out" path="/search?q=The&type=schema%3ABook" />,
   play: async (context) => {
     await pageReady(context);
-    const results = within(await searchStoryResults(context.canvasElement));
-    const header = within(context.canvasElement.querySelector<HTMLElement>('[data-shell-header]')!);
-    await userEvent.click(await header.findByRole('button', { name: new RegExp(`^${m.search_filters()}`) }));
-    await expect(await results.findByRole('region', { name: m.search_filters() })).toBeVisible();
+    const editor = within(await openStoryFilters(context.canvasElement));
+    await expectSelectValue(await editor.findByRole('combobox', { name: m.search_subject_type() }), 'schema:Book');
   },
 };

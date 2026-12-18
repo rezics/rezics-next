@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { searchResourceScopeName } from '../../../search/advanced-scope';
 import { suggestionResponse } from '../../../search/suggestions';
 import searchRecording from '../../../kernel/recorded/search.json';
 import type { SuggestionResult } from '../../../search/suggestions';
 import { problem } from '../../../media/kernel';
 import { m } from '../../../paraglide/messages.js';
-import { searchOverlayAt } from '../../../search/search-overlay-address';
+import { openStorySearch } from './search-results-story';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
 
 let releaseLate: (() => void) | undefined;
@@ -16,6 +17,7 @@ let scopedRequests: URL[] = [];
 let scopedAttempt = 0;
 
 const collectionId = '438cb7b1-e7a2-4a40-831e-a90b1b143264';
+const collectionOnly = JSON.stringify({ collection: { id: collectionId } });
 const scopedFilter = JSON.stringify({
   and: [
     { collection: { id: collectionId } },
@@ -50,14 +52,14 @@ const bookName = book.labels.ja!;
 const bookFilter = { type: { in: ['schema:Book'] } };
 const bookEntry = `/search?${new URLSearchParams({ q: bookName, type: book.type })}`;
 const heldBookPrefix = '星の王';
-let bookVisit: PageStoryContext | undefined;
+let searchVisit: PageStoryContext | undefined;
 let bookRequests: URL[] = [];
 let heldBookResponse: { signal: AbortSignal; decoded: boolean } | undefined;
 
-function captureBookVisit(visit: PageStoryContext) {
-  bookVisit = visit;
+function captureSearchVisit(visit: PageStoryContext) {
+  searchVisit = visit;
   return () => {
-    if (bookVisit === visit) bookVisit = undefined;
+    if (searchVisit === visit) searchVisit = undefined;
   };
 }
 
@@ -125,7 +127,7 @@ const meta = {
       }
       if (parameters.scopedOutcome) {
         scopedRequests.push(url);
-        if (parameters.scopedOutcome === 'replacement' && url.searchParams.get('filter') === scopedFilter) {
+        if (parameters.scopedOutcome === 'replacement' && url.searchParams.get('filter') === collectionOnly) {
           lateStarted = true;
           await new Promise<void>((resolve) => {
             releaseLate = resolve;
@@ -169,13 +171,9 @@ type Story = StoryObj<typeof meta>;
 
 async function open(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
-  const canvas = within(context.canvasElement);
-  if (window.matchMedia('(max-width: 767px)').matches)
-    await userEvent.click(await canvas.findByRole('button', { name: m.search_label() }));
-  else await userEvent.click(await canvas.findByRole('combobox', { name: m.search_label() }));
-  const input = await canvas.findByRole('combobox', { name: m.search_label() });
+  const { input, header: canvas } = await openStorySearch(context.canvasElement);
   await expect(input).toHaveAttribute('aria-expanded', 'true');
-  await expect(context.canvasElement.querySelectorAll('input[role="combobox"]')).toHaveLength(1);
+  await expect(context.canvasElement.querySelectorAll('[data-header-search] input[role="combobox"]')).toHaveLength(1);
   return { canvas, input };
 }
 
@@ -227,18 +225,18 @@ export const StaleResponseAndDismissal: Story = {
   },
 };
 
-/** The installed Search redirect and overlay with constructed native suggestion responses. */
+/** Typed Search results and their header field with constructed native suggestion responses. */
 export const BookTypeaheadFromCatalogue: Story = {
   name: 'Book typeahead from catalogue',
   globals: { locale: 'ja' },
   parameters: { typedBook: true },
-  render: () => <PageStory visitor="Signed In" path={bookEntry} onReady={captureBookVisit} />,
-  play: async ({ canvas, userEvent }) => {
-    const overlay = within(await canvas.findByRole('dialog', { name: m.search_label() }));
-    const input = await overlay.findByRole('combobox', { name: m.search_label() });
+  render: () => <PageStory visitor="Signed In" path={bookEntry} onReady={captureSearchVisit} />,
+  play: async ({ canvasElement, canvas, userEvent }) => {
+    await pageReady({ canvasElement });
+    const { input, header } = await openStorySearch(canvasElement);
     await expect(input).toHaveValue(bookName);
-    const href = bookVisit!.router.state.location.publicHref;
-    const entry = new URLSearchParams(searchOverlayAt(href)?.search);
+    const href = searchVisit!.router.state.location.publicHref;
+    const entry = new URL(href, 'https://rezics.invalid').searchParams;
     await expect(entry.get('q')).toBe(bookName);
     await expect(entry.getAll('type')).toEqual(['schema:Book']);
 
@@ -255,7 +253,7 @@ export const BookTypeaheadFromCatalogue: Story = {
     };
     const onlyBook = async () => {
       const option = await waitFor(() => {
-        const list = overlay.getByRole('listbox', { name: m.header_search_suggestions() });
+        const list = header.getByRole('listbox', { name: m.header_search_suggestions() });
         return within(list).getByRole('option');
       });
       await expect(within(option).getByRole('link').getAttribute('href')).toContain(`/subjects/${book.id}/`);
@@ -271,13 +269,13 @@ export const BookTypeaheadFromCatalogue: Story = {
     const held = heldBookResponse!;
     await assertType(heldBookPrefix);
     await edit('未刊航路');
-    await overlay.findByText(m.search_no_suggestions());
+    await header.findByText(m.search_no_suggestions());
     await assertType('未刊航路');
     await expect(held.signal.aborted).toBe(true);
     releaseLate?.();
     await waitFor(() => expect(held.decoded).toBe(true));
-    await expect(overlay.getByText(m.search_no_suggestions())).toBeVisible();
-    const list = overlay.getByRole('listbox', { name: m.header_search_suggestions() });
+    await expect(header.getByText(m.search_no_suggestions())).toBeVisible();
+    const list = header.getByRole('listbox', { name: m.header_search_suggestions() });
     await expect(within(list).queryAllByRole('option')).toHaveLength(0);
     await expect(input).not.toHaveAttribute('aria-activedescendant');
     await expect(input).toHaveFocus();
@@ -288,7 +286,7 @@ export const BookTypeaheadFromCatalogue: Story = {
     await userEvent.keyboard('{ArrowDown}');
     await expect(input).toHaveAttribute('aria-activedescendant', selection.id);
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(bookVisit!.router.state.location.publicHref).toContain(`/subjects/${book.id}/`));
+    await waitFor(() => expect(searchVisit!.router.state.location.publicHref).toContain(`/subjects/${book.id}/`));
     await waitFor(() => expect(canvas.queryByRole('dialog', { name: m.search_label() })).toBeNull());
   },
 };
@@ -303,15 +301,14 @@ export const SubmitWhenSuggestionsUnavailable: Story = {
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'false'));
     await expect(input).toHaveValue('Prince');
-    await expect(canvas.getByRole('main')).toHaveTextContent('Prince');
+    await waitFor(() => expect(within(context.canvasElement).getByRole('main')).toHaveTextContent('Prince'));
   },
 };
 
 const constructedScopedReadyPlay: NonNullable<Story['play']> = async (context) => {
-  await pageReady(context);
   const { canvas, input } = await open(context);
   await userEvent.type(input, 'The');
-  const option = await canvas.findByRole('option');
+  const option = (await canvas.findAllByRole('option'))[0]!;
   await expect(option).toBeVisible();
   await expect(scopedRequests[0]?.searchParams.get('filter')).toBe(scopedFilter);
   await userEvent.keyboard('{ArrowDown}');
@@ -321,7 +318,7 @@ const constructedScopedReadyPlay: NonNullable<Story['play']> = async (context) =
   await expect(form.querySelector<HTMLInputElement>('input[name="filter"]')).toHaveValue(scopedFilter);
   await userEvent.click(within(form).getByRole('button', { name: m.search_submit() }));
   await waitFor(() => {
-    const submitted = new URL(window.location.href);
+    const submitted = new URL(searchVisit!.router.state.location.publicHref, 'https://rezics.invalid');
     if (submitted.searchParams.get('filter') !== scopedFilter || submitted.searchParams.get('q') !== 'The')
       throw new Error('The submitted search lost its selected Collection filter.');
   });
@@ -330,7 +327,7 @@ const constructedScopedReadyPlay: NonNullable<Story['play']> = async (context) =
 /** Constructed UI response from the recorded public Search subjects; not native permission evidence. */
 export const ConstructedScopedCollection: Story = {
   parameters: { scopedOutcome: 'ready' },
-  render: () => <PageStory visitor="Signed In" path={scopedPath} />,
+  render: () => <PageStory visitor="Signed In" path={scopedPath} onReady={captureSearchVisit} />,
   play: constructedScopedReadyPlay,
 };
 
@@ -339,13 +336,12 @@ export const ConstructedScopedPreparingManualRetry: Story = {
   parameters: { scopedOutcome: 'preparing' },
   render: () => <PageStory visitor="Signed In" path={scopedPath} />,
   play: async (context) => {
-    await pageReady(context);
     const { canvas, input } = await open(context);
     await userEvent.type(input, 'The');
     await canvas.findByText(m.discovery_not_ready());
     await expect(scopedRequests).toHaveLength(1);
     await userEvent.click(await canvas.findByRole('button', { name: m.search_facet_retry() }));
-    await canvas.findByRole('option');
+    await expect(await canvas.findAllByRole('option')).toHaveLength(scopedPage.subjects.length);
     await expect(scopedRequests).toHaveLength(2);
   },
 };
@@ -355,14 +351,13 @@ export const ConstructedScopedWithdrawalManualRecovery: Story = {
   parameters: { scopedOutcome: 'withdrawn' },
   render: () => <PageStory visitor="Signed In" path={scopedPath} />,
   play: async (context) => {
-    await pageReady(context);
     const { canvas, input } = await open(context);
     await userEvent.type(input, 'The');
     await canvas.findByText(m.search_suggestions_unavailable());
     await expect(canvas.queryByRole('option')).toBeNull();
     await expect(scopedRequests).toHaveLength(1);
     await userEvent.click(await canvas.findByRole('button', { name: m.search_facet_retry() }));
-    await canvas.findByRole('option');
+    await expect(await canvas.findAllByRole('option')).toHaveLength(scopedPage.subjects.length);
     await expect(scopedRequests).toHaveLength(2);
   },
 };
@@ -370,18 +365,30 @@ export const ConstructedScopedWithdrawalManualRecovery: Story = {
 export const ConstructedScopedReplacementQuarantinesLateResponse: Story = {
   name: 'Constructed scope removal retires a pending scoped response',
   parameters: { scopedOutcome: 'replacement' },
-  render: () => <PageStory visitor="Signed In" path={scopedPath} />,
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={`/search?filter=${encodeURIComponent(collectionOnly)}`}
+      onReady={captureSearchVisit}
+    />
+  ),
   play: async (context) => {
-    await pageReady(context);
     const { canvas, input } = await open(context);
     await userEvent.type(input, 'The');
     await waitFor(() => expect(lateStarted).toBe(true));
-    await expect(scopedRequests[0]?.searchParams.get('filter')).toBe(scopedFilter);
-    await userEvent.click(canvas.getByRole('button', { name: /remove/i }));
-    await waitFor(() => expect(scopedRequests.some((url) => !url.searchParams.has('filter'))).toBe(true));
-    await canvas.findByRole('option');
+    await expect(scopedRequests[0]?.searchParams.get('filter')).toBe(collectionOnly);
+    const scope = searchResourceScopeName({ kind: 'collection', id: collectionId });
+    await userEvent.click(canvas.getByRole('button', { name: m.header_search_remove_scope({ scope }) }));
+    await waitFor(() => {
+      const submitted = new URL(searchVisit!.router.state.location.publicHref, 'https://rezics.invalid');
+      expect(submitted.searchParams.has('filter')).toBe(false);
+      expect(submitted.searchParams.get('q')).toBe('The');
+    });
+    const reopened = await open(context);
+    await expect(await reopened.canvas.findAllByRole('option')).toHaveLength(scopedPage.subjects.length);
+    await expect(scopedRequests.some((url) => !url.searchParams.has('filter'))).toBe(true);
     releaseLate?.();
-    await waitFor(() => expect(canvas.queryByText('Outside the selected Collection')).toBeNull());
-    await expect(input).toHaveAttribute('placeholder', m.header_search_global());
+    await waitFor(() => expect(reopened.canvas.queryByText('Outside the selected Collection')).toBeNull());
+    await expect(reopened.input).toHaveAttribute('placeholder', m.header_search_global());
   },
 };

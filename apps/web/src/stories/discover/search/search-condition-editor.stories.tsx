@@ -10,6 +10,8 @@ import { CONDITION_POINTER, conditionMetadata } from '../../../search/condition-
 import { discoverySearchHref, searchLoaderDeps } from '../../../search/search-params';
 import { HeaderSearchFilterProvider } from '../../../search/header-search/filter-region';
 import { PageStory, PatternStory, pageReady } from '../../page';
+import { openStoryFilters } from './search-results-story';
+import { filterApplicationCopy } from '../../../search/filter-application-copy';
 
 const tree: FilterDocument = {
   and: [
@@ -45,14 +47,10 @@ function NestedPage() {
 
 async function editAndSubmit(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
-  const canvas = within(context.canvasElement);
-  const trigger = canvas
-    .getAllByRole('button', { name: new RegExp(m.search_filters()) })
-    .find((button) => button.getClientRects().length > 0 && !button.hasAttribute('disabled'));
-  if (trigger) await userEvent.click(trigger);
-  const document = context.canvasElement.ownerDocument;
-  const editor = await within(document.body).findByRole('heading', { name: m.condition_heading() });
-  const form = editor.closest('form')!;
+  const form = await openStoryFilters(context.canvasElement);
+  const controls = within(form);
+  const summary = await controls.findByText(m.condition_heading(), { selector: 'summary' });
+  if (!summary.closest('details')!.open) await userEvent.click(summary);
   const condition = form.querySelector<HTMLElement>(`[data-condition-pointer="${CONDITION_POINTER}/and/1/or/0"]`)!;
   const lower = within(condition).getByRole('textbox', { name: m.refinement_lower() });
   await userEvent.clear(lower);
@@ -68,11 +66,7 @@ async function editAndSubmit(context: { canvasElement: HTMLElement }) {
     },
     { once: true },
   );
-  await userEvent.click(
-    within(form)
-      .getAllByRole('button', { name: m.search_apply() })
-      .find((button) => button.getClientRects().length > 0)!,
-  );
+  await userEvent.click(controls.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
   await expect(submitted?.get('q')).toBe('Mira');
   await expect(submitted?.get('cursor')).toBeNull();
   await expect(JSON.parse(String(submitted?.get('condition')))).toEqual(expected);

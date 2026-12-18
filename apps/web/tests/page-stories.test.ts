@@ -438,7 +438,7 @@ async function expectNativeLinks(page: Page, path: string) {
 }
 
 test(
-  'Search from Home applies a proposed order and restores it through browser history without leaving the iframe',
+  'Search previews a draft on Home and restores the results and order through browser history in the iframe',
   async () => {
     for (const { locale, size } of visits) {
       await withPreviews(size, async (open) => {
@@ -449,35 +449,51 @@ test(
         await page.keyboard.press('Control+k');
         await input.and(page.locator(':focus')).waitFor();
         await input.fill('Mira');
+        const header = page.locator('[data-header-search]');
+        await header.getByRole('button', { name: m.search_filters({}, { locale }), exact: true }).click();
+        const editor = header.locator('#header-search-filter-form');
+        const preview = header.locator('[data-search-preview-results]');
+        await editor.locator('button[data-search-preview]').click();
+        await preview.getByRole('heading', { name: 'Mira Reading Room', exact: true }).waitFor();
+        expect(await preview.locator('[data-slot="discovery-results"] > li').count()).toBe(3);
+        expect(await preview.locator('[data-search-windows]').count()).toBe(0);
+        await atRoute(page, 'Signed Out', `/${locale}`);
+        await input.fill('Mira facts');
+        await preview.waitFor({ state: 'hidden' });
+        await input.fill('Mira');
         await input.press('Enter');
-        const dialog = page.getByRole('dialog', { name, exact: true });
-        const order = dialog.getByRole('combobox', { name: m.search_sort_label({}, { locale }), exact: true });
-        const relevance = `/${locale}#search?syntax=advanced&q=Mira`;
-        const rating = `/${locale}#search?syntax=advanced&sort=rating&q=Mira`;
+        const results = page.locator('main [data-search-page]');
+        const order = results.getByRole('combobox', { name: m.search_sort_label({}, { locale }), exact: true });
+        const relevance = `/${locale}/search?syntax=advanced&q=Mira`;
+        const rating = `/${locale}/search?syntax=advanced&sort=rating&q=Mira`;
         const checkResults = async (url: string) => {
           await atRoute(page, 'Signed Out', url);
-          await dialog
-            .locator('[data-search-overlay-settled]')
+          await results
+            .locator('[data-search-page-settled]')
             .getByRole('heading', { name: 'Mira Reading Room', exact: true })
             .waitFor();
           // The previous window may still be visible when the memory router starts a history traversal.
           const value = url === rating ? 'rating' : '';
           await order.locator(`option[value="${value}"]:checked`).waitFor({ state: 'attached' });
-          expect(await input.inputValue()).toBe('Mira');
+          expect(await page.locator('[data-header-search] input[name="q"]').inputValue()).toBe('Mira');
           expect(await page.locator('main').count()).toBe(1);
           expect(page.url()).toBe(frame);
         };
         await checkResults(relevance);
+        expect(await results.locator('[data-slot="discovery-results"] > li').count()).toBe(4);
+        expect(await header.locator('[data-search-advanced-panel]').count()).toBe(0);
         await order.selectOption('rating');
         await atRoute(page, 'Signed Out', relevance);
-        await dialog.getByRole('button', { name: m.search_sort_submit_button({}, { locale }), exact: true }).click();
+        await results.getByRole('button', { name: m.search_sort_submit_button({}, { locale }), exact: true }).click();
         await checkResults(rating);
         await page.evaluate(() => history.back());
         await checkResults(relevance);
         await page.evaluate(() => history.forward());
         await checkResults(rating);
-        await input.press('Escape');
-        await dialog.waitFor({ state: 'hidden' });
+        await page.evaluate(() => history.back());
+        await checkResults(relevance);
+        await page.evaluate(() => history.back());
+        await results.waitFor({ state: 'hidden' });
         await atRoute(page, 'Signed Out', `/${locale}`);
         if (locale === 'en') await expectNativeLinks(page, '/en/search?q=Mira');
         expect(page.url()).toBe(frame);

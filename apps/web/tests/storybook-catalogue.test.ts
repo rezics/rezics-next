@@ -391,8 +391,7 @@ describe('Storybook catalogue', () => {
   test('phone search restores the selected facet after a result visit', async () => {
     await withPage(async (page) => {
       const frame = await openStory(page, 'pages-discovery-search--active-facet', webStoryViewports.phone390);
-      const dialog = frame.getByRole('dialog', { name: en.search_label });
-      const filters = dialog.getByRole('region', { name: en.search_filters, exact: true });
+      const filters = frame.getByRole('dialog', { name: new RegExp(en.search_filters) }).locator('form#search-filters');
       expect(await filters.getByRole('checkbox', { name: 'Fable' }).isChecked()).toBe(true);
     }, true);
   }, 60_000);

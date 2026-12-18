@@ -57,7 +57,6 @@ type PageCall = {
   viewport: { width: number; height: number };
   locale: string;
   status?: number;
-  redirect?: number;
   title?: string;
   hydrated?: boolean;
   resultLinks?: number;
@@ -267,8 +266,8 @@ const desktop = { width: 1280, height: 900 };
 const phone = { width: 390, height: 844 };
 type Viewport = typeof desktop;
 const composer = '[data-header-search] [data-search-composer] input[name="q"]';
-const overlay = '[data-header-search][role="dialog"] [data-search-overlay-results]';
-const settled = `${overlay} [data-search-overlay-settled]`;
+const searchPage = 'main [data-search-page]';
+const settled = `${searchPage} [data-search-page-settled]`;
 const results = `${settled} [data-search-results]:not([aria-busy="true"])`;
 const primary = 'a[data-slot="list-row-link"][href*="/subjects/"]';
 
@@ -297,13 +296,8 @@ async function openPage(record: JourneyRecord, page: Page, locale: string, path 
   const call = observe(record, page, locale, 'document');
   if (!response) fail(record, 'missing Website document');
   call.status = response.status();
-  if (path.startsWith('/search?')) {
-    const source = await response.request().redirectedFrom()?.response();
-    if (source) call.redirect = source.status();
-    const expected = `${stack.web}/${locale}#search${new URL(url).search}`;
-    if (call.redirect !== 307 || source?.url() !== url || page.url() !== expected)
-      fail(record, 'Search did not redirect the complete localized request to the Home panel');
-  }
+  if (path.startsWith('/search?') && (response.request().redirectedFrom() || page.url() !== url))
+    fail(record, 'Search did not serve the complete localized request at its own address');
   if (call.status !== 200) fail(record, `Website document HTTP ${call.status}`);
   await page.locator(`html[data-hydrated][lang="${locale}"]`).waitFor({ state: 'attached', timeout: 180_000 });
   call.hydrated = true;
@@ -329,7 +323,7 @@ async function windowAt(
   label: string,
   refusal?: string,
 ) {
-  const target = `${stack.web}/${locale}#search?${query}`;
+  const target = `${stack.web}/${locale}/search?${query}`;
   await page.waitForURL((url) => url.href === target);
   const call = observe(record, page, locale, label);
   const region = page.locator(results);
@@ -586,9 +580,8 @@ try {
           const initial = queryFor({});
           await openPage(record, page, 'en', `/search?${initial}`);
           await windowAt(record, page, 'en', initial, 'before-filter');
-          const panel = page.locator('[data-header-search][role="dialog"]');
-          await panel.getByRole('search').getByRole('button', { name: en.search_filters }).click();
-          const filters = panel.getByRole('region', { name: en.search_filters, exact: true });
+          const view = page.locator(searchPage);
+          const filters = view.locator('#desktop-filter-form');
           await filters.getByRole('combobox', { name: en.search_subject_type, exact: true }).click();
           await page.getByRole('option', { name: label, exact: true }).click();
           await filters.getByRole('button', { name: filterApplicationCopy('en').apply, exact: true }).click();
@@ -598,28 +591,28 @@ try {
           completeStep(record, 'mounted-facets');
 
           // A link carries its own opaque cursor. A native token from a different reader or limit cannot replace it.
-          const windows = panel.locator('[data-search-windows]:not([aria-busy="true"])');
+          const windows = view.locator('[data-search-windows]:not([aria-busy="true"])');
           const next = windows.locator('[data-window-action="next"]');
           const current = new URLSearchParams(query);
           if (await next.count()) {
             const href = (await next.getAttribute('href'))!;
-            const cursor = new URLSearchParams(new URL(href, stack.web).hash.slice('#search?'.length)).get('cursor');
+            const cursor = new URL(href, stack.web).searchParams.get('cursor');
             if (!cursor) fail(record, 'More omitted the Search cursor');
             current.set('cursor', cursor);
-            if (href !== `/en#search?${current}`) fail(record, 'More changed the executed request');
+            if (href !== `/en/search?${current}`) fail(record, 'More changed the executed request');
             await next.press('Enter');
             await windowAt(record, page, 'en', current, 'continued');
             const reset = windows.locator('[data-window-action="first"]');
-            if ((await reset.getAttribute('href')) !== `/en#search?${query}`)
+            if ((await reset.getAttribute('href')) !== `/en/search?${query}`)
               fail(record, 'First window lost the executed operands');
           }
 
           const retained = await page.locator(results).locator(primary).first().getAttribute('href');
           if (!retained) fail(record, 'the Book window had no destination');
-          const order = panel.getByRole('combobox', { name: en.search_sort_label, exact: true });
+          const order = view.getByRole('combobox', { name: en.search_sort_label, exact: true });
           await order.selectOption('rating');
-          if (page.url() !== `${stack.web}/en#search?${current}`) fail(record, 'sort selection committed before Apply');
-          await panel.getByRole('button', { name: en.search_sort_submit_button, exact: true }).click();
+          if (page.url() !== `${stack.web}/en/search?${current}`) fail(record, 'sort selection committed before Apply');
+          await view.getByRole('button', { name: en.search_sort_submit_button, exact: true }).click();
           const rated = queryFor({ type: bookType, sort: 'rating' });
           await windowAt(record, page, 'en', rated, 'rating-order');
           await order.locator('option[value="rating"]:checked').waitFor({ state: 'attached' });
@@ -699,7 +692,7 @@ try {
           await field.fill(originalName);
           const suggestion = page.locator(`[data-header-search] [role="option"] a[href^="/ja/subjects/${id}/"]`);
           await suggestion.waitFor();
-          if (page.url() !== `${stack.web}/ja#search?${aliasQuery}`)
+          if (page.url() !== `${stack.web}/ja/search?${aliasQuery}`)
             fail(record, 'a prefix replaced the committed query');
           observe(record, page, 'ja', 'suggestion');
           completeStep(record, 'suggestion');
@@ -746,18 +739,11 @@ try {
       await visit(record, 'en', desktop, async (page) => {
         const query = new URLSearchParams({ syntax: 'advanced', q: invalidQuery });
         await openPage(record, page, 'en', `/search?${query}`);
-        const issue = page.locator(`${overlay} [data-search-input-key="q"]`);
-        await issue
-          .getByRole('button', {
-            name: en.search_input_editor_label.replace('{field}', en.search_input_field_query),
-            exact: true,
-          })
-          .click();
-        const field = page.locator(composer);
-        await field.and(page.locator(':focus')).waitFor();
+        const issue = page.locator('main [data-search-input-key="q"]');
+        const field = issue.getByRole('textbox', { name: en.search_text_label, exact: true });
         if ((await field.inputValue()) !== invalidQuery) fail(record, 'correction lost the authored text');
         await field.fill(mixedQuery);
-        await field.press('Enter');
+        await issue.getByRole('button', { name: en.search_input_recovery_apply, exact: true }).click();
         query.set('q', mixedQuery);
         await windowAt(record, page, 'en', query, 'corrected');
         completeStep(record, 'mounted-correction');
@@ -768,7 +754,7 @@ try {
         await openPage(record, page, 'en', `/search?${broken}`);
         const refused = await windowAt(record, page, 'en', broken, 'cursor-refusal', 'invalid-cursor');
         const restart = refused.getByRole('link', { name: en.discovery_restart_action, exact: true });
-        if ((await restart.getAttribute('href')) !== `/en#search?${query}`)
+        if ((await restart.getAttribute('href')) !== `/en/search?${query}`)
           fail(record, 'restart changed the executed query');
         await restart.press('Enter');
         const restarted = await windowAt(record, page, 'en', query, 'restarted');

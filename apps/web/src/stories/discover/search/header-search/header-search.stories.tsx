@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useSuspenseQuery } from '@tanstack/react-query';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import recording from '../../../../kernel/recorded/search.json';
 import { problem } from '../../../../media/kernel';
@@ -13,11 +12,11 @@ import type { HeaderSuggestionLoader } from '../../../../search/header-search/su
 import { rememberRecent, type RecentHistory } from '../../../../search/recent-history';
 import type { SearchRealmDiscoveryLoader } from '../../../../search/realm-discovery-section';
 import { trendingResponse, type TrendingPage } from '../../../../search/trending';
-import { SearchPage } from '../../../../search/search';
-import { searchQueryOptions } from '../../../../search/search-query-options';
-import { searchLoaderDeps } from '../../../../search/search-params';
+import { openStorySearch } from '../search-results-story';
+import typedSearch from '../../../../kernel/recorded/search-typed.json';
+import { pickText } from '@rezics/composition';
 import { SearchPreferences } from '../../../../settings/search-preferences';
-import { PatternStory } from '../../../page';
+import { PageStory, PatternStory, searchTypedReady } from '../../../page';
 import { discoveryRealm } from '../../../realms/directory/discovery/fixtures';
 
 // Illustrative component recordings, not evidence of native qualification or availability.
@@ -52,18 +51,8 @@ const pending: HeaderSuggestionLoader = (_query, _locale, signal) =>
     signal.addEventListener('abort', () => reject(signal.reason), { once: true });
   });
 const scope = { kind: 'Collection', id: 'reading', name: 'Reading list' } as const;
-const filterParams = searchLoaderDeps({
-  q: 'Prince',
-  type: 'schema:Book',
-  'f.schema:genre': '01a17dfd-5da5-76da-bc50-a1fb5dbc87d2',
-});
 
-function CurrentFilters() {
-  const { data } = useSuspenseQuery(searchQueryOptions(getLocale(), filterParams));
-  return <SearchPage query={filterParams.query} data={data} filtersOnly />;
-}
-
-function Example({ filters = false, ...props }: Partial<HeaderSearchProps> & { filters?: boolean }) {
+function Example(props: Partial<HeaderSearchProps>) {
   const [entries, setEntries] = useState(() =>
     rememberRecent(rememberRecent([], 'Kokoro', undefined, 1), 'The Little Prince', undefined, 2),
   );
@@ -89,13 +78,6 @@ function Example({ filters = false, ...props }: Partial<HeaderSearchProps> & { f
               {...props}
             />
           </div>
-          {filters && (
-            <Suspense fallback={null}>
-              <div className="mt-6">
-                <CurrentFilters />
-              </div>
-            </Suspense>
-          )}
         </div>
       </HeaderSearchFilterProvider>
     </PatternStory>
@@ -310,18 +292,24 @@ export const ScopeRemoved: Story = {
   },
 };
 export const FiltersOpen: Story = {
-  render: () => <Example filters />,
+  render: () => <PageStory visitor="Signed Out" path={searchFacetStoryPaths.active} />,
   play: async (context) => {
-    const { canvas } = await expand(context);
-    const footer = context.canvasElement.querySelector<HTMLElement>('[data-header-search]')!;
-    const action = within(footer).getByRole('button', { name: new RegExp(m.search_filters()) });
-    await waitFor(() => expect(action).toBeEnabled());
-    await userEvent.click(action);
-    const view = window.matchMedia('(min-width: 1024px)').matches
-      ? canvas
-      : within(await within(document.body).findByRole('dialog'));
-    const fable = getLocale() === 'zh-Hans' || getLocale() === 'zh-Hant' ? '寓言' : 'Fable';
-    await expect(await view.findByRole('checkbox', { name: fable })).toBeChecked();
+    await searchTypedReady(context);
+    const { header } = await openStorySearch(context.canvasElement);
+    await userEvent.click(await header.findByRole('button', { name: new RegExp(`^${m.search_filters()}`) }));
+    const canvas = within(context.canvasElement);
+    const editor = within(await canvas.findByRole('dialog', { name: m.search_label() }));
+    const genre = typedSearch.subjects[0]!.facts['schema:genre'][0]!;
+    const name = pickText(genre.labels, getLocale()).text;
+    const fable = await editor.findByRole('checkbox', { name });
+    await expect(fable).toBeChecked();
+    await userEvent.click(fable);
+    await expect(fable).not.toBeChecked();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(canvas.queryByRole('dialog', { name: m.search_label() })).toBeNull());
+    await openStorySearch(context.canvasElement);
+    const restored = within(await canvas.findByRole('dialog', { name: m.search_label() }));
+    await expect(await restored.findByRole('checkbox', { name })).not.toBeChecked();
   },
 };
 export const Suggestions: Story = {

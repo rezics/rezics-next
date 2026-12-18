@@ -70,7 +70,7 @@ async function readMixedDiscovery(stack: NativeWebStack, text: string, ids: read
   throw new Error(`Native mixed Discovery did not serve the created Books: ${observation}`);
 }
 
-async function verifyWebSearchOverlay(stack: NativeWebStack, query: string, ids: readonly string[]) {
+async function verifyWebSearchPage(stack: NativeWebStack, query: string, ids: readonly string[]) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 840 } });
@@ -78,10 +78,9 @@ async function verifyWebSearchOverlay(stack: NativeWebStack, query: string, ids:
     const search = `q=${encodeURIComponent(query)}`;
     const response = await page.goto(`${stack.web}/en/search?${search}`, { waitUntil: 'domcontentloaded' });
     expect(response?.status()).toBe(200);
-    const redirected = await response?.request().redirectedFrom()?.response();
-    expect(redirected?.status()).toBe(307);
-    expect(new URL(page.url()).hash).toBe(`#search?${search}`);
-    const results = page.locator('[data-search-overlay-results]');
+    expect(response?.request().redirectedFrom()).toBeNull();
+    expect(page.url()).toBe(`${stack.web}/en/search?${search}`);
+    const results = page.locator('main [data-search-page]');
     for (const [index, name] of ['A', 'B'].entries()) {
       const title = results.getByRole('link', { name: `${name} ${query}`, exact: true });
       expect(await title.getAttribute('href')).toStartWith(`/en/subjects/${ids[index]}/`);
@@ -208,7 +207,7 @@ async function verifyNativeSearch() {
       expect(summary.kind).toBe('subject');
     }
     expect(mixed.next).toBeNull();
-    await verifyWebSearchOverlay(stack, marker, ids);
+    await verifyWebSearchPage(stack, marker, ids);
     console.log(
       'native-web-search-demo',
       JSON.stringify({
@@ -216,7 +215,7 @@ async function verifyNativeSearch() {
         subjects: ids,
         status: 200,
         advancedFacets: advanced.status,
-        webOverlay: 'ready',
+        webSearchPage: 'ready',
       }),
     );
   } finally {

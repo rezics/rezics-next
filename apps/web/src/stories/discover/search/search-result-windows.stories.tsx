@@ -38,7 +38,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The production header Search overlay reads fictional work summaries through the discovery endpoint. Controls choose the source size. Actions reports each native-shaped result request and its returned window.',
+          'The Search results page reads fictional work summaries through the discovery endpoint. Controls choose the source size. Actions reports each native-shaped result request and its returned window.',
       },
     },
   },

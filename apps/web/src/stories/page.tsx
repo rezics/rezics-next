@@ -506,13 +506,8 @@ async function recordedSearchLinks(
 
 async function searchViewOf(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
-  const panel = await waitFor(() => {
-    const region = context.canvasElement.querySelector<HTMLElement>('[data-search-overlay-results]');
-    expect(region).toBeInTheDocument();
-    return region!;
-  });
-  const view = within(panel);
-  await view.findByRole('heading', { level: 2, name: m.search_heading() });
+  const view = within(within(context.canvasElement).getByRole('main'));
+  await view.findByRole('heading', { level: 1, name: m.search_page_title() });
   return view;
 }
 
