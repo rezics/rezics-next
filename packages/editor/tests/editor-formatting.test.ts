@@ -1,12 +1,13 @@
 import { expect, test } from 'bun:test';
 import { getSchema, Editor, Extension } from '@tiptap/core';
 import { DOMParser as PMParser, DOMSerializer } from '@tiptap/pm/model';
-import { TextSelection, EditorState } from '@tiptap/pm/state';
+import { TextSelection, EditorState, PluginKey } from '@tiptap/pm/state';
 import { AddMarkStep, RemoveMarkStep, AttrStep, Transform } from '@tiptap/pm/transform';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import { documentVersion, normalizeDocument, withDocumentIds, type DocumentNode } from '@rezics/document';
 import { documentExtensionsForProfile } from '../src/components/document-extensions.ts';
+import { editorSpoilers } from '../src/components/editor-spoilers.ts';
 import { DocumentBody } from '../src/components/document-body.tsx';
 import { sanitizePastedHTML, editorExtensions } from '../src/components/editor-surface.ts';
 import { safeColor, validFormattingMetadata } from '../src/components/document-style.ts';
@@ -122,6 +123,38 @@ test('supported authored colors, emphasis, alignment and code metadata survive c
     expect(html).toContain('text-align:center');
     expect(html).toContain('text-emphasis-style:open sesame');
     expect(html).toContain('data-language="c++"');
+  }));
+
+test('supplied spoiler masks follow edits outside the serialized document and reset on replacement', async () =>
+  editorDOM(() => {
+    const reset = new PluginKey('reset');
+    const content = '<p>A <span data-spoiler>first</span> and <span data-spoiler>second</span></p>';
+    const editor = new Editor({
+      extensions: [
+        ...documentExtensionsForProfile('text'),
+        editorSpoilers(reset, () => ({ label: 'Spoiler', readOnly: false })),
+      ],
+      content,
+      injectCSS: false,
+    });
+    const hidden = () =>
+      Array.from(editor.view.dom.querySelectorAll('[data-slot="editor-spoiler-mask"]'), (node) => node.textContent);
+    try {
+      editor.view.dispatch(editor.state.tr.insertText('new ', 1));
+      editor.view.dispatch(editor.state.tr.addMark(1, 4, editor.schema.marks.spoiler!.create()));
+      expect(hidden()).toEqual(['first', 'second']);
+      const { doc } = editor.state;
+      editor.commands.setTextSelection(8);
+      expect(hidden()).toEqual(['second']);
+      expect(editor.state.doc).toBe(doc);
+      const { dom } = editor.view.serializeForClipboard(doc.slice(0, doc.content.size));
+      expect(dom.querySelectorAll('[data-spoiler]')).toHaveLength(3);
+      expect(dom.querySelector('[data-slot="editor-spoiler-mask"]')).toBeNull();
+      editor.chain().setMeta(reset, true).setContent(content, { emitUpdate: false }).run();
+      expect(hidden()).toEqual(['first', 'second']);
+    } finally {
+      editor.destroy();
+    }
   }));
 
 test('all admitted heading levels use the real shared command vocabulary without losing authored attrs', async () =>

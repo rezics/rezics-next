@@ -319,9 +319,13 @@ img.ProseMirror-separator {
   outline-offset: 2px;
 }
 .rezics-document .document-spoiler-authored {
-  background: var(--accent);
-  color: var(--accent-foreground);
-  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--primary) 12%, transparent);
+  border-radius: 0.2em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.rezics-document .document-spoiler-authored [data-slot='editor-spoiler-mask'] {
+  cursor: pointer;
 }
 /* Keep the reader's inline target on the text baseline, including headings and vertical scripts. */
 .rezics-document .document-spoiler {
