@@ -32,11 +32,36 @@ function richPage(page: SourcesPageData): SourcesPageData {
     label: { text, lang: 'fr' },
     snak: { property: { id: 'schema:url', data_type: 'url' }, value: { type: 'value', content: url } },
   });
+  const pagePart = (content: string) => ({
+    label: { text: 'Pages', lang: 'fr' },
+    snak: { property: { id: 'schema:pagination', data_type: 'string' }, value: { type: 'value', content } },
+  });
   return {
     ...page,
     related: { ...page.related, [target]: { labels: { ja: japanese } } },
     fields: [
-      ...page.fields,
+      ...page.fields.map((field) =>
+        field.property === 'schema:datePublished'
+          ? {
+              ...field,
+              facts: field.facts.map((fact) => ({
+                ...fact,
+                citations: [
+                  [
+                    urlPart('Catalogue', citationUrl),
+                    {
+                      label: { text: 'Version', lang: 'fr' },
+                      snak: {
+                        property: { id: 'schema:version', data_type: 'string' },
+                        value: { type: 'value', content: '1943' },
+                      },
+                    },
+                  ],
+                ],
+              })),
+            }
+          : field,
+      ),
       {
         property: 'schema:author',
         label: { text: arabic, lang: 'ar' },
@@ -63,9 +88,9 @@ function richPage(page: SourcesPageData): SourcesPageData {
               urlPart('Notice de l’édition originale', edition),
             ],
             citations: [
-              [urlPart('Catalogue', citationUrl)],
+              [urlPart('Catalogue', citationUrl), pagePart('35')],
               [urlPart('Archive', archive)],
-              [urlPart('Catalogue', citationUrl)],
+              [urlPart('Catalogue', citationUrl), pagePart('38–39')],
             ],
           },
           {
@@ -262,7 +287,7 @@ export const IndependentReaders: Story = {
     const row = value.closest<HTMLElement>('[data-slot="source-statement"]')!;
     expect(within(value).getByRole('link', { name: japanese }).closest('[lang]')).toHaveAttribute('lang', 'ja');
     expect(within(first).getByRole('heading', { level: 3, name: arabic })).toHaveAttribute('lang', 'ar');
-    expect(row.querySelectorAll('ol > li')).toHaveLength(3);
+    expect([...row.querySelectorAll<HTMLLIElement>('ol > li')].map((li) => li.value)).toEqual([2, 3, 2]);
     expect(row.querySelector('a a, a button')).toBeNull();
     const links = within(row).getAllByRole('link');
     expect(links).toHaveLength(5);
@@ -339,6 +364,29 @@ export const IndependentReaders: Story = {
     expect(control(m.rwsourcepick_all())).toHaveAttribute('aria-pressed', 'true');
     expect(index.getAllByRole('link')).toHaveLength(linksToFields.length);
     expect(first.scrollWidth).toBeLessThanOrEqual(first.clientWidth + 1);
+
+    // Two editions at one address stay distinct. Page locators still point back to their own uses.
+    await userEvent.click(control(m.sources_by_source()));
+    const bibliography = within(first).getByRole('region', { name: m.sources_references() });
+    const sources = [...bibliography.querySelectorAll<HTMLElement>('ol > li')];
+    expect(sources.map((entry) => entry.querySelector('a')?.getAttribute('href'))).toEqual([
+      citationUrl,
+      citationUrl,
+      archive,
+    ]);
+    const uses = within(sources[1]!);
+    await userEvent.click(sources[1]!.querySelector('summary')!);
+    expect(await uses.findByText('35')).toBeVisible();
+    expect(uses.getByText('38–39')).toBeVisible();
+    expect(uses.getByText('9780156012195')).toBeVisible();
+    const inspect = uses.getAllByRole('button', { name: m.sources_view_fact() })[2]!;
+    inspect.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(value).toHaveFocus();
+    expect(control(m.sources_by_fact())).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(control(m.sources_return_reference({ number: '2' })));
+    expect(inspect).toHaveFocus();
+    expect(within(readers[1]!).getByRole('heading', { name: m.sources_selected() })).toBeVisible();
   },
 };
 
