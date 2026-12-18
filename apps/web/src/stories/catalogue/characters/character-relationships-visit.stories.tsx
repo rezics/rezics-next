@@ -339,12 +339,11 @@ export const ConcealedAssociation: Story = {
     await expect(toggle).toHaveAttribute('title', m.character_relationships_spoiler_show());
     await expect(toggle).toBeEmptyDOMElement();
     await expect(canvas.queryByRole('link', { name: 'Spring work' })).toBeNull();
+    const association = toggle.closest('[data-slot="spoiler-blur"]')!;
     await userEvent.click(toggle);
-    await canvas.findByRole('link', { name: 'Spring work' });
-    await expect(toggle).toHaveAccessibleName(m.character_relationships_spoiler_hide());
-    await userEvent.click(toggle);
-    await expect(toggle).toHaveFocus();
-    await expect(canvas.queryByRole('link', { name: 'Spring work' })).toBeNull();
+    await expect(await canvas.findByRole('link', { name: 'Spring work' })).toBeVisible();
+    await expect(association.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
+    await expect(association.querySelector('[data-slot="spoiler-blur-content"]')).toHaveFocus();
   },
 };
 export const WithheldTarget: Story = { args: { scenario: 'withheld' } };
