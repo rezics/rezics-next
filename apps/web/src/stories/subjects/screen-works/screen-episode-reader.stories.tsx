@@ -88,8 +88,8 @@ const orderedEntries: ScreenEpisodeEntry[] = [
 ];
 
 const meta = {
-  title: 'Subjects/Screen Works/Screen Episode Reader',
-  id: 'pages-screen-episode-reader',
+  title: 'Subjects/Screen Works/Seasons and Episodes',
+  id: 'pages-screen-episode-details',
   component: ScreenEpisodeList,
   args: { locale: 'en', origin },
   decorators: [
@@ -139,6 +139,7 @@ export const WithheldAndContinued: Story = {
 };
 
 export const UnsupportedMembershipStream: Story = {
+  name: 'Episode list unavailable',
   args: { read: { ok: false, reason: 'unsupported' } },
 };
 

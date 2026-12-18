@@ -8,7 +8,7 @@ import { Download, GitFork } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { subjectViewHref } from '../../subject/subject-href';
 import type { Reader } from '../../subject/reader';
-import { OverviewSection } from './overview-section';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { loadPackagePlan, type PlanChoices } from './package-plan-query';
 import { linkClass, linkColor, type Subject, type PageLink } from './shared';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
@@ -153,7 +153,10 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
     (id) => choices.pins[id] || (previous?.candidates.filter((row) => row.packageId === id).length ?? 0) > 1,
   );
   return (
-    <OverviewSection headingId="package-plan" title={m.package_plan_title({}, o)}>
+    <details className="min-w-0 space-y-4 border-y border-border/70 pb-4">
+      <NativeDisclosureSummary id="package-plan" className="pt-4 font-semibold">
+        {m.package_plan_title({}, o)}
+      </NativeDisclosureSummary>
       <p className="text-sm text-muted-foreground">{m.package_plan_note({}, o)}</p>
       <fieldset disabled={busy} className="min-w-0 space-y-3">
         <div className="flex flex-wrap items-center gap-4">
@@ -302,6 +305,6 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
           )}
         </div>
       )}
-    </OverviewSection>
+    </details>
   );
 }

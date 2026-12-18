@@ -2,8 +2,9 @@ import { pageDocumentReferences, pickText } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { CandidateValue } from '../../../pages/scalar-value';
+import { ProfilePassage } from '../../../pages/showcase-people/presentation';
 import { LanguageTag } from '../../../pages/values';
-import { type PageLink, type Snak } from '../../../pages/shared';
+import { linkClass, linkColor, type PageLink, type Snak } from '../../../pages/shared';
 import { subjectHref } from '../../../../subject/subject-href';
 import { m } from '../../../../paraglide/messages.js';
 import type { OrganizationReading } from '../index';
@@ -21,12 +22,14 @@ export function OrganizationValue({
   documents,
   locale,
   link: Link,
+  compact = false,
 }: {
   part: Snak & { id?: string };
   read: OrganizationReading;
   documents?: unknown;
   locale: string;
   link: PageLink;
+  compact?: boolean;
 }) {
   const o = { locale: locale as never };
   const definition = read.release.properties[part.property.id];
@@ -42,7 +45,7 @@ export function OrganizationValue({
       <Link
         href={subjectHref({ id, label: target.text }, locale).href}
         lang={target.lang ?? undefined}
-        className={organizationControl}
+        className={compact ? cn(linkClass, linkColor, 'hover:underline') : organizationControl}
       >
         {target.text || m.subject_value_unlabelled({}, o)}
       </Link>
@@ -60,17 +63,26 @@ export function OrganizationValue({
     content && typeof content === 'object' && 'language' in content && typeof content.language === 'string'
       ? content.language
       : undefined;
+  const value = (
+    <CandidateValue
+      snak={part}
+      related={read.public.related}
+      subject={read.public.subject.id}
+      documents={documents}
+      locale={locale}
+      link={Link}
+    />
+  );
   return (
     <div className="min-w-0 space-y-1">
-      <CandidateValue
-        snak={part}
-        related={read.public.related}
-        subject={read.public.subject.id}
-        documents={documents}
-        locale={locale}
-        link={Link}
-      />
-      {language && <LanguageTag lang={language} locale={locale} />}
+      {part.property.data_type === 'document' ? (
+        <ProfilePassage subject={read.public.subject.id} statement={part} documents={documents} locale={locale}>
+          {value}
+        </ProfilePassage>
+      ) : (
+        value
+      )}
+      {language && (!compact || language !== locale) && <LanguageTag lang={language} locale={locale} />}
     </div>
   );
 }

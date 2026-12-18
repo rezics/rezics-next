@@ -72,7 +72,7 @@ function ReleaseFidelityReadingStory({ scenario = 'admitted' }: { scenario?: Rea
 }
 
 const meta = {
-  title: 'Subjects/Releases/Release Fidelity Reading',
+  title: 'Subjects/Releases/Release Details',
   id: 'pages-catalogue-release-fidelity-reading',
   component: ReleaseFidelityReadingStory,
   parameters: {

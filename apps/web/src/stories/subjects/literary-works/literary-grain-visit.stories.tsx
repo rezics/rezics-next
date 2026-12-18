@@ -58,10 +58,12 @@ function LiteraryVisit({
   subject,
   view,
   state = 'rich',
+  visitor = false,
 }: {
   subject: 'series' | 'work' | 'edition';
   view: 'overview' | 'contents' | 'editions';
   state?: BookScenario;
+  visitor?: boolean;
 }) {
   const locale = getLocale();
   const prepareFixture = useCallback(() => prepareBookShowcase(state), [state]);
@@ -70,7 +72,8 @@ function LiteraryVisit({
   return (
     <PageStory
       previewNewTabs
-      visitor="Signed In"
+      visitor={visitor ? 'Signed Out' : 'Signed In'}
+      credentialMode={visitor ? 'anonymous' : 'session'}
       path={subjectViewHref({ id, label }, locale, view)}
       prepareFixture={prepareFixture}
       ratingsFixture="subject-ratings-global"
@@ -89,7 +92,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The main visits use the ordinary Subject route, shell and literary reader with the invented Book showcase bibliography. Its titles, volumes, editions, reviews and native-format windows are synthetic examples, not provider recordings or native acceptance. Open a supplied row and return to its exact reading; tabs deliberately change views. The remaining Reader states mount the same LiteraryReaderEntry with labelled synthetic finite windows to isolate disclosure, partial dates, independent stream failure and return recovery. Runtime and browser review are deferred.',
+          'Follow a series to its books and editions on the public Subject routes. The invented bibliography includes partial dates, translated titles and missing volumes. The individual sections also show how to resume a visit after a page changes.',
       },
     },
   },
@@ -97,6 +100,18 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const Series: Story = {
+  render: () => <LiteraryVisit subject="series" view="overview" />,
+  parameters: { controls: { disable: true } },
+};
+export const Visitor: Story = {
+  render: () => <LiteraryVisit subject="series" view="overview" visitor />,
+  parameters: { controls: { disable: true } },
+};
+export const EditionVisitor: Story = {
+  render: () => <LiteraryVisit subject="edition" view="overview" visitor />,
+  parameters: { controls: { disable: true } },
+};
 export const SeriesAndVolume: Story = {
   render: () => <LiteraryVisit subject="series" view="contents" />,
   parameters: { controls: { disable: true } },
@@ -114,7 +129,7 @@ const concealed = grainExample();
 const concealedWindow = concealed.windows[0]!;
 const concealedRow = literaryGrainRow(concealedWindow.rows[0]);
 export const SpoilerConcealed: Story = {
-  name: 'Reader · Spoiler concealed',
+  name: 'Spoiler concealed',
   args: {
     ...concealed,
     windows: [
@@ -146,7 +161,7 @@ export const EditionUnavailable: Story = {
 
 const instance = grainExample('bf:Instance');
 export const SourceSuppliedWorkOnly: Story = {
-  name: 'Reader · Source supplied work only',
+  name: 'Source supplied work only',
   args: {
     ...instance,
     work: { ...instance.work, statements: {} },
@@ -155,7 +170,7 @@ export const SourceSuppliedWorkOnly: Story = {
 
 const datedEdition = grainExample('bf:Instance');
 export const PartialPublicationDate: Story = {
-  name: 'Reader · Partial publication date',
+  name: 'Partial publication date',
   args: {
     ...datedEdition,
     work: {
@@ -186,7 +201,7 @@ export const PartialPublicationDate: Story = {
 
 const longLabels = grainExample();
 export const LongNamesAndJapaneseLabels: Story = {
-  name: 'Reader · Long names and Japanese labels',
+  name: 'Long names and Japanese labels',
   args: {
     ...longLabels,
     locale: 'ja',
@@ -216,7 +231,7 @@ export const LongNamesAndJapaneseLabels: Story = {
 };
 
 export const ContextRoundTrip: Story = {
-  name: 'Reader · Context round trip',
+  name: 'Context round trip',
   args: { ...literaryGrainExample(), context, realm },
   render: (args) => <Addressed args={args} search={`?realm=${realm}&context=${realmContext}`} />,
 };
@@ -224,7 +239,7 @@ export const ContextRoundTrip: Story = {
 const current = literaryGrainExample();
 const history = [{ view: 'overview' }, { view: 'contents', node: 'members', cursor: 'native/opaque?cursor=previous' }];
 export const CurrentPrevious: Story = {
-  name: 'Reader · Current and previous',
+  name: 'Current and previous',
   args: {
     ...current,
     context,
@@ -242,7 +257,7 @@ export const CurrentPrevious: Story = {
 
 const removed = literaryGrainExample();
 export const RemovedVolumeOnReturn: Story = {
-  name: 'Reader · Removed volume on return',
+  name: 'Removed volume on return',
   args: {
     ...removed,
     context,
@@ -262,7 +277,7 @@ export const RemovedVolumeOnReturn: Story = {
 };
 
 export const RetiredContext: Story = {
-  name: 'Reader · Retired context',
+  name: 'Retired context',
   args: { ...literaryGrainExample(), context, realm },
   render: (args) => <Addressed args={args} search={`?realm=${realm}&context=0192f3a0-6c1e-7b2a-9d4e-000000000949`} />,
 };
@@ -289,7 +304,7 @@ const memberWindow = {
   ],
 };
 export const IndependentStreamRetry: Story = {
-  name: 'Reader · Independent stream retry',
+  name: 'Independent stream retry',
   args: {
     ...independent,
     view: 'contents',

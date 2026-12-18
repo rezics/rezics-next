@@ -238,7 +238,7 @@ test('Subject composition joins the VN, anime and book with localized, disclosed
 
   const vnHtml = await render(vn),
     animeUrl = new URL(link(vnHtml, animeId)![1]!.replaceAll('&amp;', '&'), 'https://site.test');
-  expect(vnHtml).toContain('data-slot="game-reader"');
+  expect(vnHtml).toContain('data-slot="game-detail"');
   expect(vnHtml).toContain('映像作品');
   expect(animeUrl.pathname).toMatch(new RegExp(`^/ja/subjects/${animeId}/`));
   expect(animeUrl.searchParams.get('via')).toMatch(new RegExp(`^/ja/subjects/${vnId}/.*#work-franchise\\?stream=`));

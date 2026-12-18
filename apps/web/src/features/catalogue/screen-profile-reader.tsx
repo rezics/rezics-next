@@ -2,13 +2,17 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { ContentItemHeading } from '@rezics/ui/content-item';
+import { CoverCard } from '@rezics/ui/cover-card';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import type { SubjectRead } from '@rezics/client';
 import { releaseDigest, type Release } from '@rezics/definitions';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
-import { bestRank, PlainLink, spoilerLevel, type PageLink, type Stmt } from '../pages/shared';
+import { fieldLabel, pageText, PlainLink, spoilerLevel, type PageLink, type Related, type Stmt } from '../pages/shared';
+import { coverSrc } from '../../media/cover-src';
+import { SubjectListPreview } from '../pages/subject-list-preview';
 import { OverviewSection, OverviewSectionCount } from '../pages/overview-section';
 import { ScreenProfileEntry } from './screen-profile-entry';
 import { catalogueEntries } from './catalogue-entry';
@@ -42,23 +46,37 @@ import {
 } from './screen-current-visit';
 
 import { projectSubjectGallery } from './subject-gallery/model';
-import { subjectViewHref } from '../../subject/subject-href';
+import { galleryCopy } from './subject-gallery/copy';
+import { SubjectGallery } from './subject-gallery/view';
 import { sumCounts } from '../count';
 import { CAST_PROPERTIES } from '../../subject/cast';
 import { relationPreviewCount } from '../pages/subject-relations-preview';
 import { defaultReader } from '../../subject/reader';
-import { ScreenDetailDestination, ScreenFactRows } from './screen-overview-presentation';
+import { ScreenDetailDestination, ScreenFactRows, screenQuantity } from './screen-overview-presentation';
 
-const leadCreditProperties = ['schema:director', 'wdt:P58', 'schema:author', ...CAST_PROPERTIES] as const;
-const leadCreditLimit = 3;
-const castPreviewLimit = 18;
+const castPreviewLimit = 6;
 const castProperties = new Set<string>(CAST_PROPERTIES);
-const productionProperty = 'schema:productionCompany';
-const galleryProperties = new Set(['rezics:galleryVideo', 'rezics:galleryImage']);
+const creditPreviewLimit = 3;
+const principalRoles = ['wdt:P58', 'schema:productionCompany', 'schema:musicBy', 'schema:producer'];
+const detailPreviewLimit = 6;
+const detailProperties = [
+  'schema:isPartOf',
+  'schema:episodeNumber',
+  'schema:duration',
+  'schema:numberOfEpisodes',
+  'schema:datePublished',
+  'schema:startDate',
+  'schema:endDate',
+  'schema:inLanguage',
+  'wdt:P7937',
+  'schema:url',
+];
 const creditRoleProperties = new Set(['wdt:P1932', 'wdt:P3831', 'wdt:P453', 'wdt:P518', 'schema:inLanguage']);
 
 type ScreenOverviewDestinations = {
   creditsHref?: string | undefined;
+  detailsHref?: string | undefined;
+  galleryHref?: string | undefined;
   charactersHref?: string | undefined;
   sourcesHref?: string | undefined;
   afterEpisodes?: ReactNode;
@@ -107,6 +125,11 @@ function ScreenPart({
   link?: PageLink | undefined;
 }) {
   const { PageValue } = useScreenReadingApplication();
+  if (part.property.data_type === 'wikibase-item' && part.value.type === 'value') {
+    const target = part.value.content;
+    if (typeof target !== 'string' || !Object.hasOwn(read.related, target) || !read.related[target])
+      return <span>{m.subject_relation_unavailable({}, options(locale))}</span>;
+  }
   return (
     <PageValue
       snak={part}
@@ -130,6 +153,7 @@ function ScreenOccurrence({
   inspect,
   detailed = false,
   inline = false,
+  suitability = 'blur',
   link,
   targetId,
   identity,
@@ -144,18 +168,18 @@ function ScreenOccurrence({
   inspect?: boolean;
   detailed?: boolean;
   inline?: boolean;
+  suitability?: 'blur' | 'show';
   link?: PageLink | undefined;
   targetId?: string | undefined;
   identity: string;
 }) {
-  const { SpoilerBlur } = useScreenReadingApplication();
+  const { SpoilerBlur, subjectHref } = useScreenReadingApplication();
   const o = options(locale);
   const propertyLabel = pickText(release.properties[property]?.labels ?? {}, locale);
   const target = statement.value.type === 'value' ? statement.value.content : undefined;
-  const displayedName =
-    inline && typeof target === 'string' && Object.hasOwn(read.related, target)
-      ? pickText(read.related[target]?.labels ?? {}, locale).text
-      : undefined;
+  const person: Related[string] | undefined =
+    inline && typeof target === 'string' && Object.hasOwn(read.related, target) ? read.related[target] : undefined;
+  const name = pageText(person?.labels, locale);
   const roles = inline
     ? statement.qualifiers.filter(
         (part) =>
@@ -164,13 +188,26 @@ function ScreenOccurrence({
             part.property.id === 'wdt:P1932' &&
             part.value.type === 'value' &&
             typeof part.value.content === 'string' &&
-            part.value.content.trim().normalize() === displayedName?.trim().normalize()
+            part.value.content.trim().normalize() === name.text.trim().normalize()
           ) &&
           release.properties[property]?.qualifiers?.includes(part.property.id) &&
           (part.property.data_type !== 'wikibase-item' ||
             (typeof part.value.content === 'string' && Object.hasOwn(read.related, part.value.content))),
       )
     : [];
+  const roleList = roles.length ? (
+    <ul role="list" className="flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
+      {roles.map((part, index) => (
+        <li key={index} className="min-w-0 max-w-full wrap-anywhere">
+          <ScreenPart part={part} read={read} locale={locale} link={link} />
+        </li>
+      ))}
+    </ul>
+  ) : null;
+  const performerId =
+    castProperties.has(property) && typeof target === 'string' && person && name.text
+      ? (person.redirect ?? target)
+      : undefined;
   const content = (
     <div
       id={targetId}
@@ -183,16 +220,36 @@ function ScreenOccurrence({
           {propertyLabel.text}
         </h4>
       ) : null}
-      <ScreenPart part={statement} read={read} locale={locale} link={link} />
-      {roles.length ? (
-        <ul className="space-y-1 text-muted-foreground">
-          {roles.map((part, index) => (
-            <li key={index}>
-              <ScreenPart part={part} read={read} locale={locale} link={link} />
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {performerId && person ? (
+        <CoverCard
+          title={name.text}
+          {...(name.lang ? { titleLang: name.lang } : {})}
+          href={subjectHref({ id: performerId, label: name.text }, locale).href}
+          link={link ?? PlainLink}
+          density="small"
+          creditAvatar="person"
+          cover={{
+            subject: { id: performerId, title: name.text, types: person.types ?? (person.type ? [person.type] : []) },
+            cover: person.cover ?? null,
+            src: coverSrc,
+            suitability,
+            labels: {
+              reveal: m.subject_cover_reveal({}, o),
+              withheld: m.subject_cover_withheld({}, o),
+              credit: m.subject_cover_credit({}, o),
+              via: m.subject_cover_via({}, o),
+            },
+          }}
+          essentialCredit={<>{roleList}</>}
+        />
+      ) : (
+        <>
+          {(inline && screenQuantity(statement, locale)) || (
+            <ScreenPart part={statement} read={read} locale={locale} link={link} />
+          )}
+          {roleList}
+        </>
+      )}
       {detailed ? (
         <p className="text-sm text-muted-foreground">
           {m.candidate_rank({}, o)}:{' '}
@@ -335,57 +392,57 @@ function screenFieldReading(publicRead: SubjectRead, field: ProfileField): Scree
   };
 }
 
-function ScreenCreditHighlights({
-  credits,
-  publicRead,
-  release,
+/** Keep exact correction links available without putting an inspector beside every public credit. */
+function ScreenFactSources({
+  fields,
   locale,
-  spoiler,
-  link,
-  href,
+  subject,
+  render,
+  children,
 }: {
-  credits: ScreenFieldReading[];
-  publicRead: SubjectRead;
-  release: Release;
+  fields: ScreenFieldReading[];
   locale: string;
-  spoiler: number;
-  link: PageLink;
-  href?: string | undefined;
+  subject: string;
+  render: (field: ProfileField, statement: Stmt) => ReactNode;
+  children: ReactNode;
 }) {
-  const { PageValue } = useScreenReadingApplication();
-  const fields = leadCreditProperties.flatMap((property) => {
-    const reading = credits.find(({ field }) => field.property === property);
-    if (!reading) return [];
-    const visible = bestRank(reading.statements.filter((statement) => spoilerLevel(statement) <= spoiler));
-    const preview = visible
-      .filter((statement) => {
-        const id = statement.value.content;
-        return (
-          statement.value.type === 'value' &&
-          typeof id === 'string' &&
-          Object.hasOwn(publicRead.related, id) &&
-          !!pickText(publicRead.related[id]?.labels ?? {}, locale).text
-        );
-      })
-      .slice(0, leadCreditLimit);
-    if (!preview.length) return [];
-    return [
-      {
-        field: reading.field,
-        href: release.properties[property]?.relation?.group === 'credit' ? href : undefined,
-        value: (
-          <ul role="list" className="flex min-w-0 flex-wrap gap-x-4 gap-y-1">
-            {preview.map((statement) => (
-              <li key={statement.id} className="min-w-0 max-w-full">
-                <PageValue snak={statement} related={publicRead.related} locale={locale} link={link} />
-              </li>
-            ))}
-          </ul>
-        ),
-      },
-    ];
-  });
-  return <ScreenFactRows fields={fields} slot="screen-credit-highlights" locale={locale} />;
+  const [property, setProperty] = useState<string>();
+  const selected = fields.find(({ field }) => field.property === property) ?? fields[0];
+  const o = options(locale);
+  return (
+    <details className="min-w-0 text-sm">
+      <NativeDisclosureSummary
+        id={screenCurrentEntryId(subject)}
+        className="cursor-pointer text-muted-foreground underline-offset-4 hover:underline"
+      >
+        {m.sources_selected({}, o)}
+      </NativeDisclosureSummary>
+      <div className="min-w-0 space-y-3 py-3">
+        {selected && (
+          <>
+            <NativeSelect
+              className="w-full sm:max-w-sm"
+              aria-label={m.sources_by_fact({}, o)}
+              value={selected.field.property}
+              onChange={(event) => setProperty(event.currentTarget.value)}
+            >
+              {fields.map(({ field }) => (
+                <NativeSelectOption key={field.property} value={field.property} lang={field.label.lang ?? undefined}>
+                  {fieldLabel({ text: field.label.text, lang: field.label.lang ?? undefined }, locale).text}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+            <ul role="list" className="grid min-w-0 gap-3">
+              {selected.statements.map((statement) => (
+                <li key={statement.id}>{render(selected.field, statement)}</li>
+              ))}
+            </ul>
+          </>
+        )}
+        {children}
+      </div>
+    </details>
+  );
 }
 
 function ScreenGalleryPreview({
@@ -394,6 +451,7 @@ function ScreenGalleryPreview({
   locale,
   spoilerLevel,
   suitability,
+  href,
   link,
 }: {
   read: SubjectRead;
@@ -401,52 +459,27 @@ function ScreenGalleryPreview({
   locale: string;
   spoilerLevel: number;
   suitability: 'blur' | 'show';
+  href?: string | undefined;
   link: PageLink;
 }) {
-  const o = options(locale);
-  const entries = projectSubjectGallery({
+  const props = {
     subject: read.subject,
     definitions: release,
     locale,
     reader: { ...defaultReader, spoilerLevel: spoilerLevel as typeof defaultReader.spoilerLevel, suitability },
-  });
+  };
+  const entries = projectSubjectGallery(props);
   if (!entries.length) return null;
-  const label = pickText(read.subject.labels, locale).text;
-  const href = subjectViewHref({ id: read.subject.id, label }, locale, 'gallery');
-  const title = m.subject_gallery({}, o);
+  const messages = galleryCopy(locale);
   return (
     <OverviewSection
       data-slot="screen-gallery-preview"
       headingId="screen-gallery-preview-title"
-      title={title}
-      action={<ScreenDetailDestination href={href} label={title} locale={locale} link={link} />}
+      title={messages.label}
+      count={<OverviewSectionCount count={{ value: entries.length, relation: 'exact' }} locale={locale} />}
+      action={href && <ScreenDetailDestination href={href} label={messages.label} locale={locale} link={link} />}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
-        {(
-          [
-            ['video', m.subject_gallery_video({}, o)],
-            ['image', m.subject_gallery_image({}, o)],
-          ] as const
-        ).map(([kind, heading]) => {
-          const items = entries.filter((entry) => entry.kind === kind);
-          if (!items.length) return null;
-          return (
-            <div key={kind} data-screen-media-kind={kind} className="min-w-0 border-t border-border pt-3">
-              <h3 className="flex items-baseline gap-2 text-sm font-semibold">
-                {heading}
-                <OverviewSectionCount count={{ value: items.length, relation: 'exact' }} locale={locale} />
-              </h3>
-              <ul role="list" className="mt-1 divide-y divide-border/70 text-sm text-muted-foreground">
-                {items.slice(0, kind === 'video' ? 6 : 5).map((entry, index) => (
-                  <li key={entry.id} lang={entry.lang} className="py-1.5 wrap-anywhere">
-                    {entry.title ?? m.subject_gallery_entry({ kind: heading, index: index + 1 }, o)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
-      </div>
+      <SubjectGallery {...props} messages={messages} previewSelectedImage />
     </OverviewSection>
   );
 }
@@ -456,6 +489,8 @@ export function ScreenProfileReader({
   compact = false,
   contentsHref,
   creditsHref,
+  detailsHref,
+  galleryHref,
   charactersHref,
   sourcesHref,
   afterEpisodes,
@@ -526,27 +561,50 @@ export function ScreenProfileReader({
         fields: fields.map((field) => screenFieldReading(publicRead, field)),
       }))
     : [];
+  const fields = groups.flatMap((group) => group.fields);
   const credits = groups.find(({ id }) => id === 'credits')?.fields ?? [];
   const castFields = credits.filter(({ field }) => castProperties.has(field.property));
   const castCount = publicRead
     ? sumCounts(castFields.map(({ field }) => relationPreviewCount(publicRead.subject, field.property)))
     : undefined;
-  const castCredits = castFields.flatMap(({ field, statements }) =>
-    statements.map((statement) => ({ field, statement })),
+  const cast = castFields.flatMap(({ field, statements }) =>
+    statements.flatMap((statement) => {
+      const target = statement.value.content;
+      if (
+        !publicRead ||
+        statement.rank === 'deprecated' ||
+        statement.value.type !== 'value' ||
+        typeof target !== 'string' ||
+        !Object.hasOwn(publicRead.related, target) ||
+        !pageText(publicRead.related[target]?.labels, locale).text
+      )
+        return [];
+      return [{ field, statement }];
+    }),
   );
-  const cast = creditsHref && !inspection ? castCredits.slice(0, castPreviewLimit) : castCredits;
-  const crew = credits.filter(
-    ({ field }) => !castProperties.has(field.property) && field.property !== productionProperty,
-  );
-  const metadata = [
-    ...groups
-      .filter(({ id }) => id !== 'credits' && id !== 'parts' && id !== 'authored')
-      .flatMap(({ fields }) => fields.filter(({ field }) => !galleryProperties.has(field.property))),
-    ...credits.filter(({ field }) => field.property === productionProperty),
+  // The routed header already identifies the directors. Keep them in standalone readings.
+  const crew = credits
+    .filter(({ field }) => !castProperties.has(field.property))
+    .map(({ field, statements }) =>
+      !creditsHref || field.property !== 'schema:director'
+        ? { field, statements }
+        : {
+            field,
+            statements: statements.filter(
+              (statement) =>
+                statement.value.type !== 'value' ||
+                statement.property.data_type !== 'wikibase-item' ||
+                spoilerLevel(statement) > readerSpoilerLevel,
+            ),
+          },
+    );
+  const creditOrder = [
+    ...principalRoles.flatMap((role) => crew.filter(({ field }) => field.property === role)),
+    ...crew.filter(({ field }) => !principalRoles.includes(field.property)),
   ];
-  const secondary = groups.filter(({ id }) => id === 'parts' || id === 'authored');
+  const metadata = detailProperties.flatMap((property) => fields.filter(({ field }) => field.property === property));
 
-  function occurrence(field: ProfileField, statement: Stmt, inline = false) {
+  function occurrence(field: ProfileField, statement: Stmt, inline = false, evidence = false) {
     if (!publicRead || !release) return null;
     return (
       <ScreenOccurrence
@@ -557,8 +615,10 @@ export function ScreenProfileReader({
         release={release}
         locale={locale}
         readerSpoilerLevel={readerSpoilerLevel}
-        {...(currentVisit ? { visit: currentVisit } : {})}
-        {...(inspection?.holder === publicRead.subject.id &&
+        suitability={suitability}
+        {...((!compact || evidence) && currentVisit ? { visit: currentVisit } : {})}
+        {...(!compact &&
+        inspection?.holder === publicRead.subject.id &&
         inspection.property === field.property &&
         inspection.statement === statement.id
           ? { targetId: screenCurrentInspectionId(statement.id) }
@@ -570,25 +630,50 @@ export function ScreenProfileReader({
     );
   }
 
-  function factRows(fields: ScreenFieldReading[], creditRows = false) {
-    return fields.map(({ field, statements }) => ({
-      field,
-      href:
-        field.property === productionProperty
-          ? creditsHref
-          : creditRows && release?.properties[field.property]?.relation?.group === 'appearance'
-            ? charactersHref
-            : undefined,
-      value: (
-        <ul role="list" className="flex min-w-0 flex-wrap gap-x-4 gap-y-1">
-          {statements.map((statement) => (
-            <li key={statement.id}>{occurrence(field, statement, true)}</li>
-          ))}
-        </ul>
-      ),
-    }));
+  function factRows(fields: ScreenFieldReading[]) {
+    return fields.flatMap(({ field, statements }) => {
+      const group = release?.properties[field.property]?.relation?.group;
+      const href = group === 'appearance' ? charactersHref : group === 'credit' ? creditsHref : undefined;
+      const values = statements.filter((statement) => {
+        if (statement.rank === 'deprecated') return false;
+        const { content } = statement.value;
+        return (
+          statement.property.data_type !== 'wikibase-item' ||
+          statement.value.type !== 'value' ||
+          (publicRead &&
+            typeof content === 'string' &&
+            Object.hasOwn(publicRead.related, content) &&
+            !!pageText(publicRead.related[content]?.labels, locale).text)
+        );
+      });
+      if (!values.length || field.label.text === field.property) return [];
+      return [
+        {
+          field,
+          href,
+          value: (
+            <ul role="list" className="flex min-w-0 flex-wrap gap-x-4 gap-y-1">
+              {values.slice(0, href ? creditPreviewLimit : undefined).map((statement) => (
+                <li key={statement.id} className="min-w-0 max-w-full">
+                  {occurrence(field, statement, true)}
+                </li>
+              ))}
+            </ul>
+          ),
+        },
+      ];
+    });
   }
 
+  const facts = factRows(metadata);
+  const principalCredits = factRows(creditOrder);
+  const evidenceFields = fields.filter(
+    ({ field, statements }) =>
+      statements.length > 0 &&
+      field.label.text !== field.property &&
+      !['rezics:galleryImage', 'rezics:galleryVideo'].includes(field.property) &&
+      release?.properties[field.property]?.datatype !== 'document',
+  );
   function fullGroup(group: (typeof groups)[number]) {
     return (
       <section key={group.id} data-slot={`profile-group-${group.id}`} className="min-w-0 space-y-3">
@@ -615,7 +700,7 @@ export function ScreenProfileReader({
             : 'min-w-0 space-y-6'
       }
     >
-      <header className="min-w-0 space-y-2">
+      <header className={compact && !returnHref ? 'contents' : 'min-w-0 space-y-2'}>
         {unsupportedCorrection && publicRead && (
           <h1
             className="min-w-0 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl"
@@ -666,99 +751,17 @@ export function ScreenProfileReader({
       {visit.state !== 'ready' && visit.state !== 'empty' ? (
         <p role={visit.state === 'loading' ? 'status' : 'alert'}>{screenStateCopy(visit.state, locale)}</p>
       ) : null}
-      {visit.state === 'empty' ? <p role="status">{screenStateCopy('empty', locale)}</p> : null}
-      {onRetry && visit.state !== 'ready' && visit.state !== 'loading' ? (
+      {!compact && visit.state === 'empty' ? <p role="status">{screenStateCopy('empty', locale)}</p> : null}
+      {onRetry && visit.state !== 'ready' && visit.state !== 'loading' && (!compact || visit.state !== 'empty') ? (
         <Button type="button" variant="outline" className={actionClass} onClick={onRetry}>
           {m.catalogue_create_retry({}, o)}
         </Button>
-      ) : null}
-      {publicRead && release && visit.state === 'ready' ? (
-        <>
-          {compact ? (
-            <>
-              <ScreenCreditHighlights
-                credits={credits}
-                publicRead={publicRead}
-                release={release}
-                locale={locale}
-                spoiler={readerSpoilerLevel}
-                link={link}
-                href={creditsHref}
-              />
-              <ScreenGalleryPreview
-                read={publicRead}
-                release={release}
-                locale={locale}
-                spoilerLevel={readerSpoilerLevel}
-                suitability={suitability}
-                link={link}
-              />
-              {cast.length ? (
-                <OverviewSection
-                  data-slot="profile-group-cast"
-                  headingId="screen-cast-title"
-                  title={m.subject_cast({}, o)}
-                  count={<OverviewSectionCount count={castCount} locale={locale} />}
-                  action={
-                    creditsHref ? (
-                      <ScreenDetailDestination
-                        href={creditsHref}
-                        label={m.subject_cast({}, o)}
-                        locale={locale}
-                        link={link}
-                      />
-                    ) : null
-                  }
-                >
-                  <ul role="list" data-slot="screen-cast-facts" className="grid min-w-0 sm:grid-cols-2 sm:gap-x-8">
-                    {cast.map(({ field, statement }) => (
-                      <li key={statement.id} className="min-w-0 border-b border-border/70 py-2.5">
-                        {occurrence(field, statement, true)}
-                      </li>
-                    ))}
-                  </ul>
-                </OverviewSection>
-              ) : null}
-              {crew.length ? (
-                <OverviewSection
-                  data-slot="profile-group-credits"
-                  headingId="screen-credits-title"
-                  title={m.subject_credits({}, o)}
-                  action={
-                    creditsHref ? (
-                      <ScreenDetailDestination
-                        href={creditsHref}
-                        label={m.subject_credits({}, o)}
-                        locale={locale}
-                        link={link}
-                      />
-                    ) : null
-                  }
-                >
-                  <ScreenFactRows fields={factRows(crew, true)} locale={locale} slot="screen-credits-facts" />
-                </OverviewSection>
-              ) : null}
-            </>
-          ) : (
-            groups.map(fullGroup)
-          )}
-          {inspection ? (
-            <ScreenCurrentEvidence
-              publicRead={publicRead}
-              release={release}
-              inspection={inspection}
-              locale={locale}
-              readerSpoilerLevel={readerSpoilerLevel}
-              identity={visitIdentity}
-              {...(!currentVisit ? { targetId: screenCurrentInspectionId(inspection.statement) } : {})}
-            />
-          ) : null}
-        </>
       ) : null}
       {publicRead &&
       (visit.type === 'schema:TVSeries' || visit.type === 'schema:TVSeason') &&
       !visit.unpublished.episodes ? (
         <ScreenEpisodeList
+          compact={compact}
           locale={locale}
           contentsHref={contentsHref}
           parentType={visit.type}
@@ -774,46 +777,157 @@ export function ScreenProfileReader({
           link={link}
         />
       ) : null}
-      {compact ? afterEpisodes : null}
-      {compact && metadata.length ? (
-        <OverviewSection
-          data-slot="screen-metadata"
-          headingId="screen-metadata-title"
-          title={m.subject_details({}, o)}
-        >
-          <ScreenFactRows fields={factRows(metadata)} locale={locale} slot="screen-metadata-facts" />
-        </OverviewSection>
+      {publicRead && release && visit.state === 'ready' ? (
+        <>
+          {compact ? (
+            <>
+              <ScreenGalleryPreview
+                read={publicRead}
+                release={release}
+                locale={locale}
+                spoilerLevel={readerSpoilerLevel}
+                suitability={suitability}
+                href={galleryHref}
+                link={link}
+              />
+              {cast.length > 0 && (
+                <OverviewSection
+                  data-slot="profile-group-cast"
+                  headingId="screen-cast-title"
+                  title={m.subject_cast({}, o)}
+                  count={<OverviewSectionCount count={castCount} locale={locale} />}
+                  action={
+                    creditsHref && (
+                      <ScreenDetailDestination
+                        href={creditsHref}
+                        label={m.subject_cast({}, o)}
+                        locale={locale}
+                        link={link}
+                      />
+                    )
+                  }
+                >
+                  <SubjectListPreview
+                    key={visitIdentity}
+                    locale={locale}
+                    label={m.subject_cast({}, o)}
+                    count={creditsHref ? Math.min(cast.length, castPreviewLimit) : cast.length}
+                    limit={castPreviewLimit}
+                    fullHref={undefined}
+                  >
+                    {(visible) => (
+                      <ul
+                        role="list"
+                        data-slot="screen-cast-facts"
+                        className="grid min-w-0 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3"
+                      >
+                        {cast.slice(0, visible).map(({ field, statement }) => (
+                          <li key={statement.id} className="min-w-0">
+                            {occurrence(field, statement, true)}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </SubjectListPreview>
+                </OverviewSection>
+              )}
+              {principalCredits.length > 0 && (
+                <OverviewSection
+                  data-slot="profile-group-credits"
+                  headingId="screen-credits-title"
+                  title={m.subject_credits({}, o)}
+                  action={
+                    creditsHref && (
+                      <ScreenDetailDestination
+                        href={creditsHref}
+                        label={m.subject_credits({}, o)}
+                        locale={locale}
+                        link={link}
+                      />
+                    )
+                  }
+                >
+                  <ScreenFactRows
+                    fields={principalCredits.slice(0, creditsHref ? creditPreviewLimit : undefined)}
+                    locale={locale}
+                    slot="screen-credits-facts"
+                  />
+                </OverviewSection>
+              )}
+              {facts.length > 0 && (
+                <OverviewSection
+                  data-slot="screen-metadata"
+                  headingId="screen-metadata-title"
+                  title={m.subject_details({}, o)}
+                  action={
+                    detailsHref && (
+                      <ScreenDetailDestination
+                        href={detailsHref}
+                        label={m.subject_details({}, o)}
+                        locale={locale}
+                        link={link}
+                      />
+                    )
+                  }
+                >
+                  <ScreenFactRows
+                    fields={facts.slice(0, detailsHref ? detailPreviewLimit : undefined)}
+                    locale={locale}
+                    slot="screen-metadata-facts"
+                  />
+                </OverviewSection>
+              )}
+            </>
+          ) : (
+            groups.map(fullGroup)
+          )}
+          {inspection ? (
+            <ScreenCurrentEvidence
+              publicRead={publicRead}
+              release={release}
+              inspection={inspection}
+              locale={locale}
+              readerSpoilerLevel={readerSpoilerLevel}
+              identity={visitIdentity}
+              {...(compact || !currentVisit ? { targetId: screenCurrentInspectionId(inspection.statement) } : {})}
+            />
+          ) : null}
+        </>
       ) : null}
-      {compact
-        ? secondary.map((group) => (
-            <details
-              key={group.id}
-              className="min-w-0 border-t border-border pt-3"
-              open={
-                (!!inspection &&
-                  group.fields.some(({ statements }) =>
-                    statements.some((statement) => statement.id === inspection.statement),
-                  )) ||
-                undefined
-              }
-            >
-              <NativeDisclosureSummary
-                className={`${actionClass} cursor-pointer list-none font-medium text-primary marker:content-none`}
-              >
-                {titles(group.id, locale)}
-              </NativeDisclosureSummary>
-              <div className="pt-3">{fullGroup(group)}</div>
-            </details>
-          ))
-        : null}
+      {compact ? afterEpisodes : null}
       <footer data-slot="screen-reading-details" className="min-w-0 space-y-3 empty:hidden">
-        <ProfileBoundNotes bounds={visit.bounds} locale={locale} />
-        <ProfileSourceList sources={visit.sources} locale={locale} />
-        {compact && sourcesHref ? (
-          <ScreenDetailDestination href={sourcesHref} label={m.subject_sources({}, o)} locale={locale} link={link} />
-        ) : null}
+        {compact ? (
+          publicRead &&
+          ((currentVisit && evidenceFields.length > 0) ||
+            visit.bounds.length > 0 ||
+            (!sourcesHref && visit.sources.length > 0)) ? (
+            <ScreenFactSources
+              key={visitIdentity}
+              fields={currentVisit ? evidenceFields : []}
+              locale={locale}
+              subject={publicRead.subject.id}
+              render={(field, statement) => occurrence(field, statement, true, true)}
+            >
+              <ProfileBoundNotes
+                bounds={visit.bounds.map((bound) => ({
+                  ...bound,
+                  property:
+                    pickText(release?.properties[bound.property]?.labels ?? {}, locale).text ||
+                    m.subject_relations({}, o),
+                }))}
+                locale={locale}
+              />
+              {!sourcesHref && <ProfileSourceList sources={visit.sources} locale={locale} />}
+            </ScreenFactSources>
+          ) : null
+        ) : (
+          <>
+            <ProfileBoundNotes bounds={visit.bounds} locale={locale} />
+            <ProfileSourceList sources={visit.sources} locale={locale} />
+          </>
+        )}
       </footer>
-      {unsupportedCorrection ? (
+      {compact ? null : unsupportedCorrection ? (
         <section className="min-w-0 space-y-3" data-slot="screen-correction-unsupported">
           <p role="status">{m.screen_visit_unsupported({}, o)}</p>
           {globalHref ? (
@@ -845,6 +959,8 @@ export function ScreenProfileOverview({
   compact = false,
   contentsHref,
   creditsHref,
+  detailsHref,
+  galleryHref,
   charactersHref,
   sourcesHref,
   afterEpisodes,
@@ -1125,6 +1241,8 @@ export function ScreenProfileOverview({
       compact={compact}
       contentsHref={contentsHref}
       creditsHref={creditsHref}
+      detailsHref={detailsHref}
+      galleryHref={galleryHref}
       charactersHref={charactersHref}
       sourcesHref={sourcesHref}
       afterEpisodes={afterEpisodes}

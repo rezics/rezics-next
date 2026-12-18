@@ -1,12 +1,20 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useId, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSubjectCommunityReading } from '../pages/subject-community-lifetime';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { OverviewSection } from '../pages/overview-section';
+import { OverviewContext } from '../pages/overview-context';
+import { ReadingOverviewContext } from '../pages/reading-overview';
+import { FactRows, FactRow, FactValue } from '../pages/fact-rows';
+import { SubjectListPreview } from '../pages/subject-list-preview';
+import { MusicFact, MusicList } from './music-overview';
+import { contextHref } from '../pages/context-navigation';
 import { ListRow, ListRowLink } from '@rezics/ui/list-row';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
 import { CandidateValue } from '../pages/data';
-import { linkClass, linkColor, PlainLink, type PageLink, type Stmt } from '../pages/shared';
+import { fieldLabel, PlainLink, type PageLink, type Stmt } from '../pages/shared';
 import { loadAlbumEditions } from './album-profile-actions';
 import { AlbumProfileEntry } from './album-profile-entry';
 import { SourceRecordList } from './source-record-list';
@@ -22,7 +30,6 @@ import {
   type MusicReaderVisit,
   type ProfileBound,
   type ProfileField,
-  type ProfileFieldValue,
   type ProfileGroup,
   type ProfileReaderState,
   type ProfileSourceRecord,
@@ -45,21 +52,6 @@ function statementOf(read: SubjectRead, property: string, id: string): Stmt | un
   return Array.isArray(held) ? (held.find((statement) => statement.id === id) as Stmt | undefined) : undefined;
 }
 
-function groupTitle(id: string, locale: string) {
-  const o = options(locale);
-  return id === 'dates'
-    ? m.album_facts({}, o)
-    : id === 'details'
-      ? m.music_reader_details({}, o)
-      : id === 'credits'
-        ? m.album_credits_parts({}, o)
-        : id === 'classification'
-          ? m.album_classification({}, o)
-          : id === 'authored'
-            ? m.album_summary({}, o)
-            : m.music_reader_related({}, o);
-}
-
 function stateCopy(state: ProfileReaderState, locale: string, kind: 'music' | 'screen') {
   const o = options(locale);
   if (state === 'loading') return m.candidate_loading({}, o);
@@ -69,74 +61,82 @@ function stateCopy(state: ProfileReaderState, locale: string, kind: 'music' | 's
   return kind === 'music' ? m.music_reader_unavailable({}, o) : m.screen_reader_unavailable({}, o);
 }
 
-function ValueNotes({ value, locale }: { value: ProfileFieldValue; locale: string }) {
-  const o = options(locale);
-  const notes = [
-    value.creditedAs ? `${m.music_reader_credited_as({}, o)}: ${value.creditedAs}` : null,
-    value.roleLabel ? `${m.music_reader_role({}, o)}: ${value.roleLabel}` : null,
-    value.position ? `${m.music_reader_position({}, o)}: ${value.position}` : null,
-    value.episodeNumber ? `${m.screen_reader_episode_number({}, o)}: ${value.episodeNumber}` : null,
-    typeof value.precision === 'number' ? `${m.screen_reader_date_precision({}, o)}: ${value.precision}` : null,
-  ].filter((note): note is string => !!note);
-  return notes.length ? (
-    <ul className="text-sm text-muted-foreground">
-      {notes.map((note) => (
-        <li key={note}>{note}</li>
-      ))}
-    </ul>
-  ) : null;
-}
-
 function FieldList({
   field,
+  group,
   read,
   locale,
   link,
 }: {
   field: ProfileField;
+  group: string;
   read: SubjectRead;
   locale: string;
   link: PageLink;
 }) {
-  const Link = link;
+  const o = options(locale);
+  const label = fieldLabel({ text: field.label.text, lang: field.label.lang ?? undefined }, locale);
+  const contributors = field.property === 'schema:contributor';
   return (
-    <div className="min-w-0 space-y-2">
-      <h3 lang={field.label.lang ?? undefined} className="text-sm font-medium text-muted-foreground">
-        {field.label.text}
-      </h3>
-      {field.values.map((value) => {
-        const statement = statementOf(read, field.property, value.id);
-        return (
-          <div key={value.id} className="min-w-0 space-y-1">
-            {statement ? (
-              <CandidateValue
-                snak={statement}
-                related={read.related}
-                subject={read.subject.id}
-                locale={locale}
-                link={Link}
-              />
-            ) : value.targetId ? (
-              <Link
-                href={subjectHref({ id: value.targetId, label: value.targetLabel ?? '' }, locale).href}
-                className={`${linkClass} ${linkColor} inline-flex max-w-full items-center [overflow-wrap:anywhere]`}
-              >
-                {value.targetLabel || m.subject_value_unlabelled({}, options(locale))}
-              </Link>
-            ) : (
-              <p className="text-muted-foreground">
-                {value.state === 'unknown'
-                  ? m.subject_value_unknown({}, options(locale))
-                  : value.state === 'none'
-                    ? m.subject_value_none({}, options(locale))
-                    : (value.text ?? m.candidate_value_unavailable({}, options(locale)))}
-              </p>
-            )}
-            <ValueNotes value={value} locale={locale} />
-          </div>
-        );
-      })}
-    </div>
+    <FactRow
+      data-property={field.property}
+      data-profile-group={group}
+      label={contributors ? m.subject_credit_contributors({}, o) : label.text}
+      labelLang={contributors ? undefined : label.lang}
+    >
+      <FactValue>
+        <div data-slot={`profile-group-${group}`}>
+          {contributors && (
+            <span lang={label.lang} className="sr-only">
+              {label.text}
+            </span>
+          )}
+          <SubjectListPreview
+            locale={locale}
+            label={label.text}
+            count={field.values.length}
+            limit={3}
+            fullHref={undefined}
+          >
+            {(visible) =>
+              field.values.slice(0, visible).map((value) => {
+                const statement = statementOf(read, field.property, value.id);
+                if (!statement) return null;
+                const withheld =
+                  statement.property.data_type === 'wikibase-item' &&
+                  statement.value.type === 'value' &&
+                  !value.targetLabel;
+                return (
+                  <MusicFact key={value.id} statement={statement} locale={locale}>
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 py-0.5">
+                      {withheld ? (
+                        <span className="text-muted-foreground">{m.work_parts_unresolved({}, o)}</span>
+                      ) : (
+                        <CandidateValue
+                          snak={statement}
+                          related={read.related}
+                          subject={read.subject.id}
+                          locale={locale}
+                          link={link}
+                        />
+                      )}
+                      {!withheld && value.roleLabel && (
+                        <span className="text-muted-foreground">({value.roleLabel})</span>
+                      )}
+                      {!withheld && value.creditedAs && value.creditedAs !== value.targetLabel && (
+                        <span className="text-muted-foreground">
+                          {m.music_reader_credited_as({}, o)} {value.creditedAs}
+                        </span>
+                      )}
+                    </div>
+                  </MusicFact>
+                );
+              })
+            }
+          </SubjectListPreview>
+        </div>
+      </FactValue>
+    </FactRow>
   );
 }
 
@@ -165,32 +165,49 @@ export function ProfileBoundNotes({ bounds, locale }: { bounds: readonly Profile
   );
 }
 
-export function ProfileReaderGroups({
+function AlbumFacts({
   groups,
   read,
   locale,
   link,
-  titles,
 }: {
   groups: readonly ProfileGroup[];
   read: SubjectRead;
   locale: string;
   link: PageLink;
-  titles: (id: string) => string;
 }) {
-  return (
-    <>
-      {groups.map((group) => (
-        <section key={group.id} data-slot={`profile-group-${group.id}`} className="min-w-0 space-y-3">
-          <ContentItemHeading level={2} className="text-xl font-semibold">
-            {titles(group.id)}
-          </ContentItemHeading>
-          {group.fields.map((field) => (
-            <FieldList key={field.property} field={field} read={read} locale={locale} link={link} />
-          ))}
-        </section>
-      ))}
-    </>
+  const inSubject = useContext(OverviewContext)?.subject === read.subject.id;
+  const heading = useId();
+  // Summary, tags, external identifiers and the bibliography have their own Subject destinations.
+  const fields = groups.flatMap((group) =>
+    group.id === 'authored' || group.id === 'classification'
+      ? []
+      : group.fields
+          .filter(
+            (field) =>
+              !['schema:keywords', 'schema:genre', 'schema:url', 'wdt:P973', 'rezics:furtherReadingUrl'].includes(
+                field.property,
+              ) && read.subject.statements[field.property]?.[0]?.property.data_type !== 'external-id',
+          )
+          .map((field) => ({ group: group.id, field })),
+  );
+  if (!fields.length) return null;
+  const title = m.music_reader_details({}, options(locale));
+  const facts = (
+    <ReadingOverviewContext.Provider value={true}>
+      <FactRows>
+        {fields.map(({ group, field }) => (
+          <FieldList key={field.property} group={group} field={field} read={read} locale={locale} link={link} />
+        ))}
+      </FactRows>
+    </ReadingOverviewContext.Provider>
+  );
+  return inSubject ? (
+    <NativeDisclosure label={title}>{facts}</NativeDisclosure>
+  ) : (
+    <OverviewSection headingId={heading} title={title}>
+      {facts}
+    </OverviewSection>
   );
 }
 
@@ -206,23 +223,32 @@ function EditionList({
   navigation?: EditionNavigation;
 }) {
   const o = options(locale);
+  const heading = useId();
+  const overview = useContext(OverviewContext);
   const failure = navigation?.window.failure ?? (editions && !editions.ok ? editions : undefined);
   const pending = !!navigation?.window.pending;
   const retained = !!(editions?.ok && editions.admitted && (pending || failure));
+  if (
+    overview &&
+    !pending &&
+    !failure &&
+    editions?.ok &&
+    editions.admitted &&
+    !editions.rows.length &&
+    !editions.next &&
+    editions.caughtUp &&
+    !navigation?.window.address.cursor
+  )
+    return null;
   return (
-    <section
+    <OverviewSection
+      headingId={heading}
+      headingProps={{ tabIndex: -1 }}
+      title={m.subject_editions({}, o)}
       data-slot="music-album-editions"
       data-retained-page={retained || undefined}
       aria-busy={pending}
-      className="min-w-0 space-y-3"
     >
-      <ContentItemHeading
-        level={2}
-        tabIndex={-1}
-        className="text-xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        {m.subject_editions({}, o)}
-      </ContentItemHeading>
       {failure ? (
         <p role="alert">
           {failure.reason === 'withheld'
@@ -239,10 +265,17 @@ function EditionList({
       ) : !editions?.ok ? null : !editions.admitted ? (
         <p role="status">{m.album_tracks_unconfigured({}, o)}</p>
       ) : editions.rows.length ? (
-        <ul className="min-w-0 divide-y divide-border">
-          {editions.rows.map((row) => {
-            const label =
-              row.summary?.label?.value || row.label || (row.summary ? m.subject_value_unlabelled({}, o) : undefined);
+        <MusicList
+          key={navigation?.window.address.cursor ?? ''}
+          rows={editions.rows}
+          label={m.subject_editions({}, o)}
+          locale={locale}
+          limit={3}
+        >
+          {(row) => {
+            const label = row.summary
+              ? row.summary.label?.value || row.label || m.subject_value_unlabelled({}, o)
+              : undefined;
             return (
               <ListRow
                 key={`${row.subject}:${row.statement}`}
@@ -251,7 +284,7 @@ function EditionList({
                 {label ? (
                   <>
                     <ListRowLink
-                      href={subjectHref({ id: row.subject, label }, locale).href}
+                      href={contextHref(subjectHref({ id: row.subject, label }, locale).href, overview?.realm)}
                       className="inset-0"
                       target="_blank"
                       rel="noopener"
@@ -271,24 +304,29 @@ function EditionList({
                 )}
               </ListRow>
             );
-          })}
-        </ul>
+          }}
+        </MusicList>
       ) : (
-        <p role="status">{m.music_context_empty_page({}, o)}</p>
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.music_context_empty_page({}, o)}
+        </p>
       )}
       {editions?.ok && editions.admitted ? (
         <>
-          <p role="status" className="text-sm text-muted-foreground">
+          <p role="status" className={editions.caughtUp ? 'sr-only' : 'text-sm text-muted-foreground'}>
             {editions.caughtUp ? m.album_tracks_current({}, o) : m.work_parts_pending({}, o)}
           </p>
-          {!editions.next ? <p className="text-sm text-muted-foreground">{m.album_tracks_complete({}, o)}</p> : null}
-          {editions.rows.length ? (
-            <p className="text-sm text-muted-foreground">{m.album_tracks_return({}, o)}</p>
-          ) : null}
+          {editions.rows.length ? <p className="sr-only">{m.album_tracks_return({}, o)}</p> : null}
         </>
       ) : null}
       {navigation ? (
-        <div className="flex min-w-0 flex-wrap gap-3">
+        <div
+          className={
+            navigation.window.history.length || (editions?.ok && editions.next) || failure?.reason === 'unavailable'
+              ? 'flex min-w-0 flex-wrap gap-3'
+              : 'hidden'
+          }
+        >
           <Button
             type="button"
             variant="outline"
@@ -311,6 +349,7 @@ function EditionList({
             type="button"
             variant="outline"
             className={actionClass}
+            hidden={failure?.reason !== 'unavailable'}
             disabled={pending || failure?.reason !== 'unavailable'}
             onClick={(event) => navigation.move('retry', event.detail === 0 ? event.currentTarget : undefined)}
           >
@@ -322,7 +361,7 @@ function EditionList({
           {m.music_context_retry_page({}, o)}
         </Button>
       ) : null}
-    </section>
+    </OverviewSection>
   );
 }
 
@@ -361,17 +400,13 @@ export function MusicAlbumReader({
     ...(loading ? { loading } : {}),
   });
   const o = options(locale);
+  const inSubject = useContext(OverviewContext)?.subject === publicRead?.subject.id;
   return (
-    <article data-slot="music-album-reader" className="min-w-0 space-y-6 [overflow-wrap:anywhere]">
-      <header className="min-w-0 space-y-2">
-        <ContentItemHeading level={2} className="text-xl font-semibold">
-          <span lang={visit.grain.lang ?? undefined}>{visit.grain.text}</span>
-        </ContentItemHeading>
-      </header>
+    <article data-slot="music-album-reader" className="min-w-0 space-y-8 [overflow-wrap:anywhere]">
       {visit.state !== 'ready' && visit.state !== 'empty' ? (
         <p role={visit.state === 'loading' ? 'status' : 'alert'}>{stateCopy(visit.state, locale, 'music')}</p>
       ) : null}
-      {visit.state === 'empty' ? <p role="status">{stateCopy('empty', locale, 'music')}</p> : null}
+      {visit.state === 'empty' && !inSubject ? <p role="status">{stateCopy('empty', locale, 'music')}</p> : null}
       {onRetry && visit.state !== 'ready' && visit.state !== 'loading' ? (
         <Button type="button" variant="outline" className={actionClass} onClick={onRetry}>
           {m.catalogue_create_retry({}, o)}
@@ -386,21 +421,25 @@ export function MusicAlbumReader({
         />
       ) : null}
       {publicRead && visit.state === 'ready' ? (
-        <ProfileReaderGroups
-          groups={visit.groups}
-          read={publicRead}
-          locale={locale}
-          link={link}
-          titles={(id) => groupTitle(id, locale)}
-        />
+        <AlbumFacts groups={visit.groups} read={publicRead} locale={locale} link={link} />
       ) : null}
-      <ProfileBoundNotes bounds={visit.bounds} locale={locale} />
-      {visit.correction ? (
+      <ProfileBoundNotes
+        bounds={visit.bounds.flatMap((bound) => {
+          const label =
+            bound.property === 'schema:releaseOf'
+              ? m.subject_editions({}, o)
+              : visit.groups.flatMap((group) => group.fields).find((field) => field.property === bound.property)?.label
+                  .text;
+          return label ? [{ ...bound, property: label }] : [];
+        })}
+        locale={locale}
+      />
+      {!inSubject && visit.correction ? (
         <div className="flex min-w-0 flex-wrap gap-3">
           <AlbumProfileEntry id={visit.correction.id} label={visit.grain.text} locale={locale} />
         </div>
       ) : null}
-      <ProfileSourceList sources={visit.sources} locale={locale} />
+      {!inSubject && <ProfileSourceList sources={visit.sources} locale={locale} />}
     </article>
   );
 }

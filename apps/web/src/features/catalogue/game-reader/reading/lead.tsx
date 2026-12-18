@@ -2,72 +2,80 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { cn } from '@rezics/ui/utils';
 
 export const GameLeadMediaContext = createContext<ReactNode>(null);
+export const GamePlayContext = createContext<ReactNode>(null);
 
-/** On phones read the game identity before media. The desktop stage shares a row with the promotional rail. */
+/** A release uses the ordinary subject artwork rail, alongside the purchase and library controls. */
+export function GameReleaseAction() {
+  return useContext(GamePlayContext);
+}
+
+/** The selected screenshot doubles as the work artwork. A supplied cover fills the same space without a gallery. */
 export function GameLeadLayout({
   title,
   portrait,
-  fallbackPortrait,
   identity,
   summary,
   rating,
   actions,
-  children,
+  menu,
+  tags,
 }: {
   title: ReactNode;
   portrait: ReactNode;
-  fallbackPortrait?: ReactNode;
   identity: ReactNode;
   summary?: ReactNode;
   rating?: ReactNode;
   actions: ReactNode;
-  children?: ReactNode;
+  menu?: ReactNode;
+  tags?: ReactNode;
 }) {
-  const media = useContext(GameLeadMediaContext);
+  const media = useContext(GameLeadMediaContext) ?? portrait;
+  const play = useContext(GamePlayContext);
   return (
-    <header id="subject-identity" data-slot="subject-header" data-game-lead="" className="min-w-0 space-y-4">
+    <header
+      id="subject-identity"
+      data-slot="subject-header"
+      data-game-lead=""
+      className={cn(
+        'grid min-w-0 items-start gap-y-4 pt-3 wrap-anywhere [reading-flow:grid-rows] sm:pt-5',
+        media
+          ? 'lg:grid-cols-[minmax(0,1.32fr)_minmax(22rem,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-8 xl:gap-x-10'
+          : 'max-w-3xl',
+      )}
+    >
+      <div className={cn('flex min-w-0 items-start justify-between gap-4', media && 'lg:col-start-2')}>
+        <div className="min-w-0">{title}</div>
+        {menu}
+      </div>
       <div
-        className={cn(
-          'grid min-w-0 items-start gap-y-3',
-          media
-            ? 'md:grid-cols-[minmax(0,2.15fr)_minmax(15rem,1fr)] md:grid-rows-[auto_auto_1fr] md:gap-x-4'
-            : 'grid-cols-[minmax(0,6rem)_minmax(0,1fr)] gap-x-4',
-        )}
+        className={cn('contents', media && 'lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:grid lg:min-w-0 lg:gap-3')}
       >
-        <div
-          data-slot="game-lead-portrait"
-          className={cn('min-w-0', media ? 'md:col-start-2 md:row-start-2' : 'col-start-1 row-start-2')}
-        >
-          {media ? portrait : fallbackPortrait}
-        </div>
-        <div
-          className={cn('min-w-0', media ? 'md:col-span-2 md:col-start-1 md:row-start-1' : 'col-span-2 row-start-1')}
-        >
-          {title}
-        </div>
-        <div
-          data-slot="subject-identity"
-          className={cn(
-            'grid min-w-0 gap-3 text-sm [overflow-wrap:anywhere]',
-            media ? 'md:col-start-2 md:row-start-3' : 'col-start-2 row-start-2',
-          )}
-        >
-          <div className="min-w-0 md:order-3">{identity}</div>
-          {summary ? <div className="min-w-0 md:order-1">{summary}</div> : null}
-          {rating ? <div className="min-w-0 md:order-2">{rating}</div> : null}
-        </div>
-        {media ? (
-          <div data-slot="game-lead-media" className="min-w-0 md:col-start-1 md:row-span-2 md:row-start-2">
+        {media && (
+          <div data-slot="game-lead-media" className="min-w-0">
             {media}
           </div>
-        ) : null}
-      </div>
-      {actions ? (
-        <div data-slot="subject-primary-actions" className="min-w-0 border-y border-border py-2">
+        )}
+        <div
+          data-slot="subject-primary-actions"
+          className="order-last flex min-w-0 flex-wrap items-center justify-center gap-2 empty:hidden [&_section:has([data-add-to-collection])]:grid-cols-2 [&_[data-slot=subject-library-options]]:col-span-full [&_[data-slot=book-library-save-result]]:col-span-full [&_[data-subject-labels]]:col-span-full"
+        >
           {actions}
         </div>
-      ) : null}
-      {children}
+      </div>
+      <div
+        data-slot="subject-identity"
+        className={cn('flex min-w-0 flex-col gap-4 [reading-flow:flex-visual]', media && 'lg:col-start-2')}
+      >
+        <div className="min-w-0 space-y-3 empty:hidden">
+          {identity}
+          {rating}
+        </div>
+        <div className="min-w-0 space-y-3 text-[0.9375rem] leading-relaxed empty:hidden max-lg:order-last">
+          {summary}
+          {tags}
+        </div>
+        {play}
+      </div>
     </header>
   );
 }

@@ -48,8 +48,8 @@ function RecordingReaderRecovery({ scenario = 'failed' }: { scenario?: Scenario 
 }
 
 const meta = {
-  title: 'Subjects/Music/Recording Reader Recovery',
-  id: 'pages-catalogue-recording-reader-recovery',
+  title: 'Subjects/Music/Recording Recovery',
+  id: 'pages-catalogue-recording-details-recovery',
   component: RecordingReaderRecovery,
   parameters: {
     layout: 'fullscreen',

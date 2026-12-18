@@ -141,12 +141,14 @@ export const IndependentStreamRetryAndPrevious: Story = {
     await canvas.findAllByRole('button', { name: new RegExp(m.music_release_inspect()) });
     const inverse = canvasElement.querySelector<HTMLButtonElement>('[data-stream-key="inverse:wdt:P361"]');
     if (!inverse) throw new Error('Missing inverse recording stream');
+    const toggle = inverse.closest('details')?.querySelector('summary');
+    if (toggle) await userEvent.click(toggle);
     await userEvent.click(inverse);
     await canvas.findByText(m.music_release_window_unavailable());
     await expect(canvasElement.querySelectorAll('[data-slot="music-release-row"]').length).toBe(2);
     await userEvent.click(canvas.getByRole('button', { name: m.album_tracks_retry() }));
     await canvas.findByText(m.album_tracks_complete());
-    await expect(canvas.getByRole('button', { name: m.album_tracks_previous() })).toBeDisabled();
+    await expect(canvas.queryByRole('button', { name: m.album_tracks_previous() })).toBeNull();
     await expect(canvasElement.querySelectorAll('[data-slot="music-release-row"]')).toHaveLength(1);
     await expect(inverse).toHaveAttribute('aria-pressed', 'true');
   },

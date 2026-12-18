@@ -1,5 +1,6 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
+import { discoveryArtwork } from './manga-anime-discovery-artwork';
 import synopsis from './book-synopsis.json';
 import history from './book-history.json';
 import {
@@ -331,6 +332,8 @@ const short = subject(bookShort.id, 'schema:Book', bookShort.label, [bookStateme
 short.descriptions.en = bookShortSynopsis;
 const long = structuredClone(primary);
 long.id = bookLong.id;
+// The long-title sample is an alternative presentation of the first novel.
+delete long.statements['wdt:P179'];
 long.statements['schema:contributor'] = long.statements['schema:contributor']!.slice(0, 3);
 for (const row of Object.values(long.statements).flat()) row.id = bookId(assertion++);
 long.statements['schema:abstract']![0]!.value = {
@@ -476,6 +479,11 @@ const volumeCovers = new Map(
     ),
   ),
 );
+const sequelArtwork = new Map([
+  [bookId(300), discoveryArtwork('0193c100-0001-7000-8000-000000000003', '#29485f')],
+  [bookId(301), discoveryArtwork('0193c100-0001-7000-8000-000000000001', '#c3503c')],
+  [bookId(302), discoveryArtwork('0193c100-0001-7000-8000-000000000008', '#34473f')],
+]);
 export function bookSummary(id: string, locale = 'en'): LabelledSummary {
   const item = bookSubjectMap.get(id)!;
   const language = item.labels[locale] ? locale : 'en';
@@ -493,7 +501,8 @@ export function bookSummary(id: string, locale = 'en'): LabelledSummary {
     label: { value: item.labels[language]!, language },
     creativeWork,
     cover:
-      creativeWork &&
+      sequelArtwork.get(id) ??
+      (creativeWork &&
       !similarIds.has(id) &&
       id !== bookSparse.id &&
       id !== bookShort.id &&
@@ -520,7 +529,7 @@ export function bookSummary(id: string, locale = 'en'): LabelledSummary {
               },
             },
           }
-        : null,
+        : null),
   };
 }
 export function bookSubjectRead(

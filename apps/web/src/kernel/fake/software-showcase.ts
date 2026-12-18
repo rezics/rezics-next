@@ -238,9 +238,16 @@ function subjectRead(target: Item, locale: string): SubjectRead {
                 : []),
               fieldnotesLastParagraph,
             ].join('\n\n'),
+            'zh-Hant': '把野外觀察整理成桌面筆記，依日期、地點與相片回顧每一趟旅程。',
             ja: '野外での観察記録をまとめるデスクトップ用ノートです。日付、場所、写真を記録できます。',
           }
-        : {},
+        : release === fieldnotesCurrent
+          ? {
+              en: 'Fieldnotes 2.4 brings a new notebook archive, a winter map palette and Traditional Chinese menus. Star an observation to find it again on your next walk.',
+              'zh-Hant':
+                'Fieldnotes 2.4 新增筆記封存庫、冬季地圖配色與繁體中文選單。為觀察紀錄加上星號，下次散步時就能輕鬆找到。',
+            }
+          : {},
       statements: grouped,
       relationCounts: Object.fromEntries(
         Object.entries(grouped)
@@ -267,17 +274,18 @@ function subjectRead(target: Item, locale: string): SubjectRead {
       types: [type, ...definitions.types[type]!.bases],
       label: { language: label.lang ?? 'en', value: label.text },
       creativeWork: false,
-      cover: rich
-        ? {
-            media: fieldnotesIcon,
-            width: 320,
-            height: 320,
-            placeholder: { thumbhash: '', color: '#075056' },
-            variants: [{ format: 'webp', width: 320 }],
-            focalPoint: null,
-            credit: { ...credit, via: { ...credit.via, name: 'Fieldnotes icon' } },
-          }
-        : null,
+      cover:
+        rich || release === fieldnotesCurrent
+          ? {
+              media: fieldnotesIcon,
+              width: 320,
+              height: 320,
+              placeholder: { thumbhash: '', color: '#075056' },
+              variants: [{ format: 'webp', width: 320 }],
+              focalPoint: null,
+              credit: { ...credit, via: { ...credit.via, name: 'Fieldnotes icon' } },
+            }
+          : null,
     },
   };
 }

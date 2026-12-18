@@ -134,8 +134,8 @@ function ReaderStory({ state }: { state: 'unconfigured' | 'history' | 'withheld'
 }
 
 const meta = {
-  title: 'Subjects/Organizations/Organization Reader',
-  id: 'catalogue-people-and-organizations-organization-reader',
+  title: 'Subjects/Organizations/Studio history',
+  id: 'pages-subjects-studio-history',
   component: ReaderStory,
   parameters: { layout: 'fullscreen' },
   args: { state: 'history' },

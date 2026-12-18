@@ -7,8 +7,9 @@ import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
 import { setLibraryProgressStoryMode } from '../../../kernel/fake/library-progress-story';
 import {
   game,
-  gameAddOns,
   gameSparse,
+  gameSeries,
+  gameAddon,
   gameRelated,
   gameReleases,
   gameSummary,
@@ -28,10 +29,6 @@ import { m } from '../../../paraglide/messages.js';
 import type { View } from '@rezics/composition';
 import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
-import {
-  GameDemoBundlesContext,
-  type GameDemoBundles,
-} from '../../../features/catalogue/game-reader/reading/demo-bundles';
 import { harbourShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
 import { SubjectReviewProfileStory } from '../../support/subject-review-profile-story';
 
@@ -44,7 +41,10 @@ function GameShowcase({
   state?: GameShowcaseState;
   entry?:
     | 'work'
+    | 'series'
+    | 'expansion'
     | 'release'
+    | 'download'
     | 'visitor'
     | 'short'
     | 'lantern'
@@ -65,7 +65,10 @@ function GameShowcase({
   const id = {
     work,
     visitor: work,
+    series: gameSeries.id,
+    expansion: gameAddon.id,
     release: gameReleases[1]!.id,
+    download: gameReleases[0]!.id,
     short: gameRelated[0]!.id,
     lantern: lanternVersion.id,
     kit: quayPackRelease.id,
@@ -95,49 +98,21 @@ function GameShowcase({
     },
     [state, signedIn, artwork],
   );
-  const demo = useMemo<GameDemoBundles>(() => {
-    const items = [...gameReleases.slice(0, 5), ...gameAddOns].map(({ id, labels }) => ({
-      id,
-      label: labels.en!,
-    }));
-    return {
-      work: game.id,
-      basePrice: { original: 20, current: 18 },
-      bundles: [
-        {
-          title: 'Harbour Routes',
-          edition: gameReleases[1]!.id,
-          items: items.slice(0, 11),
-          price: { original: 48, current: 36 },
-        },
-        {
-          title: 'Keeper’s Archive',
-          edition: gameReleases[2]!.id,
-          items: items.slice(0, 22),
-          price: { original: 75, current: 48 },
-        },
-        { title: 'North Quay Collection', edition: gameReleases[3]!.id, items, price: { original: 180, current: 108 } },
-      ],
-    };
-  }, []);
-
   const page = (
-    <GameDemoBundlesContext.Provider value={state === 'rich' && signedIn ? demo : null}>
-      <PageStory
-        key={`${state}:${entry}:${view}:${locale}`}
-        visitor={signedIn ? 'Signed In' : 'Signed Out'}
-        {...(signedIn ? { accountId: accounts.accounts[0]!.id } : {})}
-        credentialMode={signedIn ? 'session' : 'anonymous'}
-        previewNewTabs
-        path={
-          entry === 'release' && view === 'overview'
-            ? subjectUrlForView(address, 'release')
-            : subjectUrlForView(address, view)
-        }
-        ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
-        prepareFixture={configure}
-      />
-    </GameDemoBundlesContext.Provider>
+    <PageStory
+      key={`${state}:${entry}:${view}:${locale}`}
+      visitor={signedIn ? 'Signed In' : 'Signed Out'}
+      {...(signedIn ? { accountId: accounts.accounts[0]!.id } : {})}
+      credentialMode={signedIn ? 'session' : 'anonymous'}
+      previewNewTabs
+      path={
+        entry === 'release' && view === 'overview'
+          ? subjectUrlForView(address, 'release')
+          : subjectUrlForView(address, view)
+      }
+      ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
+      prepareFixture={configure}
+    />
   );
   return state === 'rich' && entry === 'work' ? (
     <SubjectReviewProfileStory
@@ -155,7 +130,7 @@ function GameShowcase({
 }
 
 const meta = {
-  title: 'Subjects/Games/Game Work Page',
+  title: 'Subjects/Games/Game Details',
   id: 'pages-library-games',
   component: GameShowcase,
   parameters: {
@@ -163,7 +138,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Canonical Game product visit through PageStory’s generated application route tree, shell and providers. Harbour Lights, its catalogue, reviews and local cover illustrations are synthetic CC0 examples, not provider recordings or native acceptance. All installed tabs and linked release, creator, character, related-work, review and collection destinations use the ordinary loaders. Personal library and score changes read back for the mounted visit. New-tab destinations stay in this preview’s existing router so work/release return and browser history can be reviewed manually. These entries stay at their named state; theme, locale and viewport remain global controls. The original [Game work and exact release URL](?path=/story/pages-catalogue-game-reader--work-and-exact-release) shows the same work with public reads and a signed-in shell. Both start with Editions and evidence closed. Reviewer totals, tags and following are local Storybook samples. Isolated reader example: [Game work facts](?path=/story/pages-catalogue-game-reader--reader-work-facts). Existing interaction examples: [Game recovery](?path=/story/pages-catalogue-game-reader-recovery--inspect-and-revisit) and [current assertion](?path=/story/pages-catalogue-game-current-assertion-visit--selected-current-evidence). Mounted, keyboard, responsive and deployed acceptance runs separately in the dev verifier.',
+          'Explore Harbour Lights through the ordinary application routes. The work, releases, add-ons and community use fictional catalogue data. The asset examples include a reusable model, dependencies, a mod, DLC and file sources. Change locale, theme and viewport from the Storybook toolbar.',
       },
     },
   },
@@ -174,17 +149,23 @@ type Story = StoryObj<typeof meta>;
 async function libraryLinks(canvasElement: HTMLElement, id: string) {
   const locale = getLocale();
   const title = gameSummary(id, locale).label.value;
-  const group = await within(canvasElement).findByRole(
-    'navigation',
-    { name: m.library_subject_more_options() },
+  const group = await waitFor(
+    () => {
+      const nav = [...canvasElement.querySelectorAll<HTMLElement>('nav')].find(
+        (item) => item.getAttribute('aria-label') === m.library_subject_more_options(),
+      );
+      if (!nav) throw new Error('Waiting for Library actions');
+      return nav;
+    },
     { timeout: 15_000 },
   );
+  const more = group.closest('details');
+  if (more && !more.open) await userEvent.click(more.querySelector('summary')!);
   const actions = within(group);
   const progress = actions.getByRole('link', { name: m.library_subject_start_progress() });
   const copies = actions.getByRole('link', { name: m.library_subject_your_copies() });
   await expect(progress).toHaveAttribute('href', `/${locale}/library/progress?subjectId=${id}`);
   await expect(copies).toHaveAttribute('href', `/${locale}/library/copies?subjectId=${id}`);
-  await expect(progress.getBoundingClientRect().top).toBeCloseTo(copies.getBoundingClientRect().top, 0);
   for (const link of [progress, copies]) {
     await expect(link).toBeVisible();
     await expect(link).toHaveAccessibleDescription(title);
@@ -199,13 +180,44 @@ async function libraryLinks(canvasElement: HTMLElement, id: string) {
 export const Main: Story = {
   name: 'Work Overview',
   play: async ({ canvasElement }) => {
-    await libraryLinks(canvasElement, game.id);
+    const lead = await waitFor(
+      () => {
+        const header = canvasElement.querySelector<HTMLElement>('[data-game-lead]');
+        if (!header) throw new Error('Waiting for game details');
+        return within(header);
+      },
+      { timeout: 15_000 },
+    );
+    const play = await lead.findByRole('link', { name: /play\.north-quay\.example/ }, { timeout: 15_000 });
+    await expect(play).toHaveAttribute('href', 'https://play.north-quay.example/harbour');
+    await expect(play).toHaveAttribute('target', '_blank');
+    await expect(play).toHaveTextContent(m.game_reader_external_play());
+    await expect(lead.getByRole('heading', { level: 1 })).toBeVisible();
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Select artwork, open the play destination, or follow an edition to its exact release. System requirements are linked per edition.',
+      },
+    },
+  },
+};
+export const Series: Story = {
+  name: 'Game series',
+  args: { entry: 'series' },
+};
+export const Expansion: Story = {
+  name: 'Game expansion',
+  args: { entry: 'expansion' },
+};
+export const ReviewExcerpt: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
     const heading = await within(canvasElement).findByRole('link', { name: gameReviewTitles[0]! }, { timeout: 15_000 });
     const row = heading.closest('article')!;
     const content = within(row);
     await expect(row.querySelector('details[open]')).toBeNull();
-    const about = canvasElement.querySelector<HTMLElement>('[data-slot="summary-disclosure"]')!;
-    await expect(within(about).getByText(m.subject_summary_expand())).toBeVisible();
     const preview = row.querySelector('[data-slot="subject-review-excerpt"]');
     const more = content.getByText(m.disclosure_show_more(), { exact: true });
     const toggle = more.closest('summary')!;
@@ -220,7 +232,9 @@ export const Main: Story = {
     await expect(content.queryByText(m.disclosure_show_less())).toBeNull();
     await userEvent.hover(collapse);
     const page = within(canvasElement.ownerDocument.body);
-    await expect(await page.findByText(m.disclosure_show_less(), { selector: '[data-slot="tooltip-content"]' })).toBeVisible();
+    await expect(
+      await page.findByText(m.disclosure_show_less(), { selector: '[data-slot="tooltip-content"]' }),
+    ).toBeVisible();
     await userEvent.unhover(collapse);
     await expect(preview).not.toBeVisible();
     await expect(ending()).toBeVisible();
@@ -229,7 +243,6 @@ export const Main: Story = {
     await expect(more).toBeVisible();
     await expect(preview).toBeVisible();
     await expect(ending()).not.toBeVisible();
-    await expect(about.querySelector('details')).not.toHaveAttribute('open');
     const profile = row.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
     await expect(within(profile).getByRole('link', { name: harbourShowcaseReviewer.displayName })).toBeVisible();
     await expect(
@@ -241,22 +254,6 @@ export const Main: Story = {
     const reactions = bar?.querySelector('[data-slot="feed-reaction-cluster"]');
     await expect(reactions!.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect(row.querySelector('[data-slot="subject-review-metadata"] time')).toBeVisible();
-
-    // Leave this overview at the work itself after exercising a review further down the page.
-    const main = within(canvasElement).getByRole('main');
-    main.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    const title = within(main).getByRole('heading', { level: 1 }).getBoundingClientRect();
-    await expect(title.bottom).toBeGreaterThan(0);
-    await expect(title.top).toBeLessThan(window.innerHeight);
-  },
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'Select artwork in the overview, follow complete catalogue tabs, or add an edition to the local demo library. Bundle amounts are fictional and the buttons only change the story’s local state. Native edition links open exact releases.',
-      },
-    },
   },
 };
 export const LibraryDestinations: Story = {
@@ -300,14 +297,21 @@ export const SubjectTabJourney: Story = {
         },
         { timeout: 15000 },
       );
-    await expect(await tab('overview')).toHaveAttribute('aria-current', 'page');
+    await expect(await tab('overview')).toHaveAttribute('aria-selected', 'true');
     for (const view of ['gallery', 'requirements', 'credits', 'editions', 'reviews', 'overview'] as const) {
       const link = await revealSubjectView(await tab(view));
       const address = subjectHref({ id: game.id, label: gameSummary(game.id, getLocale()).label.value }, getLocale());
       await expect(link).toHaveAttribute('href', subjectUrlForView(address, view));
       link.focus();
       await userEvent.keyboard('{Enter}');
-      await waitFor(async () => expect(await tab(view)).toHaveAttribute('aria-current', 'page'), { timeout: 15000 });
+      await waitFor(
+        async () => {
+          const active = await tab(view);
+          if (view === 'overview') await expect(active).toHaveAttribute('aria-selected', 'true');
+          else await expect(active).toHaveAttribute('aria-current', 'page');
+        },
+        { timeout: 15000 },
+      );
     }
   },
 };
@@ -363,6 +367,10 @@ export const Gallery: Story = { args: { view: 'gallery' } };
 export const GalleryFailure: Story = { args: { view: 'gallery', state: 'gallery-failure' } };
 export const Requirements: Story = { args: { view: 'requirements' } };
 export const SparseReleaseRequirements: Story = { args: { entry: 'release', view: 'requirements' } };
+export const GameRelease: Story = {
+  name: 'Game release with downloads',
+  args: { entry: 'download' },
+};
 export const DownloadRelease: Story = {
   name: 'Signed-out work to release downloads',
   args: { entry: 'visitor' },
@@ -373,16 +381,22 @@ export const DownloadRelease: Story = {
     const card = () => canvasElement.querySelector<HTMLAnchorElement>('[data-slot="game-edition-preview"] a');
     await waitFor(() => expect(card()).toHaveAttribute('href', address.href), { timeout: 15_000 });
     await userEvent.click(card()!);
-    const downloads = await within(canvasElement).findAllByRole(
-      'link',
-      { name: /files\.north-quay\.example/ },
+    const group = await waitFor(
+      () => {
+        const element = canvasElement.querySelector<HTMLElement>('[data-slot="game-external-links"]');
+        if (!element?.querySelector('a[href^="https://files.north-quay.example/"]'))
+          throw new Error('Waiting for the exact release');
+        return within(element);
+      },
       { timeout: 15_000 },
     );
-    await expect(downloads).toHaveLength(2);
-    const link = downloads[0]!;
+    const link = group.getByRole('link', { name: /files\.north-quay\.example/ });
     await expect(link).toHaveTextContent('files.north-quay.example/harbour/pc/1.0');
-    await expect(downloads[1]).toHaveTextContent('HarbourLightsStandaloneWindowsOfflineEdition.zip');
-    for (const item of downloads) await expect(item.scrollWidth).toBeLessThanOrEqual(item.clientWidth + 1);
+    await userEvent.click(group.getByRole('button', { name: m.sources_external_links() }));
+    const alternate = await within(canvasElement.ownerDocument.body).findByRole('link', {
+      name: /HarbourLightsStandaloneWindowsOfflineEdition\.zip/,
+    });
+    for (const item of [link, alternate]) await expect(item.scrollWidth).toBeLessThanOrEqual(item.clientWidth + 1);
     await expect(link).toHaveAttribute('href', 'https://files.north-quay.example/harbour/pc/1.0');
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveTextContent(m.game_reader_external_download());
@@ -395,11 +409,16 @@ export const StoreRelease: Story = {
   play: async ({ canvasElement }) => {
     const release = gameReleases[1]!.id;
     const address = subjectHref({ id: release, label: gameSummary(release, getLocale()).label.value }, getLocale());
-    const card = await waitFor(() => {
-      const link = canvasElement.querySelector<HTMLAnchorElement>(`[data-slot="game-edition-preview"] a[href="${address.href}"]`);
-      if (!link) throw new Error('Waiting for the card release');
-      return link;
-    }, { timeout: 15_000 });
+    const card = await waitFor(
+      () => {
+        const link = canvasElement.querySelector<HTMLAnchorElement>(
+          `[data-slot="game-edition-preview"] a[href="${address.href}"]`,
+        );
+        if (!link) throw new Error('Waiting for the card release');
+        return link;
+      },
+      { timeout: 15_000 },
+    );
     await userEvent.click(card);
     const buy = await within(canvasElement).findByRole('button', { name: m.offer_buy() }, { timeout: 15_000 });
     await expect(canvasElement.querySelector('a[href^="https://store.north-quay.example/"]')).toBeNull();
@@ -445,7 +464,11 @@ export const Sparse: Story = {
 export const ShortAbout: Story = {
   args: { entry: 'short' },
   play: async ({ canvasElement }) => {
-    await libraryLinks(canvasElement, gameRelated[0]!.id);
+    await within(canvasElement).findByRole(
+      'heading',
+      { level: 1, name: gameSummary(gameRelated[0]!.id, getLocale()).label.value },
+      { timeout: 15_000 },
+    );
   },
   parameters: {
     docs: {

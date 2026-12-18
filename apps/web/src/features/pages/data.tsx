@@ -5,7 +5,9 @@ import { subjectPurchaseChannels } from './subject-purchase-channels';
 import { ReadingDomainContext } from './reading-overview';
 import { FactRow, FactRows, FactValue } from './fact-rows';
 import { detailFieldLabel, SubjectEncyclopedia } from './subject-encyclopedia';
-import { BookOverviewLead, BookPublication, bookCreditProperties } from './book-overview';
+import { SubjectDetailLead } from './subject-detail-lead';
+import { FollowTargetControl } from '../../library/follow-target-control';
+import { BookPublication, bookCreditProperties } from './book-overview';
 import { cn } from '@rezics/ui/utils';
 import { SOURCE_TAG_WEIGHT_PROPERTIES } from '../catalogue/source-tag-weight';
 import { SubjectListPreview } from './subject-list-preview';
@@ -49,14 +51,10 @@ import { ScreenReadingBinding } from './screen-reading-binding';
 import { CharacterReadingBinding } from './character-reading-binding';
 import { SubjectPageCover } from './subject-page-cover';
 import { SubjectArtwork, SubjectArtworkBoundary, SubjectArtworkDisclosure } from '../catalogue/subject-artwork/view';
-import { GameLeadLayout } from '../catalogue/game-reader/reading/lead';
+import { gameReleaseType } from '../catalogue/game-reader/external';
+import { GameLeadLayout, GameReleaseAction } from '../catalogue/game-reader/reading/lead';
 import { GameLeadFacts } from '../catalogue/game-reader/reading/presentation';
-import {
-  SoftwareDeveloperLine,
-  SoftwareOverview,
-  SoftwareProjectAction,
-  SoftwareSecondaryActions,
-} from '../catalogue/software-overview/view';
+import { SoftwareDeveloperLine, SoftwareProjectAction } from '../catalogue/software-overview/view';
 import type { SoftwareOverviewReading } from '../catalogue/software-overview/model';
 import { CharacterRelationshipsSlot, SubjectPurchaseSlot } from './subject-slots';
 import { candidateContext } from '../catalogue/candidate-context';
@@ -151,7 +149,22 @@ type Options = {
   naturalDates?: boolean;
   literaryOverview?: boolean;
   software?: SoftwareOverviewReading | undefined;
-  gameLead?: ReturnType<typeof pageText> | undefined;
+  detailLead?:
+    | {
+        family: string;
+        typeLabel: string | undefined;
+        summary: ReactNode;
+        tags: ReactNode;
+        destinations: ReactNode;
+        menu: ReactNode;
+        creditsHref: string | undefined;
+        reviewCount: ReactNode;
+        follow: boolean;
+        showScore: boolean;
+        showLibrary: boolean;
+        showRatings(): void;
+      }
+    | undefined;
   bookLead?:
     | {
         audience: ReactNode;
@@ -202,15 +215,6 @@ const PageContext = createContext<{
   agentHeader: boolean;
   sources: Sources | null;
   link: PageLink;
-  gameLead?: { summaryId: string; text: string };
-  software?: {
-    destinations?: ReactNode;
-    afterAbout?: ReactNode;
-    reading: SoftwareOverviewReading;
-    summaryId: string;
-    related: Related;
-    reader: Reader;
-  };
 }>({
   locale: 'en',
   messages: {
@@ -400,7 +404,7 @@ function bookCreators(read: SubjectRead, options: Options): Creator[] {
   });
 }
 
-function BookByline({
+function CreatorByline({
   creators,
   locale,
   creditsHref,
@@ -457,6 +461,35 @@ function CreditList({ creators }: { creators: Creator[] }) {
   );
 }
 
+export function SubjectCoverCorrection({ read, title, locale }: { read: SubjectRead; title: string; locale: string }) {
+  const { subject, summary } = read;
+  // The selected cover is intentionally omitted from the fact list. Keep its own
+  // correction reachable, without borrowing the representative edition's image.
+  const image =
+    subject.context === candidateContext && summary?.cover
+      ? subject.statements['schema:image']?.find(
+          (statement) =>
+            statement.value.type === 'value' &&
+            statement.value.content === summary.cover?.media &&
+            statement.qualifiers.every(
+              (part) =>
+                part.property.id !== 'rezics:imageRole' ||
+                (part.value.type === 'value' && part.value.content === 'cover'),
+            ),
+        )
+      : undefined;
+  return image ? (
+    <StatementCorrectionLink
+      id={subject.id}
+      title={title}
+      statement={image.id}
+      property="schema:image"
+      datatype="media"
+      locale={locale}
+    />
+  ) : null;
+}
+
 function subjectHeader(
   read: SubjectRead,
   creators: Creator[],
@@ -466,7 +499,7 @@ function subjectHeader(
 ) {
   const { subject, summary } = read;
   const software = options.software?.subject === subject.id ? options.software : undefined;
-  const gameLead = options.subject === subject.id ? options.gameLead : undefined;
+  const detail = options.subject === subject.id ? options.detailLead : undefined;
   const original = originalLanguage(subject);
   const selected = options.contentLanguage ? pickText(subject.labels, options.contentLanguage, original) : undefined;
   const label = selected?.text
@@ -496,35 +529,13 @@ function subjectHeader(
     ...coverSubject(subject.id, title, summary, subject.type),
     ...(creators[0] ? { byline: creators[0].name } : {}),
   };
-  // The selected cover is intentionally omitted from the fact list. Keep its own
-  // correction reachable, without borrowing the representative edition's image.
-  const image =
-    options.subject === subject.id && subject.context === candidateContext && summary?.cover
-      ? subject.statements['schema:image']?.find(
-          (statement) =>
-            statement.value.type === 'value' &&
-            statement.value.content === summary.cover?.media &&
-            statement.qualifiers.every(
-              (part) =>
-                part.property.id !== 'rezics:imageRole' ||
-                (part.value.type === 'value' && part.value.content === 'cover'),
-            ),
-        )
-      : undefined;
-  const headerActions = image ? (
+  const headerActions = (
     <>
       {options.headerActions}
-      <StatementCorrectionLink
-        id={subject.id}
-        title={title}
-        statement={image.id}
-        property="schema:image"
-        datatype="media"
-        locale={options.locale}
-      />
+      {!detail && options.subject === subject.id && (
+        <SubjectCoverCorrection read={read} title={title} locale={options.locale} />
+      )}
     </>
-  ) : (
-    options.headerActions
   );
   const cover = (size: 'sm' | 'md' | 'lg' | 'fill', ratio?: CoverRatio) => (
     <SubjectPageCover
@@ -543,7 +554,7 @@ function subjectHeader(
       {...(software || size === 'lg' || size === 'fill' ? { priority: true } : { decorative: true })}
     />
   );
-  const facts = [options.frame.typeLabel, date].filter(Boolean);
+  const facts = [options.frame.typeLabel || detail?.typeLabel, date].filter(Boolean);
   const literary = options.literaryOverview && options.subject === subject.id;
   const purchase = options.subject === subject.id && (
     <SubjectPurchaseSlot
@@ -558,12 +569,13 @@ function subjectHeader(
           options.reader.spoilerLevel,
         ),
       }}
-      region={literary ? 'public' : 'both'}
+      region={literary || detail ? 'public' : 'both'}
     />
   );
   if (literary && options.bookLead) {
     return (
-      <BookOverviewLead
+      <SubjectDetailLead
+        family="book"
         menu={options.bookLead.menu}
         identity={
           <>
@@ -582,7 +594,7 @@ function subjectHeader(
               </p>
             )}
             {creators.length > 0 && (
-              <BookByline creators={creators} locale={options.locale} creditsHref={options.bookLead.creditsHref} />
+              <CreatorByline creators={creators} locale={options.locale} creditsHref={options.bookLead.creditsHref} />
             )}
             <WorkRatingHeadline
               locale={options.locale}
@@ -612,7 +624,7 @@ function subjectHeader(
         <CharacterRelationshipsSlot
           context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale, label: title }}
         />
-      </BookOverviewLead>
+      </SubjectDetailLead>
     );
   }
   const byline =
@@ -627,58 +639,89 @@ function subjectHeader(
         {creators[0]?.role?.text && <span lang={creators[0].role.lang}> ({creators[0].role.text})</span>}
       </>
     ) : null;
-  if (software) {
-    return (
-      <header
-        id="subject-identity"
-        data-slot="subject-header"
-        data-subject-family="software"
-        className="mx-auto flex w-[90%] min-w-0 flex-wrap items-center justify-center gap-4 py-6 sm:flex-none! sm:justify-start sm:gap-6 sm:py-8 2xl:w-[min(100%,64rem)]"
-      >
-        {coverOf(summary) && <div className="size-24 shrink-0 sm:m-2 sm:size-32">{cover('fill')}</div>}
-        <div
-          data-slot="subject-identity"
-          className="min-w-0 basis-full space-y-2 text-center sm:flex-1 sm:basis-64 sm:text-start"
+  if (detail) {
+    const heading = (
+      <>
+        <h1
+          lang={label.lang}
+          className={cn(
+            'font-sans font-semibold leading-tight tracking-tight text-balance wrap-anywhere',
+            title.length > 50 ? 'text-xl sm:text-3xl lg:text-4xl' : 'text-[1.75rem] sm:text-4xl lg:text-[2.5rem]',
+          )}
         >
-          <h1
-            lang={label.lang}
-            className="font-sans text-3xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-4xl"
-          >
-            {title}
-          </h1>
-          <SoftwareDeveloperLine subject={subject.id}>{byline}</SoftwareDeveloperLine>
-          <SoftwareSecondaryActions locale={options.locale}>{headerActions}</SoftwareSecondaryActions>
-        </div>
-        <div
-          data-slot="subject-primary-actions"
-          className="flex w-full min-w-0 flex-wrap items-center justify-center gap-3 sm:ms-auto sm:w-auto sm:max-w-full"
-        >
-          <SoftwareProjectAction reading={software} locale={options.locale} />
-          {purchase}
-        </div>
-      </header>
+          {title}
+        </h1>
+        {quiet && (
+          <p lang={quiet.lang} className="text-sm wrap-anywhere text-muted-foreground">
+            {quiet.text}
+          </p>
+        )}
+      </>
     );
-  }
-  if (subject.type === 'schema:VideoGame' && options.subject === subject.id) {
+    const rating = detail.showScore && (
+      <WorkRatingHeadline locale={options.locale} reviewCount={detail.reviewCount} showRatings={detail.showRatings} />
+    );
+    const actions = (
+      <>
+        {subject.type === gameReleaseType && <GameReleaseAction />}
+        {software && <SoftwareProjectAction reading={software} locale={options.locale} />}
+        {detail.follow && <FollowTargetControl targetId={subject.id} />}
+        {detail.showLibrary && headerActions}
+        {detail.showLibrary && purchase}
+        <BookPersonalRating />
+      </>
+    );
+    const credit = creators.length > 0 && (
+      <CreatorByline creators={creators} locale={options.locale} creditsHref={detail.creditsHref} />
+    );
+    if (detail.family === 'game')
+      return (
+        <GameLeadLayout
+          title={heading}
+          menu={detail.menu}
+          portrait={coverOf(summary) ? cover('fill', '15:7') : null}
+          identity={<GameLeadFacts />}
+          summary={detail.summary}
+          tags={detail.tags}
+          rating={rating}
+          actions={actions}
+        />
+      );
+    const square = ['music', 'organization', 'platform', 'software'].includes(detail.family);
+    const wide = summary?.cover && summary.cover.width > summary.cover.height * 1.3;
+    const ratio = wide ? '16:9' : square ? '1:1' : options.frame.ratio;
     return (
-      <GameLeadLayout
-        title={
-          <h1 lang={label.lang} className="text-xl font-semibold tracking-tight md:text-[1.625rem]">
-            {title}
-          </h1>
-        }
-        portrait={cover('fill', '15:7')}
-        fallbackPortrait={cover('sm')}
-        identity={<GameLeadFacts />}
-        summary={gameLead ? <p lang={gameLead.lang}>{gameLead.text}</p> : null}
-        rating={<WorkRatingHeadline locale={options.locale} />}
-        actions={
+      <SubjectDetailLead
+        family={detail.family}
+        menu={detail.menu}
+        identity={
           <>
-            {headerActions}
-            {purchase}
+            {heading}
+            {software ? <SoftwareDeveloperLine subject={subject.id}>{byline}</SoftwareDeveloperLine> : credit}
+            {facts.length > 0 && (
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                {facts.map((fact, index) => (
+                  <span key={index}>{fact}</span>
+                ))}
+              </div>
+            )}
+            {rating}
           </>
         }
-      />
+        cover={
+          coverOf(summary) && (
+            <>
+              <div className="w-full lg:hidden">{cover('md', ratio)}</div>
+              <div className="hidden lg:block">{cover('lg', ratio)}</div>
+            </>
+          )
+        }
+        actions={actions}
+      >
+        {detail.summary}
+        {detail.tags}
+        {detail.destinations}
+      </SubjectDetailLead>
     );
   }
   return (
@@ -735,12 +778,6 @@ function subjectHeader(
           {byline && (
             <p data-slot="subject-creators" className="text-sm font-medium">
               {byline}
-            </p>
-          )}
-          {options.subject === subject.id && <WorkRatingHeadline locale={options.locale} />}
-          {gameLead && (
-            <p lang={gameLead.lang} className="max-w-prose text-sm text-pretty wrap-anywhere">
-              {gameLead.text}
             </p>
           )}
           <GameLeadFacts />
@@ -874,7 +911,13 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
     return Array.isArray(value) ? value : [];
   })();
   const software = read.subject.type === 'schema:SoftwareApplication' || read.subject.type === 'rezics:SoftwareRelease';
-  const creatorProperties = software ? SOFTWARE_CREATOR_PROPERTIES : CREATOR_PROPERTIES;
+  const creatorProperties = software
+    ? SOFTWARE_CREATOR_PROPERTIES
+    : options.detailLead?.family === 'screen'
+      ? ['schema:director', 'schema:creator', 'schema:author']
+      : options.detailLead?.family === 'music'
+        ? ['schema:byArtist', 'schema:musicBy', 'schema:performer', 'schema:contributor', ...CREATOR_PROPERTIES]
+        : CREATOR_PROPERTIES;
   const named: Record<string, Creator[]> = {};
   const dates: Record<string, ReactNode> = {};
   const bookForms: string[] = [];
@@ -1001,7 +1044,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
             const entry = Object.hasOwn(read.related, content) ? read.related[content] : undefined;
             const id = entry?.redirect ?? content;
             const name = pageText(entry?.labels, options.locale).text;
-            if (!software || name)
+            if ((!software && !options.detailLead) || name)
               (named[property] ??= []).push({
                 id: statement.id,
                 ...(software ? { role: labelFor(property) } : {}),
@@ -1194,7 +1237,10 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
   const creators =
     options.bookLead && options.subject === read.subject.id
       ? bookCreators(read, options)
-      : (named[creatorProperties.find((property) => named[property]?.length) ?? ''] ?? []).slice(0, MAX_CREATORS);
+      : (named[creatorProperties.find((property) => named[property]?.length) ?? ''] ?? []).slice(
+          0,
+          options.detailLead ? undefined : MAX_CREATORS,
+        );
   const date = dates[DATE_PROPERTIES.find((property) => property in dates) ?? ''] ?? null;
   return {
     header: subjectHeader(
@@ -1324,10 +1370,8 @@ export function PageData({
   readingView,
   reviewsHref,
   software,
-  softwareAfterAbout,
-  softwareDestinations,
   detailsHref,
-  gameLead,
+  detailLead,
   contentLanguage,
   pageSource,
   appendCoverSources,
@@ -1384,9 +1428,7 @@ export function PageData({
   readingView?: string;
   reviewsHref?: string | undefined;
   software?: SoftwareOverviewReading | undefined;
-  softwareAfterAbout?: ReactNode;
-  softwareDestinations?: ReactNode;
-  gameLead?: ReturnType<typeof pageText> | undefined;
+  detailLead?: Options['detailLead'];
   detailsHref?: string | undefined;
   /** The caller page owns its artwork and its public link sections. Equal replacements start a new visit. */
   pageSource?: object;
@@ -1493,10 +1535,10 @@ export function PageData({
     labels,
     overview: readingView === 'overview',
     detailsHref,
-    naturalDates: readingDomain !== undefined,
+    naturalDates: !!detailLead || readingDomain !== undefined,
     literaryOverview: readingDomain === 'book',
     software,
-    gameLead,
+    detailLead,
     bookLead,
     propertyLabels,
     ...(headerActions ? { headerActions } : {}),
@@ -1612,7 +1654,7 @@ export function PageData({
   const firstSummary = nodesOfType(composition.content, 'Summary')[0];
   const aboutRead = firstStatements ? nodes.get(firstStatements.id) : undefined;
   const about =
-    (!readingDomain || readingDomain === 'book') && firstStatements && firstSummary
+    !detailLead && (!readingDomain || readingDomain === 'book') && firstStatements && firstSummary
       ? {
           statements: firstStatements.id,
           bookDetails: !!bookLead,
@@ -1731,21 +1773,6 @@ export function PageData({
                   agentHeader: profile !== undefined,
                   sources,
                   link,
-                  ...(gameLead && firstSummary
-                    ? { gameLead: { summaryId: firstSummary.id, text: gameLead.text } }
-                    : {}),
-                  ...(software && firstSummary && overviewRelated
-                    ? {
-                        software: {
-                          reading: software,
-                          summaryId: firstSummary.id,
-                          related: overviewRelated,
-                          reader,
-                          destinations: softwareDestinations,
-                          afterAbout: softwareAfterAbout,
-                        },
-                      }
-                    : {}),
                   ...(zoneRatio ? { ratio: zoneRatio } : {}),
                 }}
               >
@@ -1785,27 +1812,6 @@ function SubjectHeader(props: Record<string, unknown>) {
   return useContext(PageContext).agentHeader ? null : (read?.header ?? null);
 }
 
-function SubjectSummary(props: Record<string, unknown>) {
-  const { software, gameLead, locale } = useContext(PageContext);
-  if (gameLead && gameLead.summaryId === props.id)
-    return <overview.Summary {...props} descriptionLead={gameLead.text} />;
-  if (!software || software.summaryId !== props.id) return <overview.Summary {...props} />;
-  const { reading, related, reader, destinations, afterAbout } = software;
-  return (
-    <SoftwareOverview
-      reading={reading}
-      locale={locale}
-      related={related}
-      reader={reader}
-      destinations={destinations}
-      afterAbout={afterAbout}
-    >
-      <overview.Summary {...props} />
-    </SoftwareOverview>
-  );
-}
-
-/** The rows of the named properties the subject holds, in the order the template names them. */
 function statementList(read: PreparedRead | undefined, properties: unknown, slot: string): ReactNode {
   const named = Array.isArray(properties) ? properties : [];
   const groups = named.flatMap((property) =>
@@ -1835,7 +1841,7 @@ export const dataComponents = {
   AccountPosts: accounts.AccountPosts,
   AccountThreads: accounts.AccountThreads,
   AccountCollections: accounts.AccountCollections,
-  Summary: SubjectSummary,
+  Summary: overview.Summary,
   RelationGroups: overview.RelationGroups,
   OutgoingRelations: overview.OutgoingRelations,
   Appearances: overview.Appearances,

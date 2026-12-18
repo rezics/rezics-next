@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { ReadingDomainContext } from './reading-overview';
 import { CircleX } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -120,7 +121,10 @@ export function BookRatingStars({
   const units = state.kind === 'ready' ? state.units : null;
   const score = units !== null && scale && validRatingUnits(units, scale) ? displayRating(units, scale) : null;
   const rated = score === null ? 0 : bookStars(score);
-  const label = m.subject_book_rate_label({}, options);
+  const label =
+    useContext(ReadingDomainContext) === 'book'
+      ? m.subject_book_rate_label({}, options)
+      : m.work_rating_rate({}, options);
   const marks = stars.map((star) => {
     const choice = choices?.[star - 1];
     const displayed = locked ? rated : (preview ?? rated);

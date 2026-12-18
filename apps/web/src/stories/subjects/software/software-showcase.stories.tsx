@@ -29,7 +29,7 @@ function SoftwareShowcase({
   view = 'overview',
   release = false,
   longAbout = false,
-  presentation = rich && member,
+  presentation = false,
 }: {
   rich?: boolean;
   member?: boolean;
@@ -84,6 +84,12 @@ const english = { locale: 'en' };
 const scope = ({ canvasElement }: { canvasElement: HTMLElement }) => within(canvasElement);
 const slot = ({ canvasElement }: { canvasElement: HTMLElement }, name: string) =>
   canvasElement.querySelector<HTMLElement>(`[data-slot="${name}"]`)!;
+const softwareGallery = (context: { canvasElement: HTMLElement }) =>
+  waitFor(() => {
+    const stage = slot(context, 'software-gallery');
+    expect(stage).toBeInTheDocument();
+    return stage;
+  });
 const subjectTabs = async (context: { canvasElement: HTMLElement }) =>
   within(await scope(context).findByRole('navigation', { name: m.subject_views() }));
 
@@ -91,46 +97,48 @@ const secondaryLink = (context: { canvasElement: HTMLElement }, view: 'gallery' 
   slot(context, 'view-tabs').querySelector<HTMLAnchorElement>(`a[data-view="${view}"]`)!;
 
 export const Rich: Story = {
-  globals: english,
   play: async (context) => {
     await pageReady(context);
     const canvas = scope(context);
-    await canvas.findByRole('heading', { level: 1, name: fieldnotes.label });
-    // Reader admission can replace the pending gallery. Resolve the image inside the live region.
-    const gallery = () => canvas.getByRole('region', { name: m.subject_gallery() });
+    await canvas.findByRole('heading', { level: 1, name: getLocale() === 'ja' ? '野帳ノート' : fieldnotes.label });
+    const gallery = () => slot(context, 'software-gallery');
     const first = fieldnotesScreenshots[0]!;
     const image = await waitFor(() => within(gallery()).getByRole('img', { name: new RegExp(first.caption) }));
     await expect(image).toBeVisible();
     await expect(image).toHaveAttribute('src', `/media/${first.id}/webp-960`);
-    const media = gallery();
-    const about = canvas.getByRole('region', { name: fieldnotesPresentation.subtitle });
-    const releases = canvas.getByRole('region', { name: fieldnotesPresentation.release.title });
-    const linkRegion = canvas.getByRole('region', { name: m.agent_links() });
-    for (const [before, after] of [
-      [media, about],
-      [about, releases],
-      [releases, linkRegion],
-    ] as const) {
-      await expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    }
     await expect(
-      within(media).getByRole('group', { name: m.subject_gallery_choose() }).querySelectorAll('button'),
+      within(gallery()).getByRole('group', { name: m.subject_gallery_choose() }).querySelectorAll('button'),
     ).toHaveLength(3);
-    await expect(canvas.getByRole('link', { name: 'Install' })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: m.software_project_website() })).toHaveAttribute(
       'href',
-      fieldnotesPresentation.installation.href,
+      fieldnotesWebsite,
     );
-    await expect(canvas.getByRole('button', { name: 'Manual install' })).toBeVisible();
-    await expect(within(slot(context, 'software-metrics')).getAllByRole('button')).toHaveLength(6);
-    await expect(within(releases).getByText(fieldnotesPresentation.release.notes[0])).toBeVisible();
-    for (const { label, href } of fieldnotesPresentation.links)
-      await expect(within(linkRegion).getByRole('link', { name: new RegExp(label) })).toHaveAttribute('href', href);
-    await expect(within(linkRegion).getAllByRole('link')).toHaveLength(5);
-    await expect(within(about).getByText(fieldnotesLastParagraph, { exact: false })).toBeVisible();
-    await expect(about.querySelector('details')).toBeNull();
-    const tabs = await subjectTabs(context);
-    await expect(tabs.getByRole('link', { name: m.subject_overview() })).toHaveAttribute('aria-current', 'page');
+    await expect(slot(context, 'software-install-actions')).not.toBeInTheDocument();
+    const facts = within(slot(context, 'software-application-facts'));
+    await expect(facts.getByRole('link', { name: fieldnotesCurrent.label })).toHaveAttribute(
+      'href',
+      subjectHref(fieldnotesCurrent, getLocale()).href,
+    );
+    const links = within(slot(context, 'software-fact-group'));
+    for (const href of fieldnotesExternalLinks.slice(1)) {
+      await expect(links.getByRole('link', { name: href })).toHaveAttribute('href', href);
+    }
+    await expect(links.getAllByRole('link')).toHaveLength(4);
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth + 1);
+  },
+};
+
+export const CurrentRelease: Story = {
+  args: { release: true },
+  play: async (context) => {
+    await pageReady(context);
+    await scope(context).findByRole('heading', { level: 1, name: fieldnotesCurrent.label });
+    const facts = within(slot(context, 'software-release-facts'));
+    await expect(facts.getByRole('link', { name: fieldnotes.label })).toHaveAttribute(
+      'href',
+      subjectHref(fieldnotes, getLocale()).href,
+    );
+    await expect(facts.getByText(fieldnotesCurrent.version)).toBeVisible();
   },
 };
 
@@ -161,15 +169,14 @@ export const GalleryAndAbout: Story = {
   globals: english,
   play: async (context) => {
     await pageReady(context);
-    const canvas = scope(context);
-    const media = within(await canvas.findByRole('region', { name: m.subject_gallery() }));
+    const media = within(await softwareGallery(context));
     await expect(await media.findByRole('img')).toBeVisible();
     await userEvent.click(media.getByRole('button', { name: m.subject_gallery_next() }));
     const second = fieldnotesScreenshots[1]!;
     const selector = media.getByRole('button', { name: second.caption });
     await expect(selector).toHaveAttribute('aria-pressed', 'true');
     const inspect = await media.findByRole('button', { name: m.document_image_inspect() });
-    const sources = within(await canvas.findByRole('region', { name: m.subject_sources() }));
+    const sources = within(await scope(context).findByRole('region', { name: m.subject_sources() }));
     await expect(await sources.findByRole('link', { name: second.caption })).toBeVisible();
     await expect(sources.queryByRole('link', { name: fieldnotesScreenshots[0]!.caption })).toBeNull();
     await expect(media.queryByRole('link', { name: second.caption })).toBeNull();
@@ -188,8 +195,8 @@ export const GalleryAndAbout: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(archive.closest('button')).toHaveFocus());
 
-    const about = canvas.getByRole('region', { name: fieldnotesPresentation.subtitle });
-    const expand = within(about).getByText(m.subject_summary_expand()).closest('summary')!;
+    const about = slot(context, 'summary-disclosure');
+    const expand = about.querySelector('summary')!;
     expand.focus();
     expand.click();
     await expect(expand).toHaveFocus();
@@ -205,9 +212,9 @@ export const Sparse: Story = {
     await pageReady(context);
     const canvas = scope(context);
     await canvas.findByRole('heading', { level: 1, name: paperClock.label });
-    await expect(canvas.queryByRole('link', { name: m.editor_open_link() })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('link', { name: m.software_project_website() })).not.toBeInTheDocument();
     await expect(canvas.queryByRole('region', { name: m.subject_gallery() })).not.toBeInTheDocument();
-    await expect(canvas.queryByRole('region', { name: m.agent_links() })).not.toBeInTheDocument();
+    await expect(slot(context, 'software-fact-group')).not.toBeInTheDocument();
     await expect(slot(context, 'view-tabs').querySelector('[data-view="credits"]')).toBeNull();
     await userEvent.click(await revealSubjectView(secondaryLink(context, 'gallery')));
     await expect(await canvas.findByText(m.subject_gallery_empty())).toBeVisible();
@@ -225,10 +232,13 @@ export const SignedOutShortDescription: Story = {
     await expect(
       canvas.getByText('野外での観察記録をまとめるデスクトップ用ノートです。日付、場所、写真を記録できます。'),
     ).toBeVisible();
-    await expect(lead.getByRole('link', { name: m.editor_open_link() })).toHaveAttribute('href', fieldnotesWebsite);
+    await expect(lead.getByRole('link', { name: m.software_project_website() })).toHaveAttribute(
+      'href',
+      fieldnotesWebsite,
+    );
     await expect(lead.queryByRole('link', { name: m.footprint_usage() })).not.toBeInTheDocument();
     await expect(slot(context, 'software-install-actions')).not.toBeInTheDocument();
-    const media = within(canvas.getByRole('region', { name: m.subject_gallery() }));
+    const media = within(slot(context, 'software-gallery'));
     await expect(media.getByText(m.subject_artwork_withheld())).toBeVisible();
     await expect(media.queryByRole('img')).not.toBeInTheDocument();
   },
@@ -239,11 +249,11 @@ export const ArtworkRetry: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = scope(context);
-    const media = within(await canvas.findByRole('region', { name: m.subject_gallery() }));
+    const media = within(await softwareGallery(context));
     await userEvent.click(media.getByRole('button', { name: m.subject_artwork_reveal() }));
     const retry = await media.findByRole('button', { name: m.document_image_retry() });
     await expect(media.getByText(m.content_edition_image_unavailable())).toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.editor_open_link() })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: m.software_project_website() })).toBeVisible();
     await userEvent.click(retry);
     await expect(await media.findByRole('button', { name: m.document_image_inspect() })).toBeVisible();
   },
@@ -254,9 +264,9 @@ export const ReleaseHistory: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = scope(context);
-    await subjectTabs(context);
-    const links = within(slot(context, 'overview-fact-links'));
-    const history = links.getByRole('link', { name: m.subject_releases() });
+    const history = slot(context, 'subject-header').querySelector<HTMLAnchorElement>(
+      `a[href="${subjectViewHref(fieldnotes, getLocale(), 'releases')}"]`,
+    )!;
     await expect(history).toHaveAttribute('href', subjectViewHref(fieldnotes, getLocale(), 'releases'));
     await userEvent.click(history);
     await waitFor(() => expect(secondaryLink(context, 'releases')).toHaveAttribute('aria-current', 'page'));
@@ -284,7 +294,7 @@ export const WithheldCurrentRelease: Story = {
     const canvas = scope(context);
     await canvas.findByRole('heading', { name: fieldnotes.label, level: 1 });
     await expect(canvas.queryByRole('link', { name: fieldnotesCurrent.label })).not.toBeInTheDocument();
-    await expect(canvas.getByRole('link', { name: m.editor_open_link() })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: m.software_project_website() })).toBeVisible();
     await userEvent.click(await revealSubjectView(secondaryLink(context, 'releases')));
     await expect(await canvas.findByRole('link', { name: 'Fieldnotes Ridge Walk' })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: fieldnotesCurrent.label })).not.toBeInTheDocument();
@@ -314,24 +324,25 @@ export const CanonicalDetailsTab: Story = {
     await pageReady(context);
     const canvas = scope(context);
     const tabs = await subjectTabs(context);
-    const overview = tabs.getByRole('link', { name: m.subject_overview() });
-    await expect(overview).toHaveAttribute('aria-current', 'page');
-    const overviewHref = overview.getAttribute('href')!;
+    const overview = tabs.getByRole('tab', { name: m.subject_overview() });
+    await expect(overview).toHaveAttribute('aria-selected', 'true');
+    const overviewHref = subjectHref(fieldnotes, getLocale()).href;
     const details = await revealSubjectView(secondaryLink(context, 'details'));
     await expect(details).toHaveAttribute('href', subjectViewHref(fieldnotes, getLocale(), 'details'));
     details.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(secondaryLink(context, 'details')).toHaveAttribute('aria-current', 'page'));
     await expect(await canvas.findByRole('link', { name: fieldnotesExternalLinks[1]! })).toBeVisible();
-    const back = slot(context, 'subject-header').querySelector<HTMLAnchorElement>('#subject-heading a')!;
+    const back = (await subjectTabs(context)).getByRole('link', { name: m.subject_overview() });
     await expect(back).toHaveAttribute('href', overviewHref);
     await userEvent.click(back);
     const returned = await subjectTabs(context);
-    await expect(returned.getByRole('link', { name: m.subject_overview() })).toHaveAttribute('aria-current', 'page');
+    await expect(returned.getByRole('tab', { name: m.subject_overview() })).toHaveAttribute('aria-selected', 'true');
   },
 };
 
 export const DemoInstallation: Story = {
+  args: { presentation: true },
   globals: english,
   play: async (context) => {
     await pageReady(context);

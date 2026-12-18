@@ -100,7 +100,15 @@ test('all eight locales read identity, context, one native biography, works and 
       expect(html).toContain('How do the harbour stories connect?');
       expect(html).toContain('data-slot="people-profile-details"');
       expect(html).toContain(`/media/${peopleReadingPortraitIds[family]}/webp-`);
-      expect(html).toContain(m.people_facts_browse({}, { locale }));
+      expect(html).toContain(m.subject_details({}, { locale }));
+      const heading = html.indexOf('data-slot="subject-header"');
+      const body = html.indexOf('data-slot="people-overview"');
+      expect(body).toBeGreaterThan(heading);
+      const lead = html.slice(heading, body);
+      expect(lead).toContain(biography[family]);
+      expect(lead).not.toContain('data-slot="character-public-reading"');
+      expect(lead).not.toContain('The Harbour Letters</a>');
+      expect(lead.split('data-slot="people-profile-details"')[0]).not.toContain(m.value_why({}, { locale }));
       expect(html).not.toContain('data-slot="subject-summary"');
     }
   }

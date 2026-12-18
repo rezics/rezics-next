@@ -15,6 +15,8 @@ import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { browserObservation } from '../../../session';
 import { m } from '../../../paraglide/messages.js';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
+import { ReadingOverviewContext, SubjectDetailContext } from '../../pages/reading-overview';
+import { ProfileDetails } from '../../pages/shared';
 import type { PersonStatement } from '../person-reader/model';
 import type { ProfileReading } from '../person-reader/reader';
 import { ValueExplanationSession } from '../value-explanation-session';
@@ -28,6 +30,8 @@ export const factControl = cn(
 );
 type Visit = { statement: PersonStatement; source: HTMLAnchorElement; field: string };
 type Facts = {
+  sources: boolean;
+  setSources: (open: boolean) => void;
   projection: FactProjection | undefined;
   expanded: string | undefined;
   inspecting: boolean;
@@ -40,6 +44,23 @@ type Facts = {
 const Context = createContext<Facts | null>(null);
 const unavailable: ValueRead = { kind: 'unavailable' };
 export const useFactVisit = () => useContext(Context);
+
+export function ProfileFactDetails({
+  children,
+  reveal,
+  locale,
+}: {
+  children: ReactNode;
+  reveal?: string | undefined;
+  locale: string;
+}) {
+  const visit = useFactVisit();
+  return (
+    <ProfileDetails locale={locale} reveal={reveal} onOpenChange={visit?.setSources}>
+      {children}
+    </ProfileDetails>
+  );
+}
 
 type FactsProps = { reading: ProfileReading; fields: readonly string[]; children: ReactNode };
 
@@ -99,6 +120,8 @@ function FactVisit({
     () => admitFacts(reading, fields),
     [reading.public, reading.release, reading.documents, reading.locale, ids],
   );
+  const page = useContext(SubjectDetailContext);
+  const [showSources, setShowSources] = useState(false);
   const [expanded, expand] = useState<string>();
   const [visit, setVisit] = useState<Visit>();
   const [stale, setStale] = useState<ReadonlySet<string>>(new Set());
@@ -130,6 +153,13 @@ function FactVisit({
   return (
     <Context.Provider
       value={{
+        sources: !page || showSources || !!visit,
+        setSources(open) {
+          if (page && current()) {
+            if (!open && !visit) expand(undefined);
+            setShowSources(open);
+          }
+        },
         projection: available ? projection : undefined,
         expanded,
         inspecting: !!visit,
@@ -154,7 +184,7 @@ function FactVisit({
         stale,
       }}
     >
-      {children}
+      <ReadingOverviewContext.Provider value={page}>{children}</ReadingOverviewContext.Provider>
       {changed && <p role="status">{m.people_facts_changed({}, o)}</p>}
       {visit && address && available && (
         <section
@@ -170,12 +200,7 @@ function FactVisit({
             }
           }}
         >
-          <Button
-            variant="outline"
-            type="button"
-            className="ui-control justify-start py-1 text-start"
-            onClick={close}
-          >
+          <Button variant="outline" type="button" className="ui-control justify-start py-1 text-start" onClick={close}>
             {m.people_facts_return({}, o)}
           </Button>
           <ValueExplanationSession

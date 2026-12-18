@@ -494,7 +494,7 @@ export function subjectTabs(page: {
     if (planned && (planned.kind !== 'subjectThreads' || (key !== undefined && page.reads[key]?.status === 200)))
       openReads.add(view);
     const region = page.community?.nodes?.[String(node.props.id)];
-    const countReviews = literary && view === 'reviews';
+    const countReviews = !page.account && view === 'reviews';
     const counted =
       countReviews && region
         ? region.state === 'ready'

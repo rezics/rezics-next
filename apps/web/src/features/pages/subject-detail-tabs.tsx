@@ -14,10 +14,13 @@ import { pageRelationProperties, subjectPageRealm } from './subject-page-summary
 import { subjectRelationsQuery, subjectViewPagesQuery } from './subject-queries';
 import { bookContentsChaptersFragment } from './subject-visit-return';
 import { subjectBody } from './subject-read';
-import { bookTabViews, viewNavigationHref, type ViewNavigation } from './view-tabs';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { SubjectStreamDirectory, subjectStreamHref } from './subject-streams';
+import { profileRelationWindows } from './views';
+import { detailTabViews, viewNavigationHref, type ViewNavigation } from './view-tabs';
 
-export type BookSelection = ReturnType<typeof bookTabViews>[number] | 'chapters';
-type Panel = Extract<BookSelection, 'contents' | 'relations'>;
+export type DetailSelection = ReturnType<typeof detailTabViews>[number] | 'chapters';
+type Panel = Exclude<DetailSelection, 'overview' | 'classification' | 'chapters'>;
 type PanelProps = {
   overview: SubjectPageData;
   navigation: ViewNavigation;
@@ -32,14 +35,41 @@ type PanelProps = {
   }): ReactNode;
 };
 
-function BookPanel({
+// A large inverse directory can default to an empty role. Use a role already present on
+// this subject only when the destination declares the same property and direction.
+function populatedRole(page: SubjectPageData, overview: SubjectPageData) {
+  const directory = page.streams;
+  if (!directory?.selected) return;
+  const current = profileRelationWindows(page).find(({ node }) => node === directory.selected);
+  if (
+    !current?.valid ||
+    current.status !== 200 ||
+    !current.complete ||
+    current.rows.length ||
+    current.caughtUp === false
+  )
+    return;
+  const windows = profileRelationWindows(overview);
+  return directory.entries.find(
+    (entry) =>
+      entry.node !== directory.selected &&
+      entry.direction === 'inverse' &&
+      windows.some(
+        ({ property, direction, status, valid, rows }) =>
+          direction === entry.direction && property === entry.property && status === 200 && valid && rows.length > 0,
+      ),
+  )?.node;
+}
+
+function DetailPanel({
   overview,
   navigation,
   render,
   view,
   active,
   chapters,
-}: PanelProps & { view: Panel; active: boolean; chapters: boolean }) {
+  node,
+}: PanelProps & { view: Panel; active: boolean; chapters: boolean; node?: string }): ReactNode {
   const panelId = useId();
   const [retrying, setRetrying] = useState(false);
   const { locale } = navigation;
@@ -49,7 +79,7 @@ function BookPanel({
     view,
     undefined,
     subjectPageRealm(overview),
-    undefined,
+    node,
     overview.requestedReader ?? null,
     overview.requestedBoard,
     undefined,
@@ -71,7 +101,9 @@ function BookPanel({
     (!result.overview.views || result.overview.views.includes(view))
       ? result.page
       : undefined;
-  const properties = view === 'relations' && page ? pageRelationProperties(page) : [];
+  const preferred =
+    !node && page && (view === 'works' || view === 'appearances') ? populatedRole(page, overview) : undefined;
+  const properties = page && !preferred ? pageRelationProperties(page) : [];
   const definitions = useQuery({
     ...subjectRelationsQuery(properties, locale),
     enabled: active && properties.length > 0,
@@ -109,19 +141,47 @@ function BookPanel({
     </div>
   );
   if (!page || result?.kind !== 'page') return failure;
+  if (preferred)
+    return (
+      <DetailPanel
+        key={preferred}
+        overview={overview}
+        navigation={navigation}
+        render={render}
+        view={view}
+        active={active}
+        chapters={chapters}
+        node={preferred}
+      />
+    );
+  const baseHref = viewNavigationHref(navigation, view);
   const content = render({
     view,
     page,
-    currentHref: viewNavigationHref(navigation, view) + (chapters ? bookContentsChaptersFragment : ''),
+    currentHref: node ? subjectStreamHref(baseHref, node) : baseHref + (chapters ? bookContentsChaptersFragment : ''),
     detailIdentity: subjectBody(result.overview),
-    ...(view === 'relations' && definitions.data ? { relations: definitions.data } : {}),
+    ...(definitions.data ? { relations: definitions.data } : {}),
     communityQueryKey: request.queryKey,
     refreshCommunityAdvice: async () => {
       await read.refetch();
     },
   });
   return (
-    <LocalPanelPrefix value={'book-' + view + '-'}>
+    <LocalPanelPrefix value={'detail-' + view + '-'}>
+      {page.streams?.selected && page.streams.entries.length > 1 && (
+        <NativeDisclosure
+          className="mb-4"
+          label={view === 'works' ? m.subject_credit_role({}, options) : navigation.labels.names[view]}
+        >
+          <SubjectStreamDirectory
+            baseHref={baseHref}
+            streams={page.streams}
+            document={page.document}
+            locale={locale}
+            relations={definitions.data}
+          />
+        </NativeDisclosure>
+      )}
       {view === 'relations' ? (
         <RelationEvidenceLink value={subjectPageRealm(page) ? undefined : relationEvidenceHref}>
           {content}
@@ -134,8 +194,8 @@ function BookPanel({
   );
 }
 
-/** Keep the book identity and personal controls mounted while the selected panel owns its read. */
-export function BookOverviewTabs({
+/** Keep the subject identity and personal controls mounted while the selected panel owns its read. */
+export function SubjectDetailTabs({
   navigation,
   selection,
   chaptersRequested,
@@ -146,9 +206,9 @@ export function BookOverviewTabs({
   ...panel
 }: Omit<PanelProps, 'navigation'> & {
   navigation: ViewNavigation | undefined;
-  selection: BookSelection;
+  selection: DetailSelection;
   chaptersRequested: boolean;
-  select(value: BookSelection): void;
+  select(value: DetailSelection): void;
   bar: ReactNode;
   classification: ReactNode;
   children: ReactNode;
@@ -156,7 +216,7 @@ export function BookOverviewTabs({
   const active = selection === 'chapters' ? 'contents' : selection;
   const visited = useVisitedTabs(active);
   const root = useRef<HTMLDivElement>(null);
-  const offsets = useRef(new Map<BookSelection, number>());
+  const offsets = useRef(new Map<DetailSelection, number>());
   const restore = useRef<number | null>(null);
   // Local panels share one URL and the document scroll. Restore before paint, after the old
   // panel has left layout, even if a shorter destination clamped the document's scroll range.
@@ -169,7 +229,7 @@ export function BookOverviewTabs({
     }
   }, [active]);
   if (!navigation) return <>{children}</>;
-  const views = bookTabViews(navigation.tabs);
+  const views = detailTabViews(navigation.tabs, !!classification);
   return (
     <Tabs
       ref={root}
@@ -197,7 +257,7 @@ export function BookOverviewTabs({
           ) : view === 'classification' ? (
             classification
           ) : (
-            <BookPanel
+            <DetailPanel
               {...panel}
               navigation={navigation}
               view={view}

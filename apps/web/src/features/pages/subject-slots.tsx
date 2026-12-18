@@ -79,7 +79,10 @@ export function SubjectPurchaseSlot({
   });
   return (
     <PurchaseContext.Provider value={publicContext}>
-      <div data-slot="subject-purchase" className="min-w-0 empty:hidden">
+      <div
+        data-slot="subject-purchase"
+        className="min-w-0 empty:hidden has-[[data-slot=subject-offers-recovery]]:w-full"
+      >
         {PublicRegion && <PublicRegion {...publicContext} />}
         {hydrated && privateRegion && <PreparedPurchaseRegion region={privateRegion} context={publicContext} />}
       </div>
@@ -90,10 +93,7 @@ export function SubjectPurchaseSlot({
 function CompanionLink({ href, label, describedBy }: { href: string; label: string; describedBy?: string }) {
   return (
     <a
-      className={cn(
-        buttonVariants({ variant: 'outline', size: 'sm' }),
-        'ui-control-sm min-w-0',
-      )}
+      className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm min-w-0')}
       href={href}
       {...(describedBy ? { 'aria-describedby': describedBy } : {})}
     >

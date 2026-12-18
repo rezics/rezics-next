@@ -3,11 +3,16 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { pickText, type SelectedContext } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
-import { X } from 'lucide-react';
-import { useCallback, useContext, useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { ChevronRight, X } from 'lucide-react';
+import { useId, useCallback, useContext, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { subjectVisitReturn, withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { subjectViewHref } from '../../../subject/subject-href';
+import { FactRows, FactRow, FactValue } from '../../pages/fact-rows';
+import { OverviewSection } from '../../pages/overview-section';
+import { fieldLabel } from '../../pages/shared';
+import { MusicFact, MusicList } from '../music-overview';
+import { screenQuantity } from '../screen-overview-presentation';
 import { CandidateValue } from '../../pages/data';
 import { OverviewContext } from '../../pages/overview-context';
 import { ReadingOverviewContext } from '../../pages/reading-overview';
@@ -15,20 +20,18 @@ import { relationTargetHref } from '../../pages/edition-work';
 import { PlainLink, type PageLink } from '../../pages/shared';
 import { ValueExplanationEntry } from '../value-explanation-entry';
 import type { RecordingFact, RecordingField, RecordingGroup, RecordingVisit } from './model';
-import { recordingStatementDomId, recordingStatementReturnHref } from './review/navigation';
+import { recordingStatementDomId, recordingStatementFromHref, recordingStatementReturnHref } from './review/navigation';
 import { useRecordingFactSelection } from './review/selection';
 
-const actionClass = cn(buttonVariants({ variant: 'link' }), 'ui-control justify-start text-start', 'underline');
+const actionClass =
+  'ui-touch-target inline-flex max-w-full items-center font-medium text-primary underline-offset-4 hover:underline';
 const buttonActionClass = cn(
   buttonVariants({ variant: 'outline' }),
   'ui-control justify-start text-start',
   'justify-center',
 );
-const navigationActionClass = cn(
-  buttonVariants({ variant: 'outline' }),
-  'ui-control justify-start text-start',
-  'w-full justify-center sm:w-auto sm:justify-start',
-);
+const navigationActionClass =
+  'ui-control inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline';
 
 const live = () => true;
 
@@ -70,7 +73,12 @@ function qualifierList({
 }) {
   const admitted = new Set(field.definition.qualifiers);
   const notes = fact.qualifiers.flatMap((qualifier, index) => {
-    if (!admitted.has(qualifier.property.id) || (inSubject && qualifier.property.id === 'rezics:note')) return [];
+    if (
+      !admitted.has(qualifier.property.id) ||
+      qualifier.property.id === 'rezics:spoilerLevel' ||
+      (inSubject && ['rezics:note', 'schema:position'].includes(qualifier.property.id))
+    )
+      return [];
     const definition = release.properties[qualifier.property.id];
     if (!definition || definition.datatype !== qualifier.property.data_type) return [];
     const label = pickText(definition.labels, locale);
@@ -85,7 +93,7 @@ function qualifierList({
     ];
   });
   return notes.length ? (
-    <ul className="space-y-1 border-s border-border/60 ps-3 text-sm text-muted-foreground [&_a]:inline-flex [&_a]:min-h-11 [&_a]:max-w-full [&_a]:items-center">
+    <ul className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground [&_a]:ui-touch-target">
       {notes}
     </ul>
   ) : null;
@@ -116,19 +124,25 @@ function valueContent({
     const id = fact.value.content;
     const target = typeof id === 'string' ? targetOf(read, id, locale) : undefined;
     value = target ? (
-      <Link className={actionClass} href={relationTargetHref(target, locale, context)} lang={target.language}>
+      <Link
+        className={cn(actionClass, !inSubject && 'min-h-11')}
+        href={relationTargetHref(target, locale, context)}
+        lang={target.language}
+      >
         {target.label}
       </Link>
     ) : (
       <span className="text-muted-foreground">{m.subject_value_unlabelled({}, options(locale))}</span>
     );
   } else {
-    value = <CandidateValue snak={fact} related={read.related} locale={locale} link={link} subject={read.subject.id} />;
+    value = screenQuantity(fact, locale) ?? (
+      <CandidateValue snak={fact} related={read.related} locale={locale} link={link} subject={read.subject.id} />
+    );
   }
   const qualifiers = qualifierList({ inSubject, field, fact, read, release, locale, link });
   return (
-    <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
-      <div className="min-w-0 text-base leading-relaxed [overflow-wrap:anywhere]">{value}</div>
+    <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
+      <div className="min-w-0 leading-relaxed [overflow-wrap:anywhere]">{value}</div>
       {qualifiers}
     </div>
   );
@@ -162,6 +176,7 @@ function FieldGroup({
   link,
   returnTo,
   selectedStatement,
+  revealStatement,
   inspection,
   onInspect,
   onClose,
@@ -175,33 +190,49 @@ function FieldGroup({
   link: PageLink;
   returnTo?: string;
   selectedStatement?: string;
+  revealStatement?: string | undefined;
   inspection: ReactNode;
   onInspect: (statement: string, button: HTMLButtonElement) => void;
   onClose: () => void;
 }) {
   // A composed Subject has one Sources destination. Standalone recording inspection owns its own controls.
   const inSubject = useContext(OverviewContext)?.subject === read.subject.id;
-  if (!fields.length) return null;
+  const visible = inSubject
+    ? fields.filter(
+        (field) =>
+          field.facts.some((fact) => fact.id === selectedStatement) ||
+          (!['schema:genre', 'schema:keywords', 'schema:url', 'wdt:P973', 'rezics:furtherReadingUrl'].includes(
+            field.property,
+          ) &&
+            field.definition.datatype !== 'document'),
+      )
+    : fields;
+  if (!visible.length) return null;
   return (
-    <section className="min-w-0 space-y-2">
-      <h3 className="min-w-0 text-base font-semibold leading-snug [overflow-wrap:anywhere]">
-        {fieldGroupTitle(group, locale)}
-      </h3>
-      <dl className="min-w-0 divide-y divide-border border-t border-border">
-        {fields.map((field) => (
-          <div
+    <section className="min-w-0 space-y-1">
+      {group !== 'details' && (
+        <h3 className="text-lg font-semibold leading-snug wrap-anywhere">{fieldGroupTitle(group, locale)}</h3>
+      )}
+      <FactRows>
+        {visible.map((field) => (
+          <FactRow
             key={field.property}
-            className="grid min-w-0 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] sm:gap-x-6"
+            label={
+              field.property === 'schema:contributor'
+                ? m.subject_credit_contributors({}, options(locale))
+                : fieldLabel({ text: field.label.text, lang: field.label.lang ?? undefined }, locale).text
+            }
+            labelLang={field.property === 'schema:contributor' ? undefined : (field.label.lang ?? undefined)}
           >
-            <dt
-              lang={field.label.lang ?? undefined}
-              className="min-w-0 text-sm font-medium text-muted-foreground [overflow-wrap:anywhere] sm:pt-1"
-            >
-              {field.label.text}
-            </dt>
-            <dd className="min-w-0">
-              <ul className="min-w-0 divide-y divide-border/50">
-                {field.facts.map((fact) => {
+            <FactValue>
+              <MusicList
+                rows={field.facts}
+                label={field.label.text}
+                locale={locale}
+                selected={field.facts.find((fact) => fact.id === (selectedStatement ?? revealStatement))}
+                limit={3}
+              >
+                {(fact) => {
                   const selected = selectedStatement === fact.id;
                   const statementReturn = recordingStatementReturnHref(returnTo, read.subject.id, fact.id, locale);
                   const VisitLink = returnLink(link, statementReturn ?? returnTo, locale);
@@ -214,18 +245,20 @@ function FieldGroup({
                       tabIndex={-1}
                       className="grid min-w-0 items-start gap-x-5 gap-y-2 rounded-sm py-3 first:pt-0 last:pb-0 focus:outline-2 focus:outline-offset-2 focus:outline-ring sm:grid-cols-[minmax(0,1fr)_fit-content(38%)]"
                     >
-                      <ReadingOverviewContext.Provider value={true}>
-                        {valueContent({
-                          field,
-                          fact,
-                          inSubject,
-                          read,
-                          release,
-                          locale,
-                          ...(context ? { context } : {}),
-                          link: VisitLink,
-                        })}
-                      </ReadingOverviewContext.Provider>
+                      <MusicFact statement={fact} locale={locale}>
+                        <ReadingOverviewContext.Provider value={true}>
+                          {valueContent({
+                            field,
+                            fact,
+                            inSubject,
+                            read,
+                            release,
+                            locale,
+                            ...(context ? { context } : {}),
+                            link: VisitLink,
+                          })}
+                        </ReadingOverviewContext.Provider>
+                      </MusicFact>
                       {!inSubject && (
                         <button
                           type="button"
@@ -249,12 +282,12 @@ function FieldGroup({
                       {!inSubject && selected ? inspection : null}
                     </li>
                   );
-                })}
-              </ul>
-            </dd>
-          </div>
+                }}
+              </MusicList>
+            </FactValue>
+          </FactRow>
         ))}
-      </dl>
+      </FactRows>
     </section>
   );
 }
@@ -386,6 +419,7 @@ export function RecordingReader({
   link?: PageLink;
 }) {
   const Link = link;
+  const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
   const subjectTitle = pickText(read.subject.labels, locale).text;
@@ -406,6 +440,8 @@ export function RecordingReader({
     unresolved: visit.state !== 'ready' && visit.state !== 'empty',
   });
   const selectedFact = selection.selectedStatement ? selected(selection.selectedStatement) : undefined;
+  const returnStatement = recordingStatementFromHref(currentHref, read.subject.id, locale);
+  const inSubject = useContext(OverviewContext)?.subject === read.subject.id;
   const details = subjectViewHref({ id: read.subject.id, label: subjectTitle }, locale, 'details');
   const relations = subjectViewHref({ id: read.subject.id, label: subjectTitle }, locale, 'relations');
   const stateCopy =
@@ -454,20 +490,12 @@ export function RecordingReader({
   };
 
   return (
-    <article data-slot="recording-reader" className="min-w-0 space-y-5">
-      <header className="min-w-0">
-        <h2
-          ref={headingRef}
-          tabIndex={-1}
-          className="text-xl font-semibold leading-snug [overflow-wrap:anywhere] focus:outline-2 focus:outline-offset-2 focus:outline-ring"
-        >
-          {visit.state === 'ready' && visit.grain.text ? (
-            <span lang={visit.grain.lang ?? undefined}>{visit.grain.text}</span>
-          ) : (
-            m.recording_reader_heading({}, options(locale))
-          )}
-        </h2>
-      </header>
+    <OverviewSection
+      headingId={headingId}
+      headingProps={{ ref: headingRef, tabIndex: -1 }}
+      title={m.recording_reader_heading({}, options(locale))}
+      data-slot="recording-reader"
+    >
       {visit.state !== 'ready' || showRecovery ? (
         <section className="min-w-0 space-y-3 border-s-2 border-border ps-4 [overflow-wrap:anywhere]">
           {visit.state !== 'ready' ? (
@@ -503,7 +531,7 @@ export function RecordingReader({
         <div className="min-w-0 space-y-5">
           {(['details', 'contributions', 'associations'] as const).map((group) => (
             <FieldGroup
-              key={group}
+              key={JSON.stringify([group, returnStatement])}
               group={group}
               fields={visit.groups[group]}
               read={read}
@@ -512,6 +540,7 @@ export function RecordingReader({
               {...(context ? { context } : {})}
               link={link}
               {...(currentAddress ? { returnTo: currentAddress } : {})}
+              revealStatement={returnStatement}
               {...(selection.selectedStatement ? { selectedStatement: selection.selectedStatement } : {})}
               onInspect={selection.inspect}
               onClose={selection.close}
@@ -550,23 +579,27 @@ export function RecordingReader({
         </section>
       ) : null}
 
-      <nav
-        aria-label={m.recording_reader_navigation({}, options(locale))}
-        className="flex min-w-0 flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3"
-      >
-        <Link
-          className={`${navigationActionClass}`}
-          href={withSubjectVisitReturn(details, currentAddress ?? '', locale)}
+      {(!inSubject || showRecovery || visit.state !== 'ready') && (
+        <nav
+          aria-label={m.recording_reader_navigation({}, options(locale))}
+          className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1"
         >
-          {m.subject_details({}, options(locale))}
-        </Link>
-        <Link
-          className={`${navigationActionClass}`}
-          href={withSubjectVisitReturn(relations, currentAddress ?? '', locale)}
-        >
-          {m.subject_relations({}, options(locale))}
-        </Link>
-      </nav>
-    </article>
+          <Link
+            className={`${navigationActionClass}`}
+            href={withSubjectVisitReturn(details, currentAddress ?? '', locale)}
+          >
+            {m.subject_details({}, options(locale))}
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+          </Link>
+          <Link
+            className={`${navigationActionClass}`}
+            href={withSubjectVisitReturn(relations, currentAddress ?? '', locale)}
+          >
+            {m.subject_relations({}, options(locale))}
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+          </Link>
+        </nav>
+      )}
+    </OverviewSection>
   );
 }

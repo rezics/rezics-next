@@ -102,7 +102,12 @@ export function arcStreams(release: Definitions, type: string, locale: string, a
       });
       return [...(forward ? [stream('forward')] : []), ...(inverse ? [stream('inverse')] : [])];
     })
-    .sort((a, b) => Number(b.property === storyArcProperty) - Number(a.property === storyArcProperty));
+    .sort((a, b) => {
+      // Open the members of this arc first. The forward stream names an enclosing arc.
+      const priority = (stream: ArcStream) =>
+        stream.property !== storyArcProperty ? 2 : stream.direction === 'inverse' ? 0 : 1;
+      return priority(a) - priority(b);
+    });
 }
 
 const failure = (status: number): ArcRead => ({

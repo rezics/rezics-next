@@ -1,0 +1,48 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { musicSubjects } from '../../../kernel/fake/music-showcase';
+import accounts from '../../../kernel/recorded/accounts.json';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { subjectHref } from '../../../subject/subject-href';
+import { PageStory } from '../../page';
+
+function MusicShowcase({ entry = 'album', member = false }: { entry?: keyof typeof musicSubjects; member?: boolean }) {
+  const item = musicSubjects[entry];
+  const path = subjectHref({ id: item.id, label: item.labels.en! }, getLocale());
+  return (
+    <PageStory
+      path={path.href}
+      visitor={member ? 'Signed In' : 'Signed Out'}
+      {...(member ? { accountId: accounts.accounts[0]!.id } : {})}
+      credentialMode={member ? 'session' : 'anonymous'}
+      previewNewTabs
+      ratingsFixture={entry === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
+    />
+  );
+}
+
+const meta = {
+  title: 'Subjects/Music/Overview',
+  id: 'pages-subjects-music-showcase',
+  component: MusicShowcase,
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'An invented live album, its editions, recordings and concert on the public Subject routes. All examples use the released catalogue vocabulary and synthetic responses.',
+      },
+    },
+  },
+} satisfies Meta<typeof MusicShowcase>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Album: Story = { args: { member: true } };
+export const Visitor: Story = {};
+export const SparseAlbum: Story = { args: { entry: 'sparse' } };
+export const Edition: Story = { args: { entry: 'edition' } };
+export const Recording: Story = { args: { entry: 'recording' } };
+export const Concert: Story = { args: { entry: 'event' } };
+export const Venue: Story = { args: { entry: 'venue' } };
+export const Area: Story = { args: { entry: 'area' } };
+export const Instrument: Story = { args: { entry: 'instrument' } };

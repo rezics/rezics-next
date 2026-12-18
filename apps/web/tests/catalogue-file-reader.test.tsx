@@ -29,7 +29,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { SubjectPage: SubjectPageContent } = await import('../src/features/pages/subject');
 const { withPageVisitHost } = await import('./helpers/subject-render');
 const SubjectPage = withPageVisitHost(SubjectPageContent);
-const { CatalogueFileReader } = await import('../src/features/catalogue/catalogue-file-reader/reader');
+const { CatalogueFileDetail } = await import('../src/features/catalogue/catalogue-file-reader/reader');
 
 async function mounted(
   run: (context: { host: HTMLElement; window: Window; render: (element: ReactNode) => Promise<void> }) => Promise<void>,
@@ -348,7 +348,7 @@ test('one exact inspection keeps value provenance and grouped evidence while con
     digest: result.digest,
   });
   await mounted(async ({ host, window, render }) => {
-    await render(createElement(CatalogueFileReader, { visit }));
+    await render(createElement(CatalogueFileDetail, { visit }));
     const assertion = host.querySelector<HTMLButtonElement>('[data-property="wdt:P4092"] [data-inspection-trigger]');
     if (!assertion) throw new Error('Expected an exact assertion inspection control');
     expect(host.querySelector('[data-slot="catalogue-file-inspection"]')).toBeNull();
@@ -393,7 +393,7 @@ test('one exact inspection keeps value provenance and grouped evidence while con
     release: concealedResult.release,
     digest: concealedResult.digest,
   });
-  const concealedMarkup = renderToStaticMarkup(createElement(CatalogueFileReader, { visit: concealed }));
+  const concealedMarkup = renderToStaticMarkup(createElement(CatalogueFileDetail, { visit: concealed }));
   expect(concealedMarkup).toContain('currently concealed');
   expect(concealedMarkup).not.toContain(catalogueEpisode);
 
@@ -413,13 +413,13 @@ test('one exact inspection keeps value provenance and grouped evidence while con
     'en',
   );
   if (!episodeDestination) throw new Error('Expected the same-locale episode destination');
-  const historicalMarkup = renderToStaticMarkup(createElement(CatalogueFileReader, { visit: historical }));
+  const historicalMarkup = renderToStaticMarkup(createElement(CatalogueFileDetail, { visit: historical }));
   expect(historicalMarkup).toContain(m.release_fidelity_historical({}, { locale: 'en' }));
 
   historical.associations.forEach((item) => {
     item.readability = 'unreadable';
   });
-  const unreadableMarkup = renderToStaticMarkup(createElement(CatalogueFileReader, { visit: historical }));
+  const unreadableMarkup = renderToStaticMarkup(createElement(CatalogueFileDetail, { visit: historical }));
   expect(unreadableMarkup).toContain(m.release_fidelity_work_unreadable({}, { locale: 'en' }));
   const emptyRead = structuredClone(result.public);
   emptyRead.subject.statements = {};
@@ -431,7 +431,7 @@ test('one exact inspection keeps value provenance and grouped evidence while con
     digest: result.digest,
   });
   expect(empty.state).toBe('empty');
-  const emptyMarkup = renderToStaticMarkup(createElement(CatalogueFileReader, { visit: empty }));
+  const emptyMarkup = renderToStaticMarkup(createElement(CatalogueFileDetail, { visit: empty }));
   expect(emptyMarkup).toContain('data-slot="catalogue-file-reader-empty"');
   expect(emptyMarkup).toContain(m.catalogue_file_empty({}, { locale: 'en' }));
 });

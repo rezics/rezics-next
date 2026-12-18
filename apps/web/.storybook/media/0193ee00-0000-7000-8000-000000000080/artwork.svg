@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <rect width="640" height="640" fill="#f5e8cc"/>
+  <g fill="#112e39" font-family="Liberation Sans" font-weight="bold">
+    <text x="42" y="56" font-size="26">MINA KATO</text>
+    <text x="496" y="56" font-size="18">NQ   /   24</text>
+    <rect x="42" y="76" width="556" height="3"/>
+  </g>
+  <g font-family="Liberation Serif" font-size="99" font-weight="bold">
+    <text x="34" y="157" fill="#112e39">Harbour</text>
+    <text x="37" y="227" font-style="italic" fill="#d75233">Sessions</text>
+  </g>
+  <g transform="translate(0,85) scale(1,0.52)">
+  <circle cx="323" cy="582" r="268" fill="#dd5b3b"/>
+  <g stroke="#f6905a" stroke-width="1.6" fill="none">
+    <circle cx="323" cy="582" r="254"/>
+    <circle cx="323" cy="582" r="247"/>
+    <circle cx="323" cy="582" r="240"/>
+    <circle cx="323" cy="582" r="232"/>
+    <circle cx="323" cy="582" r="223"/>
+    <circle cx="323" cy="582" r="213"/>
+    <circle cx="323" cy="582" r="202"/>
+    <circle cx="323" cy="582" r="190"/>
+    <circle cx="323" cy="582" r="177"/>
+    <circle cx="323" cy="582" r="163"/>
+    <circle cx="323" cy="582" r="148"/>
+    <circle cx="323" cy="582" r="132"/>
+  </g>
+  <circle cx="323" cy="582" r="102" fill="#fac06b"/>
+  <circle cx="323" cy="582" r="12" fill="#112e39"/>
+  <path d="M0 498l20-1 51 9 37 32 31 1 26 17 33 3 16 9 24 1 11 5 32 8H0z" fill="#115c64"/>
+  <path d="M640 451l-43 39-38 7-51 36-18 1-18 5-6-1-20 10-25 4-46 25-19 4h284z" fill="#112e39"/>
+  <path d="M0 579h640v317H0z" fill="#112e39"/>
+  <path d="M0 598l258-9-55 10 66 4-60 5 93 7-302-5zM640 605l-217 14 79-15-100-8zM0 637l174 11-47 6 130 6-257 6zM640 656l-304-8 121-4-42-7 225-10zM0 708l257-27-33 13 112 4-178 3 38 8-196 15zM640 722l-258-35 18 16-63 2 112 8-135 9 326 16z" fill="#137078"/>
+  <path d="M273 585h107l-41 7 27 5-95 1 41-8zM294 603l85 4-37 7 48 4-137 3 64-10-53-3zM243 633l119-7 38 10-106 1 52-4zM227 655l115-3 71 13-94-6-32 7-94-4zM252 679l133 4-47 5zM220 713l100-1-54 9z" fill="#f89c55"/>
+  <path d="M130 575h92l-12 12h-65zM172 460v109h-35zM178 478l37 91h-37z" fill="#f5e8cc"/>
+  </g>
+  <rect y="539" width="640" height="101" fill="#112e39"/>
+  <g transform="translate(0,-229)" fill="#f5e8cc" font-family="Liberation Sans" font-weight="bold">
+    <path d="M42 797h556v2H42z"/>
+    <text x="42" y="850" font-size="24">WITH THE HARBOUR ENSEMBLE</text>
+  </g>
+</svg>

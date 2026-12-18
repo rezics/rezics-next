@@ -244,8 +244,21 @@ export function SubjectOffersView({
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {buy}
-      {state}
-      {controls}
+      {compact && page.kind === 'unavailable' ? (
+        <div data-slot="subject-offers-recovery" className="text-center text-sm text-muted-foreground">
+          <NativeDisclosure label={m.subject_purchase_channels({}, { locale: language })}>
+            <div className="min-w-0 space-y-2 text-start">
+              {state}
+              {controls}
+            </div>
+          </NativeDisclosure>
+        </div>
+      ) : (
+        <>
+          {state}
+          {controls}
+        </>
+      )}
     </div>
   );
 }
@@ -374,7 +387,9 @@ export function SubjectOffersRegion({
   if (session.state === 'unknown' || !current())
     return <SubjectOffersView compact page={{ kind: 'pending' }} locale={context.locale} channels={context.channels} />;
   if (session.state === 'unavailable' || (session.state === 'signed-in' && !session.subject))
-    return <SubjectOffersView page={{ kind: 'unavailable' }} locale={context.locale} channels={context.channels} />;
+    return (
+      <SubjectOffersView compact page={{ kind: 'unavailable' }} locale={context.locale} channels={context.channels} />
+    );
   return (
     <PreparedSubjectOffersRegion
       key={JSON.stringify([context.subjectId, context.locale, session.state, viewer.subject, viewer.sessionKey, epoch])}

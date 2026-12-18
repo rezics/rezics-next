@@ -21,14 +21,15 @@ function ArcStory({ scenario = 'admitted' }: { scenario?: ArcExample }) {
   );
 }
 const meta = {
-  title: 'Subjects/Story Arcs/Story Arc Reader',
-  id: 'pages-catalogue-story-arc-reader',
+  title: 'Subjects/Story Arcs/Members and appearances',
+  id: 'pages-catalogue-story-arc-details',
   component: ArcStory,
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
-        component: 'Authored generated-client examples. Native and rendered acceptance are deferred to integration.',
+        component:
+          'Browse works and their character appearances, including missing relationships and interrupted page loads.',
       },
     },
   },

@@ -200,7 +200,7 @@ function ReadingStory({
 }
 
 const meta = {
-  title: 'Subjects/Music/Music Context Reading',
+  title: 'Subjects/Music/Explore Relationships',
   id: 'pages-subjects-music-context-reading',
   component: ReadingStory,
   parameters: {
@@ -208,7 +208,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The actual music-context reader with exact selected-Context Release and Quotations returns, unsupported Realm and unavailable exact-return states. Companion returns preserve the admitted destination address. Check every story in all eight locale toolbar settings and both themes; use keyboard navigation at the phone and desktop viewport sizes. These fixtures are illustrative, not native or browser acceptance.',
+          'Explore relationships with exact selected-Context Release and Quotations returns, unsupported Realm and unavailable exact-return states. Companion returns preserve the admitted destination address. Check every story in all eight locale toolbar settings and both themes; use keyboard navigation at the phone and desktop viewport sizes. These fixtures are illustrative, not native or browser acceptance.',
       },
     },
   },

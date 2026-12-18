@@ -48,15 +48,14 @@ function MusicReleaseStory({
   );
 }
 const meta = {
-  title: 'Subjects/Music/Music Release Reader',
-  id: 'pages-catalogue-music-release-reader',
+  title: 'Subjects/Music/Edition and Tracks',
+  id: 'pages-catalogue-music-release-details',
   component: MusicReleaseStory,
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
-        component:
-          'Configured source examples through the installed generated relations client. These examples do not publish a native Release or establish native/rendered acceptance.',
+        component: 'Find the recordings and tracks on a particular release and inspect its publication details.',
       },
     },
   },

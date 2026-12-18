@@ -14,7 +14,7 @@ import type { SubjectPageData } from '../src/features/pages/subject';
 mock.module('@tanstack/react-start', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { SubjectPage, pageContext } = await import('../src/features/pages/subject');
-const { CatalogueFileReader } = await import('../src/features/catalogue/catalogue-file-reader/reader');
+const { CatalogueFileDetail } = await import('../src/features/catalogue/catalogue-file-reader/reader');
 const { subjectPageMessages } = await import('../src/features/pages/route-support');
 
 async function mounted(
@@ -179,7 +179,7 @@ test.each(['exact', 'hidden', 'pointerdown', 'keydown', 'focus', 'collapse'] as 
         digest: result.digest,
         allowCorrection: true,
       });
-      await render(createElement(CatalogueFileReader, { visit, readerSpoiler: 2, currentHref: href }));
+      await render(createElement(CatalogueFileDetail, { visit, readerSpoiler: 2, currentHref: href }));
       await act(async () => (host.querySelector(inspect) as HTMLButtonElement).click());
       const correction = host.querySelector<HTMLAnchorElement>('[data-slot="catalogue-file-reader-correction"] a')!;
       const parsed = parseCatalogueFileCorrectionOrigin(

@@ -151,6 +151,8 @@ export function BookRatingProvider({
   );
 }
 
+export const DetailRatingInvitation = createContext<ReactNode>(null);
+
 export function BookPersonalRating() {
   return useContext(BookRatingContext);
 }

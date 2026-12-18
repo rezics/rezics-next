@@ -114,12 +114,12 @@ const discussionTitles = [
   'The lamp-room puzzle: hints before answers',
   'Our next community replay',
 ];
-const reviewCount = 4257;
+const ratingCount = 4257;
 const reviewUnits = (index: number) => 15 + (index % 5);
 const reviewHistogram = Array.from({ length: 21 }, (_, unit) =>
-  unit >= 15 && unit <= 19 ? Math.floor((reviewCount + 4 - (unit - 15)) / 5) : 0,
+  unit >= 15 && unit <= 19 ? Math.floor((ratingCount + 4 - (unit - 15)) / 5) : 0,
 );
-const reviewMean = reviewHistogram.reduce((sum, count, unit) => sum + count * unit, 0) / reviewCount;
+const reviewMean = reviewHistogram.reduce((sum, count, unit) => sum + count * unit, 0) / ratingCount;
 
 type GameThreadKind = 'review' | 'discussion';
 
@@ -132,7 +132,7 @@ function threadCount(kind: GameThreadKind, subjectId: string) {
   const type = gameSubjectMap.get(subjectId)?.type;
   if (!type || !['schema:VideoGame', 'wd:Q20631656', 'wd:Q209163'].includes(type) || subjectId === gameSparse.id)
     return 0;
-  return subjectId === game.id ? (kind === 'review' ? reviewCount : discussionTitles.length) : 1;
+  return subjectId === game.id ? (kind === 'review' ? 128 : discussionTitles.length) : 1;
 }
 
 function threadAt(
@@ -353,7 +353,9 @@ export function gameShowcasePage(id = game.id, view: View = 'overview', options:
         status: 200,
         body: {
           ...communityThreadPage(read.threadKind, { id, label: item.labels.en! }, page.rows, page.next, read.place),
-          count: page.count,
+          ...(read.threadKind === 'review' && !read.cursor && read.place === GLOBAL
+            ? { reviewTotal: { state: 'exact' as const, value: page.count.value } }
+            : {}),
         },
       };
     } else if (read.kind === 'reactions') {
@@ -620,7 +622,7 @@ export const routes: FakeRoute[] = [
       return {
         status: 200,
         figure:
-          id === game.id ? { ...figure, count: reviewCount, mean: reviewMean / 2, score: reviewMean / 2 } : figure,
+          id === game.id ? { ...figure, count: ratingCount, mean: reviewMean / 2, score: reviewMean / 2 } : figure,
       };
     },
   },
@@ -641,7 +643,7 @@ export const routes: FakeRoute[] = [
           id === game.id && population === GLOBAL
             ? {
                 population,
-                count: reviewCount,
+                count: ratingCount,
                 mean: reviewMean,
                 histogram: reviewHistogram,
                 freshness: { asOf: null, updating: false },
@@ -686,7 +688,9 @@ export const routes: FakeRoute[] = [
       return {
         status: 200,
         ...communityThreadPage(kind, { id, label: gameSubjectMap.get(id)!.labels.en! }, page.rows, page.next, place),
-        count: page.count,
+        ...(kind === 'review' && query.get('reviewTotal') === '1' && !query.get('cursor') && place === GLOBAL
+          ? { reviewTotal: { state: 'exact' as const, value: page.count.value } }
+          : {}),
       };
     },
   },

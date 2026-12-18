@@ -94,8 +94,8 @@ page action, without prefetch, per-row hydration, private snapshots or accumulat
 Decision: the human question leads distinct public, imported-source, population and own-answer regions. Public
 figures retain their published scale and suppression; each imported score keeps its source scale, count, date and
 expandable evidence. Imported failures and retries remain visible independently of publication explanations.
-The standard Book question shows numeric scores on the public 0–10 scale throughout the page. Five stars
-provide the input and reflect fractional scores. Their accessible names specify stars. Custom questions keep
+The standard Subject headline and personal control map the public 0–10 score to five stars and show
+the equivalent value out of five. A numeric presentation without stars includes the scale. Their accessible names specify stars. Custom questions keep
 their own units and bounds. Both preserve exact command units, including zero. Readback after an uncertain
 command reports current state without confirming that intent. Exact replay remains deliberate. Population disclosure stays client-only under the current
 reader lease, with no private payload added to SSR. Library facts supply no public count or authority. Review
@@ -574,19 +574,18 @@ membership, publication or access authority; the destination performs its ordina
 ## Reading-first Overview
 
 The [Subject page owner](../../../../../docs/subject-pages.md#reading-first-overview) defines the shared policy.
-`reading-overview.tsx` owns the presentation, review sections and mounted Subject views and actions for Book,
-Game and Screen. `OverviewFactLinks` uses the same destinations and counts as the view directory. Keep the
-full Details and available Editions or Releases links with the reading lead, including when no prose is
-available. The Game and Recording readers keep their own links and return handling. The Book lead’s More
-menu opens a separate quick Details dialog with facts and edition previews. `book-overview.tsx` retains the
-literary consumer exports.
-`SubjectPage` selects the domain from its admitted readers and binds compact Game/Screen extensions without extra
-reads. Identity keeps native cover/media, creator and Library actions. The public figure retains its own count;
-imported scores and personal votes never substitute for an aggregate.
+`SubjectDetailLead` shares the cover, identity, description and action layout across ordinary Subject pages.
+`GameLeadLayout` gives landscape media more space. `SubjectDetailTabs` keeps the identity and visited panels
+mounted. TanStack Query loads the selected view using its native request and reader scope. A failed background
+refresh keeps the last successful panel and offers retry. In a single-window Works or Appearances directory,
+a proven empty default can select one populated role already disclosed in Overview. The destination must
+declare the same inverse property. The directory still links to every admitted role at its canonical URL.
 
-`WorkRatingHeadline` links the admitted public figure to `WorkRatings` after the synopsis and domain facts.
-The Book headline and review chart use the public 0–10 numeric scale. The five stars express the same
-proportion. One `BookRatingProvider` owns the question, reader, pending vote and recovery for the personal
+`OverviewFactLinks` shares its admission and counts with the view directory. `WorkRatingHeadline` links the
+public figure to Reviews. `BookReviewCount` only presents an exact Global count for the same subject and
+unfiltered first window. The personal and imported scores never supply that figure or count.
+
+One `BookRatingProvider` owns the question, reader, pending vote and recovery for the personal
 star controls under the cover and in Ratings and Reviews. Both placements show the selected value and
 lock while a request is pending. A rejected write restores both controls. An uncertain write keeps the
 original request available for retry from either placement. A confirmed zero remains visible.
@@ -610,21 +609,17 @@ Work question. Candidate sources come from the admitted route and a bounded Spac
 needs a current native question, Realm and aggregate response before it appears. Viewer replacement retires
 results and outstanding reads. Realm-only pages keep the audience figure and personal control out of that scope.
 
-| Actual shared consumer                                                                                                                                                                                          | Reading placement inherited                                   | Header geometry inherited                   |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------- |
-| Ordinary `SubjectPage` Book and admitted literary Series/Edition                                                                                                                                                | Synopsis and literary facts, shared personal rating, reviews | Cover actions and upper-end resource menu |
-| Ordinary `SubjectPage` Game (including the original `pages-catalogue-game-reader--work-and-exact-release` PageStory)                                                                                            | Synopsis and compact Game facts, one rating, reviews          | Primary Library row and secondary actions |
-| Ordinary `SubjectPage` Screen work/season/episode                                                                                                                                                               | Synopsis and compact Screen facts, one rating, reviews        | Primary Library row and secondary actions |
-| Person, Character, Organization                                                                                                                                                                                 | Their distinct biography, facts, works and discussion readers | Same shared identity actions only           |
-| Other `SubjectPage` families: Manga, general work/franchise, Recipe, Agent, catalogue release/file, music album/edition/track, Recording, music place/event/instrument, story arc, Concept and generic Subjects | Their existing domain composition                             | Same shared identity actions only           |
-| Unframed `SubjectPage` detail views                                                                                                                                                                             | Existing canonical detail composition                         | Same shared identity actions only           |
+The ordinary page projects the supplied summary once. People profiles supply their own biography. Domain
+components retain their statements, ordered members, continuations, evidence and return addresses.
+The [routed story index](../../../../../docs/development/detail-page-story-acceptance.md#routed-subject-examples)
+lists the primary examples. Reserve Reader for experiences that open content for reading. A subject's main
+Storybook example is its routed detail page. Isolated examples name the section or recovery state they exercise.
 
 `SubjectViewPage` supplies its own compact `SubjectFrame` identity around the framed `SubjectPage`; that frame keeps
 its existing placement.
 
 Page definitions/templates stay with Search; Library and purchase slots with Commerce; reactions and vote authority
-with Content; work facts, exact releases and citations with their domain owners. This is one bounded presentation
-projection of already admitted data, with no new read, hydration, observer, cache or browser filtering.
+with Content; work facts, exact releases and citations with their domain owners. The lead uses the admitted page data. A local panel loads its canonical view on demand.
 
 The original document still owns planning, admission and counts. Projected detailed populations remain reachable in
 canonical views. Reviews retain native order, authors, thread destinations, admission, lifetime and provenance;
@@ -656,7 +651,7 @@ remain unchanged. The Book showcase owns its comprehensive fixture family indepe
 
 ### Routed Anime reading
 
-`Subjects/Screen Works/Anime Series Page` uses the actual `PageStory` route tree and the installed Subject shell and presentation profile.
+`Subjects/Screen Works/Film and TV` uses the actual `PageStory` route tree and the installed Subject shell and presentation profile.
 The canonical synthetic production is shared by the page composer, Screen profile and inverse membership reader;
 seasons and episodes keep their own identities, assertions, references, position strings and private Library state.
 The main entry is a stable page with manual tabs. Contents, Characters, Credits, Relations, Reviews, Discussion,
@@ -677,7 +672,7 @@ builds and captures to the dev verifier; existing current-reader and episode-ret
 ### Routed Game reading
 
 The Game showcase uses the same generated `PageStory` route tree and provider boundary. `game-overview.ts` admits
-the already planned inverse release response through the bounded Game reader; it starts no additional read.
+the planned inverse release window through the game detail component.
 An unavailable release section retains work facts and its exact retry address, while withheld admission removes both.
 Its independent synthetic fixture family supplies every internal catalogue destination and exact release return.
-Canonical entries and the source/deferred-verification decision live in the Game reader owner README and web README.
+Canonical entries and the source/deferred-verification decision live in the game detail owner README and web README.

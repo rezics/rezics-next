@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { BookReadActionContext } from '../books/reader/book-read-action-context';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import type { LibraryRestoreInput, LibraryRestoreReceipt } from './entries-read';
@@ -98,7 +99,7 @@ type SubjectSlotProps = {
   locale: string;
   data: SubjectLibrarySlotData;
   documentLabels?: SubjectLabelDocument | undefined;
-  presentation?: 'book';
+  presentation?: 'book' | 'detail';
 };
 
 // The reading or state action takes the primary treatment.
@@ -335,7 +336,7 @@ function SubjectLibrarySlotView({
   collectionLifetime: SlotLifetime;
 }) {
   const reading = useContext(BookReadActionContext);
-  const bookLayout = presentation === 'book' || reading !== null;
+  const bookLayout = !!presentation || reading !== null;
   const queryClient = useQueryClient();
   const action = subjectHref({ id: subject.id, label: subject.label }, locale).href;
   const currentHref = useLocation({ select: (location) => location.publicHref });
@@ -1773,7 +1774,7 @@ function SubjectLibrarySlotView({
       {continuing ? m.book_reader_checkpoint_resume() : m.book_subject_read()}
     </a>
   );
-  const libraryOptions = !bookLayout && (
+  const libraryOptions = (!bookLayout || presentation === 'detail') && (
     <>
       {data.session === 'signed-in' ? (
         <nav
@@ -2104,7 +2105,16 @@ function SubjectLibrarySlotView({
         </Exposure>
       ) : null}
 
-      {libraryOptions}
+      {presentation === 'detail'
+        ? (data.session === 'signed-in' || data.publicCollections !== null || !!data.publicCollectionsCount) && (
+            <details data-slot="subject-library-options" className="min-w-0 text-sm">
+              <NativeDisclosureSummary className="mx-auto flex w-fit cursor-pointer items-center gap-1 text-muted-foreground hover:text-foreground">
+                {m.library_subject_more_options()}
+              </NativeDisclosureSummary>
+              <div className="flex min-w-0 flex-wrap justify-center gap-2 pt-2">{libraryOptions}</div>
+            </details>
+          )
+        : libraryOptions}
       {data.session === 'signed-in' && data.labels === null ? (
         <Exposure operation="library_label.assignment_list" documentAdmitted={documentLabelOperations}>
           <p role="alert" className="basis-full text-sm text-muted-foreground">

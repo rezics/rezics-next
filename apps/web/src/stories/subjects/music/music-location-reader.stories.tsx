@@ -45,7 +45,7 @@ function MusicLocationStory({ scenario = 'admitted-place' }: { scenario?: Scenar
             locale={locale}
             transport={transport}
             refresh={async (stream) => setRecovery({ generation: recovery.generation + 1, stream })}
-            restoreStream={recovery.stream}
+            restoreStream={recovery.stream ?? (base === 'admitted-place' ? 'out:schema:containedInPlace' : undefined)}
           />
         </main>
       </AppShell>
@@ -54,15 +54,14 @@ function MusicLocationStory({ scenario = 'admitted-place' }: { scenario?: Scenar
 }
 
 const meta = {
-  title: 'Subjects/Music/Music Location Reader',
-  id: 'pages-catalogue-music-location-reader',
+  title: 'Subjects/Music/Places, Events and Instruments',
+  id: 'pages-catalogue-music-location-details',
   component: MusicLocationStory,
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
-        component:
-          'Authored examples exercise the ordinary Subject destination reader. They do not publish a native Release or establish native/rendered acceptance.',
+        component: 'Explore a venue, area, event or instrument and its related subjects.',
       },
     },
   },
@@ -74,8 +73,9 @@ export const AdmittedPlace: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(m.music_context_place());
+    await userEvent.click(await canvas.findByText(m.subject_relations_more()));
     await userEvent.click(await canvas.findByRole('button', { name: 'Venue for' }));
-    const target = await canvas.findByRole('link', { name: m.album_tracks_open() });
+    const target = await canvas.findByRole('link', { name: /concert/i });
     await expect(target).toHaveAttribute('href', expect.stringContaining('/en/subjects/'));
     await expect(target).toHaveAttribute('target', '_blank');
     await expect(canvas.getByRole('button', { name: 'Venue for' })).toBeVisible();
@@ -94,6 +94,7 @@ export const RetainedFailedNavigation: Story = {
   args: { scenario: 'retained-failed-navigation' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByText(m.subject_relations_more()));
     await userEvent.click(await canvas.findByRole('button', { name: 'Venue for' }));
     await expect(canvas.getByRole('button', { name: m.music_location_retry() })).toBeVisible();
     await expect(canvas.getByText(m.music_location_retained_help())).toBeVisible();
@@ -103,6 +104,7 @@ export const CurrentSubjectRefresh: Story = {
   args: { scenario: 'current-refresh' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByText(m.subject_relations_more()));
     await userEvent.click(await canvas.findByRole('button', { name: 'Venue for' }));
     await expect(canvas.getByRole('button', { name: m.music_location_refresh() })).toBeVisible();
   },

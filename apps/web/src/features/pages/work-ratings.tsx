@@ -50,12 +50,14 @@ function aggregateMean(question: RatingQuestion, figure: Figure): number | undef
 }
 
 export function WorkRatings({
+  anchor = 'work-ratings',
   subjectId,
   locale,
   domain,
   realm,
   reviewsHref,
 }: WorkRatingVisit & {
+  anchor?: string;
   reviewsHref?: string | undefined;
 }) {
   const native = useContext(RatingsContext);
@@ -130,7 +132,7 @@ export function WorkRatings({
       : undefined;
   return (
     <OverviewSection
-      id="work-ratings"
+      id={anchor}
       data-slot="work-ratings"
       headingId="work-ratings-title"
       title={m.work_ratings_title({}, options)}
@@ -372,7 +374,7 @@ export function WorkRatings({
               )}
               <RatingEvidence
                 showSourcesLink
-                id="work-ratings"
+                id={anchor}
                 data={data}
                 subject={subjectId}
                 locale={locale}

@@ -33,15 +33,14 @@ function AlbumContentsStory({ scenario = 'admitted' }: { scenario?: AlbumTrackEx
   );
 }
 const meta = {
-  title: 'Subjects/Albums/Album Contents Reader',
-  id: 'pages-catalogue-album-contents-reader',
+  title: 'Subjects/Albums/Album Contents',
+  id: 'pages-catalogue-album-contents-details',
   component: AlbumContentsStory,
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
-        component:
-          'Configured source examples through the installed generated relations client. These examples do not publish a native Release or establish native/rendered acceptance.',
+        component: 'Follow the track order of an album and open the credits for an individual track.',
       },
     },
   },

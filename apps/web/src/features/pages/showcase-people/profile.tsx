@@ -1,6 +1,9 @@
+import type { ReactNode } from 'react';
+import { PeopleDetailsHref } from './presentation';
 import { pickText, platformRegistry } from '@rezics/composition';
 import { projectReadingDocument } from '../reading-overview';
 import type { PageDocument } from '../render';
+import { DescriptionPassage } from '../subject-passage';
 
 export type PeopleFamily = 'character' | 'person' | 'organization';
 
@@ -34,18 +37,24 @@ export function peopleOverviewParts(document: PageDocument) {
 export function PeopleProfileContext({
   descriptions,
   locale,
+  children,
+  detailsHref,
 }: {
   descriptions: Record<string, string>;
   locale: string;
+  children?: ReactNode;
+  detailsHref?: string | null | undefined;
 }) {
   const description = pickText(descriptions, locale);
-  return description.text ? (
-    <p
-      data-slot="people-profile-context"
-      lang={description.lang ?? undefined}
-      className="max-w-prose text-lg leading-relaxed text-muted-foreground [overflow-wrap:anywhere]"
-    >
-      {description.text}
-    </p>
-  ) : null;
+  if (!description.text && !children) return null;
+  return (
+    <div data-slot="people-profile-context" className="min-w-0 space-y-3">
+      {description.text && (
+        <div className="text-muted-foreground">
+          <DescriptionPassage book text={description.text} language={description.lang ?? undefined} locale={locale} />
+        </div>
+      )}
+      <PeopleDetailsHref.Provider value={detailsHref}>{children}</PeopleDetailsHref.Provider>
+    </div>
+  );
 }

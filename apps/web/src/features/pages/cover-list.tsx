@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useContext, useRef, useState, type ReactNode } from 'react';
 import { creditDestinationHref } from '../catalogue/credit-inspection/destinations';
 import { CreditInspectionAction, CreditVisitReturn } from '../catalogue/credit-inspection/return';
 import type { CreditAssertion, CreditVisit } from '../catalogue/credit-inspection/model';
@@ -11,6 +11,9 @@ import {
   sharedRatio,
   type ListPresentation,
 } from '@rezics/ui/cover';
+import { Button } from '@rezics/ui/shadcn/button';
+import { SubjectDetailContext } from './reading-overview';
+import { SubjectListPreview } from './subject-list-preview';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { CoverCard, CoverGrid, CoverPreview } from '@rezics/ui/cover-card';
 import { coverSrc } from '../../media/cover-src';
@@ -48,7 +51,7 @@ function contentIdentity(value: unknown): string {
 }
 
 /** One current relation, keeping full credit facts separate from ordinary card metadata. */
-function ItemCard({
+export function ItemCard({
   item,
   value,
   link,
@@ -59,6 +62,7 @@ function ItemCard({
   openExactEdition = false,
   catalogue,
   inspect,
+  showSources = true,
   inspection,
   retireInspection,
   creditVisit,
@@ -76,6 +80,7 @@ function ItemCard({
   openExactEdition?: boolean;
   catalogue?: CatalogueRowContext;
   inspect?: (trigger: HTMLButtonElement) => void;
+  showSources?: boolean;
   inspection?: ReactNode;
   retireInspection?: () => void;
   creditVisit?: CreditVisit | undefined;
@@ -147,14 +152,16 @@ function ItemCard({
         openInNewTab={exactEdition || (!!inspect && item.label.text.trim().length > 0)}
         inspection={
           !preview && inspect ? (
-            <CreditInspectionAction
-              statement={item.statement!}
-              locale={value.locale}
-              onOpen={inspect}
-              onRetire={retireInspection ?? (() => {})}
-            >
-              {inspection}
-            </CreditInspectionAction>
+            <div hidden={!showSources}>
+              <CreditInspectionAction
+                statement={item.statement!}
+                locale={value.locale}
+                onOpen={inspect}
+                onRetire={retireInspection ?? (() => {})}
+              >
+                {inspection}
+              </CreditInspectionAction>
+            </div>
           ) : undefined
         }
       />
@@ -256,6 +263,8 @@ export function CoverList({
   returnTo?: string | undefined;
 }) {
   const creditRoot = useRef<HTMLDivElement>(null);
+  const detail = useContext(SubjectDetailContext);
+  const [sourcesOwner, setSourcesOwner] = useState<object>();
   const context = value.context;
   const disclosure = [
     value.subject,
@@ -291,6 +300,8 @@ export function CoverList({
     setInspection(undefined);
     if (trigger.isConnected) trigger.focus();
   }
+  const creditPreview = detail && preview && !!creditVisit && items.some((item) => item.credit);
+  const showSources = !creditPreview || sourcesOwner === owner || !!liveInspection;
   const inspector = liveInspection ? (
     <CreditInspectionSession
       key={liveInspection.identity}
@@ -330,6 +341,7 @@ export function CoverList({
         returnTo={returnTo}
         credit={credits}
         creditRole={creditRole}
+        showSources={showSources}
         {...(item.credit && creditVisit
           ? {
               creditVisit,
@@ -386,7 +398,8 @@ export function CoverList({
             locale={value.locale}
             retired={!!inspection && !liveInspection}
             open={(item, trigger) => {
-              if (visitOwner.current === owner && item.credit)
+              if (visitOwner.current === owner && item.credit) {
+                if (creditPreview) setSourcesOwner(owner);
                 setInspection({
                   owner,
                   identity: contentIdentity(item),
@@ -395,19 +408,45 @@ export function CoverList({
                   title: item.label.text || value.unlabelled,
                   trigger,
                 });
+              }
             }}
           />
         )}
-        <ul
-          aria-label={label}
-          className={
-            creditRole !== undefined
-              ? 'flex min-w-0 flex-col gap-1 [&>li]:py-1.5'
-              : 'grid min-w-0 gap-x-6 gap-y-3 @2xl:grid-cols-2'
-          }
+        <SubjectListPreview
+          locale={value.locale}
+          label={label}
+          count={cards.length}
+          limit={showSources ? cards.length : 6}
+          fullHref={undefined}
         >
-          {cards}
-        </ul>
+          {(visible) => (
+            <ul
+              aria-label={label}
+              className={
+                creditRole !== undefined
+                  ? 'flex min-w-0 flex-col gap-1 [&>li]:py-1.5'
+                  : 'grid min-w-0 gap-x-6 gap-y-3 @2xl:grid-cols-2'
+              }
+            >
+              {cards.slice(0, visible)}
+            </ul>
+          )}
+        </SubjectListPreview>
+        {creditPreview && (
+          <Button
+            data-slot="credit-sources-toggle"
+            type="button"
+            variant={showSources ? 'secondary' : 'ghost'}
+            size="sm"
+            className="ui-touch-target mt-2 text-muted-foreground"
+            aria-pressed={showSources}
+            disabled={!!liveInspection}
+            onClick={() => setSourcesOwner(showSources ? undefined : owner)}
+          >
+            {m.subject_sources({}, { locale: value.locale as never })}
+            <span className="sr-only"> {label}</span>
+          </Button>
+        )}
       </div>
     );
   }

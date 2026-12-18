@@ -37,7 +37,7 @@ const [
   { SubjectPage },
   { SubjectLibrarySlot },
   { RatingsPreviewContext },
-  { GameReader },
+  { GameDetail },
   { ScreenProfileReader },
   { ScreenReadingBoundary },
   { WorkReadingBinding },
@@ -134,12 +134,9 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(header.querySelector('h1')?.textContent).toContain(fixture.identity.title);
     expect(header.querySelector('[data-slot=subject-library-actions]')).not.toBeNull();
     const headline = header.querySelector('[data-slot="work-rating-headline"]')!;
-    if (domain === 'book') expect(headline.getAttribute('href')).toContain('/reviews');
-    else expect(headline.getAttribute('href')).toBe('#work-ratings');
-    if (domain === 'book') {
-      expect(headline.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('4.20 out of 5');
-      expect(headline.querySelector('strong')?.textContent).toBe('4.20');
-    } else expect(headline.textContent).toContain('8.4 out of 10');
+    expect(headline.getAttribute('href')).toContain('/reviews');
+    expect(headline.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('4.20 out of 5');
+    expect(headline.querySelector('strong')?.textContent).toBe('4.20');
     expect(headline.textContent).toContain('1,203');
     expect(document.querySelectorAll('#work-ratings')).toHaveLength(1);
     expect(document.querySelector('[data-slot=subject-summary]')).not.toBeNull();
@@ -150,20 +147,14 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     const review = fixture.page.community!.regions.review!;
     if (review.state !== 'ready') throw new Error('Expected a review preview');
     expect(reviews.querySelector(`a[href="${threadLocation('en', review.threads[0]!)}"]`)).not.toBeNull();
-    expect(document.querySelector('[data-slot=subject-summary]')?.textContent).toContain(
-      domain === 'book' ? m.disclosure_show_more() : m.subject_summary_expand(),
-    );
+    expect(document.querySelector('[data-slot=subject-summary]')?.textContent).toContain(m.disclosure_show_more());
 
     const community = document.querySelector('[data-slot=reading-community]')!;
     expect(community.querySelector('[data-view=discussion]')).not.toBeNull();
     expect(community.querySelector('a[href$="/questions"]')?.textContent).toContain(m.subject_questions());
     expect(community.querySelector('[data-view=reviews]')).toBeNull();
     expect(document.querySelectorAll('a[href$="/questions"]')).toHaveLength(1);
-    expect(
-      document.querySelector(
-        domain === 'book' ? '[data-slot=view-tabs] [aria-selected=true]' : '[data-slot=view-tabs] [aria-current=page]',
-      ),
-    ).not.toBeNull();
+    expect(document.querySelector('[data-slot=view-tabs] [aria-selected=true]')).not.toBeNull();
     expect(document.querySelector<HTMLDetailsElement>('details[data-slot=reading-overview-tools]')?.open).toBe(false);
     const offered = subjectTabs(fixture.page).map(({ view }) => view);
     expect(offered).toContain('relations');
@@ -478,7 +469,7 @@ test('the standalone literary reader uses canonical addresses and supplied desti
   expect(html).not.toMatch(/(?:cursor|node|history)=/);
 });
 
-test('compact Game and Anime readers keep their native facts, natural dates and detailed destinations', async () => {
+test('compact Game and Anime details keep their native facts, natural dates and detailed destinations', async () => {
   const { gameExample } = await import('../src/features/catalogue/game-reader/examples');
   const game = gameExample();
   const ready = await game.read(game.address);
@@ -487,7 +478,7 @@ test('compact Game and Anime readers keep their native facts, natural dates and 
     <QueryClientProvider client={gameClient}>
       <ReadingOverviewContext.Provider value={true}>
         <WorkReadingBinding>
-          <GameReader
+          <GameDetail
             {...game.address}
             locale="en"
             source={game}

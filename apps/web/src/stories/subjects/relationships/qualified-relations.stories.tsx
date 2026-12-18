@@ -17,7 +17,7 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-function QualifiedRelationsReader({ error = false, long = false }: { error?: boolean; long?: boolean }) {
+function QualifiedRelations({ error = false, long = false }: { error?: boolean; long?: boolean }) {
   const page = long
     ? longCreditPage()
     : qualifiedRelationsPage(
@@ -38,8 +38,8 @@ function QualifiedRelationsReader({ error = false, long = false }: { error?: boo
     </PatternStory>
   );
 }
-export const Reader: Story = { render: () => <QualifiedRelationsReader /> };
-export const ContextConflict: Story = { render: () => <QualifiedRelationsReader error /> };
+export const RelationshipDetails: Story = { render: () => <QualifiedRelations /> };
+export const ContextConflict: Story = { render: () => <QualifiedRelations error /> };
 
 const completeCredit: Story['play'] = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
@@ -65,6 +65,6 @@ const completeCredit: Story['play'] = async ({ canvasElement }) => {
 };
 
 export const CompleteCredit: Story = {
-  render: () => <QualifiedRelationsReader long />,
+  render: () => <QualifiedRelations long />,
   play: completeCredit,
 };

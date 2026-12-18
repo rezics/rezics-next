@@ -3,6 +3,8 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../../paraglide/messages.js';
+import { fieldLabel } from '../../pages/shared';
+import { SubjectListPreview } from '../../pages/subject-list-preview';
 import { ProfileFact, type ProfileReading } from '../person-reader/reader';
 import type { PersonField } from '../person-reader/model';
 import { factFieldAnchor, factVisitBounds } from './model';
@@ -37,6 +39,7 @@ export function PeopleFactField({
   const list = useRef<HTMLUListElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const o = { locale: reading.locale as never };
+  const compact = visit?.sources === false;
   const expanded = visit?.expanded === field.id;
   const admitted = visit?.projection?.fields[field.id];
   const facts = expanded && admitted ? admitted.slice(offset, offset + factVisitBounds.rows) : field.facts;
@@ -62,7 +65,8 @@ export function PeopleFactField({
           singleLabel && 'sr-only focus:not-sr-only',
         )}
       >
-        {field.label.text || m.subject_value_unlabelled({}, o)}
+        {fieldLabel({ text: field.label.text, lang: field.label.lang ?? undefined }, reading.locale).text ||
+          m.subject_value_unlabelled({}, o)}
       </h4>
       {!field.admitted ? (
         <p role="status">{m.people_biography_unsupported({}, o)}</p>
@@ -81,7 +85,7 @@ export function PeopleFactField({
                     : m.facts_no_value({}, o)}
             </p>
           )}
-          {admitted && admitted.length > 1 && (
+          {!compact && admitted && admitted.length > 1 && (
             <Button
               type="button"
               variant="link"
@@ -144,23 +148,33 @@ export function PeopleFactField({
               {matches?.size === 0 && <p role="status">{m.people_facts_empty({}, o)}</p>}
             </div>
           )}
-          <ul
-            ref={list}
-            className="divide-y divide-border/70"
-            data-slot="people-fact-window"
-            data-window-active={expanded ? 'true' : undefined}
+          <SubjectListPreview
+            locale={reading.locale}
+            label={field.label.text}
+            count={facts.length}
+            limit={compact ? 3 : facts.length}
+            fullHref={undefined}
           >
-            {facts.map((statement) => (
-              <li
-                key={statement.id}
-                data-statement={statement.id}
-                hidden={expanded && !!matches && !matches.has(statement.id)}
-                className="min-w-0 py-3 first:pt-0 last:pb-0"
+            {(visible) => (
+              <ul
+                ref={list}
+                className={compact ? 'space-y-1' : 'divide-y divide-border/70'}
+                data-slot="people-fact-window"
+                data-window-active={expanded ? 'true' : undefined}
               >
-                <ProfileFact statement={statement} reading={reading} />
-              </li>
-            ))}
-          </ul>
+                {facts.slice(0, visible).map((statement) => (
+                  <li
+                    key={statement.id}
+                    data-statement={statement.id}
+                    hidden={expanded && !!matches && !matches.has(statement.id)}
+                    className={cn('min-w-0', !compact && 'py-3 first:pt-0 last:pb-0')}
+                  >
+                    <ProfileFact statement={statement} reading={reading} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SubjectListPreview>
           {expanded && admitted && admitted.length > factVisitBounds.rows && (
             <nav aria-label={m.people_facts_window({}, o)} className="flex flex-wrap gap-3">
               <Button
@@ -183,8 +197,8 @@ export function PeopleFactField({
               </Button>
             </nav>
           )}
-          {!visit?.projection && <p role="status">{m.people_facts_unavailable({}, o)}</p>}
-          {(!expanded || !admitted) && field.more && (
+          {!compact && !visit?.projection && <p role="status">{m.people_facts_unavailable({}, o)}</p>}
+          {!compact && (!expanded || !admitted) && field.more && (
             <p className="text-sm text-muted-foreground">{m.people_facts_overflow({}, o)}</p>
           )}
         </>

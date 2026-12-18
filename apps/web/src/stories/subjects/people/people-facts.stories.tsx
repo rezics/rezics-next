@@ -35,7 +35,7 @@ function Example({ character = false, oversized = false }: { character?: boolean
   );
 }
 const meta = {
-  title: 'Subjects/People/People Fact Windows',
+  title: 'Subjects/People/Profile facts',
   id: 'pages-subjects-people-fact-windows',
   component: Example,
   parameters: {

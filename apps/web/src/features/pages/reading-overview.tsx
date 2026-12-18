@@ -5,6 +5,7 @@ import { m } from '../../paraglide/messages.js';
 import type { PageDocument } from './render';
 
 export type ReadingDomain = 'book' | 'game' | 'screen';
+export const SubjectDetailContext = createContext(false);
 export const ReadingOverviewContext = createContext(false);
 export const ReadingDomainContext = createContext<ReadingDomain | undefined>(undefined);
 export const READING_REVIEW_PREVIEW_LIMIT = 3;
@@ -102,16 +103,8 @@ export function ReadingOverviewRoot({ children }: { children?: ReactNode }) {
 }
 
 export function ReadingOverviewSections({ children }: { children?: ReactNode }) {
-  const domain = useContext(ReadingDomainContext);
   return (
-    <div
-      data-slot="reading-overview-sections"
-      className={
-        domain === 'book'
-          ? 'min-w-0 space-y-9 sm:space-y-11'
-          : 'min-w-0 space-y-8 border-t border-border pt-8 sm:space-y-10'
-      }
-    >
+    <div data-slot="reading-overview-sections" className="min-w-0 space-y-9 empty:hidden sm:space-y-11">
       {children}
     </div>
   );

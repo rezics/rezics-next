@@ -2,11 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { organizationHistoryVisitReturn } from '../../../features/pages/subject-visit-navigation';
 import { peopleReadingIds } from '../../../kernel/fake/people-reading';
+import { toggleSubjectDisclosure } from '../open-view';
 import { m } from '../../../paraglide/messages.js';
 import { PeopleReadingPage } from '../people/people-reading-page';
 
 const meta = {
-  title: 'Subjects/Organizations/Organization Complete Profile',
+  title: 'Subjects/Organizations/Organization profile',
   id: 'pages-subjects-organization-profile-reading',
   component: PeopleReadingPage,
   args: { family: 'organization', state: 'complete' },
@@ -14,19 +15,23 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component:
-          'Invented permitted biographies, portraits and native-format credits served through the complete application route. Sparse facts and an independently failed relation keep their own reading states. Use the shared viewport, theme and all eight locale controls. These examples are interface fixtures; native and browser acceptance is deferred to the verifier.',
+        component: 'An animation studio’s history, predecessor and production credits.',
       },
     },
   },
 } satisfies Meta<typeof PeopleReadingPage>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Complete: Story = {
+export const Complete: Story = {};
+export const ProfileDetails: Story = {
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const title = await within(canvasElement).findByRole('heading', { name: m.organization_reader_title() });
     const profile = title.closest<HTMLElement>('[data-slot="organization-reader"]')!;
     const reading = within(profile);
+    const toggle = profile.querySelector<HTMLElement>('[data-slot="people-profile-details"] > summary')!;
+    await expect(reading.queryByRole('button', { name: m.organization_reader_inspect() })).toBeNull();
+    await toggleSubjectDisclosure(toggle, true);
     const works = await reading.findByRole('link', { name: m.subject_works() });
     await expect((works as HTMLAnchorElement).pathname).toMatch(/\/works$/);
     await expect((reading.getByRole('link', { name: m.subject_relations() }) as HTMLAnchorElement).pathname).toMatch(
@@ -35,7 +40,7 @@ export const Complete: Story = {
     const host = canvasElement.ownerDocument.location.href;
     const predecessor = await reading.findByRole('link', { name: /^(Lantern Workshop|灯籠工房)$/ });
     const row = within(predecessor.closest('li')!);
-    const inspect = row.getByRole('button', { name: m.organization_reader_inspect() });
+    const inspect = await row.findByRole('button', { name: m.organization_reader_inspect() });
     inspect.focus();
     await expect(inspect).toHaveFocus();
     await userEvent.keyboard('{Enter}');
@@ -69,7 +74,11 @@ export const Complete: Story = {
     await userEvent.click(within(reopened).getByRole('button', { name: m.organization_reader_return() }));
     await waitFor(() => expect(inspect).toHaveFocus());
     await expect(inspect).toHaveAttribute('aria-expanded', 'false');
+    await toggleSubjectDisclosure(toggle, false);
   },
 };
-export const SparseFacts: Story = { args: { state: 'sparse' } };
-export const IndependentRelationFailure: Story = { args: { state: 'relation-failure' } };
+export const SparseFacts: Story = { name: 'Limited information', args: { state: 'sparse' } };
+export const IndependentRelationFailure: Story = {
+  name: 'Related works unavailable',
+  args: { state: 'relation-failure' },
+};

@@ -9,7 +9,7 @@ import { catalogueFileProfileFixture } from '../src/kernel/fake/catalogue-file-p
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { CatalogueFileReader } = await import('../src/features/catalogue/catalogue-file-reader/reader');
+const { CatalogueFileDetail } = await import('../src/features/catalogue/catalogue-file-reader/reader');
 
 async function mounted(
   run: (context: {
@@ -85,7 +85,7 @@ test('grouped metadata opens one exact association and cache, source, locale and
       csrfToken: 'credential-one',
     });
     const reader = (source: object, locale: string, viewer: string, currentVisit = visit) =>
-      createElement(CatalogueFileReader, {
+      createElement(CatalogueFileDetail, {
         visit: currentVisit,
         source,
         descriptor: JSON.stringify([locale, viewer]),
@@ -199,7 +199,7 @@ test('current-page retry names its destination, reports failure and fences retir
     new Promise<void>((resolve, reject) => attempts.push({ resolve, reject: (reason) => reject(reason) }));
   await mounted(async ({ host, window, render }) => {
     const reader = (source: object, path: string) =>
-      createElement(CatalogueFileReader, {
+      createElement(CatalogueFileDetail, {
         visit: unavailable,
         source,
         descriptor: path,
@@ -261,7 +261,7 @@ test('current public return focus yields to connected visitor focus, interaction
     });
   const href = `/en/subjects/${result.public.subject.id}/file`;
   await mounted(async ({ host, window, render }) => {
-    await render(createElement(CatalogueFileReader, { visit: visit(), currentHref: href }));
+    await render(createElement(CatalogueFileDetail, { visit: visit(), currentHref: href }));
     await act(async () => host.querySelector<HTMLButtonElement>('[data-property="wdt:P4092"] button')!.click());
     const correction = host.querySelector<HTMLAnchorElement>('[data-slot="catalogue-file-reader-correction"] a')!;
     const parsed = parseCatalogueFileCorrectionOrigin(
@@ -285,7 +285,7 @@ test('current public return focus yields to connected visitor focus, interaction
       outside.blur();
       if (cancel === 'connected') outside.focus();
       await render(
-        createElement(CatalogueFileReader, {
+        createElement(CatalogueFileDetail, {
           key: cancel,
           visit: visit(),
           readerSpoiler: 0,

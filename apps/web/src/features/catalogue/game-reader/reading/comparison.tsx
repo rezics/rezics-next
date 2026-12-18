@@ -23,6 +23,7 @@ export function WorkReleaseComparison({
   page,
   locale,
   link,
+  current,
   compact = true,
   spoiler = 0,
 }: {
@@ -30,6 +31,7 @@ export function WorkReleaseComparison({
   page: GameReaderReady;
   locale: string;
   link: WorkReadingLink;
+  current?: () => boolean;
   compact?: boolean;
   spoiler?: number;
 }) {
@@ -133,6 +135,8 @@ export function WorkReleaseComparison({
                       <SpoilerBlur
                         key={statement.id}
                         resetKey={spoiler}
+                        defer
+                        {...(current && { canReveal: current })}
                         label={m.thread_reveal_spoiler({}, o)}
                         hideLabel={m.subject_spoiler_hide({}, o)}
                       >

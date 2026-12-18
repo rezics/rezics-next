@@ -1,12 +1,16 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
+import { Cover } from '@rezics/ui/cover';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { coverSrc } from '../../../media/cover-src';
+import { SubjectListPreview } from '../../pages/subject-list-preview';
 import { subjectHref } from '../../../subject/load-subject';
-import type { Subject } from '../../../subject/types';
+import type { Related, Subject } from '../../../subject/types';
 import type { RelationDefinition } from '../../../subject/relations';
 import type { Reader } from '../../../subject/reader';
 import { m } from '../../../paraglide/messages.js';
-import { pageText, PlainLink, type PageLink } from '../../pages/shared';
+import { bestRank, pageText, PlainLink, spoilerLevel, type PageLink } from '../../pages/shared';
 import { WorkReadingProvider, useWorkReading, type WorkReadingPort } from '../work-reading-port';
 import type { ProfileRelationWindow } from '../../pages/views';
 import {
@@ -37,7 +41,7 @@ import { VolumeContents } from '../../../books/reader/volume-contents';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 
 const textLink = cn(buttonVariants({ variant: 'link' }), 'ui-control justify-start text-start', 'underline');
-const compactWrap = 'ui-control-sm justify-start text-start';
+const previewLimit = 4;
 
 function options(locale: string) {
   return { locale: locale as never };
@@ -67,6 +71,7 @@ function rowType(row: MangaReaderRow, locale: string) {
 }
 
 function MangaRows({
+  preview,
   native,
   initial,
   subject,
@@ -78,6 +83,7 @@ function MangaRows({
   empty,
   next,
 }: {
+  preview: string | undefined;
   native: ProfileRelationWindow | undefined;
   initial: MangaReaderRow[];
   subject: Subject;
@@ -100,14 +106,30 @@ function MangaRows({
       return status === 'populated' ? mangaReaderRows([page], definitions, locale, reader, subject) : undefined;
     },
   });
+  const list = (visible: number) => (
+    <ul id={listId} className="min-w-0 divide-y divide-border/70">
+      {rows.slice(0, visible).map(({ row, cursor }, index) => children(row, index, cursor))}
+    </ul>
+  );
+  const reveal = rows.findIndex(({ row }) => row.key === originKey) >= previewLimit;
   return (
     <>
-      {rows.length ? (
-        <ul id={listId} className="min-w-0 divide-y divide-border">
-          {rows.map(({ row, cursor }, index) => children(row, index, cursor))}
-        </ul>
-      ) : (
+      {!rows.length ? (
         empty
+      ) : preview ? (
+        <SubjectListPreview
+          key={String(reveal)}
+          locale={locale}
+          label={preview}
+          count={rows.length}
+          limit={previewLimit}
+          initiallyExpanded={reveal}
+          fullHref={undefined}
+        >
+          {list}
+        </SubjectListPreview>
+      ) : (
+        list(rows.length)
       )}
       {footer}
       {!inline && next}
@@ -117,6 +139,7 @@ function MangaRows({
 
 export function MangaReader({
   subject,
+  related,
   locale,
   view,
   windows,
@@ -130,6 +153,7 @@ export function MangaReader({
   reading,
 }: {
   subject: Subject;
+  related?: Related | undefined;
   locale: string;
   view: string;
   windows: readonly ProfileRelationWindow[];
@@ -193,6 +217,11 @@ export function MangaReader({
       pending: readable && window.caughtUp === false,
     };
   });
+  // A terminal empty relation needs no separate section on a populated overview.
+  const visibleGroups =
+    (view === 'overview' && related) || (view === 'contents' && groups.some((group) => group.rows.length))
+      ? groups.filter((group) => group.pending || group.status !== 'empty-exhausted')
+      : groups;
   const state = groups.every(({ status }) => status === groups[0]?.status)
     ? (groups[0]?.status ?? 'unsupported')
     : 'mixed';
@@ -244,7 +273,44 @@ export function MangaReader({
   const canRestart = new URL(recoveryHref, 'https://rezics.invalid').searchParams.has('cursor');
   const sectionName = (kind: 'contents' | 'editions') =>
     kind === 'contents' ? m.manga_reader_parts({}, o) : m.manga_reader_editions({}, o);
-  const headingText = view === 'contents' || view === 'editions' ? sectionName(view) : m.manga_reader_title({}, o);
+  const only = visibleGroups.length === 1 ? visibleGroups[0] : undefined;
+  const volumes =
+    only?.rows.length &&
+    only.rows.every((row) => row.direction === 'inverse' && row.type === 'schema:PublicationVolume');
+  // A volume can name its parent in its own statements without a separate forward list.
+  // A provided membership window, including withholding, is authoritative for that list.
+  const parents =
+    view === 'overview' &&
+    !retired &&
+    subject.type === 'schema:PublicationVolume' &&
+    related &&
+    propertyLabels?.['wdt:P179'] &&
+    !current.some((window) => window.property === 'wdt:P179' && window.direction === 'forward')
+      ? bestRank(subject.statements['wdt:P179'] ?? []).flatMap((statement) => {
+          const target = statement.value.type === 'value' && statement.value.content;
+          if (
+            typeof target !== 'string' ||
+            statement.property.id !== 'wdt:P179' ||
+            statement.property.data_type !== 'wikibase-item' ||
+            statement.rank === 'deprecated' ||
+            spoilerLevel(statement) > reader.spoilerLevel ||
+            !Object.hasOwn(related, target)
+          )
+            return [];
+          const parent = related[target];
+          if (!parent || parent.type !== 'schema:ComicSeries') return [];
+          const label = pageText(parent.labels, locale);
+          return label.text ? [{ key: statement.id, id: parent.redirect ?? target, label }] : [];
+        })
+      : [];
+  const headingText =
+    parents.length && !visibleGroups.length
+      ? m.manga_reader_series({}, o)
+      : view === 'contents' || view === 'editions'
+        ? sectionName(view)
+        : volumes
+          ? m.book_contents_published_volumes({}, o)
+          : only?.relation || m.manga_reader_title({}, o);
   const title = pageText(subject.labels, locale, originalLanguage(subject));
   const Link = link;
   const port = useWorkReading(reading);
@@ -255,6 +321,7 @@ export function MangaReader({
     url.searchParams.set('cursor', cursor);
     return mangaSelectedAddress(`${url.pathname}${url.search}`, row.occurrence);
   };
+  if (view === 'overview' && related && !retired && !originKey && !visibleGroups.length && !parents.length) return null;
   return (
     <WorkReadingProvider port={port}>
       <section
@@ -262,7 +329,7 @@ export function MangaReader({
         data-slot="manga-reader"
         data-state={retired ? 'stale' : state}
         aria-labelledby="manga-reader-title"
-        className={`${port.sectionClass} min-w-0 space-y-5`}
+        className={port.sectionClass}
         onFocusCapture={(event) => {
           focused.current = event.target;
         }}
@@ -274,10 +341,15 @@ export function MangaReader({
           className={
             view === 'contents' && !retired
               ? 'sr-only focus:not-sr-only'
-              : 'text-xl leading-snug font-semibold tracking-tight sm:text-2xl'
+              : 'text-2xl leading-snug font-semibold tracking-tight [overflow-wrap:anywhere]'
           }
         >
           {headingText}
+          {view === 'overview' && only?.count && (
+            <span className="ms-3 text-sm font-normal tracking-normal text-muted-foreground tabular-nums">
+              {only.count}
+            </span>
+          )}
         </h2>
         {retired ? (
           <div role="status" className="space-y-2 text-sm text-muted-foreground">
@@ -304,12 +376,41 @@ export function MangaReader({
             <p className="sr-only" role="status" aria-live="polite">
               {active ? m.manga_reader_selected({ label: active.label || m.subject_value_unlabelled({}, o) }, o) : ''}
             </p>
-            {!groups.length && (
+            {parents.length > 0 && (
+              <SubjectListPreview
+                locale={locale}
+                label={m.manga_reader_series({}, o)}
+                count={parents.length}
+                limit={3}
+                fullHref={undefined}
+              >
+                {(visible) => (
+                  <ul className="min-w-0 divide-y divide-border/70">
+                    {parents.slice(0, visible).map(({ id, key, label }) => (
+                      <li key={key}>
+                        <Link
+                          href={withSubjectVisitReturn(
+                            subjectHref({ id, label: label.text }, locale).href,
+                            recoveryHref,
+                            locale,
+                          )}
+                          className="ui-touch-target inline-flex items-center gap-2 font-medium text-primary underline-offset-4 hover:underline"
+                        >
+                          <bdi lang={label.lang}>{label.text}</bdi>
+                          <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </SubjectListPreview>
+            )}
+            {!groups.length && !parents.length && (
               <p role="status" className="text-sm text-muted-foreground">
                 {statusText('unsupported', locale)}
               </p>
             )}
-            {groups.map((group) => {
+            {visibleGroups.map((group) => {
               const label = group.relation || sectionName(group.kind);
               const unavailable = group.status === 'unavailable';
               return (
@@ -317,7 +418,8 @@ export function MangaReader({
                   <h3
                     className={cn(
                       'text-base font-medium [overflow-wrap:anywhere]',
-                      ((label === headingText && !group.count) || (view === 'contents' && groups.length === 1)) &&
+                      ((label === headingText && !group.count) ||
+                        ((view === 'contents' || view === 'overview') && only)) &&
                         'sr-only',
                     )}
                   >
@@ -344,6 +446,7 @@ export function MangaReader({
                     </div>
                   )}
                   <MangaRows
+                    preview={view === 'overview' ? label : undefined}
                     native={group.native}
                     initial={group.rows}
                     subject={subject}
@@ -379,6 +482,7 @@ export function MangaReader({
                     {(row, index, cursor) => {
                       const label = row.label || m.subject_value_unlabelled({}, o);
                       const type = rowType(row, locale);
+                      const cover = row.cover?.withheld && reader.suitability !== 'show' ? undefined : row.cover;
                       const selectedRow = row.key === selected;
                       const rowReturn = selectedAddress(row, cursor);
                       const href = withSubjectVisitReturn(
@@ -430,22 +534,49 @@ export function MangaReader({
                           data-selected={selectedRow ? 'true' : undefined}
                           className="min-w-0 space-y-3 py-3"
                         >
-                          <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                          <div className="flex min-w-0 items-center gap-3">
                             <Link
                               href={href}
-                              lang={row.labelLanguage}
-                              className="inline-flex min-h-9 items-center font-semibold underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
+                              className="group flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
                             >
-                              <span id={`manga-label-${group.node}-${index}`}>{label}</span>
+                              {cover && (
+                                <span className="shrink-0">
+                                  <Cover
+                                    subject={{ id: row.id, title: label, types: row.type ? [row.type] : [] }}
+                                    cover={cover}
+                                    suitability={reader.suitability}
+                                    size="xs"
+                                    decorative
+                                    src={coverSrc}
+                                  />
+                                </span>
+                              )}
+                              <span className="min-w-0 space-y-1">
+                                <bdi
+                                  lang={row.labelLanguage}
+                                  className="block font-medium group-hover:underline"
+                                  id={`manga-label-${group.node}-${index}`}
+                                >
+                                  {label}
+                                </bdi>
+                                {(type || row.notes.length > 0) && (
+                                  <span className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                                    {type && <span className={volumes ? 'sr-only' : undefined}>{type}</span>}
+                                    {row.notes.map((note, i) => (
+                                      <span key={i}>{note}</span>
+                                    ))}
+                                  </span>
+                                )}
+                              </span>
                             </Link>
                             <Button
                               ref={setControl}
                               type="button"
-                              variant="outline"
+                              variant={selectedRow ? 'secondary' : 'ghost'}
                               size="sm"
                               aria-expanded={selectedRow}
                               aria-describedby={`manga-label-${group.node}-${index}`}
-                              className={cn(compactWrap, 'pointer-coarse:min-h-11 sm:justify-self-end')}
+                              className="ui-control-sm min-h-11 shrink-0 gap-1 px-2 text-sm text-muted-foreground"
                               onClick={() => {
                                 if (retiredVisit.current) return;
                                 originHandled.current = true;
@@ -454,18 +585,9 @@ export function MangaReader({
                               }}
                             >
                               {selectedRow ? m.manga_reader_close_inspection({}, o) : m.manga_reader_inspect({}, o)}
+                              <ChevronDown aria-hidden="true" className={cn('size-4', selectedRow && 'rotate-180')} />
                             </Button>
                           </div>
-                          {(type || row.notes.length > 0) && (
-                            <ul className="min-w-0 space-y-1 border-s-2 border-border ps-3 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                              {type ? <li>{type}</li> : null}
-                              {row.notes.map((note, i) => (
-                                <li key={i} className="[overflow-wrap:anywhere]">
-                                  {note}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
                           {selectedRow ? (
                             <MangaOccurrenceEvidence
                               row={row}
@@ -492,10 +614,11 @@ export function MangaReader({
                   ) && (
                     <Link
                       key={kind}
-                      className={textLink}
+                      className="ui-touch-target me-6 inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                       href={mangaWindowAddress({ id: subject.id, label: title.text }, locale, kind, observation.realm)}
                     >
                       {kind === 'contents' ? m.manga_reader_open_contents({}, o) : m.manga_reader_open_editions({}, o)}
+                      <ChevronRight className="size-4 rtl:rotate-180" aria-hidden="true" />
                     </Link>
                   ),
               )}

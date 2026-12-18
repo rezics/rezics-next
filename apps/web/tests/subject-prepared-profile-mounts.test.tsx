@@ -213,7 +213,7 @@ test('Subject Album shows page facts before native Editions, retries its exact a
     reply = Response.json({ links: [row], next: 'opaque:album/?+曲', freshness: { caught_up: false } });
     await mounted.render(undefined, { ...page });
     expect(window().querySelector('a')?.textContent).toBe('Japan CD');
-    expect(album().textContent).toContain(m.profile_reader_page_incomplete({ label: 'schema:releaseOf' }));
+    expect(album().textContent).toContain(m.profile_reader_page_incomplete({ label: m.subject_editions() }));
     expect(calls.filter((url) => url.pathname.endsWith('/links'))).toHaveLength(3);
     const credits = album().querySelector('[data-slot="profile-group-credits"]');
     reply = Response.json({}, { status: 503 });

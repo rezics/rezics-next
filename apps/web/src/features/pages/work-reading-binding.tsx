@@ -5,7 +5,7 @@ import {
   type WorkReadingPort,
   type WorkReadingValueProps,
 } from '../catalogue/work-reading-port';
-import { GameOverview as GameReaderOverview } from '../catalogue/game-reader/entry';
+import { GameOverview as GameDetailOverview } from '../catalogue/game-reader/entry';
 import { MangaReaderEntry as MangaReaderMount } from '../catalogue/manga-reader/entry';
 import { CandidateValue } from './scalar-value';
 import type { PageLink } from './shared';
@@ -27,10 +27,10 @@ export function WorkReadingBinding({ children }: { children: ReactNode }) {
   return <WorkReadingProvider port={port}>{children}</WorkReadingProvider>;
 }
 
-export function GameOverview(props: Parameters<typeof GameReaderOverview>[0]) {
+export function GameOverview(props: Parameters<typeof GameDetailOverview>[0]) {
   return (
     <WorkReadingBinding>
-      <GameReaderOverview {...props} />
+      <GameDetailOverview {...props} />
     </WorkReadingBinding>
   );
 }

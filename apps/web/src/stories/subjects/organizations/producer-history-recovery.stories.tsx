@@ -186,6 +186,7 @@ export const FailedReadWithRecovery: Story = {
   },
 };
 export const CorrectionReaderRetired: Story = {
+  name: 'Return from a changed correction',
   args: { scenario: 'retired' },
   play: async ({ canvasElement }) => {
     const reader = await historyReader(canvasElement);

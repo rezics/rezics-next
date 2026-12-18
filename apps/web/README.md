@@ -838,7 +838,7 @@ pins transport, released views, locale readback and isolation across retired vis
 acceptance assertions and manual keyboard, phone and desktop review after landing; source work does not run browsers,
 screenshots or a navigation/resize matrix.
 
-The canonical Anime showcase lives at **Subjects → Screen Works → Anime Series Page**, with stable `pages-library-anime--*` IDs.
+The canonical screen showcase lives at **Subjects → Screen Works → Film and TV**, with stable `pages-library-anime--*` IDs.
 Its invented production, The Last Observatory, has three exact Season identities, 28 exact Episode identities,
 a companion film, people, characters, original local vector/WebP art and synthetic community writing. All fixtures
 illustrate installed contracts; none is a provider recording or native API acceptance. Every entry shares canonical
@@ -861,8 +861,6 @@ Canonical Anime entries for the existing Web publisher:
 The [page owner](src/features/pages/README.md#routed-anime-reading) owns reading composition and disclosure.
 Artwork is authored SVG with local 320/640 WebP variants, exact dimensions and CC0 credit in cover summaries;
 there is no external image dependency or CSS cover overlay. Publication remains with the existing Web publisher.
-Decision: the authorized source-only window defers test writing/runs, typecheck, builds, browser/cover decode,
-keyboard and phone/desktop acceptance and capture sweeps to the dev verifier. Existing tests are retained unchanged.
 
 #### Game product review
 
@@ -875,7 +873,11 @@ Fixtures live independently in `kernel/fixtures/game-showcase.ts` and `kernel/fa
 
 Canonical Game entries for the existing publisher:
 
-- `pages-library-games--main` starts on the populated work overview.
+- `pages-library-games--main` opens the populated **Subjects → Games → Game Details** page.
+- `pages-library-games--series`, `--game-release` and `--expansion` open the series, exact release and add-on.
+- `pages-library-visual-novel-detail--main` shows the same layout for a visual novel.
+- The [routed examples](../../docs/development/detail-page-story-acceptance.md#routed-subject-examples) cover
+  the other Subject families.
 - `pages-library-games--exact-release-return` starts on the Switch release companion; follow its work, Editions and
   the exact release again, or use Back/Forward manually.
 - `pages-library-games--sparse` starts on a title-only work with native missing data.
@@ -884,7 +886,7 @@ Canonical Game entries for the existing publisher:
 
 Entries have no automatic tab/history traversal and do not pin viewport, theme or locale. Separate Game interaction
 examples are linked in their story documentation. The existing publisher owns deployment; these IDs are stable.
-See the [Game reader contract](src/features/catalogue/game-reader/README.md#routed-product-visit) for fixture ownership
+See the [game detail contract](src/features/catalogue/game-reader/README.md#routed-product-visit) for fixture ownership
 and [review publication cadence](../../docs/development/storybook.md#review-publication-cadence) for publishing and
 deferred verification. Source completion does not claim mounted or deployed acceptance.
 

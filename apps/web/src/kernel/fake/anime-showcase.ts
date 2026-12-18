@@ -305,7 +305,12 @@ export function animeShowcasePage(
       );
       reads[key] = {
         status: 200,
-        body: communityThreadPage(read.threadKind, { id, label: item.labels.en! }, page.items, page.next, read.place),
+        body: {
+          ...communityThreadPage(read.threadKind, { id, label: item.labels.en! }, page.items, page.next, read.place),
+          ...(read.threadKind === 'review' && !read.cursor && read.place === GLOBAL
+            ? { reviewTotal: { state: 'exact' as const, value: page.count.value } }
+            : {}),
+        },
       };
     } else if (read.kind === 'collections') {
       const page = windowOf(collections(id), read.limit, node);
@@ -678,6 +683,12 @@ export const routes: FakeRoute[] = [
           page.next,
           query.get('place') ?? GLOBAL,
         ),
+        ...(kind === 'review' &&
+        query.get('reviewTotal') === '1' &&
+        !query.get('cursor') &&
+        (query.get('place') ?? GLOBAL) === GLOBAL
+          ? { reviewTotal: { state: 'exact' as const, value: page.count.value } }
+          : {}),
       };
     },
   },

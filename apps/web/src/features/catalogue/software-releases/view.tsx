@@ -1,10 +1,9 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { ReadingDate } from '../../pages/reading-date';
-import { useId } from 'react';
 import { OverviewSection } from '../../pages/overview-section';
 import { FactRow, FactRows, FactValue } from '../../pages/fact-rows';
 import { contextHref } from '../../pages/context-navigation';
@@ -28,7 +27,11 @@ function SubjectLink({ destination, locale, realm }: Reading & { destination: So
 function SoftwareFactRow({ label, children }: { label: Text; children: ReactNode }) {
   if (!label.text) return null;
   return (
-    <FactRow label={label.text} labelLang={label.lang ?? undefined}>
+    <FactRow
+      label={label.text}
+      labelLang={label.lang ?? undefined}
+      className="sm:grid-cols-[minmax(6.25rem,1fr)_minmax(0,2fr)] [&_dt]:font-normal [&_dt]:text-muted-foreground [&_dt]:first-letter:uppercase"
+    >
       <FactValue className="space-y-2">{children}</FactValue>
     </FactRow>
   );
@@ -100,7 +103,23 @@ export function SoftwareApplicationFacts({
   if (fields.kind !== 'application' || (!hasFacts && !hasHistory)) return null;
   const o = { locale: locale as never };
   return (
-    <OverviewSection headingId={headingId} title={m.subject_releases({}, o)} data-slot="software-application-facts">
+    <OverviewSection
+      headingId={headingId}
+      title={m.subject_releases({}, o)}
+      headingClassName="text-xl"
+      data-slot="software-application-facts"
+      action={
+        hasHistory && (
+          <a
+            className="text-sm font-medium underline-offset-4 hover:underline"
+            href={historyHref}
+            lang={fields.labels.history.lang ?? undefined}
+          >
+            {fields.labels.history.text}
+          </a>
+        )
+      }
+    >
       {hasFacts && (
         <FactRows>
           {current?.state === 'current' && (
@@ -110,6 +129,14 @@ export function SoftwareApplicationFacts({
                 <p className="text-muted-foreground">
                   <StringValue fact={current.version} locale={locale} />
                 </p>
+              )}
+              {current.date && (
+                <div className="text-muted-foreground">
+                  <ReadingDate
+                    value={current.date.value.type === 'value' ? current.date.value.content : current.date.value}
+                    locale={locale}
+                  />
+                </div>
               )}
               <Sources fact={current.designation} locale={locale} />
             </SoftwareFactRow>
@@ -122,11 +149,6 @@ export function SoftwareApplicationFacts({
           <Licenses fields={fields} locale={locale} />
         </FactRows>
       )}
-      {hasHistory && (
-        <a className={textLink} href={historyHref} lang={fields.labels.history.lang ?? undefined}>
-          {fields.labels.history.text}
-        </a>
-      )}
     </OverviewSection>
   );
 }
@@ -135,7 +157,7 @@ export function SoftwareReleaseFacts({ fields, locale, realm }: Reading & { fiel
   if (fields.kind !== 'release' || (!fields.application && !fields.version && !fields.date && !fields.licenses.length))
     return null;
   return (
-    <FactRows data-slot="software-release-facts">
+    <FactRows data-slot="software-release-facts" className="max-w-3xl">
       {fields.application && (
         <SoftwareFactRow label={fields.labels.application}>
           <SubjectLink destination={fields.application} locale={locale} realm={realm} />

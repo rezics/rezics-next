@@ -125,6 +125,23 @@ function DependencyList({
   );
   return (
     <>
+      <ul className="space-y-2 text-sm wrap-anywhere">
+        {rows.map((row) => {
+          const children = row.id !== subject.id ? levels?.get(row.id) : undefined;
+          return (
+            <li key={row.statement}>
+              {entry(row)}
+              {children?.length ? (
+                <ul className="ms-2 mt-1 space-y-1 border-s ps-4 text-sm">
+                  {children.map((child) => (
+                    <li key={child.statement}>{entry(child)}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
       {canExpand && (
         <Button
           type="button"
@@ -143,23 +160,6 @@ function DependencyList({
         </Button>
       )}
       {state === 'error' && <p role="alert">{m.subject_section_failed({}, options)}</p>}
-      <ul className="space-y-2 wrap-anywhere">
-        {rows.map((row) => {
-          const children = row.id !== subject.id ? levels?.get(row.id) : undefined;
-          return (
-            <li key={row.statement}>
-              {entry(row)}
-              {children?.length ? (
-                <ul className="ms-2 mt-1 space-y-1 border-s ps-4 text-sm">
-                  {children.map((child) => (
-                    <li key={child.statement}>{entry(child)}</li>
-                  ))}
-                </ul>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
       {!rows.length && <p role="status">{m.subject_relation_empty_page({}, options)}</p>}
       {!!graph?.truncated.length && <p role="status">{m.subject_connections_truncated({}, options)}</p>}
     </>

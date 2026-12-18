@@ -1,4 +1,12 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { OverviewSection, OverviewSectionCount } from '../../pages/overview-section';
+import { countFromLinks } from '../../count';
+import { MusicFact, MusicList } from '../music-overview';
+import { ExternalLink } from 'lucide-react';
+import { FactRows, FactRow, FactValue } from '../../pages/fact-rows';
+import { bestRank, fieldLabel, pageText } from '../../pages/shared';
+import { ReadingOverviewContext } from '../../pages/reading-overview';
+import { CandidateValue } from '../../pages/scalar-value';
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, useRef } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { ContentItemFrame } from '@rezics/ui/content-item';
@@ -16,11 +24,11 @@ import { useMusicLocationReading } from './reading/use-reading';
 import { useEndpointReturn } from './reading/focus';
 
 const action = 'ui-control justify-start text-start';
-const link = cn(buttonVariants({ variant: 'link' }), action, 'underline');
 type Ready = Extract<MusicLocationRead, { ok: true }>;
 
 export type MusicLocationReaderProps = {
   subject: SubjectRead;
+  overview?: boolean;
   context: string;
   source: object | string;
   reader: string | null;
@@ -52,28 +60,60 @@ export function MusicLocationReader(props: MusicLocationReaderProps) {
     descriptor: JSON.stringify([snapshot, props.locale, props.realm]),
   });
   const options = { locale: props.locale as never };
+  const dates = ['schema:startDate', 'schema:endDate'].flatMap((property) => {
+    const facts = bestRank(
+      (props.subject.subject.statements[property] ?? []).filter(
+        (fact) => fact.property.data_type === 'time' && fact.property.id === property,
+      ),
+    );
+    const label = fieldLabel(pageText(props.subject.related[property]?.labels, props.locale), props.locale);
+    return facts.length && label.text ? [{ property, facts, label }] : [];
+  });
   return (
-    <section data-slot="music-location-reader" aria-labelledby={headingId} className="min-w-0 space-y-4">
-      <h2 id={headingId} ref={heading} tabIndex={-1} className="text-xl font-semibold">
-        {m.music_context_title({}, options)}
-      </h2>
-      {reading.available ? (
-        <MusicLocationWindow
-          key={reading.key}
-          {...props}
-          current={reading.isCurrent}
-          focusHeading={() => heading.current?.focus()}
-        />
-      ) : (
-        <p role="status">{m.music_context_unavailable({}, options)}</p>
+    <>
+      {!props.overview && reading.available && dates.length > 0 && (
+        <ReadingOverviewContext.Provider value={true}>
+          <FactRows>
+            {dates.map(({ property, facts, label }) => (
+              <FactRow key={property} label={label.text} labelLang={label.lang}>
+                {facts.map((fact) => (
+                  <FactValue key={fact.id}>
+                    <MusicFact statement={fact} locale={props.locale}>
+                      <CandidateValue snak={fact} related={props.subject.related} locale={props.locale} />
+                    </MusicFact>
+                  </FactValue>
+                ))}
+              </FactRow>
+            ))}
+          </FactRows>
+        </ReadingOverviewContext.Provider>
       )}
-    </section>
+      <OverviewSection
+        data-slot="music-location-reader"
+        className="has-[[data-reference=true]]:[&>[data-slot=subject-section-heading]]:sr-only"
+        headingId={headingId}
+        title={m.subject_relations({}, options)}
+        headingProps={{ ref: heading, tabIndex: -1 }}
+      >
+        {reading.available ? (
+          <MusicLocationWindow
+            key={reading.key}
+            {...props}
+            current={reading.isCurrent}
+            focusHeading={() => heading.current?.focus()}
+          />
+        ) : (
+          <p role="status">{m.music_context_unavailable({}, options)}</p>
+        )}
+      </OverviewSection>
+    </>
   );
 }
 
 /** The native reader owns admission; this window only records explicit navigation intent. */
 export function MusicLocationWindow({
   subject,
+  overview,
   context,
   locale,
   realm,
@@ -102,6 +142,20 @@ export function MusicLocationWindow({
   const streamRequest = requested?.intent === 'open' || requested?.intent === 'stream';
   const continuationRequest = !!requested && !streamRequest;
   const disabled = busy || refreshing;
+  // The Subject lead already gives the date and venue for simple events. Keep their
+  // supporting statements and the other admitted directions available on demand.
+  const referenceOnly = !!(
+    overview &&
+    page?.stream &&
+    page.caughtUp &&
+    !page.next &&
+    !accepted?.address.cursor &&
+    !retained &&
+    !failure &&
+    page.stream.key === page.streams[0]?.key &&
+    (!page.rows.length ||
+      (page.kind === 'event' && page.stream.key === 'out:schema:location' && page.rows.length === 1))
+  );
   const failureText = () => {
     switch (failure?.reason) {
       case 'stale':
@@ -116,6 +170,138 @@ export function MusicLocationWindow({
         return m.music_location_unavailable({}, options);
     }
   };
+  const results = page ? (
+    <section
+      className="min-w-0 space-y-2"
+      aria-label={retained ? m.music_location_retained({}, options) : m.music_location_accepted({}, options)}
+    >
+      <header className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="sr-only">{kindLabel(page.kind, locale)}</span>
+        {page.stream ? (
+          <h3 className="text-base font-semibold" lang={page.stream.label.lang ?? undefined}>
+            {fieldLabel({ text: page.stream.label.text, lang: page.stream.label.lang ?? undefined }, locale).text}
+          </h3>
+        ) : null}
+        <OverviewSectionCount count={countFromLinks(page.count, page.rows.length)} locale={locale} />
+        {retained ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.music_location_retained_help({}, options)}
+          </p>
+        ) : null}
+      </header>
+      {page.stream?.property === 'schema:instrument' && page.rows.length > 0 && (
+        <p className="max-w-prose text-sm text-muted-foreground">{m.music_instrument_credit({}, options)}</p>
+      )}
+      {page.kind === 'unsupported' ? <p role="status">{m.music_location_unsupported({}, options)}</p> : null}
+      {page.stream ? (
+        <>
+          {!page.caughtUp ? <p role="status">{m.work_parts_pending({}, options)}</p> : null}
+          {!page.rows.length ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.music_location_empty({}, options)}
+            </p>
+          ) : null}
+          <MusicList
+            key={JSON.stringify([page.stream.key, accepted?.address.cursor])}
+            label={page.stream.label.text}
+            locale={locale}
+            rows={page.rows}
+          >
+            {(row) => {
+              const summary = row.summary;
+              const type = summary ? page.types[summary.type] : undefined;
+              const qualifiers =
+                row.statement?.qualifiers.filter(
+                  (snak) => !['schema:position', 'rezics:spoilerLevel'].includes(snak.property.id),
+                ) ?? [];
+              const href = summary
+                ? contextHref(subjectHref({ id: summary.id, label: summary.label?.value ?? '' }, locale).href, realm)
+                : undefined;
+              return (
+                <li key={`${row.holder}:${row.statementId}`} data-slot="music-location-row" className="min-w-0">
+                  <MusicFact statement={row.statement} locale={locale}>
+                    <ContentItemFrame
+                      as="div"
+                      className="grid min-w-0 items-baseline gap-x-5 gap-y-1 py-3 [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,1fr)_auto]"
+                    >
+                      <h4 className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-base font-medium">
+                        {summary && href ? (
+                          <a
+                            className="ui-touch-target inline-flex min-w-0 items-center gap-2 text-primary underline-offset-4 hover:underline"
+                            href={href}
+                            lang={summary.label?.language}
+                            target="_blank"
+                            rel="noopener"
+                            title={m.catalogue_context_new_tab({}, options)}
+                            data-occurrence={`${row.holder}:${row.statementId}`}
+                            onClick={returnFocus}
+                          >
+                            {summary.label?.value || m.subject_value_unlabelled({}, options)}
+                            <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
+                          </a>
+                        ) : (
+                          m.work_parts_unresolved({}, options)
+                        )}
+                        {type?.text && type.text !== summary?.type && (
+                          <span className="text-sm font-normal text-muted-foreground" lang={type.lang ?? undefined}>
+                            {type.text}
+                          </span>
+                        )}
+                      </h4>
+                      {qualifiers.length ? (
+                        <div className="col-span-full min-w-0">
+                          <dl className="grid min-w-0 gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                            {qualifiers.map((snak, index) => (
+                              <div key={index} className="min-w-0">
+                                <dt
+                                  className="text-sm font-medium text-muted-foreground"
+                                  lang={page.labels[snak.property.id]?.lang ?? undefined}
+                                >
+                                  {page.labels[snak.property.id]?.text || snak.property.id}
+                                </dt>
+                                <dd className="min-w-0 pt-1">
+                                  <ReadingValue snak={snak} related={row.related} locale={locale} />
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </div>
+                      ) : !row.statement ? (
+                        <p role="status" className="col-span-full text-sm text-muted-foreground">
+                          {m.work_parts_assertion_unavailable({}, options)}
+                        </p>
+                      ) : null}
+                      {row.statement?.references.length ? (
+                        <details className="min-w-0 text-sm text-muted-foreground sm:col-start-2 sm:row-start-1">
+                          <NativeDisclosureSummary className={`${action} cursor-pointer font-medium`}>
+                            {m.sources_citations({}, options)}
+                          </NativeDisclosureSummary>
+                          {row.statement.references.map((reference, index) => (
+                            <dl key={index} className="mt-3 space-y-2">
+                              {reference.parts.map((snak, part) => (
+                                <div key={part}>
+                                  <dt lang={page.labels[snak.property.id]?.lang ?? undefined}>
+                                    {page.labels[snak.property.id]?.text || snak.property.id}
+                                  </dt>
+                                  <dd>
+                                    <ReadingValue snak={snak} related={row.related} locale={locale} />
+                                  </dd>
+                                </div>
+                              ))}
+                            </dl>
+                          ))}
+                        </details>
+                      ) : null}
+                    </ContentItemFrame>
+                  </MusicFact>
+                </li>
+              );
+            }}
+          </MusicList>
+        </>
+      ) : null}
+    </section>
+  ) : null;
   return (
     <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]" aria-busy={disabled}>
       <div className="min-w-0 space-y-3">
@@ -125,162 +311,39 @@ export function MusicLocationWindow({
             <span lang={selectedDescriptor.label.lang ?? undefined}>{selectedDescriptor.label.text}</span>
           </p>
         ) : null}
-        {page && page.streams.length > 0 ? (
-          <nav className="flex min-w-0 flex-wrap gap-2" aria-label={m.subject_relations({}, options)}>
-            {page.streams.map((stream) => (
-              <button
-                key={stream.key}
-                type="button"
-                aria-pressed={stream.key === selected}
-                disabled={disabled || stream.key === selected}
-                className={cn(buttonVariants({ variant: selected === stream.key ? 'secondary' : 'outline' }), action)}
-                onClick={() => void reading.select(stream.key)}
-              >
-                <span lang={stream.label.lang ?? undefined}>{stream.label.text}</span>
-              </button>
-            ))}
-          </nav>
-        ) : null}
         <div aria-live="polite" aria-atomic="true" className="space-y-2">
           {streamRequest && busy ? <p role="status">{m.music_context_loading({}, options)}</p> : null}
           {reading.restoredUnavailable ? <p>{m.music_location_stream_removed({}, options)}</p> : null}
         </div>
       </div>
-      {page ? (
-        <section
-          className="min-w-0 space-y-4 border-t border-border pt-4"
-          aria-label={retained ? m.music_location_retained({}, options) : m.music_location_accepted({}, options)}
+      {!referenceOnly && results}
+      {page && (referenceOnly || page.streams.length > 1) ? (
+        <NativeDisclosure
+          data-reference={referenceOnly || undefined}
+          label={referenceOnly ? m.subject_relations({}, options) : m.subject_relations_more({}, options)}
         >
-          <header className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-            <p className="text-lg font-semibold">
-              <span>{kindLabel(page.kind, locale)}</span>
-              {page.identity.typeLabel.text && page.identity.typeLabel.text !== kindLabel(page.kind, locale) ? (
-                <span lang={page.identity.typeLabel.lang ?? undefined}> · {page.identity.typeLabel.text}</span>
-              ) : null}
-            </p>
-            {page.stream && (retained || !selectedDescriptor) ? (
-              <p className="text-base font-medium" lang={page.stream.label.lang ?? undefined}>
-                {page.stream.label.text}
-              </p>
-            ) : null}
-            {retained ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                {m.music_location_retained_help({}, options)}
-              </p>
-            ) : null}
-          </header>
-          {page.stream?.property === 'schema:instrument' && page.rows.length > 0 && (
-            <p className="max-w-prose text-sm text-muted-foreground">{m.music_instrument_credit({}, options)}</p>
+          {referenceOnly && results}
+          {page.streams.length > 1 && (
+            <nav className="flex min-w-0 flex-wrap gap-2" aria-label={m.subject_relations({}, options)}>
+              {page.streams.map((stream) => (
+                <button
+                  key={stream.key}
+                  type="button"
+                  aria-pressed={stream.key === selected}
+                  disabled={disabled}
+                  className={cn(buttonVariants({ variant: selected === stream.key ? 'secondary' : 'ghost' }), action)}
+                  onClick={() => {
+                    if (stream.key !== selected) void reading.select(stream.key);
+                  }}
+                >
+                  <span lang={stream.label.lang ?? undefined}>
+                    {fieldLabel({ text: stream.label.text, lang: stream.label.lang ?? undefined }, locale).text}
+                  </span>
+                </button>
+              ))}
+            </nav>
           )}
-          {page.kind === 'unsupported' ? <p role="status">{m.music_location_unsupported({}, options)}</p> : null}
-          {page.stream ? (
-            <>
-              {!page.caughtUp ? <p role="status">{m.work_parts_pending({}, options)}</p> : null}
-              {page.count ? (
-                <p>
-                  {m.work_parts_count(
-                    {
-                      accuracy: page.count.exact ? m.work_parts_exact({}, options) : m.work_parts_at_least({}, options),
-                      count: page.count.value,
-                    },
-                    options,
-                  )}
-                </p>
-              ) : null}
-              {!page.rows.length ? <p role="status">{m.music_location_empty({}, options)}</p> : null}
-              <ul className="min-w-0 divide-y divide-border">
-                {page.rows.map((row) => {
-                  const summary = row.summary;
-                  const type = summary ? page.types[summary.type] : undefined;
-                  const href = summary
-                    ? contextHref(
-                        subjectHref({ id: summary.id, label: summary.label?.value ?? '' }, locale).href,
-                        realm,
-                      )
-                    : undefined;
-                  return (
-                    <li key={`${row.holder}:${row.statementId}`} data-slot="music-location-row" className="min-w-0">
-                      <ContentItemFrame
-                        as="div"
-                        className="grid min-w-0 items-baseline gap-x-5 gap-y-2 py-3 [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
-                      >
-                        <header className="min-w-0 space-y-2">
-                          <h3 className="text-base font-semibold" lang={summary?.label?.language}>
-                            {summary?.label?.value || m.work_parts_unresolved({}, options)}
-                          </h3>
-                        </header>
-                        {summary && href ? (
-                          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 sm:justify-end">
-                            <p className="min-w-0 text-sm text-muted-foreground">
-                              <span>{m.album_tracks_kind({}, options)}: </span>
-                              <span lang={type?.lang ?? undefined}>{type?.text || summary.type}</span>
-                            </p>
-                            <a
-                              className={link}
-                              href={href}
-                              target="_blank"
-                              rel="noopener"
-                              data-occurrence={`${row.holder}:${row.statementId}`}
-                              onClick={returnFocus}
-                            >
-                              {m.album_tracks_open({}, options)}
-                            </a>
-                          </div>
-                        ) : null}
-                        {row.statement?.qualifiers.length ? (
-                          <div className="col-span-full min-w-0">
-                            <dl className="grid min-w-0 gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-                              {row.statement.qualifiers.map((snak, index) => (
-                                <div key={index} className="min-w-0">
-                                  <dt
-                                    className="text-sm font-medium text-muted-foreground"
-                                    lang={page.labels[snak.property.id]?.lang ?? undefined}
-                                  >
-                                    {page.labels[snak.property.id]?.text || snak.property.id}
-                                  </dt>
-                                  <dd className="min-w-0 pt-1">
-                                    <ReadingValue snak={snak} related={row.related} locale={locale} />
-                                  </dd>
-                                </div>
-                              ))}
-                            </dl>
-                          </div>
-                        ) : !row.statement ? (
-                          <p role="status" className="col-span-full text-sm text-muted-foreground">
-                            {m.work_parts_assertion_unavailable({}, options)}
-                          </p>
-                        ) : null}
-                        <details className="col-span-full min-w-0 text-sm text-muted-foreground">
-                          <NativeDisclosureSummary className={`${action} cursor-pointer font-medium`}>
-                            {m.sources_citations({}, options)}
-                          </NativeDisclosureSummary>
-                          {row.statement?.references.length ? (
-                            row.statement.references.map((reference, index) => (
-                              <dl key={index} className="mt-3 space-y-2">
-                                {reference.parts.map((snak, part) => (
-                                  <div key={part}>
-                                    <dt lang={page.labels[snak.property.id]?.lang ?? undefined}>
-                                      {page.labels[snak.property.id]?.text || snak.property.id}
-                                    </dt>
-                                    <dd>
-                                      <ReadingValue snak={snak} related={row.related} locale={locale} />
-                                    </dd>
-                                  </div>
-                                ))}
-                              </dl>
-                            ))
-                          ) : (
-                            <p>{m.music_reader_source_unavailable({}, options)}</p>
-                          )}
-                        </details>
-                      </ContentItemFrame>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          ) : null}
-        </section>
+        </NativeDisclosure>
       ) : null}
       {page?.stream && (reading.previous || page.next || accepted?.address.cursor || continuationRequest) ? (
         <section className="min-w-0 space-y-3 border-t border-border pt-4">

@@ -85,7 +85,7 @@ function subject(id: string, type: string, label: string): SubjectRead {
   } as unknown as SubjectRead;
 }
 
-function ReaderStory({
+function EpisodeStory({
   id,
   type,
   label,
@@ -165,9 +165,9 @@ const episodeOrigin: ScreenEpisodeOrigin = {
 };
 
 const meta = {
-  title: 'Subjects/Screen Works/Screen Episode Return',
+  title: 'Subjects/Screen Works/Returning from an Episode',
   id: 'pages-screen-episode-return',
-  component: ReaderStory,
+  component: EpisodeStory,
   args: { id: seriesId, type: 'schema:TVSeries', label: 'The Observatory', origin: seriesOrigin },
   decorators: [
     (Story) => (
@@ -176,34 +176,36 @@ const meta = {
       </ScreenReadingBoundary>
     ),
   ],
-} satisfies Meta<typeof ReaderStory>;
+} satisfies Meta<typeof EpisodeStory>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const SeriesSeasonEpisodeReturn: Story = {
+  name: 'Series, season and episode',
   render: () => (
     <div className="grid min-w-0 gap-6 xl:grid-cols-3">
-      <ReaderStory
+      <EpisodeStory
         id={seriesId}
         type="schema:TVSeries"
         label="The Observatory"
         origin={seriesOrigin}
         read={admitted([season])}
       />
-      <ReaderStory
+      <EpisodeStory
         id={seasonId}
         type="schema:TVSeason"
         label="Season One"
         origin={seasonOrigin}
         read={admitted([episode])}
       />
-      <ReaderStory id={episodeId} type="schema:Episode" label="The Observatory Special" origin={episodeOrigin} />
+      <EpisodeStory id={episodeId} type="schema:Episode" label="The Observatory Special" origin={episodeOrigin} />
     </div>
   ),
 };
 
 export const SparseLaterWindow: Story = {
+  name: 'Last page',
   args: {
     id: seriesId,
     type: 'schema:TVSeries',
@@ -223,6 +225,7 @@ export const SparseLaterWindow: Story = {
 };
 
 export const StaleWindowRestart: Story = {
+  name: 'Refresh the episode list',
   args: {
     id: seriesId,
     type: 'schema:TVSeries',
@@ -233,6 +236,7 @@ export const StaleWindowRestart: Story = {
 };
 
 export const RetiredSelectionWithoutFocusReceipt: Story = {
+  name: 'Episode no longer listed',
   args: {
     id: seriesId,
     type: 'schema:TVSeries',

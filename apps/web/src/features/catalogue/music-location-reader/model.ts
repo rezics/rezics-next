@@ -116,7 +116,8 @@ function relationProperty(release: Definitions, id: string) {
 
 /** The released Type and Property definitions decide which exact relation streams can be read. */
 export function musicLocationStreams(release: Definitions, type: string, locale: string): PartStream[] {
-  if (musicContextKind(release, type) === 'unsupported') return [];
+  const kind = musicContextKind(release, type);
+  if (kind === 'unsupported') return [];
   const streams: PartStream[] = [];
   for (const id of admittedProperties(release, type)) {
     const property = relationProperty(release, id);
@@ -156,8 +157,22 @@ export function musicLocationStreams(release: Definitions, type: string, locale:
       });
     }
   }
+  // Start with the most useful admitted relationship instead of changing the default with the UI language.
+  const preferred = {
+    event: ['out:schema:performer', 'out:schema:location', 'out:schema:instrument'],
+    place: ['in:schema:location', 'out:schema:containedInPlace'],
+    area: ['in:schema:containedInPlace', 'in:schema:location', 'out:schema:containedInPlace'],
+    instrument: ['in:schema:instrument'],
+  }[kind];
+  const priority = (key: string) => {
+    const index = preferred.indexOf(key);
+    return index < 0 ? preferred.length : index;
+  };
   return streams.sort(
-    (left, right) => left.label.text.localeCompare(right.label.text, locale) || left.key.localeCompare(right.key),
+    (left, right) =>
+      priority(left.key) - priority(right.key) ||
+      left.label.text.localeCompare(right.label.text, locale) ||
+      left.key.localeCompare(right.key),
   );
 }
 

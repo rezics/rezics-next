@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState, type ComponentProps } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Images } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { coverSrc } from '../../../../media/cover-src';
 import { m } from '../../../../paraglide/messages.js';
@@ -52,12 +52,7 @@ function Thumbnail({ entry, approved }: { entry: ImageEntry; approved: boolean }
   );
 }
 
-function MediaStage({
-  images,
-  subject,
-  locale,
-  reader,
-}: Omit<Media, 'href' | 'definitions'> & { images: ImageEntry[] }) {
+function MediaStage({ images, subject, locale, reader, href }: Omit<Media, 'definitions'> & { images: ImageEntry[] }) {
   const copy = galleryCopy(locale);
   const track = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(0);
@@ -80,10 +75,22 @@ function MediaStage({
           locale={locale}
           suitability={reader.suitability}
           preview
+          stage
         />
       </div>
       {images.length > 1 && (
         <div className={style.controls}>
+          <Button
+            className="ui-touch-target shrink-0"
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            aria-label={copy.previous}
+            disabled={selected === 0}
+            onClick={() => choose(selected - 1)}
+          >
+            <ChevronLeft aria-hidden="true" className="rtl:rotate-180" />
+          </Button>
           <div ref={track} data-slot="game-media-track" className={style.track} role="group" aria-label={copy.choose}>
             {images.map((entry, index) => (
               <Button
@@ -101,40 +108,36 @@ function MediaStage({
               </Button>
             ))}
           </div>
-          <div className={style.navigation}>
-            <Button
-              className="ui-touch-target"
-              type="button"
-              size="icon-sm"
-              variant="outline"
-              aria-label={copy.previous}
-              disabled={selected === 0}
-              onClick={() => choose(selected - 1)}
-            >
-              <ChevronLeft aria-hidden="true" className="rtl:rotate-180" />
-            </Button>
-            <span aria-live="polite" lang={active.lang} className="min-w-0 truncate text-xs text-muted-foreground">
-              {title}
-            </span>
-            <Button
-              className="ui-touch-target"
-              type="button"
-              size="icon-sm"
-              variant="outline"
-              aria-label={copy.next}
-              disabled={selected === images.length - 1}
-              onClick={() => choose(selected + 1)}
-            >
-              <ChevronRight aria-hidden="true" className="rtl:rotate-180" />
-            </Button>
-          </div>
+          <Button
+            className="ui-touch-target shrink-0"
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            aria-label={copy.next}
+            disabled={selected === images.length - 1}
+            onClick={() => choose(selected + 1)}
+          >
+            <ChevronRight aria-hidden="true" className="rtl:rotate-180" />
+          </Button>
         </div>
       )}
+      <div className="flex min-w-0 items-center justify-between gap-3 pt-1 text-sm">
+        <span aria-live="polite" lang={active.lang} className="min-w-0 truncate text-muted-foreground">
+          {title}
+        </span>
+        <a
+          href={href}
+          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <Images className="size-4" aria-hidden="true" />
+          {m.subject_gallery({}, { locale: locale as never })}
+        </a>
+      </div>
     </section>
   );
 }
 
-function GameGallery({ images, ...props }: Omit<Media, 'href'> & { images: ImageEntry[] }) {
+function GameGallery({ images, ...props }: Media & { images: ImageEntry[] }) {
   const authority = useContext(ArtworkReaderContext);
   const scope = JSON.stringify([
     props.subject.id,
@@ -153,7 +156,14 @@ function GameGallery({ images, ...props }: Omit<Media, 'href'> & { images: Image
       preferences={props.reader}
       label={copy.label}
     >
-      <MediaStage key={scope} images={images} subject={props.subject} locale={props.locale} reader={props.reader} />
+      <MediaStage
+        key={scope}
+        images={images}
+        href={props.href}
+        subject={props.subject}
+        locale={props.locale}
+        reader={props.reader}
+      />
     </SubjectArtworkBoundary>
   );
 }
@@ -166,7 +176,7 @@ export function gameOverviewMedia({ href, ...props }: Media) {
   const images = admitted.filter((entry) => entry.kind === 'image');
   return (
     <div className="min-w-0 space-y-1" data-slot="game-gallery-stage">
-      {images.length > 0 && <GameGallery {...props} images={images} />}
+      {images.length > 0 && <GameGallery {...props} href={href} images={images} />}
       {admitted.map((entry) =>
         entry.kind === 'video' && entry.source.provider === 'youtube' ? (
           <GameDestination
@@ -180,7 +190,9 @@ export function gameOverviewMedia({ href, ...props }: Media) {
           </GameDestination>
         ) : null,
       )}
-      <GameDestination href={href}>{m.subject_gallery({}, { locale: props.locale as never })}</GameDestination>
+      {!images.length && (
+        <GameDestination href={href}>{m.subject_gallery({}, { locale: props.locale as never })}</GameDestination>
+      )}
     </div>
   );
 }

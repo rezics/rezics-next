@@ -1,4 +1,5 @@
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { cn } from '@rezics/ui/utils';
 import { useMemo, type ReactNode } from 'react';
 import { SubjectShopEntry } from '../../economy/account-menu-link';
 import { m } from '../../paraglide/messages.js';
@@ -30,11 +31,8 @@ type Identity = {
   locale: string;
   realm: string | undefined;
 };
-const action = buttonVariants({
-  variant: 'outline',
-  size: 'sm',
-  className: 'ui-control-sm max-w-full whitespace-normal wrap-anywhere',
-});
+const action =
+  'inline-flex min-h-9 min-w-0 max-w-full items-center text-sm font-medium text-primary underline-offset-4 hover:underline wrap-anywhere';
 const inverse = {
   asset: ['rezics:versionOfAsset', 'rezics:variantOf', 'rezics:includesAsset', 'rezics:usesAsset'],
   package: [
@@ -122,15 +120,17 @@ export function AssetDiscovery({
     ['rezics:CreativeAsset', 'rezics:AssetVersion', 'rezics:Package', 'rezics:PackageRelease'].includes(type) ? (
       <SubjectShopEntry viewer={viewer} subjectId={subject.id} className={action} />
     ) : null;
+  const label = m.subject_asset_explore({}, { locale: locale as never });
   return links.length ? (
-    <nav
-      data-slot="asset-discovery"
-      className="flex min-w-0 flex-wrap gap-2"
-      aria-label={m.subject_asset_explore({}, { locale: locale as never })}
-    >
-      {links}
+    <div className="min-w-0 space-y-2">
+      <details className="min-w-0 text-sm">
+        <NativeDisclosureSummary className="py-2 font-medium">{label}</NativeDisclosureSummary>
+        <nav data-slot="asset-discovery" aria-label={label} className="flex min-w-0 flex-wrap gap-x-5 gap-y-1">
+          {links}
+        </nav>
+      </details>
       {shop}
-    </nav>
+    </div>
   ) : (
     shop
   );
@@ -254,68 +254,95 @@ export function AssetOverview({
     ['schema:license', 'rezics:licenseName', 'schema:contentUrl', 'schema:acquireLicensePage'].includes(property),
   );
   const options = { locale: locale as never };
+  const asset = ['rezics:CreativeAsset', 'rezics:AssetVersion'].includes(subject.type);
+  const packageSubject = ['rezics:Package', 'rezics:PackageRelease'].includes(subject.type);
+  const facts = rights || compact.length > 0;
+  const relatedDetails = technical.length > 0 || connections.length > 0 || packageSubject;
   return (
-    <div data-slot="asset-overview" className="min-w-0 space-y-6">
+    <div data-slot="asset-overview" className="min-w-0 space-y-8">
       {preview.length > 0 && (
-        <SubjectGallery
-          subject={subject}
-          definitions={definitions}
-          locale={locale}
-          reader={reader}
-          messages={galleryCopy(locale)}
-          previewSelectedImage
-        />
-      )}
-      {community}
-      {['rezics:CreativeAsset', 'rezics:AssetVersion'].includes(subject.type) && (
-        <AssetToolEntry
-          key={JSON.stringify([
-            subject.id,
-            subject.revision,
-            subject.context,
-            subject.release,
-            viewer,
-            reader.spoilerLevel,
-            reader.suitability,
-            locale,
-          ])}
-          locale={locale}
-          kind={kind}
-          formats={formats}
-          settings={previewSettings(technical)}
-        />
-      )}
-      {technical.length > 0 && <TechnicalDetails fields={technical} locale={locale} realm={realm} />}
-      {['rezics:CreativeAsset', 'rezics:AssetVersion'].includes(subject.type) && (
-        <AssetVersionComparison {...props} viewer={viewer} />
-      )}
-      {(rights || compact.length > 0 || connections.length > 0 || (preview.length > 0 && galleryHref)) && (
         <OverviewSection
-          title={
-            subject.type === 'rezics:GameElement' ? m.subject_details({}, options) : m.subject_asset_reuse({}, options)
-          }
-          headingId="asset-overview-title"
+          title={m.subject_gallery({}, options)}
+          headingId="asset-gallery"
           action={
-            galleryHref && preview.length > 0 && (
+            galleryHref && (
               <a className={action} href={galleryHref}>
-                {m.subject_gallery({}, options)}
+                {m.subject_view_all({ label: m.subject_gallery({}, options) }, options)}
               </a>
             )
           }
         >
-          {compact.length > 0 && <AssetRows {...props} fields={compact} />}
-          <CatalogueFileSources {...props} viewer={viewer} />
-          {rights && <p className="text-sm text-muted-foreground">{m.subject_asset_rights({}, options)}</p>}
-          {connections.length > 0 && <AssetRows {...props} fields={connections} />}
+          <SubjectGallery
+            subject={subject}
+            definitions={definitions}
+            locale={locale}
+            reader={reader}
+            messages={galleryCopy(locale)}
+            previewSelectedImage
+            carousel={preview.every((item) => item.kind === 'image')}
+          />
         </OverviewSection>
       )}
-      {['rezics:Package', 'rezics:PackageRelease'].includes(subject.type) && (
+      <div
+        className={cn(
+          'grid min-w-0 items-start gap-7',
+          facts && relatedDetails && 'lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)] lg:gap-10',
+        )}
+      >
+        {facts && (
+          <div className="min-w-0 space-y-6">
+            <OverviewSection
+              title={
+                subject.type === 'rezics:GameElement'
+                  ? m.subject_details({}, options)
+                  : m.subject_asset_reuse({}, options)
+              }
+              headingId="asset-overview-title"
+            >
+              {compact.length > 0 && <AssetRows {...props} fields={compact} />}
+              {rights && (
+                <p className="max-w-prose text-sm text-muted-foreground">{m.subject_asset_rights({}, options)}</p>
+              )}
+            </OverviewSection>
+            <CatalogueFileSources {...props} viewer={viewer} />
+          </div>
+        )}
+        {relatedDetails && (
+          <div className="min-w-0 space-y-6">
+            {packageSubject && <PackageDependencies {...props} field={requirements} viewer={viewer} />}
+            {technical.length > 0 && <TechnicalDetails fields={technical} locale={locale} realm={realm} />}
+            {connections.length > 0 && (
+              <OverviewSection headingId="asset-relations" title={m.subject_relations({}, options)}>
+                <AssetRows {...props} fields={connections} />
+              </OverviewSection>
+            )}
+          </div>
+        )}
+      </div>
+      {asset && (
         <>
-          <PackageDependencies {...props} field={requirements} viewer={viewer} />
-          <PackagePlan {...props} viewer={viewer} />
+          <AssetToolEntry
+            key={JSON.stringify([
+              subject.id,
+              subject.revision,
+              subject.context,
+              subject.release,
+              viewer,
+              reader.spoilerLevel,
+              reader.suitability,
+              locale,
+            ])}
+            locale={locale}
+            kind={kind}
+            formats={formats}
+            settings={previewSettings(technical)}
+          />
+          <AssetVersionComparison {...props} viewer={viewer} />
         </>
       )}
+      {packageSubject && <PackagePlan {...props} viewer={viewer} />}
       <AssetDiscovery {...props} assetKind={kind} viewer={viewer} />
+      {community}
     </div>
   );
 }

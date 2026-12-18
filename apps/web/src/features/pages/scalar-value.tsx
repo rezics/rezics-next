@@ -69,7 +69,7 @@ export function inlineValue(
     const unit = quantity.unitLabel ?? m.quantity_unit_unavailable({}, { locale: options.locale as never });
     return (
       <span>
-        {quantity.numbers}
+        {options.naturalDates ? quantity.numbers.replace(/^\+/u, '') : quantity.numbers}
         {unit ? ` ${unit}` : ''}
       </span>
     );
@@ -162,7 +162,7 @@ export function CandidateValue({
     const unit = quantity.unitLabel ?? m.quantity_unit_unavailable({}, { locale: locale as never });
     return (
       <span>
-        {quantity.numbers}
+        {naturalDates ? quantity.numbers.replace(/^\+/u, '') : quantity.numbers}
         {unit ? ` ${unit}` : ''}
       </span>
     );

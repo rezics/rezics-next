@@ -101,10 +101,12 @@ export function BookReviewCount({
     <span>
       {' '}
       ·{' '}
-      {m.subject_review_profile_reviews(
-        { count: new Intl.NumberFormat(locale).format(count.value) },
-        { locale: locale as never },
-      )}
+      {count.value === 1
+        ? m.subject_review_profile_one_review({}, { locale: locale as never })
+        : m.subject_review_profile_reviews(
+            { count: new Intl.NumberFormat(locale).format(count.value) },
+            { locale: locale as never },
+          )}
     </span>
   );
 }

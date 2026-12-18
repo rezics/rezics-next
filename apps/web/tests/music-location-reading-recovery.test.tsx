@@ -174,7 +174,10 @@ test('stale current-Subject recovery reloads the route and preserves its full re
   let loads = 0;
   routeTransport = async (address) => {
     calls.push(address);
-    if (address.revision === 1) return address.stream ? { ok: false, reason: 'stale' } : fixture.read(address);
+    if (address.revision === 1)
+      return address.stream
+        ? { ok: false, reason: 'stale' }
+        : fixture.read({ ...address, stream: 'out:schema:containedInPlace' });
     return { ...venue, session: 'new-session' };
   };
   const root = createRootRoute({ component: Outlet });

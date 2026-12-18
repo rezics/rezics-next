@@ -24,7 +24,7 @@ import {
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { CatalogueFileReader, CatalogueFileReaderOverview, CatalogueFileReturnLink } =
+const { CatalogueFileDetail, CatalogueFileOverview, CatalogueFileReturnLink } =
   await import('../src/features/catalogue/catalogue-file-reader/reader');
 const { CatalogueFileProfilePage } = await import('../src/features/catalogue/catalogue-file-profile/view');
 const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
@@ -97,7 +97,7 @@ test('ordinary item, qualifier, reference and association visits return to the e
         .replace('/en/', `/${locale}/`)
         .replace('episode-1-file-a', encodeURIComponent('証拠'.repeat(30)));
       const current = { ...visit(), locale };
-      await render(createElement(CatalogueFileReader, { key: `source-${kind}`, visit: current, currentHref: origin }));
+      await render(createElement(CatalogueFileDetail, { key: `source-${kind}`, visit: current, currentHref: origin }));
       if (kind === 'qualifier' || kind === 'reference') {
         await act(async () => host.querySelector<HTMLButtonElement>('[data-property="wdt:P4092"] button')!.click());
       }
@@ -121,7 +121,7 @@ test('ordinary item, qualifier, reference and association visits return to the e
       expect(back).not.toContain('via=');
       // The route supplies a new current composition; the receipt cannot supply a response body.
       await render(
-        createElement(CatalogueFileReader, {
+        createElement(CatalogueFileDetail, {
           key: `return-${kind}`,
           visit: { ...visit(), locale },
           currentHref: back,
@@ -144,7 +144,7 @@ test('changed, historical and unavailable assertions explain return and focus th
   const { read, visit } = await fixture();
   let back = '';
   await mounted(async (host, render) => {
-    await render(createElement(CatalogueFileReader, { visit: visit(), currentHref: sourceHref }));
+    await render(createElement(CatalogueFileDetail, { visit: visit(), currentHref: sourceHref }));
     const destination = link(host, '[data-evidence-kind="association"] a');
     back = catalogueFileSourceReturnHref(catalogueFile, 'en', '', fileEvidenceAt(destination, 'en'))!;
     for (const state of ['changed', 'historical', 'unavailable'] as const) {
@@ -157,7 +157,7 @@ test('changed, historical and unavailable assertions explain return and focus th
       if (state === 'historical') current.associations[0]!.historical = true;
       if (state === 'unavailable') current.associations[0]!.readability = 'concealed';
       await render(
-        createElement(CatalogueFileReader, { key: state, visit: current, currentHref: back, readerSpoiler: 0 }),
+        createElement(CatalogueFileDetail, { key: state, visit: current, currentHref: back, readerSpoiler: 0 }),
       );
       expect(host.querySelector('[data-slot="catalogue-file-inspection"]')).toBeNull();
       expect(host.querySelector('[data-slot="catalogue-file-return-outcome"]')?.textContent).toContain(
@@ -175,13 +175,13 @@ test('return receipt cannot replay after session or Context ABA', async () => {
   const { visit } = await fixture();
   await mounted(async (host, render, client) => {
     const current = visit();
-    await render(createElement(CatalogueFileReader, { visit: current, currentHref: sourceHref }));
+    await render(createElement(CatalogueFileDetail, { visit: current, currentHref: sourceHref }));
     const destination = link(host, '[data-evidence-kind="association"] a');
     const back = catalogueFileSourceReturnHref(catalogueFile, 'en', '', fileEvidenceAt(destination, 'en'))!;
     const session = { state: 'signed-in', subject: catalogueFile, csrfToken: 'one' };
     await act(async () => client.setQueryData(['session'], session));
     const reader = (source: object, descriptor: string) =>
-      createElement(CatalogueFileReader, {
+      createElement(CatalogueFileDetail, {
         key: 'returned',
         visit: current,
         source,
@@ -218,7 +218,7 @@ test('concealed and spoiler evidence has no href, identifier or inspection fallb
         ],
       },
     ];
-    await render(createElement(CatalogueFileReader, { visit: current, currentHref: sourceHref }));
+    await render(createElement(CatalogueFileDetail, { visit: current, currentHref: sourceHref }));
     await act(async () => host.querySelector<HTMLButtonElement>('[data-inspection-kind="association"]')!.click());
     const panel = host.querySelector('[data-slot="catalogue-file-inspection"]')!;
     expect(panel.textContent).not.toContain('Concealed evidence');
@@ -234,7 +234,7 @@ test('concealed and spoiler evidence has no href, identifier or inspection fallb
       property: { id: 'rezics:spoilerLevel', data_type: 'quantity' },
       value: { type: 'value', content: { amount: '2', unit: '1' } },
     });
-    await render(createElement(CatalogueFileReader, { key: 'spoiler', visit: current, currentHref: sourceHref }));
+    await render(createElement(CatalogueFileDetail, { key: 'spoiler', visit: current, currentHref: sourceHref }));
     const row = host.querySelector('[data-evidence-kind="association"]')!;
     expect(row.querySelector('a')).toBeNull();
     expect(row.innerHTML).not.toContain(catalogueEpisode);
@@ -271,7 +271,7 @@ test('the mounted public correction entry carries overview or exact own scalar i
   await mounted(async (host, render, client) => {
     client.setQueryData(['session'], { state: 'signed-in', subject: catalogueFile, csrfToken: 'one' });
     const overview = (currentHref = href) =>
-      createElement(CatalogueFileReaderOverview, {
+      createElement(CatalogueFileOverview, {
         page,
         public: result.public,
         locale: 'en',
@@ -385,7 +385,7 @@ test('the mounted public correction entry carries overview or exact own scalar i
       digest: result.digest,
     });
     await render(
-      createElement(CatalogueFileReader, {
+      createElement(CatalogueFileDetail, {
         key: 'fresh',
         visit: fresh,
         currentHref: scalar.returnHref,

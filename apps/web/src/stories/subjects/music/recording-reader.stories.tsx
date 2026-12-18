@@ -56,8 +56,8 @@ function RecordingReaderStory({ admitted = true }: { admitted?: boolean }) {
 }
 
 const meta = {
-  title: 'Subjects/Music/Recording Reader',
-  id: 'pages-catalogue-recording-reader',
+  title: 'Subjects/Music/Recording Details',
+  id: 'pages-catalogue-recording-details',
   component: RecordingReaderStory,
   parameters: {
     layout: 'fullscreen',

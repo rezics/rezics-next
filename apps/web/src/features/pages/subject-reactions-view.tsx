@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useContext, type ReactNode, type RefObject } from 'react';
 import { FootprintsIcon, Share2Icon, UserMinusIcon, UserPlusIcon } from 'lucide-react';
 import { BookShareDialog, type BookShareProps } from '../../media/book-share-dialog';
-import { ReadingDomainContext } from './reading-overview';
+import { ReadingDomainContext, SubjectDetailContext } from './reading-overview';
 import { PublicReactionRecovery } from './public-reaction-recovery';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
@@ -22,6 +22,7 @@ export function SubjectMoreActions({
   verification,
   coverReport,
   placement = 'row',
+  showFollow = true,
   bookActions,
   extraEntries = [],
   triggerRef,
@@ -32,7 +33,8 @@ export function SubjectMoreActions({
   canonicalHref: string;
   verification?: VerificationConfig | undefined;
   coverReport?: ReportEntry | undefined;
-  placement?: 'row' | 'book-lead';
+  placement?: 'row' | 'detail-lead';
+  showFollow?: boolean;
   bookActions?:
     | {
         title?: string | undefined;
@@ -41,8 +43,8 @@ export function SubjectMoreActions({
       }
     | undefined;
 }) {
-  const literary = useContext(ReadingDomainContext) === 'book';
-  if (literary && placement === 'row') return null;
+  const detail = useContext(SubjectDetailContext);
+  if (detail && placement === 'row') return null;
   const resource = {
     target: { kind: 'subject' as const, id },
     canonicalHref,
@@ -56,7 +58,8 @@ export function SubjectMoreActions({
       targetId={id}
       renderAction={({ entry, following }) => {
         const entries: MenuEntry[] = [...extraEntries];
-        if (entry?.type === 'item') entries.push({ ...entry, icon: following ? <UserMinusIcon /> : <UserPlusIcon /> });
+        if (showFollow && entry?.type === 'item')
+          entries.push({ ...entry, icon: following ? <UserMinusIcon /> : <UserPlusIcon /> });
         if (openShare)
           entries.push({ type: 'item', label: m.book_share_open(), icon: <Share2Icon />, onSelect: openShare });
         if (bookActions?.footprintHref)
@@ -118,12 +121,13 @@ export function SubjectHeaderActions({
 }) {
   const options = { locale: locales.find((item) => item === locale) ?? 'en' };
   const literary = useContext(ReadingDomainContext) === 'book';
-  const library = (
+  const detail = useContext(SubjectDetailContext);
+  const library = children && (
     <div className={`${actionRowClass} items-center`} data-slot="subject-library-actions">
       {children}
     </div>
   );
-  if (literary) return library;
+  if (literary || (detail && children)) return library;
 
   return (
     <>
@@ -171,16 +175,18 @@ export function SubjectHeaderActions({
             </Button>
           </div>
         ) : null}
-        <FollowTargetControl targetId={id} />
+        {!detail && <FollowTargetControl targetId={id} />}
         {secondaryActions}
-        <div className="min-w-0 max-w-full">
-          <SubjectMoreActions
-            id={id}
-            canonicalHref={canonicalHref ?? returnTo.split(/[?#]/u, 1)[0]!}
-            verification={verification}
-            coverReport={coverReport}
-          />
-        </div>
+        {!detail && (
+          <div className="min-w-0 max-w-full">
+            <SubjectMoreActions
+              id={id}
+              canonicalHref={canonicalHref ?? returnTo.split(/[?#]/u, 1)[0]!}
+              verification={verification}
+              coverReport={coverReport}
+            />
+          </div>
+        )}
       </div>
     </>
   );

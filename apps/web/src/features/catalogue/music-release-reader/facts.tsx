@@ -4,6 +4,11 @@ import type { ComponentProps, MouseEvent } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../../paraglide/messages.js';
+import { FactRow, FactRows, FactValue } from '../../pages/fact-rows';
+import { fieldLabel } from '../../pages/shared';
+import { SubjectListPreview } from '../../pages/subject-list-preview';
+import { screenQuantity } from '../screen-overview-presentation';
+import { MusicFact } from '../music-overview';
 import { CandidateValue } from '../../pages/data';
 import { subjectHref } from '../../../subject/subject-href';
 import { contextHref } from '../../pages/context-navigation';
@@ -16,11 +21,7 @@ import { musicReleaseLinkHref, musicReleaseReturnHref, type MusicReleaseReturn }
 
 type Ready = Extract<MusicReleaseRead, { ok: true }>;
 type Statement = Ready['public']['subject']['statements'][string][number];
-const action = cn(
-  buttonVariants({ variant: 'link' }),
-  'ui-control justify-start text-start',
-  'underline',
-);
+const action = cn(buttonVariants({ variant: 'link' }), 'ui-control justify-start text-start', 'underline');
 export function MusicReleaseFacts({
   page,
   locale,
@@ -42,7 +43,7 @@ export function MusicReleaseFacts({
   const Link = (props: ComponentProps<'a'>) => (
     <a
       {...props}
-      className={action}
+      className="ui-touch-target inline-flex min-w-0 items-center text-primary underline-offset-4 hover:underline"
       href={musicReleaseLinkHref(props.href ?? '', current)}
       target="_blank"
       rel="noopener"
@@ -81,117 +82,166 @@ export function MusicReleaseFacts({
     else absent.push(fact);
   }
   const albumUnavailable = !page.facts.some((fact) => fact.kind === 'album');
-  const renderFacts = (fields: Ready['facts']) => (
-    <dl className="grid min-w-0 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+  primary.sort((left, right) => {
+    const order = [
+      'schema:releaseOf',
+      'schema:exampleOfWork',
+      'schema:datePublished',
+      'schema:releaseDate',
+      'wdt:P437',
+      'schema:musicReleaseFormat',
+      'schema:recordLabel',
+      'schema:duration',
+      'schema:catalogNumber',
+    ];
+    const rank = (property: string) => (order.includes(property) ? order.indexOf(property) : order.length);
+    return rank(left.property) - rank(right.property);
+  });
+  const renderFacts = (fields: Ready['facts'], inspect = false) => (
+    <FactRows>
       {fields.map((fact) => (
-        <div key={fact.property} className="min-w-0">
-          <dt className="text-sm font-medium text-muted-foreground" lang={fact.label.lang ?? undefined}>
-            {fact.kind === 'album' ? `${m.music_release_album({}, o)} · ` : ''}
-            {fact.label.text || m.work_parts_unresolved({}, o)}
-          </dt>
-          <dd className="space-y-3">
+        <FactRow
+          key={fact.property}
+          label={
+            fact.kind === 'album'
+              ? m.music_release_album({}, o)
+              : fieldLabel({ text: fact.label.text, lang: fact.label.lang ?? undefined }, locale).text ||
+                m.work_parts_unresolved({}, o)
+          }
+          labelLang={fact.kind === 'album' ? undefined : (fact.label.lang ?? undefined)}
+        >
+          <FactValue className="space-y-1.5">
             {!fact.statements.length ? (
               <p>{fact.kind === 'date' ? m.release_fidelity_date_absent({}, o) : m.music_release_absent({}, o)}</p>
             ) : null}
-            {fact.statements.map((statement) => {
-              const date = fact.kind === 'date' ? musicReleaseDate(statement, page.digest, locale) : undefined;
-              const value = date ? (
-                <p data-date-kind={date.kind}>
-                  {date.kind === 'tba'
-                    ? m.release_fidelity_date_tba({}, o)
-                    : date.kind === 'none'
-                      ? m.release_fidelity_date_none({}, o)
-                      : date.kind === 'unknown'
-                        ? m.subject_value_unknown({}, o)
-                        : date.text}
-                </p>
-              ) : statement.property.data_type === 'wikibase-item' &&
-                statement.value.type === 'value' &&
-                typeof statement.value.content === 'string' &&
-                !Object.values(page.public.related[statement.value.content]?.labels ?? {}).some(Boolean) ? (
-                <p>{m.work_parts_unresolved({}, o)}</p>
-              ) : (
-                <CandidateValue snak={statement} related={page.public.related} locale={locale} link={Link} />
-              );
-              const historical = historicalStatement(statement, page.digest);
-              return (
-                <div key={statement.id} className="min-w-0 space-y-1">
-                  <div className="min-w-0 [overflow-wrap:anywhere]">{value}</div>
-                  {historical ? (
-                    <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
-                  ) : null}
-                  <details className="min-w-0 text-sm">
-                    <NativeDisclosureSummary className="cursor-pointer text-muted-foreground">
-                      {m.music_release_inspect_statement({}, o)}
-                    </NativeDisclosureSummary>
-                    <div className="min-w-0 space-y-2 pt-3">
-                      {[statement.qualifiers, ...statement.references.map((reference) => reference.parts)].map(
-                        (parts, group) =>
-                          !group && !parts.length ? null : (
-                            <div key={group} className="my-3 space-y-2 border-s-2 border-border ps-3">
-                              <p className="font-semibold">
-                                {group
-                                  ? m.music_release_reference_group({ number: group }, o)
-                                  : m.music_release_qualifiers({}, o)}
-                              </p>
-                              {parts.length ? (
-                                <dl>
-                                  {parts.map((snak, index) => (
-                                    <div key={index}>
-                                      <dt lang={page.labels[snak.property.id]?.lang ?? undefined}>
-                                        {page.labels[snak.property.id]?.text || m.work_parts_unresolved({}, o)}
-                                      </dt>
-                                      <dd>{evidenceValue(snak)}</dd>
+            <SubjectListPreview
+              locale={locale}
+              label={fact.label.text}
+              count={fact.statements.length}
+              limit={3}
+              fullHref={undefined}
+            >
+              {(visible) =>
+                fact.statements.slice(0, visible).map((statement) => {
+                  const date = fact.kind === 'date' ? musicReleaseDate(statement, page.digest, locale) : undefined;
+                  const value = date ? (
+                    <p data-date-kind={date.kind}>
+                      {date.kind === 'tba'
+                        ? m.release_fidelity_date_tba({}, o)
+                        : date.kind === 'none'
+                          ? m.release_fidelity_date_none({}, o)
+                          : date.kind === 'unknown'
+                            ? m.subject_value_unknown({}, o)
+                            : date.text}
+                    </p>
+                  ) : statement.property.data_type === 'wikibase-item' &&
+                    statement.value.type === 'value' &&
+                    typeof statement.value.content === 'string' &&
+                    !Object.values(page.public.related[statement.value.content]?.labels ?? {}).some(Boolean) ? (
+                    <p>{m.work_parts_unresolved({}, o)}</p>
+                  ) : (
+                    (screenQuantity(statement, locale) ?? (
+                      <CandidateValue snak={statement} related={page.public.related} locale={locale} link={Link} />
+                    ))
+                  );
+                  const historical = historicalStatement(statement, page.digest);
+                  return (
+                    <MusicFact key={statement.id} statement={statement} locale={locale}>
+                      <div className="min-w-0 space-y-1">
+                        <div className="min-w-0 [overflow-wrap:anywhere]">{value}</div>
+                        {historical ? (
+                          <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
+                        ) : null}
+                        {inspect && (
+                          <details className="min-w-0 text-sm">
+                            <NativeDisclosureSummary className="cursor-pointer text-muted-foreground">
+                              {m.music_release_inspect_statement({}, o)}
+                            </NativeDisclosureSummary>
+                            <div className="min-w-0 space-y-2 pt-3">
+                              {[statement.qualifiers, ...statement.references.map((reference) => reference.parts)].map(
+                                (parts, group) =>
+                                  !group && !parts.length ? null : (
+                                    <div key={group} className="my-3 space-y-2 border-s-2 border-border ps-3">
+                                      <p className="font-semibold">
+                                        {group
+                                          ? m.music_release_reference_group({ number: group }, o)
+                                          : m.music_release_qualifiers({}, o)}
+                                      </p>
+                                      {parts.length ? (
+                                        <dl>
+                                          {parts.map((snak, index) => (
+                                            <div key={index}>
+                                              <dt lang={page.labels[snak.property.id]?.lang ?? undefined}>
+                                                {page.labels[snak.property.id]?.text || m.work_parts_unresolved({}, o)}
+                                              </dt>
+                                              <dd>{evidenceValue(snak)}</dd>
+                                            </div>
+                                          ))}
+                                        </dl>
+                                      ) : (
+                                        <p>{m.value_reference_unavailable({}, o)}</p>
+                                      )}
                                     </div>
-                                  ))}
-                                </dl>
-                              ) : (
-                                <p>{m.value_reference_unavailable({}, o)}</p>
+                                  ),
                               )}
+                              <p className="text-sm">
+                                {statement.id} · {statement.rank} · {statement.rezics.release}
+                              </p>
+                              <ValueExplanationEntry
+                                id={page.identity.id}
+                                title={page.identity.label.text}
+                                statement={statement.id}
+                                property={statement.property.id}
+                                context={current.address.context}
+                                locale={locale}
+                                returnTo={returnTo}
+                              />
                             </div>
-                          ),
-                      )}
-                      <p className="text-sm">
-                        {statement.id} · {statement.rank} · {statement.rezics.release}
-                      </p>
-                      <ValueExplanationEntry
-                        id={page.identity.id}
-                        title={page.identity.label.text}
-                        statement={statement.id}
-                        property={statement.property.id}
-                        context={current.address.context}
-                        locale={locale}
-                        returnTo={returnTo}
-                      />
-                    </div>
-                  </details>
-                </div>
-              );
-            })}
-          </dd>
-        </div>
+                          </details>
+                        )}
+                      </div>
+                    </MusicFact>
+                  );
+                })
+              }
+            </SubjectListPreview>
+          </FactValue>
+        </FactRow>
       ))}
-    </dl>
+    </FactRows>
+  );
+  const destinations = (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+      <Link href={`${base}/details`}>{m.music_release_generic({}, o)}</Link>
+      {correction === 'allowed' ? (
+        <Link href={`${base}/edit`}>{m.music_release_correct({}, o)}</Link>
+      ) : (
+        <p role="status">
+          {correction === 'denied' ? m.correction_denied({}, o) : m.correction_actions_unavailable({}, o)}
+        </p>
+      )}
+    </div>
   );
   return (
-    <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]" data-slot="music-release-facts">
+    <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]" data-slot="music-release-facts">
       {!page.admitted ? (
-        <p role="status">{m.music_release_unsupported({}, o)}</p>
+        <>
+          <p role="status">{m.music_release_unsupported({}, o)}</p>
+          {destinations}
+        </>
       ) : (
         <>
-          <p className="text-lg font-semibold leading-snug">
-            {m.music_release_edition({}, o)} ·{' '}
-            <span lang={page.identity.label.lang ?? undefined}>{page.identity.label.text}</span>
-          </p>
           {primary.length > 0 && renderFacts(primary)}
-          {page.stream && page.unreleasedGrains.length > 0 && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {m.music_release_unconfigured({}, o)}
-            </p>
-          )}
-          {(additional.length > 0 || absent.length > 0 || page.unsupported.length > 0 || albumUnavailable) && (
-            <ResourceDetails label={m.music_reader_details({}, o)} locale={locale} className="space-y-3">
-              {additional.length > 0 && renderFacts(additional)}
+          <details className="min-w-0 text-sm">
+            <NativeDisclosureSummary className="ui-touch-target cursor-pointer font-medium text-muted-foreground">
+              {m.music_reader_details({}, o)}
+            </NativeDisclosureSummary>
+            <div className="space-y-4 pt-3">
+              {destinations}
+              {page.stream && page.unreleasedGrains.length > 0 && (
+                <p className="text-sm text-muted-foreground">{m.music_release_unconfigured({}, o)}</p>
+              )}
+              {renderFacts([...primary, ...additional], true)}
               {absent.length > 0 && (
                 <div className="space-y-1 text-sm text-muted-foreground">
                   <p>{m.music_release_absent({}, o)}</p>
@@ -212,48 +262,38 @@ export function MusicReleaseFacts({
               {albumUnavailable && (
                 <p className="text-sm text-muted-foreground">{m.music_release_album_unavailable({}, o)}</p>
               )}
-            </ResourceDetails>
-          )}
-          {sources.length > 0 && (
-            <details className="space-y-2 text-sm">
-              <NativeDisclosureSummary className="cursor-pointer font-medium">
-                {m.subject_sources({}, o)}
-              </NativeDisclosureSummary>
-              <ul>
-                {sources.map((source, index) => (
-                  <li key={index} className="space-y-1">
-                    {/^https?:\/\//.test(source.url) ? (
-                      <Link href={source.url}>{source.name}</Link>
-                    ) : (
-                      <span>{source.name}</span>
-                    )}
-                    {source.attribution ? <p>{source.attribution}</p> : null}
-                    {source.licence ? (
-                      <p>
-                        {source.licence.url && /^https?:\/\//.test(source.licence.url) ? (
-                          <Link href={source.licence.url}>{source.licence.id}</Link>
+              {sources.length > 0 && (
+                <details className="space-y-2 text-sm">
+                  <NativeDisclosureSummary className="cursor-pointer font-medium">
+                    {m.subject_sources({}, o)}
+                  </NativeDisclosureSummary>
+                  <ul>
+                    {sources.map((source, index) => (
+                      <li key={index} className="space-y-1">
+                        {/^https?:\/\//.test(source.url) ? (
+                          <Link href={source.url}>{source.name}</Link>
                         ) : (
-                          source.licence.id
+                          <span>{source.name}</span>
                         )}
-                      </p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
+                        {source.attribution ? <p>{source.attribution}</p> : null}
+                        {source.licence ? (
+                          <p>
+                            {source.licence.url && /^https?:\/\//.test(source.licence.url) ? (
+                              <Link href={source.licence.url}>{source.licence.id}</Link>
+                            ) : (
+                              source.licence.id
+                            )}
+                          </p>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          </details>
         </>
       )}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        <Link href={`${base}/details`}>{m.music_release_generic({}, o)}</Link>
-        {correction === 'allowed' ? (
-          <Link href={`${base}/edit`}>{m.music_release_correct({}, o)}</Link>
-        ) : (
-          <p role="status">
-            {correction === 'denied' ? m.correction_denied({}, o) : m.correction_actions_unavailable({}, o)}
-          </p>
-        )}
-      </div>
     </div>
   );
 }
@@ -426,9 +466,7 @@ export function MusicReleaseOccurrenceFacts({
             locale={locale}
             returnTo={musicReleaseReturnHref(current)}
           />
-          {historicalStatement(statement, page.digest) && (
-            <p role="status">{m.release_fidelity_historical({}, o)}</p>
-          )}
+          {historicalStatement(statement, page.digest) && <p role="status">{m.release_fidelity_historical({}, o)}</p>}
         </>
       ) : (
         <p role="status">{m.work_parts_assertion_unavailable({}, o)}</p>

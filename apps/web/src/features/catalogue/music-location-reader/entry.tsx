@@ -22,7 +22,7 @@ export function MusicLocationOverview({
   locale,
   reader,
   ...props
-}: Omit<MusicLocationReaderProps, 'transport' | 'locale' | 'reader' | 'refresh' | 'restoreStream'> & {
+}: Omit<MusicLocationReaderProps, 'transport' | 'overview' | 'locale' | 'reader' | 'refresh' | 'restoreStream'> & {
   locale: string;
   reader: string | null;
 }) {
@@ -46,6 +46,7 @@ export function MusicLocationOverview({
   return (
     <MusicLocationReader
       {...props}
+      overview
       locale={locale}
       reader={reader}
       transport={transport(locale, reader)}

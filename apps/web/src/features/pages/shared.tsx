@@ -114,10 +114,12 @@ export function ProfileDetails({
   children,
   locale,
   reveal,
+  onOpenChange,
 }: {
   children: ReactNode;
   locale: string;
   reveal?: string | undefined;
+  onOpenChange?: ((open: boolean) => void) | undefined;
 }) {
   const [expanded, setExpanded] = useState(!!reveal);
   const [lastReveal, setLastReveal] = useState(reveal);
@@ -129,12 +131,15 @@ export function ProfileDetails({
   return (
     <details
       open={expanded}
-      onToggle={(event) => setExpanded(event.currentTarget.open)}
+      onToggle={(event) => {
+        setExpanded(event.currentTarget.open);
+        onOpenChange?.(event.currentTarget.open);
+      }}
       data-slot="people-profile-details"
-      className="min-w-0 border-t border-border pt-4"
+      className="group/profile min-w-0 border-t border-border pt-2"
     >
-      <DisclosureSummary className="flex cursor-pointer items-center font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-        {m.people_facts_browse({}, { locale: locale as never })}
+      <DisclosureSummary className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium no-underline after:size-1.5 after:-rotate-45 after:border-e after:border-b group-open/profile:after:rotate-45 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        {m.subject_details({}, { locale: locale as never })}
       </DisclosureSummary>
       <div className="min-w-0 space-y-6 pt-4 [overflow-wrap:anywhere]">{children}</div>
     </details>

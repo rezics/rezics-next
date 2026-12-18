@@ -58,7 +58,7 @@ function Example({ person = false }: { person?: boolean }) {
   );
 }
 const meta = {
-  title: 'Subjects/Characters/Character and Person Composition',
+  title: 'Subjects/Characters/Character and performer',
   id: 'pages-subjects-character-and-person-composition',
   component: Example,
   parameters: { layout: 'fullscreen' },

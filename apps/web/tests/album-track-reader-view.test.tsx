@@ -66,20 +66,21 @@ test('native rows open one exact membership inspection and accepted navigation c
       return fixture.read(address);
     };
     await mounted.render({ ...exampleAddress, locale: 'en', source: {}, reader: null, transport, initial });
-    expect(mounted.host.textContent).toContain(initial.album.label.text);
-    expect(mounted.host.textContent).toContain(initial.stream.property);
-    expect(mounted.host.textContent).toContain(
-      initial.stream.direction === 'forward' ? m.work_parts_order_forward() : m.work_parts_order_inverse(),
+    expect(mounted.host.querySelector('h2')?.textContent).toBe(m.album_tracks_title());
+    expect(mounted.host.textContent).toContain(initial.stream.label.text);
+    expect(mounted.host.textContent).not.toContain(initial.stream.property);
+    expect(mounted.host.querySelector('[data-slot="resource-details"]')?.getAttribute('data-details-label')).toBe(
+      m.catalogue_technical_details(),
     );
-    expect(mounted.host.textContent).toContain(m.work_parts_slice());
     expect(mounted.host.textContent).toContain(initial.caughtUp ? m.album_tracks_current() : m.work_parts_pending());
     if (initial.count) {
-      expect(mounted.host.textContent).toContain(initial.count.exact ? m.work_parts_exact() : m.work_parts_at_least());
-      expect(mounted.host.textContent).toContain(String(initial.count.value));
+      expect(mounted.host.querySelector('[data-slot="count"]')?.textContent).toBe(
+        `${initial.count.value}${initial.count.exact ? '' : '+'}`,
+      );
     }
-    expect(
-      Array.from(mounted.host.querySelector('nav')!.querySelectorAll('button')).map((button) => button.textContent),
-    ).toEqual(initial.streams.map((stream) => stream.label.text || stream.property));
+    expect(Array.from(mounted.host.querySelectorAll('nav button')).map((button) => button.textContent)).toEqual(
+      initial.streams.length > 1 ? initial.streams.map((stream) => stream.label.text || stream.property) : [],
+    );
     const rowButtons = Array.from(
       mounted.host.querySelectorAll<HTMLButtonElement>('[data-slot="album-track-inspect"]'),
     );
@@ -112,8 +113,10 @@ test('native rows open one exact membership inspection and accepted navigation c
     expect(inspection.closest('li')).toBe(firstOpener.closest('li'));
     expect(inspection.textContent).toContain('Disc 1');
     expect(inspection.querySelector(`a[href*="${exampleArtist}"]`)).toBeNull();
-    expect(inspection.textContent).toContain(repeated[0]!.holder);
-    expect(inspection.textContent).toContain(repeated[0]!.statementId);
+    expect(inspection.querySelector('[data-slot="resource-details"]')?.getAttribute('data-details-label')).toBe(
+      m.catalogue_technical_details(),
+    );
+    expect(inspection.textContent).not.toContain(repeated[0]!.statementId);
     expect(inspection.textContent).toContain('source:unknownPosition');
     expect(inspection.textContent).toContain('A-02?');
     const sourceGroup = Array.from(inspection.querySelectorAll('details')).find(
@@ -156,8 +159,10 @@ test('native rows open one exact membership inspection and accepted navigation c
     window.dispatchEvent(new Event('focus'));
     expect(document.activeElement).toBe(artist);
     expect(addresses).toEqual([]);
-    expect(inspection.textContent).toContain(repeated[1]!.holder);
-    expect(inspection.textContent).toContain(repeated[1]!.statementId);
+    expect(inspection.querySelector('[data-slot="resource-details"]')?.getAttribute('data-details-label')).toBe(
+      m.catalogue_technical_details(),
+    );
+    expect(inspection.textContent).not.toContain(repeated[1]!.statementId);
     expect(repeated[0]!.statementId).not.toBe(repeated[1]!.statementId);
     const selectedTarget = inspection.querySelector<HTMLAnchorElement>(`a[href*="${exampleRecording}"]`)!;
     selectedTarget.focus();
@@ -193,7 +198,14 @@ test('a missing or mismatched artist summary cannot supply a destination for the
       else related[exampleArtist]!.id = exampleRecording;
       const initial = await fixture.read();
       if (!initial.ok) throw new Error('Expected admitted album contents');
-      await mounted.render({ ...exampleAddress, locale: 'en', source: {}, reader: null, transport: fixture.read, initial });
+      await mounted.render({
+        ...exampleAddress,
+        locale: 'en',
+        source: {},
+        reader: null,
+        transport: fixture.read,
+        initial,
+      });
       const button = mounted.host.querySelectorAll<HTMLButtonElement>('[data-slot="album-track-inspect"]')[2]!;
       await act(async () => button.click());
       const inspection = mounted.host.querySelector<HTMLElement>('[data-slot="album-track-inspection"]')!;

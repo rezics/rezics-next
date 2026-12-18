@@ -102,7 +102,7 @@ export function SubjectBuyButton({
     </div>
   );
   return (
-    <ButtonGroup data-slot="subject-buy" aria-label={title} className="w-44 max-w-full in-data-[book-lead]:w-full">
+    <ButtonGroup data-slot="subject-buy" aria-label={title} className="w-44 max-w-full in-data-[detail-lead]:w-full">
       {single ? (
         <a
           data-slot="button"

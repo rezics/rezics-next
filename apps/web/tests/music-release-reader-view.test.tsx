@@ -148,10 +148,10 @@ test('select one repeated occurrence, inspect its evidence and return, retry Nex
     expect(inspection().textContent).not.toContain('source:unknown');
     expect(inspection().textContent).toContain('provider-side-02?');
     expect(inspection().textContent).toContain(m.release_fidelity_historical());
-    const technical = inspection().querySelector('details')!;
-    expect(technical.open).toBe(false);
-    expect(technical.textContent).toContain(original.rezics.release);
-    expect(technical.textContent).toContain(fixture.release.digest);
+    const technical = inspection().querySelector('[data-slot="resource-details"]');
+    expect(technical?.getAttribute('data-details-label')).toBe(m.catalogue_technical_details());
+    expect(inspection().textContent).not.toContain(original.rezics.release);
+    expect(inspection().textContent).not.toContain(fixture.release.digest);
     expect(inspection().querySelectorAll('[data-slot="music-release-reference"]').length).toBe(2);
     const target = Array.from(inspection().querySelectorAll('a')).find(
       (node) => node.textContent === m.album_tracks_open(),
@@ -258,6 +258,9 @@ test('inverse stream starts without another frontier, and withheld targets expos
     await mounted.select(1);
     await mounted.click(m.work_parts_more());
     const inverseButton = mounted.host.querySelector<HTMLButtonElement>('button[data-stream-key="inverse:wdt:P361"]')!;
+    const choices = inverseButton.closest('details')!;
+    expect(choices.open).toBe(false);
+    choices.open = true;
     inverseButton.focus();
     await act(async () => {
       inverseButton.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
@@ -268,8 +271,8 @@ test('inverse stream starts without another frontier, and withheld targets expos
     expect(withheld.querySelector('details, a, button')).toBeNull();
     expect(withheld.hasAttribute('data-holder')).toBe(false);
     expect(withheld.hasAttribute('data-statement-id')).toBe(false);
-    await mounted.click(m.work_parts_restart());
-    expect(addresses.at(-1)).toEqual({ ...musicAddress, stream: 'inverse:wdt:P361' });
+    expect(mounted.host.querySelector('[data-slot="music-release-continuation"]')).toBeNull();
+    expect(inverseButton.getAttribute('aria-pressed')).toBe('true');
     expect(mounted.host.querySelector('[data-slot="music-release-inspection"]')).toBeNull();
   } finally {
     await mounted.close();

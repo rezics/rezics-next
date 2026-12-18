@@ -8,7 +8,8 @@ import {
   Quote,
   Star,
 } from 'lucide-react';
-import { useId } from 'react';
+import { useContext, useId } from 'react';
+import { ReadingDomainContext } from './reading-overview';
 import { formatCount } from '../count';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
@@ -48,6 +49,7 @@ export function ReadingCommunity({
 }) {
   const { tabs, labels, locale } = navigation;
   const heading = useId();
+  const literary = useContext(ReadingDomainContext) === 'book';
   const descriptor = JSON.stringify([navigation.base, navigation.realm, locale, community?.contextId, community?.now]);
   const reading = useSubjectCommunityReading({
     source: community?.sourceKey ?? descriptor,
@@ -123,7 +125,10 @@ export function ReadingCommunity({
       aria-labelledby={heading}
       className="@container min-w-0 border-y border-border py-6 sm:py-8"
     >
-      <h2 id={heading} className={cn('text-2xl font-semibold tracking-tight sm:text-3xl', book && 'font-work-title')}>
+      <h2
+        id={heading}
+        className={cn('text-2xl font-semibold tracking-tight sm:text-3xl', literary && 'font-work-title')}
+      >
         {book
           ? m.subject_book_community_join({}, { locale: locale as never })
           : m.subject_community_join({}, { locale: locale as never })}

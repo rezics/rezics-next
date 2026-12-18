@@ -7,7 +7,7 @@ import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { defaultReader } from '../../../subject/reader';
 import { CandidateValue } from '../../pages/data';
-import { PlainLink, spoilerLevel } from '../../pages/shared';
+import { PlainLink, spoilerLevel, linkClass, linkColor } from '../../pages/shared';
 import { LanguageTag, SpoilerBlur } from '../../pages/values';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 import { OverviewContext } from '../../pages/overview-context';
@@ -24,20 +24,17 @@ import {
   type PersonStatement,
 } from './model';
 import { PeopleFactField } from '../people-facts/field';
-import { FactInspectionEntry, PeopleFacts, useFactVisit } from '../people-facts/visit';
+import { FactInspectionEntry, PeopleFacts, ProfileFactDetails, useFactVisit } from '../people-facts/visit';
 import { SuppliedNames } from '../../pages/showcase-people/names';
-import { ProfileDetails } from '../../pages/shared';
+import { ProfileDetailsLink, ProfilePassage } from '../../pages/showcase-people/presentation';
 import { peopleOccupationConcept } from '../people-biography';
+import { SubjectDetailContext } from '../../pages/reading-overview';
 import { OverviewSection } from '../../pages/overview-section';
 import { personReaderAnchor, type ProfileReading } from './contract';
 import { personCreditOrigin } from './credit-origin';
 
 export { personReaderAnchor };
-const control = cn(
-  buttonVariants({ variant: 'link' }),
-  'ui-control justify-start px-0 text-start',
-  'underline',
-);
+const control = cn(buttonVariants({ variant: 'link' }), 'ui-control justify-start px-0 text-start', 'underline');
 const options = (locale: string) => ({ locale: locale as never });
 const title = (kind: 'biography' | 'occupations' | 'languages', locale: string) =>
   kind === 'biography'
@@ -73,12 +70,15 @@ function Value({ part, reading }: { part: PersonStatement | PersonStatement['qua
         <span lang={label.lang ?? undefined}>{label.text || m.subject_value_unlabelled({}, options(locale))}</span>
       );
     return (
-      <Link className={control} href={subjectHref({ id, label: label.text }, locale).href}>
+      <Link
+        className={cn(linkClass, linkColor, 'hover:underline')}
+        href={subjectHref({ id, label: label.text }, locale).href}
+      >
         <span lang={label.lang ?? undefined}>{label.text || m.subject_value_unlabelled({}, options(locale))}</span>
       </Link>
     );
   }
-  return (
+  const value = (
     <CandidateValue
       snak={part}
       related={read.related}
@@ -88,6 +88,13 @@ function Value({ part, reading }: { part: PersonStatement | PersonStatement['qua
       {...(part.property.data_type === 'document' ? { documentUnavailable } : {})}
       link={Link}
     />
+  );
+  return part.property.data_type === 'document' && 'id' in part ? (
+    <ProfilePassage subject={read.subject.id} statement={part} documents={reading.documents} locale={locale}>
+      {value}
+    </ProfilePassage>
+  ) : (
+    value
   );
 }
 
@@ -154,20 +161,23 @@ export function ProfileFact({ statement, reading }: { statement: PersonStatement
     typeof content === 'object' && content && 'language' in content && typeof content.language === 'string'
       ? content.language
       : undefined;
+  const sources = visit?.sources !== false;
   const fact = (
     <div className="min-w-0">
       <div data-fact-text className="min-w-0 max-w-prose space-y-3 text-base leading-7 [overflow-wrap:anywhere]">
         <Value part={statement} reading={reading} />
-        {language && (
+        {language && (sources || language !== reading.locale) && (
           <div className="text-sm leading-6">
             <LanguageTag lang={language} locale={reading.locale} />
           </div>
         )}
-        <Evidence statement={statement} reading={reading} />
+        {sources && <Evidence statement={statement} reading={reading} />}
       </div>
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 text-sm text-muted-foreground">
-        <FactInspectionEntry statement={statement} reading={reading} />
-      </div>
+      {sources && (
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 text-sm text-muted-foreground">
+          <FactInspectionEntry statement={statement} reading={reading} />
+        </div>
+      )}
     </div>
   );
   return spoilerLevel(statement) > (reading.reader ?? defaultReader).spoilerLevel ? (
@@ -191,9 +201,20 @@ export function ProfileFact({ statement, reading }: { statement: PersonStatement
 /** Character traits and Person facts share the existing document, qualifier and citation presentation. */
 export function ProfileFields({ fields, reading }: { fields: ReturnType<typeof profileFields>; reading: Reading }) {
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="grid min-w-0 gap-x-8 gap-y-4 sm:grid-cols-2">
       {fields.map((field) => (
-        <PeopleFactField key={field.id} field={field} reading={reading} />
+        <div
+          key={field.id}
+          className={reading.release.properties[field.id]?.datatype === 'document' ? 'col-span-full' : 'min-w-0'}
+        >
+          <PeopleFactField
+            field={field}
+            reading={reading}
+            singleLabel={
+              reading.release.properties[field.id]?.datatype === 'document' && field.id === 'schema:abstract'
+            }
+          />
+        </div>
       ))}
     </div>
   );
@@ -216,6 +237,7 @@ export function PersonReader(reading: Reading) {
 function PersonFacts(reading: Reading) {
   const { public: read, release, locale } = reading;
   const overview = useContext(OverviewContext);
+  const lead = useContext(SubjectDetailContext);
   const [namesReveal, revealNames] = useState<string>();
   const o = options(locale);
   const groups = personGroups(release, read, locale);
@@ -245,9 +267,11 @@ function PersonFacts(reading: Reading) {
   const primary = groups
     .map((group) => ({
       ...group,
-      fields: group.fields.filter((field) => group.kind === 'biography' || (field.admitted && field.facts.length > 0)),
+      fields: group.fields
+        .filter((field) => (!lead && group.kind === 'biography') || (field.admitted && field.facts.length > 0))
+        .slice(0, lead ? 1 : undefined),
     }))
-    .filter((group) => group.kind === 'biography' || group.fields.length > 0);
+    .filter((group) => (!lead && group.kind === 'biography') || group.fields.length > 0);
   const primaryFields = new Set(primary.flatMap((group) => group.fields.map((field) => field.id)));
   const secondary = groups
     .map((group) => ({
@@ -256,7 +280,7 @@ function PersonFacts(reading: Reading) {
     }))
     .filter((group) => group.fields.length > 0);
   const scalars = profileFields(release, read, personScalarFields(release, read), locale);
-  const essential = new Set(['schema:birthDate', 'schema:deathDate', 'schema:gender']);
+  const essential = new Set(['schema:birthDate', 'schema:deathDate', ...(!lead ? ['schema:gender'] : [])]);
   const essentialFields = scalars.filter((field) => field.facts.length > 0 && essential.has(field.id));
   const secondaryFields = scalars.filter((field) => field.facts.length > 0 && !essential.has(field.id));
   const renderScalars = (fields: typeof scalars) => (
@@ -274,7 +298,14 @@ function PersonFacts(reading: Reading) {
       className="min-w-0 space-y-2 [overflow-wrap:anywhere]"
       data-slot={`person-reader-${group.kind}`}
     >
-      <h3 className="text-base font-semibold tracking-tight">{title(group.kind, locale)}</h3>
+      <h3
+        className={cn(
+          'text-sm font-medium text-muted-foreground',
+          lead && group.kind === 'biography' && group.fields.some((field) => field.facts.length) && 'sr-only',
+        )}
+      >
+        {title(group.kind, locale)}
+      </h3>
       {!group.fields.length && <p role="status">{m.people_biography_unsupported({}, o)}</p>}
       {group.fields.map((field) =>
         field.admitted ? (
@@ -286,7 +317,7 @@ function PersonFacts(reading: Reading) {
           </section>
         ),
       )}
-      {group.more && (
+      {group.more && !lead && (
         <Link className={control} href={`${href}/details`}>
           {m.person_reader_more({}, o)}
         </Link>
@@ -297,34 +328,41 @@ function PersonFacts(reading: Reading) {
   const professions = primary.filter((group) => group.kind !== 'biography');
   const identity = personCrossSourceIdentity(read);
   return (
-    <div className="min-w-0 space-y-5 [overflow-wrap:anywhere]" data-slot="person-reader-facts">
-      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-5 gap-y-1 text-sm">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-5">
-          {creditOrigin && (
-            <a className={cn(control, 'max-md:min-h-11')} href={creditOrigin}>
-              {m.rwcreditorigin_return({}, o)}
-            </a>
-          )}
-          <a className={cn(control, 'max-md:min-h-11')} href="#connections">
+    <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]" data-slot="person-reader-facts">
+      {creditOrigin && (
+        <a className={cn(control, 'max-md:min-h-11')} href={creditOrigin}>
+          {m.rwcreditorigin_return({}, o)}
+        </a>
+      )}
+      {identity === 'conflicting' && (
+        <p role="status" className="max-w-prose text-sm text-muted-foreground">
+          {m.person_identity_conflicting({}, o)}
+        </p>
+      )}
+      {biography && <div className="min-w-0 max-w-prose">{renderGroup(biography)}</div>}
+      {!!(professions.length || essentialFields.length) && (
+        <div className="grid min-w-0 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+          {professions.map(renderGroup)}
+          {essentialFields.map((field) => (
+            <PeopleFactField key={field.id} field={field} reading={reading} />
+          ))}
+        </div>
+      )}
+      <ProfileFactDetails locale={locale} reveal={namesReveal}>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium">
+          <ProfileDetailsLink locale={locale} />
+          <a
+            className={cn(linkClass, linkColor, 'ui-touch-target inline-flex items-center hover:underline')}
+            href="#connections"
+          >
             {m.showcase_people_credits({}, o)}
           </a>
         </div>
-        {identity !== 'current' && (
-          <p role="status" className="max-w-prose text-muted-foreground">
-            {identity === 'conflicting' ? m.person_identity_conflicting({}, o) : m.person_identity_unconfirmed({}, o)}
+        {identity === 'unconfirmed' && (
+          <p role="status" className="max-w-prose text-sm text-muted-foreground">
+            {m.person_identity_unconfirmed({}, o)}
           </p>
         )}
-      </div>
-      {biography && <div className="min-w-0 max-w-prose">{renderGroup(biography)}</div>}
-      {professions.length > 0 && (
-        <div className="grid min-w-0 gap-x-8 gap-y-4 border-t border-border pt-4 sm:grid-cols-2">
-          {professions.map(renderGroup)}
-        </div>
-      )}
-      {essentialFields.length > 0 && (
-        <div className="min-w-0 border-t border-border pt-4">{renderScalars(essentialFields)}</div>
-      )}
-      <ProfileDetails locale={locale} reveal={namesReveal}>
         {secondary.map(renderGroup)}
         {secondaryFields.length > 0 && (
           <div className="min-w-0 border-t border-border pt-4">{renderScalars(secondaryFields)}</div>
@@ -336,7 +374,7 @@ function PersonFacts(reading: Reading) {
             {m.person_reader_correct({}, o)}
           </a>
         </div>
-      </ProfileDetails>
+      </ProfileFactDetails>
     </div>
   );
 }
@@ -426,6 +464,7 @@ export function PersonOverview({
       reading.locale,
     ]),
   });
+  const lead = useContext(SubjectDetailContext);
   const heading = useRef<HTMLHeadingElement>(null);
   const focused = useRef<EventTarget | null>(null);
   useLayoutEffect(() => {
@@ -436,6 +475,7 @@ export function PersonOverview({
     <OverviewSection
       data-slot="person-reader"
       headingId={personReaderAnchor}
+      className={lead ? '[&>[data-slot=subject-section-heading]]:sr-only' : undefined}
       headingProps={{ ref: heading, tabIndex: -1 }}
       title={m.person_reader_title({}, options(reading.locale))}
       onFocusCapture={(event) => {

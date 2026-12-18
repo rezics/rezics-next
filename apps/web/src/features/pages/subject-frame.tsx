@@ -57,6 +57,7 @@ import { linkClass, linkColor, isRecord, PlainLink, type PageLink } from './shar
 import { SubjectPage } from './subject';
 import { DetailContext } from './subject-encyclopedia';
 import type { ViewNavigation } from './view-tabs';
+import { typeExtends } from './type-inheritance';
 import { literaryGrain } from '../catalogue/literary-reader/model';
 import { catalogueDetailView, SubjectCatalogueDetail } from './catalogue-detail-view';
 import { SubjectViewDirectory, viewNavigationHref, withZoneListReturn, type ViewTabLabels } from './view-tabs';
@@ -442,12 +443,14 @@ export function SubjectViewPage({
     page.view === 'details' && workTagOriginatingReturn(page.currentHref, page.locale)
       ? subjectBody(page.page)
       : undefined;
+  const vocabulary = tagged && subjectCatalogueTagDefinitions(tagged.subject, page.page.catalogue);
   if (
     tagged &&
     !tagged.account &&
     !page.page.account &&
     (literaryReaderType(tagged.subject.type, tagged.summary?.types) ||
-      literaryGrain(tagged.subject.type, subjectCatalogueTagDefinitions(tagged.subject, page.page.catalogue)))
+      literaryGrain(tagged.subject.type, vocabulary) ||
+      (vocabulary && typeExtends(vocabulary, tagged.subject.type, 'schema:CreativeWork')))
   ) {
     return (
       <div className="flex min-w-0 flex-col gap-6">

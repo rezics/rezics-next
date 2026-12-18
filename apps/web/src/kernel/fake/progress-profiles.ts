@@ -56,12 +56,22 @@ export const unsupportedProgress = {
   effect_status: 'not_applied',
   retryable: false,
 };
+// The synthetic type changes the release digest. Only the progress scenario owns that vocabulary.
+let journeyActive = false;
+export function prepareJourneyProfile() {
+  journeyActive = true;
+  return () => {
+    journeyActive = false;
+  };
+}
+
 // fake-modules.ts discovers and registers this module in both Vite and Bun.
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/definitions\/releases\//,
     story: ({ recordings }) => {
+      if (!journeyActive) return;
       const recorded = recordings['definitions-release'];
       const release = recorded?.release as { types: object; libraryProfiles: object } | undefined;
       if (!release) return;
@@ -74,6 +84,9 @@ export const routes: FakeRoute[] = [
             ...release.types,
             'route:Journey': {
               labels: { en: 'Journey', ja: '旅', de: 'Reise' },
+              properties: [],
+              bases: [],
+              facets: [],
               library: { profileId: progressProfile.id },
             },
           },

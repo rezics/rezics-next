@@ -5,7 +5,7 @@ import {
   catalogueFileReaderVisit,
   type CatalogueFileReaderVisit,
 } from '../../../features/catalogue/catalogue-file-reader/model';
-import { CatalogueFileReader } from '../../../features/catalogue/catalogue-file-reader/reader';
+import { CatalogueFileDetail } from '../../../features/catalogue/catalogue-file-reader/reader';
 import { CatalogueFileProfileContextUnavailable } from '../../../features/catalogue/catalogue-file-profile/context-unavailable';
 import { catalogueFileGlobalHref } from '../../../features/catalogue/catalogue-file-profile/origin';
 import { catalogueFileProfileFixture, catalogueFile } from '../../../kernel/fake/catalogue-file-profile';
@@ -14,7 +14,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { PatternStory } from '../../page';
 
-function CatalogueFileReaderRecoveryStory({ reject = false }: { reject?: boolean }) {
+function CatalogueFileRecoveryStory({ reject = false }: { reject?: boolean }) {
   const locale = getLocale();
   const fixture = useMemo(() => catalogueFileProfileFixture('ready', locale), [locale]);
   const [visit, setVisit] = useState<CatalogueFileReaderVisit>();
@@ -54,7 +54,7 @@ function CatalogueFileReaderRecoveryStory({ reject = false }: { reject?: boolean
     <PatternStory path={`/subjects/${catalogueFile}/episode-file`} visitor="Signed Out">
       <AppShell>
         <div className="mx-auto max-w-4xl p-4 sm:p-6">
-          <CatalogueFileReader
+          <CatalogueFileDetail
             visit={visit}
             currentHref={`/${locale}/subjects/${catalogueFile}/episode-file`}
             recoverCurrentPage={async () => {
@@ -68,9 +68,9 @@ function CatalogueFileReaderRecoveryStory({ reject = false }: { reject?: boolean
 }
 
 const meta = {
-  title: 'Subjects/Sources/Catalogue File Reader Recovery',
-  id: 'pages-subjects-catalogue-file-reader-recovery',
-  component: CatalogueFileReaderRecoveryStory,
+  title: 'Subjects/Sources/Catalogue File Recovery',
+  id: 'pages-subjects-catalogue-file-details-recovery',
+  component: CatalogueFileRecoveryStory,
   parameters: {
     layout: 'fullscreen',
 
@@ -80,7 +80,7 @@ const meta = {
       },
     },
   },
-} satisfies Meta<typeof CatalogueFileReaderRecoveryStory>;
+} satisfies Meta<typeof CatalogueFileRecoveryStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 const retryCurrentPage: NonNullable<Story['play']> = async ({ canvasElement }) => {

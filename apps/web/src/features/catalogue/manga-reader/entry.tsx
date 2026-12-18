@@ -1,6 +1,6 @@
 import type { PageContinuation } from '@rezics/composition';
 import type { RelationDefinition } from '../../../subject/relations';
-import type { Subject } from '../../../subject/types';
+import type { Related, Subject } from '../../../subject/types';
 import type { Reader } from '../../../subject/reader';
 import { defaultReader } from '../../../subject/reader';
 import type { PageLink } from '../../pages/shared';
@@ -15,6 +15,7 @@ import { MangaReader } from './view';
 export function MangaReaderEntry({
   source,
   subject,
+  related,
   label,
   locale,
   view,
@@ -34,6 +35,7 @@ export function MangaReaderEntry({
 }: {
   source: object;
   subject: Subject;
+  related?: Related | undefined;
   label: string;
   locale: string;
   view: string;
@@ -63,6 +65,7 @@ export function MangaReaderEntry({
   return (
     <MangaReader
       subject={subject}
+      related={related}
       locale={locale}
       view={view}
       windows={windows}

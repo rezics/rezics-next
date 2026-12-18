@@ -1,3 +1,7 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { OverviewSection, OverviewSectionCount } from '../../pages/overview-section';
+import { countFromLinks } from '../../count';
+import { MusicList } from '../music-overview';
 import { ResourceDetails } from '../../../resource-details';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { cn } from '@rezics/ui/utils';
@@ -208,17 +212,15 @@ export function MusicReleaseReader(props: Props) {
     }
   };
   return (
-    <section
+    <OverviewSection
       data-slot="music-release-reader"
-      aria-labelledby={headingId}
-      className="min-w-0 space-y-4"
+      headingId={headingId}
+      title={m.music_release_title({}, o)}
+      headingProps={{ ref: heading, tabIndex: -1 }}
       onFocusCapture={(event) => {
         focused.current = event.target;
       }}
     >
-      <h2 id={headingId} ref={heading} tabIndex={-1} className="text-xl font-semibold">
-        {m.music_release_title({}, o)}
-      </h2>
       {admitted ? (
         <MusicReleaseWindow
           key={reading.key}
@@ -274,7 +276,7 @@ export function MusicReleaseReader(props: Props) {
           )}
         </div>
       )}
-    </section>
+    </OverviewSection>
   );
 }
 
@@ -314,6 +316,7 @@ export function MusicReleaseWindow({
   );
   const [previousCount, setPreviousCount] = useState(0);
   const inspectionId = useId();
+  const listHeading = useId();
   const inspectionHeading = useRef<HTMLHeadingElement>(null);
   const selectionOpener = useRef<HTMLButtonElement | null>(null);
   const keyboardSelection = useRef(false);
@@ -463,39 +466,35 @@ export function MusicReleaseWindow({
       ) : null}
       {page && page.admitted && !page.stream ? <p role="status">{m.music_release_unconfigured({}, o)}</p> : null}
       {page?.stream ? (
-        <section className="min-w-0 space-y-4" data-slot="music-release-current-window">
-          <nav className="flex min-w-0 flex-wrap gap-2" aria-label={m.work_parts_relation({}, o)}>
-            {page.streams.map((stream) => (
-              <button
-                key={stream.key}
-                type="button"
-                data-stream-key={stream.key}
-                aria-pressed={stream.key === page.stream?.key}
-                disabled={busy}
-                className={cn(
-                  buttonVariants({ variant: stream.key === page.stream?.key ? 'secondary' : 'outline' }),
-                  action,
-                )}
-                onClick={request(musicReleaseFirstAddress(base, stream.key), 'start')}
-              >
-                <span lang={stream.label.lang ?? undefined}>{stream.label.text || stream.property}</span>
-                <span className="sr-only">
-                  {' · '}
-                  {stream.direction === 'forward' ? m.music_release_forward({}, o) : m.music_release_inverse({}, o)}
-                </span>
-              </button>
-            ))}
-          </nav>
-          <MusicReleaseWindowIdentity page={page} locale={locale} previousCount={previousCount} />
-          <p className="text-sm text-muted-foreground">{m.work_parts_slice({}, o)}</p>
-          <p role="status" className="text-sm text-muted-foreground">
+        <OverviewSection
+          className="mt-8"
+          headingId={listHeading}
+          title={
+            page.stream.property === 'schema:track'
+              ? m.music_release_occurrences({}, o)
+              : page.stream.label.text || m.subject_relations({}, o)
+          }
+          titleLang={page.stream.property === 'schema:track' ? undefined : (page.stream.label.lang ?? undefined)}
+          count={<OverviewSectionCount count={countFromLinks(page.count, page.rows.length)} locale={locale} />}
+          action={<MusicReleaseWindowIdentity page={page} locale={locale} previousCount={previousCount} />}
+          data-slot="music-release-current-window"
+        >
+          <p role="status" className={page.caughtUp ? 'sr-only' : 'text-sm text-muted-foreground'}>
             {page.caughtUp ? m.album_tracks_current({}, o) : m.work_parts_pending({}, o)}
           </p>
           {!page.rows.length ? (
             <p role="status">{page.next ? m.music_release_empty_continued({}, o) : m.work_parts_empty({}, o)}</p>
           ) : null}
-          <ul className="min-w-0 divide-y divide-border" aria-label={m.music_release_occurrences({}, o)}>
-            {page.rows.map((row, rowIndex) => {
+          <MusicList
+            key={JSON.stringify([page.stream.key, page.address.cursor])}
+            rows={page.rows}
+            label={
+              page.stream.property === 'schema:track' ? m.music_release_occurrences({}, o) : page.stream.label.text
+            }
+            locale={locale}
+            selected={selected}
+          >
+            {(row, rowIndex) => {
               const key = musicReleaseOccurrenceKey(row);
               const summary = row.summary;
               const chosen = selectedKey === key;
@@ -576,12 +575,42 @@ export function MusicReleaseWindow({
                   )}
                 </li>
               );
-            })}
-          </ul>
-          {!page.next ? <p role="status">{m.album_tracks_complete({}, o)}</p> : null}
-        </section>
+            }}
+          </MusicList>
+          {!page.next ? (
+            <p className="sr-only" role="status">
+              {m.album_tracks_complete({}, o)}
+            </p>
+          ) : null}
+          {page.streams.length > 1 && (
+            <NativeDisclosure label={m.subject_relations_more({}, o)}>
+              <nav className="flex min-w-0 flex-wrap gap-2" aria-label={m.work_parts_relation({}, o)}>
+                {page.streams.map((stream) => (
+                  <button
+                    key={stream.key}
+                    type="button"
+                    data-stream-key={stream.key}
+                    aria-pressed={stream.key === page.stream?.key}
+                    disabled={busy}
+                    className={cn(
+                      buttonVariants({ variant: stream.key === page.stream?.key ? 'secondary' : 'outline' }),
+                      action,
+                    )}
+                    onClick={request(musicReleaseFirstAddress(base, stream.key), 'start')}
+                  >
+                    <span lang={stream.label.lang ?? undefined}>{stream.label.text || stream.property}</span>
+                    <span className="sr-only">
+                      {' · '}
+                      {stream.direction === 'forward' ? m.music_release_forward({}, o) : m.music_release_inverse({}, o)}
+                    </span>
+                  </button>
+                ))}
+              </nav>
+            </NativeDisclosure>
+          )}
+        </OverviewSection>
       ) : null}
-      {busy || failure || page?.stream ? (
+      {busy || failure || (page?.stream && (previous || next || page.address.cursor)) ? (
         <section className="min-w-0 space-y-3" data-slot="music-release-continuation">
           {busy ? <p role="status">{m.candidate_loading({}, o)}</p> : null}
           {failure ? (
@@ -634,7 +663,7 @@ export function MusicReleaseWindow({
           ) : null}
         </section>
       ) : null}
-      <p className="text-sm text-muted-foreground">{m.music_release_return({}, o)}</p>
+      <p className="sr-only">{m.music_release_return({}, o)}</p>
     </div>
   );
 }
@@ -652,33 +681,21 @@ function MusicReleaseWindowIdentity({
   const o = { locale: locale as never };
   if (!page.stream) return null;
   return (
-    <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2 text-sm [overflow-wrap:anywhere]">
-      <p className="font-medium">
+    <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
+      <p>
         <span lang={page.stream.label.lang ?? undefined}>{page.stream.label.text || page.stream.property}</span>
         {' · '}
         {page.stream.direction === 'forward' ? m.music_release_forward({}, o) : m.music_release_inverse({}, o)}
       </p>
-      {page.count && (
-        <p className="tabular-nums">
-          {m.work_parts_count(
-            {
-              accuracy: page.count.exact ? m.work_parts_exact({}, o) : m.work_parts_at_least({}, o),
-              count: page.count.value,
-            },
-            o,
-          )}
-        </p>
-      )}
-      <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
-        <p>
-          {page.stream.property} ·{' '}
-          {page.stream.direction === 'forward' ? m.work_parts_order_forward({}, o) : m.work_parts_order_inverse({}, o)}
-        </p>
-        <p>
-          {m.music_release_previous_windows({}, o)} · {previousCount}
-        </p>
-      </ResourceDetails>
-    </div>
+      <p>{m.work_parts_slice({}, o)}</p>
+      <p>
+        {page.stream.property} ·{' '}
+        {page.stream.direction === 'forward' ? m.work_parts_order_forward({}, o) : m.work_parts_order_inverse({}, o)}
+      </p>
+      <p>
+        {m.music_release_previous_windows({}, o)} · {previousCount}
+      </p>
+    </ResourceDetails>
   );
 }
 

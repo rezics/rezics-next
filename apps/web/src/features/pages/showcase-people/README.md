@@ -29,10 +29,16 @@ credit visit, mounted Person credit return and relation-public-origin run as
 
 ## Reading priority
 
-Character, Person and Organization overview slots follow identity and supplied portrait, selected description,
-admitted biography and key facts, native work/relationship windows, then discussion. The existing Subject
-projection helper partitions installed nodes without changing read plans, stream order, Context, qualifiers,
-counts or continuation. Book, Game and Screen keep their own selectors and extensions.
+The Subject header places the selected description, one admitted biography and short facts next to the
+portrait. The same profile remains mounted for the full visit. The biography uses the shared text disclosure
+after the family has checked the document identity and spoiler threshold. Details opens secondary fields,
+source controls and the full facts destination. The profile never opens a second copy below the tabs.
+
+Overview previews six qualified credits per group. More expands the current group and Sources exposes its
+inspection controls. Works retains exact credit visits and keyboard return. The Character page leaves
+appearance lists and contextual performances with the work previews and shared connections window.
+Discussion follows the native work groups. The Subject projection keeps the original read plans, stream
+order, Context, qualifiers, counts and continuation.
 
 Person leads with biography, occupations and working languages; Character keeps admitted identity and traits
 separate from appearances and qualified cast credits; Organization leads with authored history and partial dates

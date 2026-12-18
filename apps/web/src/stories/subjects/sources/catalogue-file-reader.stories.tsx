@@ -5,14 +5,14 @@ import {
   catalogueFileReaderVisit,
   type CatalogueFileReaderVisit,
 } from '../../../features/catalogue/catalogue-file-reader/model';
-import { CatalogueFileReader } from '../../../features/catalogue/catalogue-file-reader/reader';
+import { CatalogueFileDetail } from '../../../features/catalogue/catalogue-file-reader/reader';
 import { catalogueFileProfileFixture, catalogueFile } from '../../../kernel/fake/catalogue-file-profile';
 import { AppShell } from '../../../shell/shell';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { PatternStory } from '../../page';
 
-function CatalogueFileReaderStory({
+function CatalogueFileDetailStory({
   unsupported = false,
   longValue = false,
   empty = false,
@@ -87,7 +87,7 @@ function CatalogueFileReaderStory({
     <PatternStory path={`/subjects/${catalogueFile}/episode-file`} visitor="Signed Out">
       <AppShell>
         <div className="mx-auto max-w-4xl p-4 sm:p-6">
-          <CatalogueFileReader
+          <CatalogueFileDetail
             visit={visit}
             currentHref={`/${locale}/subjects/${catalogueFile}/episode-file`}
             recoverCurrentPage={async () => {}}
@@ -99,10 +99,10 @@ function CatalogueFileReaderStory({
 }
 
 const meta = {
-  title: 'Subjects/Sources/Catalogue File Reader',
+  title: 'Subjects/Sources/Catalogue File Details',
   tags: ['api-owner'],
-  id: 'pages-subjects-catalogue-file-reader',
-  component: CatalogueFileReaderStory,
+  id: 'pages-subjects-catalogue-file-details',
+  component: CatalogueFileDetailStory,
   parameters: {
     layout: 'fullscreen',
 
@@ -113,7 +113,7 @@ const meta = {
       },
     },
   },
-} satisfies Meta<typeof CatalogueFileReaderStory>;
+} satisfies Meta<typeof CatalogueFileDetailStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 const inspectByKeyboard: NonNullable<Story['play']> = async ({ canvasElement }) => {

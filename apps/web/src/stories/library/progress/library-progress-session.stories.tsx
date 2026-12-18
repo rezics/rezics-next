@@ -6,7 +6,12 @@ import {
 } from '../../../kernel/fake/library-progress-interface';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
-import { profileSession, profileSessionId, retiredSessionId } from '../../../kernel/fake/progress-profiles';
+import {
+  prepareJourneyProfile,
+  profileSession,
+  profileSessionId,
+  retiredSessionId,
+} from '../../../kernel/fake/progress-profiles';
 import { ProgressSessionPage } from '../../../library/progress-session';
 import type {
   NativeProgressPresentation,
@@ -40,7 +45,11 @@ const meta = {
   },
   beforeEach() {
     setLibraryProgressStoryMode('recorded');
-    return () => setLibraryProgressStoryMode('recorded');
+    const restore = prepareJourneyProfile();
+    return () => {
+      restore();
+      setLibraryProgressStoryMode('recorded');
+    };
   },
 } satisfies Meta;
 export default meta;

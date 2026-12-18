@@ -40,6 +40,7 @@ export function subjectStreamHref(href: string, node: string): string {
 /** A URL-backed role directory works with keyboard navigation and without JavaScript. */
 type SubjectStreamDirectoryProps = {
   streams: SubjectStreams | undefined;
+  baseHref?: string | undefined;
   document: PageDocument;
   locale: string;
   relations?: Record<string, StreamRelation> | undefined;
@@ -59,6 +60,7 @@ export function SubjectStreamDirectory(props: SubjectStreamDirectoryProps) {
 
 function SubjectStreamNav({
   streams,
+  baseHref,
   document,
   locale,
   relations,
@@ -97,7 +99,7 @@ function SubjectStreamNav({
         return (
           <a
             key={entry.node}
-            href={subjectStreamHref(location.publicHref, entry.node)}
+            href={subjectStreamHref(baseHref ?? location.publicHref, entry.node)}
             aria-current={entry.node === streams.selected ? 'page' : undefined}
             className={cn(
               buttonVariants({ variant: entry.node === streams.selected ? 'secondary' : 'outline' }),

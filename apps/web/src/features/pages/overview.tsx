@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ChevronRight } from 'lucide-react';
 import { sourceFact } from '../catalogue/source-fields';
 import { SubjectNotes } from '../catalogue/subject-notes';
@@ -5,7 +6,7 @@ import { SubjectBibliography, bibliographyIndex } from '../catalogue/subject-bib
 import { SubjectResourceLinks } from '../catalogue/subject-resource-links';
 import { SynopsisFootnoteOutlet } from './synopsis-footnotes';
 import { SynopsisSources, SynopsisSourcesProvider, useSynopsisSources } from './synopsis-sources';
-import { ReadingDomainContext } from './reading-overview';
+import { ReadingDomainContext, SubjectDetailContext } from './reading-overview';
 import { BookOverviewContext } from './book-overview';
 import { READING_REVIEW_PREVIEW_LIMIT } from './reading-overview';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
@@ -20,7 +21,8 @@ import { WorkRatingSourcesProvider } from './work-rating-sources';
 import { WorkRatings } from './work-ratings';
 import { ScreenReadingBinding } from './screen-reading-binding';
 import type { ScreenReadingPort } from '../catalogue/screen-reading-port';
-import { RatingsSection } from './subject-ratings-view';
+import { RatingControlContext, RatingsSection } from './subject-ratings-view';
+import { DetailRatingInvitation } from './book-ratings-authoring';
 import { BookReviewsContext, SubjectCommunityRegion, useSubjectCommunity } from './subject-community-view';
 import { composedCommunityRegion } from './subject-community';
 import type { PageRead } from '@rezics/composition';
@@ -45,7 +47,8 @@ import type { Related, Subject, Summary as SubjectCover } from '../../subject/ty
 import { subjectViewHref } from '../../subject/subject-href';
 import type { AccountProfile } from './account-profile-reading';
 import { CreditList } from './credit-directory';
-import { CoverList } from './cover-list';
+import { CoverCarousel } from '@rezics/ui/cover-carousel';
+import { CoverList, ItemCard } from './cover-list';
 import { creditAssertion, creditVisit, type CreditAssertion } from '../catalogue/credit-inspection/model';
 import { listView, readerViewLabel } from './views';
 import { RelationStream } from './relation-stream';
@@ -482,6 +485,8 @@ function LinkSection(
     const admission = value.relationDirections.find(
       (entry) => entry.property === props.property && entry.direction === 'inverse',
     );
+    // Shared templates can include a stream that has no meaning for this released type.
+    if (admission?.state === 'unsupported' && admission.reason === 'inapplicable-type') return null;
     if (admission?.state !== 'admitted')
       return <Failed slot={slot} id={id} title={text.text || title} titleLang={text.lang} locale={value.locale} />;
   }
@@ -548,6 +553,41 @@ function LinkSection(
     );
   }
   const listed = { ...found, items: datedItems(found.items, value.locale) };
+  if (
+    value.readingView === 'overview' &&
+    value.subjectType === 'wd:Q7725310' &&
+    !forward &&
+    props.property === 'wdt:P179' &&
+    listed.items.length
+  ) {
+    const o = { locale: value.locale as never };
+    const href = viewHref(value, view, propertyView);
+    const more = listed.more ?? hasMore(listed.count, listed.items.length);
+    return (
+      <CoverCarousel
+        key={value.subject}
+        id={id}
+        title={text.text || title}
+        {...(text.lang ? { titleLang: text.lang } : {})}
+        items={listed.items}
+        getItemKey={(item) => item.statement ?? item.id}
+        renderItem={(item) => <ItemCard item={item} value={value} />}
+        labels={{
+          previous: m.library_subject_continuation_previous({}, o),
+          next: m.library_subject_continuation_next({}, o),
+          page: (page, pages) => m.thread_inspect_page({ page: String(page), pages: String(pages) }, o),
+        }}
+        footer={
+          more &&
+          href && (
+            <value.link href={href} className={linkClass}>
+              {m.home_see_all({}, o)}
+            </value.link>
+          )
+        }
+      />
+    );
+  }
   const workCast = forward && view === 'credits' && isCastProperty(props.property);
   const castWindowReady =
     workCast &&
@@ -954,7 +994,7 @@ function SummaryPassage({
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
 }) {
-  const book = useContext(ReadingDomainContext) === 'book';
+  const book = useContext(SubjectDetailContext);
   const excerpt = summaryExcerpt(document, book);
   const body = (
     <DocumentValue
@@ -1077,15 +1117,13 @@ function SummaryContent({
   value,
   section,
   read,
-  descriptionLead,
 }: {
   id: string;
   value: OverviewValue;
   section: Section;
   read: SubjectRead;
-  descriptionLead?: string | undefined;
 }) {
-  const literary = useContext(ReadingDomainContext) === 'book';
+  const literary = useContext(SubjectDetailContext);
   const title = m.subject_about({}, { locale: value.locale as never });
   const options = { locale: value.locale as never };
   const session = useSession();
@@ -1312,9 +1350,7 @@ function SummaryContent({
   const description = selectedDocument
     ? undefined
     : pageText(read.subject.descriptions, value.contentLanguage ?? value.locale, originalLanguage(read.subject));
-  const paragraphs = descriptionLead && description?.text.trim().split(/\r?\n\s*\r?\n/);
-  const descriptionText =
-    paragraphs && paragraphs[0] === descriptionLead ? paragraphs.slice(1).join('\n\n') : description?.text;
+  const descriptionText = description?.text;
   const { facts = null, tags = null } = value.about ?? {};
   const documentFallbackHref =
     viewHref(value, 'details') ??
@@ -1586,18 +1622,26 @@ export function Summary(props: Record<string, unknown>) {
         locale={value.locale}
       />
     );
-  return (
-    <SummaryContent
-      id={id}
-      value={value}
-      section={section}
-      read={read}
-      descriptionLead={typeof props.descriptionLead === 'string' ? props.descriptionLead : undefined}
-    />
-  );
+  return <SummaryContent id={id} value={value} section={section} read={read} />;
 }
 
 export function RatingSummary(props: Record<string, unknown>) {
+  const invitation = useContext(DetailRatingInvitation);
+  const detail = useContext(SubjectDetailContext);
+  const page = useContext(OverviewContext);
+  const body = <RatingSummaryBody {...props} />;
+  if (!detail || !page) return body;
+  return (
+    <>
+      {invitation}
+      <NativeDisclosure label={m.work_rating_explore({}, { locale: page.locale as never })}>
+        {invitation ? <RatingControlContext value={null}>{body}</RatingControlContext> : body}
+      </NativeDisclosure>
+    </>
+  );
+}
+
+function RatingSummaryBody(props: Record<string, unknown>) {
   const value = useContext(OverviewContext);
   if (!value?.subject) return null;
   if (!value.account && value.readingView === 'overview' && isAssetShelf(value.subjectType)) {
@@ -1605,7 +1649,7 @@ export function RatingSummary(props: Record<string, unknown>) {
     return (
       <div id={String(props.id)} className={anchorClass}>
         <WorkRatingSourcesProvider key={JSON.stringify(visit)} {...visit}>
-          <WorkRatings {...visit} reviewsHref={value.reviewsHref} />
+          <WorkRatings anchor="work-rating-sources" {...visit} reviewsHref={value.reviewsHref} />
         </WorkRatingSourcesProvider>
       </div>
     );
@@ -1652,7 +1696,7 @@ function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 're
   const { value } = state;
   const view = kind === 'review' ? 'reviews' : 'discussion';
   const paged = props.paged === true;
-  const bookReviews = kind === 'review' && (literaryOverview || literaryView);
+  const bookReviews = kind === 'review' && (readingOverview || literaryView);
   const href = viewHref(value, view);
   if (!href) return null;
   // A continued document deliberately leaves unrelated groups unrequested.

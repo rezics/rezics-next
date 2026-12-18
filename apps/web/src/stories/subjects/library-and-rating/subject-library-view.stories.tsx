@@ -9,8 +9,8 @@ import { PageStory, pageReady } from '../../page';
 import { revealSubjectView } from '../open-view';
 
 const meta = {
-  title: 'Subjects/Library and Rating/Library Reader View',
-  id: 'pages-subjects-library-reader-view',
+  title: 'Subjects/Library and Rating/Library Actions',
+  id: 'pages-subjects-library-actions',
   parameters: {
     layout: 'fullscreen',
     docs: {

@@ -1,7 +1,9 @@
 import type { SubjectRead } from '@rezics/client';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { FactRow, FactRows, FactValue } from '../../pages/fact-rows';
+import { ContentItemHeading } from '@rezics/ui/content-item';
 import { pickText } from '@rezics/composition';
 import {
   createContext,
@@ -52,15 +54,14 @@ import {
 } from './model';
 import { useCatalogueFileReading } from './reading/current';
 
-const readerLinkClass = cn(
-  buttonVariants({ variant: 'link' }),
-  'ui-control justify-start text-start',
-  'underline',
-);
-const readerControlClass = cn(
-  buttonVariants({ variant: 'outline' }),
-  'ui-control justify-start text-start',
-);
+const readerLinkClass = cn(buttonVariants({ variant: 'link' }), 'ui-control justify-start text-start', 'underline');
+const inspectClass = buttonVariants({
+  variant: 'ghost',
+  size: 'sm',
+  className:
+    'ui-control-sm w-fit max-w-full text-start whitespace-normal text-muted-foreground underline-offset-4 hover:underline',
+});
+const readerControlClass = cn(buttonVariants({ variant: 'outline' }), 'ui-control justify-start text-start');
 
 type Statement = SubjectRead['subject']['statements'][string][number];
 type FilePart = Statement | Statement['qualifiers'][number];
@@ -274,7 +275,7 @@ function FileValue({
   return <CandidateValue snak={part} related={publicRead.related} locale={locale} link={link} />;
 }
 
-function FactValue({
+function FileFactRow({
   fact,
   visit,
   link,
@@ -292,23 +293,21 @@ function FactValue({
   const o = options(visit.locale);
   const navigation = useContext(Navigation);
   return (
-    <section className="min-w-0 space-y-2" data-property={fact.property}>
-      <h3
-        lang={fact.label.lang ?? undefined}
-        className="break-words text-sm font-medium text-muted-foreground [overflow-wrap:anywhere]"
-      >
-        {fact.label.text || m.candidate_value_unavailable({}, o)}
-      </h3>
-      <ol className="min-w-0 space-y-3">
-        {fact.statements.map((statement) => (
-          <li key={statement.id} className="min-w-0" data-evidence-kind="assertion">
-            <EvidenceGate
-              key={assertionKey(visit, fact.property, statement)}
-              statement={statement}
-              locale={visit.locale}
-            >
-              <ContentItemFrame as="div" className="min-w-0 p-4">
-                <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+    <FactRow
+      data-property={fact.property}
+      labelLang={fact.label.lang ?? undefined}
+      label={fact.label.text || m.candidate_value_unavailable({}, o)}
+    >
+      <FactValue>
+        <ol className="min-w-0 space-y-3">
+          {fact.statements.map((statement) => (
+            <li key={statement.id} className="min-w-0" data-evidence-kind="assertion">
+              <EvidenceGate
+                key={assertionKey(visit, fact.property, statement)}
+                statement={statement}
+                locale={visit.locale}
+              >
+                <div className="grid min-w-0 items-center gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto]">
                   <div className="min-w-0 break-words [overflow-wrap:anywhere]">
                     <FileValue
                       part={statement}
@@ -322,7 +321,7 @@ function FactValue({
                   </div>
                   <button
                     type="button"
-                    className={`${readerControlClass} w-full sm:w-auto`}
+                    className={inspectClass}
                     data-inspection-trigger
                     data-inspection-kind="assertion"
                     ref={(element) => navigation.trigger?.(assertionKey(visit, fact.property, statement), element)}
@@ -344,12 +343,12 @@ function FactValue({
                     {m.catalogue_file_inspect_assertion({}, o)}
                   </button>
                 </div>
-              </ContentItemFrame>
-            </EvidenceGate>
-          </li>
-        ))}
-      </ol>
-    </section>
+              </EvidenceGate>
+            </li>
+          ))}
+        </ol>
+      </FactValue>
+    </FactRow>
   );
 }
 
@@ -375,7 +374,7 @@ function AssociationList({
         {m.catalogue_file_related({}, o)}
       </h2>
       {!visit.associations.length && <p>{m.catalogue_file_empty({}, o)}</p>}
-      <ul className="min-w-0 space-y-3">
+      <ul className="min-w-0 divide-y divide-border/70">
         {visit.associations.map((association) => {
           const related = association.direction === 'forward' ? association.target : association.source;
           const destination = subjectHref({ id: related.id, label: related.label }, visit.locale).href;
@@ -414,90 +413,88 @@ function AssociationList({
                 statement={association.statement}
                 locale={visit.locale}
               >
-                <ContentItemFrame as="div" className="min-w-0 p-4">
-                  <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(12rem,auto)] md:items-start">
-                    <div className="min-w-0 space-y-2">
-                      <p className="text-sm text-muted-foreground">{kindLabel}</p>
-                      <p
-                        className="min-w-0 break-words [overflow-wrap:anywhere]"
-                        aria-label={`${sourceLabel} ${relationLabel} ${targetLabel}`}
-                        data-direction={association.direction}
-                      >
-                        <span
-                          lang={
-                            association.direction === 'forward'
-                              ? (current.lang ?? undefined)
-                              : association.readability === 'concealed'
-                                ? undefined
-                                : association.source.lang
-                          }
-                        >
-                          {sourceLabel}
-                        </span>{' '}
-                        <span lang={association.label.lang ?? undefined} className="text-muted-foreground">
-                          {relationLabel}
-                        </span>{' '}
-                        <span
-                          lang={
-                            association.direction === 'inverse'
-                              ? (current.lang ?? undefined)
-                              : association.readability === 'concealed'
-                                ? undefined
-                                : association.target.lang
-                          }
-                        >
-                          {targetLabel}
-                        </span>
-                      </p>
-                      {association.historical && (
-                        <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
-                      )}
-                      {association.readability === 'concealed' ? (
-                        <p>{concealed}</p>
-                      ) : association.readability === 'unreadable' ? (
-                        <p>{m.release_fidelity_work_unreadable({}, o)}</p>
-                      ) : null}
-                    </div>
-                    <div className="flex min-w-0 flex-col gap-2 md:items-stretch">
-                      {readable && href ? (
-                        <Link
-                          className={`${readerLinkClass} w-full justify-start md:w-auto`}
-                          href={href}
-                          lang={related.lang ?? undefined}
-                        >
-                          {related.label || m.subject_value_unlabelled({}, o)}
-                        </Link>
-                      ) : null}
-                      <button
-                        type="button"
-                        className={`${readerControlClass} w-full md:justify-start`}
-                        data-inspection-trigger
-                        data-inspection-kind="association"
-                        ref={(element) => navigation.trigger?.(associationKey(visit, association), element)}
-                        aria-controls={
-                          reading.selection?.key === associationKey(visit, association)
-                            ? 'catalogue-file-inspection'
-                            : undefined
-                        }
-                        aria-expanded={reading.selection?.key === associationKey(visit, association)}
-                        onClick={(event) =>
-                          reading.select(
-                            {
-                              key: associationKey(visit, association),
-                              group: 'associations',
-                              kind: 'association',
-                            },
-                            event.currentTarget,
-                            undefined,
-                            event.detail === 0,
-                          )
+                <div className="grid min-w-0 gap-2 py-3 text-sm md:grid-cols-[minmax(0,1fr)_minmax(12rem,auto)] md:items-start">
+                  <div className="min-w-0 space-y-2">
+                    <p className="text-sm text-muted-foreground">{kindLabel}</p>
+                    <p
+                      className="min-w-0 break-words [overflow-wrap:anywhere]"
+                      aria-label={`${sourceLabel} ${relationLabel} ${targetLabel}`}
+                      data-direction={association.direction}
+                    >
+                      <span
+                        lang={
+                          association.direction === 'forward'
+                            ? (current.lang ?? undefined)
+                            : association.readability === 'concealed'
+                              ? undefined
+                              : association.source.lang
                         }
                       >
-                        {m.catalogue_file_inspect_association({}, o)}
-                      </button>
-                    </div>
+                        {sourceLabel}
+                      </span>{' '}
+                      <span lang={association.label.lang ?? undefined} className="text-muted-foreground">
+                        {relationLabel}
+                      </span>{' '}
+                      <span
+                        lang={
+                          association.direction === 'inverse'
+                            ? (current.lang ?? undefined)
+                            : association.readability === 'concealed'
+                              ? undefined
+                              : association.target.lang
+                        }
+                      >
+                        {targetLabel}
+                      </span>
+                    </p>
+                    {association.historical && (
+                      <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
+                    )}
+                    {association.readability === 'concealed' ? (
+                      <p>{concealed}</p>
+                    ) : association.readability === 'unreadable' ? (
+                      <p>{m.release_fidelity_work_unreadable({}, o)}</p>
+                    ) : null}
                   </div>
-                </ContentItemFrame>
+                  <div className="flex min-w-0 flex-col gap-2 md:items-stretch">
+                    {readable && href ? (
+                      <Link
+                        className={`${readerLinkClass} w-full justify-start md:w-auto`}
+                        href={href}
+                        lang={related.lang ?? undefined}
+                      >
+                        {related.label || m.subject_value_unlabelled({}, o)}
+                      </Link>
+                    ) : null}
+                    <button
+                      type="button"
+                      className={inspectClass}
+                      data-inspection-trigger
+                      data-inspection-kind="association"
+                      ref={(element) => navigation.trigger?.(associationKey(visit, association), element)}
+                      aria-controls={
+                        reading.selection?.key === associationKey(visit, association)
+                          ? 'catalogue-file-inspection'
+                          : undefined
+                      }
+                      aria-expanded={reading.selection?.key === associationKey(visit, association)}
+                      onClick={(event) =>
+                        reading.select(
+                          {
+                            key: associationKey(visit, association),
+                            group: 'associations',
+                            kind: 'association',
+                          },
+                          event.currentTarget,
+                          undefined,
+                          event.detail === 0,
+                        )
+                      }
+                    >
+                      {m.catalogue_file_inspect_association({}, o)}
+                    </button>
+                  </div>
+                </div>
               </EvidenceGate>
             </li>
           );
@@ -874,7 +871,8 @@ function InspectionPanel({
   );
 }
 
-export function CatalogueFileReader({
+export function CatalogueFileDetail({
+  embedded = false,
   visit,
   fileSources,
   link = PlainLink,
@@ -889,6 +887,7 @@ export function CatalogueFileReader({
   readerSpoiler?: number | undefined;
   visit: CatalogueFileReaderVisit;
   fileSources?: ReactNode;
+  embedded?: boolean;
   link?: PageLink;
   source?: object;
   descriptor?: string;
@@ -1064,10 +1063,11 @@ export function CatalogueFileReader({
         tabIndex={-1}
         className="min-w-0 space-y-6"
         data-slot="catalogue-file-reader"
+        aria-label={title}
         aria-busy={visit.state === 'loading' || reading.recovery?.state === 'pending'}
       >
-        <header className="min-w-0 space-y-4">
-          <div className="min-w-0 space-y-1" data-slot="catalogue-file-reader-identity">
+        {!embedded && (
+          <header className="min-w-0 space-y-1" data-slot="catalogue-file-reader-identity">
             <p className="text-sm font-medium text-muted-foreground">{m.catalogue_file_title({}, o)}</p>
             <ContentItemHeading level={2} className="break-words text-2xl font-semibold [overflow-wrap:anywhere]">
               <span lang={pickedTitle.lang ?? undefined}>{title}</span>
@@ -1078,13 +1078,15 @@ export function CatalogueFileReader({
             >
               {visit.grain.text}
             </p>
-          </div>
-          <div className="min-w-0 space-y-2 border-s border-border ps-4 text-sm">
-            <p className="text-muted-foreground">{m.catalogue_file_intro({}, o)}</p>
-            <p>{m.catalogue_file_disclaimer({}, o)}</p>
-            <p>{m.catalogue_file_owned_copy_boundary({}, o)}</p>
-          </div>
-        </header>
+          </header>
+        )}
+        <details className="min-w-0 max-w-prose space-y-2 text-sm text-muted-foreground">
+          <NativeDisclosureSummary className="py-1 font-medium text-foreground">
+            {m.catalogue_file_title({}, o)}
+          </NativeDisclosureSummary>
+          <p>{m.catalogue_file_intro({}, o)}</p>
+          <p>{m.catalogue_file_owned_copy_boundary({}, o)}</p>
+        </details>
         {returnOutcome && (
           <p role="status" data-slot="catalogue-file-return-outcome">
             {returnOutcome === 'unavailable'
@@ -1148,23 +1150,26 @@ export function CatalogueFileReader({
               </EvidenceGate>
             )}
             {fileSources}
+            <p className="max-w-prose text-sm text-muted-foreground">{m.catalogue_file_disclaimer({}, o)}</p>
             {(['identifiers', 'technical', 'language', 'facts', 'group', 'credits'] as const).map((group) =>
               visit.groups[group].length ? (
                 <section key={group} className="min-w-0 space-y-3" data-slot={`catalogue-file-reader-${group}`}>
                   <h2 ref={(element) => setHeading(group, element)} tabIndex={-1} className="text-lg font-semibold ">
                     {factGroupTitle(group, visit.locale)}
                   </h2>
-                  {visit.groups[group].map((fact) => (
-                    <FactValue
-                      key={fact.property}
-                      fact={fact}
-                      visit={visit}
-                      link={link}
-                      group={group}
-                      heading={() => groupHeadings.current.get(group)}
-                      reading={reading}
-                    />
-                  ))}
+                  <FactRows>
+                    {visit.groups[group].map((fact) => (
+                      <FileFactRow
+                        key={fact.property}
+                        fact={fact}
+                        visit={visit}
+                        link={link}
+                        group={group}
+                        heading={() => groupHeadings.current.get(group)}
+                        reading={reading}
+                      />
+                    ))}
+                  </FactRows>
                 </section>
               ) : null,
             )}
@@ -1210,7 +1215,7 @@ export function CatalogueFileReader({
 }
 
 /** Ordinary Subject overview: active admission plus the exact composed read already rendered on the page. */
-export function CatalogueFileReaderOverview({
+export function CatalogueFileOverview({
   page,
   public: publicRead,
   locale,
@@ -1241,7 +1246,8 @@ export function CatalogueFileReaderOverview({
       bounds: boundedProfileRelations(page),
     });
     return (
-      <CatalogueFileReader
+      <CatalogueFileDetail
+        embedded
         visit={visit}
         readerSpoiler={readerSpoiler}
         correctionAvailability={viewer?.actions.statementPropose}
@@ -1271,7 +1277,8 @@ export function CatalogueFileReaderOverview({
     bounds: boundedProfileRelations(page),
   });
   return (
-    <CatalogueFileReader
+    <CatalogueFileDetail
+      embedded
       visit={visit}
       fileSources={
         publicRead.subject.type === 'schema:MediaObject' &&

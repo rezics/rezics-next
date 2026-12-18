@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useMemo, useState } from 'react';
-import { CatalogueFileReader, CatalogueFileReturnLink } from '../../../features/catalogue/catalogue-file-reader/reader';
+import { CatalogueFileDetail, CatalogueFileReturnLink } from '../../../features/catalogue/catalogue-file-reader/reader';
 import {
   catalogueFileReaderVisit,
   type CatalogueFileReaderVisit,
@@ -94,7 +94,7 @@ function EvidenceVisit({
             </section>
           ) : visit ? (
             <>
-              <CatalogueFileReader
+              <CatalogueFileDetail
                 key={returning ? 'returned' : 'source'}
                 visit={visit}
                 currentHref={href}
@@ -146,6 +146,7 @@ export const ReplacedAssertion: Story = {
   },
 };
 export const RetiredReading: Story = {
+  name: 'Expired visit',
   async play(context) {
     await TargetAndCurrentReturn.play!(context);
     const canvas = within(context.canvasElement);

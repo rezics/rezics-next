@@ -85,7 +85,7 @@
     'home-zh-hans': 'zh-Hans',
   });
 
-  const files = 'pages-subjects-catalogue-file-reader';
+  const files = 'pages-subjects-catalogue-file-details';
   localeLinks(files, `${files}--admitted-file`, {
     'traditional-chinese': 'zh-Hant',
     'simplified-chinese': 'zh-Hans',

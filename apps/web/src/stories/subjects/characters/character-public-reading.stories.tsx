@@ -27,7 +27,7 @@ function Example({ state = 'current' }: { state?: 'current' | 'spoiler' | 'stale
   );
 }
 const meta = {
-  title: 'Subjects/Characters/Character Public Reading',
+  title: 'Subjects/Characters/Character appearances',
   id: 'pages-subjects-character-public-reading',
   component: Example,
   parameters: { layout: 'fullscreen' },

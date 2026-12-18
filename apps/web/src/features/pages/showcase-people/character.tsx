@@ -13,16 +13,18 @@ import {
 import { profileFields, type PersonDefinitions } from '../../catalogue/person-reader/model';
 import { useSubjectCommunityReading } from '../subject-community-lifetime';
 import { PlainLink } from '../shared';
-import { PeopleFacts } from '../../catalogue/people-facts/visit';
+import { PeopleFacts, ProfileFactDetails } from '../../catalogue/people-facts/visit';
 import { SuppliedNames } from './names';
 import { CharacterPublicReading, type CharacterAssociations } from '../../catalogue/character-public-reading/view';
 import { CharacterReadingBinding } from '../character-reading-binding';
 import { OverviewContext } from '../overview-context';
-import { ProfileDetails } from '../shared';
+import { ProfileDetailsLink } from './presentation';
+import { SubjectDetailContext } from '../reading-overview';
 import { OverviewSection } from '../overview-section';
 
 /** Supplied facts and the existing bounded associations share one native fact visit. */
 export function CharacterReader(input: ProfileReading & { associations?: CharacterAssociations }) {
+  const lead = useContext(SubjectDetailContext);
   const [namesReveal, revealNames] = useState<string>();
   const reading = { ...input, documents: input.documents ?? input.public.documents };
   const groups = characterGroups(reading.release);
@@ -30,29 +32,69 @@ export function CharacterReader(input: ProfileReading & { associations?: Charact
     (id) => reading.release.properties[id]?.datatype === 'document',
   );
   const fields = [...new Set([...Object.values(groups).flat(), ...documents])];
+  const identity = [...new Set([...groups.identity, ...documents])];
+  const intro = lead
+    ? profileFields(reading.release, reading.public, [...identity, 'schema:birthDate', 'schema:gender'], reading.locale)
+        .filter(
+          (field) => field.facts.length && ['schema:abstract', 'schema:birthDate', 'schema:gender'].includes(field.id),
+        )
+        .map((field) => field.id)
+    : identity;
   const label = pickText(reading.public.subject.labels, reading.locale);
   const Link = reading.link ?? PlainLink;
   const o = { locale: reading.locale as never };
   return (
     <CharacterReadingBinding>
       <PeopleFacts reading={reading} fields={fields}>
-        <div className="min-w-0 space-y-8 [overflow-wrap:anywhere]" data-slot="character-reader-facts">
-          <CharacterFacts reading={reading} kind="identity" fields={[...new Set([...documents, ...groups.identity])]} />
-          <CharacterFacts reading={reading} kind="traits" fields={groups.traits} />
-          <nav className="flex min-w-0 flex-wrap gap-x-5 gap-y-2" data-slot="character-reader-destinations">
-            <CharacterRelationshipsEntry
-              id={reading.public.subject.id}
-              label={label.text}
-              locale={reading.locale}
-              link={Link}
+        <div className="min-w-0 space-y-5 [overflow-wrap:anywhere]" data-slot="character-reader-facts">
+          <CharacterFacts reading={reading} kind="identity" fields={intro} optional={lead} />
+          {!lead && (
+            <CharacterFacts
+              reading={reading}
+              kind="traits"
+              fields={groups.traits.filter((id) => !intro.includes(id))}
             />
-            <a className="inline-flex items-center underline" href="#connections">
-              {m.character_identity_visit_open({}, o)}
-            </a>
-          </nav>
-          {input.associations && <CharacterPublicReading {...input.associations} />}
-          <ProfileDetails locale={reading.locale} reveal={namesReveal}>
-            <CharacterFacts reading={reading} kind="measurements" fields={groups.measurements} />
+          )}
+          {!lead && input.associations && <CharacterPublicReading {...input.associations} />}
+          <ProfileFactDetails locale={reading.locale} reveal={namesReveal}>
+            <nav
+              className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium"
+              data-slot="character-reader-destinations"
+            >
+              <ProfileDetailsLink locale={reading.locale} />
+              <CharacterRelationshipsEntry
+                id={reading.public.subject.id}
+                label={label.text}
+                locale={reading.locale}
+                link={Link}
+              />
+              <a
+                className="ui-touch-target inline-flex items-center text-primary underline-offset-4 hover:underline"
+                href="#connections"
+              >
+                {m.character_identity_visit_open({}, o)}
+              </a>
+            </nav>
+            {lead && (
+              <>
+                <CharacterFacts
+                  reading={reading}
+                  kind="identity"
+                  fields={identity.filter((id) => !intro.includes(id))}
+                  optional
+                />
+                <CharacterFacts
+                  reading={reading}
+                  kind="traits"
+                  fields={groups.traits.filter((id) => !intro.includes(id))}
+                />
+              </>
+            )}
+            <CharacterFacts
+              reading={reading}
+              kind="measurements"
+              fields={groups.measurements.filter((id) => !intro.includes(id))}
+            />
             <CharacterFacts reading={reading} kind="identifiers" fields={groups.identifiers} />
             <SuppliedNames reading={reading} onReturnReveal={revealNames} />
             <CharacterProfileEntry
@@ -61,7 +103,7 @@ export function CharacterReader(input: ProfileReading & { associations?: Charact
               locale={reading.locale}
               link={Link}
             />
-          </ProfileDetails>
+          </ProfileFactDetails>
         </div>
       </PeopleFacts>
     </CharacterReadingBinding>
@@ -72,7 +114,9 @@ function CharacterFacts({
   reading,
   kind,
   fields,
+  optional = false,
 }: {
+  optional?: boolean;
   reading: ProfileReading;
   kind: keyof ReturnType<typeof characterGroups>;
   fields: string[];
@@ -85,12 +129,17 @@ function CharacterFacts({
     measurements: m.character_measurements({}, o),
     identifiers: m.character_identifiers({}, o),
   };
-  const selected = profileFields(reading.release, reading.public, fields, reading.locale);
+  const selected = profileFields(reading.release, reading.public, fields, reading.locale).filter(
+    (field) =>
+      field.facts.length ||
+      reading.public.subject.resolution[field.id] === 'suppressed' ||
+      reading.public.subject.resolution[field.id] === 'unresolved',
+  );
   // Sparse profiles keep one useful identity state; optional empty groups stay in their native editors.
-  if (kind !== 'identity' && !selected.some((field) => field.facts.length)) return null;
+  if ((optional || kind !== 'identity') && !selected.length) return null;
   return (
     <section className="min-w-0 space-y-4" data-slot={`character-reader-${kind}`}>
-      <h3 className="text-xl font-semibold tracking-tight">{titles[kind]}</h3>
+      <h3 className={kind === 'identity' ? 'sr-only' : 'text-base font-semibold tracking-tight'}>{titles[kind]}</h3>
       {selected.length ? (
         <ProfileFields fields={selected} reading={reading} />
       ) : (
@@ -115,6 +164,7 @@ export function CharacterOverview({
   load?: PersonDefinitionsLoader;
 }) {
   const overview = useContext(OverviewContext);
+  const lead = useContext(SubjectDetailContext);
   const lifetime = useSubjectCommunityReading({
     source,
     reader: viewer,
@@ -141,6 +191,7 @@ export function CharacterOverview({
     <OverviewSection
       data-slot="character-reader"
       headingId="character-profile"
+      className={lead ? '[&>[data-slot=subject-section-heading]]:sr-only' : undefined}
       headingProps={{ ref: heading, tabIndex: -1 }}
       title={m.showcase_people_character({}, { locale: reading.locale as never })}
       onFocusCapture={(event) => {

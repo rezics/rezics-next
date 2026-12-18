@@ -1,0 +1,169 @@
+import { catalogueExamples } from './catalogue-showcase';
+
+const source = 'https://north-quay.example/music/harbour-sessions';
+const {
+  id,
+  snak,
+  fact,
+  item,
+  date,
+  synopsis,
+  routes: catalogueRoutes,
+} = catalogueExamples('0193ee00', 'North Quay Records', source);
+const duration = (seconds: number) =>
+  fact('schema:duration', { amount: `+${seconds}`, unit: 'http://www.wikidata.org/entity/Q11574' });
+const position = (n: number) => snak('schema:position', String(n));
+const contributors = () => [
+  fact('schema:contributor', id(10), [position(1), snak('wdt:P3831', id(14))]),
+  fact('schema:contributor', id(11), [position(2), snak('wdt:P3831', id(15))]),
+];
+const tags = () => [fact('schema:genre', id(16)), fact('schema:keywords', id(17)), fact('schema:keywords', id(18))];
+const abstract = synopsis(
+  81,
+  'On a spring evening, Mina Kato wheeled an upright piano into the old ferry terminal. The Harbour Ensemble joined her at dusk. The ten pieces follow the tide from the first boats leaving the quay to the ferries coming home.\n\nA pair of microphones picked up the hall as well as the musicians. Listen for the ropes knocking against the masts in the space between the last two chords of Low Water.',
+);
+const album = item(1, 'schema:MusicAlbum', 'Harbour Sessions', [
+  ...contributors(),
+  date('2024-05-17'),
+  fact('schema:inLanguage', 'ja'),
+  ...tags(),
+  abstract,
+]);
+const sparse = item(2, 'schema:MusicAlbum', 'A Quiet Crossing');
+const recordings = [
+  ['Low Water', 259],
+  ['Slipway', 200],
+  ['One Light on the Quay', 321],
+  ['Last Ferry', 188],
+  ['Between the Buoys', 246],
+  ['Crosswind', 203],
+  ['Little Harbour', 224],
+  ['Changing Tides', 308],
+  ['The Sound of Ropes', 252],
+  ['Lanterns at Dawn', 283],
+].map(([title, seconds], index) =>
+  item(
+    30 + index,
+    'schema:MusicRecording',
+    String(title),
+    [
+      duration(Number(seconds)),
+      date('2024-05-17'),
+      fact('schema:byArtist', id(10)),
+      fact('schema:byArtist', id(11)),
+      fact('schema:musicBy', id(10)),
+      fact('wdt:P361', album.id),
+      fact('schema:inLanguage', 'ja'),
+      ...tags(),
+    ],
+    index === 0 ? 'The opening take from Harbour Sessions, recorded live at the old ferry terminal.' : '',
+  ),
+);
+const editions = ['Compact disc', 'Digital download', 'Vinyl'].map((format, index) =>
+  item(
+    3 + index,
+    'schema:MusicRelease',
+    `Harbour Sessions · ${format}`,
+    [
+      fact('schema:releaseOf', album.id),
+      fact('schema:catalogNumber', `NQ-024-${index + 1}`),
+      date(index === 2 ? '2024-08-02' : '2024-05-17'),
+      duration(2484),
+      fact('wdt:P437', id(20 + index)),
+      fact('schema:recordLabel', id(12)),
+      ...contributors(),
+      ...recordings.map((recording, i) => fact('schema:track', recording.id, [position(i + 1)])),
+    ],
+    'The full evening set, issued by North Quay Records.',
+  ),
+);
+const venue = item(
+  6,
+  'schema:MusicVenue',
+  'Ferry Terminal Hall',
+  [fact('schema:containedInPlace', id(8))],
+  'A former waiting room on the North Quay, now a 180-seat concert hall overlooking the harbour.',
+);
+const event = item(
+  7,
+  'schema:MusicEvent',
+  'An Evening at North Quay',
+  [
+    date('2024-04-20', 'schema:startDate'),
+    fact('schema:location', venue.id),
+    fact('schema:performer', id(10), [position(1), snak('wdt:P1303', id(9))]),
+    fact('schema:performer', id(11), [position(2)]),
+  ],
+  'Mina Kato and the Harbour Ensemble perform ten new pieces during the last two ferry crossings.',
+);
+const area = item(8, 'schema:AdministrativeArea', 'North Quay', [], 'The harbour district on the east bank.');
+const instrument = item(
+  9,
+  'wd:Q34379',
+  'Piano',
+  [],
+  'A keyboard instrument with strings struck by felt-covered hammers.',
+);
+export const musicSubjects = {
+  album,
+  sparse,
+  edition: editions[0]!,
+  recording: recordings[0]!,
+  venue,
+  event,
+  area,
+  instrument,
+};
+const items = [
+  album,
+  sparse,
+  ...editions,
+  ...recordings,
+  venue,
+  event,
+  area,
+  instrument,
+  item(10, 'schema:Person', 'Mina Kato'),
+  item(11, 'schema:Organization', 'The Harbour Ensemble'),
+  item(12, 'schema:Organization', 'North Quay Records'),
+  ...['Piano and vocals', 'Strings', 'Chamber jazz', 'Live session', 'Piano'].map((label, i) =>
+    item(14 + i, 'skos:Concept', label),
+  ),
+  ...['Compact disc', 'Digital download', 'Vinyl'].map((label, i) => item(20 + i, 'skos:Concept', label)),
+];
+
+export const routes = catalogueRoutes({
+  items,
+  conversation: (subject, kind) =>
+    subject !== album
+      ? undefined
+      : kind === 'review'
+        ? {
+            title: 'A room you can hear',
+            body: 'The double bass on Slipway sounds close enough to touch. Then the piano comes in from the far side of the hall. I keep coming back for that moment.',
+          }
+        : {
+            title: 'Which edition includes the notes from the concert?',
+            body: 'I saw the handwritten programme at a show and would love a copy of the arrangements.',
+          },
+  cover: (item) =>
+    item === album || editions.includes(item) || recordings.includes(item)
+      ? {
+          media: id(80),
+          width: 640,
+          height: 640,
+          placeholder: { thumbhash: '', color: '#112e39' },
+          variants: [
+            { format: 'webp', width: 320 },
+            { format: 'webp', width: 640 },
+          ],
+          focalPoint: null,
+          credit: {
+            rightsHolder: 'REZICS music showcase',
+            license: 'CC0-1.0',
+            obligations: [],
+            via: { name: 'Original Harbour Sessions cover', url: source },
+          },
+        }
+      : null,
+});

@@ -127,20 +127,23 @@ export function SubjectViewDirectory({ active, ...navigation }: ViewNavigation &
 function readerLinks(tabs: readonly ViewTab[], book: boolean) {
   const find = (view: View) => tabs.find((tab) => tab.view === view);
   const structure = book ? find('contents') : (find('contents') ?? find('works') ?? find('appearances'));
-  const community = book ? find('reviews') : (find('reviews') ?? find('discussion'));
-  return [find('overview'), structure, community, book && find('relations')].filter((tab): tab is ViewTab => !!tab);
+  return [find('overview'), structure, find('relations')].filter((tab): tab is ViewTab => !!tab);
 }
 
-/** Classification belongs to the book in hand and has no separate composition route. */
-export function bookTabViews(tabs: readonly ViewTab[]) {
-  return (['overview', 'contents', 'classification', 'relations'] as const).filter(
-    (view) => view === 'classification' || tabs.some((tab) => tab.view === view),
+/** Classification belongs to the current subject and has no separate composition route. */
+export function detailTabViews(tabs: readonly ViewTab[], classification: boolean) {
+  const structure = (['contents', 'works', 'appearances'] as const).find((view) =>
+    tabs.some((tab) => tab.view === view),
+  );
+  return (['overview', ...(structure ? [structure] : []), 'classification', 'relations'] as const).filter((view) =>
+    view === 'classification' ? classification : tabs.some((tab) => tab.view === view),
   );
 }
 
 export function ViewTabs({
   active,
   local = false,
+  classification = false,
   contentsTab,
   book = false,
   account = false,
@@ -150,6 +153,7 @@ export function ViewTabs({
 }: ViewNavigation & {
   active: View | 'classification';
   local?: boolean;
+  classification?: boolean;
   contentsTab?: Ref<HTMLButtonElement>;
   book?: boolean;
   account?: boolean;
@@ -157,7 +161,7 @@ export function ViewTabs({
   workLanguage?: { choices: readonly string[]; current: string; choose(language: string): void };
 }) {
   const { tabs, locale, labels } = navigation;
-  const localViews = local ? bookTabViews(tabs) : undefined;
+  const localViews = local ? detailTabViews(tabs, classification) : undefined;
   const primary = localViews ? [] : account ? tabs : readerLinks(tabs, book);
   const promoted = new Set<View | 'classification'>(localViews ?? primary.map(({ view }) => view));
   const secondary = tabs.filter(({ view }) => !promoted.has(view) && (!book || view !== 'details'));

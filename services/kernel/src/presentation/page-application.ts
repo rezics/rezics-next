@@ -1517,7 +1517,7 @@ async function readConfiguredPage(
     continuationOnlyLists: !('subject' in target) || !target.view || target.view === 'overview',
     literaryReviewPreview: literarySubject && 'subject' in target && (target.view ?? 'overview') === 'overview',
     includeReviewTotals:
-      literarySubject && 'subject' in target && ['overview', 'reviews'].includes(target.view ?? 'overview'),
+      !!subject && 'subject' in target && ['overview', 'reviews'].includes(target.view ?? 'overview'),
     execution,
     session,
     digest: active.digest,

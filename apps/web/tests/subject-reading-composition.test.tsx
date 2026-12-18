@@ -122,23 +122,18 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     const { page } = readingOverviewExample(domain);
     const read = await renderPage(page, sources);
     const facts = read.querySelector(
-      `[data-slot="${domain === 'book' ? 'subject-summary' : domain === 'game' ? 'game-reader' : 'screen-profile-reader'}"]`,
+      `[data-slot="${domain === 'book' ? 'subject-summary' : domain === 'game' ? 'game-detail' : 'screen-profile-reader'}"]`,
     )!;
-    const ratings = read.getElementById(domain === 'book' ? 'book-ratings-and-reviews' : 'work-ratings')!;
+    const ratings = read.getElementById('book-ratings-and-reviews')!;
     const reviews = read.querySelector('[data-slot="review-list"]')!;
     expect(facts.compareDocumentPosition(ratings) & 4).toBeTruthy();
     expect(ratings.compareDocumentPosition(reviews) & 4).toBeTruthy();
     const action = '[data-slot="rating-control-reserved"] a[href^="/auth/sign-in?"]';
     const signIn = `/auth/sign-in?return_to=${encodeURIComponent(overviewHref(page))}`;
     expect(ratings.querySelector(action)?.getAttribute('href')).toBe(signIn);
-    if (domain === 'book') {
-      expect(read.querySelector(`[data-slot="subject-primary-actions"] ${action}`)?.getAttribute('href')).toBe(signIn);
-    }
-    const expectedScore = domain === 'book' ? '4.20' : '8.4';
-    const publicScore =
-      domain === 'book'
-        ? '[data-slot="review-list"] #work-ratings'
-        : '#work-ratings [data-slot="public-rating-figure"]';
+    expect(read.querySelector(`[data-slot="subject-primary-actions"] ${action}`)?.getAttribute('href')).toBe(signIn);
+    const expectedScore = '4.20';
+    const publicScore = '[data-slot="review-list"] #work-ratings';
     expect(read.querySelector(publicScore)?.textContent).toContain(expectedScore);
 
     for (const kind of ['failed', 'unavailable'] as const) {

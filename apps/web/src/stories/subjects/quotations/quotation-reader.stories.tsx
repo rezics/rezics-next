@@ -221,8 +221,8 @@ function Example({ state = 'sourced' }: { state?: State }) {
 }
 
 const meta = {
-  title: 'Subjects/Quotations/Quotation Reader',
-  id: 'pages-subjects-quotation-reader',
+  title: 'Subjects/Quotations/Quotation Details',
+  id: 'pages-subjects-quotation-details',
   component: Example,
   parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof Example>;

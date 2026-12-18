@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useMemo, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { CatalogueFileReader } from '../../../features/catalogue/catalogue-file-reader/reader';
+import { CatalogueFileDetail } from '../../../features/catalogue/catalogue-file-reader/reader';
 import { catalogueFileReaderVisit } from '../../../features/catalogue/catalogue-file-reader/model';
 import {
   CatalogueFileProfilePage,
@@ -124,7 +124,7 @@ function PublicCorrection({
               />
             </CandidateReaderBoundary>
           ) : read ? (
-            <CatalogueFileReader
+            <CatalogueFileDetail
               key={href}
               visit={catalogueFileReaderVisit({
                 public: read.public,

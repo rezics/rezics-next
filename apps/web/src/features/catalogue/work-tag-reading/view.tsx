@@ -143,7 +143,12 @@ export function WorkTagReadingView({
     const limit = 6;
     let selectedBeyondPreview = false;
     for (const [index, row] of model.rows.entries()) {
-      if (row.property === 'wdt:P7937' || !conceptLabel(row.targetId, related, definitions, locale)) continue;
+      // Formats, platforms and engines already have their own facts. Keep them in full classification.
+      if (
+        ['wdt:P7937', 'schema:gamePlatform', 'wdt:P408'].includes(row.property) ||
+        !conceptLabel(row.targetId, related, definitions, locale)
+      )
+        continue;
       if (seen.has(row.targetId)) {
         complex = true;
         continue;

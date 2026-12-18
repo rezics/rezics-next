@@ -1,4 +1,10 @@
-# Game work reader
+# Game and Visual Novel details
+
+`GameDetail` keeps the selected artwork, title, studio or author, supplied date and platforms, synopsis, tags,
+rating, primary action and personal controls above the subject tabs. A supplied cover fills the artwork space when
+there is no admitted gallery. On phones the title comes first, followed by the selected image and media chooser.
+The shared artwork inspector owns zoom, credits, suitability, retry and focus return. The route supplies the
+synopsis, tags, menu, library and rating controls and selects the body below this lead.
 
 The ordinary Subject overview admits Game and Visual Novel work identities through the current immutable Release.
 It reuses Game field grouping, selected ranks and released labels, preserving every selected statement's qualifiers,
@@ -15,12 +21,12 @@ Release-specific facts remain on that release's ordinary Subject and existing `/
 finite Relations and Credits views, generic facts and Game correction retain their owners.
 
 Decision: VN tag reading uses the Subject's exact pinned catalogue metadata, including its released Concept facets;
-it shares tag admission with VideoGame and TVSeries rather than inferring metadata from the game reader's active Release.
+it shares tag admission with VideoGame and TVSeries rather than inferring metadata from the game’s active Release.
 
 Decision: exact destinations open in a new tab, preserving the source window; keyboard return restores its surviving
-opener, or the reader heading if the opener disappeared, without overriding moved focus.
+opener, or the detail heading if the opener disappeared, without overriding moved focus.
 
-The mounted reader observes the existing session and exposure caches without starting another session read.
+The mounted detail observes the existing session and exposure caches without starting another session read.
 Decision: initial unknown session to signed-out or the source's matching reader, and undefined to the first prepared
 spoiler setting, preserve the same work reading, optional-section state and pending release request. Until preferences
 prepare, spoiler disclosure uses zero; closed spoiler gates unmount their evidence. The route's session serialization
@@ -31,7 +37,7 @@ reveal consent and focus intent. The same retired source cannot revive after an 
 source establishes a new observation. Refresh removes the prior reading; continuation removes its release window
 before fetching but retains work facts on transport failure. Withheld readings remove both sections. Failed reads
 retry their exact address and traversal intent; native cursor refusal, a repeated accepted token or 64 accepted windows offers an explicit
-first-window restart instead. Previous explicitly revisits a successful address through the same native reader,
+first-window restart instead. Previous explicitly revisits a successful address through the same native request,
 including a cursor already seen on forward traversal; every accepted revisit still counts toward the 64-window fence. An absent next token never supplies a catalogue total. No edit, candidate selection, provider
 login or private Library action occurs.
 
@@ -45,10 +51,12 @@ exact game release (`wd:Q20631656`). Cite the relevant source on the statement a
 
 The [Subject Buy control](../../pages/README.md#subject-purchase-entry-slot) lists admitted Store URLs with
 the neutral Store label and their actual hosts. A matching structured channel keeps its Platform name and
-the Store statement's source links. Standalone readers and the release companion retain direct Store links.
+the Store statement's source links. Standalone details and the release companion retain direct Store links.
 Play and Download stay separate from Buy.
 
-Work actions appear before Editions. Primary edition cards open the public release overview in the same locale
+The first admitted Play or Download action appears with its destination host in the lead. Its adjacent popover
+keeps additional choices, sources and the external-site notice available. With no purchase control a Store may
+also supply this action. The exact release keeps its version and download choices together. Primary edition cards open the public release overview in the same locale
 and Realm. The explicit correction link keeps the signed-in release companion and its curated installation review.
 Both read only the release's own statements and show one unambiguous version when supplied.
 Each action displays its destination host
@@ -113,7 +121,7 @@ admission, not proof that the requested edition window succeeded. No former rele
 Decision: Previous uses a bounded backward stack with no Forward command; after retirement, recovery reruns the
 installed current-Subject route loader without restoring transient edition selection or reveal consent.
 
-Decision: Game edition and evidence values render through the catalogue-owned `WorkReadingPort`. Page composition (`work-reading-binding.tsx`) binds the live `CandidateValue` adapter; the reader no longer imports `pages/data`. Edition inspection, comparison and recovery are module-local render adapters over the existing window application.
+Decision: Game edition and evidence values render through the catalogue-owned `WorkReadingPort`. Page composition (`work-reading-binding.tsx`) binds the live `CandidateValue` adapter; the detail page does not import `pages/data`. Edition inspection, comparison and recovery are module-local render adapters over the existing window application.
 
 `GameOverview` consumes that recovery through `router.invalidate({ sync: true })`; the installed Subject loader
 fetches its stale-time-zero Subject query and supplies a new source. A matching result or repeated click cannot reset
@@ -123,7 +131,7 @@ failures also retain deliberate Start and safe navigation. No query parameter cl
 
 Closing inspection restores its connected keyboard opener only from current panel interaction. New-tab return and
 pending navigation completion respect later focus, key and pointer interaction. Replacement retires old destination
-return intent; current keyboard navigation can still finish at the reader heading.
+return intent; current keyboard navigation can still finish at the detail heading.
 
 ## HTTP admission and comparison recovery
 
@@ -131,7 +139,7 @@ The default Subject extension reuses its already planned inverse release window 
 Composition and deliberate continuation share `gameReaderEditionPage` and its row, byte, identity and cursor bounds.
 A malformed successful external response such as `{}`, a null row or an assertion missing its property/value
 objects is unavailable, never an empty release catalogue. The shared HTTP receiver admits row and nested assertion
-objects before reading their identities, so both composition and the dedicated reader use the existing failure mapping.
+objects before reading their identities, so both composition and the dedicated detail page use the existing failure mapping.
 Decision: admit the optional comparison's installed closed union at that HTTP seam; malformed or oversized comparison
 facts become comparison-unavailable while independently valid work facts and release memberships remain usable.
 Admission checks all native card fields, statement/evidence shapes and summary/cover credits without rewriting values,
@@ -166,20 +174,24 @@ The wrapping, theme-token layout and existing controls apply at phone390/desktop
 
 ## Routed product visit
 
-`pages-library-games--main` and the retained `pages-catalogue-game-reader--work-and-exact-release` review entry mount
-`PageStory`'s generated application route tree and existing providers, with a signed-in reader and ordinary native
-loaders. Both show the admitted Subject identity, cover, synopsis and actions before compact Game facts. The separate
-`pages-catalogue-game-reader--reader-work-facts` and explicitly named Reader states isolate the typed reader examples.
+`pages-library-games--main` shows the identity, gallery, synopsis and actions through ordinary application
+routes. `pages-library-games--series` opens the three linked works on the North Quay series page.
+`pages-library-games--game-release` opens an exact release with download destinations. The separate
+`pages-catalogue-game-facts--work-facts` and adjacent examples isolate typed detail states.
+`pages-library-visual-novel-detail--main` mounts the ordinary visual novel route for The Ferryman’s Letters.
+The work shares the North Quay setting, has an author and download, and makes no claim about a work platform.
 Harbour Lights, its people, six software releases, story acts, characters, related games, reviews and collections are explicitly synthetic.
 Game identities and media use a UUID namespace distinct from the other routed fixture families.
 Original CC0 cover illustrations and their WebP variants live in `.storybook/media/`; no provider recording is claimed.
 All installed tabs remain reachable. Native references use the reserved `north-quay.example` catalogue address.
 
-Decision: every Game reader opens with compact admitted work facts; Credits, Relations, Editions, release comparison
-and each fact's qualifiers/citations are labelled native disclosures, closed until deliberately opened. The optional
-`compact` identity prop only suppresses identity text already supplied by the Subject frame; it never selects a long
-fact/evidence mode. Historical meaning and unavailable/withheld field states stay beside their affected values.
-An explicit current-assertion return may reveal its containing group without opening Editions or comparison.
+The integrated overview previews up to four releases from the current inverse window. An exact release name
+opens its own public subject. A separate system requirements link preserves the return address. The overview also
+previews up to five related expansions and a compact metadata list. The complete Releases, Credits, Relations,
+Requirements and Details views retain their route ownership. Empty and failed release windows never create
+invented offers. Edition comparison and association inspection share the live release window. The full work facts
+are available in a disclosure. Standalone fact examples show those same values immediately. An explicit
+current-assertion return opens the matching facts without opening Editions or comparison.
 
 Facts use a two-column rhythm where space permits and retain released property and related-Subject labels. Ordinary
 Gregorian dates use natural language at the supplied year/month/day precision; uncertainty, unsupported calendars and
@@ -190,7 +202,7 @@ Comparison groups with an available value omit redundant missing/unsupported alt
 withheld and unavailable alternatives remain explicit. Comparison failure and its exact native retry belong inside
 Editions, as does release-window failure when work facts survive. Neither opens that disclosure automatically.
 Deliberate Editions disclosure survives native continuation/retry while its replaced rows, inspection and spoiler
-consent retire; source/reader replacement retires the entire reader as before.
+consent retire; source/reader replacement retires the whole visit.
 
 Named entries are `pages-library-games--exact-release-return`, `--sparse`, `--release-section-failure` and
 `--reviews-section-failure` (each uses the same prefix). They stay at their named state, without automatic tab or
@@ -212,20 +224,11 @@ Earlier checks do not establish acceptance of later promoted source; source comp
 ### Mounted Game showcase
 
 [Game Work Page](../../../../src/stories/subjects/games/game-showcase.stories.tsx) exercises the ordinary subject,
-Gallery, Requirements and release routes with the original Harbour Lights fixture. The
-[store-page reference](https://store.steampowered.com/app/960170/DJMAX_RESPECT_V/) informed the section order,
-media emphasis and visible population. The overview has a landscape media stage, a compact portrait and
-identity rail, the Library/actions band and canonical subject tabs. At phone widths, the stage and chooser come
-before the identity content. Editions, related add-ons, About, Requirements and Ratings & reviews retain that
-reading order. Full facts and editorial controls stay available after the public reading sections.
-
-| Reference observation                                                          | Harbour Lights reading and witness                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Eleven media entries, with roughly seven desktop tiles in the reference strip. | **Work Overview** admits eleven independent image statements with explicit order and caption. The first two are original generated gameplay scenes, followed by original synthetic placeholders. The selected image uses the existing artwork presentation and evidence controls. **Gallery** and **Gallery Failure** exercise the canonical route and exact-image recovery. Admitted YouTube videos link to the watch page from the overview. |
-| Four purchase/bundle options. Five visible add-ons out of 58.                  | **Work Overview** presents four exact editions from the inverse window and five outgoing expansions. There are 58 disclosed targets in the rich fixture, including The Last Ferry. The full relations route and edition destination retain their native bounded reads.                                                                                                                                                                         |
-| About, language table and capabilities.                                        | **Work Overview** shows a short original description and a separate long `schema:abstract` document. The metadata rail reads eleven declared languages plus the player-count and engine facts. **Short About** and **Sparse** exercise shorter and absent text. Per-store badges and interface/audio/subtitle columns need separately admitted facts.                                                                                          |
-| Minimum and recommended requirements.                                          | **Requirements** opens the exact PC release from a bounded work window. Each PC tier carries six released fields, including operating system, architecture, processor, graphics, memory and storage. **Sparse Release Requirements** opens Switch by its exact address and shows the native empty state.                                                                                                                                       |
-| Separate recent and language-based review labels.                              | **Work Overview** uses the admitted REZICS rating and review preview. The fixture has 4,257 deterministic reviews and a matching synthetic score distribution. It materializes only the requested rows. **Reviews Section Failure** exercises recovery and **Subject Tab Journey** exercises active Gallery, Requirements, Credits, Editions and Reviews links. A time-bucketed sentiment figure needs its own native population.              |
+Gallery, Requirements and release routes with the original Harbour Lights fixture. The admitted screenshot chooser, per-image credit and independent edition actions use the same native projections
+for signed-in and signed-out visits. Eleven synthetic screenshots, six game releases, 58 related add-ons,
+eleven languages and 4,257 deterministic reviews exercise bounded previews and their full destinations.
+The PC requirements example covers minimum and recommended tiers. The Switch example exercises missing
+requirements. Short About, Sparse and Artwork Consent cover description, cover and permission fallbacks.
 
 **Exact Release Return** exercises the ordinary companion, its base work link and evidence. **Release Section Failure**
 and **Withheld Release Evidence** retain operation-specific recovery and withheld states. Launcher package selection

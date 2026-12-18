@@ -2,11 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { softwareOverviewReading } from '../src/features/catalogue/software-overview/model';
-import {
-  SoftwareOverviewLead,
-  SoftwareOverview,
-  SoftwareProjectAction,
-} from '../src/features/catalogue/software-overview/view';
+import { SoftwareOverview, SoftwareProjectAction } from '../src/features/catalogue/software-overview/view';
 import { projectSubjectGallery } from '../src/features/catalogue/subject-gallery/model';
 import {
   projectSoftwareReleaseHistory,
@@ -80,7 +76,6 @@ test('the application projects three screenshots, the exact current edition and 
   ).toEqual(fieldnotesExternalLinks);
   const html = renderToStaticMarkup(
     <>
-      <SoftwareOverviewLead reading={reading} />
       <SoftwareProjectAction reading={reading} locale="en" />
       <SoftwareOverview reading={reading} related={read.related} locale="en">
         <h2>About</h2>
@@ -89,7 +84,7 @@ test('the application projects three screenshots, the exact current edition and 
   );
   expect(html).toContain(`href="${fieldnotesWebsite}"`);
   expect(html).toContain(`href="${fieldnotesIdentity}"`);
-  expect(html).toContain(fieldnotesExcerpt);
+  expect(html.match(new RegExp(fieldnotesWebsite, 'g'))).toHaveLength(1);
   expect(html).toContain('November 19, 2026');
   expect(html).toContain('Show artwork');
   expect(html).not.toContain(`src="/media/${fieldnotesIllustration}`);
@@ -110,7 +105,6 @@ test('a sparse subject stays eligible without creating empty sections or a websi
   expect(reading.artwork.statements).toEqual([]);
   const html = renderToStaticMarkup(
     <>
-      <SoftwareOverviewLead reading={reading} />
       <SoftwareProjectAction reading={reading} locale="en" />
       <SoftwareOverview reading={reading} related={read.related} locale="en" />
     </>,

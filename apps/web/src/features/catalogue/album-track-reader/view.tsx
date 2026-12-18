@@ -1,5 +1,8 @@
+import { OverviewSection, OverviewSectionCount } from '../../pages/overview-section';
+import { countFromLinks } from '../../count';
+import { MusicList } from '../music-overview';
 import { ResourceDetails } from '../../../resource-details';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ExternalLink } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { cn } from '@rezics/ui/utils';
@@ -46,17 +49,16 @@ export function AlbumTrackReader(props: Props) {
   }, [reading.key, reading.available]);
   const o = { locale: props.locale as never };
   return (
-    <section
+    <OverviewSection
       data-slot="album-track-reader"
-      aria-labelledby={headingId}
-      className="min-w-0 space-y-4"
+      className="has-[[data-empty=true]]:[&>[data-slot=subject-section-heading]]:sr-only"
+      headingId={headingId}
+      title={m.album_tracks_title({}, o)}
+      headingProps={{ ref: heading, tabIndex: -1 }}
       onFocusCapture={(event) => {
         focused.current = event.target;
       }}
     >
-      <h2 id={headingId} ref={heading} tabIndex={-1} className="text-xl font-semibold">
-        {m.album_tracks_title({}, o)}
-      </h2>
       {reading.available ? (
         <AlbumTrackWindow
           key={reading.key}
@@ -72,7 +74,7 @@ export function AlbumTrackReader(props: Props) {
           </a>
         </div>
       )}
-    </section>
+    </OverviewSection>
   );
 }
 
@@ -273,7 +275,9 @@ export function AlbumTrackWindow({
           onClick={returnFocus}
           title={m.catalogue_context_new_tab({}, o)}
         >
-          <span className="min-w-0" lang={label.lang ?? undefined}>{label.text}</span>
+          <span className="min-w-0" lang={label.lang ?? undefined}>
+            {label.text}
+          </span>
           <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
           <span className="sr-only">{m.catalogue_context_new_tab({}, o)}</span>
         </a>
@@ -324,7 +328,9 @@ export function AlbumTrackWindow({
           <div className="space-y-3">
             <h4 className="font-medium">{m.album_tracks_membership({}, o)}</h4>
             <p className="text-sm text-muted-foreground">
-              {page.stream.direction === 'forward' ? m.work_parts_order_forward({}, o) : m.work_parts_order_inverse({}, o)}
+              {page.stream.direction === 'forward'
+                ? m.work_parts_order_forward({}, o)
+                : m.work_parts_order_inverse({}, o)}
             </p>
             <div>
               <p className="text-sm text-muted-foreground">{m.album_tracks_target({}, o)}</p>
@@ -397,8 +403,19 @@ export function AlbumTrackWindow({
     );
   })();
 
+  const empty = !!(
+    page?.stream &&
+    streams.length > 1 &&
+    page.stream.key === streams[0]?.key &&
+    page.caughtUp &&
+    !page.rows.length &&
+    !page.next &&
+    !previousCount &&
+    !busy &&
+    !failure
+  );
   return (
-    <div className="min-w-0 space-y-4" aria-busy={busy}>
+    <div className="min-w-0 space-y-4" aria-busy={busy} data-empty={empty || undefined}>
       {busy ? <p role="status">{m.candidate_loading({}, o)}</p> : null}
       {failure ? (
         <div role="alert" className="space-y-2">
@@ -415,50 +432,39 @@ export function AlbumTrackWindow({
         </div>
       ) : null}
       {page && !page.stream ? <p role="status">{m.album_tracks_unconfigured({}, o)}</p> : null}
-      {streams.length ? (
-        <nav className="flex min-w-0 flex-wrap gap-2" aria-label={m.work_parts_relation({}, o)}>
-          {streams.map((stream) => (
-            <button
-              key={stream.key}
-              type="button"
-              aria-pressed={stream.key === selectedStream}
-              disabled={busy}
-              className={cn(
-                buttonVariants({ variant: stream.key === selectedStream ? 'secondary' : 'outline' }),
-                action,
-              )}
-              onClick={request({ ...base, stream: stream.key })}
-            >
-              <span lang={stream.label.lang ?? undefined}>{stream.label.text || stream.property}</span>
-            </button>
-          ))}
-        </nav>
-      ) : null}
-      {page && page.stream ? (
+      {page && page.stream && !empty ? (
         <>
-          <div className="flex flex-wrap items-baseline justify-between gap-2 [overflow-wrap:anywhere]">
-            <p className="font-semibold" lang={page.album.label.lang ?? undefined}>
-              {page.album.label.text || m.subject_value_unlabelled({}, o)}
-            </p>
-            {page.count && (
-              <p className="text-sm tabular-nums">
-                {m.work_parts_count(
-                  {
-                    accuracy: page.count.exact ? m.work_parts_exact({}, o) : m.work_parts_at_least({}, o),
-                    count: page.count.value,
-                  },
-                  o,
-                )}
-              </p>
-            )}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-sm font-medium" lang={page.stream.label.lang ?? undefined}>
+              {page.stream.label.text}
+            </span>
+            <OverviewSectionCount count={countFromLinks(page.count, page.rows.length)} locale={locale} />
+            <div className="ms-auto">
+              <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
+                <p lang={page.album.label.lang ?? undefined}>{page.album.label.text}</p>
+                <p>{page.album.id}</p>
+                <p>
+                  {page.stream.property} ·{' '}
+                  {page.stream.direction === 'forward'
+                    ? m.work_parts_order_forward({}, o)
+                    : m.work_parts_order_inverse({}, o)}
+                </p>
+                <p>{m.album_tracks_scope({}, o)}</p>
+                <p>{m.work_parts_slice({}, o)}</p>
+              </ResourceDetails>
+            </div>
           </div>
-          <p className="text-sm text-muted-foreground">{m.work_parts_slice({}, o)}</p>
-          <p role="status" className="text-sm text-muted-foreground">
+          <p role="status" className={page.caughtUp ? 'sr-only' : 'text-sm text-muted-foreground'}>
             {page.caughtUp ? m.album_tracks_current({}, o) : m.work_parts_pending({}, o)}
           </p>
           {!page.rows.length ? <p role="status">{m.work_parts_empty({}, o)}</p> : null}
-          <ul className="min-w-0 divide-y divide-border">
-            {page.rows.map((row, index) => {
+          <MusicList
+            key={JSON.stringify([page.stream.key, acceptedAddress.current.cursor])}
+            rows={page.rows}
+            label={m.album_tracks_title({}, o)}
+            locale={locale}
+          >
+            {(row, index) => {
               if (!row.summary)
                 return (
                   <li key={`withheld:${index}`} data-slot="album-track-row" className="py-3 text-muted-foreground">
@@ -489,22 +495,46 @@ export function AlbumTrackWindow({
                   </MusicListingRow>
                 </li>
               );
-            })}
-          </ul>
-          <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
-            <p>{page.album.id}</p>
-            <p>
-              {page.stream.property} ·{' '}
-              {page.stream.direction === 'forward'
-                ? m.work_parts_order_forward({}, o)
-                : m.work_parts_order_inverse({}, o)}
-            </p>
-            <p>{m.album_tracks_scope({}, o)}</p>
-          </ResourceDetails>
+            }}
+          </MusicList>
         </>
       ) : null}
-      {page && !page.next && page.stream ? <p role="status">{m.album_tracks_complete({}, o)}</p> : null}
-      <div className="flex flex-wrap gap-3">
+      {streams.length > 1 ? (
+        <NativeDisclosure label={empty ? m.album_tracks_title({}, o) : m.subject_relations_more({}, o)}>
+          {empty && (
+            <p role="status" className="mb-2 text-muted-foreground">
+              {m.work_parts_empty({}, o)}
+            </p>
+          )}
+          <nav className="flex min-w-0 flex-wrap gap-2" aria-label={m.work_parts_relation({}, o)}>
+            {streams.map((stream) => (
+              <button
+                key={stream.key}
+                type="button"
+                aria-pressed={stream.key === selectedStream}
+                disabled={busy}
+                className={cn(
+                  buttonVariants({ variant: stream.key === selectedStream ? 'secondary' : 'outline' }),
+                  action,
+                )}
+                onClick={request({ ...base, stream: stream.key })}
+              >
+                <span lang={stream.label.lang ?? undefined}>{stream.label.text || stream.property}</span>
+              </button>
+            ))}
+          </nav>
+        </NativeDisclosure>
+      ) : null}
+      {page && !page.next && page.stream ? (
+        <p className="sr-only" role="status">
+          {m.album_tracks_complete({}, o)}
+        </p>
+      ) : null}
+      <div
+        className={
+          previousCount || page?.next || failure || acceptedAddress.current.cursor ? 'flex flex-wrap gap-3' : 'hidden'
+        }
+      >
         <button
           type="button"
           disabled={busy || previousCount === 0}

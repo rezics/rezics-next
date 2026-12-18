@@ -7,7 +7,6 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { cn } from '@rezics/ui/utils';
 import { BookReadActionContext } from '../../books/reader/book-read-action-context';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { ResourceDetails } from '../../resource-details';
@@ -131,67 +130,6 @@ export function BookPublication({
           {published}
         </p>
       )}
-    </div>
-  );
-}
-
-export function BookOverviewLead({
-  identity,
-  menu,
-  cover,
-  actions,
-  children,
-}: {
-  identity: ReactNode;
-  menu: ReactNode;
-  cover: ReactNode;
-  actions: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      id="subject-identity"
-      data-slot="subject-header"
-      data-book-lead=""
-      className="relative grid min-w-0 grid-cols-[clamp(5.5rem,25%,8rem)_minmax(0,1fr)] items-start gap-4 lg:grid-cols-[clamp(12rem,23%,15rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-1 xl:gap-x-12"
-    >
-      <div
-        data-slot="subject-identity"
-        className={cn(
-          'col-start-2 row-start-1 flex min-w-0 flex-col items-start gap-1.5 text-start',
-          menu && '[&_h1]:pe-9',
-        )}
-      >
-        {identity}
-        {menu && (
-          <div
-            data-slot="book-more-actions"
-            className="contents [&_[data-slot=content-action-trigger]]:absolute [&_[data-slot=content-action-trigger]]:end-0 [&_[data-slot=content-action-trigger]]:top-0"
-          >
-            {menu}
-          </div>
-        )}
-      </div>
-      <div
-        data-slot="book-cover-rail"
-        className="contents lg:sticky lg:top-[calc(var(--shell-header-height,4rem)+1rem)] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:grid lg:min-w-0 lg:items-start lg:gap-4 lg:self-start lg:has-[details[open]]:static"
-      >
-        <div data-slot="book-lead-cover" className="col-start-1 row-start-1 min-w-0 lg:row-auto">
-          {cover}
-        </div>
-        <div
-          data-slot="subject-primary-actions"
-          className="col-span-full row-start-2 flex min-w-0 flex-col gap-2.5 [reading-flow:flex-visual] sm:max-lg:grid sm:max-lg:grid-cols-2 sm:max-lg:[&>*:last-child]:col-span-full lg:row-auto lg:gap-3"
-        >
-          {actions}
-        </div>
-      </div>
-      <div
-        data-slot="book-reading-lead"
-        className="col-span-full row-start-3 min-w-0 space-y-3 lg:col-start-2 lg:row-start-2 lg:col-end-3"
-      >
-        {children}
-      </div>
     </div>
   );
 }

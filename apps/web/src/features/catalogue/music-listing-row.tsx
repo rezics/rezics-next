@@ -1,3 +1,5 @@
+import { cn } from '@rezics/ui/utils';
+import { ChevronDown } from 'lucide-react';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { DisclosureLabels } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -53,7 +55,7 @@ export function MusicListingRow({
   return (
     <ContentItemFrame
       as="div"
-      className="min-w-0 py-2 [overflow-wrap:anywhere]"
+      className="min-w-0 py-1.5 [overflow-wrap:anywhere]"
       onKeyDown={(event) => {
         if (!expanded || event.key !== 'Escape' || event.defaultPrevented) return;
         event.preventDefault();
@@ -61,25 +63,36 @@ export function MusicListingRow({
         onClose();
       }}
     >
-      <div className="grid min-w-0 grid-cols-[minmax(0,3.5rem)_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,4rem)_minmax(0,1fr)_fit-content(36%)] sm:gap-x-5">
+      <div
+        className={cn(
+          'grid min-w-0 items-center gap-x-3 sm:gap-x-4',
+          positions.length
+            ? 'grid-cols-[minmax(0,2.25rem)_minmax(0,1fr)_fit-content(38%)]'
+            : 'grid-cols-[minmax(0,1fr)_fit-content(38%)]',
+        )}
+      >
         <div id={description} className="contents">
-          <div className="self-start pt-1 text-center font-medium tabular-nums">
-            {positions.map((part, index) => (
-              <div key={index} data-slot="music-listing-position">
-                <span className="sr-only">{page.labels[part.property.id]?.text || m.music_release_slot({}, o)} </span>
-                <CandidateValue snak={part} related={row.related} locale={locale} link={SlotText} />
-              </div>
-            ))}
-          </div>
+          {positions.length > 0 && (
+            <div className="text-center text-sm text-muted-foreground tabular-nums">
+              {positions.map((part, index) => (
+                <div key={index} data-slot="music-listing-position">
+                  <span className="sr-only">{page.labels[part.property.id]?.text || m.music_release_slot({}, o)} </span>
+                  <CandidateValue snak={part} related={row.related} locale={locale} link={SlotText} />
+                </div>
+              ))}
+            </div>
+          )}
           <div className="min-w-0 py-1">
-            <p className="font-semibold leading-snug" lang={summary?.label?.language}>
+            <p className="font-medium leading-snug" lang={summary?.label?.language}>
               {title}
             </p>
             <div className="mt-0.5 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
-              {summary && <span lang={type?.lang ?? undefined}>{type?.text || summary.type}</span>}
+              {kind === 'album' && type?.text && type.text !== summary?.type && (
+                <span lang={type.lang ?? undefined}>{type.text}</span>
+              )}
               {slots.map((part, index) => (
                 <span key={index}>
-                  <span lang={page.labels[part.property.id]?.lang ?? undefined}>
+                  <span className="sr-only" lang={page.labels[part.property.id]?.lang ?? undefined}>
                     {page.labels[part.property.id]?.text || m.music_release_slot({}, o)}
                   </span>{' '}
                   <CandidateValue snak={part} related={row.related} locale={locale} link={SlotText} />
@@ -92,7 +105,7 @@ export function MusicListingRow({
           type="button"
           data-slot={kind === 'album' ? 'album-track-inspect' : 'music-release-inspect'}
           variant={expanded ? 'secondary' : 'ghost'}
-          className="ui-control col-start-2 min-w-0 justify-self-start px-2 py-1.5 text-start text-sm sm:col-start-3 sm:justify-self-end"
+          className="ui-control min-w-0 justify-self-end gap-1 px-1 text-start text-sm text-muted-foreground sm:px-2"
           disabled={busy}
           aria-label={`${expanded ? m.candidate_close({}, o) : inspect}: ${title}`}
           aria-describedby={description}
@@ -101,6 +114,7 @@ export function MusicListingRow({
           onClick={(event) => (expanded ? onClose() : onInspect(event))}
         >
           <DisclosureLabels moreLabel={inspect} lessLabel={m.candidate_close({}, o)} />
+          <ChevronDown aria-hidden="true" className={expanded ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'} />
         </Button>
       </div>
       {children}

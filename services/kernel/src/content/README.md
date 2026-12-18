@@ -2779,7 +2779,7 @@ Matching uses the existing four-times-limit raw scan bound, so an empty window c
 proves its displayed count. The body matcher reads the already-disclosed opening and does not enlarge the raw scan
 window.
 
-An initial `kind=review` request can opt into `reviewTotal=1`. Configured literary Overview and Reviews pages opt in
+An initial `kind=review` request can opt into `reviewTotal=1`. Configured Subject Overview and Reviews pages opt in
 for their initial review regions. The result carries `reviewTotal` as an exact admitted count or an incomplete observation. It uses the
 same Subject, Global/Realm place, viewer and normalized filters as the listing, while Board selection continues to
 affect creation advice. The count checks the candidate prefix and home position against the page, then admits every

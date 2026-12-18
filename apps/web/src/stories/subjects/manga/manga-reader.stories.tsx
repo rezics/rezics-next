@@ -128,7 +128,7 @@ const recoveryHref = `/en/subjects/${seriesId}/the-harbour-atlas#manga-reader`;
 const contentsHref = `/en/subjects/${seriesId}/the-harbour-atlas/contents#manga-reader`;
 
 const meta = {
-  title: 'Subjects/Manga/Manga Reading',
+  title: 'Subjects/Manga/Volumes and editions',
   id: 'pages-subjects-manga-reading',
   component: MangaReader,
   args: {
@@ -149,7 +149,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Authored presentation examples only. These fixtures are not observed native responses and do not establish API, browser, or acceptance evidence.',
+          'Explore a series, follow individual volumes and view the source of an entry. These examples use invented titles and publication data.',
       },
     },
   },
