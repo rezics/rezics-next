@@ -118,9 +118,13 @@ Wrap a complete, admitted row in `SpoilerBlur` from `@rezics/ui/spoiler-blur` to
 blurring its contents. Supply localized `label` and `hideLabel` for the disclosure button's accessible name
 and native hover tooltip. The blurred row has no visible icon or caption. A pointer cursor and a keyboard
 focus ring indicate the target.
-Click anywhere on the row or use Enter or Space to reveal it. The same button retains focus and shows a
-crossed-out eye at the trailing edge to hide the row again. Tab reaches the revealed links and actions.
-Reserve the same space in both states.
+Click anywhere on the row or use Enter or Space to reveal it. Focus moves to the revealed content.
+The button disappears and Tab reaches the links and actions. Selecting text and following links leave the
+content visible. Disclosure belongs to this reading only. Reloading the page starts again with the reader's
+normal spoiler threshold. Never save local reveals in the account, URL or browser storage.
+
+Both block and inline spoilers support `allowRehide` for explicitly reversible interactions. This places a
+compact crossed-out eye next to the revealed content. Ordinary reading leaves this option off.
 
 Keep headings and controls that disclose the spoiler inside the wrapper. Key the wrapper by content and
 occurrence. Changing `ReadingDisclosureScope` or `resetKey` clears a previous reveal. Keep the same wrapper
@@ -135,7 +139,8 @@ at activation time. Use `onOpenChange` to retire any related panel mounted outsi
 
 Use `InlineSpoilerBlur` from `@rezics/ui/inline-spoiler-blur` inside a paragraph. Provide a plain `preview`
 for rich phrases. The concealed button contains only blurred, inert text. Revealing mounts rich content,
-moves focus to the passage and places the hide button after it. Hiding returns focus to the reveal button.
+moves focus to the passage and leaves the rest of the sentence in flow. With `allowRehide`, the trailing
+button hides the passage and restores focus to the reveal button.
 
 ## Form fields
 

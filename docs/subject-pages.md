@@ -3567,8 +3567,8 @@ performer list to compare credits in their original order.
 
 Use the shared SpoilerBlur for already disclosed credit and performance rows above the reader's spoiler
 level. Keep the entire row in flow, blurred and inert, including all links and actions. A single activation
-reveals the row in place without following a link. The same keyboard control hides it again. A change of
-reading scope or assertion resets disclosure. A hidden role never becomes a heading or a sorting key.
+reveals the row in place without following a link. The trigger disappears so readers can select text and follow
+links normally. Reloading the page or changing the reading scope or assertion resets disclosure. A hidden role never becomes a heading or a sorting key.
 Withheld targets remain absent. Spoiler blur only applies after access and media suitability decisions.
 
 Position controls sequence. Do not print an order field on reading rows. The same selector and stable

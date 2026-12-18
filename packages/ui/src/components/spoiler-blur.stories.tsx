@@ -83,10 +83,9 @@ export const Credit: Story = {
     const target = canvasElement.ownerDocument.elementFromPoint(point.left + 2, point.top + 2);
     await expect(target).toBe(toggle);
     await userEvent.click(toggle);
-    await expect(toggle).toHaveAccessibleName(args.hideLabel);
-    await expect(toggle).toHaveAttribute('title', args.hideLabel);
-    await expect(toggle.querySelector('svg')).toBeVisible();
-    await expect(toggle).toHaveFocus();
+    await expect(toggle).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: args.hideLabel })).toBeNull();
+    await expect(content).toHaveFocus();
     await expect(content).not.toHaveAttribute('inert');
     await expect(content.getBoundingClientRect().height).toBe(height);
     await expect(canvas.queryByRole('status')).toBeNull();
@@ -94,20 +93,46 @@ export const Credit: Story = {
     await expect(canvas.getByRole('link', { name: subject.title })).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByRole('status')).toHaveTextContent('Performer opened');
-    await userEvent.tab({ shift: true });
+    await expect(content).not.toHaveAttribute('inert');
+    for (let visit = 0; visit < 2; visit++) {
+      await userEvent.click(switchReader);
+      await expect(canvas.getByRole('button', { name: args.label })).toHaveAttribute('aria-expanded', 'false');
+      await expect(canvas.queryByRole('link')).toBeNull();
+    }
+  },
+};
+
+export const WithRehide: Story = {
+  args: { allowRehide: true },
+  render: (args) => (
+    <div className="max-w-xl">
+      <SpoilerBlur {...args}>
+        <span>{subject.title}</span>
+      </SpoilerBlur>
+    </div>
+  ),
+  async play({ canvasElement, args }) {
+    const canvas = within(canvasElement);
+    const toggle = canvas.getByRole('button', { name: args.label });
+    const name = canvas.getByText(subject.title);
+    const before = name.getBoundingClientRect();
+    toggle.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(toggle).toHaveFocus();
+    await expect(toggle).toHaveAccessibleName(args.hideLabel);
+    await expect(toggle).toHaveAttribute('title', args.hideLabel);
+    await expect(toggle.querySelector('svg')).toBeVisible();
+    const after = name.getBoundingClientRect();
+    const button = toggle.getBoundingClientRect();
+    const gap = getComputedStyle(name).direction === 'rtl' ? after.left - button.right : button.left - after.right;
+    await expect(gap).toBeGreaterThanOrEqual(-1);
+    await expect(gap).toBeLessThan(5);
+    await expect(after.top).toBeCloseTo(before.top, 0);
     await userEvent.keyboard(' ');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(toggle).toBeEmptyDOMElement();
     await expect(toggle).toHaveAccessibleName(args.label);
-    await expect(toggle).toHaveAttribute('title', args.label);
     await expect(toggle).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await userEvent.click(switchReader);
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(switchReader);
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(canvas.queryByRole('link')).toBeNull();
+    await userEvent.click(toggle);
   },
 };
 
@@ -135,11 +160,7 @@ export const Inline: Story = {
     await expect(link.parentElement).toHaveFocus();
     await userEvent.tab();
     await expect(link).toHaveFocus();
-    await userEvent.tab();
-    await expect(canvas.getByRole('button', { name: args.hideLabel })).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
-    await expect(canvas.getByRole('button', { name: args.label })).toHaveFocus();
-    await expect(canvasElement.querySelector('a')).toBeNull();
+    await expect(canvas.queryByRole('button')).toBeNull();
   },
 };
 
@@ -168,9 +189,7 @@ export const Deferred: Story = {
     await expect(canvasElement.querySelector('a')).toBeNull();
     await userEvent.click(reveal());
     await expect(canvas.getByRole('link')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: args.hideLabel }));
-    await expect(canvasElement.querySelector('a')).toBeNull();
-    await userEvent.click(reveal());
+    await expect(canvas.queryByRole('button', { name: args.hideLabel })).toBeNull();
     await userEvent.click(change);
     await expect(canvasElement.querySelector('a')).toBeNull();
     await userEvent.click(reveal());
@@ -198,6 +217,7 @@ const swatch = () =>
   `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#5f6b80"/></svg>')}`;
 
 export const NestedMedia: Story = {
+  args: { allowRehide: true },
   render: (args) => (
     <div className="max-w-xs">
       <SpoilerBlur {...args}>

@@ -91,7 +91,7 @@ paths were unreached because Kernel never became ready. No reached product failu
 
 - **Spoiler reading** — Open Book Details and reveal one blurred contribution with a pointer or keyboard.
   Its qualifiers open with the value. Check that the reveal adds no inspection tools or citations to the page.
-  Verify the hover label, hide control and focus on return.
+  Verify the hover label and focus transfer. The reveal control disappears and the passage remains readable.
   Repeat with a sentence, synopsis, artwork and reply excerpt. Hidden links stay out of tab order, rich
   media wait for disclosure and a replacement reading starts concealed. Runtime acceptance remains unverified.
 
@@ -103,7 +103,7 @@ paths were unreached because Kernel never became ready. No reached product failu
   the original and alphabetical orders, open a named role and inspect the translation on its own edition.
   Check the game team, software application and release, actor and voice pairings, and the Character return.
   Check that the book's jobs have peer headings and one column of names, without per-name Sources links.
-  Reveal a blurred row once without navigating, then conceal it again without shifting the list.
+  Reveal a blurred row once without navigating. Verify it stays readable until the page reloads or the reading changes.
   A hidden row cannot name a group or influence sorting. A continued or failed page retains its controls.
   The source includes Storybook examples and focused cases. Runtime acceptance remains unverified.
 

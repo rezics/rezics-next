@@ -706,8 +706,8 @@ Shared `PublicReviewDetails` and
 `PublicReplyParent` keep their other callers.
 Native absent citation copy describes an uncited post, independently of private rating storage; concealed citations
 keep their own status. Available citations retain supplied units, question/vote revisions and the recorded scale,
-even when the reviewed Subject is absent or concealed. Parent spoiler reveal and hide use the current origin;
-replacement resets disclosure and retires earlier callbacks.
+even when the reviewed Subject is absent or concealed. Reveal a parent spoiler once in the current reading.
+Replacement resets disclosure and retires earlier callbacks.
 
 An available parent carries both the current exact post destination and an exact revision destination. Removed and
 withheld parents disclose only their respective admitted fields.

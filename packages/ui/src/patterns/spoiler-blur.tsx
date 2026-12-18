@@ -1,5 +1,5 @@
 import { EyeOffIcon } from 'lucide-react';
-import { useContext, useId, type ReactNode } from 'react';
+import { useContext, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { ReadingDisclosureScope, useIncarnationState } from '../components/cover.tsx';
 import { SpoilerMediaConcealed } from '../components/media-image-sources.ts';
 import { Button } from '../shadcn/button.tsx';
@@ -9,6 +9,8 @@ export type SpoilerBlurProps = {
   label: string;
   hideLabel: string;
   children: ReactNode;
+  /** Opt into a compact hide action for reversible disclosures. Ordinary reading is one-way. */
+  allowRehide?: boolean | undefined;
   /** Keep an already visible child mounted when reader settings lift its restriction. */
   gated?: boolean | undefined;
   /** A change invalidates consent even when both thresholds conceal this occurrence. */
@@ -37,6 +39,7 @@ export function SpoilerBlur({
   label,
   hideLabel,
   children,
+  allowRehide = false,
   gated = true,
   resetKey,
   defer = false,
@@ -53,50 +56,72 @@ export function SpoilerBlur({
   const action = revealed ? hideLabel : label;
   const concealed = gated && !revealed;
   const deferred = concealed && defer;
+  const reversible = gated && allowRehide;
+  const content = useRef<HTMLDivElement>(null);
+  const oneWayReveal = gated && revealed && !allowRehide;
+  useLayoutEffect(() => {
+    // The one-way trigger disappears. Continue reading here without taking focus from a child action.
+    const node = content.current;
+    if (!oneWayReveal || !node) return;
+    const active = node.ownerDocument.activeElement;
+    if (!active?.isConnected || active === node.ownerDocument.body) node.focus({ preventScroll: true });
+  }, [oneWayReveal]);
+
+  const toggle =
+    concealed || reversible ? (
+      <Button
+        data-slot="spoiler-blur-toggle"
+        type="button"
+        size="icon-xs"
+        variant="link"
+        disabled={disabled}
+        aria-label={action}
+        title={action}
+        aria-expanded={revealed}
+        aria-controls={id}
+        className={cn(
+          'size-full cursor-pointer transition-none active:translate-y-0',
+          revealed
+            ? 'relative z-10 text-muted-foreground hover:bg-muted hover:text-foreground'
+            : 'absolute inset-0 z-10 rounded-md focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+        )}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.currentTarget.isConnected || parentConcealed || canReveal?.() === false) return;
+          event.currentTarget.focus({ preventScroll: true });
+          reveal(!revealed);
+          onOpenChange?.(!revealed);
+        }}
+      >
+        {revealed && <EyeOffIcon aria-hidden="true" className="pointer-events-none size-3.5" />}
+      </Button>
+    ) : null;
   return (
     <div
       data-slot={gated ? 'spoiler-blur' : undefined}
       data-state={gated ? (revealed ? 'revealed' : 'concealed') : undefined}
-      className={cn('min-w-0', gated && 'relative isolate min-h-8', concealed && 'overflow-clip')}
-    >
-      {gated && (
-        <Button
-          data-slot="spoiler-blur-toggle"
-          type="button"
-          size="icon-sm"
-          variant="link"
-          disabled={disabled}
-          aria-label={action}
-          title={action}
-          aria-expanded={revealed}
-          aria-controls={id}
-          className={cn(
-            'absolute z-10 cursor-pointer transition-none active:translate-y-0',
-            revealed
-              ? 'ui-touch-target end-0 top-0 text-muted-foreground hover:bg-muted hover:text-foreground'
-              : 'inset-0 size-full rounded-md focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-          )}
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            if (!event.currentTarget.isConnected || parentConcealed || canReveal?.() === false) return;
-            event.currentTarget.focus({ preventScroll: true });
-            reveal(!revealed);
-            onOpenChange?.(!revealed);
-          }}
-        >
-          {revealed && <EyeOffIcon aria-hidden="true" className="pointer-events-none size-4" />}
-        </Button>
+      className={cn(
+        'min-w-0',
+        (concealed || reversible) && 'relative isolate',
+        reversible && 'flex max-w-full items-center gap-x-0.5',
+        concealed && 'min-h-6 overflow-clip',
       )}
+    >
+      {/* Keep the same keyboard order and reserve the trailing target only for reversible rows. */}
+      {reversible ? <div className="ui-touch-target order-last size-6 shrink-0">{toggle}</div> : toggle}
       <div
         key={JSON.stringify([scope, deferred])}
+        ref={content}
         id={id}
+        tabIndex={oneWayReveal ? -1 : undefined}
         data-slot={gated ? 'spoiler-blur-content' : undefined}
         aria-hidden={concealed || undefined}
         inert={concealed}
         className={cn(
           'min-w-0',
-          gated && 'relative z-0 pe-10 max-md:pe-12 pointer-coarse:pe-12',
+          (concealed || reversible) && 'relative z-0',
+          oneWayReveal && 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           concealed && 'pointer-events-none opacity-70 blur-md select-none',
         )}
       >
