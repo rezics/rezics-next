@@ -147,6 +147,8 @@ async function componentStyles() {
     'packages/ui/src/components/content-item.tsx',
     'packages/ui/src/components/list-row.tsx',
     'packages/ui/src/components/cover.tsx',
+    'packages/ui/src/patterns/spoiler-blur.tsx',
+    'packages/ui/src/shadcn/button.tsx',
   ];
   const sources = await Promise.all(files.map((path) => Bun.file(join(root, path)).text()));
   const [theme, preflight] = await Promise.all([
@@ -291,8 +293,10 @@ test('Named semantic Subject cover lists across preview and full views', async (
         );
         expect(await rows.nth(3).textContent()).toContain('Secret note');
         expect(await rows.nth(3).locator('[data-slot="cover"]').getAttribute('data-ratio')).toBe('2:3');
-        await list.getByRole('button', { name: 'Hide spoilers', exact: true }).click();
-        await list.getByRole('link', { name: 'Hidden performer', exact: true }).waitFor({ state: 'hidden' });
+        expect(await rows.nth(3).locator('[data-slot="spoiler-blur-toggle"]').count()).toBe(0);
+        expect(await rows.nth(3).locator('[data-slot="spoiler-blur-content"]:focus').count()).toBe(1);
+        await page.keyboard.press('Tab');
+        expect(await rows.nth(3).locator('[data-slot="cover-card-title"]:focus').count()).toBe(1);
       }
     }
 
@@ -381,13 +385,14 @@ test('Named semantic Subject cover lists across preview and full views', async (
       expect(await secretCharacter.getAttribute('href')).toBe(
         `/en/subjects/secret-character/secret-traveller${contextQuery}`,
       );
+      expect(await rows.nth(3).locator('[data-slot="spoiler-blur-content"]:focus').count()).toBe(1);
       await secretCharacter.focus();
       await page.keyboard.press('Enter');
       expect(await page.evaluate(() => (window as MountedWindow).coverDestinations.pop())).toBe(
         `/en/subjects/secret-character/secret-traveller${contextQuery}`,
       );
-      await list.getByRole('button', { name: 'Hide spoilers', exact: true }).click();
-      await secretCharacter.waitFor({ state: 'hidden' });
+      expect(await rows.nth(3).locator('[data-slot="spoiler-blur-toggle"]').count()).toBe(0);
+      expect(await secretCharacter.isVisible()).toBe(true);
     }
     expect(requests).toEqual([]);
   } finally {

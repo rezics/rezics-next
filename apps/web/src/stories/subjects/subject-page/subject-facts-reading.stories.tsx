@@ -312,6 +312,8 @@ async function readingJourney({ canvasElement }: { canvasElement: HTMLElement })
     reveal.focus();
     await userEvent.keyboard('{Enter}');
     await expect(concealed()).toBeNull();
+    await expect(facts.querySelector('[data-slot="spoiler-blur-content"]')).toHaveFocus();
+    await expect(facts.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
     await expect(canvas.getByRole('link', { name: 'Concealed original' })).toHaveAttribute(
       'href',
       subjectHref({ id: secretId, label: 'Concealed original' }, locale).href,
@@ -322,9 +324,8 @@ async function readingJourney({ canvasElement }: { canvasElement: HTMLElement })
       'https://secret.example.test/original',
     );
     await readableGeometry(canvasElement);
-    await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(canvas.queryByRole('link', { name: 'Concealed original' })).toBeNull());
-    await expect(concealed()).toHaveTextContent('Concealed original');
+    await userEvent.tab();
+    await expect(canvas.getByRole('link', { name: 'Concealed original' })).toHaveFocus();
     await expect(canvasElement.innerHTML).not.toContain(unavailableUnit);
   } finally {
     canvasElement.removeEventListener('click', stopNavigation);

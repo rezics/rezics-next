@@ -264,11 +264,12 @@ test('unavailable rich text stays unavailable alongside bounded fallback; select
   expect(selected.querySelector('details [data-slot="document-body"] a')?.getAttribute('href')).toBe(
     'https://example.test/complete',
   );
-  expect(selected.textContent).toContain('Reveal inline spoiler');
+  expect(selected.querySelector('button[aria-label="Reveal inline spoiler"]')).not.toBeNull();
 
   const gated = render(reading('Fallback must not render.', 'en', rich(markdown, 1)));
-  expect(gated.textContent).toContain('Show spoilers');
-  expect(gated.textContent).not.toContain('Visible start');
+  expect(gated.querySelector('button[aria-label="Show spoilers"]')).not.toBeNull();
+  expect(gated.querySelector('[inert][aria-hidden="true"]')?.textContent).toContain('Visible start');
+  expect(gated.textContent).not.toContain('secret ending');
   expect(gated.querySelector('details')).toBeNull();
   const permitted = reading('Fallback must not render.', 'en', rich(markdown, 1));
   permitted.reader = { spoilerLevel: 1, suitability: 'blur' };
@@ -348,25 +349,22 @@ test('late text for another Subject is discarded and an available empty document
   }
 });
 
-test('the actual spoiler gate reveals and hides by keyboard and resets for a different summary statement', async () => {
+test('the summary reveals once by keyboard and resets for a different statement', async () => {
   const mounted = await mountSummary(reading('', 'en', rich('Hidden story. '.repeat(60), 1)));
   const { window, host } = mounted;
   const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   try {
-    const button = host.querySelector('button')!;
-    expect(button.textContent).toBe('Show spoilers');
+    const button = host.querySelector<HTMLButtonElement>('[data-slot="spoiler-blur-toggle"]')!;
+    expect(button.getAttribute('aria-label')).toBe('Show spoilers');
     await act(async () => user.tab());
     expect(window.document.activeElement).toBe(button);
     await act(async () => user.keyboard('{Enter}'));
-    expect(button.getAttribute('aria-expanded')).toBe('true');
-    expect(button.textContent).toBe('Hide spoilers');
+    expect(host.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
+    expect(window.document.activeElement).toBe(host.querySelector('[data-slot="spoiler-blur-content"]'));
     expect(host.querySelector('[data-slot="summary-disclosure"] details')?.open).toBe(false);
     await act(async () => user.keyboard(' '));
-    expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(button.textContent).toBe('Show spoilers');
-    await act(async () => user.click(button));
-    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(host.querySelector('[data-slot="spoiler-blur"]')?.getAttribute('data-state')).toBe('revealed');
     const changed = rich(
       'Different hidden story. '.repeat(60),
       1,
@@ -374,8 +372,9 @@ test('the actual spoiler gate reveals and hides by keyboard and resets for a dif
       '0494501a-36af-8cc7-95c9-d7ffe4728202',
     );
     await mounted.render(reading('', 'en', changed));
-    expect(host.querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
-    expect(host.textContent).not.toContain('Different hidden story.');
+    expect(host.querySelector('button[aria-label="Show spoilers"]')).not.toBeNull();
+    expect(host.querySelector('[inert][aria-hidden="true"]')?.textContent).toContain('Different hidden story.');
+    expect(host.querySelector('[data-slot="document-body"]')).toBeNull();
   } finally {
     await mounted.close();
   }

@@ -196,19 +196,21 @@ test('mounted About keeps complete Unicode characters and the full admitted docu
     expect(host.textContent).not.toContain('secret ending');
     expect(host.querySelector('a[href="https://example.test/notes"]')).toBeNull();
     expect(host.querySelector('details')).toBeNull();
-    const gate = host.querySelector('button')!;
+    const gate = host.querySelector<HTMLButtonElement>('[data-slot="spoiler-blur-toggle"]')!;
     gate.focus();
     await act(async () => user.keyboard('{Enter}'));
-    expect(gate.getAttribute('aria-expanded')).toBe('true');
-    expect(gate.getAttribute('aria-label')).toBe(m.subject_spoiler_hide({}, { locale: 'en' }));
+    expect(host.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
+    expect(window.document.activeElement).toBe(host.querySelector('[data-slot="spoiler-blur-content"]'));
     expect(excerpt()?.textContent).not.toContain('secret ending');
     expect(host.querySelector('summary a')).toBeNull();
     expect(documentBody().querySelector('a')?.getAttribute('href')).toBe('https://example.test/notes');
+    const expand = host.querySelector('summary')!;
+    await act(async () => user.click(expand));
     const inline = documentBody().querySelector('button')!;
     await act(async () => user.click(inline));
     expect(documentBody().textContent).toContain('secret ending');
-    await act(async () => user.click(gate));
-    expect(gate.getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector('[data-slot="spoiler-blur"]')?.getAttribute('data-state')).toBe('revealed');
+    expect(host.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
     expect(requests).toEqual([]);
   } finally {
     await act(async () => root.unmount());

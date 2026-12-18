@@ -42,8 +42,10 @@ test('relation consent follows accepted content in cards and qualified credits',
   const show = (items: Item[], overrides: Partial<Props> = {}) =>
     act(async () => root.render(<CoverList items={items} value={value} label="Relations" {...overrides} />));
   const rows = () => [...host.querySelectorAll('[data-statement]')];
-  const open = (row: Element) => act(async () => (row.querySelector('button') as HTMLButtonElement).click());
-  const revealed = () => rows().map((row) => row.querySelector('button')?.getAttribute('aria-expanded') === 'true');
+  const open = (row: Element) =>
+    act(async () => row.querySelector<HTMLButtonElement>('[data-slot="spoiler-blur-toggle"]')!.click());
+  const revealed = () =>
+    rows().map((row) => row.querySelector('[data-slot="spoiler-blur"]')?.getAttribute('data-state') === 'revealed');
   try {
     for (const credit of [false, true]) {
       const first: Item = {
@@ -59,10 +61,11 @@ test('relation consent follows accepted content in cards and qualified credits',
       const second = { ...first, statement: 'second', notes: ['Second role'] };
       await show([]);
       await show([first, second]);
-      expect(host.querySelector('a')).toBeNull();
+      for (const link of host.querySelectorAll('a')) expect(link.closest('[inert][aria-hidden="true"]')).not.toBeNull();
       await open(rows()[0]!);
       expect(revealed()).toEqual([true, false]);
-      expect(rows()[0]!.textContent).toContain('Conceal relation');
+      expect(rows()[0]!.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
+      expect(window.document.activeElement).toBe(rows()[0]!.querySelector('[data-slot="spoiler-blur-content"]'));
       await show(structuredClone([first, second]));
       expect(revealed()).toEqual([true, false]);
       await show([second, first]);

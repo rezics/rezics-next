@@ -196,11 +196,14 @@ test('each quotation assertion owns its evidence, language choice, inspection an
       ),
     );
   }
-  async function reveal(index: number) {
-    const buttons = [...host.querySelectorAll('button')].filter(
+  async function revealNext() {
+    const button = [...host.querySelectorAll('button')].find(
       (node) => node.getAttribute('aria-label') === m.thread_reveal_spoiler(),
-    );
-    await act(async () => buttons[index]!.click());
+    )!;
+    const spoiler = button.closest('[data-slot="spoiler-blur"]')!;
+    await act(async () => button.click());
+    expect(spoiler.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
+    expect(document.activeElement).toBe(spoiler.querySelector('[data-slot="spoiler-blur-content"]'));
   }
   const englishChoice = m.quotation_language_choice({ number: 1, language: 'English' });
   const japaneseChoice = m.quotation_language_choice({ number: 2, language: 'Japanese' });
@@ -230,7 +233,7 @@ test('each quotation assertion owns its evidence, language choice, inspection an
     expect(host.innerHTML).not.toContain(source);
     expect(host.innerHTML).not.toContain(contextSource);
     expect(calls).toBe(0);
-    await reveal(0);
+    await revealNext();
     expect(host.querySelector(`[data-quotation-version="${japanese}"] a[href="${source}"]`)).toBeNull();
     expect(host.textContent).toContain('The exact authored quotation');
     expect(host.querySelector(`a[href="${source}"]`)).toBeTruthy();
@@ -242,15 +245,10 @@ test('each quotation assertion owns its evidence, language choice, inspection an
     expect(address.searchParams.get('context')).toBe(uuid(1));
     const returnTo = address.searchParams.get('via')!;
     expect(new URL(returnTo, window.location.origin).searchParams.get('quote')).toBe(quote);
-    const hide = [...host.querySelectorAll('button')].find(
-      (node) => node.getAttribute('aria-label') === m.subject_spoiler_hide(),
-    )!;
-    await act(async () => hide.click());
-    expect(host.innerHTML).not.toContain(source);
-    await reveal(1);
+    await revealNext();
     expect(host.textContent).toContain('Hidden speaker');
     expect(host.querySelector(`a[href="${contextSource}"]`)).toBeTruthy();
-    expect(host.innerHTML).not.toContain(source);
+    expect(host.querySelector(`a[href="${source}"]`)).toBeTruthy();
     expect(host.querySelector(`a[href*="statement=${speakerStatement}"]`)).toBeTruthy();
     const language = selectTrigger(host);
     expect(language.getAttribute('aria-label')).toBe(m.quotation_language());
@@ -259,6 +257,7 @@ test('each quotation assertion owns its evidence, language choice, inspection an
     expect(selectValue(selectTrigger(host, 1))).toBe('');
     expect(host.textContent).toContain(m.quotation_unavailable());
     expect(host.textContent).not.toContain('The exact authored quotation');
+    expect(host.innerHTML).not.toContain(source);
     expect(calls).toBe(0); // Language is a local choice on the retained bounded response.
     expect(host.querySelectorAll('[data-quotation-version]')).toHaveLength(1);
     // A secondary inspection returns to its own language, without carrying bodies or reveals.
@@ -279,7 +278,7 @@ test('each quotation assertion owns its evidence, language choice, inspection an
     await mount(reading, 'two');
     expect(host.innerHTML).not.toContain(source);
     expect(host.innerHTML).not.toContain(contextSource);
-    await reveal(0);
+    await revealNext();
     const replacement = await projectQuotationFromPage(release, fixture(), 'en');
     if (!replacement.ok) throw new Error('replacement missing');
     replacement.selected!.observation = 'replacement-release';
