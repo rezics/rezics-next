@@ -1,6 +1,7 @@
 import { cpSync, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { childCatalogues } from '../.storybook/catalogues.ts';
+import { checkStorybookMetadata, publishStorybookMetadata } from './storybook-metadata.ts';
 
 const catalogues = ['', ...childCatalogues.map(({ id }) => id)];
 const mib = 1024 * 1024;
@@ -9,6 +10,12 @@ const mib = 1024 * 1024;
 export function stageStorybookSite(source: string, destination: string) {
   const debuggers = new Set(catalogues.map((id) => join(source, id, 'manifests/components.html')));
   cpSync(source, destination, { recursive: true, filter: (path) => !debuggers.has(path) });
+  for (const id of catalogues) {
+    const { apis, shared, scenarios } = publishStorybookMetadata(join(destination, id));
+    console.log(
+      `Storybook ${id || 'web'}: ${apis} component APIs, ${shared} shared references, ${scenarios} story-only groups.`,
+    );
+  }
 }
 
 type Entry = { id: string; type: string; tags: string[] };
@@ -52,6 +59,7 @@ function verifyCatalogue(root: string) {
       throw new Error(`Expected a native Storybook v1 manifest with component props in ${root}`);
     }
   }
+  checkStorybookMetadata(root);
   const index: { entries: Record<string, Entry> } = JSON.parse(readFileSync(join(root, 'index.json'), 'utf8'));
   for (const entry of Object.values(index.entries)) {
     if (entry.type === 'story' && entry.tags.includes('manifest') && !stories.has(entry.id)) {

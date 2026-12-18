@@ -169,10 +169,29 @@ catalogue indexes. Publication retries the live revision read while the new Work
 one at a time. If several pushes arrive, a newer pending run can replace an older
 one. The workflow can also be started manually on `dev` with `dry_run` to validate the build and Wrangler packaging.
 
-The full build retains each catalogue's manifest debugger in the local or CI artifact cache under
-`.temp/storybook-artifacts/<identity>/site`. The published copy omits only the three `manifests/components.html`
-debuggers. The Web, UI and Launcher sites serve native v1 indexes and the referenced files under `services/`.
-Keep relative references intact when mounting a child under `/ui/` or `/launcher/`.
+The full build retains the native Storybook output, including extraction diagnostics and each catalogue's
+`manifests/components.html`, in the local or CI cache under `.temp/storybook-artifacts/<identity>/site`.
+[Publication](../../apps/web/scripts/storybook-metadata.ts) prepares a separate copy for Workers Static Assets.
+It drops the debuggers and diagnostic fields from component and story records, including unlisted stories.
+A short warning marks incomplete snippets. Authored examples, imports, story IDs, Docs and MDX remain available.
+Keep service references relative so the same catalogue works at the root, under `/ui/` or under `/launcher/`.
+
+### Component API ownership
+
+- Use `meta.component` for a reusable component and `meta.subcomponents` for associated APIs. A single
+  group documenting an export owns it automatically. When several groups document the same source file
+  and export, add `'api-owner'` to the **meta tags** of exactly one group. For example, Subject Page / Overview
+  owns SubjectPage. Differences in props, subcomponents or Controls block publication until the groups agree.
+- Pages, journeys and regression examples remain discoverable by ID. Groups without an extracted component
+  and helper components under a `stories/` directory publish story documentation alone. Use `api-owner` to
+  identify a deliberate component API defined there, such as Calendar. Reserve `!manifest` for exclusions
+  from discovery.
+- Resolve API data through `components[id].docgen.$ref` when present. Several IDs can reference one API.
+  Read each group's own `stories.$ref` for examples. The built-in Controls and Docs clients load their
+  own group ID directly, so those service snapshots retain their native `argTypes` even when the full
+  React API lives elsewhere. Local MCP uses Storybook's on-demand providers.
+
+### Publication checks
 
 Before replacing the output and when reusing an existing site, check every JSON reference in both manifests,
 including its target within the shard. Require extracted props in every catalogue and a story record for
@@ -287,7 +306,7 @@ Web, UI and Launcher use Storybook's native React docgen server with TypeScript 
 resolves metadata on demand. The JSON manifest endpoints return 404 during development. Inspect the local
 debugger at `/manifests/components.html` or follow the references in a static build's `manifests/components.json`
 and `manifests/docs.json`. The full manifest format is owned by Storybook. Keep one source of API documentation
-for a shared component ID and declare named subcomponents for distinct APIs used by the same example.
+for a shared component ID and follow [component API ownership](#component-api-ownership).
 [TypeScript integration](https://storybook.js.org/docs/configure/integration/typescript) and
 [Storybook manifests](https://storybook.js.org/docs/ai/reference/manifests).
 
