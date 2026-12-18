@@ -1,6 +1,6 @@
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import releaseRecording from '../../../kernel/recorded/definitions-release.json';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
@@ -75,9 +75,12 @@ export const Values: Story = {
   render: () => <Example />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const before = canvas.getAllByRole('checkbox').length;
-    await userEvent.click(canvas.getByRole('button', { name: m.refinement_more_values() }));
-    await expect(canvas.getAllByRole('checkbox').length).toBeGreaterThan(before);
+    const more = await canvas.findByRole('button', { name: m.refinement_more_values() });
+    const values = () => canvas.getAllByRole('checkbox').map((field) => field.getAttribute('value'));
+    await expect(values()).toEqual(types.slice(0, 10).map(({ value }) => value));
+    await userEvent.click(more);
+    // The next facet window replaces the previous one, even when both contain ten values.
+    await waitFor(() => expect(values()).toEqual(types.slice(10, 20).map(({ value }) => value)));
     await expect(canvas.queryByRole('button', { name: m.refinement_more_values() })).toBeNull();
   },
 };
@@ -92,7 +95,7 @@ export const Selected: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByRole('checkbox')[0]).toBeChecked();
+    await expect((await canvas.findAllByRole('checkbox'))[0]).toBeChecked();
     await expect(canvas.getByRole('link', { name: m.refinement_clear() })).toHaveAttribute(
       'href',
       `/${getLocale()}/search?q=The`,
@@ -103,7 +106,7 @@ export const Range: Story = {
   render: () => <Example />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await chooseSelectValue(canvas.getByRole('combobox', { name: m.refinement_property() }), 'schema:wordCount');
+    await chooseSelectValue(await canvas.findByRole('combobox', { name: m.refinement_property() }), 'schema:wordCount');
     await expectSelectValue(canvas.getByRole('combobox', { name: m.refinement_unit() }), '1');
     const minimum = canvas.getAllByRole('spinbutton', { name: m.refinement_lower() })[0]!;
     await userEvent.type(minimum, '1000001');
