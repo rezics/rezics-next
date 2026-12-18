@@ -172,12 +172,8 @@ export function WorkTagReadingView({
           {m.subject_tags({}, o)}
         </h2>
         <ul className="contents">{tags}</ul>
-        <a
-          className="font-medium text-muted-foreground underline-offset-4 hover:underline"
-          href={previewHref}
-          aria-label={m.subject_view_all({ label: m.subject_tags({}, o) }, o)}
-        >
-          {m.subject_more_views({}, o)}…
+        <a className="font-medium text-muted-foreground underline-offset-4 hover:underline" href={previewHref}>
+          {m.subject_more_views({}, o)}…<span className="sr-only"> {m.subject_tags({}, o)}</span>
         </a>
       </section>
     );
