@@ -84,12 +84,14 @@ test('new tax is explicit; retrying an existing historical physical attempt pres
     expect(fresh.params.get('line_items[0][price_data][unit_amount]')).toBe('1200');
     expect(fresh.headers.get('stripe-version')).toBe(STRIPE_API_VERSION);
     // A retained, explicitly captured baseline overrides the new SDK default without changing the capture.
-    const captured: CheckoutRequest = { ...request, orderId: 'order-captured', apiVersion: '2026-09-30.endive' };
-    const evidence = JSON.stringify(captured);
-    await stripe.createCheckoutSession(captured, 'order:order-captured');
-    expect(fake.requests[2]!.headers.get('stripe-version')).toBe('2026-09-30.endive');
-    expect(JSON.stringify(captured)).toBe(evidence);
-    expect(fake.requests).toHaveLength(3);
+    for (const apiVersion of ['2026-09-30.endive', '2026-10-28.endive'] as const) {
+      const captured: CheckoutRequest = { ...request, orderId: `order-captured-${apiVersion}`, apiVersion };
+      const evidence = JSON.stringify(captured);
+      await stripe.createCheckoutSession(captured, `order:${captured.orderId}`);
+      expect(fake.requests.at(-1)!.headers.get('stripe-version')).toBe(apiVersion);
+      expect(JSON.stringify(captured)).toBe(evidence);
+    }
+    expect(fake.requests).toHaveLength(4);
   } finally {
     fake.stop();
   }
