@@ -18,23 +18,22 @@
     "lint:ui": "bun scripts/ui-controls.ts"
   },
   "patchedDependencies": {
-    "storybook@11.0.0": "patches/storybook@11.0.0.patch",
-    "@storybook/react@11.0.0": "patches/@storybook%2Freact@11.0.0.patch",
-    "@storybook/react-vite@11.0.0": "patches/@storybook%2Freact-vite@11.0.0.patch",
-    "react-docgen@8.0.4": "patches/react-docgen@8.0.4.patch",
-    "@dbos-inc/dbos-sdk@5.5.3-preview": "patches/@dbos-inc%2Fdbos-sdk@5.5.3-preview.patch",
+    "storybook@11.0.7": "patches/storybook@11.0.7.patch",
+    "@storybook/react@11.0.7": "patches/@storybook%2Freact@11.0.7.patch",
+    "@storybook/react-vite@11.0.7": "patches/@storybook%2Freact-vite@11.0.7.patch",
+    "react-docgen@8.0.5": "patches/react-docgen@8.0.5.patch",
+    "@dbos-inc/dbos-sdk@5.8.0": "patches/@dbos-inc%2Fdbos-sdk@5.8.0.patch",
     "@better-auth/oauth-provider@1.8.0-beta.3": "patches/@better-auth%2Foauth-provider@1.8.0-beta.3.patch",
     "elysia@2.0.0-rc.6": "patches/elysia@2.0.0-rc.6.patch",
-    "reylo@0.7.0": "patches/reylo@0.7.0.patch",
-    "typebox@1.4.7": "patches/typebox@1.4.7.patch",
+    "typebox@1.4.10": "patches/typebox@1.4.10.patch",
     "@xmcl/file-transfer@2.0.3": "patches/@xmcl%2Ffile-transfer@2.0.3.patch"
   },
   "overrides": {
     "get-uri": "8.0.2",
     "happy-dom": "21.0.4",
-    "tar": "8.0.4",
+    "tar": "8.1.9",
     "undici@7.2.3": "7.30.2",
-    "ws": "8.23.1"
+    "ws": "8.23.3"
   },
   "devDependencies": {
     "@go-task/cli": "3.55.0",
@@ -46,10 +45,10 @@
     "@rezics/operations": "workspace:*",
     "@types/bun": "1.4.5",
     "bun": "1.4.5-canary.20261201.1",
-    "oxc-parser": "0.161.0",
-    "oxfmt": "0.81.0",
-    "oxlint": "1.96.0",
-    "typescript": "7.1.0-beta"
+    "oxc-parser": "0.163.0",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "typescript": "7.1.2"
   },
   "packageManager": "bun@1.4.5-canary.20261201.1"
 }

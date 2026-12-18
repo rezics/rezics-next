@@ -85,7 +85,7 @@ Decision: One Kernel check and its permitted rerun report every reached product 
 
 ## Reylo native engine
 
-Use Reylo 0.7.0 with its optional platform engine installed; the removed per-database engine packages are unnecessary.
+Use Reylo 0.12.0 with its optional platform engine installed; the removed per-database engine packages are unnecessary.
 The lockfile and Reylo's native engine launcher participate in SQL-analysis cache identity.
 
 Reylo accepts one occurrence of each named or positional bind in native SQL files, including `-- unbound` queries
@@ -97,7 +97,7 @@ encoded source metadata; detached SQL declarations reserve a 512-byte comment en
 therefore consume less than its conservative declaration. Keep inferred cardinalities and nullability at call sites.
 The statement-byte regression test pins the envelope against all Kernel SQL paths and the actual Reylo transport.
 
-Compatibility follows the [0.7.0 release notes](https://github.com/colinhacks/reylo/releases/tag/v0.7.0).
+Compatibility follows the [0.12.0 release notes](https://github.com/reylosql/reylo/releases/tag/v0.12.0).
 Decision: use one focused Kernel regression file for SQL transport byte bounds and the migrated server import graph;
 include a PostgreSQL round trip for JSON wire normalization and parameter subscripts; reuse workspace typechecks for inferred result contracts. Run it with
 `bun run --cwd services/kernel check test/scripts/reylo-compatibility.test.ts`.

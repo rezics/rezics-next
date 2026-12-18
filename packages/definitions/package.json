@@ -47,11 +47,11 @@
     "catalogue": "bun scripts/catalogue.ts"
   },
   "dependencies": {
-    "@neverblink/linkml": "0.17.2",
-    "@noble/hashes": "2.4.0",
+    "@neverblink/linkml": "0.19.2",
+    "@noble/hashes": "2.5.1",
     "canonicalize": "5.1.0",
     "recheck": "4.6.2",
-    "typebox": "1.4.7",
+    "typebox": "1.4.10",
     "@rezics/document": "workspace:*",
     "@rezics/filter": "workspace:*",
     "spdx-license-ids": "3.0.24"

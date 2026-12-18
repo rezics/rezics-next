@@ -305,7 +305,7 @@ wrapper neither cancels nor deletes. After genuine owner readiness and native cl
 supported SDK deletion API without descendants, then all exact physical family probes. Unknown original or foreign
 custody remains pending. Closure is permanent and survives SDK deduplication and execution/history deletion.
 
-The Bun patched dependency stays on `@dbos-inc/dbos-sdk` 5.5.3-preview. Its SDK-owned migration installs one permanent
+The Bun patch targets `@dbos-inc/dbos-sdk` 5.8.0. Its SDK-owned migration installs one permanent
 `workflow_writer_fences` control row per actual ID, outside deletable execution/history rows. Generation 1 admits
 writes; generation 2 carries an immutable native closure UUID and timestamp. There is no reopening API. The control
 row contains no execution payload and does not increase the existing execution budgets: 64 operations, eight event

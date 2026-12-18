@@ -31,7 +31,7 @@ status 75 explicitly refuses relocation: the current producer has no declared sa
 credentials and SQL semantics. It neither copies credentials nor substitutes a fresh database. A normal admitted
 root run prepares one database with both schemas, shares it with the selected workspaces and removes it after all
 consumers finish. Direct Kernel and Auth retain their existing migration, SQL analysis, construct, diagnostic,
-failure-status and cleanup behavior. SQL content mappers and the selected tsconfig are unchanged. A workspace whose tsconfig names a content mapper declares that mapper's package itself, so the mapper resolves from that workspace (Web declares `reylo` 0.7.0 in `devDependencies` only, beside its `contentMappers` entry).
+failure-status and cleanup behavior. SQL content mappers and the selected tsconfig are unchanged. A workspace whose tsconfig names a content mapper declares that mapper's package itself, so the mapper resolves from that workspace (Web declares `reylo` 0.12.0 in `devDependencies` only, beside its `contentMappers` entry).
 
 Decision: Web's official typecheck and check gate both execute `tsc --noEmit --runExternalCode` for `tsconfig.json`
 then `tsconfig.scripts.json`. The scripts program still runs after a red web program. The check gate does not

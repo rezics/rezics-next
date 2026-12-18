@@ -6,8 +6,8 @@ license = "AGPL-3.0-only"
 publish = false
 
 [dependencies]
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 
 [target.'cfg(all(target_os = "windows", target_arch = "x86_64"))'.dependencies]
 tao = { version = "0.38.0", default-features = false, features = ["rwh_06"] }

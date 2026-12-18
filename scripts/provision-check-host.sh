@@ -85,7 +85,7 @@ bun_revision=eb0ed8adb7b21d3cdfc5a2953d229d78990519d2
 node_version=26.14.0
 # The browser workspaces (apps/auth, apps/web, packages/ui) drive Chromium through Playwright; the version matches the
 # one in their package.json files, and the browser and its system libraries are installed once per version.
-playwright_version=1.65.2
+playwright_version=1.66.1
 loopback=0
 case "${address#*@}" in
   127.0.0.1|::1|localhost) loopback=1 ;;

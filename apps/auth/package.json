@@ -13,20 +13,20 @@
     "test": "bun scripts/isolated.ts bun test --preload ./scripts/generate.ts"
   },
   "dependencies": {
-    "@cloudflare/vite-plugin": "2.0.0-rc.8",
-    "@cloudflare/workers-types": "5.20261129.1",
-    "@fontsource-variable/geist-mono": "5.3.0",
-    "@fontsource-variable/manrope": "5.3.0",
-    "@fontsource-variable/source-serif-4": "5.3.1",
-    "@inlang/paraglide-js": "3.2.2",
-    "@inlang/plugin-json": "5.1.68",
+    "@cloudflare/vite-plugin": "2.2.0",
+    "@cloudflare/workers-types": "5.20261216.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource-variable/source-serif-4": "5.3.2",
+    "@inlang/paraglide-js": "3.5.1",
+    "@inlang/plugin-json": "5.1.70",
     "@rezics/auth-contract": "workspace:*",
     "@rezics/ui": "workspace:*",
-    "@simplewebauthn/browser": "14.0.0",
+    "@simplewebauthn/browser": "14.2.0",
     "@tailwindcss/vite": "4.3.5",
-    "@tanstack/react-router": "1.170.46",
-    "@tanstack/react-start": "1.170.0",
-    "lucide-react": "1.85.0",
+    "@tanstack/react-router": "1.171.0",
+    "@tanstack/react-start": "1.170.1",
+    "lucide-react": "1.94.0",
     "qrcode-generator": "2.0.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -34,11 +34,11 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@types/node": "26.6.11",
-    "@types/react": "19.3.3",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.0",
-    "playwright": "1.65.2",
-    "vite": "8.4.0"
+    "@vitejs/plugin-react": "6.3.1",
+    "playwright": "1.66.1",
+    "vite": "8.4.4"
   }
 }

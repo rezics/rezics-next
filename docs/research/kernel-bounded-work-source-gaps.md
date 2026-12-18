@@ -19,7 +19,7 @@ multiversion-visibility exclusion applies: none of the findings depends on invis
 lag, transaction overlap or an engine maintenance failure. Fixtures use ordinary visible committed rows.
 
 The lockfile and [workspace manifest](../../services/kernel/package.json) pin DBOS `5.5.3-preview`, with the
-[repository patch](../../patches/@dbos-inc%252Fdbos-sdk@5.5.3-preview.patch). Installed source was read, not executed.
+[repository patch](https://github.com/rezics/rezics-next/blob/3cc5801053dbb676f78b9ef5f314cbf2bd3514ce/patches/@dbos-inc%252Fdbos-sdk@5.5.3-preview.patch). Installed source was read, not executed.
 For reproducible citations, `SDK/` below means
 `services/kernel/node_modules/@dbos-inc/dbos-sdk/dist/src/`; installed bytes have these SHA-256 pins:
 

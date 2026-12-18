@@ -1,8 +1,10 @@
 # Retain targeted React docgen and canonical examples across matching story files.
 # Reproducer: apps/web/tests/storybook-local-manifest.test.ts.
---- a/dist/_node-chunks/chunk-ZGMTV3ZQ.js
-+++ b/dist/_node-chunks/chunk-ZGMTV3ZQ.js
-@@ -5980,15 +5980,12 @@
+diff --git a/dist/_node-chunks/chunk-DTAMTQ4O.js b/dist/_node-chunks/chunk-DTAMTQ4O.js
+index ce757d46dd9a1..a4f862b58ca00 100644
+--- a/dist/_node-chunks/chunk-DTAMTQ4O.js
++++ b/dist/_node-chunks/chunk-DTAMTQ4O.js
+@@ -424,15 +424,12 @@ ${message}`
              importOverride: jsDoc?.tags.import?.[0]?.trim()
            };
          }
@@ -11,7 +13,7 @@
 +        if (docgenEngine === "react-docgen")
            return {
              ...componentWithPackage,
-             path: path2,
+             path,
 -            reactDocgen,
 -            importOverride: reactDocgen.type === "success" ? getImportTag(reactDocgen.data) : void 0
 +            deferredReactDocgen: { path: docgenPath, ref: docgenRef }
@@ -20,10 +22,10 @@
          if (docgenEngine === "react-component-meta")
            return {
              ...componentWithPackage,
-@@ -6064,6 +6061,17 @@
+@@ -535,6 +532,17 @@ async function resolveComponents(file, typescriptOptions) {
+       let importTag = ref.jsDoc?.tags.import ?? (ref.member ? file.readImportDocs(ref)?.tags.import : void 0);
        ref.importOverride = importTag?.[0]?.trim();
      }
-   }
 +  if (docgenEngine === "react-docgen") {
 +    // Keep import references for snippets; extract props only for selected API payloads.
 +    let engine = await loadReactDocgen();
@@ -37,18 +39,28 @@
 +  }
    return { storyPath, storyFile, csf, componentName, allComponents, component, subcomponents };
  }
- function extractStorySnippets(csf, componentName, filterStoryIds, references, withTemplate = !1) {
---- a/dist/preset.js
-+++ b/dist/preset.js
-@@ -147,6 +147,7 @@
+ async function resolveStoryFileComponents(options) {
+diff --git a/dist/_node-chunks/generator-M56I3NK3.js b/dist/_node-chunks/generator-M56I3NK3.js
+index de7892fbf9dfc..1ec8d7a08914d 100644
+--- a/dist/_node-chunks/generator-M56I3NK3.js
++++ b/dist/_node-chunks/generator-M56I3NK3.js
+@@ -5,6 +5,7 @@ import "./chunk-43D22WVQ.js";
+ import "./chunk-X5NVPA4F.js";
+ import {
+   buildReactComponentDocgenFromResolved,
++  buildStoryDocsFromResolved,
+   invalidateParser,
+   resolveStoryFileComponents
+ } from "./chunk-DTAMTQ4O.js";
+@@ -21,6 +22,7 @@ import "./chunk-PQZIOGBY.js";
  
  // src/componentManifest/generator.ts
  import {
 +  getComponentIdFromEntry as getManifestComponentId,
    getStoryImportPathFromEntry,
-   getTypeScriptSpecifierForDocgen,
+   getDocgenTypeScriptOptions,
    selectComponentEntriesByComponentId
-@@ -216,6 +217,27 @@
+@@ -90,6 +92,27 @@ var manifests = async (existingManifests = {}, options) => {
        filterStoryIds: manifestEntryIds
      })
    ).filter((component) => component !== void 0);

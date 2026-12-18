@@ -148,11 +148,11 @@ const completed = (invocation: string, rows: string, incomplete = false) =>
 test('page-data refresh notices declared dependency patch changes but reuses unrelated source updates', () => {
   const h = fixture();
   try {
-    const patchPath = 'patches/@dbos-inc%2Fdbos-sdk@5.5.3-preview.patch';
+    const patchPath = 'patches/@dbos-inc%2Fdbos-sdk@5.8.0.patch';
     mkdirSync(join(h.root, 'repo', 'patches'), { recursive: true });
     writeFileSync(
       join(h.root, 'repo', 'package.json'),
-      JSON.stringify({ patchedDependencies: { '@dbos-inc/dbos-sdk@5.5.3-preview': patchPath } }) + '\n',
+      JSON.stringify({ patchedDependencies: { '@dbos-inc/dbos-sdk@5.8.0': patchPath } }) + '\n',
     );
     writeFileSync(join(h.root, 'repo', 'bun.lock'), 'pinned dependencies\n');
     writeFileSync(join(h.root, 'repo', patchPath), 'first pinned package patch\n');

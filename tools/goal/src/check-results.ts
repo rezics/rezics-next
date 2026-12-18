@@ -198,7 +198,7 @@ export function checkResultFingerprint(
     postgres: 'postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e',
     opensearch:
       'opensearchproject/opensearch:3.10.1@sha256:02358b2be62b268a404a54581184d027ac0dfa8f875be15fe4c4fa3f8884f464',
-    playwright: 'playwright@1.65.2',
+    playwright: 'playwright@1.66.1',
     ...input.toolchain,
   };
   const value = {

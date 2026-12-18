@@ -1,4 +1,4 @@
-# DBOS 5.5.3-preview lacks a permanent per-actual-workflow-ID late-writer fence.
+# DBOS 5.8.0 lacks a permanent per-actual-workflow-ID late-writer fence.
 # Cancellation/delete/resume cannot close writers across deduplication deletion.
 # Remove when the pinned upstream SDK supplies equivalent native migration guards,
 # durable closure receipts and supported retire/read APIs covering old executors.
@@ -17,7 +17,7 @@
 # sdk-retirement-fence.test.ts bounded invocation cases.
 # Historical worker mode keeps original versioned queue dispatch but leaves schedule ownership and new work with the active deployment.
 diff --git a/dist/src/client.d.ts b/dist/src/client.d.ts
-index 8a0fee5..7b6e746 100644
+index cfdd87d8521e1..c46957770852c 100644
 --- a/dist/src/client.d.ts
 +++ b/dist/src/client.d.ts
 @@ -1,3 +1,6 @@
@@ -27,37 +27,44 @@ index 8a0fee5..7b6e746 100644
  import { type SystemDatabase, type DuplicationPolicy, type VersionInfo, type ApplicationRowCounts, type DebounceParams, type DebounceResult } from './system_database';
  import { DLogger } from './telemetry/logs';
  import { type GetWorkflowsInput, type StepInfo, type ListWorkflowStepsOptions, type WorkflowHandle, WorkflowSerializationFormat, type WorkflowStatus } from './workflow';
-@@ -50,6 +53,8 @@ export declare class ClientHandle<R> implements WorkflowHandle<R> {
+@@ -53,6 +56,7 @@ export declare class ClientHandle<R> implements WorkflowHandle<R> {
+     getResult(options?: WorkflowHandleGetResultOptions): Promise<R>;
+ }
+ interface ClientDatabaseOptions {
++    preserveSchedules?: boolean;
+     systemDatabaseUrl: string;
+     systemDatabasePool?: Pool;
+     serializer?: DBOSSerializer;
+@@ -71,6 +75,7 @@ interface ClientDatabaseOptions {
+     lazy?: undefined;
+ }
+ interface ClientConductorOptions {
++    preserveSchedules?: never;
+     conductorKey: string;
+     applicationName: string;
+     conductorURL?: string;
+@@ -94,6 +99,8 @@ interface ClientConductorOptions {
  export declare class DBOSClient {
      #private;
      readonly serializer: DBOSSerializer;
 +    /** True when application schedule provisioning is disabled for this client. */
 +    readonly preserveSchedules: boolean;
      private readonly logger;
-     private readonly systemDatabase;
      private constructor();
-@@ -68,7 +73,7 @@ export declare class DBOSClient {
-      * @param sharding - Whether the system database is sharded (requires @dbos-inc/dbos-enterprise). Defaults to false.
+     private get systemDatabase();
+@@ -117,7 +124,7 @@ export declare class DBOSClient {
+      * @param lazy - With a `conductorKey`, connect on first use instead of now.
       * @returns A Promise that resolves with the DBOSClient instance.
       */
--    static create({ systemDatabaseUrl, systemDatabasePool, serializer, systemDatabaseSchemaName, systemDatabasePoolSize, systemDatabasePollingConcurrency, logger, applicationName, observabilityQueryTimeoutMs, systemDatabaseIdleTransactionTimeoutMs, sharding, }: {
-+    static create({ systemDatabaseUrl, systemDatabasePool, serializer, systemDatabaseSchemaName, systemDatabasePoolSize, systemDatabasePollingConcurrency, logger, applicationName, observabilityQueryTimeoutMs, systemDatabaseIdleTransactionTimeoutMs, sharding, preserveSchedules, }: {
-         systemDatabaseUrl: string;
-         systemDatabasePool?: Pool;
-         serializer?: DBOSSerializer;
-@@ -80,6 +85,8 @@ export declare class DBOSClient {
-         observabilityQueryTimeoutMs?: number;
-         systemDatabaseIdleTransactionTimeoutMs?: number;
-         sharding?: boolean;
-+        /** Preserve the active deployment's schedules during registration of a historical worker. */
-+        preserveSchedules?: boolean;
-     }): Promise<DBOSClient>;
+-    static create({ systemDatabaseUrl, systemDatabasePool, serializer, systemDatabaseSchemaName, systemDatabasePoolSize, systemDatabasePollingConcurrency, logger, applicationName, observabilityQueryTimeoutMs, systemDatabaseIdleTransactionTimeoutMs, sharding, externalStores, workflowArchive, conductorKey, conductorURL, lazy, }: ClientDatabaseOptions | ClientConductorOptions): Promise<DBOSClient>;
++    static create({ systemDatabaseUrl, systemDatabasePool, serializer, systemDatabaseSchemaName, systemDatabasePoolSize, systemDatabasePollingConcurrency, logger, applicationName, observabilityQueryTimeoutMs, systemDatabaseIdleTransactionTimeoutMs, sharding, externalStores, workflowArchive, conductorKey, conductorURL, lazy, preserveSchedules, }: ClientDatabaseOptions | ClientConductorOptions): Promise<DBOSClient>;
      /** The application this client acts on behalf of; undefined if it writes unclaimed rows. */
      get applicationName(): string | undefined;
-@@ -221,6 +228,23 @@ export declare class DBOSClient {
-     }): Promise<WorkflowHandle<Awaited<T>>[]>;
+     /**
+@@ -287,6 +294,23 @@ export declare class DBOSClient {
      setWorkflowPriority(workflowID: string, priority: number, options?: ShardKeyOptions): Promise<void>;
      setWorkflowDelay(workflowID: string, options: number | SetWorkflowDelayOptions): Promise<void>;
+     updateWorkflowAttributes(workflowID: string, attributes: Record<string, unknown> | null, options?: UpdateWorkflowAttributesOptions): Promise<void>;
 +    /** Permanently fence this actual workflow ID. No cancellation or deletion. */
 +    /** Exactly one funded owner attempt; exact shared Pool/domain, no automatic retry or children. */
 +    consumeSelectedExecutionAdmission(selection: SelectedExecution, pool: Pool): Promise<boolean>;
@@ -78,7 +85,7 @@ index 8a0fee5..7b6e746 100644
      deleteWorkflow(workflowID: string, deleteChildren?: boolean, options?: ShardKeyOptions): Promise<void>;
      deleteWorkflows(workflowIDs: string[], deleteChildren?: boolean, options?: ShardKeyOptions): Promise<void>;
      forkWorkflow(workflowID: string, startStep: number, options?: {
-@@ -253,6 +277,10 @@ export declare class DBOSClient {
+@@ -329,6 +353,10 @@ export declare class DBOSClient {
      getWorkflow(workflowID: string, options?: ShardKeyOptions): Promise<WorkflowStatus | undefined>;
      listWorkflows(input: GetWorkflowsInput): Promise<WorkflowStatus[]>;
      listQueuedWorkflows(input: GetWorkflowsInput): Promise<WorkflowStatus[]>;
@@ -90,26 +97,29 @@ index 8a0fee5..7b6e746 100644
      waitFirst(handles: WorkflowHandle<unknown>[], options?: WaitFirstOptions): Promise<WorkflowHandle<unknown>>;
      waitAll<R>(handles: WorkflowHandle<R>[], options?: WaitAllOptions): Promise<WorkflowHandle<R>[]>;
 diff --git a/dist/src/client.js b/dist/src/client.js
-index 7a6d950..8fc1499 100644
+index b88bcff3962da..0660b088de9bd 100644
 --- a/dist/src/client.js
 +++ b/dist/src/client.js
-@@ -82,11 +82,12 @@ class DBOSClient {
-      * @param sharding - Whether the system database is sharded (requires @dbos-inc/dbos-enterprise). Defaults to false.
+@@ -173,7 +173,7 @@ class DBOSClient {
+      * @param lazy - With a `conductorKey`, connect on first use instead of now.
       * @returns A Promise that resolves with the DBOSClient instance.
       */
--    static async create({ systemDatabaseUrl, systemDatabasePool, serializer, systemDatabaseSchemaName, systemDatabasePoolSize, systemDatabasePollingConcurrency, logger, applicationName, observabilityQueryTimeoutMs, systemDatabaseIdleTransactionTimeoutMs, sharding, }) {
-+    static async create({ systemDatabaseUrl, systemDatabasePool, serializer, systemDatabaseSchemaName, systemDatabasePoolSize, systemDatabasePollingConcurrency, logger, applicationName, observabilityQueryTimeoutMs, systemDatabaseIdleTransactionTimeoutMs, sharding, preserveSchedules, }) {
-         const client = new DBOSClient(systemDatabaseUrl, systemDatabasePool, serializer ?? serialization_1.DBOSJSON, systemDatabaseSchemaName, systemDatabasePoolSize, systemDatabasePollingConcurrency, logger, applicationName, observabilityQueryTimeoutMs, systemDatabaseIdleTransactionTimeoutMs, sharding);
-         try {
-             // Unkeyed statements on a sharded schema would read and write across every tenant's rows.
-             await client.systemDatabase.checkShardedSchema();
+-    static async create({ systemDatabaseUrl, systemDatabasePool, serializer, systemDatabaseSchemaName, systemDatabasePoolSize, systemDatabasePollingConcurrency, logger, applicationName, observabilityQueryTimeoutMs, systemDatabaseIdleTransactionTimeoutMs, sharding, externalStores, workflowArchive, conductorKey, conductorURL, lazy, }) {
++    static async create({ systemDatabaseUrl, systemDatabasePool, serializer, systemDatabaseSchemaName, systemDatabasePoolSize, systemDatabasePollingConcurrency, logger, applicationName, observabilityQueryTimeoutMs, systemDatabaseIdleTransactionTimeoutMs, sharding, externalStores, workflowArchive, conductorKey, conductorURL, lazy, preserveSchedules, }) {
+         const clientLogger = new logs_1.GlobalLogger(undefined, logger ? { logger } : undefined);
+         // The checks below repeat the options' types, for callers that are not type-checked.
+         const storeCount = externalStores?.length ?? 0;
+@@ -242,6 +242,7 @@ class DBOSClient {
+             if (workflowArchive !== undefined && (await client.systemDatabase.isCockroach())) {
+                 throw new error_1.DBOSError('Workflow archiving is not supported on CockroachDB');
+             }
 +            client.preserveSchedules = preserveSchedules === true;
          }
          catch (e) {
              await client.destroy();
-@@ -368,6 +369,35 @@ class DBOSClient {
-         const shardKey = typeof options === 'object' ? options.shardKey : undefined;
-         return await (0, shard_keys_1.bindShardKeys)([[workflowID, shardKey]], () => this.systemDatabase.setWorkflowDelay(workflowID, delayUntilEpochMS));
+@@ -687,6 +688,35 @@ class DBOSClient {
+         }
+         return await clientStep('DBOSClient.updateWorkflowAttributes', () => (0, shard_keys_1.bindShardKeys)([[workflowID, options?.shardKey]], () => this.systemDatabase.updateWorkflowAttributes(workflowID, attributes, merge)));
      }
 +    consumeSelectedExecutionAdmission(selection, pool) {
 +        return require('./dbos-executor').DBOSExecutor.globalInstance.consumeSelectedExecutionAdmission(selection, pool, this.systemDatabase);
@@ -141,11 +151,11 @@ index 7a6d950..8fc1499 100644
 +        return this.systemDatabase.getWorkflowWriterFence(workflowID);
 +    }
      deleteWorkflow(workflowID, deleteChildren = false, options) {
-         return this.deleteWorkflows([workflowID], deleteChildren, options);
+         return clientStep('DBOSClient.deleteWorkflow', () => this.#deleteWorkflows([workflowID], deleteChildren, options));
      }
-@@ -401,6 +431,12 @@ class DBOSClient {
-     listQueuedWorkflows(input) {
-         return (0, workflow_management_1.listQueuedWorkflows)(this.systemDatabase, input);
+@@ -756,6 +786,12 @@ class DBOSClient {
+             ? conductor.listWorkflows({ ...input, queuesOnly: true, loadOutput: false })
+             : (0, workflow_management_1.listQueuedWorkflows)(this.systemDatabase, input));
      }
 +    openWorkflowStatusScan(input) {
 +        return this.systemDatabase.openWorkflowStatusScan(input);
@@ -154,21 +164,21 @@ index 7a6d950..8fc1499 100644
 +        return this.systemDatabase.readWorkflowStatusScanPage(continuation, options);
 +    }
      async listWorkflowSteps(workflowID, options) {
-         return await (0, shard_keys_1.bindShardKeys)([[workflowID, options?.shardKey]], () => (0, workflow_management_1.listWorkflowSteps)(this.systemDatabase, workflowID, true, options));
-     }
-@@ -537,6 +573,7 @@ class DBOSClient {
-         await this.systemDatabase.updateSchedule(name, internalUpdates);
+         const conductor = this.#conductor;
+         return await clientStep('DBOSClient.listWorkflowSteps', () => conductor !== undefined
+@@ -923,6 +959,7 @@ class DBOSClient {
+         });
      }
      async applySchedules(schedules) {
 +        if (this.preserveSchedules) return;
-         const internals = [];
          for (const sched of schedules) {
+             (0, enqueue_options_1.validateObjectOptions)(sched);
              (0, crontab_1.validateCrontab)(sched.schedule);
 diff --git a/dist/src/config.js b/dist/src/config.js
-index 1ab8b4f..739fda2 100644
+index ad1dc8d0263c3..e5726989c3c1a 100644
 --- a/dist/src/config.js
 +++ b/dist/src/config.js
-@@ -157,6 +157,7 @@ function translateDbosConfig(options) {
+@@ -158,6 +158,7 @@ function translateDbosConfig(options) {
              },
              otelAttributeFormat: options.otelAttributeFormat ?? 'legacy',
          },
@@ -177,10 +187,10 @@ index 1ab8b4f..739fda2 100644
          maxConcurrentQueueDispatches: options.maxConcurrentQueueDispatches,
          useListenNotify: options.useListenNotify ?? true,
 diff --git a/dist/src/dbos-executor.d.ts b/dist/src/dbos-executor.d.ts
-index 48b8b27..51ed8e1 100644
+index 0d5095fa8d914..abc9708d61b87 100644
 --- a/dist/src/dbos-executor.d.ts
 +++ b/dist/src/dbos-executor.d.ts
-@@ -112,6 +112,8 @@ export interface DBOSConfig {
+@@ -129,6 +129,8 @@ export interface DBOSConfig {
       * reserves half) leave little of the pool for control-plane operations.
       */
      maxConcurrentQueueDispatches?: number;
@@ -189,7 +199,7 @@ index 48b8b27..51ed8e1 100644
      schedulerPollingIntervalMs?: number;
      useListenNotify?: boolean;
      /** Interval (ms) for coalescing LISTEN/NOTIFY notifications (streams and events) off the write path; bounds read latency. Default 10, min 1. */
-@@ -176,6 +178,8 @@ export type DBOSConfigInternal = {
+@@ -193,6 +195,8 @@ export type DBOSConfigInternal = {
      systemDatabaseSchemaName: string;
      serializer: DBOSSerializer;
      telemetry: TelemetryConfig;
@@ -199,10 +209,10 @@ index 48b8b27..51ed8e1 100644
      maxConcurrentQueueDispatches?: number;
      useListenNotify: boolean;
 diff --git a/dist/src/dbos-executor.js b/dist/src/dbos-executor.js
-index 8355716..4af8937 100644
+index 0e6eb0cb80541..1d33baca1ad1b 100644
 --- a/dist/src/dbos-executor.js
 +++ b/dist/src/dbos-executor.js
-@@ -53,6 +53,88 @@ exports.OperationType = {
+@@ -56,6 +56,88 @@ exports.OperationType = {
      STEP: 'step',
  };
  class DBOSExecutor {
@@ -291,7 +301,7 @@ index 8355716..4af8937 100644
      config;
      initialized;
      conductor = undefined;
-@@ -141,6 +223,12 @@ class DBOSExecutor {
+@@ -174,6 +256,12 @@ class DBOSExecutor {
          if (utils_1.globalParams.appVersion === '') {
              utils_1.globalParams.appVersion = this.computeAppVersion();
          }
@@ -304,29 +314,29 @@ index 8355716..4af8937 100644
          // Any initialization hooks
          const classnames = (0, decorators_1.getAllRegisteredClassNames)();
          for (const cls of classnames) {
-@@ -653,7 +741,11 @@ class DBOSExecutor {
-                 };
-                 await (0, context_1.runInStepContext)(lctx, funcID, attempt, async () => {
-                     const sf = stepFn;
--                    cresult = await sf.call(clsInst, ...args);
-+                    const reg = (0, decorators_1.getFunctionRegistration)(sf);
-+                    cresult = reg?.registeredFunction === sf && reg.selectedExecutionLifecycle
-+                        ? await this.#runSelectedStep(reg, lctx, funcID, stepFnName, args,
-+                            [timeoutAbort?.signal, cancelWatch.signal], () => sf.call(clsInst, ...args))
-+                        : await sf.call(clsInst, ...args);
-                 });
+@@ -834,7 +922,11 @@ class DBOSExecutor {
+             const attempt = { ...status, timeoutSignal: timeoutAbort?.signal };
+             await (0, context_1.runInStepContext)(lctx, stepID, attempt, async () => {
+                 const sf = stepFn;
+-                cresult = await sf.call(clsInst, ...args);
++                const reg = (0, decorators_1.getFunctionRegistration)(sf);
++                cresult = reg?.registeredFunction === sf && reg.selectedExecutionLifecycle
++                    ? await this.#runSelectedStep(reg, lctx, stepID, stepFnName, args,
++                        [timeoutAbort?.signal, status.getCancelSignal()], () => sf.call(clsInst, ...args))
++                    : await sf.call(clsInst, ...args);
              });
-             if (timeoutMS === undefined) {
-@@ -886,6 +978,8 @@ class DBOSExecutor {
+         });
+         if (timeoutMS === undefined) {
+@@ -1184,6 +1276,8 @@ class DBOSExecutor {
              return;
          this.#eventReceiversActive = true;
          this.#wfqEnded = wfqueue_1.wfQueueRunner.dispatchLoop(this, listenQueues, this.config.maxConcurrentQueueDispatches);
 +        // Queue dispatch alone executes existing descendants, sleeps, and retry records on this version.
 +        if (this.config.drainOriginals) return;
-         // Background jobs outlive deactivateEventReceivers (they stop after the shutdown drain), so a restart must not start a second loop.
+         // Background jobs and the scheduler outlive deactivateEventReceivers until stopBackgroundJobs, so a restart must not start them again.
          if (!this.#backgroundJobsAbort) {
              this.#backgroundJobsAbort = new AbortController();
-@@ -901,6 +995,11 @@ class DBOSExecutor {
+@@ -1199,6 +1293,11 @@ class DBOSExecutor {
          if (!this.#eventReceiversActive)
              return;
          this.#eventReceiversActive = false;
@@ -339,7 +349,7 @@ index 8355716..4af8937 100644
          for (const lcl of (0, decorators_1.getLifecycleListeners)()) {
              try {
 diff --git a/dist/src/dbos.d.ts b/dist/src/dbos.d.ts
-index dd663ff..727a64c 100644
+index ee1e582520dbb..14bcf74407585 100644
 --- a/dist/src/dbos.d.ts
 +++ b/dist/src/dbos.d.ts
 @@ -1,3 +1,6 @@
@@ -349,7 +359,7 @@ index dd663ff..727a64c 100644
  import { StepStatus, DBOSLocalCtx } from './context';
  import { DBOSConfig, DBOSExecutor } from './dbos-executor';
  import { DBOSSpan, Tracer } from './telemetry/traces';
-@@ -376,6 +379,10 @@ export declare class DBOS {
+@@ -454,6 +457,10 @@ export declare class DBOS {
       * @returns `WorkflowStatus` array containing details of the matching workflows
       */
      static listQueuedWorkflows(input: GetWorkflowsInput): Promise<WorkflowStatus[]>;
@@ -360,7 +370,7 @@ index dd663ff..727a64c 100644
      /**
       * Set the priority of a queued workflow.
       * Only affects workflows with ENQUEUED or DELAYED status.
-@@ -440,6 +447,11 @@ export declare class DBOS {
+@@ -538,6 +545,11 @@ export declare class DBOS {
       * @param workflowID - ID of the workflow to delete
       * @param deleteChildren - If true, also delete all child workflows recursively (default: false)
       */
@@ -372,7 +382,7 @@ index dd663ff..727a64c 100644
      static deleteWorkflow(workflowID: string, deleteChildren?: boolean, options?: ShardKeyOptions): Promise<void>;
      /**
       * Delete multiple workflows and optionally all their child workflows.
-@@ -714,6 +726,8 @@ export declare class DBOS {
+@@ -857,6 +869,8 @@ export declare class DBOS {
       * @param func - The function to register as a step
       * @param config - Configuration information for the step, particularly the retry policy and name
       */
@@ -382,10 +392,10 @@ index dd663ff..727a64c 100644
      /**
       * Run the enclosed `callback` as a checkpointed step within a DBOS workflow
 diff --git a/dist/src/dbos.js b/dist/src/dbos.js
-index 370a89e..e9edf0a 100644
+index 07a5cf65f1199..5a46e6169fa66 100644
 --- a/dist/src/dbos.js
 +++ b/dist/src/dbos.js
-@@ -423,7 +423,7 @@ class DBOS {
+@@ -509,7 +509,7 @@ class DBOS {
          }
          await executor.init();
          // Register the current application version
@@ -394,7 +404,7 @@ index 370a89e..e9edf0a 100644
          const latest = await executor.systemDatabase.getLatestApplicationVersion();
          if (latest.versionName !== utils_1.globalParams.appVersion) {
              executor.logger.warn(`Current version '${utils_1.globalParams.appVersion}' is not the latest version. Latest version is '${latest.versionName}'.`);
-@@ -804,6 +804,14 @@ class DBOS {
+@@ -911,6 +911,14 @@ class DBOS {
       * @param input - `GetWorkflowsInput` predicate for filtering returned workflows
       * @returns `WorkflowStatus` array containing details of the matching workflows
       */
@@ -409,7 +419,7 @@ index 370a89e..e9edf0a 100644
      static async listQueuedWorkflows(input) {
          (0, decorators_1.ensureDBOSIsLaunched)('listQueuedWorkflows');
          return await runInternalStep(async () => {
-@@ -909,6 +917,17 @@ class DBOS {
+@@ -1049,6 +1057,17 @@ class DBOS {
       * @param workflowID - ID of the workflow to delete
       * @param deleteChildren - If true, also delete all child workflows recursively (default: false)
       */
@@ -427,7 +437,7 @@ index 370a89e..e9edf0a 100644
      static async deleteWorkflow(workflowID, deleteChildren = false, options) {
          return this.deleteWorkflows([workflowID], deleteChildren, options);
      }
-@@ -1637,6 +1656,16 @@ class DBOS {
+@@ -1991,6 +2010,16 @@ class DBOS {
       * @param func - The function to register as a step
       * @param config - Configuration information for the step, particularly the retry policy and name
       */
@@ -445,7 +455,7 @@ index 370a89e..e9edf0a 100644
          const name = config.name ?? func.name;
          (0, step_1.validateStepConfig)(config, name);
 diff --git a/dist/src/index.d.ts b/dist/src/index.d.ts
-index 5d56b40..c8c9541 100644
+index 195826dd26dd3..08e3c06bd23b2 100644
 --- a/dist/src/index.d.ts
 +++ b/dist/src/index.d.ts
 @@ -1,3 +1,8 @@
@@ -454,11 +464,11 @@ index 5d56b40..c8c9541 100644
 +export { WORKFLOW_RETIREMENT_MAX_ATTEMPTS, WORKFLOW_RETIREMENT_DISPATCH, WorkflowRetirementBudgetError } from './workflow_retirement';
 +export type { WorkflowStatusScanKey, WorkflowStatusScanHorizon, WorkflowStatusScanContinuation, OpenWorkflowStatusScanInput, ReadWorkflowStatusScanPageOptions, WorkflowStatusScanCopy, WorkflowStatusScanPage } from './workflow_status_scan';
 +export { WORKFLOW_STATUS_SCAN_INDEX, WORKFLOW_STATUS_SCAN_RAW_LIMIT, WORKFLOW_STATUS_SCAN_TERMINAL_STATUSES } from './workflow_status_scan';
- export { DBOS, RecvOptions, SleepOptions, GetEventOptions, GetResultOptions, PollingOptions, WaitFirstOptions, WaitAllOptions, SetWorkflowDelayOptions, ReadStreamOptions, ReadStreamOffsetOptions, ShardKeyOptions, } from './dbos';
+ export { DBOS, RecvOptions, SleepOptions, GetEventOptions, GetResultOptions, PollingOptions, WaitFirstOptions, WorkflowHandleGetResultOptions, WaitAllOptions, SetWorkflowDelayOptions, UpdateWorkflowAttributesOptions, ReadStreamOptions, ReadStreamOffsetOptions, ShardKeyOptions, StoreExternalObjectOptions, LoadExternalObjectOptions, } from './dbos';
  export type { StepReservation } from './dbos';
- export { DBOSClient } from './client';
+ export { DBOSClient, ClientStoreExternalObjectOptions } from './client';
 diff --git a/dist/src/index.js b/dist/src/index.js
-index f549f85..4d177df 100644
+index 4a1a873507f8b..c35daad2a9970 100644
 --- a/dist/src/index.js
 +++ b/dist/src/index.js
 @@ -37,6 +37,12 @@ var system_db_schema_1 = require("../schemas/system_db_schema");
@@ -476,7 +486,7 @@ index f549f85..4d177df 100644
  Object.defineProperty(exports, "DebouncerClient", { enumerable: true, get: function () { return debouncer_1.DebouncerClient; } });
 diff --git a/dist/src/selected_execution.d.ts b/dist/src/selected_execution.d.ts
 new file mode 100644
-index 0000000..9fb11a3
+index 0000000000000..9fb11a30c89a9
 --- /dev/null
 +++ b/dist/src/selected_execution.d.ts
 @@ -0,0 +1,11 @@
@@ -492,7 +502,7 @@ index 0000000..9fb11a3
 + open(): Promise<{ deadline: number; reserve(dispatch: 'issue' | 'release'): Promise<void>; close(): Promise<void>; run<T>(body: () => Promise<T>): Promise<T> }>;
 +}
 diff --git a/dist/src/sysdb_migrations/internal/migrations.js b/dist/src/sysdb_migrations/internal/migrations.js
-index 7f21387..35e47b6 100644
+index 12304c159e5e9..9acbe94ffed62 100644
 --- a/dist/src/sysdb_migrations/internal/migrations.js
 +++ b/dist/src/sysdb_migrations/internal/migrations.js
 @@ -1,6 +1,7 @@
@@ -530,13 +540,12 @@ index 7f21387..35e47b6 100644
 +                   INCLUDE (application_name) WHERE status = 'ENQUEUED' AND queue_partition_key IS NOT NULL`,
 +            ],
 +        },
-     ];
- }
- //# sourceMappingURL=migrations.js.map
-\ No newline at end of file
+         // Objects stored with DBOS.storeExternalObject, so garbage collection can find those whose owner is gone.
+         {
+             name: '131_external_objects',
 diff --git a/dist/src/sysdb_migrations/internal/selected_step_execution.js b/dist/src/sysdb_migrations/internal/selected_step_execution.js
 new file mode 100644
-index 0000000..188d63d
+index 0000000000000..188d63ded20a1
 --- /dev/null
 +++ b/dist/src/sysdb_migrations/internal/selected_step_execution.js
 @@ -0,0 +1,109 @@
@@ -651,7 +660,7 @@ index 0000000..188d63d
 +exports.selectedStepExecutionMigration = selectedStepExecutionMigration;
 diff --git a/dist/src/sysdb_migrations/internal/workflow_status_scan.js b/dist/src/sysdb_migrations/internal/workflow_status_scan.js
 new file mode 100644
-index 0000000..7024737
+index 0000000000000..70247378cc0da
 --- /dev/null
 +++ b/dist/src/sysdb_migrations/internal/workflow_status_scan.js
 @@ -0,0 +1,14 @@
@@ -671,7 +680,7 @@ index 0000000..7024737
 +}
 diff --git a/dist/src/sysdb_migrations/internal/workflow_writer_fence.js b/dist/src/sysdb_migrations/internal/workflow_writer_fence.js
 new file mode 100644
-index 0000000..59a4b3f
+index 0000000000000..59a4b3fcd2e39
 --- /dev/null
 +++ b/dist/src/sysdb_migrations/internal/workflow_writer_fence.js
 @@ -0,0 +1,201 @@
@@ -877,7 +886,7 @@ index 0000000..59a4b3f
 +}
 +exports.workflowWriterFenceTransactionMigration = workflowWriterFenceTransactionMigration;
 diff --git a/dist/src/system_database.d.ts b/dist/src/system_database.d.ts
-index 8f66187..ea06b82 100644
+index e1fa6f14b4c65..b432f36405d69 100644
 --- a/dist/src/system_database.d.ts
 +++ b/dist/src/system_database.d.ts
 @@ -1,3 +1,5 @@
@@ -886,9 +895,9 @@ index 8f66187..ea06b82 100644
  /// <reference types="node" />
  import { Pool, PoolClient, ClientBase } from 'pg';
  import type { DatabaseError } from 'pg';
-@@ -486,6 +488,19 @@ export declare class SystemDatabase {
-     private debounceDelayedWorkflowStandalone;
-     protected getDirectChildren(workflowIDs: string[]): Promise<string[]>;
+@@ -569,6 +571,19 @@ export declare class SystemDatabase {
+     /** getDirectChildren on the caller's client, joining its transaction. */
+     protected directChildrenTxn(client: ClientBase | Pool, workflowIDs: string[]): Promise<string[]>;
      getWorkflowChildren(workflowID: string): Promise<string[]>;
 +    /** Exactly one funded owner attempt; exact shared Pool/domain, no automatic retry or children. */
 +    maintainWorkflowOnce(pool: Pool, expected: WorkflowWriterState, action: 'retire' | 'delete', deadline: number,
@@ -906,7 +915,7 @@ index 8f66187..ea06b82 100644
      /** Delete workflows and all associated data, and with deleteChildren every workflow they started, recursively. */
      deleteWorkflows(workflowIDs: string[], deleteChildren?: boolean): Promise<void>;
      protected deleteWorkflowsInternal(allIds: string[]): Promise<void>;
-@@ -613,6 +628,8 @@ export declare class SystemDatabase {
+@@ -719,6 +734,8 @@ export declare class SystemDatabase {
      /** Dequeue each partition's head-of-line workflow, at most {@link partitionedDequeueSweepCap} per sweep in transactions of {@link partitionedDequeueBatchSize}; only valid for partition-concurrency-1 queues with no queue-wide limit. */
      findAndMarkStartablePartitionedWorkflows(queue: WorkflowQueue, executorID: string, appVersion: string, maxTasks?: number, ownerXid?: string | null, isLatestVersion?: boolean): Promise<string[]>;
      /** With `keyedIDs`, the listed workflow IDs are addressed by their shard keys, as a batch read of known workflows. */
@@ -916,10 +925,10 @@ index 8f66187..ea06b82 100644
          keyedIDs?: boolean;
      }): Promise<WorkflowStatusInternal[]>;
 diff --git a/dist/src/system_database.js b/dist/src/system_database.js
-index 79ef595..0bf82b7 100644
+index 2ee9bf3dfaeef..e17897d22024b 100644
 --- a/dist/src/system_database.js
 +++ b/dist/src/system_database.js
-@@ -1835,6 +1835,9 @@ class SystemDatabase {
+@@ -2093,6 +2093,9 @@ class SystemDatabase {
          const client = await this.connect();
          try {
              await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
@@ -929,7 +938,7 @@ index 79ef595..0bf82b7 100644
              // Check existence separately: a zero-row update also means "already complete", a legal no-op.
              const existingParams = [];
              const { rows } = await client.query(`SELECT workflow_uuid FROM "${this.schemaName}".workflow_status WHERE ${this.wfIn(undefined, workflowIDs, existingParams)}`, existingParams);
-@@ -2003,6 +2006,131 @@ class SystemDatabase {
+@@ -2327,6 +2330,131 @@ class SystemDatabase {
          }
          return [...descendants];
      }
@@ -1060,8 +1069,8 @@ index 79ef595..0bf82b7 100644
 +    }
      /** Delete workflows and all associated data, and with deleteChildren every workflow they started, recursively. */
      async deleteWorkflows(workflowIDs, deleteChildren = false) {
-         const allIds = [...workflowIDs];
-@@ -2063,6 +2191,9 @@ class SystemDatabase {
+         if (!deleteChildren) {
+@@ -2410,6 +2538,9 @@ class SystemDatabase {
          const client = await this.connect();
          try {
              await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
@@ -1069,9 +1078,9 @@ index 79ef595..0bf82b7 100644
 +                await client.query(`SELECT "${this.schemaName}".guard_workflow_writer($1)`, [id]);
 +            }
              const statusParams = [];
-             const { rows: statusRows } = await client.query(`SELECT status FROM "${schema}".workflow_status WHERE ${this.wf(undefined, workflowID, statusParams)}`, statusParams);
-             if (statusRows.length === 0) {
-@@ -2158,6 +2289,9 @@ class SystemDatabase {
+             const { rows } = await client.query(`SELECT status FROM "${this.schemaName}".workflow_status WHERE ${this.wf(undefined, workflowID, statusParams)}`, statusParams);
+             const status = rewindableStatus(workflowID, rows[0]?.status);
+@@ -2543,6 +2674,9 @@ class SystemDatabase {
          const client = await this.connect();
          try {
              await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
@@ -1081,7 +1090,7 @@ index 79ef595..0bf82b7 100644
              // Fetch the status of all original workflows inside the transaction.
              const statusParams = [];
              const { rows: statusRows } = await client.query(`SELECT ws.workflow_uuid, ws.name, ws.class_name, ws.config_name, ws.application_id,
-@@ -3500,7 +3634,7 @@ class SystemDatabase {
+@@ -3995,7 +4129,7 @@ class SystemDatabase {
                  ? `(application_version = $${n} OR application_version IS NULL)`
                  : `application_version = $${n}`;
              // The partition's head: $1 queue, $2 ENQUEUED, `version` the app version, `pk` the partition key expression.
@@ -1090,7 +1099,7 @@ index 79ef595..0bf82b7 100644
             FROM "${this.schemaName}".workflow_status
             WHERE queue_name = $1 AND status = $2
               AND queue_partition_key = ${pk}
-@@ -3518,8 +3652,8 @@ class SystemDatabase {
+@@ -4015,8 +4149,8 @@ class SystemDatabase {
           )`;
              // This worker's own budget bounds the sweep alongside the cap.
              const sweepLimit = Math.min(this.partitionedDequeueSweepCap, maxTasks);
@@ -1101,7 +1110,7 @@ index 79ef595..0bf82b7 100644
              const candidateParams = [
                  queue.name,
                  workflow_1.StatusString.ENQUEUED,
-@@ -3529,9 +3663,51 @@ class SystemDatabase {
+@@ -4026,9 +4160,51 @@ class SystemDatabase {
              ];
              const candidateScope = `${this.scoped(undefined, candidateParams)} AND ${this.appNameFilter('application_name', this.appName, candidateParams)}`;
              const probeScope = this.scoped(undefined, candidateParams);
@@ -1156,7 +1165,7 @@ index 79ef595..0bf82b7 100644
             (SELECT MIN(queue_partition_key) AS pk
              FROM "${this.schemaName}".workflow_status
              WHERE queue_name = $1 AND status = $2 AND queue_partition_key IS NOT NULL AND ${candidateScope})
-@@ -3542,21 +3718,19 @@ class SystemDatabase {
+@@ -4039,21 +4215,19 @@ class SystemDatabase {
              FROM partitions
              WHERE partitions.pk IS NOT NULL)
           )
@@ -1184,7 +1193,7 @@ index 79ef595..0bf82b7 100644
              // Re-check queue/partition/version alongside status so a row resumeWorkflows moved to another queue mid-sweep is dropped, not hijacked.
              const claimGuard = (ids, status, name, version, scope) => `${ids}
             AND status = $${status}
-@@ -3672,6 +3846,12 @@ class SystemDatabase {
+@@ -4169,6 +4343,12 @@ class SystemDatabase {
      }
      // ==================== Queries & Maintenance ====================
      /** With `keyedIDs`, the listed workflow IDs are addressed by their shard keys, as a batch read of known workflows. */
@@ -1198,15 +1207,18 @@ index 79ef595..0bf82b7 100644
          return await this.#listWorkflows(input, options);
      }
 diff --git a/dist/src/wfqueue.js b/dist/src/wfqueue.js
-index 77c32ef..7a3c9f7 100644
+index 6e7c2d3e4f448..d64ef784af355 100644
 --- a/dist/src/wfqueue.js
 +++ b/dist/src/wfqueue.js
-@@ -731,11 +731,11 @@ class WFQueueRunner {
+@@ -731,14 +731,14 @@ class WFQueueRunner {
          };
          // Each scope dequeues independently; a sharded system database has one per shard key with work.
          let scopes;
 -        let isLatestVersion = undefined;
 +        let isLatestVersion = exec.config.drainOriginals ? false : undefined;
+         // A full worker would claim nothing, so it skips looking for work.
+         if (workerBudget(queue, workerLoad()) <= 0)
+             return contentionDetected;
          try {
              scopes = await sysdb.dequeueScopes(queue.name);
              // A sharded database keeps the version row under another key, so read it once per poll outside the claims.
@@ -1217,7 +1229,7 @@ index 77c32ef..7a3c9f7 100644
          }
 diff --git a/dist/src/workflow_retirement.d.ts b/dist/src/workflow_retirement.d.ts
 new file mode 100644
-index 0000000..c4b5d0f
+index 0000000000000..c4b5d0f995c8e
 --- /dev/null
 +++ b/dist/src/workflow_retirement.d.ts
 @@ -0,0 +1,47 @@
@@ -1270,7 +1282,7 @@ index 0000000..c4b5d0f
 +}
 diff --git a/dist/src/workflow_retirement.js b/dist/src/workflow_retirement.js
 new file mode 100644
-index 0000000..993b515
+index 0000000000000..993b515a0a090
 --- /dev/null
 +++ b/dist/src/workflow_retirement.js
 @@ -0,0 +1,6 @@
@@ -1282,7 +1294,7 @@ index 0000000..993b515
 +exports.WorkflowRetirementBudgetError = invoke.WorkflowRetirementBudgetError;
 diff --git a/dist/src/workflow_retirement_invoke.js b/dist/src/workflow_retirement_invoke.js
 new file mode 100644
-index 0000000..8946283
+index 0000000000000..89462830d2886
 --- /dev/null
 +++ b/dist/src/workflow_retirement_invoke.js
 @@ -0,0 +1,230 @@
@@ -1518,7 +1530,7 @@ index 0000000..8946283
 +exports.invokeRetireWorkflow = invokeRetireWorkflow;
 diff --git a/dist/src/workflow_status_scan.d.ts b/dist/src/workflow_status_scan.d.ts
 new file mode 100644
-index 0000000..0c434b6
+index 0000000000000..0c434b63d6dcb
 --- /dev/null
 +++ b/dist/src/workflow_status_scan.d.ts
 @@ -0,0 +1,45 @@
@@ -1569,7 +1581,7 @@ index 0000000..0c434b6
 +export declare const WORKFLOW_STATUS_SCAN_TERMINAL_STATUSES: readonly WorkflowStatusString[];
 diff --git a/dist/src/workflow_status_scan.js b/dist/src/workflow_status_scan.js
 new file mode 100644
-index 0000000..5a191fa
+index 0000000000000..5a191fafce0f6
 --- /dev/null
 +++ b/dist/src/workflow_status_scan.js
 @@ -0,0 +1,158 @@

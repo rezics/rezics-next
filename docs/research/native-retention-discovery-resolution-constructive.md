@@ -34,7 +34,7 @@ They were read at these exact, read-only main-checkout paths, with no main-check
 - `.temp/goal/performance/decisions/native-scheduler-funded-design-receiving-20261101.md`.
 
 Also read the current [Work README](../../services/kernel/src/work/README.md),
-[SDK patch](../../patches/@dbos-inc%252Fdbos-sdk@5.5.3-preview.patch),
+[SDK patch](https://github.com/rezics/rezics-next/blob/3cc5801053dbb676f78b9ef5f314cbf2bd3514ce/patches/@dbos-inc%252Fdbos-sdk@5.5.3-preview.patch),
 [retention adapter](../../services/kernel/src/work/retention.ts),
 [maintenance declarations](../../services/kernel/src/work/sdk-retirement-fence.ts),
 [Work client](../../services/kernel/src/work/client.ts), and the actual growth accounting

@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "@rezics/client": "workspace:*",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/semver": "7.8.0"
   }
 }

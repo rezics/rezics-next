@@ -37,7 +37,7 @@ export { AUTH_SDK_RETIREMENT_DISPATCH, type AuthSdkRetirementDispatch } from './
 export type AuthSdkFailedWork = WorkflowRetirementFailedWork;
 
 export const AUTH_SDK_RETIREMENT = Object.freeze({
-  sdkVersion: '5.5.3-preview',
+  sdkVersion: '5.8.0',
   closedGeneration: '2',
   liveGeneration: '1',
   deadlineMs: 5_000,

@@ -55,7 +55,7 @@ function scenario(options: ScenarioOptions = {}) {
   if (options.playwrightVersion !== undefined) {
     const source = readFileSync(script, 'utf8');
     const quotedVersion = `'${options.playwrightVersion.replaceAll("'", "'\\''")}'`;
-    writeFileSync(scenarioScript, source.replace('playwright_version=1.65.2', `playwright_version=${quotedVersion}`));
+    writeFileSync(scenarioScript, source.replace('playwright_version=1.66.1', `playwright_version=${quotedVersion}`));
   }
   if (options.legacyWalkState) {
     mkdirSync(walkDirectory, { recursive: true, mode: 0o755 });
@@ -292,7 +292,7 @@ test('a Debian host still installs missing packages with apt', () => {
   ]);
   expect(events.find((event) => event.command === 'bun' && event.args[0] === 'x')?.args).toEqual([
     'x',
-    'playwright@1.65.2',
+    'playwright@1.66.1',
     'install',
     '--with-deps',
     'chromium',
@@ -363,7 +363,7 @@ test('a Fedora host installs the Playwright browser without the apt dependency i
 
   expect(result.status, result.stderr).toBe(0);
   const browserInstall = fixture.events().find((event) => event.command === 'bun' && event.args[0] === 'x');
-  expect(browserInstall?.args).toEqual(['x', 'playwright@1.65.2', 'install', 'chromium']);
+  expect(browserInstall?.args).toEqual(['x', 'playwright@1.66.1', 'install', 'chromium']);
   expect(fixture.events().some((event) => event.command === 'apt-get')).toBe(false);
 });
 

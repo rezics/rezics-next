@@ -16,7 +16,7 @@
     "typecheck": "bun check --no-script -p tsconfig.json"
   },
   "dependencies": {
-    "@dbos-inc/dbos-sdk": "5.5.3-preview",
+    "@dbos-inc/dbos-sdk": "5.8.0",
     "@elysia/eden": "2.0.0-rc.1",
     "@rezics/access": "workspace:*",
     "@rezics/auth-contract": "workspace:*",
@@ -34,11 +34,11 @@
     "@rezics/search-text": "workspace:*",
     "@types/pg": "8.23.1",
     "elysia": "2.0.0-rc.6",
-    "jose": "6.2.19",
-    "openapi-types": "12.1.3",
+    "jose": "6.3.1",
+    "openapi-types": "13.0.0",
     "pg": "8.23.1",
-    "reylo": "0.7.0",
-    "typebox": "1.4.7"
+    "reylo": "0.12.0",
+    "typebox": "1.4.10"
   },
   "devDependencies": {
     "@types/bun": "1.4.5"

@@ -12,7 +12,7 @@ import { aspireState, ensureAspireCredentials, readAspireCredentials, repository
 const apphost = resolve(repository, 'aspire-apphost');
 const dashboard = 'http://127.0.0.1:18891';
 const credentials = 'apphost-credentials.json';
-const cli = ['npx', '--yes', '@microsoft/aspire-cli@17.0.0'];
+const cli = ['npx', '--yes', '@microsoft/aspire-cli@17.0.2'];
 
 async function runAspire(action: 'run' | 'stop', env = process.env) {
   const child = Bun.spawn([...cli, action, '--apphost', 'apphost.mts', '--non-interactive'], {
