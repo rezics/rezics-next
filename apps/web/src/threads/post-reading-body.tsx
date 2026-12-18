@@ -1,5 +1,6 @@
 import { PostImageSources } from './document-image-credit';
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { ReadingDisclosureScope } from '@rezics/ui/cover';
 import { DocumentBody, type DocumentMentions } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -38,8 +39,11 @@ type ReadingProps = Omit<ComponentProps<typeof DocumentBody>, 'footnoteNavigatio
  * Unknown document language stays unknown; locale selects control labels and destinations only.
  */
 export function PostReadingBody(props: ReadingProps) {
+  const scope = useContext(ReadingDisclosureScope);
   const [visit, setVisit] = useState(() => ({
     document: props.document,
+    scope,
+    visitKey: props.visitKey,
     identity: props.readerIdentity,
     wideVisitKey: props.wideVisitKey,
     generation: 0,
@@ -47,12 +51,16 @@ export function PostReadingBody(props: ReadingProps) {
   }));
   if (
     visit.document !== props.document ||
+    visit.scope !== scope ||
+    visit.visitKey !== props.visitKey ||
     visit.identity !== props.readerIdentity ||
     visit.wideVisitKey !== props.wideVisitKey
   ) {
     visit.position.retire();
     setVisit({
       document: props.document,
+      scope,
+      visitKey: props.visitKey,
       identity: props.readerIdentity,
       wideVisitKey: props.wideVisitKey,
       generation: visit.generation + 1,

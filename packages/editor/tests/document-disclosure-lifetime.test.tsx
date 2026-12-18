@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { parseDocument, serializeDocument, withDocumentIds, type DocumentSnapshot } from '@rezics/document';
 import { DocumentBody } from '../src/components/document-body.tsx';
 import { DocumentSpoiler } from '../src/components/document-spoiler.tsx';
+import { ReadingDisclosureScope } from '@rezics/ui/cover';
 
 test('independently serialized document snapshots keep SSR semantics and standalone spoilers stay compatible', () => {
   const document: DocumentSnapshot = {
@@ -52,6 +53,138 @@ test('renderer-supported extension snapshots need no producer fallback to render
     'data-document-component="future">Embedded component</div>',
   );
 });
+
+test('concealed links and extensions stay unmounted without shifting later identities, including after hiding again', () =>
+  editorRoot(async (host, root) => {
+    const document: DocumentSnapshot = {
+      version: 'rezics-document-v1',
+      profile: 'blocks',
+      doc: withDocumentIds({
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'text',
+                text: 'Secret',
+                marks: [{ type: 'link', attrs: { href: 'https://example.com/hidden' } }, { type: 'spoiler' }],
+              },
+              {
+                type: 'extensionInline',
+                attrs: { definition: 'portrait', fallback: 'Profile' },
+                marks: [{ type: 'spoiler' }],
+              },
+              {
+                type: 'text',
+                text: 'Public',
+                marks: [{ type: 'link', attrs: { href: 'https://example.com/public' } }],
+              },
+            ],
+          },
+        ],
+      }),
+    };
+    const changes: number[][] = [];
+    let loads = 0;
+    const render = (scope: string) =>
+      act(async () =>
+        root.render(
+          <ReadingDisclosureScope.Provider value={scope}>
+            <DocumentBody
+              document={document}
+              onDisclosureChange={(indices) => changes.push([...indices])}
+              linkAttributes={(index) => ({ id: 'link-' + index })}
+              renderExtension={() => {
+                loads++;
+                return <img src="/portrait" alt="Portrait" />;
+              }}
+            />
+          </ReadingDisclosureScope.Provider>,
+        ),
+      );
+    const toggle = (index: number) => act(async () => host.querySelectorAll('button')[index]!.click());
+    await render('first');
+    expect(host.querySelector('#link-1')?.textContent).toBe('Public');
+    expect(host.querySelector('#link-0, img, button a, a button')).toBeNull();
+    expect(loads).toBe(0);
+    await toggle(0);
+    expect(host.querySelector('#link-0')?.textContent).toBe('Secret');
+    expect(host.querySelector('button a, a button')).toBeNull();
+    expect(loads).toBe(0);
+    await toggle(1);
+    expect(loads).toBe(1);
+    await toggle(0);
+    expect(host.querySelector('#link-0')).toBeNull();
+    expect(host.querySelector('img')).not.toBeNull();
+    await toggle(1);
+    expect(host.querySelector('img')).toBeNull();
+    expect(changes).toEqual([[0], [0, 1], [1], []]);
+    await toggle(0);
+    await render('second');
+    await render('first');
+    expect(host.querySelector('#link-0, img')).toBeNull();
+    expect(loads).toBe(1);
+  }));
+
+test('inline and detached notes close when their last visible reference is hidden', () =>
+  editorRoot(async (host, root) => {
+    const document: DocumentSnapshot = {
+      version: 'rezics-document-v1',
+      profile: 'text',
+      doc: withDocumentIds({
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              { type: 'footnoteReference', attrs: { label: 'ending' }, marks: [{ type: 'spoiler' }] },
+              { type: 'text', text: ' or ' },
+              { type: 'footnoteReference', attrs: { label: 'ending' }, marks: [{ type: 'spoiler' }] },
+            ],
+          },
+          {
+            type: 'footnoteDefinition',
+            attrs: { label: 'ending' },
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'The final scene' }] }],
+          },
+        ],
+      }),
+    };
+    const detached = host.ownerDocument.body.appendChild(host.ownerDocument.createElement('div'));
+    const navigation = { container: detached, follow: () => true, returnToReference() {}, returnLabel: 'Back' };
+    const toggle = (index: number) =>
+      act(async () => host.querySelectorAll<HTMLButtonElement>('p button')[index]!.click());
+    try {
+      for (const list of [host, detached]) {
+        await act(async () =>
+          root.render(
+            <DocumentBody document={document} {...(list === host ? {} : { footnoteNavigation: navigation })} />,
+          ),
+        );
+        expect(list.querySelector('details')).toBeNull();
+        expect(host.textContent).not.toContain('ending');
+        await toggle(0);
+        const details = list.querySelector('details')!;
+        await act(async () => {
+          details.open = true;
+          details.dispatchEvent(new window.Event('toggle'));
+        });
+        await toggle(1);
+        await toggle(0);
+        expect(list.textContent).toContain('The final scene');
+        await toggle(1);
+        expect(list.querySelector('details')).toBeNull();
+        expect(list.textContent).not.toContain('The final scene');
+        await toggle(0);
+        expect(list.querySelector('details')?.open).toBe(false);
+        expect(list.textContent).not.toContain('The final scene');
+        await toggle(0);
+      }
+    } finally {
+      detached.remove();
+    }
+  }));
 
 test('footnote disclosures belong to their reader and retire on document or visit replacement', () =>
   editorRoot(async (host, root) => {

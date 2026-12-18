@@ -278,18 +278,6 @@
   padding-inline-end: 0.25em;
 }
 
-/* The concealed text and the revealed text occupy the same line, with an independent phone target. */
-.post-reading-document .document-spoiler {
-  display: inline-block;
-  min-height: 2.75rem;
-  min-width: 2.75rem;
-  max-width: 100%;
-  padding-block: 0.25rem;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  box-decoration-break: clone;
-}
-
 .post-reading-document .document-spoiler-revealed:focus {
   border-radius: 0.125rem;
   outline: 2px solid var(--ring);

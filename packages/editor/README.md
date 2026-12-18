@@ -15,6 +15,18 @@ Hosts supply document identity, authorization, media, mentions, saving and publi
 The static reader never imports the editing entry. Editor depends on UI primitives and Document; UI has no
 editor dependency or re-exports. Preference consumers may import the pure leaf without React or browser APIs.
 
+## Inline spoilers
+
+`DocumentSpoiler` uses `InlineSpoilerBlur` from `@rezics/ui/inline-spoiler-blur`. Concealed text is present as a
+blurred, inert preview. Links, mentions and extension renderers mount only after activation. The reader focuses
+the revealed passage and provides a trailing eye button to hide it again. Supply localized `revealSpoiler` and
+`hideSpoiler` labels through `DocumentBody`.
+
+Use the complete set from `onDisclosureChange` for reading tools. Hiding a mark removes its index. A footnote
+appears only while at least one reference is visible, including in detached notes. Hiding its last visible
+reference closes the note. Replace `visitKey` or `ReadingDisclosureScope` when changing readers or sources even
+if the document content is identical.
+
 ## Edit one block as Markdown
 
 Writing and Knowledge workbenches expose **Edit block Markdown** for a single selected top-level paragraph,

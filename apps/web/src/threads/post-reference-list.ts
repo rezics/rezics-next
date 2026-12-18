@@ -158,6 +158,8 @@ export function projectPostReading(
     }
 
     const node = frame.node;
+    // Definitions render in independent readers and have their own link and disclosure positions.
+    if (node.type === 'footnoteDefinition') continue;
     let hidden = frame.hidden || node.attrs?.conceal === true;
     const linkMarks: Link[] = [];
     for (const mark of node.marks ?? []) {
