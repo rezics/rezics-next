@@ -960,8 +960,9 @@ locally without a translation service.
 
 Release tooling imports `compileCatalogue` and `CatalogueError` from
 `@rezics/definitions/compile`. This separate entry point loads
-`@neverblink/linkml` 0.17.1; the default entry point never imports the compiler or
-LinkML. Compilation runs at release time, with all source text supplied in memory:
+`@neverblink/linkml` and generates JSON from each loaded schema view.
+The default entry point never imports the compiler or LinkML. Compilation runs
+at release time with all source text supplied in memory.
 
 ```ts
 import { compileCatalogue } from '@rezics/definitions/compile';

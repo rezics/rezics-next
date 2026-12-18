@@ -357,10 +357,10 @@ export async function compileCatalogue(input: CatalogueSourceInput, host: Compil
     stop();
     if (!loaded.view) add({ file: input.root, pointer: '' }, 'linkml', 'LinkML did not produce a schema');
     stop();
-    derived = JSON.parse(LinkML.linkml(loaded.view!, 'skip', false, undefined, 'json')) as Node;
+    derived = JSON.parse(loaded.view!.linkml({ format: 'json' })) as Node;
     // Derived LinkML emits slots only as class attributes. Induce every global slot
     // on an auxiliary abstract class so unused qualifier slots are retained, too.
-    const inventory = object(JSON.parse(LinkML.linkml(loaded.view!, 'skip', true, undefined, 'json')));
+    const inventory = object(JSON.parse(loaded.view!.linkml({ format: 'json', skip_class_derivation: true })));
     let carrier = '__catalogue_slots';
     while (Object.hasOwn(object(inventory.classes), carrier)) carrier += '_';
     let path = host.posixJoin(host.posixDirname(input.root), '__catalogue.yaml');
@@ -375,7 +375,7 @@ export async function compileCatalogue(input: CatalogueSourceInput, host: Compil
     report(all.report);
     stop();
     if (!all.view) throw new Error('Cannot induce catalogue slots');
-    const induced = object(JSON.parse(LinkML.linkml(all.view, 'skip', false, undefined, 'json')));
+    const induced = object(JSON.parse(all.view.linkml({ format: 'json' })));
     globals = object(object(object(induced.classes)[carrier]).attributes);
   } catch (error) {
     if (error instanceof CatalogueError) throw error;

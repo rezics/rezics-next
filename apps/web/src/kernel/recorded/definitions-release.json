@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:429813c118298c5c735fc789d18038ad1392fee4537096a8c5a78c207c0aa67f",
+  "digest": "sha256:1cd84ee493e1945195e6c928c512328331092b294420fdfa9032e79ecf3572f1",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -4452,8 +4452,8 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.28" },
-    "generator": { "name": "@neverblink/linkml", "version": "0.17.2" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.29" },
+    "generator": { "name": "@neverblink/linkml", "version": "0.19.2" },
     "properties": {
       "wdt:P31": {
         "iri": "http://www.wikidata.org/prop/direct/P31",

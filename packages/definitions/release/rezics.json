@@ -2,11 +2,11 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.28"
+    "version": "1.0.29"
   },
   "generator": {
     "name": "@neverblink/linkml",
-    "version": "0.17.2"
+    "version": "0.19.2"
   },
   "prefixes": {
     "rezics": "https://rezics.com/vocab/",
