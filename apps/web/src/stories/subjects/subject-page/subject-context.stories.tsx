@@ -150,7 +150,7 @@ export const SelectedRealm: Story = {
     const canvas = within(canvasElement);
     const o = { locale: getLocale() };
     await expect(
-      canvas.getByRole('link', { name: m.subject_context_return({ title: realmRecording.realm.title }, o) }),
+      await canvas.findByRole('link', { name: m.subject_context_return({ title: realmRecording.realm.title }, o) }),
     ).toHaveAttribute('href', `/${getLocale()}/realms/${realmRecording.realm.realmId}`);
     await expect(canvas.getByRole('link', { name: m.subject_context_switch_global({}, o) })).toHaveAttribute(
       'href',
@@ -163,7 +163,7 @@ export const GlobalFallback: Story = {
   render: () => <ContextPage fallback />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(m.subject_context_global())).toBeVisible();
+    await expect(await canvas.findByText(m.subject_context_global())).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.subject_context_retry() })).toHaveAttribute(
       'href',
       expect.stringContaining(`realm=${realmRecording.realm.realmId}`),
@@ -190,12 +190,12 @@ export const IndependentContinuation: Story = {
   parameters: { continued: true },
   render: () => <ContinuedGroup />,
   play: async ({ canvasElement }) => {
+    const streams = await within(canvasElement).findByRole('navigation', { name: m.subject_relations() });
     const continueLink = canvasElement.querySelector('[data-node="editions"] [data-slot="continue-group"]');
     await expect(continueLink).toHaveAttribute(
       'href',
       expect.stringContaining(`node=editions&cursor=next-native-cursor&realm=${realmRecording.realm.realmId}`),
     );
-    const streams = within(canvasElement).getByRole('navigation', { name: m.subject_relations() });
     const works = within(streams).getByRole('link', { name: m.subject_works() });
     const href = new URL(works.getAttribute('href')!, 'https://rezics.invalid');
     await expect(href.pathname).toMatch(/\/editions$/);
