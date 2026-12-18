@@ -56,7 +56,7 @@ function FollowingStory(mode: LibraryFollowingStoryMode = 'recorded', path: stri
 }
 
 async function followRow(canvasElement: HTMLElement, title: string) {
-  await libraryHeadingReady({ canvasElement }, m.library_following_heading);
+  await pageReady({ canvasElement });
   const heading = await within(canvasElement).findByRole('heading', { level: 2, name: title });
   const row = heading.closest<HTMLElement>('li[data-slot="list-row"]');
   if (!row) throw new globalThis.Error(`Missing Following row: ${title}`);
@@ -106,7 +106,10 @@ export const SignedIn: Story = {
     const links = within(await within(dialog).findByRole('navigation', { name: m.rwfollowdesk_links({ title }) }));
     await expect(links.getByRole('link', { name: m.changes_title() })).toHaveAttribute('href', `${entry}/changes`);
     await expect(links.getByRole('link', { name: m.subject_sources() })).toHaveAttribute('href', `${entry}/sources`);
-    await expect(links.getByRole('link', { name: m.subject_discussion() })).toHaveAttribute('href', `${entry}/discussion`);
+    await expect(links.getByRole('link', { name: m.subject_discussion() })).toHaveAttribute(
+      'href',
+      `${entry}/discussion`,
+    );
     const proposals = links.getByRole('link', { name: m.candidate_entry() });
     await expect(proposals).toHaveAttribute('href', `${entry}/details#candidate-review`);
     proposals.focus();
@@ -117,7 +120,7 @@ export const SignedIn: Story = {
 };
 
 export const AccountAndSubject: Story = {
-  render: () => FollowingStory('account-attribution', '/library/following?kind=subject'),
+  render: () => FollowingStory('account-attribution', '/library/following?kind=actor'),
   play: async ({ canvasElement }) => {
     const name = 'Mina Chen · 陳敏';
     const row = await followRow(canvasElement, name);
@@ -129,6 +132,12 @@ export const AccountAndSubject: Story = {
       expect.stringContaining(`/${getLocale()}/subjects/${id}/`),
     );
     const article = row.closest('article')!;
+    await expect(within(article).getByRole('heading', { level: 1 })).toHaveTextContent(m.character_person_people());
+    await expect(within(article).getByRole('link', { name: m.following_browse_accounts() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/search?kinds=account`,
+    );
+    await expect(article.querySelectorAll('[data-follow-target]')).toHaveLength(1);
     await expect(within(article).getByRole('link', { name: m.library_follow_counts_heading() })).toHaveAttribute(
       'href',
       `/${getLocale()}/library/follow-counts`,
@@ -194,12 +203,13 @@ export const NativeZoneInspection: Story = {
   play: async ({ canvasElement }) => {
     let row = await followRow(canvasElement, followingStoryZoneTitle);
     await expect(within(row).getByText(m.library_following_kind_zone(), { exact: true })).toBeVisible();
-    await userEvent.click(within(canvasElement).getByRole('link', { name: m.following_kind_zone() }));
+    await userEvent.click(within(row.closest('article')!).getByRole('link', { name: m.following_kind_zone() }));
     await waitFor(() => expect(libraryFollowingStoryReads().at(-1)?.targetType).toBe('zone'));
     row = await followRow(canvasElement, followingStoryZoneTitle);
-    await expect(
-      within(row).getByRole('link', { name: followingStoryZoneTitle }),
-    ).toHaveAttribute('href', `/${getLocale()}/zones/${followingStoryZoneId}`);
+    await expect(within(row).getByRole('link', { name: followingStoryZoneTitle })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/zones/${followingStoryZoneId}`,
+    );
     await userEvent.click(
       within(row).getByRole('button', {
         name: m.following_reading_inspect_target({ title: followingStoryZoneTitle }),

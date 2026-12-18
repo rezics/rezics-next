@@ -11,6 +11,24 @@ review. These links share the existing Following return and contain only the can
 and optional public review fragment. The destination admits each visit independently. A follow has no unread
 change count or review grant. Account attribution and missing or mismatched rows offer no editorial shortcuts.
 
+## Finding and saving a follow
+
+Search names and Sort this page use the displayed names on the current page. A Realm category includes
+its category name. The initial order comes from the native page. Name ordering uses the current locale
+and leaves unavailable identities last in either direction. Search excludes unavailable identities.
+Changing the search closes inspection. Clear filters restores the original order and all remaining
+rows. Changing kind or page, leaving the page or changing viewer clears the local controls.
+
+The displayed match count covers only the current page. No matches leaves the existing cursor
+controls in place. Search and ordering never issue a read, refill a page, change its cursor, or alter
+the sources in the Realm reading and encyclopedia review panels. An unsettled removal keeps the search
+field and Clear filters disabled so the reader can still reach recovery.
+
+An openable row with matching target identity offers the shared sidebar actions, except for Realm
+categories. Favorites and sidebar placement are independent of following and membership. For People
+and Organizations the action uses the disclosed account kind with the original followed Subject ID.
+Withdrawing Collection access, suspending opening or losing the destination removes the shortcuts.
+
 ## Reading across Realms
 
 Open [Read across Realms](mixed-reading.md) to select followed communities, reuse a private list,
@@ -22,7 +40,7 @@ On the signed-in Subjects page, open Recent encyclopedia changes and choose up t
 current Following window. Only exact disclosed Subject destinations eligible for the inspection's history link
 are selectable. Opening the panel and selecting entries are local actions. Read changes requests one first
 history page for each chosen entry using the same signed-in reader and CSRF binding as Subject history.
-The directory remains in its native order. Each entry shows up to its three newest returned revisions in
+The panel keeps its sources in native order. Each entry shows up to its three newest returned revisions in
 native order. A proposal, a decision and an adoption describe distinct history events. Following supplies
 neither a global chronology nor evidence that the current facts changed.
 
@@ -56,10 +74,10 @@ For an agent Subject, FULL may supply a live account name and kind. Show that at
 Subject by its original target ID and a neutral slug. Never substitute the account ID. Deleted attribution
 supplies no destination. The account presentation requires no additional read.
 
-Following renders one native FULL page in supplied order, at most twenty rows. Its summary identities and exact target
-index are prepared once per page in O(N); inspection selects by exact target ID in O(1). Local confirmed removal
-leaves a sparse page. Next uses the opaque cursor and replaces the page; a stale continuation retains the existing
-explicit restart. There is no accumulated list, global search, page-local type filter, favorite command or hidden refill.
+Following prepares the summary identities and exact target index for up to twenty FULL rows once per page
+in O(N). Inspection selects by exact target ID in O(1). Optional name ordering takes O(N log N) comparisons.
+Local confirmed removal leaves a sparse page. Next uses the opaque cursor and replaces the page. A stale
+continuation retains the existing explicit restart.
 
 Subject links use `subjectHref`; Collection links use the localized Collection reader when `collection.get` is
 exposed. A missing summary renders an unavailable row. Server HTML and hydration data omit that row's stored

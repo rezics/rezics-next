@@ -112,6 +112,8 @@ afterAll(async () => {
   }
 });
 
+const { LibraryApplicationContext } = await import('../src/library/application');
+const { libraryApplication } = await import('../src/session/library-application');
 const actions = await import('../src/library/mine-following-actions');
 const kernel = await import('../src/kernel/client');
 const definitions = await import('../src/subject/definitions');
@@ -440,7 +442,9 @@ test('the mounted default Following composition retires viewer, cursor and row l
     await act(async () => {
       root.render(
         <QueryClientProvider client={client}>
-          <RouterProvider router={router} />
+          <LibraryApplicationContext value={libraryApplication}>
+            <RouterProvider router={router} />
+          </LibraryApplicationContext>
         </QueryClientProvider>,
       );
       await tick();
@@ -690,14 +694,14 @@ test('Following recovery stays page-local through terminal pages, last-row remov
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale } = await import('../src/paraglide/runtime.js');
   const reads: (ReturnType<typeof deferred<MineFollowingRead>> & { cursor?: string; kind?: FollowingKind })[] = [];
-  const writes: ReturnType<typeof deferred<FollowWriteResult>>[] = [];
+  const writes: (ReturnType<typeof deferred<FollowWriteResult>> & { input: FollowWriteInput })[] = [];
   const read = spyOn(actions, 'readMineFollowingForViewer').mockImplementation(({ data }) => {
     const call = { ...deferred<MineFollowingRead>(), cursor: data.cursor, kind: data.kind };
     reads.push(call);
     return call.promise;
   });
-  const write = spyOn(followActions, 'setFollow').mockImplementation(() => {
-    const call = deferred<FollowWriteResult>();
+  const write = spyOn(followActions, 'setFollow').mockImplementation(({ data }) => {
+    const call = { ...deferred<FollowWriteResult>(), input: data };
     writes.push(call);
     return call.promise;
   });
@@ -801,7 +805,9 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     await act(async () => {
       root.render(
         <QueryClientProvider client={client}>
-          <RouterProvider router={router} />
+          <LibraryApplicationContext value={libraryApplication}>
+            <RouterProvider router={router} />
+          </LibraryApplicationContext>
         </QueryClientProvider>,
       );
       await tick();
@@ -962,6 +968,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     )!;
     expect(blockedNext.disabled).toBe(true);
     expect(blockedKind.disabled).toBe(true);
+    expect(host.querySelector<HTMLInputElement>('input[type="search"]')?.disabled).toBe(true);
     await act(async () => {
       blockedNext.click();
       blockedKind.click();

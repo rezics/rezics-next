@@ -6,7 +6,7 @@ import { createFileRoute, useLocation } from '@tanstack/react-router';
 import { readMineFollowingForViewer } from '../../library/mine-following-actions';
 import { CurrentViewerMineFollowingPage } from '../../library/mine-following-page';
 import { PERSONAL_DIRECTORY_CURSOR_LIMITS, personalDirectoryAddress } from '../../library/personal-directory-address';
-import { m } from '../../paraglide/messages.js';
+import { followingHeading } from '../../library/following-kind-navigation/labels';
 
 export const Route = createFileRoute('/library/following')({
   beforeLoad: requireSignedIn,
@@ -40,7 +40,10 @@ export const Route = createFileRoute('/library/following')({
     };
   },
   head: ({ match }) =>
-    pageHead({ title: m.library_following_heading(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
+    pageHead(
+      { title: followingHeading(followingKind(match.search.kind) ?? 'all'), robots: 'noindex, nofollow' },
+      pageHeadContext(match.pathname),
+    ),
   component: FollowingRoute,
 });
 

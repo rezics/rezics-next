@@ -11,12 +11,11 @@ const zone = { ...follow('zone'), destination: { kind: 'zone' as const, zoneId: 
 
 test.each(['subject', 'organization', 'zone', 'collection', 'realm_category'] as const)(
   'Back from a %s follows the same row through replacement of a filtered page',
-  async (identity) => {
-    const kind = identity === 'organization' ? 'subject' : identity;
-    const selected = kind === 'zone' ? zone : follow(kind);
-    if (kind === 'realm_category')
-      selected.destination = { kind: 'realm_category', realmId, category: 'characters' };
-    if (identity === 'organization') {
+  async (kind) => {
+    const targetType = kind === 'organization' ? 'subject' : kind;
+    const selected = kind === 'zone' ? zone : follow(targetType);
+    if (kind === 'realm_category') selected.destination = { kind: 'realm_category', realmId, category: 'characters' };
+    if (kind === 'organization') {
       selected.target = {
         id: spaceId,
         accountKind: 'organization',
@@ -38,8 +37,8 @@ test.each(['subject', 'organization', 'zone', 'collection', 'realm_category'] as
       const link = h.host.querySelector<HTMLAnchorElement>(`[data-follow-target="${spaceId}"] a`)!;
       const { subjectHref } = await import('../src/subject/subject-href');
       const expected =
-        kind === 'subject'
-          ? subjectHref({ id: spaceId, label: identity === 'organization' ? '' : 'subject title' }, 'en').href
+        targetType === 'subject'
+          ? subjectHref({ id: spaceId, label: kind === 'organization' ? '' : 'subject title' }, 'en').href
           : kind === 'realm_category'
             ? `/en/realms/${realmId}?node=characters#realm-characters-heading`
             : `/en/${kind === 'zone' ? 'zones' : 'collections'}/${spaceId}`;
@@ -60,7 +59,7 @@ test.each(['subject', 'organization', 'zone', 'collection', 'realm_category'] as
       expect(h.window.document.activeElement).toBe(original);
       expect(h.host.querySelector('[data-follow-target] a')).toBeNull();
       expect(h.window.history.state).toEqual({ retained: true });
-      await h.replace({ ...page(follow(kind, realmId), selected), next: 'changed/next+' });
+      await h.replace({ ...page(follow(targetType, realmId), selected), next: 'changed/next+' });
       expect(original.isConnected).toBe(false);
       expect(h.window.document.activeElement).toBe(inspect());
       expect(inspect().getAttribute('aria-expanded')).toBe('false');
@@ -104,6 +103,9 @@ test('Zone continuation and return keep the kind and suspend opening until a fre
       m.following_kind_zone(),
     ]);
     expect(h.host.querySelector('a[href*="native%2Fnext"]')?.getAttribute('href')).toContain('kind=zone');
+    expect(h.host.querySelector('h1')?.textContent).toBe(m.rw_zones_all());
+    expect(h.host.querySelector('header a[href="/en/zones"]')?.textContent).toBe(m.library_browse());
+    expect(h.host.querySelector('header a[href="/en/my/zones/new"]')?.textContent).toBe(m.zones_owner_create());
     const trigger = await h.inspect(spaceId);
     const link = h.host.querySelector<HTMLAnchorElement>('[role="dialog"] a')!;
     expect(link.getAttribute('href')).toBe(`/en/zones/${spaceId}`);

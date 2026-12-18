@@ -21,6 +21,7 @@ export type FollowEdge = FollowListPage['follows'][number];
 export type FollowPointPage = NonNullable<PointGetCall['data']>;
 export type FollowWritePage = NonNullable<PointPutCall['data']> | NonNullable<PointDeleteCall['data']>;
 export type FollowTargetType = FollowEdge['targetType'];
+export type FollowListKind = FollowTargetType | 'actor' | 'organization';
 export type FollowView = NonNullable<NonNullable<FollowListQuery>['view']>;
 
 export type FollowWriteHeaders = {
@@ -44,16 +45,19 @@ export function followWriteHeaders(authorization: string, idempotencyKey: string
   return { authorization, 'idempotency-key': JSON.stringify(idempotencyKey) };
 }
 
-export function followListQuery(
-  cursor?: string,
-  limit = 20,
-  targetType?: FollowTargetType,
-): NonNullable<FollowListQuery> {
+export function followListQuery(cursor?: string, limit = 20, kind?: FollowListKind): NonNullable<FollowListQuery> {
+  // Accounts follow their Subject identity. Select the population before the native cursor is applied.
+  const selector =
+    kind === 'actor' || kind === 'organization'
+      ? { targetType: 'subject' as const, accountKind: kind }
+      : kind === undefined
+        ? {}
+        : { targetType: kind };
   return {
     view: 'FULL',
     limit,
     ...(cursor === undefined ? {} : { cursor }),
-    ...(targetType === undefined ? {} : { targetType }),
+    ...selector,
   };
 }
 

@@ -189,6 +189,9 @@ function list(request: Request) {
   if (admission === 'denied') return { status: 403, code: 'forbidden' };
   if (mode === 'error')
     return { status: 500, type: 'https://rezics.com/problems/internal_error', code: 'internal_error' };
+  const accountKind = query.get('accountKind');
+  if (accountKind !== null && (targetType !== 'subject' || mode !== 'account-attribution' || accountKind !== 'actor'))
+    return page([], null, targetType);
   const base = nativeRows();
   if (mode === 'reading-long' || mode === 'reading-current-source' || (mode === 'return-readmission' && readmitted)) {
     observation++;
@@ -209,11 +212,12 @@ function list(request: Request) {
     );
   }
   if (mode === 'account-attribution') {
-    const result = page(base, null, targetType);
+    const subjectId = followsRecording.follows[2]!.targetId;
+    const result = page(accountKind ? base.filter((row) => row.targetId === subjectId) : base, null, targetType);
     return {
       ...result,
       follows: result.follows.map((follow) =>
-        follow.targetId === followsRecording.follows[2]!.targetId
+        follow.targetId === subjectId
           ? {
               ...follow,
               target: { id: '0192f3a0-6c1e-7b2a-9d4e-000000000022', kind: 'actor', displayName: 'Mina Chen · 陳敏' },

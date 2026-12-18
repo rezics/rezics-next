@@ -1,3 +1,4 @@
+import { pagePositions, type PageOrder } from '../../features/page-order';
 import { m } from '../../paraglide/messages.js';
 import { isLocale, type Locale } from '../../paraglide/runtime.js';
 import type { MineFollow, MineFollowingPage } from '../mine-following';
@@ -73,3 +74,20 @@ export function prepareFollowing(page: MineFollowingPage, locale: string) {
   return { rows, byId: new Map(rows.map((row) => [row.follow.targetId, row])) };
 }
 export type FollowingRow = ReturnType<typeof prepareFollowing>['rows'][number];
+
+export type FollowingPageView = { query: string; order: PageOrder };
+export const originalPageView: FollowingPageView = { query: '', order: 'original' };
+
+/** This projection never changes the page used for cursor movement, review or reading across Realms. */
+export function displayedFollows(rows: FollowingRow[], view: FollowingPageView, locale: string) {
+  const fold = (value: string) => value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase(locale);
+  const query = fold(view.query);
+  const matches = query ? rows.filter((row) => row.follow.target && fold(row.actionTitle).includes(query)) : rows;
+  if (view.order === 'original') return matches;
+  const positions = pagePositions(
+    matches.map((row) => (row.follow.target ? row.actionTitle : undefined)),
+    view.order,
+    locale,
+  );
+  return positions.map((index) => matches[index]!);
+}

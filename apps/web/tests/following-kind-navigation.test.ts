@@ -13,9 +13,7 @@ import {
 import { loadMineFollowingPage } from '../src/library/mine-following';
 import type { SessionEnv } from '../src/session/client';
 
-test('kind address admits the rebuilt target kinds without broadening unknown filters', () => {
-  for (const kind of ['all', 'subject', 'collection', 'realm', 'zone', 'realm_category'])
-    expect(followingKind(kind)).toBe(kind);
+test('invalid kinds do not default to all', () => {
   expect(followingKind(undefined)).toBe('all');
   for (const invalid of ['', 'author', 'concept', 'space', ['realm'], null, 1])
     expect(followingKind(invalid)).toBeNull();
@@ -67,17 +65,16 @@ test('native reads select a complete kind, retain it on stale restart, and omit 
       }),
     },
   } as unknown as Partial<SessionEnv>;
-  for (const kind of ['subject', 'collection', 'realm', 'zone', 'realm_category', 'all']) {
+  for (const kind of ['subject', 'actor', 'organization', 'collection', 'realm', 'zone', 'realm_category', 'all']) {
+    const accountKind = kind === 'actor' || kind === 'organization' ? kind : null;
+    const targetType = accountKind ? 'subject' : kind === 'all' ? null : kind;
     const request = new Request('https://site.test/library/following', {
       headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
     });
     const page = await loadMineFollowingPage(client, request, env, { kind, cursor: 'another-kind-cursor' });
     expect(page.signedIn).toBe(true);
     expect(page.follows.map((row) => row.targetId)).toEqual(['second', 'first']);
-    expect(page.follows.map((row) => row.targetType)).toEqual([
-      kind === 'all' ? 'subject' : kind,
-      kind === 'all' ? 'subject' : kind,
-    ]);
+    expect(page.follows.map((row) => row.targetType)).toEqual([targetType ?? 'subject', targetType ?? 'subject']);
     expect(page.next).toBe('continue');
     expect(page.cursorReset).toBe(true);
     expect(page.kindUnavailable).toBeUndefined();
@@ -89,12 +86,31 @@ test('native reads select a complete kind, retain it on stale restart, and omit 
     const reads = requests.splice(0);
     expect(reads.map((url) => url.searchParams.get('cursor'))).toEqual(['another-kind-cursor', null]);
     for (const url of reads) {
-      expect(url.searchParams.get('targetType')).toBe(kind === 'all' ? null : kind);
+      expect(url.searchParams.get('targetType')).toBe(targetType);
+      expect(url.searchParams.get('accountKind')).toBe(accountKind);
       expect(url.searchParams.get('limit')).toBe('20');
       expect(url.searchParams.get('view')).toBe('FULL');
     }
   }
-  expect(requests).toEqual([]);
+});
+
+test('an empty Realm list keeps Browse available and follows creation admission', async () => {
+  const { mountFollowing, page } = await import('./helpers/following-reading');
+  const { m } = await import('../src/paraglide/messages.js');
+  const view = await mountFollowing(page());
+  try {
+    await view.settle(() => view.router.navigate({ to: '/library/following', search: { kind: 'realm' } }));
+    expect(view.host.querySelector('header a[href="/en/realms/directory"]')?.textContent).toBe(m.library_browse());
+    const create = () => view.host.querySelector('header a[href="/en/realms/new"]');
+    expect(create()).toBeNull();
+    await view.admit(['personal_library', 'collections', 'realm.create']);
+    expect(create()?.textContent).toBe(m.realm_setup_create_realm());
+    await view.admit();
+    expect(create()).toBeNull();
+    expect(view.host.textContent).toContain(m.library_following_empty());
+  } finally {
+    await view.dispose();
+  }
 });
 
 test('unavailable kind retires inspection and destinations without presenting an empty population', async () => {
