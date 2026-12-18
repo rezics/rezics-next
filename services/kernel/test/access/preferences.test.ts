@@ -16,6 +16,7 @@ function shown(
     suitability?: 'blur' | 'show';
     shelf?: AccountPreferences['shelf'];
     editor?: AccountPreferences['editor'];
+    sidebar?: AccountPreferences['sidebar'];
     notifications?: AccountPreferences['notifications'];
     version: number;
   },
@@ -27,6 +28,7 @@ function shown(
       suitability: value.suitability ?? 'blur',
       shelf: value.shelf ?? {},
       editor: value.editor ?? {},
+      sidebar: value.sidebar ?? null,
       notifications: { ...DEFAULT_NOTIFICATIONS, ...value.notifications },
       version: value.version,
     },
@@ -121,6 +123,31 @@ test('the account preferences API refuses application settings without changing 
   });
   expect(attempted.response.status).toBe(400);
   expect((await call(accountId, bearer)).value).toEqual(shown({ version: 0 }));
+});
+
+test('sidebar replacement drops cleared directory choices and rejects ambiguous sections atomically', async () => {
+  const { accountId, bearer } = await fixture.person('sidebar-preferences-owner');
+  const section = { id: 'mine', title: 'Quick links', visible: true, collapsed: false, limit: 5, items: ['home'] };
+  const sidebar = {
+    sections: [section],
+    favorites: ['home'],
+    hidden: [],
+    directories: { zone: Bun.randomUUIDv7() },
+  };
+  const saved = await call(accountId, bearer, { expectedVersion: 0, sidebar });
+  expect(saved.value).toEqual(shown({ version: 1, sidebar }));
+  const invalid = await call(accountId, bearer, {
+    expectedVersion: 1,
+    spoilerLevel: 2,
+    sidebar: { ...sidebar, sections: [section, { ...section, visible: false }] },
+  });
+  expect(invalid.response.status).toBe(400);
+  expect((await call(accountId, bearer)).value).toEqual(saved.value);
+  const cleared = { ...sidebar, directories: {} };
+  await call(accountId, bearer, { expectedVersion: 1, sidebar: cleared });
+  expect((await call(accountId, bearer)).value).toEqual(shown({ version: 2, sidebar: cleared }));
+  const reset = await call(accountId, bearer, { expectedVersion: 2, sidebar: null });
+  expect(reset.value).toEqual(shown({ version: 3 }));
 });
 
 test('editor preferences share native version, no-op, receipt and reset semantics with the other domains', async () => {

@@ -3461,7 +3461,7 @@ there is no new numerical allowance or ledger.
 ## Viewer preferences
 
 Access stores one optional `account_preferences` row on the account's route and partition. Missing storage means
-`{ "spoilerLevel": 0, "suitability": "blur", "shelf": {}, "editor": {}, "notifications": { "reply": true, "mention": true, "thread_watch": true, "publication_activity": true, "geo_subscription": true }, "version": 0 }`.
+`{ "spoilerLevel": 0, "suitability": "blur", "shelf": {}, "editor": {}, "sidebar": null, "notifications": { "reply": true, "mention": true, "thread_watch": true, "publication_activity": true, "geo_subscription": true }, "version": 0 }`.
 Anonymous viewers use these defaults locally.
 
 [Application Data](../application-data/README.md) owns portable Launcher settings and its other private
@@ -3488,6 +3488,18 @@ records. Each record has its own revision and uses dedicated application permiss
 
   The column is `jsonb NOT NULL DEFAULT '{}'` with a check that it is an object of at most 16,384 bytes.
 
+- `sidebar` stores a private layout or `null` for the current site defaults. A PATCH replaces the entire
+  layout so removing a section or clearing a directory takes effect on other devices. Omission preserves it.
+  A saved key gives no access to a destination. Web resolves the current names and visibility of destinations
+  independently and stores only keys, user-defined labels and layout choices.
+  - `sections` contains up to 32 ordered sections. Each has a unique `id`, optional nonblank `title` up to
+    80 characters, `visible` and `collapsed` flags, an integer `limit` from 0 through 256, and ordered `items`.
+  - Each `items`, `favorites` or `hidden` array admits up to 256 distinct keys. Section IDs and keys are
+    nonempty strings up to 512 characters without whitespace or control characters.
+  - `directories` can select a Zone UUID separately for the `zone` and `realm` directories.
+  - The [shared validator](sidebar-settings.ts) caps the layout at 48 KiB of compact UTF-8 JSON.
+    The database allows 64 KiB for PostgreSQL's JSONB text representation including separator spaces.
+
 - `notifications` maps every optional in-app notification kind to its effective boolean, using the saved override
   or the catalogue default. [`notification-kinds.ts`](notification-kinds.ts) is the frozen catalogue: `reply`,
   `mention`, `thread_watch`, `publication_activity` and `geo_subscription` are optional and enabled by default; `moderation_decision` is mandatory
@@ -3504,7 +3516,7 @@ records. Each record has its own revision and uses dedicated application permiss
   version and writes no preference row. Storage is `jsonb NOT NULL DEFAULT '{}'`, checked to be an object of at most
   2,048 bytes.
 
-`GET /v1/accounts/{accountId}/preferences` returns the reading pair, `shelf`, `editor`,
+`GET /v1/accounts/{accountId}/preferences` returns the reading pair, `shelf`, `editor`, `sidebar`,
 `notifications` and one `version`. The owner sees `viewerState: current`, `allowedActions.read` and
 `allowedActions.update`. A read can succeed while edits are denied. Advice grants no additional authority.
 
@@ -3541,7 +3553,7 @@ A changed value increments the version once. Unchanged values preserve the versi
 setting the initial defaults therefore leaves storage absent. Returning to the defaults after a change keeps the row
 and its advancing version. Stale expected versions answer 409; reusing a key with different input answers 422.
 Replaying a successful key returns its original values/version after current authorization, even if later commands
-changed the preferences. Every successful response includes both settings, shelf, editor, notifications, the version,
+changed the preferences. Every successful response includes both settings, shelf, editor, sidebar, notifications, the version,
 `page`, the Reading viewer/actions envelope and `shelfAdvice`, and PATCH carries the session token for its command
 receipt. Decision: each changed PATCH emits the existing `account-updated` event once with only the account ID;
 an equal effective patch or repeated reset keeps its exact receipt without an event, using its observed session
@@ -3551,18 +3563,19 @@ Read cost: one exact `(route, account_id)` primary-key seek, at most one row and
 `account:read` authorization and one `account:update` authorization on the same account resource so Reading and shelf
 advice can declare whether that owner may change settings. `page`, the Reading projection and `shelfAdvice` are
 computed in memory after that seek. Rows and statements stay constant; blocks remain logarithmic in accounts plus a
-constant number of TOAST blocks, since shelf, editor and Launcher each allow 16,384 bytes and notification overrides allow 2,048
-bytes. The in-memory projection adds no statements at the 256, 1024 and 4096 preference scales. Decision: shelf
-observation reuses the shared viewer/actions and empty stored defaults; reset remains the existing `shelf: null`
-merge-patch.
+constant number of TOAST blocks. Shelf and editor each allow 16,384 bytes, sidebar allows 65,536 bytes in
+storage and notification overrides allow 2,048 bytes. The in-memory projection adds no statements at the
+256, 1024 and 4096 preference scales. Shelf observation reuses the shared viewer/actions and empty stored
+defaults. A `shelf: null` merge patch resets the shelf.
 Whole-call read costs include both read/update preparations and final checks, as well as the preference seek
 and envelope projection. Whole-call PATCH costs include update preparation/checks, command/receipt and returned
 read/update advice; none of those operands is replaced by the one-row storage subtotal. Failures and bounded
 retries repeat their reached work under the original deadline.
-Set storage cost: one preference row and the command envelope's receipt, with constant rows and statements; the merge is in
-memory over at most 32 + 6 + 2 shelf entries, bounded editor settings, 100 Launcher favorites and 32 notification kinds. Authentication and native authorization
-retain their existing bounds. A bounded retry reuses the original idempotency key after current authorization;
-historical receipt values are not current readback. `test/access/growth-preferences.test.ts` grows accounts with stored
+A write touches one preference row and the command envelope's receipt, with constant rows and statements.
+The in-memory merge covers at most 32 + 6 + 2 shelf entries, bounded editor settings, one bounded sidebar
+layout and 32 notification kinds. Authentication and native authorization retain their existing bounds.
+A bounded retry reuses the original idempotency key after current authorization. Historical receipts
+acknowledge the original command. `test/access/growth-preferences.test.ts` grows accounts with stored
 preferences, each holding a maximal shelf (32 layouts with 256-character keys, all six sorts, `gridSize` and 11
 columns) and every optional notification kind overridden, at scales 256, 1024 and 4096 (16 accounts per scale unit,
 to avoid tiny-table scans) using the shared harness and default warmups, for both the read and setting a maximal
@@ -3865,7 +3878,7 @@ closes through this inventory. Its implementing capability must pass its named n
 - `application_data.namespace`, owner: [the barrier](lifecycle-fence.sql) removes the selected account's namespaces,
   cascading to every private record and tombstone. Temporary fences preserve these rows.
 - `access.account_preferences`, owner: [the barrier](lifecycle-fence.sql) deletes private spoiler, suitability, shelf,
-  editor, notification and version data with the tombstone. Fencing without tombstone preserves the row.
+  editor, sidebar, notification and version data with the tombstone. Fencing without tombstone preserves the row.
 - `access.agent_page`, verified account: [account-agent effects](account-agent-effect.ts) wait for reversal/unmerge
   and label synchronization; [reversal](agent-verification.ts) removes the exact receipt-bound pointer. The
   [schema](../../db/access/schema.sql) has no account reverse index or general stale-pointer erasure sweep.

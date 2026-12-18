@@ -26,6 +26,12 @@ client. The MCP host reads guides from the public site sources and exposes the s
 The declarations in `src/kernel/` are generated through managed compiler placement by
 `bun run --cwd services/kernel typecheck --emit-client`.
 
+Read the signed-in owner's [account preferences](../../services/kernel/src/access/README.md#viewer-preferences)
+with `client.accounts({ accountId }).preferences.get()`. Use `decodePreferencePage` to read the confirmed
+version and `sidebar` together. A null layout selects the site's defaults. The same `isSidebarSettings`
+validator runs on both sides. Replace the layout through the preference PATCH with `expectedVersion`, a
+`sidebar` value and an idempotency key. Other preferences stay unchanged.
+
 Use `client.atlases` for publications and `client.accounts({ accountId })['application-data'].atlas.exploration`
 for the account's private journal. Both use the mounted Kernel declarations and shared document types.
 See [World atlases](../../docs/atlas.md).

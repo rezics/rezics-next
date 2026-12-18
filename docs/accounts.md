@@ -709,8 +709,8 @@ copy. See [service.ts][auth-service], [Auth schema][auth-schema], [account schem
 
 Private preferences are self-service account data: even a grant to another account does not bypass the
 actor/path equality check. An operator-opened session changes the automated account's preferences as that
-account. Spoiler, suitability, shelf and notification settings belong to [preferences.ts][preferences];
-[Viewer preferences][access-preferences] defines their defaults and update contract. Content retains existing
+account. [Account preferences][preferences] owns spoiler, suitability, shelf, editor, sidebar and notification
+settings. [Viewer preferences][access-preferences] defines their defaults and update contract. Content retains existing
 notification delivery and storage; Web owns settings/inbox and consumes a bounded preference-page projection on the
 existing GET/PATCH; Accounts remains the catalogue and command owner. The
 [notification report](research/accounts-design-notification-preferences.md) is adopted with that ownership,
@@ -743,7 +743,11 @@ for optional kinds. Sending a reviewed reset requires current reset advice. Fail
 defaults. Unavailable unread data must be distinct from real zero. Current count measures capped stored
 candidates, not the Access-filtered visible inbox population.
 
-Reading, notifications, shelf and editor share one preferences version.
+Reading, notifications, shelf, editor and the sidebar share one preferences version. The
+[sidebar](../apps/web/src/shell/sidebar-settings.ts) saves the signed-in account's layout across devices.
+On a version conflict, Web reads the current layout. If it already matches the requested change, that read
+confirms success. If only other preferences changed, Web can retry once with the current account version.
+A competing sidebar edit requires review. Web confirms each successful save with a fresh owner read.
 [Application Data](../services/kernel/src/application-data/README.md) stores Launcher choices under separate
 record revisions and dedicated read and write permissions.
 [Browser game save privacy](../apps/web/src/settings/README.md#browser-game-save-privacy) covers

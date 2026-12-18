@@ -1,5 +1,7 @@
 /** Strict decoder for the additive account preference-page envelope. */
 
+import { isSidebarSettings, type SidebarSettings } from './kernel/access/sidebar-settings.ts';
+
 export const PREFERENCE_READING_DEFAULTS = Object.freeze({ spoilerLevel: 0, suitability: 'blur' } as const);
 export const PREFERENCE_SHELF_LAYOUTS = ['grid', 'list', 'table'] as const;
 export const PREFERENCE_SHELF_TABS = ['in_progress', 'planned', 'completed', 'paused', 'dropped', 'all'] as const;
@@ -84,6 +86,7 @@ export type PreferencePageValues = {
   version: number;
   shelf?: unknown;
   editor?: unknown;
+  sidebar?: SidebarSettings | null;
   notifications?: unknown;
 };
 export type PreferenceReadingPage = PreferencePageValues & PreferencePageAdvice;
@@ -125,12 +128,14 @@ export function decodePreferenceValues(value: unknown): PreferencePageValues | u
   const spoiler = spoilerLevel(value.spoilerLevel);
   const image = suitability(value.suitability);
   if (spoiler === undefined || image === undefined) return undefined;
+  if (value.sidebar != null && !isSidebarSettings(value.sidebar)) return undefined;
   return {
     spoilerLevel: spoiler,
     suitability: image,
     version: value.version as number,
     ...(value.shelf !== undefined ? { shelf: value.shelf } : {}),
     ...(value.editor !== undefined ? { editor: value.editor } : {}),
+    ...(value.sidebar !== undefined ? { sidebar: value.sidebar } : {}),
     ...(value.notifications !== undefined ? { notifications: value.notifications } : {}),
   };
 }

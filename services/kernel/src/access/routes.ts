@@ -27,6 +27,7 @@ import {
   SHELF_TABLE_COLUMNS,
   SHELF_TABS,
 } from './preferences.ts';
+import { sidebarSettingsSchema, type SidebarSettings } from './sidebar-settings.ts';
 import { AccessUnavailableError, throwAccessUnavailable } from './unavailable.ts';
 import { NOTIFICATION_KINDS, type Notifications, type NotificationsPatch } from './notification-kinds.ts';
 import { customMethod } from '../http/custom-method.ts';
@@ -484,6 +485,8 @@ function editorPreferenceSchema(patch = false) {
   );
 }
 
+const sidebarSettings = nullable(t.Unsafe<SidebarSettings>(sidebarSettingsSchema));
+
 function preferences() {
   return memoizedValue(preferences, () =>
     t.Object(
@@ -491,6 +494,7 @@ function preferences() {
         ...preferenceValues,
         shelf: shelf(),
         editor: editorPreferenceSchema(),
+        sidebar: sidebarSettings,
         notifications: notifications(),
         version: t.Integer({ minimum: 0 }),
         page: preferencePage,
@@ -1257,6 +1261,7 @@ export function accessRoutes(
               suitability: t.Optional(preferenceValues.suitability),
               shelf: t.Optional(nullable(shelfPatch())),
               editor: t.Optional(nullable(editorPreferenceSchema(true))),
+              sidebar: t.Optional(sidebarSettings),
               notifications: t.Optional(nullable(notificationsPatch())),
             },
             closed,

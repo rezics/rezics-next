@@ -228,11 +228,12 @@ test('installed declarations point SQL imports at .sql.d.ts so a consumer mapper
   ).toEqual([]);
 });
 
-test('the installed package ships application data, voting bounds and question schemas from Kernel source', () => {
+test('the installed package ships sidebar settings, application data, voting bounds and question schemas from Kernel source', () => {
   const sourceRoot = resolve(repository, 'services/kernel/src');
   const packageRoot = resolve(repository, 'packages/client/src/kernel');
   const closure = runtimeClosure();
   expect([...closure.keys()]).toEqual([
+    'access/sidebar-settings.ts',
     'application-data/contract.ts',
     'application-data/game-saves.ts',
     'content/contract/bounds.ts',

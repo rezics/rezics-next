@@ -8,6 +8,7 @@ import {
 } from '@rezics/editor/preferences';
 import type { Pool, PoolClient } from 'pg';
 import { noEffect, runCommand } from '../command/command.ts';
+import { jsonObjectParameter } from '../database/json.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { requestDigest } from '../http/request.ts';
 import type { Access, AccessContext, Actor } from '../request/access.ts';
@@ -21,6 +22,7 @@ import {
   type NotificationsPatch,
   type OptionalNotificationKind,
 } from './notification-kinds.ts';
+import { isSidebarSettings, type SidebarSettings } from './sidebar-settings.ts';
 import allowed from './preferences-notification-allowed.sql';
 import read from './preferences-read.sql';
 import set from './preferences-set.sql';
@@ -99,6 +101,7 @@ export type AccountPreferences = {
   suitability: 'blur' | 'show';
   shelf: Shelf;
   editor: EditorPreferences;
+  sidebar: SidebarSettings | null;
   notifications: Notifications;
   version: number;
 };
@@ -109,6 +112,7 @@ export function DEFAULT_ACCOUNT_PREFERENCES(): Readonly<AccountPreferences> {
       suitability: 'blur',
       shelf: Object.freeze({}),
       editor: Object.freeze({}),
+      sidebar: null,
       notifications: DEFAULT_NOTIFICATIONS,
       version: 0,
     }),
@@ -203,6 +207,7 @@ export type PreferenceChange = {
   suitability?: 'blur' | 'show';
   shelf?: ShelfPatch | null;
   editor?: EditorPreferencePatch | null;
+  sidebar?: SidebarSettings | null;
   notifications?: NotificationsPatch | null;
 };
 
@@ -391,8 +396,10 @@ export async function readAccountPreferences(
   if (route === null) throw new ProblemError('invalid_request');
   const row = await read.run(client, { route, account_id: accountId });
   if (!row) return { ...DEFAULT_ACCOUNT_PREFERENCES(), shelf: {}, notifications: { ...DEFAULT_NOTIFICATIONS } };
+  if (row.sidebar !== null && !isSidebarSettings(row.sidebar)) throw new Error('Invalid stored sidebar settings');
   return {
     ...row,
+    sidebar: row.sidebar,
     spoilerLevel: row.spoilerLevel as 0 | 1 | 2,
     suitability: row.suitability as 'blur' | 'show',
     shelf: row.shelf as Shelf,
@@ -424,6 +431,7 @@ export function createPreferenceCommands(config: { pool: Pool; access: Access; c
         (input.suitability !== undefined && !['blur', 'show'].includes(input.suitability)) ||
         (input.shelf != null && !validShelfPatch(input.shelf)) ||
         (input.editor !== undefined && !validateEditorPreferencePatch(input.editor)) ||
+        (input.sidebar != null && !isSidebarSettings(input.sidebar)) ||
         (input.notifications != null && !validNotificationsPatch(input.notifications)) ||
         Object.keys(input).some(
           (key) =>
@@ -435,6 +443,7 @@ export function createPreferenceCommands(config: { pool: Pool; access: Access; c
               'suitability',
               'shelf',
               'editor',
+              'sidebar',
               'notifications',
             ].includes(key),
         )
@@ -477,6 +486,7 @@ export function createPreferenceCommands(config: { pool: Pool; access: Access; c
             suitability: input.suitability ?? current.suitability,
             shelf,
             editor,
+            sidebar: input.sidebar === undefined ? current.sidebar : input.sidebar,
             notifications:
               input.notifications === undefined
                 ? current.notifications
@@ -490,6 +500,7 @@ export function createPreferenceCommands(config: { pool: Pool; access: Access; c
             next.suitability !== current.suitability ||
             canonical(next.shelf) !== canonical(current.shelf) ||
             canonical(next.editor) !== canonical(current.editor) ||
+            (next.sidebar !== current.sidebar && canonical(next.sidebar) !== canonical(current.sidebar)) ||
             canonical(next.notifications) !== canonical(current.notifications);
           const history = preferenceSubjectScope(route, input.accountId);
           await declareCommandHistory(tx, 'access.account.preferences', {
@@ -504,6 +515,7 @@ export function createPreferenceCommands(config: { pool: Pool; access: Access; c
             suitability: next.suitability,
             shelf: next.shelf,
             editor: next.editor,
+            sidebar: next.sidebar === null ? null : jsonObjectParameter(next.sidebar),
             notifications: notificationOverrides(next.notifications),
             expected_version: input.expectedVersion,
           });

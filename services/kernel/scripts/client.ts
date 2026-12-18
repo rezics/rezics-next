@@ -245,6 +245,7 @@ export function committedDeclarations(): Map<string, string> {
  * Only installed client schema libraries may be imported from outside the closure.
  */
 export const CLIENT_RUNTIME_ENTRIES = [
+  'access/sidebar-settings.ts',
   'application-data/contract.ts',
   'application-data/game-saves.ts',
   'content/contract/bounds.ts',
