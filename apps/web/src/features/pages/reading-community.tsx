@@ -1,4 +1,13 @@
-import { ArrowUpRight, ChevronRight, CircleHelp, LibraryBig, MessagesSquare, Quote, Star } from 'lucide-react';
+import {
+  ArrowUpRight,
+  ChevronRight,
+  CircleHelp,
+  LibraryBig,
+  MessageCircleQuestionIcon,
+  MessagesSquare,
+  Quote,
+  Star,
+} from 'lucide-react';
 import { useId } from 'react';
 import { formatCount } from '../count';
 import { cn } from '@rezics/ui/utils';
@@ -64,23 +73,50 @@ export function ReadingCommunity({
     const preview = threads.find((thread) => thread.title?.trim());
     return [{ ...destination, count, preview }];
   });
-  if (!links.length) return null;
   // A Realm on Questions chooses a publication place. Never infer that choice from a scoped reading.
   const discussion = community?.regions.discussion;
-  const questions =
+  const questionsHref =
     reading.available &&
     discussion?.state === 'ready' &&
     discussion.context.place.kind === 'global' &&
     !navigation.realm &&
-    navigation.base.startsWith(`/${locale}/subjects/${discussion.context.subjectId}/`) ? (
+    navigation.base.startsWith(`/${locale}/subjects/${discussion.context.subjectId}/`)
+      ? subjectUrlForView({ href: navigation.base }, 'questions')
+      : undefined;
+  if (!links.length && !(book && questionsHref)) return null;
+  const questionsLabel = m.subject_questions({}, { locale: locale as never });
+  const questions =
+    !book && questionsHref ? (
       <a
-        href={subjectUrlForView({ href: navigation.base }, 'questions')}
+        href={questionsHref}
         className="inline-flex ui-touch-target min-h-9 max-w-full items-center gap-2 rounded-sm text-sm font-medium wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
       >
         <CircleHelp aria-hidden="true" className="size-4 shrink-0" />
-        {m.subject_questions({}, { locale: locale as never })}
+        {questionsLabel}
       </a>
     ) : null;
+  const bookLinks = [
+    ...links.map(({ view, Icon, tone, count }) => ({
+      view,
+      href: viewNavigationHref(navigation, view),
+      label: labels.names[view],
+      Mark: view === 'reviews' ? Star : Icon,
+      tone,
+      count,
+    })),
+    ...(questionsHref
+      ? [
+          {
+            view: 'questions',
+            href: questionsHref,
+            label: questionsLabel,
+            Mark: MessageCircleQuestionIcon,
+            tone: 'fill-brand/15 text-brand',
+            count: undefined,
+          },
+        ]
+      : []),
+  ];
   return (
     <nav
       data-slot="reading-community"
@@ -94,39 +130,36 @@ export function ReadingCommunity({
       </h2>
       {book ? (
         <ul className="mt-4 grid gap-y-1 @lg:grid-cols-[repeat(auto-fit,minmax(0,1fr))] @lg:gap-5 sm:mt-7">
-          {links.map(({ view, Icon, tone, count }) => {
-            const Mark = view === 'reviews' ? Star : Icon;
-            return (
-              <li key={view} className="min-w-0 only:flex only:flex-wrap only:items-center only:gap-x-8">
-                <a
-                  href={viewNavigationHref(navigation, view)}
-                  data-view={view}
-                  className="group flex min-h-18 min-w-0 items-center gap-4 rounded-md py-2 text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:gap-5"
-                >
-                  <Mark
-                    aria-hidden="true"
-                    className={cn('size-12 shrink-0 sm:size-[4.5rem]', tone)}
-                    strokeWidth={1.4}
-                  />
-                  <span className="min-w-0">
-                    {count && (
-                      <span
-                        data-slot="book-community-count"
-                        className="block font-work-title text-4xl leading-none tabular-nums wrap-anywhere sm:text-6xl"
-                      >
-                        {formatCount(count, locale)}
-                      </span>
-                    )}
-                    <span className="flex items-center gap-1.5 text-sm font-medium wrap-anywhere group-hover:underline group-hover:underline-offset-4">
-                      {labels.names[view]}
-                      <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+          {bookLinks.map(({ view, href, label, Mark, tone, count }) => (
+            <li key={view} className="min-w-0">
+              <a
+                href={href}
+                data-view={view}
+                className="group flex h-full min-h-18 min-w-0 items-center gap-4 rounded-md py-2 text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:gap-5"
+              >
+                <Mark aria-hidden="true" className={cn('size-12 shrink-0 sm:size-[4.5rem]', tone)} strokeWidth={1.4} />
+                <span className="min-w-0">
+                  {count && (
+                    <span
+                      data-slot="book-community-count"
+                      className="block font-work-title text-4xl leading-none tabular-nums wrap-anywhere sm:text-6xl"
+                    >
+                      {formatCount(count, locale)}
                     </span>
+                  )}
+                  <span
+                    className={cn(
+                      'flex items-center gap-1.5 font-medium wrap-anywhere group-hover:underline group-hover:underline-offset-4',
+                      count ? 'text-sm' : 'text-lg sm:text-xl',
+                    )}
+                  >
+                    {label}
+                    <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
                   </span>
-                </a>
-                {view === 'discussion' && questions}
-              </li>
-            );
-          })}
+                </span>
+              </a>
+            </li>
+          ))}
         </ul>
       ) : (
         <ul className="mt-4 grid divide-y divide-border @lg:grid-cols-[repeat(auto-fit,minmax(0,1fr))] @lg:gap-6 @lg:divide-y-0">

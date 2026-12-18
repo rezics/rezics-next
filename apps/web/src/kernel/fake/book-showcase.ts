@@ -419,6 +419,9 @@ export function bookShowcasePage(
             read.place,
             bookReviewEntry(read.threadKind, subject, read.place, options.member, options.limited),
           ),
+          ...(read.threadKind === 'review' && !read.cursor && read.place === GLOBAL
+            ? { reviewTotal: { state: 'exact' as const, value: page.count.value } }
+            : {}),
           ...(read.reviewQuery ? { reviewQuery: read.reviewQuery } : {}),
         },
       };
@@ -691,6 +694,9 @@ export const routes: FakeRoute[] = [
           place,
           bookReviewEntry(kind, subject, place, member, selected.scenario === 'limited'),
         ),
+        ...(kind === 'review' && query.get('reviewTotal') === '1' && !query.get('cursor') && place === GLOBAL
+          ? { reviewTotal: { state: 'exact' as const, value: page.count.value } }
+          : {}),
         ...(reviewQuery ? { reviewQuery } : {}),
       };
     },

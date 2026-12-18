@@ -41,7 +41,18 @@ export const FollowAndBrowse: Story = {
 
     const profile = within(author).getByRole('link', { name: bookAuthor.label });
     await expect(profile).toHaveAttribute('href', expect.stringContaining(bookAuthor.id));
-    await waitFor(() => expect(author.querySelectorAll('[data-slot="book-author-biography"] p')).toHaveLength(3));
+    const more = await within(author).findByText(m.disclosure_more(), { exact: true });
+    await userEvent.click(more);
+    const biography = author.querySelector<HTMLElement>('[data-slot="book-author-biography"]')!;
+    const paragraphs = biography.querySelectorAll('details p');
+    await expect(paragraphs).toHaveLength(3);
+    await expect(paragraphs[0]!.getBoundingClientRect().width).toBeCloseTo(biography.getBoundingClientRect().width);
+    const less = within(biography).getByText(m.disclosure_less(), { exact: true });
+    await expect(less.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      paragraphs[2]!.getBoundingClientRect().bottom,
+    );
+    await userEvent.click(less);
+    await expect(more).toBeVisible();
     await expect(await within(author).findByText(m.book_overview_author_books({ count: '68' }))).toBeVisible();
     await expect(await within(author).findByText(m.book_overview_author_followers({ count: '275' }))).toBeVisible();
     const follow = await within(author).findByRole('button', { name: m.library_follow() });

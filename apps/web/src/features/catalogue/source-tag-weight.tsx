@@ -4,6 +4,7 @@ import type { Stmt } from '../pages/shared';
 
 const WEIGHT = 'rezics:sourceTagWeight';
 const METRIC = 'rezics:sourceTagWeightMetric';
+export const SOURCE_TAG_WEIGHT_PROPERTIES = new Set([WEIGHT, METRIC]);
 const SNAPSHOT = 'rezics:sourceSnapshot';
 const SOURCE_TAG_ID = 'rezics:sourceTagId';
 const VNDB_DOCS = 'https://api.vndb.org/kana#post-vn';

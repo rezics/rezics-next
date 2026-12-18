@@ -153,11 +153,14 @@ export function BookOverviewLead({
       id="subject-identity"
       data-slot="subject-header"
       data-book-lead=""
-      className="relative grid min-w-0 grid-cols-[clamp(5.5rem,25%,8rem)_minmax(0,1fr)] items-start gap-4 lg:grid-cols-[clamp(12rem,23%,15rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10 xl:gap-x-12"
+      className="relative grid min-w-0 grid-cols-[clamp(5.5rem,25%,8rem)_minmax(0,1fr)] items-start gap-4 lg:grid-cols-[clamp(12rem,23%,15rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-1 xl:gap-x-12"
     >
       <div
         data-slot="subject-identity"
-        className={cn('col-start-2 row-start-1 min-w-0 space-y-2 text-start', menu && '[&_h1]:pe-9')}
+        className={cn(
+          'col-start-2 row-start-1 flex min-w-0 flex-col items-start gap-1.5 text-start',
+          menu && '[&_h1]:pe-9',
+        )}
       >
         {identity}
         {menu && (

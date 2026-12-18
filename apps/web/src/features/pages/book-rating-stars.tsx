@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Star } from 'lucide-react';
+import { CircleX, Star } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
@@ -16,17 +16,46 @@ export function bookStarUnits(question: RatingQuestion): number[] | undefined {
   if (choices.every((units) => validRatingUnits(units, question.scale))) return choices;
 }
 
+function bookStars(score: number) {
+  return (score * stars.length) / PUBLIC_RATING_SCALE.max;
+}
+
+export function formatBookRating(score: number, locale: string) {
+  return new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(bookStars(score));
+}
+
 export function bookRatingText(score: number, locale: string) {
-  const options = { locale: locale as never };
-  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-  return m.subject_ratings_yours(
-    {
-      score: m.rating_public_mean(
-        { mean: number.format(score), maximum: number.format(PUBLIC_RATING_SCALE.max) },
-        options,
-      ),
-    },
-    options,
+  return m.subject_ratings_yours({ score: formatBookRating(score, locale) }, { locale: locale as never });
+}
+
+export function BookRatingAverage({
+  mean,
+  locale,
+  compact = false,
+}: {
+  mean: number;
+  locale: string;
+  compact?: boolean;
+}) {
+  const score = formatBookRating(mean, locale);
+  return (
+    <span className={cn('inline-flex items-center tabular-nums', compact ? 'gap-2' : 'gap-3')}>
+      <BookRatingMarks
+        value={bookStars(mean)}
+        className={compact ? 'text-base' : 'gap-[0.25em] text-xl sm:gap-[0.3em] sm:text-[1.8rem]'}
+      />
+      <strong
+        className={cn('font-semibold', !compact && 'font-work-title text-xl sm:text-[1.625rem] sm:leading-[2.3125rem]')}
+      >
+        <span aria-hidden="true">{score}</span>
+        <span className="sr-only">
+          {m.rating_public_mean(
+            { mean: score, maximum: new Intl.NumberFormat(locale).format(stars.length) },
+            { locale: locale as never },
+          )}
+        </span>
+      </strong>
+    </span>
   );
 }
 
@@ -80,14 +109,14 @@ export function BookRatingStars({
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const units = state.kind === 'ready' ? state.units : null;
   const score = units !== null && scale && validRatingUnits(units, scale) ? displayRating(units, scale) : null;
-  const rated = score === null ? 0 : (score * stars.length) / PUBLIC_RATING_SCALE.max;
+  const rated = score === null ? 0 : bookStars(score);
   const label = m.subject_book_rate_label({}, options);
   const marks = stars.map((star) => {
     const choice = choices?.[star - 1];
     const displayed = locked ? rated : (preview ?? rated);
     const portion = Math.max(0, Math.min(1, displayed - star + 1));
     const mark = (
-      <span className="block text-[1.75rem] sm:text-[2rem]">
+      <span className="block text-[1.75rem] sm:text-[2.375rem]">
         <StarMark portion={portion} />
       </span>
     );
@@ -96,7 +125,10 @@ export function BookRatingStars({
         <span
           key={star}
           data-slot="book-rating-star"
-          className="flex aspect-square w-11 min-w-0 shrink items-center justify-center"
+          className={cn(
+            'flex aspect-square w-11 min-w-0 shrink items-center justify-center',
+            portion > 0 && 'text-brand',
+          )}
           aria-hidden="true"
         >
           {mark}
@@ -115,7 +147,7 @@ export function BookRatingStars({
         aria-label={m.subject_book_rate_stars({ stars: number.format(star) }, options)}
         className={cn(
           'h-11 w-11 min-w-0 shrink p-0 text-muted-foreground hover:bg-transparent sm:w-12',
-          portion > 0 && 'text-primary hover:text-primary',
+          portion > 0 && 'text-brand hover:text-brand',
         )}
         onPointerEnter={(event) => {
           if (!locked && event.pointerType === 'mouse') setPreview(star);
@@ -156,20 +188,31 @@ export function BookRatingStars({
           >
             {marks}
           </div>
-          <p className="text-sm text-muted-foreground" role="status">
-            {state.kind === 'unknown'
-              ? m.subject_rating_control_preparing({}, options)
-              : state.kind === 'unavailable'
-                ? m.subject_rating_control_unavailable({}, options)
-                : uncertain || score === null
-                  ? label
-                  : bookRatingText(score, locale)}
-          </p>
-          {state.kind === 'ready' && state.units !== null && onClear && (
-            <Button className="ui-control-sm" type="button" variant="link" size="sm" disabled={locked} onClick={onClear}>
-              {m.subject_rating_control_clear({}, options)}
-            </Button>
-          )}
+          <div className="flex items-center justify-center gap-1">
+            <p className="text-sm" role="status">
+              {state.kind === 'unknown'
+                ? m.subject_rating_control_preparing({}, options)
+                : state.kind === 'unavailable'
+                  ? m.subject_rating_control_unavailable({}, options)
+                  : uncertain || score === null
+                    ? label
+                    : bookRatingText(score, locale)}
+            </p>
+            {state.kind === 'ready' && state.units !== null && onClear && (
+              <Button
+                className="size-8 rounded-full"
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={locked}
+                onClick={onClear}
+                title={m.subject_rating_control_clear({}, options)}
+                aria-label={m.subject_rating_control_clear({}, options)}
+              >
+                <CircleX aria-hidden="true" className="size-4" />
+              </Button>
+            )}
+          </div>
         </>
       )}
     </div>

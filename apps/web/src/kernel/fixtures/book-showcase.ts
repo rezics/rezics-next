@@ -317,6 +317,7 @@ const short = subject(bookShort.id, 'schema:Book', bookShort.label, [bookStateme
 short.descriptions.en = bookShortSynopsis;
 const long = structuredClone(primary);
 long.id = bookLong.id;
+long.statements['schema:contributor'] = long.statements['schema:contributor']!.slice(0, 3);
 for (const row of Object.values(long.statements).flat()) row.id = bookId(assertion++);
 long.statements['schema:abstract']![0]!.value = {
   type: 'value',
@@ -356,6 +357,12 @@ const extraTopics = atlasKeywords.map(([en, traditional, simplified, ja], index)
   labels: { en, 'zh-Hant': traditional, 'zh-Hans': simplified, ja },
 }));
 primary.statements['schema:keywords']!.push(...extraTopics.map(({ id }) => bookStatement('schema:keywords', id)));
+const longTopics = ['Family histories', 'Lighthouses', 'Bookbinding', 'Sea voyages', 'Oral history'].map(
+  (name, index) => subject(bookId(30 + index), 'skos:Concept', name),
+);
+long.statements['schema:keywords']!.push(
+  ...[...extraTopics, ...longTopics].map(({ id }) => bookStatement('schema:keywords', id)),
+);
 primary.statements['wdt:P7937'] = [bookStatement('wdt:P7937', bookId(23))];
 export const bookSubjects: Subject[] = [
   primary,
@@ -383,6 +390,7 @@ export const bookSubjects: Subject[] = [
     labels: { en: 'Bunko novel', 'zh-Hant': '文庫小說', 'zh-Hans': '文库小说', ja: '文庫小説', ko: '문고 소설' },
   },
   ...extraTopics,
+  ...longTopics,
   subject(illustratorRole, 'skos:Concept', 'Illustrator'),
   ...catalogueStressSubjects(digest),
 ];

@@ -1,4 +1,3 @@
-import { ChevronDown } from 'lucide-react';
 import { BookReadActionContext } from '../books/reader/book-read-action-context';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import type { LibraryRestoreInput, LibraryRestoreReceipt } from './entries-read';
@@ -50,7 +49,6 @@ import type {
 } from './subject-slot';
 import {
   SubjectEntryStateReview,
-  bookActionClassName,
   captureEntryStateBasis,
   entryStateBasisMatches,
   type EntryStateConflictIntent,
@@ -2054,7 +2052,7 @@ function SubjectLibrarySlotView({
                 variant="outline"
                 className={
                   bookLayout
-                    ? `${bookActionClassName} border-primary bg-background text-primary hover:bg-primary/5 aria-expanded:bg-primary/5`
+                    ? 'h-11 min-h-11 w-full min-w-0 justify-center rounded-full border-2 border-primary bg-background px-3 py-0 text-center text-primary hover:bg-primary/5 aria-expanded:bg-primary/5'
                     : 'ui-control'
                 }
               >
@@ -2063,7 +2061,6 @@ function SubjectLibrarySlotView({
                 ) : (
                   m.library_subject_add_collection()
                 )}
-                {bookLayout && <ChevronDown aria-hidden="true" className="size-4" />}
               </Button>
             }
             entries={[]}

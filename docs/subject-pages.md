@@ -286,7 +286,7 @@ A readable book puts **Read** beside the shelf-state arrow. Show **Continue read
 or a saved reading position when there is no shelf entry. Open the saved chapter when available, otherwise
 open the first unambiguous chapter. If a choice is needed, select Web in the book's Contents panel. Read
 only publication, checkpoint and first-window metadata before the reader opens a chapter. Without readable
-content, keep the shelf-state control. Keep Add to collection and the reader's rating below it.
+content, keep the shelf-state control. Place a single Add to collection button below it, followed by the reader’s rating.
 
 More → Book language offers admitted synopsis languages and updates the displayed title
 and synopsis without changing the interface locale. Book Overview shows the first ten admitted community reviews in
@@ -313,10 +313,16 @@ admitted window. If the title link is no longer available there, focus returns t
 
 Book Overview leads with the work. Read the synopsis directly below the score without a visible section title.
 Show short prose in full. Fade the last line of a long preview and expand the original document in place.
-Keep evidence, correction advice and sign-in together under the synopsis information control. Show up to six distinct, readable concept
-links in one flat list, applying the reader’s spoiler threshold before selection. More leads to the complete
-tag reader at `/details#work-tags`, where readers can explore facets, weights and further pages. Keep classification tools
-and personal annotation out of the preview. Use this separation for subsequent Subject family redesigns.
+Keep evidence, correction advice and sign-in together under the synopsis information control.
+Use the [shared More and Less pattern](development/feature-design.md#shared-interface-components) for credits
+and tags. Start with three credits. Link to Credits when there are more than eight entries or more than three
+roles and the view is available. About the author spans the section, with Follow at the far end of the author
+row. Show up to three lines of the biography and expand the full text at the same width.
+
+Show up to six distinct, readable concept links in one flat list, applying the reader’s spoiler threshold before
+selection. Expand ordinary tags in place. Link to the full reader at `/details#work-tags` when there are
+more than twelve tags, repeated associations, weights or spoiler qualifiers. Keep classification tools and
+personal annotation out of the preview.
 
 Show an admitted exact word count and named work forms. Keep those forms out of the tag preview.
 Add Web when hosted reading is available. Keep the
@@ -326,12 +332,14 @@ Choose Details from the book’s More menu to view the admitted
 bibliography and edition previews in a dialog. Closing the dialog returns focus to More.
 Book community destinations show the current disclosed count beside a large icon. A terminal initial discussion
 window gives the exact count for that read. A continuation gives a lower bound. The link opens the canonical
-Discussion view for the same place.
+Discussion view for the same place. When available, Questions is a peer of Discussion and Lists, with its own
+icon and link. Show a count only when supplied for that destination.
 
 Show the same five-star control below the cover and in Ratings and Reviews. A signed-in reader can set,
 change or clear one rating from either place. Both controls show the same value, pending state and recovery.
-Signed-out readers return to the same work after signing in. The public average and count remain separate
-beside the title and link to the Reviews view with its distribution.
+Signed-out readers return to the same work after signing in. Show the public average beside five theme-colored
+stars, followed by the rating count and the exact review total for the same unfiltered Global read when available.
+Keep star scores at two decimal places. Link this row to Reviews and its distribution.
 
 Ratings and Reviews uses the same width, heading and spacing as the surrounding Book Overview sections.
 Center the portrait, prompt and actions within the section. Place one **Write a Review** link beside the

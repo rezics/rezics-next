@@ -50,7 +50,6 @@ import { FeedCardHeader } from '../feed/thread-card-menu';
 import { SubjectCommunityInteractions } from './subject-community-interactions';
 import {
   GLOBAL,
-  PUBLIC_RATING_SCALE,
   hasPublicMean,
   suppliedRatingSources,
   type RatingQuestion,
@@ -64,9 +63,51 @@ import {
   RatingsRecoveryContext,
   RatingSourceStatus,
 } from './subject-ratings-view';
-import { useBookAudience } from './book-audience';
-import { BookRatingMarks } from './book-rating-stars';
+import { BookRatingAverage } from './book-rating-stars';
 import { ReadingUpdateContext } from '../../shell/reading-continuity';
+
+export function BookReviewCount({
+  community,
+  reviewNode,
+  subjectId,
+  queryKey,
+  locale,
+}: {
+  community: SubjectCommunity;
+  reviewNode: string;
+  subjectId: string;
+  queryKey: readonly unknown[] | undefined;
+  locale: string;
+}) {
+  const region = community.nodes ? community.nodes[reviewNode] : community.regions.review;
+  const reading = useSubjectCommunityReading({
+    source: community.sourceKey ?? community,
+    descriptor: JSON.stringify([subjectId, community.contextId, reviewNode, locale]),
+    reader: community.reader ?? null,
+    queryKey: queryKey ?? community.queryKey,
+  });
+  if (
+    !reading.available ||
+    region?.state !== 'ready' ||
+    region.context.place.kind !== 'global' ||
+    region.context.subjectId !== subjectId ||
+    region.request?.cursor ||
+    region.request?.reviewQuery
+  )
+    return null;
+  const count = communityWindowCount(region.threads.length, region.next, region.reviewTotal);
+  if (count?.relation !== 'exact') return null;
+  return (
+    <span>
+      {' '}
+      ·{' '}
+      {m.subject_review_profile_reviews(
+        { count: new Intl.NumberFormat(locale).format(count.value) },
+        { locale: locale as never },
+      )}
+    </span>
+  );
+}
 
 export const BookReviewsContext = createContext(false);
 export const SubjectCommunityContext = createContext<SubjectCommunity | undefined>(undefined);
@@ -233,7 +274,6 @@ function BookReviewRatings({
   const figure = sources.global.kind === 'ready' ? sources.global.value : undefined;
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const options = { locale: locale as never };
-  const stars = (headline.mean * 5) / PUBLIC_RATING_SCALE.max;
   if (overviewHref) {
     return status(
       'figure',
@@ -244,10 +284,7 @@ function BookReviewRatings({
         href={overviewHref}
         onClick={starFilter.onClick}
       >
-        <BookRatingMarks value={stars} className="text-base" />
-        <strong>
-          {number.format(headline.mean)}/{number.format(PUBLIC_RATING_SCALE.max)}
-        </strong>
+        <BookRatingAverage mean={headline.mean} locale={locale} compact />
         <span className="text-muted-foreground">{m.subject_ratings_distribution({}, options)} →</span>
       </a>,
     );
@@ -273,15 +310,7 @@ function BookReviewRatings({
       className="max-w-3xl space-y-4 scroll-mt-24"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <p className="flex items-center gap-3 tabular-nums">
-          <BookRatingMarks value={stars} className="text-xl sm:text-2xl" />
-          <strong className="text-xl font-semibold tracking-tight">
-            {m.rating_public_mean(
-              { mean: number.format(headline.mean), maximum: number.format(PUBLIC_RATING_SCALE.max) },
-              options,
-            )}
-          </strong>
-        </p>
+        <BookRatingAverage mean={headline.mean} locale={locale} />
         <p className="text-sm text-muted-foreground tabular-nums">
           {m.work_rating_count({ count: number.format(headline.count) }, options)}
           {reviewTotal === undefined
@@ -615,7 +644,6 @@ export function SubjectCommunityRegion({
   const { FollowTarget } = useSearchLibraryActionHost();
   const verification = useContext(SubjectCommunityVerificationContext);
   const ratingSources = useBookReviewRatingSources();
-  const audience = useBookAudience(subject.id);
   const updatingReading = useContext(ReadingUpdateContext);
   const queryClient = useContext(QueryClientContext);
   const bookReviewPending = updatingReading && bookReviews;
@@ -712,19 +740,12 @@ export function SubjectCommunityRegion({
         : undefined;
   const citedQuestion = threads.find((thread) => thread.card?.citation.state === 'available')?.card?.citation;
   const reviewQuestion = pageQuestion ?? (citedQuestion?.state === 'available' ? citedQuestion.question : undefined);
-  const nativeReviewTotal = region.state === 'ready' ? region.reviewTotal : undefined;
-  const knownReviewTotal =
-    nativeReviewTotal?.state === 'exact'
-      ? nativeReviewTotal.value
-      : nativeReviewTotal === undefined && !region.request?.reviewQuery && region.request?.place === PAGE_GLOBAL_CONTEXT
-        ? audience?.reviewTotal
-        : undefined;
-  const count =
-    bookReviews && !region.request?.cursor && threads.length > 0
-      ? knownReviewTotal !== undefined && knownReviewTotal >= threads.length
-        ? { relation: 'exact' as const, value: knownReviewTotal }
-        : communityWindowCount(threads.length, next, nativeReviewTotal)
+  const total =
+    bookReviews && region.state === 'ready' && !region.request?.cursor
+      ? communityWindowCount(threads.length, next, region.reviewTotal)
       : undefined;
+  const knownReviewTotal = total?.relation === 'exact' ? total.value : undefined;
+  const count = threads.length > 0 ? total : undefined;
   const reactionsAsOf = region.state === 'ready' ? region.reactionsAsOf : null;
   const currentContext = region.state === 'ready' ? region.context : undefined;
   const realmDiscussion = !review && currentContext?.place.kind === 'realm';

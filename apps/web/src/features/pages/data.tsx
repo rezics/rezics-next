@@ -6,6 +6,8 @@ import { ReadingDomainContext } from './reading-overview';
 import { FactRow, FactRows, FactValue } from './fact-rows';
 import { BookOverviewLead, BookPublication, bookCreditProperties } from './book-overview';
 import { cn } from '@rezics/ui/utils';
+import { SOURCE_TAG_WEIGHT_PROPERTIES } from '../catalogue/source-tag-weight';
+import { SubjectListPreview } from './subject-list-preview';
 import { WorkRatingHeadline } from './work-rating-headline';
 import { BookPersonalRating } from './book-ratings-authoring';
 import { ReadingDate } from './reading-date';
@@ -153,7 +155,15 @@ type Options = {
   software?: SoftwareOverviewReading | undefined;
   gameLead?: ReturnType<typeof pageText> | undefined;
   bookLead?:
-    | { audience: ReactNode; body: ReactNode; edition: boolean; menu: ReactNode; showRatings(): void }
+    | {
+        audience: ReactNode;
+        body: ReactNode;
+        creditsHref: string | undefined;
+        reviewCount: ReactNode;
+        edition: boolean;
+        menu: ReactNode;
+        showRatings(): void;
+      }
     | undefined;
   propertyLabels?: Record<string, { labels?: Record<string, string> }> | undefined;
   headerActions?: ReactNode;
@@ -315,7 +325,6 @@ const SOURCE_PREVIEWS = new Set([
   'rezics:editorialNote', 'schema:citation', 'rezics:furtherReading', 'rezics:furtherReadingUrl',
   'schema:url', 'wdt:P973', 'schema:sameAs',
 ]);
-const SOURCE_TAG_WEIGHT_PROPERTIES = new Set(['rezics:sourceTagWeight', 'rezics:sourceTagWeightMetric']);
 
 /** A name compared as written: no case, one space for any run of whitespace. */
 function foldName(text: string): string {
@@ -385,23 +394,27 @@ function bookCreators(read: SubjectRead, options: Options): Creator[] {
   });
 }
 
-function BookByline({ creators, locale }: { creators: Creator[]; locale: string }) {
-  const o = { locale: locale as never };
+function BookByline({
+  creators,
+  locale,
+  creditsHref,
+}: {
+  creators: Creator[];
+  locale: string;
+  creditsHref: string | undefined;
+}) {
+  const roles = new Set(creators.map((creator) => creator.role?.text));
   return (
-    <div data-slot="subject-creators" className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <CreditList creators={creators.slice(0, 3)} />
-      {creators.length > 3 && (
-        <details className="min-w-0 text-sm open:basis-full">
-          <NativeDisclosureSummary
-            className="font-medium text-muted-foreground"
-            moreLabel={m.subject_section_more({ label: m.subject_credits({}, o) }, o)}
-            lessLabel={m.disclosure_show_less({}, o)}
-          />
-          <div className="pt-1">
-            <CreditList creators={creators.slice(3)} />
-          </div>
-        </details>
-      )}
+    <div data-slot="subject-creators" className="flex max-w-full flex-wrap items-baseline gap-x-3 gap-y-1">
+      <SubjectListPreview
+        locale={locale}
+        label={m.subject_credits({}, { locale: locale as never })}
+        count={creators.length}
+        limit={3}
+        fullHref={creators.length > 8 || roles.size > 3 ? creditsHref : undefined}
+      >
+        {(visible) => <CreditList creators={creators.slice(0, visible)} />}
+      </SubjectListPreview>
     </div>
   );
 }
@@ -415,7 +428,7 @@ function CreditList({ creators }: { creators: Creator[] }) {
     else groups.push({ role: creator.role, members: [creator] });
   }
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-base font-medium sm:text-lg">
+    <ul className="contents text-base font-medium sm:text-lg">
       {groups.map(({ role, members }) => (
         <li key={members[0]!.id} className="min-w-0 wrap-anywhere">
           {members.map(({ id, node }, index) => (
@@ -562,8 +575,14 @@ function subjectHeader(
                 {quiet.text}
               </p>
             )}
-            {creators.length > 0 && <BookByline creators={creators} locale={options.locale} />}
-            <WorkRatingHeadline locale={options.locale} showRatings={options.bookLead.showRatings} />
+            {creators.length > 0 && (
+              <BookByline creators={creators} locale={options.locale} creditsHref={options.bookLead.creditsHref} />
+            )}
+            <WorkRatingHeadline
+              locale={options.locale}
+              showRatings={options.bookLead.showRatings}
+              reviewCount={options.bookLead.reviewCount}
+            />
           </>
         }
         cover={

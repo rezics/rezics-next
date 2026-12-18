@@ -33,6 +33,18 @@ export const ExpandLongSynopsis: Story = {
     const title = await canvas.findByRole('heading', { level: 1 });
     await expect(title).toHaveTextContent(bookSummary(bookLong.id, getLocale()).label.value);
     const lead = canvasElement.querySelector<HTMLElement>('[data-book-lead]')!;
+    const creators = lead.querySelector<HTMLElement>('[data-slot="subject-creators"]')!;
+    const toggle = within(creators).getByRole('button');
+    await expect(within(creators).getAllByRole('link')).toHaveLength(3);
+    await userEvent.click(toggle);
+    await expect(within(creators).getAllByRole('link')).toHaveLength(5);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(toggle);
+    await expect(within(creators).getAllByRole('link')).toHaveLength(3);
+    await expect(lead.querySelector('[data-slot="book-tags"] > a')).toHaveAttribute(
+      'href',
+      expect.stringContaining('/details#work-tags'),
+    );
     const rail = lead.querySelector<HTMLElement>('[data-slot="book-cover-rail"]')!;
     const summary = lead.querySelector<HTMLElement>('[data-slot="subject-summary"]')!;
     const bar = tabs(canvasElement);

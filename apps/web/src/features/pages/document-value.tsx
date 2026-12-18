@@ -16,6 +16,7 @@ export function DocumentValue({
   locale,
   labels,
   synopsis,
+  fullWidth = false,
 }: {
   document: DocumentSnapshot;
   lang: string | undefined;
@@ -23,13 +24,15 @@ export function DocumentValue({
   locale?: string;
   labels: ValueLabels;
   synopsis?: boolean;
+  fullWidth?: boolean;
 }) {
   const navigation = useSynopsisFootnotes(locale ?? 'en');
   const disclosure = useContext(ReadingDisclosureScope);
   return (
-    <div lang={lang} className="max-w-prose">
+    <div lang={lang} className={fullWidth ? undefined : 'max-w-prose'}>
       <DocumentBody
         key={disclosure}
+        className={fullWidth ? 'max-w-none' : ''}
         document={document}
         {...(synopsis ? { footnoteNavigation: navigation } : {})}
         {...(locale === undefined ? {} : { locale })}

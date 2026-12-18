@@ -126,6 +126,7 @@ import { BookOverviewTabs, type BookSelection } from './book-overview-tabs';
 import { bookContentsChaptersFragment } from './subject-visit-return';
 import { boundedProfileRelations, profileRelationWindows, type ViewTab } from './views';
 import {
+  BookReviewCount,
   SubjectCommunityContext,
   SubjectCommunityRefreshContext,
   SubjectCommunityVerificationContext,
@@ -1446,6 +1447,16 @@ export function SubjectPage({
   );
   const bookLead = bookParts
     ? {
+        creditsHref: viewHref('credits'),
+        reviewCount: page.community && read && typeof bookReviewNode === 'string' && (
+          <BookReviewCount
+            community={page.community}
+            reviewNode={bookReviewNode}
+            subjectId={read.subject.id}
+            queryKey={communityQueryKey}
+            locale={locale}
+          />
+        ),
         audience: read && <BookReadingStatus subjectId={read.subject.id} locale={locale} />,
         edition: bookEdition,
         showRatings: () => select('overview'),

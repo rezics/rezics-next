@@ -3325,6 +3325,8 @@
   "dependency_unavailable_heading": "服務暫時無法使用",
   "dependency_unavailable_message": "REZICS 的此項服務暫時無法使用。你可以安全地重試頁面，或返回上一頁或首頁。",
   "dependency_unavailable_return": "返回上一頁",
+  "disclosure_less": "收合",
+  "disclosure_more": "更多",
   "disclosure_show_less": "收合",
   "disclosure_show_more": "顯示更多",
   "discover_all_people": "所有人物",

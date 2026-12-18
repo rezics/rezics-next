@@ -65,9 +65,11 @@ For local debugging, previews and Storybook, start with the reported error and e
 is necessary, use an isolated local Chromium or Playwright session. Keep local work out of the shared BrowserOS
 profile. Follow [maximum efficiency mode](delivery.md#maximum-efficiency-mode) when deciding whether to run checks.
 
-Reserve [BrowserOS Neo](https://www.browseros.com/download/) primarily for external platforms that need an
-interactive session, such as sites with anti-bot challenges. Use a task-owned tab, keep one challenge tab if
-human help is needed and close your own tabs when finished. [MCP setup](https://docs.browseros.com/neo/mcp/manual)
+Use the agent’s [BrowserOS Neo](https://www.browseros.com/download/) tools for external sites when provided.
+Otherwise connect directly to the local MCP endpoint (default `http://127.0.0.1:9200/mcp`).
+If the connection fails, start BrowserOS and reconnect.
+
+Use a task-owned tab, keep one challenge tab if human help is needed and close your own tabs when finished. [MCP setup](https://docs.browseros.com/neo/mcp/manual)
 
 ## Skill discovery
 

@@ -74,10 +74,10 @@ export const Home: Story = {
       'href',
       expect.stringMatching(/\/discussion$/),
     );
-    await expect(within(discussion).getByRole('link', { name: m.subject_questions() })).toHaveAttribute(
-      'href',
-      expect.stringMatching(/\/questions$/),
-    );
+    const questions = within(discussion).getByRole('link', { name: m.subject_questions() });
+    await expect(questions).toHaveAttribute('data-view', 'questions');
+    await expect(questions.closest('li')).not.toContainElement(discussion.querySelector('[data-view="discussion"]'));
+    await expect(questions).toHaveAttribute('href', expect.stringMatching(/\/questions$/));
     const bar = context.canvasElement.querySelector<HTMLElement>('[data-slot="view-tabs"]')!;
     await expect(bar.querySelector('a[href$="/questions"]')).toBeNull();
     await expect(bar.scrollWidth).toBeLessThanOrEqual(bar.clientWidth + 1);
@@ -92,8 +92,12 @@ export const Home: Story = {
     await expect(community.querySelector('[data-slot=community-entry-start]')).toBeNull();
     const articles = reviews.getAllByRole('article');
     await expect(articles).toHaveLength(10);
+    const count = new Intl.NumberFormat(getLocale()).format(1 + chamberReviewExamples.length);
+    await expect(context.canvasElement.querySelector('[data-slot="work-rating-headline"]')).toHaveTextContent(
+      m.subject_review_profile_reviews({ count }),
+    );
     await expect(community.querySelector('[data-slot="book-review-window"]')).toHaveTextContent(
-      m.subject_book_review_window({ first: '1', last: '10', count: '10+' }),
+      m.subject_book_review_window({ first: '1', last: '10', count }),
     );
     await expect(community.querySelector('details[open]')).toBeNull();
     const first = within(articles[0]!);
