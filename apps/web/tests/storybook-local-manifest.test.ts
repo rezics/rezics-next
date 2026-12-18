@@ -8,12 +8,6 @@ import { cleanupAll, ownNodeProcess, withCleanup, type ProcessCustody } from './
 
 const root = resolve(import.meta.dir, '../../..');
 type Entry = { id: string; name: string; type: string; title: string; tags: string[]; importPath: string };
-type Component = {
-  id: string;
-  path: string;
-  stories: { id: string; snippet?: string }[];
-  reactDocgen?: { props: Record<string, unknown>; definedInFile: string };
-};
 type Reply = {
   error?: unknown;
   result: {
@@ -52,7 +46,7 @@ async function unusedPort() {
   return address.port;
 }
 
-test('Standalone Web, UI and Launcher catalogues supply local MCP docs and component manifests', async () => {
+test('Standalone Web, UI and Launcher catalogues supply local MCP docs and story examples', async () => {
   for (const { workspace, title, source, overviewHeading, prop, port } of [
     {
       workspace: 'packages/ui',
@@ -182,23 +176,8 @@ test('Standalone Web, UI and Launcher catalogues supply local MCP docs and compo
         expect(tool?.description.length).toBeGreaterThan(20);
         expect(tool?.inputSchema).toBeDefined();
       }
-      const { response, body } = await read('/manifests/components.json', 'components.json');
-      expect(response.headers.get('content-type')).toContain('application/json');
-      const manifest = JSON.parse(body) as { components: Record<string, Component>; meta: { docgen: string } };
-      expect(manifest.meta.docgen).toBe('react-docgen');
-      const components = Object.values(manifest.components);
-      const component = components.find((candidate) => candidate.stories.some((story) => story.id === selected!.id));
-      expect(component?.path).toEndWith(source);
-      const definedInFile = component?.reactDocgen?.definedInFile;
-      expect(definedInFile).toBeDefined();
-      expect(resolve(root, workspace, definedInFile!)).toStartWith(`${root}/${workspace}/src/`);
-      expect(Object.keys(component?.reactDocgen?.props ?? {}).length).toBeGreaterThan(0);
-      // Every manifest-tagged canonical story remains reachable, including nested owner stories.
-      const storyIds = new Set(components.flatMap((candidate) => candidate.stories.map((story) => story.id)));
-      const expected = entries.filter((entry) => entry.type === 'story' && entry.tags.includes('manifest'));
-      expect(expected.length).toBeGreaterThan(workspace === 'apps/launcher' ? 0 : 100);
-      for (const entry of expected) expect(storyIds.has(entry.id), entry.id).toBe(true);
-      stages.push('manifest ready');
+      // Native docgen serves development metadata on demand. Only static builds expose the JSON indexes.
+      const componentId = selected!.id.split('--')[0]!;
       const text = (result: Reply['result']) =>
         result.content
           ?.filter((item) => item.type === 'text')
@@ -207,7 +186,7 @@ test('Standalone Web, UI and Launcher catalogues supply local MCP docs and compo
       const listed = text(
         await rpc('tools/call', { name: 'docs-list', arguments: { withStoryIds: true } }, 'docs-list.txt'),
       );
-      expect(listed).toContain(component!.id);
+      expect(listed).toContain(componentId);
       expect(listed).toContain(selected!.id);
       const overviewId = 'overview--docs';
       expect(index.entries[overviewId]).toMatchObject({ type: 'docs', title: 'Overview' });
@@ -221,11 +200,11 @@ test('Standalone Web, UI and Launcher catalogues supply local MCP docs and compo
       const shown = text(
         await rpc(
           'tools/call',
-          { name: 'docs-show', arguments: { id: component!.id, ...scope('docs-show') } },
+          { name: 'docs-show', arguments: { id: componentId, ...scope('docs-show') } },
           'docs-show.txt',
         ),
       );
-      expect(shown).toContain(component!.id);
+      expect(shown).toContain(componentId);
       expect(shown).toContain(prop);
       const overview = text(
         await rpc(
@@ -243,9 +222,7 @@ test('Standalone Web, UI and Launcher catalogues supply local MCP docs and compo
         ),
       );
       expect(story).toContain(selected!.name);
-      const snippet = component!.stories.find((story) => story.id === selected!.id)?.snippet;
-      expect(snippet?.length).toBeGreaterThan(0);
-      expect(story).toContain(snippet!);
+      expect(story).toMatch(/```[^\n]*\n[\s\S]+?```/);
       stages.push('local MCP component and story selected');
     }, [
       {

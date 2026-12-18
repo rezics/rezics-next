@@ -25,11 +25,10 @@ const testPackage = process.env.REZICS_STORYBOOK_TEST_PACKAGE;
 
 const config: StorybookConfig = {
   framework: { name: '@storybook/react-vite', options: {} },
-  // Match Web's builder docgen and local JSON/MCP configuration.
   features: {
     viewportStoryGlobals: true,
     componentsManifest: true,
-    docgenServer: false,
+    docgenServer: true,
     sidebarOnboardingChecklist: false,
   } as NonNullable<StorybookConfig['features']> & { viewportStoryGlobals: true },
   stories: [

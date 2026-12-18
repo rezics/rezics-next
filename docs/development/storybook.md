@@ -164,10 +164,24 @@ The focused boundary regression is `apps/web/tests/storybook-archive.test.ts`; s
 native product acceptance or visual review.
 
 The [Deploy Storybook workflow](../../.github/workflows/storybook-deploy.yml) publishes on pushes to `dev`. It checks
-out the triggering commit, runs publication on the GitHub runner and verifies the live commit and both public
+out the triggering commit, runs publication on the GitHub runner and verifies the live commit and all three public
 catalogue indexes. Publication retries the live revision read while the new Worker version propagates. Runs publish
 one at a time. If several pushes arrive, a newer pending run can replace an older
 one. The workflow can also be started manually on `dev` with `dry_run` to validate the build and Wrangler packaging.
+
+The full build retains each catalogue's manifest debugger in the local or CI artifact cache under
+`.temp/storybook-artifacts/<identity>/site`. The published copy omits only the three `manifests/components.html`
+debuggers. The Web, UI and Launcher sites serve native v1 indexes and the referenced files under `services/`.
+Keep relative references intact when mounting a child under `/ui/` or `/launcher/`.
+
+Before replacing the output and when reusing an existing site, check every JSON reference in both manifests,
+including its target within the shard. Require extracted props in every catalogue and a story record for
+every manifest-tagged story in its index. Warn at 20 MiB per public file and reject files above the
+[Workers Static Assets limit](https://developers.cloudflare.com/workers/platform/limits/#static-assets) of 25 MiB.
+The build sets `REZICS_STORYBOOK_STATIC_BUILD=1` so the pinned core patch skips recursive file watchers during
+one-shot extraction. On Linux, recursive docgen watchers can exhaust inotify while catalogues share a checkout.
+The same patch uses Storybook's on-demand import and tsconfig checks there. Vite still watches for preview edits.
+Restart the dev server after adding a tsconfig or files discovered only through its include patterns.
 
 The Web and composed UI builds give content-hashed assets a one-year immutable browser cache. The Storybook
 [static headers](../../apps/web/.storybook/public/_headers) apply only to the Vite asset and manager chunk
@@ -241,16 +255,12 @@ and its navigation at both sizes before sharing the captures.
 
 The full index includes all configured stories and docs. Vite transforms preview modules on demand. Track indexing,
 first canvas load, manifest extraction and static build costs separately. `task storybook` defaults to manual review
-for the Web catalogue. It keeps the full index and Vite live updates while skipping per-module prop extraction
-and Storybook's background dependency crawl for Git change status.
-Use `STORYBOOK_REVIEW=0 task storybook` to enable inferred Controls for component API review.
+for the Web catalogue. It keeps native Controls, the full index and Vite live updates while skipping Storybook's
+background dependency crawl for Git change status. Use `STORYBOOK_REVIEW=0 task storybook` to enable that crawl.
 [Vite dev server](https://vite.dev/guide/why)
 
 Web Storybook development prebundles explicit browser dependencies and serves known Web and Auth translation calls
-from their generated message modules. Its pinned React docgen importer skips the generated `m` namespace during
-prop inference. It previously traversed the entire generated message index looking for that runtime namespace.
-React docgen uses Babel's binding analysis to skip assignment scans for constant bindings. If inference exceeds
-the parser's call stack, the builder logs the module and Vite continues compiling it.
+from their generated message modules.
 When changing a prebundle dependency, verify a cold preview alongside the index and check the server log for
 dependency-triggered reloads.
 
@@ -268,36 +278,20 @@ CACHE_DIR="$PWD/.temp/storybook-cache/launcher" bun run --cwd apps/launcher stor
 
 Web, UI and Launcher configure `@storybook/addon-mcp`. Connect using Streamable HTTP to the same worktree catalogue's
 `/mcp`, for example `http://127.0.0.1:16497/mcp`. Initialize, list tools and read their installed descriptions.
-Check each readiness boundary on that server. CLI startup establishes listening, `/index.json` establishes index
-readiness, and a JSON manifest with local components, props and canonical stories establishes metadata readiness.
+Check each readiness boundary on that server. CLI startup establishes listening and `/index.json` lists
+the canonical stories. Call `docs-list` with `withStoryIds: true`, then pass the returned IDs to `docs-show`
+and `docs-show-story`. Check the component props and a story example. Use `storybookId: "local"` when the
+tool exposes it. The focused regression is `apps/web/tests/storybook-local-manifest.test.ts`.
 
-```sh
-curl --fail --show-error --max-time 120 http://127.0.0.1:16497/manifests/components.json
-```
+Web, UI and Launcher use Storybook's native React docgen server with TypeScript 7.1 or newer. Development
+resolves metadata on demand. The JSON manifest endpoints return 404 during development. Inspect the local
+debugger at `/manifests/components.html` or follow the references in a static build's `manifests/components.json`
+and `manifests/docs.json`. The full manifest format is owned by Storybook. Keep one source of API documentation
+for a shared component ID and declare named subcomponents for distinct APIs used by the same example.
+[TypeScript integration](https://storybook.js.org/docs/configure/integration/typescript) and
+[Storybook manifests](https://storybook.js.org/docs/ai/reference/manifests).
 
-The canonical story index is at `http://127.0.0.1:16497/index.json`. For metadata, call `docs-list` with
-`withStoryIds: true`. Pass returned IDs to `docs-show` or `docs-show-story`. If supported, use
-`storybookId: "local"` for local component and story reads.
-
-Web, UI and Launcher enable `componentsManifest` and use `docgenServer: false` with an explicit `react-docgen` dependency.
-Storybook 11 no longer installs builder docgen by default. The pinned renderer is patched to resolve JSX imports first,
-then extract props only for the selected component and declared subcomponents. Other JSX imports remain available
-for source examples without generating unused API payloads. This retains the complete catalogue, source imports,
-stories and docs. The JSON manifest reports `meta.docgen: "react-docgen"`.
-When multiple files share a canonical component ID, its API still comes from Storybook's selected file; the patch
-also merges the other files' story examples under that ID instead of dropping them. Canonical IDs stay unchanged.
-The patch is registered in the root `patchedDependencies`; remove it when upstream defers incidental JSX prop
-extraction and retains every source file's stories for shared IDs. The focused default-composition regression is
-`apps/web/tests/storybook-local-manifest.test.ts`.
-Do not enable `experimentalReactComponentMeta` with the pinned TypeScript 7 package: it lacks the legacy compiler
-API (`ts.sys`) required by the pinned component-meta generator, which otherwise returns component errors without
-props. Neither server-side docgen nor that experimental flag provides a working substitute with these pins.
-A pinned Storybook core patch completes legacy manifest writes before the static preview that consumes them.
-The static Web preview reuses those extracted props for its declared components rather than traversing all
-Vite modules with builder-side docgen. The screenshot test build skips component manifests and prop extraction because
-it captures the rendered stories. Builder-side docgen is deprecated for Storybook 12; revisit these flags when upgrading.
-
-Keep one server per catalogue, one outstanding request per endpoint and matching MCP, manifest and source identities.
+Keep one server per catalogue, one outstanding request per endpoint and matching MCP, story and source identities.
 Use a different unused port for a separate check. Keep owned handles, logs, endpoints and terminal results in `.temp/`.
 After a read timeout, inspect the terminal error and existing server log before another request. An empty response
 leaves readiness unknown. JSON-RPC errors and `isError: true` are tool failures even with HTTP 200.

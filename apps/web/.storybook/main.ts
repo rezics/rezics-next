@@ -12,7 +12,6 @@ import { appMessagePlugin } from '../scripts/paraglide-vite.ts';
 import { webViteWalkClientOptimizeDeps } from '../tests/support/vite-dep-cache.ts';
 import { childCatalogues } from './catalogues.ts';
 import { browserRoutes } from './browser-routes.ts';
-import { staticDocgen } from './static-docgen.ts';
 import { storyKernelOrigin } from './kernel-origin.ts';
 import { privacyContactPreview } from './privacy-contact-preview.ts';
 
@@ -52,16 +51,14 @@ const config: StorybookConfig = {
     name: '@storybook/react-vite',
     options: { builder: { viteConfigPath: null } },
   },
-  // Keep builder docgen while the workspace uses the TypeScript 7 beta.
   features: {
     viewportStoryGlobals: true,
     componentsManifest: !testBuild && !scopedReview,
-    docgenServer: false,
+    docgenServer: true,
     sidebarOnboardingChecklist: false,
   } as NonNullable<StorybookConfig['features']> & {
     viewportStoryGlobals: true;
   },
-  ...(scopedReview ? { typescript: { reactDocgen: false } } : {}),
   stories: achievementReview
     ? ['./private/achievements.stories.tsx']
     : zonesReview
@@ -143,29 +140,21 @@ const config: StorybookConfig = {
     },
     { from: './media', to: '/media' },
   ],
-  async viteFinal(config, { configType, outputDir }) {
+  async viteFinal(config, { configType }) {
     config.define = {
       ...config.define,
       'import.meta.env.REZICS_STORYBOOK_KERNEL_ORIGIN': JSON.stringify(storyKernelOrigin),
     };
-    const staticOutput = configType === 'PRODUCTION' ? outputDir : undefined;
     const development = configType === 'DEVELOPMENT';
-    const review = development && (scopedReview || process.env.STORYBOOK_REVIEW === '1');
     const storyPlugins = (plugins: typeof config.plugins): typeof config.plugins =>
       plugins?.flatMap((plugin) =>
         Array.isArray(plugin)
           ? storyPlugins(plugin)
-          : plugin &&
-              typeof plugin === 'object' &&
-              'name' in plugin &&
-              (/cloudflare|tanstack/.test(String(plugin.name)) ||
-                ((staticOutput || review) && plugin.name === 'storybook:react-docgen-plugin'))
+          : plugin && typeof plugin === 'object' && 'name' in plugin && /cloudflare|tanstack/.test(String(plugin.name))
             ? []
             : [plugin],
       ) ?? [];
     config.plugins = storyPlugins(config.plugins) ?? [];
-    // The static build already extracts component props for its JSON manifest.
-    if (staticOutput && !testBuild && !scopedReview) config.plugins.unshift(staticDocgen(staticOutput));
     // Run before React transforms; this allocates no Start/Cloudflare runtime or route watcher.
     config.plugins.unshift(await browserRoutes(app));
     if (!scopedReview) config.plugins.push(privacyContactPreview());

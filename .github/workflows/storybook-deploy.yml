@@ -68,5 +68,8 @@ jobs:
           for index in index.json ui/index.json launcher/index.json; do
             curl --fail --silent --show-error --max-time 30 "https://storybook.rezics.com/$index" |
               jq --exit-status '.entries | type == "object" and length > 0' > /dev/null
-            echo "Verified $index"
+            manifest="${index%index.json}manifests/components.json"
+            curl --fail --silent --show-error --max-time 30 "https://storybook.rezics.com/$manifest" |
+              jq --exit-status '.v == 1 and (.components | type == "object" and length > 0)' > /dev/null
+            echo "Verified $index and $manifest"
           done

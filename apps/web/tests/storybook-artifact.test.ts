@@ -1,7 +1,17 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  truncateSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import { checkStorybookSite, stageStorybookSite } from '../scripts/storybook-publication.ts';
 import {
   createStorybookArtifactStore,
   readStorybookArtifactIdentity,
@@ -44,6 +54,7 @@ test.each([
   'scripts/paraglide-filesystem.ts',
   'fixtures/literature/classics.json',
   'apps/launcher/src/renderer/installed-games.stories.tsx',
+  'apps/web/scripts/storybook-publication.ts',
 ])('%s invalidates only the Storybook artifacts that use it', async (input) => {
   const { directory } = temporaryStore();
   try {
@@ -54,6 +65,7 @@ test.each([
       'apps/web/scripts/storybook-build.ts',
       'apps/web/scripts/storybook-build-cleanup.ts',
       'apps/web/scripts/storybook-build-output.ts',
+      'apps/web/scripts/storybook-publication.ts',
       'scripts/paraglide-filesystem.ts',
       input,
     ]) {
@@ -66,7 +78,8 @@ test.each([
     await writeFile(join(directory, input), 'changed');
     const changed = await Promise.all(modes.map((mode) => readStorybookArtifactIdentity(directory, mode, {})));
     expect(changed[0]).not.toBe(initial[0]);
-    if (input.startsWith('apps/launcher/')) expect(changed[1]).toBe(initial[1]);
+    if (input.startsWith('apps/launcher/') || input.endsWith('storybook-publication.ts'))
+      expect(changed[1]).toBe(initial[1]);
     else expect(changed[1]).not.toBe(initial[1]);
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -188,5 +201,52 @@ test('a failed construction removes its reservation so the next request can reco
     expect((await Bun.file(join(temporary.directory, 'artifacts', key, 'artifact.json')).json()).identity).toBe(key);
   } finally {
     rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test('publication keeps local debuggers private and rechecks oversized assets and broken shards on reuse', () => {
+  const { directory } = temporaryStore();
+  const source = join(directory, 'raw');
+  const output = join(directory, 'public');
+  try {
+    for (const id of ['', 'ui', 'launcher']) {
+      const root = join(source, id);
+      mkdirSync(join(root, 'manifests'), { recursive: true });
+      mkdirSync(join(root, 'services'), { recursive: true });
+      writeFileSync(join(root, 'manifests/components.html'), 'diagnostics');
+      const story = { id: 'sample--one', type: 'story', tags: ['manifest'] };
+      writeFileSync(join(root, 'index.json'), JSON.stringify({ entries: { [story.id]: story } }));
+      writeFileSync(join(root, 'manifests/docs.json'), JSON.stringify({ v: 1, docs: {} }));
+      const ref = { $ref: '../services/sample.json#/components/sample' };
+      writeFileSync(
+        join(root, 'manifests/components.json'),
+        JSON.stringify({ v: 1, components: { sample: { docgen: ref } } }),
+      );
+      const sample = { reactComponentMeta: { props: { label: {} } }, stories: { [story.id]: story } };
+      writeFileSync(join(root, 'services/sample.json'), JSON.stringify({ components: { sample } }));
+    }
+    stageStorybookSite(source, output);
+    for (const id of ['', 'ui', 'launcher']) {
+      expect(existsSync(join(source, id, 'manifests/components.html'))).toBe(true);
+      expect(existsSync(join(output, id, 'manifests/components.html'))).toBe(false);
+    }
+    const asset = join(output, 'ui/large.js');
+    writeFileSync(asset, '');
+    truncateSync(asset, 25 * 1024 * 1024);
+    const warnings: string[] = [];
+    checkStorybookSite(output, (message) => warnings.push(message));
+    expect(warnings[0]).toContain('large.js');
+    truncateSync(asset, 25 * 1024 * 1024 + 1);
+    expect(() => checkStorybookSite(output)).toThrow('large.js');
+    rmSync(asset);
+    const shard = join(output, 'launcher/services/sample.json');
+    const data = JSON.parse(readFileSync(shard, 'utf8'));
+    data.components.sample.stories = { 'sample--other': {} };
+    writeFileSync(shard, JSON.stringify(data));
+    expect(() => checkStorybookSite(output)).toThrow('sample--one');
+    writeFileSync(shard, JSON.stringify({ components: {} }));
+    expect(() => checkStorybookSite(output)).toThrow('Unresolved Storybook reference');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });

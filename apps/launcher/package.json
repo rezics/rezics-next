@@ -58,7 +58,6 @@
     "lucide-react": "1.94.0",
     "playwright": "1.66.1",
     "react": "19.3.1",
-    "react-docgen": "8.0.5",
     "react-dom": "19.3.1",
     "storybook": "11.0.7",
     "tailwindcss": "4.3.5",

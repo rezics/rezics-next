@@ -16,7 +16,7 @@ const config: StorybookConfig = {
   features: {
     viewportStoryGlobals: true,
     componentsManifest: !process.argv.includes('--test'),
-    docgenServer: false,
+    docgenServer: true,
     sidebarOnboardingChecklist: false,
   } as NonNullable<StorybookConfig['features']> & { viewportStoryGlobals: true },
   core: { disableTelemetry: true },

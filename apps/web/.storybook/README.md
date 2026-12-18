@@ -10,7 +10,7 @@ Web can run alone. Set the matching URL on Web when using a different loopback p
 | Launcher | `task storybook:launcher` | 6008 | `/launcher/` | `STORYBOOK_LAUNCHER_URL` |
 
 The full build uses relative refs and includes each index once. Each standalone server has its own preview,
-styles, component manifest and local story IDs.
+styles, component metadata and local story IDs.
 
 The Web manager forwards the user's toolbar globals to each ready child preview, including on direct links.
 Use the preview locale for interface copy. Keep authored content, explicit language examples and custom
@@ -24,11 +24,10 @@ and the preview uses Auth's unavailable state for an unconfigured contact addres
 Page-only acceptance sets `STORYBOOK_DISABLE_COMPONENT_REF=1` to exercise the Web page catalogue without requiring
 either child catalogue. Ordinary local review keeps both references enabled.
 
-For an isolated worktree dev server, its local `/mcp` connection and component manifest, follow
+For an isolated worktree dev server, its local `/mcp` connection and native docgen, follow
 [Agent access](../../../docs/development/storybook.md#agent-access). The web preview supplies missing connected-story
-query context while preserving page and per-story providers. The catalogues use the React docgen manifest
-generator with deferred prop extraction for selected components. Server startup, index readiness and manifest readiness are
-separate stages; select canonical component/story IDs through the installed MCP documentation tools.
+query context while preserving page and per-story providers. Use the installed MCP documentation tools
+to check metadata readiness and select canonical component and story IDs.
 
 The previews leave the initial viewport unset so Storybook opens at its responsive default. Viewport options are
 manual choices; do not initialize an unregistered `responsive` option, which the installed Storybook resolves through
@@ -70,18 +69,18 @@ recreate the review. For a change review, run `stories changed` after the final 
 `stories find-by-component --input '{"componentPaths":["/absolute/source/file.tsx"],"maxDistance":3}'`
 to trace a component left out of the result. For an offline UI lookup, run
 `"$sb" tools --no-attach --cwd packages/ui stories changed --since <base-ref>` from the repository root with your
-review's base ref. Web's fast `STORYBOOK_REVIEW=1` mode skips the live change scan and builder prop inference.
+review's base ref. Web's fast `STORYBOOK_REVIEW=1` mode skips the live change scan.
 Check the named consumer stories against the index when a graph lookup leaves gaps.
 
 For MCP, initialize the same dev server's `/mcp` endpoint and run `tools/list`. The pinned addon advertises
 `docs-list`, `docs-show`, `docs-show-story`, `stories-preview`, `stories-changed`,
 `stories-find-by-component`, `review-create` and `test-run`. Tool discovery is separate from tool readiness.
-Start the target child first and check that `/iframe.html` and `/index.json` respond before starting Web. Check UI's
-`/manifests/components.json` before asking Web for composed docs. In a composed MCP response,
+Start the target child first. Check its `/iframe.html`, `/index.json` and a local `docs-show` call before
+asking Web for composed docs. In a composed MCP response,
 use the source ID returned by `docs-list` in the `storybookId` field for a follow-up read. The Web manager adds `ui_` or `launcher_` to composed browser URLs.
 Use the original story ID with the child CLI, MCP server and index.
-If a composed read times out while extracting Web metadata, read `/manifests/components.json` directly to
-verify local metadata readiness. For Web-only MCP reads, start Web with `STORYBOOK_DISABLE_COMPONENT_REF=1`.
+For Web-only MCP reads, start Web with `STORYBOOK_DISABLE_COMPONENT_REF=1`. The development server generates
+docs on demand and returns 404 for the static JSON manifests.
 
 Use **Measure** and **Outline** for layout inspection, the **Accessibility** panel and vision filter for
 accessibility review, and **Interactions** to inspect play steps. UI Docs show example source next to each
@@ -290,6 +289,10 @@ The build generates web fixtures and route output, then builds all three catalog
 Paraglide output. It uses recorded or fake responses only. The accessibility probe remains excluded. The output is
 `apps/web/storybook-static/`; `build.json` records the full commit SHA, Storybook version and UTC build time. The
 manager title displays the short commit and build time. The build reports its total bytes and elapsed time.
+
+Each catalogue publishes its v1 manifest and referenced service files. Read the full manifest debugger locally
+at `/manifests/components.html` on the corresponding dev server or in that catalogue's raw build cache.
+[Publication checks](../../../docs/development/storybook.md#publication-transport) apply to cold and reused builds.
 
 The deployment command prepares and validates a single static artifact before uploading it.
 

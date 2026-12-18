@@ -1,8 +1,9 @@
-import { cpSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { childCatalogues, staticCatalogueUrls } from '../.storybook/catalogues.ts';
 import { cleanupStorybookUiOutput } from './storybook-build-cleanup.ts';
+import { checkStorybookSite, stageStorybookSite } from './storybook-publication.ts';
 import { formatBuildOutput } from './storybook-build-output.ts';
 import { routeWebCheck, workspacePath } from './check-placement.ts';
 import { operatorEntry } from './operator-entry.ts';
@@ -39,13 +40,6 @@ type BuildMetadata = {
     acceptance: 'deferred';
   };
 };
-
-function bytesIn(path: string): number {
-  return readdirSync(path).reduce((bytes, name) => {
-    const child = join(path, name);
-    return bytes + (statSync(child).isDirectory() ? bytesIn(child) : statSync(child).size);
-  }, 0);
-}
 
 function run(command: string[], cwd: string, env: Record<string, string | undefined> = {}) {
   const environment = { ...process.env, ...env };
@@ -126,6 +120,7 @@ async function build(): Promise<void> {
   const startedAt = Date.now();
   const existing = outputMatches(identity);
   if (existing) {
+    const bytes = checkStorybookSite(output);
     const { publication: previousPublication, ...existingMetadata } = existing;
     if (
       existing.commit !== commit ||
@@ -140,7 +135,6 @@ async function build(): Promise<void> {
         ...(publication === undefined ? {} : { publication }),
       });
     }
-    const bytes = bytesIn(output);
     console.log(
       `Storybook artifact ${identity} reused (${bytes} bytes; nested work 0 build, 1 reuse; ${((Date.now() - startedAt) / 1000).toFixed(1)} s).`,
     );
@@ -157,10 +151,11 @@ async function build(): Promise<void> {
       let buildError: unknown;
       try {
         run(['bun', 'run', 'generate'], app);
+        const staticEnvironment = { REZICS_STORYBOOK_STATIC_BUILD: '1' };
         run(
           ['./node_modules/.bin/storybook', 'build', '--quiet', '--config-dir', '.storybook', '--output-dir', site],
           app,
-          { ...staticCatalogueUrls, STORYBOOK_DISABLE_COMPONENT_REF: '0' },
+          { ...staticEnvironment, ...staticCatalogueUrls, STORYBOOK_DISABLE_COMPONENT_REF: '0' },
         );
         for (const { id, workspace } of childCatalogues) {
           const destination = join(site, id);
@@ -175,6 +170,7 @@ async function build(): Promise<void> {
               destination,
             ],
             join(root, workspace),
+            staticEnvironment,
           );
           // The composed manager probes the legacy index and metadata URLs as well as index.json.
           cpSync(join(destination, 'index.json'), join(destination, 'stories.json'));
@@ -211,7 +207,7 @@ async function build(): Promise<void> {
   const cleanupFailures: unknown[] = [];
   try {
     mkdirSync(dirname(output), { recursive: true });
-    cpSync(artifact.site, publicationDirectory, { recursive: true });
+    stageStorybookSite(artifact.site, publicationDirectory);
     writeBuildMetadata(publicationDirectory, {
       commit,
       storybookVersion: version,
@@ -220,6 +216,7 @@ async function build(): Promise<void> {
       artifactBytes: artifact.bytes,
       ...(publication === undefined ? {} : { publication }),
     });
+    checkStorybookSite(publicationDirectory);
     await publishStorybookDirectory(publicationDirectory, output);
   } catch (error) {
     publicationFailed = true;

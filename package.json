@@ -19,9 +19,6 @@
   },
   "patchedDependencies": {
     "storybook@11.0.7": "patches/storybook@11.0.7.patch",
-    "@storybook/react@11.0.7": "patches/@storybook%2Freact@11.0.7.patch",
-    "@storybook/react-vite@11.0.7": "patches/@storybook%2Freact-vite@11.0.7.patch",
-    "react-docgen@8.0.5": "patches/react-docgen@8.0.5.patch",
     "@dbos-inc/dbos-sdk@5.8.0": "patches/@dbos-inc%2Fdbos-sdk@5.8.0.patch",
     "@better-auth/oauth-provider@1.8.0-beta.3": "patches/@better-auth%2Foauth-provider@1.8.0-beta.3.patch",
     "elysia@2.0.0-rc.6": "patches/elysia@2.0.0-rc.6.patch",
