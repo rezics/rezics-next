@@ -68,7 +68,7 @@ function CatalogueFileRecoveryStory({ reject = false }: { reject?: boolean }) {
 }
 
 const meta = {
-  title: 'Subjects/Sources/Catalogue File Recovery',
+  title: 'Subjects/Sources/Catalogue File Detail Recovery',
   id: 'pages-subjects-catalogue-file-details-recovery',
   component: CatalogueFileRecoveryStory,
   parameters: {

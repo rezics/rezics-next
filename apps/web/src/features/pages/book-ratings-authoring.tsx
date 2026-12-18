@@ -1,7 +1,9 @@
 import { createContext, useContext, useId, type ReactNode } from 'react';
+import { UserRound } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { m } from '../../paraglide/messages.js';
 import { coverSrc } from '../../media/cover-src';
+import { ReadingDomainContext } from './reading-overview';
 import { BookRatingStars } from './book-rating-stars';
 import { OverviewSection } from './overview-section';
 import { SubjectRatingControl } from './rating-control';
@@ -30,19 +32,23 @@ type BookRatingsAuthoringProps = {
 };
 
 /** Public identity already admitted by the community read. Never request a profile for this prompt. */
-function ReaderPortrait({ src }: { src?: string | undefined }) {
+function ReviewerPortrait({ src, literary }: { src?: string | undefined; literary: boolean }) {
   return (
     <Avatar aria-hidden="true" className="size-14 after:hidden">
       {src && <AvatarImage src={src} alt="" loading="lazy" />}
       <AvatarFallback className="overflow-hidden bg-muted text-muted-foreground">
-        <svg viewBox="0 0 80 80" fill="currentColor" className="size-full" aria-hidden="true">
-          <circle cx="40" cy="26" r="14" />
-          <path d="M10 74c1-14 7-24 17-30l13 6 13-6c10 6 16 16 17 30z" />
-          <g stroke="var(--muted)" strokeWidth="3" strokeLinejoin="round">
-            <path d="M40 51Q30 43 15 43v24q15 0 25 8 10-8 25-8V43q-15 0-25 8Z" />
-            <path d="M40 51v24" />
-          </g>
-        </svg>
+        {literary ? (
+          <svg viewBox="0 0 80 80" fill="currentColor" className="size-full" aria-hidden="true">
+            <circle cx="40" cy="26" r="14" />
+            <path d="M10 74c1-14 7-24 17-30l13 6 13-6c10 6 16 16 17 30z" />
+            <g stroke="var(--muted)" strokeWidth="3" strokeLinejoin="round">
+              <path d="M40 51Q30 43 15 43v24q15 0 25 8 10-8 25-8V43q-15 0-25 8Z" />
+              <path d="M40 51v24" />
+            </g>
+          </svg>
+        ) : (
+          <UserRound className="size-8" aria-hidden="true" />
+        )}
       </AvatarFallback>
     </Avatar>
   );
@@ -162,6 +168,7 @@ export function BookRatingsAuthoring(props: BookRatingsAuthoringProps) {
   const options = { locale: props.locale as never };
   const review = useBookReviewEntry(props);
   const rating = useContext(BookRatingContext);
+  const literary = useContext(ReadingDomainContext) === 'book';
   if (!rating && !review) return null;
   return (
     <OverviewSection
@@ -169,13 +176,13 @@ export function BookRatingsAuthoring(props: BookRatingsAuthoringProps) {
       data-slot="book-ratings-authoring"
       tabIndex={-1}
       headingId={headingId}
-      title={m.subject_book_ratings_authoring({}, options)}
+      title={literary ? m.subject_book_ratings_authoring({}, options) : m.work_ratings_title({}, options)}
       className="scroll-mt-32"
     >
       <div className="flex min-w-0 flex-col items-center gap-3 text-center">
-        <ReaderPortrait src={review?.portrait} />
+        <ReviewerPortrait src={review?.portrait} literary={literary} />
         <h3 className="text-xl leading-snug font-semibold tracking-tight text-balance wrap-anywhere sm:text-2xl">
-          {m.subject_book_review_prompt({}, options)}
+          {literary ? m.subject_book_review_prompt({}, options) : m.work_review_prompt({}, options)}
         </h3>
         <div
           data-slot="book-ratings-actions"

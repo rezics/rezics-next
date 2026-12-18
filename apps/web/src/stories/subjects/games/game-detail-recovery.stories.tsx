@@ -56,7 +56,7 @@ function RecoveryExample({ scenario = 'inspection' }: { scenario?: Scenario }) {
   );
 }
 const meta = {
-  title: 'Subjects/Games/Recovery',
+  title: 'Subjects/Games/Game Detail Recovery',
   id: 'pages-catalogue-game-facts-recovery',
   component: RecoveryExample,
   parameters: {

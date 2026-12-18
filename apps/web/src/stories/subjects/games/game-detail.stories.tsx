@@ -24,7 +24,7 @@ function GameDetailStory({ scenario = 'work' }: { scenario?: GameExample }) {
   );
 }
 const meta = {
-  title: 'Subjects/Games/Game Facts',
+  title: 'Subjects/Games/Game Detail Sections',
   tags: ['api-owner'],
   id: 'pages-catalogue-game-facts',
   component: GameDetailStory,

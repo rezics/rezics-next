@@ -63,6 +63,7 @@ import {
   RatingsRecoveryContext,
   RatingSourceStatus,
 } from './subject-ratings-view';
+import { ReadingDomainContext } from './reading-overview';
 import { BookRatingAverage } from './book-rating-stars';
 import { ReadingUpdateContext } from '../../shell/reading-continuity';
 
@@ -112,6 +113,12 @@ export function BookReviewCount({
 }
 
 export const BookReviewsContext = createContext(false);
+
+function useLiteraryReviews() {
+  const fullView = useContext(BookReviewsContext);
+  const domain = useContext(ReadingDomainContext);
+  return fullView || domain === 'book';
+}
 export const SubjectCommunityContext = createContext<SubjectCommunity | undefined>(undefined);
 export const SubjectCommunityVerificationContext = createContext<VerificationConfig | undefined>(undefined);
 export const SubjectCommunityRefreshContext = createContext<(() => Promise<void>) | undefined>(undefined);
@@ -396,6 +403,7 @@ export function BookWriteReviewLink({
   guest: boolean;
   current: () => boolean;
 }) {
+  const literary = useLiteraryReviews();
   const router = useRouter({ warn: false });
   const options = { locale: locale as never };
   const composer = subjectPublicationHref({
@@ -417,7 +425,7 @@ export function BookWriteReviewLink({
         else if (!guest) followBookReviewLink(router, true, event);
       }}
     >
-      {m.subject_book_review_write({}, options)}
+      {literary ? m.subject_book_review_write({}, options) : m.subject_community_review({}, options)}
     </a>
   );
 }
@@ -724,10 +732,13 @@ export function SubjectCommunityRegion({
   }, [bookReviews, paged, currentHref, reading.key, reading.available, router]);
   const review = kind === 'review';
   // One invitation belongs beside the rating on Overview or beside the heading on full Reviews.
+  const literary = useLiteraryReviews();
   const bookEntry = bookReviews ? bookReviewEntry(region, community?.reader, reading.signedIn) : undefined;
   const title =
     bookReviews && !paged
-      ? m.subject_book_community_reviews({}, options)
+      ? literary
+        ? m.subject_book_community_reviews({}, options)
+        : m.work_reviews_heading({}, options)
       : review
         ? m.subject_reviews({}, options)
         : m.subject_discussion({}, options);
@@ -855,7 +866,7 @@ export function SubjectCommunityRegion({
       )}
       {bookReviews && count && (
         <p data-slot="book-review-window" className="text-sm text-muted-foreground tabular-nums">
-          {m.subject_book_review_window(
+          {(literary ? m.subject_book_review_window : m.work_review_window)(
             {
               first: new Intl.NumberFormat(locale).format(1),
               last: new Intl.NumberFormat(locale).format(rows.length),
@@ -1064,7 +1075,11 @@ export function SubjectCommunityRegion({
           href={href}
           onClick={(event) => followBookReviewLink(router, true, event)}
         >
-          {next ? m.subject_book_more_reviews({}, options) : m.home_see_all({}, options)}
+          {next
+            ? literary
+              ? m.subject_book_more_reviews({}, options)
+              : m.work_reviews_more({}, options)
+            : m.home_see_all({}, options)}
         </a>
       )}
       {next && !compact && (
