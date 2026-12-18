@@ -71,6 +71,10 @@ const relationSurface = [
 ].join(' ');
 
 type Snak = RelationDraft['qualifiers'][number];
+const sourceSpoiler = (relation: string, qualifier: RelationQualifier) =>
+  (relation === 'schema:citation' || relation === 'rezics:furtherReading') &&
+  qualifier.id === 'rezics:spoilerLevel' &&
+  qualifier.datatype === 'quantity';
 type CompositionCloseDecision = { active: () => boolean; close: () => void };
 type DraftTrigger = Pick<HTMLElement, 'ownerDocument' | 'isConnected' | 'focus'>;
 export { QualifierInput };
@@ -461,7 +465,9 @@ function RelationEditorLive({
           (part.value.type !== 'value' || !purchaseDestination(part.value.content)),
       ));
   const qualifierAvailable = (definition: RelationQualifier) =>
-    ['string', 'external-id', 'url', 'wikibase-item'].includes(definition.datatype) &&
+    (['string', 'external-id', 'url', 'wikibase-item'].includes(definition.datatype) ||
+      (sourceSpoiler(draft.property.id, definition) &&
+        !draft.qualifiers.some((part) => part.property.id === definition.id))) &&
     draft.qualifiers.length < 16 &&
     !listingQualifiers?.has(definition.id) &&
     (!composition ||
@@ -717,7 +723,9 @@ function RelationEditorLive({
       return;
     const snak: Snak = {
       property: { id: qualifierDefinition.id, data_type: qualifierDefinition.datatype },
-      value: { type: 'value', content: '' },
+      value: sourceSpoiler(field.id, qualifierDefinition)
+        ? { type: 'value', content: { amount: '+2', unit: '1' } }
+        : { type: 'value', content: '' },
     };
     edit({ ...draft, qualifiers: [...draft.qualifiers, snak] });
     setQualifierChoice(undefined);
@@ -1761,6 +1769,8 @@ function RelationEditorLive({
                                   >
                                     <QualifierInput
                                       definition={field.qualifiers.find((item) => item.id === snak.property.id)}
+                                      relation={field.id}
+                                      locale={locale}
                                       snak={snak}
                                       index={identity}
                                       label={name(snak.property.id)}
@@ -2311,6 +2321,8 @@ function RelationEditorLive({
 
 function QualifierInput({
   definition,
+  relation,
+  locale,
   snak,
   index,
   label,
@@ -2323,6 +2335,8 @@ function QualifierInput({
   onChange,
 }: {
   definition: RelationQualifier | undefined;
+  relation?: string;
+  locale?: string;
   snak: Snak;
   index: number;
   label: string;
@@ -2337,6 +2351,41 @@ function QualifierInput({
   const inputId = useId();
   const controlId = `${scope ?? inputId}-qualifier-${index}`;
   const value = snak.value.type === 'value' ? snak.value.content : undefined;
+  if (relation && locale && definition && sourceSpoiler(relation, definition)) {
+    const options = { locale: locale as never };
+    const amount = value && typeof value === 'object' && 'amount' in value ? value.amount : null;
+    const levels = new Map([
+      ['+0', m.release_search_spoilers_0({}, options)],
+      ['+1', m.release_search_spoilers_1({}, options)],
+      ['+2', m.release_search_spoilers_2({}, options)],
+    ]);
+    return (
+      <Field>
+        <FieldLabel htmlFor={controlId}>{label}</FieldLabel>
+        <Select
+          disabled={disabled}
+          value={typeof amount === 'string' ? amount : null}
+          onValueChange={(level) => {
+            if (level && levels.has(level))
+              onChange({ type: 'value', content: { amount: level, unit: '1' } });
+          }}
+        >
+          <SelectTrigger id={controlId}>
+            <SelectValue>{typeof amount === 'string' ? levels.get(amount) : null}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {Array.from(levels, ([level, name]) => (
+                <SelectItem key={level} value={level}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </Field>
+    );
+  }
   if (definition?.datatype === 'wikibase-item')
     return (
       <Field className="gap-2">

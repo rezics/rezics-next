@@ -69,6 +69,22 @@ function validSnak(value: unknown): boolean {
   );
 }
 
+function validQualifier(value: unknown, relation: string) {
+  if (relation !== 'schema:citation' && relation !== 'rezics:furtherReading') return validSnak(value);
+  const item = record(value);
+  const property = record(item?.property);
+  if (property?.id !== 'rezics:spoilerLevel') return validSnak(value);
+  const body = record(item?.value);
+  const amount = record(body?.content);
+  return (
+    property.data_type === 'quantity' &&
+    body?.type === 'value' &&
+    amount?.unit === '1' &&
+    Object.keys(amount).length === 2 &&
+    (amount.amount === '+0' || amount.amount === '+1' || amount.amount === '+2')
+  );
+}
+
 function validSlot(value: unknown): value is RelationSlot {
   const item = record(value);
   return (
@@ -112,7 +128,7 @@ function validDraft(value: unknown, propertyId: string): value is RelationDraft 
     relationValue?.type !== 'somevalue' ||
     !Array.isArray(item.qualifiers) ||
     item.qualifiers.length > 16 ||
-    !item.qualifiers.every(validSnak) ||
+    !item.qualifiers.every((part) => validQualifier(part, propertyId)) ||
     !Array.isArray(item.references) ||
     item.references.length > 16
   )
