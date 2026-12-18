@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
+import { knowledgeSiblingQuery } from '../../src/content/knowledge-commands.ts';
+import { nativeSourceQuery } from '../../src/database/native-source-query.ts';
 import { routeOf } from '../../src/route/route.ts';
+import { checkStatement } from '../support/partition-binding.ts';
 import { postPublicationFixture } from './support/post-publication-fixture.ts';
 
 setDefaultTimeout(180_000);
@@ -107,6 +110,31 @@ test('owners reload paged notebooks and current outlines, then review publicatio
   ).toBe(true);
   const positions = outline.map(({ position }: { position: string }) => BigInt(position));
   expect(positions.every((position, index) => index === 0 || positions[index - 1]! < position)).toBe(true);
+
+  // A rebalance reads across the 9-to-10 million boundary. Its right window includes the
+  // anchor, while a successor probe must skip it and a moving placement must never reappear.
+  const anchor = { position: positions[9]!.toString(), placementId: documents[9]!.placementId! };
+  const scope = { route: routeOf(notebook.notebookId)!, notebook_id: notebook.notebookId };
+  for (const [input, indices] of [
+    [{ direction: 'before', omit: documents[8]!.placementId! }, [7, 6]],
+    [{ direction: 'from', omit: documents[10]!.placementId! }, [9, 11]],
+    [{ direction: 'after' }, [10, 11]],
+  ] as const) {
+    const statement = knowledgeSiblingQuery(null, { ...input, anchor, limit: 2 });
+    expect(await checkStatement(fixture.pool, { sql: statement.sql, params: [...statement.params] })).toEqual({
+      bound: true,
+      parameter: 'route',
+    });
+    const rows = await nativeSourceQuery(fixture.pool, statement, scope);
+    expect(rows.map((row) => [row.placement_id, row.position])).toEqual(
+      indices.map((index) => [documents[index]!.placementId, positions[index]!.toString()]),
+    );
+  }
+
+  const nestedTail = knowledgeSiblingQuery(documents[0]!.placementId!, { direction: 'before', limit: 1 });
+  expect((await nativeSourceQuery(fixture.pool, nestedTail, scope)).map((row) => row.placement_id)).toEqual([
+    child.placementId,
+  ]);
 
   const nestedOutline = await fixture.call(
     'GET',
