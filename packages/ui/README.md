@@ -107,6 +107,19 @@ Cover tiles keep their artwork frame and use the shared focus and selection affo
 boundaries and feedback for keyboard focus, selection, dragging and errors. Keep separators that describe a table
 or divide regions within a control.
 
+### Spoilers
+
+Wrap a complete, admitted row in `SpoilerBlur` from `@rezics/ui/spoiler-blur` to leave its shape visible while
+blurring its contents. Supply localized `label` and `hideLabel` for the eye button. A click anywhere on the
+blurred row or a keyboard activation reveals the content and keeps focus on the same button. Tab then reaches
+the row's links and actions. The eye moves to the trailing edge to hide the row again. The same space is
+reserved in both states.
+
+Key each wrapper by its delivered content and occurrence. A new `ReadingDisclosureScope` also resets the reveal
+state. Keep headings and interactive elements that disclose the spoiler inside the wrapper. The mounted
+children remain in the document and may load resources while blurred. Apply access checks and any required
+media withholding before rendering. Keep automatic focus, navigation and portals outside concealed content.
+
 ## Form fields
 
 Compose `FormSection`, `FormFields`, and `FormActions` from `@rezics/ui/form-layout` for forms that need a
