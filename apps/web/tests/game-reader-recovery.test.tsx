@@ -43,7 +43,9 @@ async function ui() {
     });
   };
   const click = async (label: string) => {
-    const button = Array.from(host.querySelectorAll('button')).find((node) => node.textContent === label);
+    const button = Array.from(host.querySelectorAll('button')).find(
+      (node) => node.getAttribute('aria-label') === label || node.textContent === label,
+    );
     if (!button) throw new Error(`Missing button: ${label}`);
     for (let node = button.parentElement; node; node = node.parentElement)
       if (node.tagName === 'DETAILS') (node as HTMLDetailsElement).open = true;

@@ -1,5 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
 import { pickText } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
@@ -29,6 +29,7 @@ import {
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { OrganizationValue, organizationControl as control } from './reading/value';
+import { SpoilerBlur } from '../../pages/values';
 import { OverviewSection } from '../../pages/overview-section';
 
 const outlineControl = cn(
@@ -345,40 +346,6 @@ export function OrganizationReader({
   );
 }
 
-/** Hide removes the fact and its links immediately, including an open inspection. */
-function OrganizationFactDisclosure({
-  children,
-  locale,
-  current,
-  onHide,
-}: {
-  children: ReactNode;
-  locale: string;
-  current: () => boolean;
-  onHide: () => void;
-}) {
-  const [revealed, setRevealed] = useState(false);
-  const o = { locale: locale as never };
-  return (
-    <div className="min-w-0 space-y-2">
-      <Button
-        type="button"
-        variant="link"
-        className={control}
-        aria-expanded={revealed}
-        onClick={() => {
-          if (!current()) return;
-          if (revealed) onHide();
-          setRevealed(!revealed);
-        }}
-      >
-        {revealed ? m.subject_spoiler_hide({}, o) : m.subject_spoiler_show({}, o)}
-      </Button>
-      {revealed && children}
-    </div>
-  );
-}
-
 function Inspection({
   fact,
   selected,
@@ -675,19 +642,21 @@ function OrganizationFacts({
           return (
             <li key={fact.id} className="min-w-0 py-2 first:pt-0 last:pb-0 [overflow-wrap:anywhere]">
               {spoilerLevel(fact) > preferences.spoilerLevel ? (
-                <OrganizationFactDisclosure
+                <SpoilerBlur
                   key={`${preferences.spoilerLevel}:${preferences.suitability}`}
-                  locale={locale}
-                  current={episode.current}
-                  onHide={() => {
-                    if (inspecting) {
+                  label={m.subject_spoiler_show({}, o)}
+                  hideLabel={m.subject_spoiler_hide({}, o)}
+                  defer
+                  canReveal={episode.current}
+                  onOpenChange={(open) => {
+                    if (!open && inspecting) {
                       persistVisit();
                       select(undefined);
                     }
                   }}
                 >
                   {content}
-                </OrganizationFactDisclosure>
+                </SpoilerBlur>
               ) : (
                 content
               )}

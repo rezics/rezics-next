@@ -11,7 +11,7 @@ import { m } from '../../paraglide/messages.js';
 import { coverSrc } from '../../media/cover-src';
 import { pageText } from '../pages/data';
 import { spoilerLevel } from '../pages/shared';
-import { SpoilerGate } from '../pages/values';
+import { SpoilerBlur } from '../pages/values';
 import { defaultReader } from '../../subject/reader';
 import { ViewHeadingActions } from '../pages/view-heading';
 import { candidateContext } from '../pages/visit-host-port';
@@ -577,14 +577,13 @@ function CharacterProfileLive({
                                   </div>
                                 );
                                 return spoilerLevel(statement) > defaultReader.spoilerLevel ? (
-                                  <SpoilerGate
+                                  <SpoilerBlur
                                     key={`${character.subject.context}:${character.subject.revision}:${statement.id}`}
                                     label={m.subject_spoiler_show({}, o)}
                                     hideLabel={m.subject_spoiler_hide({}, o)}
-                                    unmountOnHide
                                   >
                                     {content}
-                                  </SpoilerGate>
+                                  </SpoilerBlur>
                                 ) : (
                                   content
                                 );

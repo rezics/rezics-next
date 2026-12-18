@@ -32,8 +32,8 @@ export async function ui() {
     );
   };
   const click = async (label: string, scope: ParentNode = host, detail = 0) => {
-    const button = Array.from(scope.querySelectorAll('button')).find((node) =>
-      node.textContent?.trim().startsWith(label),
+    const button = Array.from(scope.querySelectorAll('button')).find(
+      (node) => node.getAttribute('aria-label') === label || node.textContent?.trim().startsWith(label),
     );
     if (!button) throw new Error(`Missing button: ${label}`);
     button.focus();

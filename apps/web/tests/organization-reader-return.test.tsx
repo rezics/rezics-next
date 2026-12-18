@@ -68,7 +68,9 @@ async function mounted(
       },
       click: async (name) => {
         await act(async () =>
-          [...host.querySelectorAll('button')].find((button) => button.textContent?.trim() === name)!.click(),
+          [...host.querySelectorAll('button')]
+            .find((button) => button.getAttribute('aria-label') === name || button.textContent?.trim() === name)!
+            .click(),
         );
       },
     });

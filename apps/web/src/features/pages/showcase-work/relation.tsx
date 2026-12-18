@@ -9,7 +9,7 @@ import { CoverList } from '../cover-list';
 import { relationTargetHref } from '../edition-work';
 import type { Item, OverviewValue } from '../overview';
 import { isRecord, pageText, spoilerLevel, type Snak } from '../shared';
-import { SpoilerGate } from '../values';
+import { SpoilerBlur } from '../values';
 import { ValueExplanationEntry } from '../../catalogue/value-explanation-entry';
 import type { WorkReturnFocus } from './return';
 import { withSubjectVisitReturn } from '../subject-visit-navigation';
@@ -245,9 +245,14 @@ export function WorkRelation({
     </div>
   );
   return spoilerLevel(relation.statement) > value.reader.spoilerLevel ? (
-    <SpoilerGate label={value.spoilerShow} hideLabel={value.labels.spoilerHide}>
+    <SpoilerBlur
+      defer
+      resetKey={value.reader.spoilerLevel}
+      label={value.spoilerShow}
+      hideLabel={value.labels.spoilerHide}
+    >
       {content}
-    </SpoilerGate>
+    </SpoilerBlur>
   ) : (
     content
   );

@@ -295,7 +295,7 @@ test('spoiler membership titles stay out of the tree and unsupported membership 
       />,
     ),
   );
-  expect(html).toContain('Show spoilers');
+  expect(html).toContain('aria-label="Show spoilers"');
   expect(html).not.toContain('Secret title');
   expect(html).not.toContain(`/en/subjects/${episodeId}`);
   const prepared = renderToStaticMarkup(

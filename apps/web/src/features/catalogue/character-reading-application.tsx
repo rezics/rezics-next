@@ -37,7 +37,7 @@ export {
   type CharacterRelated,
   type CharacterCoverListProps,
   type CharacterCandidateValueProps,
-  type CharacterSpoilerGateProps,
+  type CharacterSpoilerBlurProps,
   type Snak,
   type Stmt,
   type PageLink,

@@ -48,7 +48,7 @@ import type { CandidateSlot } from '../../subject/candidate-contract';
 import { subjectHref } from '../../subject/subject-href';
 import { CandidateValue } from '../pages/data';
 import { spoilerLevel } from '../pages/shared';
-import { SpoilerGate } from '../pages/values';
+import { SpoilerBlur } from '../pages/values';
 import { defaultReader } from '../../subject/reader';
 import { newAuthoredField, authoredFieldValue, type AuthoredField } from './authored-field';
 import { catalogueEntries } from './catalogue-entry';
@@ -1233,12 +1233,13 @@ function RecipeEditorLive({
                                 {...(!gated ? { tabIndex: -1, 'data-recipe-current-statement': source.id } : {})}
                               >
                                 {gated ? (
-                                  <SpoilerGate
+                                  <SpoilerBlur
+                                    defer
                                     label={m.subject_spoiler_show({}, o)}
                                     hideLabel={m.subject_spoiler_hide({}, o)}
                                   >
                                     {content}
-                                  </SpoilerGate>
+                                  </SpoilerBlur>
                                 ) : (
                                   content
                                 )}

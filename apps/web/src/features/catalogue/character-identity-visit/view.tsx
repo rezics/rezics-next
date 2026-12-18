@@ -1,7 +1,6 @@
-import { useId, useState } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { ValueExplanationEntry } from '../value-explanation-entry';
+import { SpoilerBlur } from '../../pages/values';
 import { CoverList } from '../../pages/cover-list';
 import type { Item, OverviewValue, Section } from '../../pages/overview';
 import type { ConnectionSection } from '../../pages/subject-connections';
@@ -25,12 +24,8 @@ export function CharacterIdentityVisit({
   more: boolean;
   identityAvailable: boolean;
 }) {
-  const listId = useId();
-  const [showSpoilers, setShowSpoilers] = useState(false);
   const o = { locale: value.locale as never };
   const disclosure = characterAssociationDisclosure(current, items);
-  const rows = showSpoilers ? [...disclosure.visible, ...disclosure.spoiler] : disclosure.visible;
-  const spoilerHidden = disclosure.spoiler.length > 0 && !showSpoilers;
   const identity = current.stream.property === identityProperty;
 
   function visitFor(item: Item) {
@@ -58,12 +53,8 @@ export function CharacterIdentityVisit({
       <value.link {...props} href={withSubjectVisitReturn(props.href, returnTo, value.locale)} />
     );
     return {
-      holder,
-      holderLabel,
-      statement,
-      returnTo,
       link: TargetLink,
-      ...(current.reading && statement && holderAddressable ? { focusHolder: holder } : {}),
+      ...(current.reading && statement && holderAddressable ? { holder } : {}),
       details: (
         <div className="space-y-2 px-4 pb-4 [overflow-wrap:anywhere]">
           <dl className="grid min-w-0 gap-2 sm:grid-cols-2">
@@ -109,42 +100,33 @@ export function CharacterIdentityVisit({
         <p className="max-w-prose text-sm text-muted-foreground">{m.character_identity_visit_identity_note({}, o)}</p>
       )}
       {!identityAvailable && <p role="status">{m.character_identity_visit_unavailable({}, o)}</p>}
-      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="text-base font-semibold" lang={current.stream.language ?? undefined}>
-          {current.stream.label}
-        </p>
-        {disclosure.spoiler.length > 0 && (
-          <Button
-            type="button"
-            variant="link"
-            className="ui-control justify-start px-0 text-start"
-            aria-controls={listId}
-            aria-expanded={showSpoilers}
-            onClick={() => setShowSpoilers((shown) => !shown)}
-          >
-            {showSpoilers ? m.subject_spoiler_hide({}, o) : m.character_identity_visit_reveal({}, o)}
-          </Button>
+      <p className="text-base font-semibold" lang={current.stream.language ?? undefined}>
+        {current.stream.label}
+      </p>
+      <div className="space-y-3" data-direction={current.stream.direction}>
+        {disclosure.visible.length > 0 && (
+          <CoverList items={disclosure.visible} value={value} label={current.stream.label} itemVisit={visitFor} />
         )}
-      </div>
-      <div id={listId} className="space-y-3" data-direction={current.stream.direction}>
-        {spoilerHidden && <p role="status">{m.character_identity_visit_spoiler_hidden({}, o)}</p>}
-        {rows.length ? (
-          <CoverList
-            items={rows}
-            value={value}
-            label={current.stream.label}
-            itemVisit={(item) => {
-              const visit = visitFor(item);
-              return {
-                link: visit.link,
-                details: visit.details,
-                ...(visit.focusHolder ? { holder: visit.focusHolder } : {}),
-              };
-            }}
-          />
-        ) : !spoilerHidden && !disclosure.withheld ? (
+        {disclosure.spoiler.length > 0 && (
+          <SpoilerBlur
+            key={JSON.stringify([
+              value.subject,
+              value.context?.id,
+              value.cacheReader,
+              current.stream.key,
+              disclosure.spoiler.map((item) => [item.id, item.statement]),
+            ])}
+            resetKey={value.reader.spoilerLevel}
+            label={m.character_identity_visit_reveal({}, o)}
+            hideLabel={m.subject_spoiler_hide({}, o)}
+            defer
+          >
+            <CoverList items={disclosure.spoiler} value={value} label={current.stream.label} itemVisit={visitFor} />
+          </SpoilerBlur>
+        )}
+        {!disclosure.visible.length && !disclosure.spoiler.length && !disclosure.withheld && (
           <p role="status">{m.subject_relation_empty_page({}, o)}</p>
-        ) : null}
+        )}
       </div>
       {disclosure.withheld && <p role="status">{m.character_identity_visit_withheld({}, o)}</p>}
       {more && <p role="status">{m.character_identity_visit_partial({}, o)}</p>}

@@ -3,8 +3,7 @@ import { OverviewContext } from './overview-context';
 import { holderItems } from './overview-holder-items';
 import { CoverList } from './cover-list';
 import { CandidateValue } from './scalar-value';
-import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
-import { m } from '../../paraglide/messages.js';
+import { SpoilerBlur } from './values';
 import { createConnectionWindow, connectionReturn } from './subject-connections-window';
 import { connectionReturnHref, withSubjectVisitReturn } from './subject-visit-navigation';
 import { relationTargetHref } from './edition-work';
@@ -19,7 +18,6 @@ import {
   type CharacterPageItem,
   type CharacterCoverListProps,
   type CharacterCandidateValueProps,
-  type CharacterSpoilerGateProps,
   type CharacterConnectionAddress,
   type CharacterConnectionRead,
   type CharacterConnectionSection,
@@ -75,14 +73,6 @@ function BoundCandidateValue(props: CharacterCandidateValueProps) {
   return <CandidateValue {...props} />;
 }
 
-function BoundSpoilerGate({ label, hideLabel, children }: CharacterSpoilerGateProps) {
-  return (
-    <SpoilerBlur label={label} hideLabel={hideLabel ?? m.subject_spoiler_hide()}>
-      {children}
-    </SpoilerBlur>
-  );
-}
-
 /** Native Search page adapters for Character public preview, credited-work continuation and credit inspection. */
 export function createCharacterReadingSlots(): CharacterReadingSlots {
   return {
@@ -105,7 +95,7 @@ export function createCharacterReadingSlots(): CharacterReadingSlots {
     presentation: {
       CoverList: BoundCoverList,
       CandidateValue: BoundCandidateValue,
-      SpoilerGate: BoundSpoilerGate,
+      SpoilerBlur,
     },
   };
 }

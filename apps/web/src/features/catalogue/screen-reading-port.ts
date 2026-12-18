@@ -11,10 +11,12 @@ export type ScreenPageValueProps = {
   link?: PageLink;
 };
 
-export type ScreenSpoilerGateProps = {
+export type ScreenSpoilerBlurProps = {
   label: string;
   hideLabel?: string;
-  unmountOnHide?: boolean;
+  defer?: boolean;
+  resetKey?: number;
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 };
 
@@ -25,7 +27,7 @@ export type ScreenSubjectHref = (subject: { id: string; label: string }, locale:
 /** Page rendering and return admission the Screen reader consumes; Search binds the live implementations. */
 export type ScreenReadingPort = {
   PageValue: ComponentType<ScreenPageValueProps>;
-  SpoilerGate: ComponentType<ScreenSpoilerGateProps>;
+  SpoilerBlur: ComponentType<ScreenSpoilerBlurProps>;
   visitReturn: ScreenVisitReturn;
   subjectHref: ScreenSubjectHref;
 };

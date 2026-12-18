@@ -101,7 +101,7 @@ function CharacterWorkAppearance({
   const performer = row.performer;
   const CoverList = presentation.CoverList;
   const CandidateValue = presentation.CandidateValue;
-  const SpoilerGate = presentation.SpoilerGate;
+  const SpoilerBlur = presentation.SpoilerBlur;
   const content = (
     <article
       className="min-w-0 space-y-3 border-t border-border pt-3 [overflow-wrap:anywhere]"
@@ -181,9 +181,9 @@ function CharacterWorkAppearance({
     </article>
   );
   return row.item.gated ? (
-    <SpoilerGate label={value.spoilerShow} hideLabel={value.labels.spoilerHide}>
+    <SpoilerBlur label={value.spoilerShow} hideLabel={value.labels.spoilerHide}>
       {content}
-    </SpoilerGate>
+    </SpoilerBlur>
   ) : (
     content
   );

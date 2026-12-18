@@ -28,7 +28,7 @@ import { subjectHref } from '../../subject/subject-href';
 import type { CandidateTransport } from '../../subject/candidate-review';
 import { relationFields, type RelationTransport } from '../../subject/relation-candidates';
 import { ViewHeading } from '../pages/view-heading';
-import { SpoilerGate } from '../pages/values';
+import { SpoilerBlur } from '../pages/values';
 import { spoilerLevel } from '../pages/shared';
 import { CandidateValue } from '../pages/data';
 import { CreateSubjectForm } from './create-subject-form';
@@ -711,7 +711,11 @@ function GameCorrection({
             </Button>
           </div>
           {spoilerLevel(selectedStatement) > 0 ? (
-            <SpoilerGate unmountOnHide label={m.thread_reveal_spoiler({}, o)} hideLabel={m.subject_spoiler_hide({}, o)}>
+            <SpoilerBlur
+              key={selectedStatement.id}
+              label={m.thread_reveal_spoiler({}, o)}
+              hideLabel={m.subject_spoiler_hide({}, o)}
+            >
               <GameClassificationAssertion
                 statement={statementInput(selectedStatement)}
                 rank={selectedStatement.rank}
@@ -719,7 +723,7 @@ function GameCorrection({
                 locale={locale}
                 missing={m.facts_no_value({}, o)}
               />
-            </SpoilerGate>
+            </SpoilerBlur>
           ) : (
             <GameClassificationAssertion
               statement={statementInput(selectedStatement)}
@@ -953,9 +957,9 @@ function GameStatement({
   return (
     <li>
       {spoilerLevel(statement) > 0 ? (
-        <SpoilerGate label={m.thread_reveal_spoiler({}, o)} hideLabel={m.subject_spoiler_hide({}, o)} unmountOnHide>
+        <SpoilerBlur label={m.thread_reveal_spoiler({}, o)} hideLabel={m.subject_spoiler_hide({}, o)}>
           {content}
-        </SpoilerGate>
+        </SpoilerBlur>
       ) : (
         content
       )}

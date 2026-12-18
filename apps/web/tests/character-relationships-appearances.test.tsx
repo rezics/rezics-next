@@ -244,7 +244,9 @@ test('directed relationship, age-by-work, role, spoiler, vanished, unreadable an
         initial: spoilerRead,
       }),
     );
-    expect(host.textContent).toContain(m.character_relationships_spoiler_show());
+    expect(host.querySelector('[data-slot="spoiler-blur-toggle"]')?.getAttribute('aria-label')).toBe(
+      m.character_relationships_spoiler_show(),
+    );
 
     await render(
       h(CharacterRelationshipsView, {

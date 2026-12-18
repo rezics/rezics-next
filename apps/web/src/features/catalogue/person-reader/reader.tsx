@@ -8,7 +8,7 @@ import { subjectHref } from '../../../subject/subject-href';
 import { defaultReader } from '../../../subject/reader';
 import { CandidateValue } from '../../pages/data';
 import { PlainLink, spoilerLevel } from '../../pages/shared';
-import { LanguageTag, SpoilerGate } from '../../pages/values';
+import { LanguageTag, SpoilerBlur } from '../../pages/values';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 import { OverviewContext } from '../../pages/overview-context';
 import { peopleCurrentVisitHref } from '../people-current-visit';
@@ -171,9 +171,18 @@ export function ProfileFact({ statement, reading }: { statement: PersonStatement
     </div>
   );
   return spoilerLevel(statement) > (reading.reader ?? defaultReader).spoilerLevel ? (
-    <SpoilerGate label={m.subject_spoiler_show({}, o)} hideLabel={m.subject_spoiler_hide({}, o)}>
+    <SpoilerBlur
+      key={statement.id}
+      resetKey={(reading.reader ?? defaultReader).spoilerLevel}
+      label={m.subject_spoiler_show({}, o)}
+      hideLabel={m.subject_spoiler_hide({}, o)}
+      defer
+      onOpenChange={(open) => {
+        if (!open) visit?.conceal(statement);
+      }}
+    >
       {fact}
-    </SpoilerGate>
+    </SpoilerBlur>
   ) : (
     fact
   );

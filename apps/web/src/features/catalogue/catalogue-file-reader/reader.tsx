@@ -40,7 +40,7 @@ import {
   fileReaderSlug,
   type FileEvidenceReturn,
 } from './navigation';
-import { SpoilerGate } from '../../pages/values';
+import { SpoilerBlur } from '../../pages/values';
 import { spoilerLevel } from '../../pages/shared';
 import {
   catalogueFileReaderCandidate,
@@ -165,13 +165,14 @@ function correctionOrigin(
 function EvidenceGate({ statement, locale, children }: { statement: Statement; locale: string; children: ReactNode }) {
   const navigation = useContext(Navigation);
   return spoilerLevel(statement) > navigation.spoiler ? (
-    <SpoilerGate
+    <SpoilerBlur
+      resetKey={navigation.spoiler}
       label={m.subject_spoiler_show({}, options(locale))}
       hideLabel={m.subject_spoiler_hide({}, options(locale))}
-      unmountOnHide
+      defer
     >
       {children}
-    </SpoilerGate>
+    </SpoilerBlur>
   ) : (
     children
   );

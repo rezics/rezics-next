@@ -19,7 +19,7 @@ import { contextHref } from '../../pages/context-navigation';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 import { FactRows } from '../../pages/fact-rows';
 import { spoilerLevel } from '../../pages/shared';
-import { SpoilerGate } from '../../pages/values';
+import { SpoilerBlur } from '../../pages/values';
 import { profileSourceRecords } from '../music-reader';
 import { SourceRecordList } from '../source-record-list';
 import type { GameReaderAddress, GameReaderRead, GameReaderTransport, GameReaderField, GameStatement } from './model';
@@ -268,11 +268,21 @@ function GameWindow({
     language: m.game_reader_language({}, o),
     status: m.game_reader_status({}, o),
   };
-  const gate = (statement: GameStatement, body: ReactNode) =>
+  const gate = (statement: GameStatement, body: ReactNode, inspection?: EditionSelection) =>
     spoilerLevel(statement) > spoiler ? (
-      <SpoilerGate unmountOnHide label={m.thread_reveal_spoiler({}, o)} hideLabel={m.subject_spoiler_hide({}, o)}>
+      <SpoilerBlur
+        key={statement.id}
+        resetKey={spoiler}
+        defer
+        label={m.thread_reveal_spoiler({}, o)}
+        hideLabel={m.subject_spoiler_hide({}, o)}
+        canReveal={current}
+        onOpenChange={(open) => {
+          if (!open && inspection) setSelected(undefined);
+        }}
+      >
         {body}
-      </SpoilerGate>
+      </SpoilerBlur>
     ) : (
       body
     );
@@ -527,7 +537,7 @@ function GameWindow({
                       data-slot="game-release-membership"
                       className="@container/edition min-w-0 space-y-2 py-3 wrap-anywhere [&_a]:min-h-11 [&_summary]:min-h-11 md:pointer-fine:[&_a]:min-h-8 md:pointer-fine:[&_summary]:min-h-8"
                     >
-                      {statement ? gate(statement, body) : body}
+                      {statement ? gate(statement, body, inspection) : body}
                     </li>
                   );
                 })}

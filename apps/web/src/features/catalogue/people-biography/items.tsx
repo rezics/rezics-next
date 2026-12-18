@@ -10,7 +10,7 @@ import { m } from '../../../paraglide/messages.js';
 import { defaultReader } from '../../../subject/reader';
 import { CandidateReview, type CandidateTransport } from '../../../subject/candidate-review';
 import { spoilerLevel } from '../../pages/shared';
-import { SpoilerGate } from '../../pages/values';
+import { SpoilerBlur } from '../../pages/values';
 import { useCurrentReadingActive, useCurrentReadingVisible } from '../editor-lifetime';
 import {
   factChanged,
@@ -248,9 +248,9 @@ export function PeopleSelectedItems({
     return (
       <div key={fact.id} className="min-w-0">
         {spoilerLevel(fact.statement) > defaultReader.spoilerLevel ? (
-          <SpoilerGate label={m.subject_spoiler_show({}, o)} hideLabel={m.subject_spoiler_hide({}, o)} unmountOnHide>
+          <SpoilerBlur label={m.subject_spoiler_show({}, o)} hideLabel={m.subject_spoiler_hide({}, o)} defer>
             {content}
-          </SpoilerGate>
+          </SpoilerBlur>
         ) : (
           content
         )}
@@ -273,9 +273,9 @@ export function PeopleSelectedItems({
         {field.status === 'unreadable' ? <p role="status">{m.people_biography_unreadable({}, o)}</p> : null}
         {factRows}
         {associationHidden ? (
-          <SpoilerGate label={m.subject_spoiler_show({}, o)} hideLabel={m.subject_spoiler_hide({}, o)} unmountOnHide>
+          <SpoilerBlur label={m.subject_spoiler_show({}, o)} hideLabel={m.subject_spoiler_hide({}, o)} defer>
             {relationAction}
-          </SpoilerGate>
+          </SpoilerBlur>
         ) : (
           relationAction
         )}
@@ -449,9 +449,9 @@ export function PeopleSelectedItems({
       {field.status === 'unreadable' ? <p role="status">{m.people_biography_unreadable({}, o)}</p> : null}
       {factRows}
       {associationHidden ? (
-        <SpoilerGate label={m.subject_spoiler_show({}, o)} hideLabel={m.subject_spoiler_hide({}, o)} unmountOnHide>
+        <SpoilerBlur label={m.subject_spoiler_show({}, o)} hideLabel={m.subject_spoiler_hide({}, o)} defer>
           {controls}
-        </SpoilerGate>
+        </SpoilerBlur>
       ) : (
         controls
       )}

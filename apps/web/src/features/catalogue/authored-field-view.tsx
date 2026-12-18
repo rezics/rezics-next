@@ -28,7 +28,7 @@ import { nativeOperationAvailability } from '../../subject/candidates';
 import { m } from '../../paraglide/messages.js';
 import { editorLabels } from '../../threads/composer';
 import { CandidateValue, pageText } from '../pages/data';
-import { SpoilerGate } from '../pages/values';
+import { SpoilerBlur } from '../pages/values';
 import { spoilerLevel } from '../pages/shared';
 import {
   EditorFailure,
@@ -969,7 +969,8 @@ function AuthoredFieldLive({
         <ContentItemHeading className="text-lg font-semibold">{selectedHeading}</ContentItemHeading>
         {current.selected ? (
           spoilerLevel(current.selected) > 0 ? (
-            <SpoilerGate
+            <SpoilerBlur
+              defer
               key={JSON.stringify([
                 current.public.subject.context,
                 current.releaseDigest,
@@ -981,7 +982,7 @@ function AuthoredFieldLive({
               label={m.thread_reveal_spoiler({}, o)}
             >
               {selectedContent}
-            </SpoilerGate>
+            </SpoilerBlur>
           ) : (
             selectedContent
           )

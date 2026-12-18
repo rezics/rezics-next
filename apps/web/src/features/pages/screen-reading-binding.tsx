@@ -6,13 +6,13 @@ import {
   type ScreenReadingPort,
 } from '../catalogue/screen-reading-application';
 import { subjectVisitReturn } from './subject-visit-navigation';
-import { SpoilerGate } from './values';
+import { SpoilerBlur } from './values';
 
 /** Bind Search page values, spoiler disclosure, canonical hrefs and visit-return admission. */
 export function screenReadingPort(PageValue: ScreenReadingPort['PageValue']): ScreenReadingApplication {
   return {
     PageValue,
-    SpoilerGate,
+    SpoilerBlur,
     visitReturn: subjectVisitReturn,
     subjectHref: (subject, locale) => subjectHref(subject, locale),
   };

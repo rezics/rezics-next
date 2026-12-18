@@ -32,7 +32,7 @@ import type { RelationTransport } from '../../subject/relation-candidates';
 import { ViewHeading, ViewHeadingActions } from '../pages/view-heading';
 import { CandidateValue } from '../pages/data';
 import { spoilerLevel } from '../pages/shared';
-import { SpoilerGate } from '../pages/values';
+import { SpoilerBlur } from '../pages/values';
 import { CreateSubjectForm } from './create-subject-form';
 import type { CreateFailure, CreateResult, CreatedReader } from './create-subject';
 import type { CreateAuthority } from './identity-intake';
@@ -1050,14 +1050,14 @@ function ScreenCorrection({
                               return (
                                 <div key={statement.id} className="min-w-0 py-3 first:pt-0 last:pb-0">
                                   {spoilerLevel(statement) > 0 ? (
-                                    <SpoilerGate
+                                    <SpoilerBlur
                                       key={`${visitIdentity}:${statement.id}`}
+                                      defer
                                       label={m.subject_spoiler_show({}, o)}
                                       hideLabel={m.subject_spoiler_hide({}, o)}
-                                      unmountOnHide
                                     >
                                       {content}
-                                    </SpoilerGate>
+                                    </SpoilerBlur>
                                   ) : (
                                     content
                                   )}

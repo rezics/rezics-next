@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
-import { act, createElement as h, useState } from 'react';
-import type { ScreenPageValueProps, ScreenSpoilerGateProps } from '../src/features/catalogue/screen-reading-port';
+import { act, createElement as h } from 'react';
+import { SpoilerBlur as SharedSpoilerBlur } from '@rezics/ui/spoiler-blur';
+import type { ScreenPageValueProps, ScreenSpoilerBlurProps } from '../src/features/catalogue/screen-reading-port';
 import { ScreenReadingApplicationProvider } from '../src/features/catalogue/screen-reading-application';
 import {
   screenEpisodeContinuationHref,
@@ -25,21 +26,13 @@ function PageValue({ snak }: ScreenPageValueProps) {
   return <span data-page-value="">{String(snak.value.content ?? '')}</span>;
 }
 
-function SpoilerGate({ label, hideLabel, children }: ScreenSpoilerGateProps) {
-  const [shown, setShown] = useState(false);
-  return (
-    <div data-spoiler-gate="">
-      <button type="button" aria-expanded={shown} onClick={() => setShown((current) => !current)}>
-        {shown ? (hideLabel ?? label) : label}
-      </button>
-      {shown ? children : null}
-    </div>
-  );
+function SpoilerBlur({ label, hideLabel, ...props }: ScreenSpoilerBlurProps) {
+  return <SharedSpoilerBlur label={label} hideLabel={hideLabel ?? label} {...props} />;
 }
 
 const port = {
   PageValue,
-  SpoilerGate,
+  SpoilerBlur,
   visitReturn: (value: unknown) => (typeof value === 'string' && value.startsWith('/') ? value : undefined),
   subjectHref: (subject: { id: string; label: string }, locale: string) => ({
     href: `/${locale}/subjects/${subject.id}/${subject.label.toLowerCase().replaceAll(' ', '-')}`,
