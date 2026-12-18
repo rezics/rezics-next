@@ -76,7 +76,7 @@ export const homePageQuery = (locale: string) =>
   queryOptions({
     ...publicRead,
     queryKey: ['home-page', locale],
-    queryFn: () => readHomePage({ data: locale }),
+    queryFn: ({ signal }) => readHomePage({ data: locale, signal }),
   });
 
 export const readPublicHomePage = createServerFn({ method: 'GET' })

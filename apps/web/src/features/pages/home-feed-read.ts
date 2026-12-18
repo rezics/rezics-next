@@ -1,3 +1,4 @@
+import { hashKey, QueryClient } from '@tanstack/react-query';
 import type { FeedPage as InstalledFeedPage, KernelClient } from '@rezics/client';
 import { parseDiscoveryFilter } from '@rezics/filter';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
@@ -32,21 +33,13 @@ function failure(status: number, value: unknown): HomeFeedResult {
     value && typeof value === 'object' && 'code' in value && typeof value.code === 'string'
       ? value.code
       : 'dependency_unavailable';
-  const state: FeedFailure =
-    code === 'platform_closed'
-      ? 'closed'
-      : ['invalid_cursor', 'stale_cursor', 'search_restart_required'].includes(code)
-        ? 'cursor'
-        : code === 'deadline_exceeded'
-          ? 'deadline'
-          : status === 401
-            ? 'auth'
-            : status === 403
-              ? 'denied'
-              : status === 400 || status === 422
-                ? 'request'
-                : 'unavailable';
-  return { state, code };
+  if (code === 'platform_closed') return { state: 'closed', code };
+  if (status === 401) return { state: 'auth', code };
+  if (status === 403) return { state: 'denied', code };
+  if (status === 404 || status === 410) return { state: 'unavailable', code: 'not_found' };
+  if (['invalid_cursor', 'stale_cursor', 'search_restart_required'].includes(code)) return { state: 'cursor', code };
+  if (status === 400 || status === 422) return { state: 'request', code };
+  return { state: code === 'deadline_exceeded' ? 'deadline' : 'unavailable', code };
 }
 
 /** One native read carries ordered rows, owner summaries and the original signed frontier. */
@@ -124,128 +117,109 @@ export function loadPublicHomeFeed(
   );
 }
 
-export type FeedWindow = { result: HomeFeedResult; busy: boolean; input: FeedInput };
+export type FeedWindow = {
+  result: HomeFeedResult;
+  busy: boolean;
+  /** Requested history entry. Only an accepted page can become the applied entry. */
+  input: FeedInput;
+  applied?: FeedInput;
+  background?: true;
+  refreshFailure?: { state: 'unavailable' | 'deadline'; code: string };
+};
 
-/** A single displayed page. Replaced pages and late responses never accumulate in a query cache. */
+const loading: HomeFeedResult = { state: 'loading', code: 'loading' };
+const head: FeedInput = { stream: 'home' };
+
+function refreshFailure(result: HomeFeedResult): FeedWindow['refreshFailure'] {
+  if (
+    result.state === 'deadline' ||
+    (result.state === 'unavailable' &&
+      ['dependency_unavailable', 'overloaded', 'partition_unavailable'].includes(result.code))
+  )
+    return { state: result.state, code: result.code };
+}
+
+/** The route cache is dehydrated. Private reads belong only to this mounted reader and credential epoch. */
 export function createHomeFeedWindow(
   initial: HomeFeedResult,
   read: (input: FeedInput, signal: AbortSignal) => Promise<HomeFeedResult>,
 ) {
+  const requests = new QueryClient();
   let seed = initial;
-  let snapshot: FeedWindow = { result: initial, busy: false, input: { stream: 'home' } };
-  let generation = 0;
-  let pending: AbortController | undefined;
+  let snapshot: FeedWindow = { result: initial, busy: false, input: head };
   let completion: Promise<void> | undefined;
   const listeners = new Set<() => void>();
-  const selectionListeners = new Set<() => void>();
-  let selectionIdentity = JSON.stringify(['home', null, null, null]);
-  const emit = () => {
-    const { stream, kind, realmId, ratingQuestionId } = snapshot.input;
-    const nextIdentity = JSON.stringify([stream, kind ?? null, realmId ?? null, ratingQuestionId ?? null]);
-    if (nextIdentity !== selectionIdentity) {
-      selectionIdentity = nextIdentity;
-      for (const listener of selectionListeners) listener();
-    }
+  const publish = (next: FeedWindow) => {
+    snapshot = next;
     for (const listener of listeners) listener();
+  };
+  const replace = (result: HomeFeedResult, input: FeedInput) => {
+    requests.clear();
+    publish({ result, busy: false, input });
   };
   return {
     snapshot: () => snapshot,
-    onSelectionChange: (listener: () => void) => {
-      selectionListeners.add(listener);
-      return () => {
-        selectionListeners.delete(listener);
-      };
-    },
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
       };
     },
-    clear: () => {
-      generation++;
-      pending?.abort();
-      snapshot = { result: seed, busy: false, input: { stream: 'home' } };
-      emit();
-    },
+    clear: () => replace(seed, head),
     adoptSeed(result: HomeFeedResult) {
       seed = result;
-      const { stream, cursor, kind, realmId, ratingQuestionId } = snapshot.input;
-      if (
-        result.state !== 'ready' ||
-        stream !== 'home' ||
-        cursor !== undefined ||
-        kind !== undefined ||
-        realmId !== undefined ||
-        ratingQuestionId !== undefined
-      )
+      if (hashKey([snapshot.input]) !== hashKey([head])) return false;
+      const failure = refreshFailure(result);
+      if (failure && snapshot.result.state === 'ready') {
+        if (!snapshot.busy) publish({ ...snapshot, refreshFailure: failure });
         return false;
-      generation++;
-      pending?.abort();
-      pending = undefined;
-      snapshot = { result, busy: false, input: { stream: 'home' } };
-      emit();
+      }
+      replace(result, head);
       return true;
     },
-    retire: (result: HomeFeedResult = { state: 'loading', code: 'loading' }, input: FeedInput = snapshot.input) => {
-      generation++;
-      pending?.abort();
+    retire: (result: HomeFeedResult = loading, input: FeedInput = snapshot.input) => {
       const { cursor: _cursor, ...selection } = input;
-      snapshot = { result, busy: false, input: selection };
-      emit();
+      replace(result, selection);
     },
-    load(input: FeedInput): Promise<void> {
-      // A repeated Next click shares the in-flight selection/frontier. A new selection
-      // still aborts the old generation and removes its private rows synchronously.
-      if (
-        snapshot.busy &&
-        input.stream === snapshot.input.stream &&
-        input.cursor === snapshot.input.cursor &&
-        input.kind === snapshot.input.kind &&
-        input.realmId === snapshot.input.realmId &&
-        input.ratingQuestionId === snapshot.input.ratingQuestionId
-      )
-        return completion!;
+    load(input: FeedInput, background = false): Promise<void> {
       input = { ...input };
-      const current = ++generation;
-      pending?.abort();
-      const controller = new AbortController();
-      pending = controller;
-      // Install completion before notifying subscribers, so reentrant callers
-      // also join the actual request rather than completing ahead of it.
-      let complete!: () => void;
-      const done = new Promise<void>((resolve) => {
-        complete = resolve;
-      });
-      completion = done;
-      snapshot = {
-        result:
-          input.stream === snapshot.input.stream &&
-          input.kind === snapshot.input.kind &&
-          input.realmId === snapshot.input.realmId &&
-          input.ratingQuestionId === snapshot.input.ratingQuestionId
-            ? snapshot.result
-            : { state: 'loading', code: 'loading' },
+      const queryKey = ['home-feed', input];
+      const sameRequest = hashKey(queryKey) === hashKey(['home-feed', snapshot.input]);
+      if (snapshot.busy && sameRequest) return completion!;
+      // Discard the superseded request, even if its transport ignores the query signal.
+      requests.clear();
+      const applied = snapshot.applied ?? snapshot.input;
+      const retain =
+        snapshot.result.state === 'ready' &&
+        applied.realmId === input.realmId &&
+        applied.ratingQuestionId === input.ratingQuestionId;
+      const pending: FeedWindow = {
+        result: retain ? snapshot.result : loading,
         busy: true,
         input,
+        ...(background ? { background: true } : {}),
+        ...(sameRequest && snapshot.refreshFailure ? { refreshFailure: snapshot.refreshFailure } : {}),
+        ...(retain && hashKey([applied]) !== hashKey([input]) ? { applied } : {}),
       };
-      emit();
-      void (async () => {
-        try {
-          let result: HomeFeedResult;
-          try {
-            result = await read(input, controller.signal);
-          } catch {
-            result = { state: 'unavailable', code: 'dependency_unavailable' };
-          }
-          if (generation !== current) return;
-          pending = undefined;
-          snapshot = { result, busy: false, input };
-          emit();
-        } finally {
-          complete();
-        }
-      })();
+      const done = requests
+        .fetchQuery({
+          queryKey,
+          queryFn: ({ signal }) => read(input, signal),
+          networkMode: 'always',
+          retry: false,
+          gcTime: 0,
+        })
+        .catch((): HomeFeedResult => ({ state: 'unavailable', code: 'dependency_unavailable' }))
+        .then((result) => {
+          if (snapshot !== pending) return;
+          const failure = refreshFailure(result);
+          publish(
+            retain && failure ? { ...pending, busy: false, refreshFailure: failure } : { result, busy: false, input },
+          );
+        });
+      // Subscribers can synchronously join the pending Next request.
+      completion = done;
+      publish(pending);
       return done;
     },
   };

@@ -65,10 +65,24 @@ test('coalesced Next waits for the selected sparse page and replaces it without 
   const next = window.load(request);
   const duplicate = window.load({ ...request });
   expect(duplicate).toBe(next);
-  expect(window.snapshot()).toEqual({ result: sparse, busy: true, input: request });
+  expect(window.snapshot()).toEqual({ result: sparse, busy: true, input: request, applied: selection });
+  finish({ state: 'unavailable', code: 'dependency_unavailable' });
+  await duplicate;
+  expect(window.snapshot()).toEqual({
+    result: sparse,
+    busy: false,
+    input: request,
+    applied: selection,
+    refreshFailure: { state: 'unavailable', code: 'dependency_unavailable' },
+  });
+  const retry = window.load(window.snapshot().input);
   const final = { ...sparse, page: { ...sparse.page, next: null } };
   finish(final);
-  await duplicate;
-  expect(calls).toEqual([selection, request]);
+  await retry;
+  expect(calls).toEqual([selection, request, request]);
   expect(window.snapshot()).toEqual({ result: final, busy: false, input: request });
+  const refresh = window.load(request);
+  finish({ state: 'denied', code: 'forbidden' });
+  await refresh;
+  expect(window.snapshot().result).toEqual({ state: 'denied', code: 'forbidden' });
 });

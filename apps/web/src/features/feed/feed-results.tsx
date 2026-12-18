@@ -50,6 +50,8 @@ export type FeedResultsProps<T> = {
   listAs: 'ol' | 'ul';
   result: FeedResultsResult<T>;
   busy?: boolean | undefined;
+  /** Retain the displayed rows without allowing interaction under a different request. */
+  inert?: boolean;
   messages: FeedResultsMessages;
   getItemKey: (item: T) => string | number;
   itemPresentation: (item: T) => FeedItemPresentation;
@@ -86,6 +88,7 @@ export function FeedResults<T>({
   listAs,
   result,
   busy = false,
+  inert = false,
   messages,
   getItemKey,
   itemPresentation,
@@ -110,7 +113,7 @@ export function FeedResults<T>({
         ? result.availability.state === 'unavailable'
           ? 'unavailable'
           : 'partial'
-        : busy
+        : busy && !inert
           ? 'loading'
           : result.hasNext
             ? 'sparse'
@@ -148,6 +151,7 @@ export function FeedResults<T>({
   return (
     <section
       ref={boundaryRef}
+      inert={inert}
       tabIndex={boundaryRef ? -1 : undefined}
       aria-label={regionLabel}
       aria-busy={busy || result.state === 'loading'}
@@ -155,7 +159,7 @@ export function FeedResults<T>({
       data-feed-result-state={result.state}
       data-feed-source-state={availability?.sources}
     >
-      {busy && result.state === 'ready' && !noItems && !partial && !suppressResultMessage ? (
+      {busy && !inert && result.state === 'ready' && !noItems && !partial && !suppressResultMessage ? (
         <p role="status" className="text-sm text-muted-foreground">
           {messages.loading}
         </p>

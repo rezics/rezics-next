@@ -111,11 +111,11 @@ function readingVotes(id: string, personal: boolean, active: boolean) {
 
 let spaceReads = 0;
 let questionCursorFailures = 0;
-let continuation: { requests: URL[]; wait: Promise<void>; release: () => void } | undefined;
+let heldFeed: { requests: URL[]; wait: Promise<void>; release: () => void } | undefined;
 
-/** Hold the real fake-route request so the existing Home stories can exercise pending Next. */
-export function holdHomeFeedContinuation() {
-  continuation?.release();
+/** Hold requests at the feed route while an interaction inspects the applied page. */
+export function holdHomeFeedRequest() {
+  heldFeed?.release();
   let resume!: () => void;
   const wait = new Promise<void>((resolve) => {
     resume = resolve;
@@ -125,15 +125,15 @@ export function holdHomeFeedContinuation() {
     wait,
     release: () => {
       resume();
-      if (continuation === held) continuation = undefined;
+      if (heldFeed === held) heldFeed = undefined;
     },
   };
-  continuation = held;
+  heldFeed = held;
   return held;
 }
 
 export function selectHomeFeedStory(state: HomeFeedStory = 'mixed', active = true) {
-  continuation?.release();
+  heldFeed?.release();
   selected = state;
   votesByReader.clear();
   followsByReader.clear();
@@ -721,8 +721,8 @@ export const routes: FakeRoute[] = [
     story: async ({ request }) => {
       const url = new URL(request.url);
       const story = selected;
-      const held = continuation;
-      if (held && url.searchParams.has('cursor')) {
+      const held = heldFeed;
+      if (held) {
         held.requests.push(url);
         await held.wait;
       }

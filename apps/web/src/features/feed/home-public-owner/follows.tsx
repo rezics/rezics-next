@@ -90,9 +90,10 @@ export function HomeOwnerFollows({
   children,
 }: OwnerFollowsProps) {
   const address = useReaderAddress(null, undefined, locale);
+  const result = snapshot.result;
   const lease = useMemo(
-    () => ({ lifetime: {}, isCurrent: () => window.snapshot() === snapshot && !snapshot.busy }),
-    [window, snapshot, credentialEpoch],
+    () => ({ lifetime: {}, isCurrent: () => window.snapshot().result === result }),
+    [window, result, credentialEpoch],
   );
   const origin = useReaderCurrentOrigin(address.key, operations, null, lease);
   const page = snapshot.result.state === 'ready' ? snapshot.result.page : undefined;
@@ -101,7 +102,6 @@ export function HomeOwnerFollows({
   const bound =
     origin.subject === reader &&
     origin.authoritative &&
-    !snapshot.busy &&
     session?.fetchStatus === 'idle' &&
     !session.isInvalidated &&
     homeFeedViewer(origin.session)?.scope === credentialEpoch;
@@ -109,6 +109,9 @@ export function HomeOwnerFollows({
     const session = origin.client.getQueryState(sessionQuery.queryKey);
     return (
       bound &&
+      !snapshot.busy &&
+      !snapshot.refreshFailure &&
+      window.snapshot() === snapshot &&
       lease.isCurrent() &&
       address.isCurrent() &&
       origin.boundary.mounted &&

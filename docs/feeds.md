@@ -111,9 +111,9 @@ rows, private summaries or credentials, and selection is never added to the URL.
 descriptor's version, origin, localized Home path, selector grammar and 32,768-character cursor bound before
 restoring it. A frontier above that bound is omitted and returns as explicit restart with the same selectors.
 Realm and rating-question identities are revalidated through their existing point readers. A changed or expired
-native frontier shows explicit restart, which keeps the same selectors and removes the cursor. Selection
-replacement retires the current page and pending request before reading; session/viewer remounts cannot reuse the
-previous private page body. Following is restored only while the current viewer is signed in.
+native frontier shows explicit restart, which keeps the same selectors and removes the cursor. A replacement
+request cancels its predecessor. Session or viewer changes discard the previous private page immediately.
+Following is restored only while the current viewer is signed in.
 Decision: Home return state is a bounded same-origin history descriptor, never URL filters or retained feed bodies.
 Decision: Global Home refuses a directory page containing any Realm-scoped or retired question, never filters or refills it locally, and treats active Realm points as denied and retired points as lost while retaining the selected ID for recovery or clear.
 The [Home question lifetime](../apps/web/src/features/pages/home-question-lifetime.md) defines the current metadata, retry and selected identity boundaries.
@@ -426,9 +426,17 @@ Public Collection, review and Realm discovery use the native producers above.
 Home Realm choice reads retain the resolved Realm identity on point-read failure so a failed
 revalidation disables that selection; platform closure remains distinct from access denial.
 
-Home Next retains the current page while one same-selection request is pending; concurrent callers share
-its completion. The replacement page focuses and scrolls to the existing results boundary on desktop and
-phone. Decision: changing any selection or refreshing the head cancels a pending Next's focus intent.
+Selecting an already active stream at its first page leaves the feed and history untouched. While switching
+between Home and Following, filtering by type or moving to another page, keep the applied stream, filter labels,
+rows, personal facts, sort and outline together. Retained rows and outline are inert when they belong to a
+different request. The reader can switch back before a response arrives. Only the latest request can install
+its page. A timeout or temporary dependency failure keeps the page and offers a retry of the requested selection.
+A changed Realm, question, locale, account or disclosure decision retires the affected content and actions.
+
+Home keeps one applied page per mounted reader. TanStack Query runs cancellable reads in that window outside
+the reusable public page cache and hydration payload. Concurrent Next calls share one completion. The replacement
+page focuses and scrolls to the existing results boundary on desktop and phone. A different selection or a
+refresh of the head cancels a pending Next's focus intent.
 
 ## Content reaction summaries
 

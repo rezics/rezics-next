@@ -16,6 +16,7 @@ import {
 } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ArrowRight } from 'lucide-react';
+import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { CommunityFeedLayout, FeedInformationSidebar } from '../feed/community-feed-layout';
 import { admittedFeedWorkId } from '../feed/home-work-library/contract';
 import { HomeExplore, HomePageOutline } from './home-navigation';
@@ -63,6 +64,7 @@ import {
   type FeedInput,
   type FeedItem,
   type FeedStream,
+  type FeedWindow,
   type HomeFeedResult,
 } from './home-feed-read';
 
@@ -82,7 +84,10 @@ export function HomeFeed({
   signedIn = false,
   reader,
   busy = false,
+  background = false,
   input,
+  applied,
+  refreshFailure,
   onSelect,
   filterSelections = [],
   onClearFilters,
@@ -103,6 +108,9 @@ export function HomeFeed({
   signedIn?: boolean;
   reader?: string | null | undefined;
   busy?: boolean;
+  background?: boolean;
+  applied?: FeedInput | undefined;
+  refreshFailure?: FeedWindow['refreshFailure'];
   /** Current native request: a replacement selection or refresh cancels pagination focus. */
   input?: FeedInput;
   onSelect?: (stream: FeedStream) => void;
@@ -122,7 +130,11 @@ export function HomeFeed({
 }) {
   const options = { locale: locale as Locale };
   const renderFollow = useContext(HomeOwnerFollowsContext);
-  useLoadingFeedback(busy);
+  const displayed = applied ?? input;
+  const stale = busy || !!refreshFailure;
+  const loading = result.state === 'loading' && !suppressResultMessage;
+  useLoadingFeedback(loading, 'cover');
+  useLoadingFeedback(!background && busy && !loading);
   const [mounted, setMounted] = useState(false);
   const filterId = useId();
   const boundary = useRef<HTMLElement>(null);
@@ -136,9 +148,10 @@ export function HomeFeed({
     }
     if (busy) return;
     advancing.current = null;
+    if (refreshFailure) return;
     boundary.current?.focus({ preventScroll: true });
     boundary.current?.scrollIntoView?.({ block: 'start' });
-  }, [busy, result, requestKey]);
+  }, [busy, result, requestKey, refreshFailure]);
   const hasFilters = Boolean(kindControl || realmControl || questionControl);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterPanel = useRef<HTMLDivElement>(null);
@@ -152,7 +165,7 @@ export function HomeFeed({
   const page = result.state === 'ready' ? result.page : undefined;
   const router = useRouter({ warn: false });
   const returnOwner =
-    reader && signedIn && !busy && stream === 'following' && page?.sources.following === 'ready'
+    reader && signedIn && !stale && stream === 'following' && page?.sources.following === 'ready'
       ? JSON.stringify([locale, reader, requestKey])
       : undefined;
   useLayoutEffect(() => {
@@ -166,12 +179,12 @@ export function HomeFeed({
   }, [page, returnOwner, router]);
 
   const menuWindow = useMemo(
-    () => ({ page, busy, requestKey, stream, locale }),
-    [page, busy, requestKey, stream, locale],
+    () => ({ page, busy: stale, requestKey, stream, locale }),
+    [page, stale, requestKey, stream, locale],
   );
   const currentMenuWindow = useRef(menuWindow);
   currentMenuWindow.current = menuWindow;
-  const reactions = useHomeReactionCurrentness(result, input, stream, signedIn, busy);
+  const reactions = useHomeReactionCurrentness(result, displayed, stream, signedIn, stale);
   const recovery = useHomeReactionRecovery(onRetry);
   const hasPreparing = page ? Object.values(page.sources).includes('preparing') : false;
   const hasUnavailable = page ? Object.values(page.sources).includes('unavailable') : false;
@@ -201,9 +214,9 @@ export function HomeFeed({
       : result.state === 'loading'
         ? { state: 'loading', code: result.code }
         : { state: result.state, code: result.code };
-  const emptyContext: FeedEmptyContext = input?.cursor
+  const emptyContext: FeedEmptyContext = displayed?.cursor
     ? 'continuation'
-    : filterSelections.length || input?.kind || input?.realmId || input?.ratingQuestionId
+    : filterSelections.length || displayed?.kind || displayed?.realmId || displayed?.ratingQuestionId
       ? 'filtered'
       : stream === 'following'
         ? 'following'
@@ -242,15 +255,7 @@ export function HomeFeed({
           stream={stream}
           signedIn={signedIn}
           busy={busy}
-          replaceLoadingHome={
-            signedIn &&
-            result.state === 'loading' &&
-            input?.stream === 'home' &&
-            input.cursor === undefined &&
-            input.kind === undefined &&
-            input.realmId === undefined &&
-            input.ratingQuestionId === undefined
-          }
+          pendingStream={background || (applied && applied.stream !== input?.stream) ? input?.stream : undefined}
           onSelect={onSelect}
           sort={
             items.length > 1 ? (
@@ -279,7 +284,23 @@ export function HomeFeed({
       <div className="min-w-0">
         <HomeReactionRecovery scope={recovery} locale={locale} onRefresh={onRetry} />
         {signedIn && onSelect ? <h2 className="sr-only">{feedHeading}</h2> : null}
+        {refreshFailure && !suppressResultMessage && (
+          <div role="alert" className="flex flex-wrap items-center gap-2 py-2 text-sm">
+            {resultMessages.failure[refreshFailure.state]}
+            <Button className="ui-control" variant="outline" aria-disabled={busy} onClick={() => !busy && onRetry?.()}>
+              {resultMessages.retry}
+            </Button>
+          </div>
+        )}
+        {loading && (
+          <div role="status" aria-label={m.home_feed_loading({}, options)} className="space-y-4 py-4">
+            {[0, 1, 2].map((row) => (
+              <Skeleton key={row} className="h-40 w-full" />
+            ))}
+          </div>
+        )}
         <FeedResults
+          inert={!!applied}
           boundaryRef={boundary}
           className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-4 focus-visible:outline-2 focus-visible:outline-ring"
           listClassName="divide-border/60"
@@ -358,7 +379,7 @@ export function HomeFeed({
                     signedIn={signedIn}
                     origin={reactions.origin}
                     onRetry={onRetry}
-                    busy={busy}
+                    busy={stale}
                     reactionsAsOf={page?.reactionsAsOf}
                     hasReactionFreshness={page !== undefined && Object.hasOwn(page, 'reactionsAsOf')}
                   >
@@ -367,17 +388,17 @@ export function HomeFeed({
                 ),
             };
           }}
-          onRetry={onRetry}
+          onRetry={refreshFailure ? undefined : onRetry}
           onRestart={onRestart}
-          suppressResultMessage={suppressResultMessage}
+          suppressResultMessage={suppressResultMessage || loading || (busy && !!page)}
           nextControl={
             page?.next && onNext ? (
               <Button
                 variant="outline"
                 className="ui-control w-full"
-                disabled={busy || !page.next}
+                disabled={stale || !page.next}
                 onClick={() => {
-                  if (busy || advancing.current || !page.next) return;
+                  if (stale || advancing.current || !page.next) return;
                   advancing.current = { request: input ? requestIdentity({ ...input, cursor: page.next }) : null };
                   onNext(page.next);
                 }}
@@ -441,7 +462,9 @@ export function HomeFeed({
       {reading}
       <FeedInformationSidebar>
         <HomeExplore locale={locale} />
-        {mounted && page ? <HomePageOutline items={items} boundary={boundary} locale={locale} /> : null}
+        {mounted && page ? (
+          <HomePageOutline items={items} boundary={boundary} locale={locale} inactive={!!applied} />
+        ) : null}
       </FeedInformationSidebar>
     </CommunityFeedLayout>
   );
@@ -562,7 +585,6 @@ export function HomeFeedConsumer({
     choices.retire();
     realms.retire();
     questions.retire();
-    window.retire(undefined, input);
     if (!loadRefusal(input)) void window.load(input);
   };
   const retry = () => {
@@ -588,14 +610,16 @@ export function HomeFeedConsumer({
       questionSnapshot.status === 'loading' ||
       questionSnapshot.selection === 'loading',
   );
-  // Each window snapshot is one source lifetime: replacing, clearing or reloading it retires its personal facts.
+  const displayed = snapshot.applied ?? snapshot.input;
+  // Display facts stay with their page. Actions additionally require the current request.
+  const result = snapshot.result;
   const feedLease = useMemo<HomeWorkLibraryLease>(
     () => ({
-      isCurrent: () => !snapshot.busy && window.snapshot() === snapshot,
-      snapshot: () => (!snapshot.busy && window.snapshot() === snapshot ? 1 : 0),
+      isCurrent: () => window.snapshot().result === result,
+      snapshot: () => (window.snapshot().result === result ? 1 : 0),
       subscribe: (listener) => window.subscribe(listener),
     }),
-    [window, snapshot],
+    [window, result],
   );
   useEffect(
     () => () => {
@@ -627,9 +651,13 @@ export function HomeFeedConsumer({
     loadSelection({ stream });
   };
   const filterSelections: HomeFeedFilterSummary[] = [];
-  const suppliedKind = kinds.kinds?.values.find((kind) => kind.id === snapshot.input.kind);
-  const selectedKind = suppliedKind ? homeKindChoice(suppliedKind, locale) : kinds.selected;
-  if (snapshot.input.kind) {
+  const suppliedKind = kinds.kinds?.values.find((kind) => kind.id === displayed.kind);
+  const selectedKind = suppliedKind
+    ? homeKindChoice(suppliedKind, locale)
+    : kinds.selected?.id === displayed.kind
+      ? kinds.selected
+      : undefined;
+  if (displayed.kind) {
     filterSelections.push({
       key: 'kind',
       label: m.home_kind_label({}, options),
@@ -663,10 +691,9 @@ export function HomeFeedConsumer({
     });
   }
   // The producer refuses a selected question's feed before enumeration; the question's own control explains it.
+  const outcome = snapshot.refreshFailure ?? snapshot.result;
   const questionRefused =
-    Boolean(questionSnapshot.selected) &&
-    snapshot.result.state === 'unavailable' &&
-    snapshot.result.code === 'dependency_unavailable';
+    Boolean(questionSnapshot.selected) && outcome.state === 'unavailable' && outcome.code === 'dependency_unavailable';
   if (snapshot.input.ratingQuestionId) {
     const selected = questionSnapshot.selected;
     const states = {
@@ -710,13 +737,20 @@ export function HomeFeedConsumer({
         currentResult.state === questionFailure.state &&
         currentResult.code === questionFailure.code));
   const filterOwnsResultMessage = realmOwnsResultMessage || questionOwnsResultMessage;
-  const restoreSelection = async (input: FeedInput, frontierUnavailable = false) => {
+  const restoreSelection = async (input: FeedInput, frontierUnavailable = false, background = false) => {
     const current = ++restoreGeneration.current;
     choices.retire();
     realms.retire();
     questions.retire();
-    window.retire({ state: 'loading', code: 'loading' }, input);
     choices.select(input.kind ? { id: input.kind, text: '' } : undefined);
+    // A same-document stream or kind change needs no intermediate empty page.
+    if (!input.realmId && !input.ratingQuestionId && !frontierUnavailable) {
+      void questions.restore(undefined);
+      void realms.restore(undefined);
+      void window.load(input, background);
+      return;
+    }
+    window.retire(undefined, input);
     // Retire the previous question meaning before a Realm refusal can stop restoration.
     void questions.restore(undefined);
     const realm = await realms.restore(input.realmId);
@@ -781,7 +815,11 @@ export function HomeFeedConsumer({
       choices.select(input.kind ? { id: input.kind, text: '' } : undefined);
       return;
     }
-    void restoreSelection(input, selection?.frontierUnavailable === true);
+    void restoreSelection(
+      input,
+      selection?.frontierUnavailable === true,
+      !force && requestIdentity(input) === requestIdentity({ stream: 'home' }),
+    );
   });
   useEffect(() => {
     if (seed.current === initial) return;
@@ -832,14 +870,13 @@ export function HomeFeedConsumer({
   const homeWorkLibraryScope: HomeWorkLibraryScope = {
     reader: reader ?? '',
     credentialEpoch: credentialEpoch ?? '',
-    source: JSON.stringify(snapshot.input),
+    source: JSON.stringify(displayed),
     observation: privateObservation,
     locale,
     route: '/',
   };
   // The installed page supplies personal facts for its own rows; the provider maps them under this window's lease.
-  const personal =
-    !snapshot.busy && snapshot.result.state === 'ready' ? snapshot.result.page.viewerPersonalActions : undefined;
+  const personal = result.state === 'ready' ? result.page.viewerPersonalActions : undefined;
   const feed = (
     <HomeFeed
       result={snapshot.result}
@@ -849,9 +886,12 @@ export function HomeFeedConsumer({
       locale={locale}
       signedIn={signedIn}
       reader={reader}
-      stream={snapshot.input.stream}
+      stream={displayed.stream}
       busy={snapshot.busy}
+      background={snapshot.background === true}
       input={snapshot.input}
+      applied={snapshot.applied}
+      refreshFailure={snapshot.refreshFailure}
       filterSelections={filterSelections}
       onClearFilters={clearFilters}
       suppressResultMessage={filterOwnsResultMessage}
@@ -880,6 +920,10 @@ export function HomeFeedConsumer({
         />
       }
       onSelect={(stream) => {
+        if (stream === snapshot.input.stream && !snapshot.input.cursor) {
+          if (snapshot.refreshFailure || result.state !== 'ready') retry();
+          return;
+        }
         const { cursor: _cursor, ...selection } = snapshot.input;
         loadSelection({ ...selection, stream });
       }}
@@ -900,7 +944,7 @@ export function HomeFeedConsumer({
       expectedScope={homeWorkLibraryScope}
       signedIn={signedIn}
       enabled
-      {...(!snapshot.busy && homeWorkLibrary ? { projection: homeWorkLibrary } : {})}
+      {...(homeWorkLibrary ? { projection: homeWorkLibrary } : {})}
       {...(personal ? { personal } : {})}
       feedLease={feedLease}
     >

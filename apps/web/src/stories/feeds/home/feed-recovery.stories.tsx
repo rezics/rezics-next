@@ -117,6 +117,7 @@ function Recovery({ initial = 'discovery', long = false }: { initial?: Scenario;
           locale={locale}
           signedIn
           busy={pending}
+          background={pending}
           stream={scenario === 'following' ? 'following' : 'home'}
           input={{
             stream: scenario === 'following' ? 'following' : 'home',
@@ -250,6 +251,11 @@ const journey: Story['play'] = async ({ canvasElement, args }) => {
     'unavailable',
   ] as const) {
     await select(state);
+    if (state === 'loading') {
+      await expect(canvas.getByRole('status', { name: m.home_feed_loading() })).toBeVisible();
+      await expect(frame()).toBeNull();
+      continue;
+    }
     await expect(frame()).toBeVisible();
     await expect(live()).not.toHaveTextContent(m.home_feed_empty());
     if (state === 'auth') {
@@ -259,8 +265,7 @@ const journey: Story['play'] = async ({ canvasElement, args }) => {
       await expect(destination.pathname).toBe('/auth/sign-in');
       await expect(destination.searchParams.get('return_to')).toBe(`/${getLocale()}`);
     }
-    if (state === 'closed' || state === 'denied' || state === 'loading')
-      await expect(within(frame()).queryByRole('button')).toBeNull();
+    if (state === 'closed' || state === 'denied') await expect(within(frame()).queryByRole('button')).toBeNull();
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   }
 };

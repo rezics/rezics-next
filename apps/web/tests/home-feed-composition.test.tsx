@@ -751,11 +751,14 @@ test('The default home route renders a bounded mixed discovery Following and Con
     pause = new Promise<void>((resolve) => {
       releaseFeed = resolve;
     });
+    const appliedRows = followingRows();
+    expect(appliedRows.length).toBeGreaterThan(0);
     await choose(nativeKind);
-    expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(0);
+    expect(followingRows()).toEqual(appliedRows);
+    expect(host.querySelector('[data-feed-id]')!.closest('[inert]')).not.toBeNull();
     expect(button(m.home_feed_following()).getAttribute('aria-disabled')).toBe('true');
     await choose('');
-    expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(0);
+    expect(followingRows()).toEqual(appliedRows);
     await act(async () => {
       releaseFeed();
     });

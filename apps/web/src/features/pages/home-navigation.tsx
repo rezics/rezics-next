@@ -49,10 +49,12 @@ export function HomeExplore({ locale, compact = false }: { locale: string; compa
 /** Jump to the actual row. Never persist an item ID or a private title in the URL or browser history. */
 export function HomePageOutline({
   items,
+  inactive,
   boundary,
   locale,
 }: {
   items: readonly FeedItem[];
+  inactive?: boolean;
   boundary: RefObject<HTMLElement | null>;
   locale: string;
 }) {
@@ -66,6 +68,7 @@ export function HomePageOutline({
   return (
     <nav
       aria-label={heading}
+      inert={inactive}
       data-home-outline
       className="hidden border-t border-border/60 pt-4 @min-[40rem]/community-feed:block"
     >

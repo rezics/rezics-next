@@ -7,11 +7,7 @@ import { book, bookLong, bookSummary } from '../../../kernel/fixtures/book-showc
 import { homeKindChoice } from '../../../features/pages/home-feed-kinds';
 import { websiteSignInHref, websiteSignUpHref } from '../../../session/return-target';
 import { PageStory, pagePaths, pageReady } from '../../page';
-import {
-  holdHomeFeedContinuation,
-  homeKindStoryPage,
-  homeQuestionStoryPage,
-} from '../../../kernel/fake/home-feed-stories';
+import { holdHomeFeedRequest, homeKindStoryPage, homeQuestionStoryPage } from '../../../kernel/fake/home-feed-stories';
 import { interfaceThreadTitle } from '../../../kernel/fake/realm-home-interface';
 import { selectSharedOption } from '../../support/shared-select-interaction';
 
@@ -35,7 +31,7 @@ type Story = StoryObj<typeof meta>;
 async function advanceHome(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const previous = [...canvasElement.querySelectorAll('[data-feed-id]')].map((row) => row.getAttribute('data-feed-id'));
-  const held = holdHomeFeedContinuation();
+  const held = holdHomeFeedRequest();
   try {
     const next = canvas.getByRole('button', { name: m.library_next_page() });
     await userEvent.dblClick(next);
@@ -43,9 +39,11 @@ async function advanceHome(canvasElement: HTMLElement) {
     await expect(next).toBeDisabled();
     await expect(next).toHaveTextContent(m.home_feed_loading());
     await expect(canvasElement.querySelector('[data-home-feed-state]')).toHaveAttribute('aria-busy', 'true');
-    await expect(canvasElement.querySelector('[data-slot="home-work-library-score"]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-slot="home-work-library-score"]')).toBeVisible();
     await expect(canvas.queryAllByText(m.feed_action_votes_unavailable())).toHaveLength(0);
-    await expect(canvas.queryByRole('link', { name: m.collection_viewer_heading() })).toBeNull();
+    const library = canvasElement.querySelector('[data-slot="feed-library-action"]');
+    await expect(library).toHaveTextContent(m.collection_viewer_heading());
+    await expect(library!.closest('[inert]')).not.toBeNull();
     await waitFor(() => expect(canvasElement.querySelector('[data-slot="loading-feedback"]')).toBeVisible());
     await expect(
       [...canvasElement.querySelectorAll('[data-feed-id]')].map((row) => row.getAttribute('data-feed-id')),
@@ -103,16 +101,45 @@ export const MemberStreamReturn: Story = {
     const personalRating = m.subject_ratings_yours({ score: `${number.format(8)} / ${number.format(10)}` });
     await expect(await canvas.findByText(personalRating)).toBeVisible();
     const following = canvas.getByRole('button', { name: m.home_feed_following() });
-    await userEvent.click(following);
-    await expect(await canvas.findByRole('link', { name: 'Books I come back to' })).toBeVisible();
-    await expect(following).toHaveAttribute('aria-pressed', 'true');
-    await expect(canvas.queryByText(personalRating)).toBeNull();
     const toolbar = following.closest('nav');
     if (!toolbar) throw new Error('Expected the Home stream switcher');
     const home = within(toolbar).getByRole('button', { name: m.nav_home() });
-    await userEvent.click(home);
+    const switchStream = async (from: HTMLElement, to: HTMLElement, stream: 'home' | 'following') => {
+      const rows = () => [...canvasElement.querySelectorAll('[data-feed-id]')];
+      const previous = rows();
+      const sort = canvas.getByRole('button', { name: `${m.sort_page()} ${m.sort_best()}` });
+      const outline = canvasElement.querySelector('[data-home-outline]');
+      const held = holdHomeFeedRequest();
+      try {
+        await userEvent.click(from);
+        await expect(held.requests).toHaveLength(0);
+        await userEvent.click(to);
+        await waitFor(() => expect(held.requests).toHaveLength(1));
+        await expect(held.requests[0]!.searchParams.get('stream')).toBe(stream);
+        await expect(from).toHaveAttribute('aria-pressed', 'true');
+        await expect(to).toHaveFocus();
+        await expect(rows()).toEqual(previous);
+        await expect(previous[0]!.closest('[inert]')).not.toBeNull();
+        if (stream === 'following') {
+          await expect(canvas.getByText(personalRating)).toBeVisible();
+          await expect(canvasElement.querySelector('[data-slot="feed-library-action"]')).toHaveTextContent(
+            m.collection_viewer_heading(),
+          );
+        }
+        await expect(sort).toBeVisible();
+        await expect(canvasElement.querySelector('[data-home-outline]')).toBe(outline);
+        await expect(canvasElement.querySelector('[data-slot="loading-feedback"]')).toBeVisible();
+      } finally {
+        held.release();
+      }
+      await waitFor(() => expect(to).toHaveAttribute('aria-pressed', 'true'));
+      await expect(canvasElement.querySelector('[data-slot="loading-feedback"]')).toBeNull();
+    };
+    await switchStream(home, following, 'following');
+    await expect(await canvas.findByRole('link', { name: 'Books I come back to' })).toBeVisible();
+    await expect(canvas.queryByText(personalRating)).toBeNull();
+    await switchStream(following, home, 'home');
     await canvas.findByRole('heading', { name: interfaceThreadTitle });
-    await expect(home).toHaveAttribute('aria-pressed', 'true');
     await expect(await canvas.findByText(personalRating)).toBeVisible();
   },
 };

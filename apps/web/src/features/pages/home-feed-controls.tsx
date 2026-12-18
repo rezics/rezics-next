@@ -38,7 +38,7 @@ export function HomeFeedControls({
   stream,
   signedIn,
   busy,
-  replaceLoadingHome = false,
+  pendingStream,
   onSelect,
   sort,
   hasFilters,
@@ -54,7 +54,7 @@ export function HomeFeedControls({
   stream: FeedStream;
   signedIn: boolean;
   busy: boolean;
-  replaceLoadingHome?: boolean;
+  pendingStream?: FeedStream | undefined;
   onSelect: ((stream: FeedStream) => void) | undefined;
   sort?: ReactNode;
   hasFilters: boolean;
@@ -187,7 +187,8 @@ export function HomeFeedControls({
     };
   }, [open]);
   const streamLabel = stream === 'following' ? m.home_feed_following({}, options) : m.nav_home({}, options);
-  const followingBusy = busy && !replaceLoadingHome;
+  const homeBusy = busy && pendingStream !== 'following';
+  const followingBusy = busy && pendingStream !== 'home';
   return (
     <div ref={wrapper} className="relative min-w-0">
       <div className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-1 border-b border-border">
@@ -197,8 +198,8 @@ export function HomeFeedControls({
               variant="ghost"
               className={streamButton}
               aria-pressed={stream === 'home'}
-              aria-disabled={busy}
-              onClick={() => !busy && onSelect('home')}
+              aria-disabled={homeBusy}
+              onClick={() => !homeBusy && onSelect('home')}
             >
               {m.nav_home({}, options)}
             </Button>

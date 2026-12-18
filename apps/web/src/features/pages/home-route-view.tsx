@@ -3,7 +3,7 @@ import { HomeCatalogue as ServerHomeCatalogue } from './home-catalogue';
 import { homeCatalogueObservation } from './home-catalogue-observation';
 import { m } from '../../paraglide/messages.js';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useCallback, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useState, useSyncExternalStore } from 'react';
 import { readerSessionSource } from '../../reader/lifetime';
 import { useSession } from '../../session/query';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -30,6 +30,9 @@ export function Home() {
   const locale = getLocale();
   const { data: loaded } = useSuspenseQuery(homePageQuery(locale));
   const sessionSource = readerSessionSource(useQueryClient());
+  // A replacement QueryClient can have the same credentials and session revision.
+  const [owner, setOwner] = useState({ sessionSource, generation: 0 });
+  if (owner.sessionSource !== sessionSource) setOwner({ sessionSource, generation: owner.generation + 1 });
   const session = useSession();
   const sessionRevision = useSyncExternalStore(
     sessionSource.subscribe,
@@ -91,7 +94,7 @@ export function Home() {
   return (
     <HomeFeedConsumer
       as="div"
-      key={viewer ? `${locale}:${viewer.scope}:${sessionRevision}` : `${locale}:public`}
+      key={`${owner.generation}:${locale}:${viewer ? `${viewer.scope}:${sessionRevision}` : 'public'}`}
       initial={loaded.feed}
       catalogue={
         loaded.catalogue === undefined ? undefined : (
