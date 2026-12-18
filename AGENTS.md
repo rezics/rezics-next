@@ -25,6 +25,7 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
 - For product context, start with [How REZICS works](docs/README.md).
   Infer the requirement from the assignment and relevant owner sections. Fix the owning module and affected uses
   in scope. Coordinate cross-owner findings with the responsible owner. [Direct ownership](docs/development/ownership.md)
+- For Kernel queries, follow [Writing Kernel SQL](services/kernel/scripts/README.md#writing-kernel-sql).
 - Design for [each region’s purpose](docs/development/feature-design.md#information-placement) across pages. Use
   [shared interface components](docs/development/feature-design.md#shared-interface-components).
   Before adding a test, [find existing coverage and name the missed defect](docs/development/verification.md#test-value).

@@ -180,8 +180,7 @@ write the OpenAPI document or client, or touch the development database. Argumen
 Reylo analysis owner and removes its one-run database. Native Web host check preparation runs this action before
 the test process. The native fixture validates its migrated schema against that analysis and owns real Auth, Kernel
 and Worker startup within its declared setup budget.
-Bind each Reylo named parameter once per statement. Use an input CTE column wherever the statement needs that value
-again.
+See [Writing Kernel SQL](scripts/README.md#writing-kernel-sql) for Reylo binding and query composition.
 
 Derived generation keeps one throwaway database per checkout in a container labeled with that checkout's cache key.
 It reuses the container only while the pinned PostgreSQL image and migration fingerprint match, and recreates only that
@@ -830,9 +829,9 @@ runs, and left out of the schema dumps.
 
 A 16-bit route value maps to its partition by taking the top 12 bits.
 
-Every SQL statement is stored in one reylo-typed `.sql` file and run through `pg` from an adapter module (ADR-0026).
-Every statement the kernel sends is a `.sql` file under `src/`, typed by reylo and checked for partition binding.
-TypeScript sends only transaction control (`BEGIN ISOLATION LEVEL …`, `SET LOCAL …`, `COMMIT`, `ROLLBACK`).
+Keep fixed statements in the owning module’s Reylo `.sql` files under `src/` and execute through `pg` (ADR-0026).
+[Writing Kernel SQL](scripts/README.md#writing-kernel-sql) covers dynamic clauses and the narrow exceptions for
+native plans. Partition binding applies to the final statement, including any SQL composed in TypeScript.
 
 Decision: `database/pool.ts` owns physical checkout, accounting, nested-pool prevention and discard. A native read opts
 in through `withBoundedReadConnection` or `withBoundedReadOnlyTransaction`; one caller deadline covers checkout,

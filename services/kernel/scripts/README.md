@@ -99,9 +99,69 @@ Use the result shape inferred from SQL. Handle a missing optional row before acc
 scalar projections directly and iterate only over multi-row results. Keep explicit SQL aliases when the domain
 needs a named record. A change in row count or nullability belongs in the query or its consumer.
 
-Reylo accepts one occurrence of each named or positional bind in native SQL files, including `-- unbound` queries
-dispatched through the raw client. Bind a parameter once in a typed input CTE, or reuse the already constrained column
-when the query needs its value again. Preserve positional bind order and the existing read and lock predicates.
+### Writing Kernel SQL
+
+Start from the owning query and its caller. Preserve the access decision, partition key, transaction, statement
+count, work bounds and SQL plan. Change binding where it removes a maintenance hazard. Leave tuned queries with
+no such change in scope alone.
+
+| Query shape | Use | Existing example |
+| --- | --- | --- |
+| Fixed read or write | A Reylo `.sql` file with `:name` parameters and a typed input object | [Template update](../src/templates/advance.sql) and [caller](../src/templates/commands.ts) |
+| Optional outer filters, ordering or limit on a list | Extend a fixed Reylo read with typed clauses | [Favorites](../src/content/favorites.ts) and [Knowledge siblings](../src/content/knowledge-commands.ts) |
+| A predicate or sort inside a materialized CTE or a bounded union arm | Compose a native `pg` template in the owner | [Shelf score](../src/library/shelf-score.ts) and [title](../src/library/shelf-title-reader.ts) |
+| An existing compound plan embeds independently compiled statements | Use the [PostgreSQL parameter helpers](../src/database/pg-parameters.ts) | [Book session](../src/search/public-book-session.ts) and [semantic probes](../src/semantic/search-relations.ts) |
+
+**Fixed SQL.** Repeat `:name` for the same value with compatible types. Reylo 0.12 gives those references one
+PostgreSQL slot. Use `:name::nullable(uuid)` for a nullable UUID. Keep CTEs that enforce a bound, control
+materialization or represent a relation. A repeated value alone needs no CTE. Bind JSON at the database boundary
+using the [JSON helpers](../src/database/json.ts).
+
+Use `.run()` on a full client. On an admitted query-only path use `nativeSourceQuery(client, query, input)`.
+If the caller needs `pg` parsers or `rowCount`, use `client.query(query.sql, nativeQueryValues(query, input))`.
+Both [native helpers](../src/database/native-source-query.ts) use the complete query codec. Reconstructing a value
+array from `.params` loses values added by `.extend()`.
+
+**Dynamic reads.** Keep the mandatory owner, visibility and partition predicates in the base query. Extend a
+multi-row read with named output columns and no final order, limit, lock or writing CTE. Reylo wraps the base
+read in an outer query. Keep numeric and timestamp keys in their native types for indexed comparisons, with
+a separate lossless cursor projection where needed. Choose operators and directions from fixed literals.
+
+```ts
+const order = ascending ? sql`ASC` : sql`DESC`;
+const page = base.extend(where`${base.$parent_id} = ${parentId}::uuid`,
+  orderBy`${base.$position} ${order}, ${base.$placement_id} ${order}`, limit(size));
+return nativeSourceQuery(client, page, { route, notebook_id: notebookId });
+```
+
+**Native fragments.** Use [`pg`](../src/database/pg-fragment.ts) when an outer clause would move a condition
+past a plan boundary. Interpolated values become binds. Interpolate a tagged fragment for syntax. Reuse a
+fragment instance to share its slots across branches. `and`, `or` and `join` require nonempty lists. Compile once
+at dispatch. Keep request text out of identifiers, operators and SQL literals. The tag provides no raw string
+escape and performs no schema or partition analysis.
+
+```ts
+const terms = [pg`route=${route}`, pg`account_id=${accountId}::uuid`];
+if (state !== null) terms.push(pg`state=${state}::text`);
+const predicate = and(terms);
+```
+
+**Compound plans.** Use `appendSql(values, text, bindings)` for a complete locally numbered statement, or
+`shiftSqlParameters` when the owner prepares the text before the values exist. Derive offsets from the actual
+preceding bindings. For correlated subqueries, `correlateSql` maps a fixed Reylo query’s names to enclosing SQL
+expressions. `bindSqlOperands` supports existing positional sources. Both accept only owner-authored expressions.
+Bind all request data separately. The scanner assumes PostgreSQL standard-conforming strings. Avoid per-call
+regex renumbering. Keep prepared statement names unique to their SQL text.
+
+**Review the emitted shape.** Base SQL analysis covers the file. Cover dynamic branches in the owning fixture,
+including a missing filter, each order, tied keys and cursor continuation. Check the final SQL with
+[`checkStatement`](../test/support/partition-binding.ts) for generic partition binding. For a plan change compare
+representative plans and the owner's budgets, including rows, statement bytes and round trips. Generic partition
+binding alone cannot establish index choice. Preserve expression indexes, tuple comparisons, branch limits,
+lock order and statement snapshots. [Compatibility cases](../test/scripts/reylo-compatibility.test.ts) cover slot
+reuse, grouping and quoted or commented SQL.
+
+### SQL transport and compatibility
 
 Decision: SQL-derived work bounds include sqlcommenter bytes even though `.sql` omits the comment. Query modules use
 encoded source metadata; detached SQL declarations reserve a 512-byte comment envelope. Raw `.sql` dispatch may
