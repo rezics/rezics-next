@@ -1819,6 +1819,7 @@ export function SubjectPage({
                 {...(operator ? { operator } : {})}
                 {...(base ? { base } : {})}
                 document={page.document}
+                selectedStream={page.streams?.selected}
                 streamDocument={
                   view === 'relations' && detailIdentity
                     ? renderedDocument

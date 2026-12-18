@@ -247,7 +247,7 @@ test('mounted P725 cast stays on its current window, preserves assertion identit
       projected.items[0]!.qualified?.find((note) => note.property === 'wdt:P453')?.subject?.summary?.cover,
     ).toEqual(portrait);
 
-    const group = host.querySelector('[role="group"][aria-label="Voice cast presentation"]')!;
+    const group = host.querySelector('[role="group"][aria-label="Cast presentation"]')!;
     expect((group.querySelector('button') as HTMLButtonElement).getAttribute('aria-pressed')).toBe('true');
     expect(host.textContent).toContain('Role: Voice performer');
     expect(host.textContent).toContain('Credited as: A. Player');
@@ -298,8 +298,8 @@ test('mounted P725 cast stays on its current window, preserves assertion identit
 
     await click(group.querySelectorAll('button')[1]!);
     expect(
-      [...host.querySelectorAll('li[data-statement]')].slice(0, 8).map((row) => row.getAttribute('data-statement')),
-    ).toEqual([id(11), id(12), id(13), id(14), id(15), id(16), id(17), id(18)]);
+      [...host.querySelectorAll('li[data-work-cast-row]')].map((row) => row.getAttribute('data-statement')),
+    ).toEqual([id(11), id(12), id(13), id(14), id(15), id(16), id(18)]);
     await click(more);
     held[0]!.reject(new TypeError('Network connection lost'));
     await flush();

@@ -50,7 +50,13 @@ type SubjectStreamDirectoryProps = {
 
 /** Views with fewer than two streams render nothing here, so they never need the router. */
 export function SubjectStreamDirectory(props: SubjectStreamDirectoryProps) {
-  if (!props.streams || props.streams.entries.length < 2) return null;
+  if (
+    !props.streams ||
+    !props.streams.entries.length ||
+    (props.streams.entries.length === 1 &&
+      (!props.streams.selected || props.streams.entries[0]?.node === props.streams.selected))
+  )
+    return null;
   return <SubjectStreamNav {...props} streams={props.streams} />;
 }
 
@@ -76,7 +82,13 @@ function SubjectStreamNav({
   return (
     <nav
       data-slot="subject-streams"
-      aria-label={m.subject_relations({}, { locale: locale as never })}
+      aria-label={
+        document.content.every((node) => node.type === 'Credits')
+          ? streams.entries[0]?.direction === 'forward'
+            ? m.subject_credits({}, { locale: locale as never })
+            : m.subject_works({}, { locale: locale as never })
+          : m.subject_relations({}, { locale: locale as never })
+      }
       className="flex min-w-0 flex-wrap gap-4"
     >
       {streams.entries.map((entry) => {
@@ -92,7 +104,7 @@ function SubjectStreamNav({
             aria-current={entry.node === streams.selected ? 'page' : undefined}
             className={cn(
               buttonVariants({ variant: entry.node === streams.selected ? 'secondary' : 'outline' }),
-              'ui-control text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              'ui-control h-auto max-w-full text-start whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
             )}
           >
             {label}

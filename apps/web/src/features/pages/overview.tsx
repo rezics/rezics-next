@@ -44,15 +44,17 @@ import type { Reader } from '../../subject/reader';
 import type { Related, Subject, Summary as SubjectCover } from '../../subject/types';
 import { subjectViewHref } from '../../subject/subject-href';
 import type { AccountProfile } from './account-profile-reading';
+import { CreditList } from './credit-directory';
 import { CoverList } from './cover-list';
 import { creditAssertion, creditVisit, type CreditAssertion } from '../catalogue/credit-inspection/model';
 import { listView, readerViewLabel } from './views';
 import { RelationStream } from './relation-stream';
-import { qualifiedNotes, type QualifiedNote } from './qualified-relations';
+import { qualifiedNotes, type QualifiedNote } from '../../subject/qualified-relations';
 import { relationPreviewCount } from './subject-relations-preview';
 import { relationItemRows } from './relation-item-identity';
 import { holderItems } from './overview-holder-items';
-import { workCastAdmitted, WORK_VOICE_PROPERTY } from '../catalogue/work-cast/model';
+import { isCastProperty } from '../../subject/cast';
+import { workCastAdmitted } from '../catalogue/work-cast/model';
 import { WorkCastWindow } from '../catalogue/work-cast/view';
 import { collectionListValue } from './collection-list-value';
 import {
@@ -351,7 +353,7 @@ export function statementItems(
         statement,
       );
       const originalCredit =
-        property === WORK_VOICE_PROPERTY && value.subject
+        typeof property === 'string' && value.subject && (isCastProperty(property) || value.readingView === 'credits')
           ? creditAssertion({
               subject: value.subject,
               property,
@@ -435,7 +437,7 @@ export function statementItems(
             }
           : {}),
         notes: [],
-        ...(property === WORK_VOICE_PROPERTY && value.subject
+        ...(isCastProperty(property) && value.subject
           ? {
               credit: creditAssertion({
                 subject: value.subject,
@@ -492,7 +494,7 @@ function LinkSection(
         view={view}
         title={text.text || title}
         titleLang={text.lang}
-        workCast={forward && view === 'credits' && props.property === WORK_VOICE_PROPERTY}
+        workCast={forward && view === 'credits' && isCastProperty(props.property)}
       />
     );
   if (!section?.ok)
@@ -546,17 +548,18 @@ function LinkSection(
     );
   }
   const listed = { ...found, items: datedItems(found.items, value.locale) };
-  const workCast = forward && view === 'credits' && props.property === WORK_VOICE_PROPERTY;
+  const workCast = forward && view === 'credits' && isCastProperty(props.property);
   const castWindowReady =
     workCast &&
-    workCastAdmitted(value) &&
+    workCastAdmitted(value, props.property) &&
     section?.ok === true &&
     (section.read.kind === 'relations'
-      ? section.read.property === WORK_VOICE_PROPERTY
+      ? section.read.property === props.property
       : section.read.kind === 'subject' &&
         isRecord(section.body.subject) &&
         isRecord(section.body.subject.statements) &&
-        Object.hasOwn(section.body.subject.statements, WORK_VOICE_PROPERTY));
+        typeof props.property === 'string' &&
+        Object.hasOwn(section.body.subject.statements, props.property));
   const currentCreditVisit = creditVisit(value, id, section, view);
   return (
     <Preview
@@ -572,11 +575,6 @@ function LinkSection(
       {listed.items.length === 0 && (
         <p role="status">{m.subject_relation_empty_page({}, { locale: value.locale as never })}</p>
       )}
-      {workCast && !castWindowReady && (
-        <p role="note" className="text-sm text-muted-foreground">
-          {m.work_cast_unavailable({}, { locale: value.locale as never })}
-        </p>
-      )}
       {castWindowReady && listed.items.length > 0 ? (
         <WorkCastWindow
           items={listed.items}
@@ -584,6 +582,15 @@ function LinkSection(
           label={text.text || title}
           creditVisit={currentCreditVisit}
           navigation={{ node: id }}
+        />
+      ) : slot === 'credits' ? (
+        <CreditList
+          items={listed.items}
+          value={value}
+          label={text.text || title}
+          contributors={forward && props.property === 'schema:contributor'}
+          preview
+          creditVisit={currentCreditVisit}
         />
       ) : (
         <CoverList

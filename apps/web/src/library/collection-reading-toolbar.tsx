@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import { PageOrderSelect } from '../features/page-order-select';
 import type { CollectionPageOrder } from './collection-page-order';
 import { LayoutSelect } from '@rezics/ui/layout-select';
 import { useRouter } from '@tanstack/react-router';
@@ -41,40 +41,12 @@ export function CollectionReadingToolbar({
     >
       {children}
       {order ? (
-        <div className="ms-auto flex min-w-0 max-w-full items-center gap-2">
-          <span
-            className={cn(
-              'min-w-0 text-sm text-muted-foreground wrap-anywhere',
-              order.value === 'original' && 'hidden md:block',
-            )}
-          >
-            {m.rw_collections_page_order()}
-          </span>
-          <Select
-            value={order.value}
-            items={orders}
-            onValueChange={(value) => {
-              const next = orders.find((item) => item.value === value);
-              if (next) order.change(next.value);
-            }}
-          >
-            <SelectTrigger
-              aria-label={m.rw_collections_page_order()}
-              className="min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-9"
-            >
-              <SelectValue className="min-w-0 wrap-anywhere" />
-            </SelectTrigger>
-            <SelectContent align="end" alignItemWithTrigger={false}>
-              <SelectGroup>
-                {orders.map(({ value, label }) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </div>
+        <PageOrderSelect
+          label={m.rw_collections_page_order()}
+          value={order.value}
+          orders={orders}
+          onChange={order.change}
+        />
       ) : null}
       <div className={cn('min-w-0 max-w-full', !order && 'ms-auto')}>
         <LayoutSelect
@@ -95,10 +67,7 @@ export function CollectionReadingToolbar({
                 key={option.value}
                 href={href(option.value)}
                 aria-current={value === option.value ? 'page' : undefined}
-                className={cn(
-                  buttonVariants({ variant: 'link' }),
-                  'ui-control',
-                )}
+                className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
               >
                 {option.label}
               </a>

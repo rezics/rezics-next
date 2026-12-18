@@ -79,6 +79,8 @@ const LIST_VIEWS: Readonly<Record<string, View>> = {
   'schema:genre': 'works',
   'schema:contributor': 'credits',
   'wdt:P725': 'characters',
+  'wdt:P161': 'characters',
+  'schema:maintainer': 'works',
   'schema:character': 'appearances',
 };
 
@@ -93,6 +95,7 @@ export function profileRelationWindows(
     subject: string | null;
     context?: SelectedContext | undefined;
     continuation?: PageContinuation | undefined;
+    streams?: { selected?: string } | undefined;
     account?: { id: string; handle: string } | undefined;
     document: unknown;
     reads: Record<string, Read>;
@@ -105,6 +108,7 @@ export function profileRelationWindows(
     account: page.account ?? null,
     ...(page.context ? { context: page.context } : {}),
     ...(page.continuation ? { continuation: page.continuation } : {}),
+    ...(page.streams?.selected ? { stream: page.streams.selected } : {}),
   });
   const pages: ProfileRelationWindow[] = [];
   const seenNodes = new Set<string>();
@@ -161,6 +165,7 @@ export function profileRelationPages(page: {
   subject: string | null;
   context?: SelectedContext | undefined;
   continuation?: PageContinuation | undefined;
+  streams?: { selected?: string } | undefined;
   account?: { id: string; handle: string } | undefined;
   document: unknown;
   reads: Record<string, Read>;
@@ -175,6 +180,7 @@ export function boundedProfileRelations(page: {
   subject: string | null;
   context?: SelectedContext | undefined;
   continuation?: PageContinuation | undefined;
+  streams?: { selected?: string } | undefined;
   account?: { id: string; handle: string } | undefined;
   document: unknown;
   reads: Record<string, Read>;
@@ -230,6 +236,7 @@ function accountProfile(page: {
   subject: string | null;
   context?: SelectedContext | undefined;
   continuation?: PageContinuation | undefined;
+  streams?: { selected?: string } | undefined;
   account?: { id: string; handle: string } | undefined;
   document: unknown;
   reads: Record<string, Read>;
@@ -240,6 +247,7 @@ function accountProfile(page: {
     account: page.account,
     ...(page.context ? { context: page.context } : {}),
     ...(page.continuation ? { continuation: page.continuation } : {}),
+    ...(page.streams?.selected ? { stream: page.streams.selected } : {}),
   });
   const key = Object.entries(plan.reads).find(([, read]) => read.kind === 'account')?.[0];
   const result = key === undefined ? undefined : page.reads[key];
@@ -391,6 +399,7 @@ export function subjectTabs(page: {
   subject: string | null;
   context?: SelectedContext | undefined;
   continuation?: PageContinuation | undefined;
+  streams?: { selected?: string } | undefined;
   account?: { id: string; handle: string } | undefined;
   document: unknown;
   reads: Record<string, Read>;
@@ -404,6 +413,7 @@ export function subjectTabs(page: {
     account: page.account ?? null,
     ...(page.context ? { context: page.context } : {}),
     ...(page.continuation ? { continuation: page.continuation } : {}),
+    ...(page.streams?.selected ? { stream: page.streams.selected } : {}),
   });
   let literary = false;
   let manga = false;
@@ -485,7 +495,8 @@ export function subjectTabs(page: {
           ? previewCount(node, planned, { status: 200, body: region }, true)
           : undefined
         : previewCount(node, planned, key === undefined ? undefined : page.reads[key], countReviews);
-    const list = previewListKey(planned);
+    const list =
+      view === 'credits' && planned?.kind === 'subject' ? String(node.props.property) : previewListKey(planned);
     const counts = sum.lists.get(list) ?? [];
     counts.push(counted?.count);
     sum.lists.set(list, counts);
@@ -525,7 +536,7 @@ export function subjectTabs(page: {
       return [{ view, ...(count?.value ? { count } : {}) }];
     }
     if (!sum || (sum.items === 0 && !sum.more && !sum.unavailable)) return [];
-    if (!readingOverview && !ALWAYS.has(view) && sum.fits) return [];
+    if (view !== 'credits' && !readingOverview && !ALWAYS.has(view) && sum.fits) return [];
     const count = navigationCount(sum.lists.values());
     return [{ view, ...(count ? { count } : {}) }];
   });

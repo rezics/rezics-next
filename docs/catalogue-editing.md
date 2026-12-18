@@ -395,8 +395,10 @@ Character. Album and Manga writers that share the field control keep immediate p
 
 Appearances and credits are statements on the selected existing work. The existing relation editor retains separate
 emitted properties, the native `wdt:P453` character qualifier and exact target/key slots, credited names, roles,
-order and citations. The current release emits `schema:character` and qualified `wdt:P725` voice credits, but no
-separate actor-to-character credit property. That gap is visible; no actor control or substitute property is invented.
+order and citations. Choose `schema:character` for an appearance, `wdt:P161` for an acting credit or `wdt:P725`
+for a voice performance when admitted by the work. Use a dedicated role when available. Otherwise specify a
+detailed role on `schema:contributor`. Add the contribution language, part, team and dates only to the
+statement they describe. A release-specific job belongs on that release.
 Choosing another work never copies credits. Existing native candidate decisions, adoption, disclosure and
 source-or-consent behavior remain authoritative. Invalid input, stale metadata, denial and unavailability retain
 drafts. Uncertain requests freeze the original body and key for retry; changing metadata or session state hides

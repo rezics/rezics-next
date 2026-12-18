@@ -16,6 +16,7 @@ import type { SubjectPageData } from '../src/features/pages/subject';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
 const { SubjectPage, pageContext, pageRelationProperties } = await import('../src/features/pages/subject');
+const { orderedCredits, contributorGroups } = await import('../src/features/pages/credit-directory');
 const { renderSubject } = await import('./helpers/subject-render');
 
 async function render(
@@ -162,4 +163,30 @@ test('authored multilingual stream headings keep their language and continuation
   expect(section.querySelector('[data-slot="continue-group"]')!.textContent).toBe(
     m.subject_section_more({ label: '声の出演と語り' }, { locale: 'en' }),
   );
+});
+
+test('role headings and name order never use concealed data or collapse a second credit', () => {
+  const row = (statement: string, name: string, role: string, gated = false) => ({
+    id: 'same-person',
+    statement,
+    label: { text: name, lang: undefined },
+    qualified: [{ property: 'wdt:P3831', text: role, value: role }],
+    notes: [],
+    gated,
+  });
+  const rows = [
+    row('first', 'Zed', 'Art'),
+    row('hidden', 'Secret', 'Spoiler', true),
+    row('second', 'Ada', 'Art'),
+    row('third', 'Ada', 'Maps'),
+  ];
+  const { groups, other } = contributorGroups(rows);
+  expect([...groups.values()].map((group) => group.role.value)).toEqual(['Art', 'Maps']);
+  expect(other).toEqual([rows[1]]);
+  const ids = (order: 'original' | 'title' | 'title-desc') =>
+    orderedCredits(rows, order, 'en').map((item) => item.statement);
+  expect(ids('title')).toEqual(['second', 'hidden', 'third', 'first']);
+  expect(ids('title-desc')).toEqual(['first', 'hidden', 'second', 'third']);
+  expect(ids('original')).toEqual(['first', 'hidden', 'second', 'third']);
+  expect(rows[0]!.qualified).toHaveLength(1);
 });

@@ -57,7 +57,10 @@ import { SubjectPage } from './subject';
 import { literaryGrain } from '../catalogue/literary-reader/model';
 import { catalogueDetailView, SubjectCatalogueDetail } from './catalogue-detail-view';
 import { SubjectViewDirectory, viewNavigationHref, withZoneListReturn, type ViewTabLabels } from './view-tabs';
-import type { ViewTab } from './views';
+import { profileRelationWindows, type ViewTab } from './views';
+import { CreditOrder, CreditOrderSelect } from './credit-directory';
+import type { PageOrder } from '../page-order';
+import { useState } from 'react';
 import { contextHref } from './context-navigation';
 import { withSubjectVisitReturn, workTagOriginatingReturn, zoneVisitReturn } from './subject-visit-navigation';
 import { PageStreamHeadingContext, ViewHeadingActions } from './view-heading';
@@ -464,6 +467,25 @@ export function SubjectViewPage({
     }
   }
   visit(page.page.document.content);
+  const credits = page.view === 'credits';
+  const windows = credits ? profileRelationWindows(page.page, { includeAliases: true }) : [];
+  const emptyRoles = new Set(
+    windows
+      .filter(
+        (window) =>
+          window.valid &&
+          window.complete &&
+          !window.rows.length &&
+          !window.count?.value &&
+          !window.cursor &&
+          window.caughtUp !== false,
+      )
+      .map((window) => window.node),
+  );
+  const directory =
+    credits && page.page.streams
+      ? { ...page.page.streams, entries: page.page.streams.entries.filter((entry) => !emptyRoles.has(entry.node)) }
+      : page.page.streams;
   const visibleStreams = page.page.streams?.selected
     ? streams.filter(({ props }) => props.id === page.page.streams?.selected)
     : streams;
@@ -479,28 +501,36 @@ export function SubjectViewPage({
     (literaryReaderType(type, page.detailIdentity?.summary?.types) ||
       (catalogue?.state === 'released' && catalogue.type === type && literaryGrain(type, catalogue.definitions)));
   // The literary reader replaces the configured Editions stream and keeps a section focus target.
-  const ownHeading = visibleStreams.length === 1 && !bookContents && !literaryEditions && !catalogueDetail;
+  const showOrder = windows.some((window) => window.rows.length > 1 || !!window.next);
+  const emptyCredits =
+    credits &&
+    (streams.length > 0
+      ? visibleStreams.every(({ props }) => emptyRoles.has(String(props.id)))
+      : !page.page.document.content.length);
+  const ownHeading =
+    !emptyCredits && visibleStreams.length === 1 && !bookContents && !literaryEditions && !catalogueDetail;
   const ownContinuation = streams.length > 0 && catalogueDetail !== 'requirements';
   return (
     <div className="flex w-full min-w-0 flex-col gap-8">
       {frame}
-      {!catalogueDetail && (
+      {!catalogueDetail && !credits && (
         <SubjectStreamDirectory
-          streams={page.page.streams}
+          streams={directory}
           document={page.page.document}
           locale={page.locale}
           relations={page.relations}
         />
       )}
-      {ownHeading ? (
-        actions ? (
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere">
-            {actions}
-          </div>
-        ) : null
-      ) : (
-        <ViewHeadingActions label={label} actions={actions} />
-      )}
+      {!credits &&
+        (ownHeading ? (
+          actions ? (
+            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere">
+              {actions}
+            </div>
+          ) : null
+        ) : (
+          <ViewHeadingActions label={label} actions={actions} />
+        ))}
       {catalogueDetail ? (
         <SubjectCatalogueDetail
           page={page.page}
@@ -513,9 +543,32 @@ export function SubjectViewPage({
         />
       ) : (
         <PageStreamHeadingContext value={ownHeading ? String(visibleStreams[0]!.props.id) : undefined}>
-          <BookReviewsContext value={bookReviews}>
-            <SubjectPage {...page} framed />
-          </BookReviewsContext>
+          {credits ? (
+            <CreditsPage
+              key={JSON.stringify([page.page.subject, page.page.context?.id, page.locale, directory?.selected])}
+              label={ownHeading ? undefined : label}
+              locale={page.locale}
+              actions={actions}
+              showOrder={showOrder}
+            >
+              {directory?.selected && (
+                <SubjectStreamDirectory
+                  streams={directory}
+                  document={page.page.document}
+                  locale={page.locale}
+                  relations={page.relations}
+                />
+              )}
+              {emptyCredits && (
+                <p role="status">{m.subject_relation_empty_page({}, { locale: page.locale as never })}</p>
+              )}
+              <SubjectPage {...page} framed />
+            </CreditsPage>
+          ) : (
+            <BookReviewsContext value={bookReviews}>
+              <SubjectPage {...page} framed />
+            </BookReviewsContext>
+          )}
         </PageStreamHeadingContext>
       )}
       {nextHref && !ownContinuation ? (
@@ -532,5 +585,39 @@ export function SubjectViewPage({
         </a>
       ) : null}
     </div>
+  );
+}
+
+function CreditsPage({
+  label,
+  actions,
+  showOrder,
+  locale,
+  children,
+}: {
+  label: string | undefined;
+  locale: string;
+  actions?: ReactNode;
+  showOrder: boolean;
+  children: ReactNode;
+}) {
+  const [order, change] = useState<PageOrder>('original');
+  const controls = showOrder ? (
+    <>
+      {actions}
+      <CreditOrderSelect locale={locale} order={order} change={change} />
+    </>
+  ) : (
+    actions
+  );
+  return (
+    <CreditOrder value={order}>
+      {label ? (
+        <ViewHeadingActions label={label} actions={controls} />
+      ) : controls ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">{controls}</div>
+      ) : null}
+      {children}
+    </CreditOrder>
   );
 }

@@ -2,7 +2,7 @@ import { nativePageMessage, PageReadState } from './page-read-state';
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { isView } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, isView } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
@@ -10,7 +10,9 @@ import { useRetryWait } from '../../kernel/use-retry-wait';
 import { subjectViewHref } from '../../subject/subject-href';
 import { subjectVisitReturn, workCastVisitReturn } from './subject-visit-navigation';
 import { sessionQuery } from '../../session/query';
+import { isRecord } from './shared';
 import { CoverList } from './cover-list';
+import { ValueExplanationEntry } from '../catalogue/value-explanation-entry';
 import { creditVisit } from '../catalogue/credit-inspection/model';
 import {
   holderItems,
@@ -34,7 +36,8 @@ import {
   type RelationProgress,
 } from './relation-stream-progress';
 import { StreamHeading, type StreamHeadingLevel } from './view-heading';
-import { workCastAdmitted, WORK_VOICE_PROPERTY } from '../catalogue/work-cast/model';
+import { CreditList, CreditOrder, orderedCredits } from './credit-directory';
+import { workCastAdmitted } from '../catalogue/work-cast/model';
 import { WorkCastWindow, type WorkCastNavigation } from '../catalogue/work-cast/view';
 import { VisualNovelCharacters } from './visual-novel-characters/view';
 import { characterProperty, visualNovelCharacterRows, visualNovelType } from './visual-novel-characters/model';
@@ -223,7 +226,7 @@ export function RelationStream(props: {
   view: string;
   title: string;
   titleLang?: string | undefined;
-  /** Character-first composition of this already selected forward work voice-credit window. */
+  /** Character-first composition of this already selected forward cast window. */
   workCast?: boolean | undefined;
   /** Direct full-page hosts may select h1; composed hosts supply the shared heading context. */
   headingLevel?: StreamHeadingLevel | undefined;
@@ -414,13 +417,13 @@ function StreamState({
   const visibleError = currentSession ? (error ?? (malformedPage ? {} : undefined)) : undefined;
   const visibleCompletion = currentSession ? completion : undefined;
   const retryWait = useRetryWait(currentSession ? error?.retryAt : undefined);
+  const order = useContext(CreditOrder);
   const currentCreditVisit = visiblePage ? creditVisit(value, node, visiblePage, view) : undefined;
   const castWindowReady =
     workCast &&
-    workCastAdmitted(value) &&
     visiblePage?.ok === true &&
     visiblePage.read.kind === 'relations' &&
-    visiblePage.read.property === WORK_VOICE_PROPERTY;
+    workCastAdmitted(value, visiblePage.read.property);
 
   useLayoutEffect(() => {
     if (owner.retired) return;
@@ -546,6 +549,26 @@ function StreamState({
       }
     : undefined;
   const options = { locale: value.locale as never };
+  const creditSource = (item: Item) => {
+    const credit = item.credit;
+    if (view !== 'credits' || item.gated || !credit?.statement.references.length) return;
+    return {
+      details: (
+        <ValueExplanationEntry
+          id={credit.holder}
+          property={credit.statement.property.id}
+          statement={credit.statement.id}
+          context={value.context?.id ?? PAGE_GLOBAL_CONTEXT}
+          {...(value.context?.population.kind === 'realm' ? { realm: value.context.population.id } : {})}
+          title={value.subjectLabel ?? value.unlabelled}
+          locale={value.locale}
+          label={m.subject_sources({}, options)}
+          returnTo={returnTo}
+          link={value.link}
+        />
+      ),
+    };
+  };
   const evidenceVisit =
     evidenceHref && visiblePage?.ok && visiblePage.read.kind === 'relations'
       ? (item: Item) => {
@@ -707,6 +730,21 @@ function StreamState({
     }
   }
 
+  // Only a complete, successful first window proves that a role has no entries.
+  if (
+    view === 'credits' &&
+    visiblePage?.ok &&
+    pageCursor === null &&
+    !visibleError &&
+    !items.length &&
+    visiblePage.body.next === null &&
+    !visibleCompletion &&
+    !stopped &&
+    !(isRecord(visiblePage.body.count) && visiblePage.body.count.value) &&
+    !(isRecord(visiblePage.body.freshness) && visiblePage.body.freshness.caught_up === false)
+  )
+    return null;
+
   const showContinuation = href && cursor && !retryWait;
   const showRestart = base && (stopped || (visibleError && !retryWait) || !section.ok || readerUnavailable);
   return (
@@ -723,25 +761,15 @@ function StreamState({
         node={node}
         id={`${node}-title`}
         lang={titleLang}
-        className="text-2xl font-semibold tracking-tight"
+        className={view === 'credits' ? 'text-lg font-semibold' : 'text-2xl font-semibold tracking-tight'}
       >
         {title}
       </StreamHeading>
-      {workCast && !castWindowReady && visiblePage?.ok === true && (
-        <p role="note" className="text-sm text-muted-foreground">
-          {m.work_cast_unavailable({}, options)}
-        </p>
-      )}
-      {workCast && !workCastAdmitted(value) && visiblePage?.ok !== true && !readerUnavailable && (
-        <p role="note" className="text-sm text-muted-foreground">
-          {m.work_cast_unavailable({}, options)}
-        </p>
-      )}
       {readerUnavailable ? (
         <p role="alert">{m.subject_relation_unavailable({}, options)}</p>
-      ) : castWindowReady ? (
+      ) : castWindowReady && (items.length > 0 || hasPrevious || returnState) ? (
         <WorkCastWindow
-          items={items}
+          items={orderedCredits(items, order, value.locale)}
           value={value}
           label={title}
           creditVisit={currentCreditVisit}
@@ -764,6 +792,21 @@ function StreamState({
               {cursor ? m.public_read_sparse({}, options) : m.subject_relation_empty_page({}, options)}
             </p>
           }
+        />
+      ) : items.length && (view === 'credits' || view === 'works') ? (
+        <CreditList
+          contributors={
+            view === 'credits' &&
+            !!visiblePage?.ok &&
+            visiblePage.read.kind === 'relations' &&
+            visiblePage.read.property === 'schema:contributor'
+          }
+          items={items}
+          value={value}
+          label={title}
+          creditVisit={currentCreditVisit}
+          returnTo={returnTo}
+          itemVisit={evidenceVisit ?? creditSource}
         />
       ) : items.length ? (
         <CoverList

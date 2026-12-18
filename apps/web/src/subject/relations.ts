@@ -1,3 +1,4 @@
+import { isCastProperty } from './cast';
 import { pickText } from '@rezics/composition';
 import { m } from '../paraglide/messages.js';
 
@@ -55,7 +56,7 @@ export function relationDefinitions(
       relation?.group === 'credit'
         ? {
             readerLabel: m.subject_works({}, options),
-            forwardReaderLabel: property === 'wdt:P725' ? m.subject_cast({}, options) : m.subject_credits({}, options),
+            forwardReaderLabel: isCastProperty(property) ? m.subject_cast({}, options) : m.subject_credits({}, options),
           }
         : property === 'schema:character'
           ? { readerLabel: m.subject_appearances({}, options), forwardReaderLabel: m.subject_characters({}, options) }

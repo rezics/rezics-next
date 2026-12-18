@@ -43,17 +43,19 @@ import {
 
 import { projectSubjectGallery } from './subject-gallery/model';
 import { subjectViewHref } from '../../subject/subject-href';
+import { sumCounts } from '../count';
+import { CAST_PROPERTIES } from '../../subject/cast';
 import { relationPreviewCount } from '../pages/subject-relations-preview';
 import { defaultReader } from '../../subject/reader';
 import { ScreenDetailDestination, ScreenFactRows } from './screen-overview-presentation';
 
-const leadCreditProperties = ['schema:director', 'wdt:P58', 'schema:author', 'schema:actor', 'wdt:P725'] as const;
+const leadCreditProperties = ['schema:director', 'wdt:P58', 'schema:author', ...CAST_PROPERTIES] as const;
 const leadCreditLimit = 3;
 const castPreviewLimit = 18;
-const castProperties = new Set(['schema:actor', 'wdt:P725']);
+const castProperties = new Set<string>(CAST_PROPERTIES);
 const productionProperty = 'schema:productionCompany';
 const galleryProperties = new Set(['rezics:galleryVideo', 'rezics:galleryImage']);
-const creditRoleProperties = new Set(['wdt:P1932', 'wdt:P3831', 'wdt:P453']);
+const creditRoleProperties = new Set(['wdt:P1932', 'wdt:P3831', 'wdt:P453', 'wdt:P518', 'schema:inLanguage']);
 
 type ScreenOverviewDestinations = {
   creditsHref?: string | undefined;
@@ -150,10 +152,21 @@ function ScreenOccurrence({
   const { SpoilerGate } = useScreenReadingApplication();
   const o = options(locale);
   const propertyLabel = pickText(release.properties[property]?.labels ?? {}, locale);
+  const target = statement.value.type === 'value' ? statement.value.content : undefined;
+  const displayedName =
+    inline && typeof target === 'string' && Object.hasOwn(read.related, target)
+      ? pickText(read.related[target]?.labels ?? {}, locale).text
+      : undefined;
   const roles = inline
     ? statement.qualifiers.filter(
         (part) =>
           creditRoleProperties.has(part.property.id) &&
+          !(
+            part.property.id === 'wdt:P1932' &&
+            part.value.type === 'value' &&
+            typeof part.value.content === 'string' &&
+            part.value.content.trim().normalize() === displayedName?.trim().normalize()
+          ) &&
           release.properties[property]?.qualifiers?.includes(part.property.id) &&
           (part.property.data_type !== 'wikibase-item' ||
             (typeof part.value.content === 'string' && Object.hasOwn(read.related, part.value.content))),
@@ -516,10 +529,9 @@ export function ScreenProfileReader({
     : [];
   const credits = groups.find(({ id }) => id === 'credits')?.fields ?? [];
   const castFields = credits.filter(({ field }) => castProperties.has(field.property));
-  const castCount =
-    publicRead && castFields.length === 1
-      ? relationPreviewCount(publicRead.subject, castFields[0]!.field.property)
-      : undefined;
+  const castCount = publicRead
+    ? sumCounts(castFields.map(({ field }) => relationPreviewCount(publicRead.subject, field.property)))
+    : undefined;
   const castCredits = castFields.flatMap(({ field, statements }) =>
     statements.map((statement) => ({ field, statement })),
   );

@@ -1787,7 +1787,7 @@ retain the exact slot. Returning to the draft moves focus without changing the c
 Work Parts and Character Relationships keep each open draft independently reachable by a local number.
 Numbers are private to that mounted page and never become route operands. Work Parts links the current list
 to its addition form and active position review. The Character editor groups its selector by appearances,
-relationships and voice credits. After a group change, only the successful current stream supplies corrections.
+relationships and cast credits. After a group change, only the successful current stream supplies corrections.
 Unavailable fields stay in a separate disclosure. All existing holder, consent and command checks still apply.
 
 Decision: the public relation entry carries one closed `origin` observation with the admitted Subject, actual
@@ -2317,7 +2317,7 @@ count, and the full Relations view pages through each group.
 Characters, credits and relations come from the subject's facts on every page; they never depend on a wiki Zone,
 a Realm or any other site having been set up for the subject.
 
-Characters and credits are grouped by role and ordered by the stated credit order, then by name. A credited name
+Characters and credits retain native order within each role. A credited name
 that differs from the subject's display name is shown with the credit. Spoiler-level qualifiers hide the
 character, role or relation behind a reveal control according to the reader's spoiler setting.
 
@@ -2333,7 +2333,7 @@ without establishing native execution, rendered, accessibility or publication ac
 
 ## Character appearances and relationships
 
-The Character page composes adopted work appearances, Character-qualified voice credits and exact document previews. The visit retains at most two assertion windows of twenty rows each and 256 related-reference summaries, subject to tighter installed caps. The selected page and its evidence remain current; it does not drain cursors or hydrate each row separately.
+The Character page composes adopted work appearances, Character-qualified performances and exact document previews. The visit retains at most two assertion windows of twenty rows each and 256 related-reference summaries, subject to tighter installed caps. The selected page and its evidence remain current; it does not drain cursors or hydrate each row separately.
 
 Decision: Character public preview, credited-work continuation and credit inspection consume Semantic-owned page, read and navigation slots installed by `PageData` through `character-reading-binding.tsx`. The application public entry is `character-reading-application.tsx`; the TSX port vocabulary lives in `character-reading-port.tsx` because it owns the React slots provider. Those operations no longer value-import overview, data, cover-list or subject-connections. Disclosure, continuation, receipt and work-budget semantics stay on the existing native windows. Search pages import the application entry. Adapters copy only defined optional fields between CharacterPage and OverviewValue so `exactOptionalPropertyTypes` holds. Tests: `character-reading-ports.test.ts` plus the existing Character/credit visit suites.
 
@@ -2355,9 +2355,9 @@ The Character correction entry preserves its current Subject Context and optiona
 
 Seed evidence requires reconciliation of the actual source key, current Subject and database record, followed by proposal, separate acceptance and adoption, and independent readback. Counts and walkthrough UUIDs are not portable publication evidence.
 
-## Person voice credits
+## Person cast credits
 
-The Person page keeps inverse wdt:P725 voice credits separate from author, contributor and other work credits. A voice statement's main value is its Person or Organization performer; wdt:P453 is its Character qualifier. Each direction retains its exact holder, statement, release, qualifiers and current disclosure. Voice-credit language remains the work's released schema:inLanguage fact.
+The Person page keeps inverse wdt:P725 voice credits and wdt:P161 acting credits separate from author, contributor and other work credits. A voice statement's main value is its Person or Organization performer; wdt:P453 is its Character qualifier. Each direction retains its exact holder, statement, release, qualifiers and current disclosure. An explicit language qualifier describes that performance. A work language alone cannot identify the language of an individual performance.
 
 Decision: a credited-work Character/People query emits each selected language as its own `language` parameter in preference order. Subject destinations return through that executed URL and the installed route parser; a JSON array is not a language operand.
 
@@ -2407,7 +2407,7 @@ new growth-sensitive producer is introduced.
 
 ## Work cast comparison
 
-An admitted forward `wdt:P725` page groups the current returned credit window by the disclosed `wdt:P453` Character
+An admitted forward `wdt:P725` or `wdt:P161` page groups the current returned credit window by the disclosed `wdt:P453` Character
 qualifier on each exact original statement. Each performance keeps that statement identity, the Person target, the
 Character target, and independent role and credited-as qualifiers. Multiple Character values on one assertion remain
 separate pairings; duplicate names do not merge assertions. Appearance membership never supplies a voice credit.
@@ -2415,7 +2415,7 @@ Unlabelled or undisclosed Character targets stay unpaired and non-clickable. Reg
 their existing groups. The Character grouping and original credit order are both local presentations of the same native
 window; the scope label names that window, and the native continuation remains unchanged.
 
-Decision: inspect the exact forward P725 holder/property/statement through the existing ValueExplanation entry; open disclosed Character and Person targets in same-locale new tabs with a validated Context/node/presentation/focus return carrying up to 16 opaque cursor addresses (16 KiB URL-encoded history cap), never old page data; each return or Previous route re-reads its selected current page, and a row that no longer qualifies reports the changed window and offers the current restart. An unlabelled or concealed target has no link.
+Decision: inspect the exact forward cast holder/property/statement through the existing ValueExplanation entry; open disclosed Character and Person targets in same-locale new tabs with a validated Context/node/presentation/focus return carrying up to 16 opaque cursor addresses (16 KiB URL-encoded history cap), never old page data; each return or Previous route re-reads its selected current page, and a row that no longer qualifies reports the changed window and offers the current restart. An unlabelled or concealed target has no link.
 
 ### Work cast Cost
 
@@ -2807,7 +2807,7 @@ owner contract and its evidence.
 
 ## Qualified relation streams
 
-Credits and characters render each current native statement with its own credited name, order, detailed role and
+Credits and characters render each current native statement in source order with its own credited name, detailed role and
 character qualifiers. Item names and canonical links come from the response's disclosed related summaries. Missing
 qualifier fills stay absent. Spoiler markings use the current stored qualifier and reader setting; the entire row,
 including title, metadata and links, remains behind the accessible reveal control until explicitly opened.
@@ -2852,7 +2852,7 @@ stream retains at most eight cursor addresses, not page responses. When earlier 
 retained address names that boundary and offers a restart from the first page. Stream changes begin at that stream's
 first page, and sibling sections remain independent. Native counts may include concealed endpoints. Empty pages with a
 native continuation still offer Next; hidden summaries never acquire a guessed title or a raw-ID link. The existing
-qualified-credit projection supplies credited names, order, role, character and part notes from each assertion's
+qualified-credit projection supplies credited names, role, character and part notes from each assertion's
 own disclosed related summaries. Spoiler consent remains per assertion occurrence and content. Nothing in a
 character's voice-credit result authorizes its appearance endpoint, or conversely.
 
@@ -3452,14 +3452,37 @@ window, membership scan, hydration, history retention or SQL.
 
 ## Complete Subject stream composition
 
-Full Credits and Works views declare every released credit property, preserving each role's original native order,
-qualified names, Character, position and spoiler disclosure. Forward credit previews reuse the bounded current
-Subject facts and their native relation counts. Large role directories select one window at a time rather than
-spending the page budget on every role. The native page response identifies the selected node and its declared
-property/direction; another role starts its first window. `node` and `cursor` retain the exact selected full view,
-locale and Context across destination/return links. The immutable profile remains the read-plan authority.
-For an initial large forward directory, the existing native Subject counts choose the first populated declared role;
-an explicit node or continuation always wins. This adds no discovery read and never reorders rows.
+### Credits directory
+
+Show the principal names near the work title and the complete available roles in Credits, even if a small list
+already fits in the overview. A book and its translation, a game and its port, an application and its release,
+and a series and its episodes have separate credits. The selected Subject owns every contribution. Use the
+current name and destination of the credited person or organization. Show a distinct credited name, exact job,
+part, language, affiliated team or dates only when supplied on that statement. Never infer an employer from a
+person's biography, a dub from the work language, or a performer from a character appearance.
+
+The template declares the supported roles. Its forward directory uses the current disclosed Subject previews
+and positive relation counts to keep populated roles, retaining explicit node and continuation requests.
+Missing counts are unknown. No role scan or per-person read is needed. A healthy empty overview omits the
+Credits entry. A direct visit with no results gives one page-level message. Hide a completed empty first
+window and its directory link. A cursor, a page still catching up, a positive count, a protected row or a read
+failure retains its own continuation, disclosure or recovery. Editing still offers admitted roles with no rows.
+
+Use the released role headings. Within Contributors, promote a single disclosed detailed role to a linked
+subheading when its target is available. Keep unqualified, ambiguous and concealed rows together. Do not
+collapse names or statements. The character view pairs each disclosed character with its performers and
+keeps the individual statements available for inspection. Switch to the performer list to compare the
+credits in their original order.
+
+Position controls sequence. Do not print an order field on reading rows. The same selector and stable
+locale-aware comparison as Collections offer original order and name in either direction. Sort the loaded
+names within each role, preserving ties, keeping missing names last and concealed rows in their slots.
+Returning to original order restores the supplied sequence. No option changes an assertion, address or cursor.
+
+Large directories execute one role at a time within the existing 16-read and 128-slot budget. An explicit
+selection or continuation takes precedence. The native page identifies the selected node, property and
+direction. Another role starts at its first window. Keep the Context, locale and exact statement identity
+when following a destination and returning. Inverse Works retain their own bounded streams and evidence.
 
 Decision: the Concept control and return corrections and the public metadata date correction are supporting source;
 the existing Person correction lifetime is kept. Native stream selection and public rendering are pinned by focused

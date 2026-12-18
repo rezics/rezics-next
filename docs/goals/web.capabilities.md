@@ -89,6 +89,12 @@ paths were unreached because Kernel never became ready. No reached product failu
 
 ## Subject pages, relations, editions and credits
 
+- **Credits acceptance** — Follow a book byline to [Credits](../subject-pages.md#credits-directory), compare
+  the original and alphabetical orders, open a named role and inspect the translation on its own edition.
+  Check the game team, software application and release, actor and voice pairings, and the Character return.
+  A hidden row cannot name a group or influence sorting. A continued or failed page retains its controls.
+  The source includes Storybook examples and focused cases. Runtime acceptance remains unverified.
+
 - **User job**: Read a work, release or agent, traverse every related item in order, understand qualified credits,
   and inspect competing sourced claims and history. Catalogue contributions, identity resolution and vertical
   editors surface semantic's definitions and APIs, including provider-imported facts rather than a second model.
