@@ -769,6 +769,9 @@ test('keyboard navigation mirrors RTL, ignores selection and editable controls, 
   const input = document.createElement('input');
   article.append(input);
   await key(input, 'ArrowLeft');
+  const spoiler = article.querySelector<HTMLElement>('.document-spoiler[role="button"]')!;
+  spoiler.focus();
+  await key(spoiler, 'ArrowLeft');
 
   // A focused Reader settings disclosure must not change the chapter or swallow the key.
   const summary = host.querySelector('summary')!;

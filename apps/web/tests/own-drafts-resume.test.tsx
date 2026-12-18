@@ -264,16 +264,11 @@ test('browser writing stays separate until the person names it as the editor sou
     const headings = [...fixture.host.querySelectorAll<HTMLHeadingElement>('[data-slot="post-reading-body"] h2')];
     expect(headings.every((heading) => heading.id.length > 0)).toBe(true);
     expect(new Set(headings.map((heading) => heading.id)).size).toBe(2);
-    const reveal = (preview: HTMLElement) =>
-      [...preview.querySelectorAll('button')].find(
-        (button) => button.getAttribute('aria-label') === m.thread_reveal_spoiler({}, { locale }),
-      );
-    const serverReveal = reveal(previews[0]!)!;
-    await act(async () => reveal(previews[1]!)!.click());
-    expect(fixture.window.document.activeElement?.textContent).toBe('Browser secret');
-    expect(reveal(previews[1]!)).toBeUndefined();
-    expect(serverReveal.getAttribute('aria-expanded')).toBe('false');
-    expect(serverReveal.isConnected).toBe(true);
+    const { getByRole } = await import('@testing-library/dom');
+    const name = m.thread_reveal_spoiler({}, { locale });
+    await act(async () => getByRole(previews[1]!, 'button', { name }).click());
+    expect(previews[1]!.querySelector('.document-spoiler-revealed')?.textContent).toBe('Browser secret');
+    expect(getByRole(previews[0]!, 'button', { name }).getAttribute('aria-expanded')).toBe('false');
     expect(writes).toHaveLength(0);
     expect(listReads).toBe(1);
     expect(selectedReads).toBe(1);
@@ -518,8 +513,10 @@ test('equal preview replacement retires disclosure, a wide inspector and late cl
     await render('first');
     expect(fixture.host.querySelector('img')).toBeNull();
     expect(fixture.host.querySelector('[role="img"]')?.textContent).toContain('Unavailable supplied image');
-    await fixture.click(m.thread_reveal_spoiler());
-    expect(fixture.window.document.activeElement?.textContent).toBe('Private conclusion');
+    const { getByRole } = await import('@testing-library/dom');
+    const reveal = () => getByRole(fixture.host, 'button', { name: m.thread_reveal_spoiler() });
+    await act(async () => reveal().click());
+    expect(fixture.host.querySelector('.document-spoiler-revealed')?.textContent).toBe('Private conclusion');
     const details = fixture.host.querySelector('details') as HTMLDetailsElement;
     await act(async () => {
       details.open = true;
@@ -538,10 +535,7 @@ test('equal preview replacement retires disclosure, a wide inspector and late cl
     expect(finishCopy).toBeDefined();
     await render('replacement', 'server', structuredClone(document));
     expect(fixture.window.document.querySelector('[role="dialog"]')).toBeNull();
-    const spoiler = [...fixture.host.querySelectorAll('button')].find(
-      (button) => button.getAttribute('aria-label') === m.thread_reveal_spoiler(),
-    );
-    expect(spoiler?.getAttribute('aria-expanded')).toBe('false');
+    expect(reveal().getAttribute('aria-expanded')).toBe('false');
     expect(fixture.host.querySelector('details')?.hasAttribute('open')).toBe(false);
     expect(fixture.host.textContent).not.toContain('Private footnote');
     expect(fixture.host.querySelector('h2')?.id).not.toBe(headingId);

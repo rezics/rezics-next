@@ -13,8 +13,7 @@ afterAll(async () => {
   setAuthoringFixtureLocale('en');
   await dom.restore();
 });
-const button = (root: HTMLElement, name: string) =>
-  getByRole(root, 'button', { name, exact: true }) as HTMLButtonElement;
+const button = (root: HTMLElement, name: string) => getByRole(root, 'button', { name, exact: true });
 async function click(root: HTMLElement, name: string) {
   await act(async () => button(root, name).click());
 }

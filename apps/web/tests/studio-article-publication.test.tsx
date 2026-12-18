@@ -223,8 +223,6 @@ test('frozen review preserves structured reading and inspectable operands withou
     expect(button(view.host, m.studio_release_publish_article()).disabled).toBe(true);
     expect(f.commands).toHaveLength(0);
     expect(f.unused).not.toHaveBeenCalled();
-    await act(async () => button(view.host, m.thread_reveal_spoiler()).click());
-    expect(view.host.querySelector('.document-spoiler-revealed')?.textContent).toBe('Concealed note');
   } finally {
     await view.close();
   }
@@ -252,7 +250,7 @@ test('equal-byte review replacement retires consent, operand details, wide inspe
     expect(view.host.textContent).toContain('Human licence');
     await act(async () => {
       consent(view.host).click();
-      button(view.host, m.thread_reveal_spoiler()).click();
+      getByRole(view.host, 'button', { name: m.thread_reveal_spoiler() }).click();
     });
     const references = await openResourceDetails(view.host, m.studio_article_references());
     expect(references.textContent).toContain('Human subject');

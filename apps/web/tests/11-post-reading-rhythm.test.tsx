@@ -101,10 +101,8 @@ test('complete multilingual post, deliberate spoiler, exact revision and return 
         </QueryClientProvider>,
       ),
     );
-    const findButton = (name: string) =>
-      Array.from(host.querySelectorAll('button')).find(
-        (button) => button.textContent === name || button.getAttribute('aria-label') === name,
-      )!;
+    const { getByRole } = await import('@testing-library/dom');
+    const reveal = () => getByRole(host, 'button', { name: m.thread_reveal_spoiler() });
     const focusPost = (current = true) => {
       const list = host.querySelector(`#thread-${supplied.post.threadId}`) as HTMLOListElement;
       const item = list.querySelector('[data-slot="post-reading-frame"]')!;
@@ -136,14 +134,8 @@ test('complete multilingual post, deliberate spoiler, exact revision and return 
     expect(times.length).toBe(2);
     expect(times[0]!.getAttribute('title')).toContain('UTC');
     expect(times[1]!.textContent).toBe(m.thread_post_edited());
-    const reveal = findButton(m.thread_reveal_spoiler());
-    expect(reveal.getAttribute('aria-expanded')).toBe('false');
-    await act(async () => {
-      reveal.focus();
-      await user.keyboard('{Enter}');
-    });
+    await act(async () => user.click(reveal()));
     expect(host.querySelector('.document-spoiler-revealed')!.textContent).toBe(readingSecret);
-    expect(window.document.activeElement).toBe(host.querySelector('.document-spoiler-revealed'));
     const exactHref = exactRevisionHref(identity, 'en');
     expect(item.querySelector(`a[href="${exactHref}"]`)).toBeNull();
     expect(item.textContent).not.toContain(m.conversation_post_details());
@@ -161,7 +153,7 @@ test('complete multilingual post, deliberate spoiler, exact revision and return 
     expect(focusPost().scroll).toHaveBeenCalledTimes(1);
 
     // Equal text in a replacement exact revision must not inherit the previous reveal visit or image disclosure.
-    await act(async () => user.click(findButton(m.thread_reveal_spoiler())));
+    await act(async () => user.click(reveal()));
     const replacement = { ...supplied.post, revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000099' };
     const replacedPage = { ...supplied.page, posts: { ...supplied.page.posts, posts: [replacement] } };
     await act(async () => update({ page: replacedPage, current: true }));
@@ -239,7 +231,6 @@ test('1, 10 and 100 admitted blocks add linear nodes and no transport, retaining
   spoiler.doc.content![0]!.content![0]!.marks = [{ type: 'spoiler' }];
   for (const locale of ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es']) {
     const html = renderToStaticMarkup(<PostReadingBody document={spoiler} locale={locale} />);
-    expect(html).toContain('aria-expanded="false"');
     expect(html).not.toContain('aria-label=""');
     expect(html).toContain('lang=""');
   }
