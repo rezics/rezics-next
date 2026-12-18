@@ -129,7 +129,7 @@ test('native Reylo analysis stays warm without losing diagnostics or runtime res
         },
       );
     const entryCount = () => {
-      const cache = resolve(dirname(config), '.reylo/queries');
+      const cache = resolve(dirname(config), 'reylo/.cache/queries');
       return existsSync(cache) ? readdirSync(cache).filter((file) => file.endsWith('.json')).length : 0;
     };
 

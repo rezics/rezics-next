@@ -9,6 +9,7 @@ import {
   type ReyloAnalysisDependencies,
   type ReyloAnalysisPreparation,
 } from '../../kernel/scripts/reylo-cache.ts';
+import { reyloAnalysisCommand } from '../../kernel/scripts/reylo-project.ts';
 import { schemaDumps } from '../../kernel/scripts/database.ts';
 import { processIdentity, terminateDetachedGroup, type RunnerIdentity } from '../../../scripts/check-custody.ts';
 
@@ -203,11 +204,7 @@ async function prepareInputs(
       generate:
         dependencies.generate ??
         ((files, configFile, env, workspace) =>
-          runDevelopmentNativeGenerator(
-            [process.execPath, resolve(workspace, 'node_modules/reylo/src/cli.js'), 'generate', ...files],
-            workspace,
-            { ...env, REYLO_CONFIG: configFile },
-          )),
+          runDevelopmentNativeGenerator(reyloAnalysisCommand(files), workspace, { ...env, REYLO_CONFIG: configFile })),
       phase: (name, work) => nativePhase(`native-sql-${name}`, work),
     }),
   );

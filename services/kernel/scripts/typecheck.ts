@@ -38,9 +38,9 @@ function returnedPaths(
 ): string[] | undefined {
   // External projects cannot be represented by the workspace-relative placement contract.
   const projectDirectory = env.REYLO_CONFIG ? dirname(resolve(directory, env.REYLO_CONFIG)) : directory;
-  if (workspacePath(resolve(projectDirectory, '.reylo')) === undefined) return undefined;
+  if (workspacePath(resolve(projectDirectory, 'reylo/.cache')) === undefined) return undefined;
 
-  // tsc, construct and optional client emission consume the compiler's `.reylo/`
+  // tsc, construct and optional client emission consume the compiler's `reylo/.cache/`
   // analyses before placement returns. The caller consumes only their status and
   // requested generated outputs. Release analyses are generated separately by analyse.ts;
   // returning this cache would recursively include entries from unrelated databases/runs.

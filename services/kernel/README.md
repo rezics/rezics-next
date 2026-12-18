@@ -56,7 +56,7 @@ TypeScript diagnostics and exit status are preserved.
 `packages/client/src/kernel`. Combined `--emit-schema=library,search` declares each selected existing module schema
 file from the same migrated compiler database; `core` selects the core schema. The official generator
 runs once after physical admission, migration validation and prepared-source custody; compiler/database placement and
-exit codes retain the compiler contract. `.reylo` caches are never returned. External `REYLO_CONFIG` stays unsupported.
+exit codes retain the compiler contract. `reylo/.cache` entries are never returned. External `REYLO_CONFIG` stays unsupported.
 
 Decision: emit source-checked declarations before the full workspace compiler and construct checks so tests can
 consume refreshed client types; all checks must pass before publication. The generated closure includes modules

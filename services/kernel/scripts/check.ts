@@ -183,7 +183,7 @@ export async function assertSchemaConsistency(
 }
 
 function reyloQueriesFor(config: string): string {
-  return resolve(dirname(resolve(config)), '.reylo', 'queries');
+  return resolve(dirname(resolve(config)), 'reylo/.cache', 'queries');
 }
 
 function reyloEntryCount(config: string): number {

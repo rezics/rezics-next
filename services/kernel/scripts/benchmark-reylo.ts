@@ -1,5 +1,6 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { reyloAnalysisCommand } from './reylo-project.ts';
 import { stackRun } from '../../../scripts/stack-run.ts';
 import { withThrowawayDatabase } from './derived.ts';
 
@@ -29,16 +30,20 @@ async function benchmark() {
   );
   const installed = await command(['bun', 'install'], dependencies);
   if (installed.status !== 0) throw new Error(installed.stderr);
+  const current = (await Bun.file(join(workspace, 'node_modules/reylo/package.json')).json()).version;
+  const files = [...new Bun.Glob('src/**/*.sql').scanSync({ cwd: workspace })].sort();
   const results: object[] = [];
   await withThrowawayDatabase(async (env) => {
-    for (const version of ['0.6.0', '0.7.0']) {
+    for (const version of ['0.6.0', current]) {
       const reylo =
         version === '0.6.0' ? join(dependencies, 'node_modules/reylo') : join(workspace, 'node_modules/reylo');
       const project = join(directory, version);
       mkdirSync(project);
       const config = join(project, '.reylo.yaml');
       writeFileSync(config, `direct_url: ${JSON.stringify(env.DATABASE_URL)}\n`);
-      const analysis = await command(['bun', join(reylo, 'src/cli.js'), 'generate', 'src'], workspace, {
+      const prepare =
+        version === '0.6.0' ? ['bun', join(reylo, 'src/cli.js'), 'generate', 'src'] : reyloAnalysisCommand(files);
+      const analysis = await command(prepare, workspace, {
         ...env,
         REYLO_CONFIG: config,
       });

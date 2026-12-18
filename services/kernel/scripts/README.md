@@ -47,7 +47,9 @@ outside that closure. Web receiving uses those published schemas and the mounted
 Installed declaration SQL specifiers are rewritten to `.sql.d.ts` so a consumer content mapper cannot follow them
 into Kernel SQL sources.
 
-Reylo analyses are cached in immutable snapshots under the host's typecheck cache directory, and `reylo-cache.ts` owns that cache for every consumer. The snapshot key includes the Bun, TypeScript, Reylo and Postgres engine inputs plus the digest of the migrated schema dump, so a migration that changes the schema selects a new snapshot, while a data-only migration with an unchanged dump reuses it. Each command gets a private `.reylo/` copy, and the cache manifest records each source SQL file's content digest. A changed SQL file is regenerated on its own. Reylo names each entry by statement and by server, host and port included, and every throwaway database has a new port, so the copy is first renamed to that server's name: an unchanged statement keeps its entry and only changed statements are written. Before offline compilation and tests, preparation binds the entries to Reylo’s empty-server key so each SQL import opens its analysis directly.
+Prepare changed SQL files by importing them through the public `reylo/register` loader in a child process. This writes the same `reylo/.cache/queries` entries that TypeScript and the runtime read. The `generate` command runs output generators and cannot populate this cache on its own.
+
+Reylo analyses are cached in immutable snapshots under the host's typecheck cache directory, and `reylo-cache.ts` owns that cache for every consumer. The snapshot key includes the Bun, TypeScript, Reylo and Postgres engine inputs plus the digest of the migrated schema dump, so a migration that changes the schema selects a new snapshot, while a data-only migration with an unchanged dump reuses it. Each command gets a private `reylo/.cache/` copy, and the cache manifest records each source SQL file's content digest. A changed SQL file is regenerated on its own. Reylo names each entry by statement and by server, host and port included, and every throwaway database has a new port, so the copy is first renamed to that server's name: an unchanged statement keeps its entry and only changed statements are written. Before offline compilation and tests, preparation binds the entries to Reylo’s empty-server key so each SQL import opens its analysis directly.
 
 `typecheck` prepares the cache inside its own `sql-analysis` phase. `check` writes `database-image`, `migrations`, `sql-schema`, `sql-analysis`, `compiler` and `cleanup`, and compiles and runs its test files against the offline project, whose `direct_url` is empty, so no test process analyses a statement against its database. `withThrowawayDatabase` gives its consumers the same cache by default: the dev-landing Kernel import, `construct`, the `derived` contracts and the boot test. `derived schema` and typecheck's own database opt out, because neither loads a Kernel module. A failed compiler-cache generation continues through the ordinary compiler path so TypeScript retains its SQL diagnostics. Native stack preparation selects strict generation instead: failure retains complete generator stdout/stderr and stops before runtime imports. The native consumer may supply an already measured schema from its exact published database URL without a container name; the same identity, source digests and snapshot verification apply. Optional nested phase callbacks account for compiler identity, SQL sources, copy, re-key, generation and publication. An explicit `REYLO_CONFIG` or workspace Reylo project file keeps its configured behavior and bypasses this cache.
 
@@ -87,6 +89,15 @@ Decision: One Kernel check and its permitted rerun report every reached product 
 
 Use Reylo 0.12.0 with its optional platform engine installed; the removed per-database engine packages are unnecessary.
 The lockfile and Reylo's native engine launcher participate in SQL-analysis cache identity.
+
+Pass a pg pool or client directly to `.run()`. In a command, use `transactionQueries` to lend the query and
+type parser methods without exposing connection management. Deadline and accounting wrappers must preserve those
+methods and forward the complete query config, including its type parsers. For an admitted single statement on a
+query-only transport, use `nativeSourceQuery` with the public Standard Query codec and PostgreSQL text rows.
+
+Use the result shape inferred from SQL. Handle a missing optional row before accessing its fields, consume
+scalar projections directly and iterate only over multi-row results. Keep explicit SQL aliases when the domain
+needs a named record. A change in row count or nullability belongs in the query or its consumer.
 
 Reylo accepts one occurrence of each named or positional bind in native SQL files, including `-- unbound` queries
 dispatched through the raw client. Bind a parameter once in a typed input CTE, or reuse the already constrained column

@@ -708,7 +708,7 @@ test('native preparation reuses real mounted output and refreshes database, sche
           generated++;
           expect(files).toEqual(['src/query.sql']);
           expect(await readFile(config, 'utf8')).toContain(JSON.stringify(supplied.DATABASE_URL));
-          const entries = resolve(dirname(config), '.reylo/queries');
+          const entries = resolve(dirname(config), 'reylo/.cache/queries');
           await mkdir(entries, { recursive: true });
           await writeFile(
             resolve(entries, 'entry.json'),
@@ -796,7 +796,7 @@ test('native preparation preserves SQL diagnostics, retries failed preparation a
         generate: async (_files, config) => {
           if (failing)
             return { status: 1, stdout: 'query.sql:1:8\n', stderr: 'column missing_column does not exist\n' };
-          await mkdir(resolve(dirname(config), '.reylo/queries'), { recursive: true });
+          await mkdir(resolve(dirname(config), 'reylo/.cache/queries'), { recursive: true });
           return { status: 0, stdout: '', stderr: '' };
         },
       }),

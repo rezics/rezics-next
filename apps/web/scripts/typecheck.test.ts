@@ -38,7 +38,7 @@ test('Web caches SQL types per schema and times both compiler programs', async (
         schemaDumps: () => ({ 'db/schema.sql': schema }),
         generate: async (files: readonly string[], config: string) => {
           generated.push(files.length);
-          const queries = join(dirname(config), '.reylo/queries');
+          const queries = join(dirname(config), 'reylo/.cache/queries');
           mkdirSync(queries, { recursive: true });
           writeFileSync(join(queries, 'example.json'), '{"sql":"select 1"}\n');
           return { status: 0, stdout: '', stderr: '' };
@@ -51,7 +51,7 @@ test('Web caches SQL types per schema and times both compiler programs', async (
       else expect(config).toBe(compilerView);
       expect(compilerEnv.DATABASE_URL).toBeUndefined();
       expect(readFileSync(config, 'utf8')).toContain('direct_url: ""');
-      expect(readFileSync(join(dirname(config), '.reylo/queries/example.json'), 'utf8')).toContain('select 1');
+      expect(readFileSync(join(dirname(config), 'reylo/.cache/queries/example.json'), 'utf8')).toContain('select 1');
       return args.at(-1) === 'tsconfig.json' ? 2 : 0;
     },
   };

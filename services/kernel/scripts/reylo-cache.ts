@@ -12,6 +12,7 @@ import {
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { typecheckCacheRoot } from '../../../scripts/typecheck.ts';
+import { reyloAnalysisCommand } from './reylo-project.ts';
 import { POSTGRES_IMAGE, schemaDumps } from './database.ts';
 
 // Kernel's SQL analysis cache: shared by `typecheck`, `check` and every throwaway database consumer on a host.
@@ -87,6 +88,7 @@ function reyloAnalysisIdentity(
     ['services/kernel/package.json', join(workspace, 'package.json')],
     ['services/kernel/tsconfig.json', join(workspace, 'tsconfig.json')],
     ['services/kernel/scripts/reylo-cache.ts', fileURLToPath(import.meta.url)],
+    ['services/kernel/scripts/reylo-project.ts', join(directory, 'scripts/reylo-project.ts')],
     ['typescript/package.json', join(repository, 'node_modules/typescript/package.json')],
     ['reylo/package.json', join(workspace, 'node_modules/reylo/package.json')],
     ['reylo/src/cli.js', join(workspace, 'node_modules/reylo/src/cli.js')],
@@ -202,14 +204,14 @@ function readCacheSnapshot(base: string): ReyloCacheSnapshot | undefined {
 function copyVerifiedSnapshot(snapshot: ReyloCacheSnapshot, privateRoot: string): boolean {
   try {
     const hash = createHash('sha256');
-    copyCacheTree(join(snapshot.directory, '.reylo'), join(privateRoot, '.reylo'), hash, '.reylo');
+    copyCacheTree(join(snapshot.directory, 'reylo/.cache'), join(privateRoot, 'reylo/.cache'), hash, 'reylo/.cache');
     hash.update('manifest.json').update('\0').update(snapshot.manifestText).update('\0');
     if (hash.digest('hex') !== snapshot.id)
       throw new InvalidReyloAnalysisCache('Reylo analysis cache snapshot digest does not match its contents');
     return true;
   } catch (error) {
     if (!(error instanceof InvalidReyloAnalysisCache) && !isInvalidCachePath(error)) throw error;
-    rmSync(join(privateRoot, '.reylo'), { recursive: true, force: true });
+    rmSync(join(privateRoot, 'reylo/.cache'), { recursive: true, force: true });
     return false;
   }
 }
@@ -245,7 +247,7 @@ function publishCacheSnapshot(base: string, project: string, manifest: string): 
   const temporary = mkdtempSync(join(snapshots, '.snapshot-'));
   try {
     const hash = createHash('sha256');
-    copyCacheTree(join(project, '.reylo'), join(temporary, '.reylo'), hash, '.reylo');
+    copyCacheTree(join(project, 'reylo/.cache'), join(temporary, 'reylo/.cache'), hash, 'reylo/.cache');
     writeFileSync(join(temporary, 'manifest.json'), manifest);
     hash.update('manifest.json').update('\0').update(manifest).update('\0');
     const digest = hash.digest('hex');
@@ -275,8 +277,7 @@ async function generateReyloAnalysis(
   env: NodeJS.ProcessEnv,
   workspace: string,
 ): Promise<{ status: number; stdout: string; stderr: string }> {
-  const cli = resolve(workspace, 'node_modules/reylo/src/cli.js');
-  const child = Bun.spawn([process.execPath, cli, 'generate', ...files], {
+  const child = Bun.spawn(reyloAnalysisCommand(files), {
     cwd: workspace,
     env: { ...env, REYLO_CONFIG: configFile },
     stdin: 'ignore',
@@ -291,7 +292,7 @@ async function generateReyloAnalysis(
   return { status, stdout, stderr };
 }
 
-/** The number of Reylo entries in a `.reylo/queries` directory; a missing directory has none. */
+/** The number of Reylo entries in a `reylo/.cache/queries` directory; a missing directory has none. */
 function entryCount(queries: string): number {
   try {
     return readdirSync(queries).filter((file) => file.endsWith('.json')).length;
@@ -408,7 +409,7 @@ export async function prepareReyloAnalysisCache(
         inherited = true;
       }
     }
-    const queries = join(privateRoot, '.reylo', 'queries');
+    const queries = join(privateRoot, 'reylo/.cache', 'queries');
     let written = 0;
     if (changed.length > 0) {
       writeFileSync(configFile, `direct_url: ${JSON.stringify(env.DATABASE_URL)}\n`);

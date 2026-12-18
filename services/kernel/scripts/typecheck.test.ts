@@ -84,7 +84,7 @@ test('Kernel typecheck reuses SQL analysis, keeps diagnostics, and scopes invali
       expect(readFileSync(configFile, 'utf8')).toContain('direct_url:');
       generated.push([...files]);
       const configDirectory = dirname(configFile);
-      const output = join(configDirectory, '.reylo/queries');
+      const output = join(configDirectory, 'reylo/.cache/queries');
       mkdirSync(output, { recursive: true });
       for (const file of files)
         writeFileSync(join(output, `${randomUUID()}.json`), readFileSync(join(workspace, file)));
@@ -203,7 +203,7 @@ test('Auth SQL preparation reuses the Kernel snapshot and invalidates either wor
     schemaDumps: () => ({ 'db/combined.sql': schema }),
     generate: async (files: readonly string[], config: string) => {
       generated.push([...files]);
-      const queries = join(dirname(config), '.reylo/queries');
+      const queries = join(dirname(config), 'reylo/.cache/queries');
       mkdirSync(queries, { recursive: true });
       writeFileSync(join(queries, `entry-${generated.length}.json`), JSON.stringify({ files }));
       return { status: 0, stdout: '', stderr: '' };

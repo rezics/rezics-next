@@ -3,6 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { docker, startPostgresContainer } from './check.ts';
+import { reyloAnalysisCommand } from './reylo-project.ts';
 import { migrate } from './database.ts';
 
 const directory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -41,14 +42,13 @@ function writeProject(target: string, url: string): string {
 export async function analyseStatements(databaseUrl: string, target: string): Promise<number> {
   const root = resolve(target);
   const project = writeProject(root, databaseUrl);
-  const reylo = resolve(directory, 'node_modules/reylo/src/cli.js');
-  const outcome = await capture(process.execPath, [reylo, 'generate', 'src'], projectEnvironment(project));
-  if (outcome.status !== 0) throw new Error(`reylo generate failed:\n${outcome.output}`);
+  const files = [...new Bun.Glob('src/**/*.sql').scanSync({ cwd: directory })].sort();
+  if (!files.length) throw new Error('No SQL statements to analyse');
+  const [program, ...args] = reyloAnalysisCommand(files);
+  const outcome = await capture(program, args, projectEnvironment(project));
+  if (outcome.status !== 0) throw new Error(`Reylo analysis failed:\n${outcome.output}`);
   writeProject(root, '');
-  // The summary line reads "N queries typed", or "1 query typed".
-  const typed = outcome.output.match(/(\d+) quer(?:y|ies) typed/);
-  if (!typed) throw new Error(`reylo generate typed no statement:\n${outcome.output}`);
-  return Number(typed[1]);
+  return files.length;
 }
 
 // Runs in a child process in this workspace, so bunfig.toml preloads Reylo and every .sql import compiles as at boot.

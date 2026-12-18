@@ -464,7 +464,7 @@ test('a focused check compiles on the host analysis: a statement is analysed onc
         schemaDumps: () => ({ ...dumps }),
         generate: async (files, configFile, _env, root) => {
           // Reylo's generation reduced to its reuse rule: a statement whose entry exists under this server is kept.
-          const queries = join(dirname(configFile), '.reylo', 'queries');
+          const queries = join(dirname(configFile), 'reylo/.cache', 'queries');
           mkdirSync(queries, { recursive: true });
           const served = JSON.parse(readFileSync(configFile, 'utf8').trim().slice('direct_url: '.length)) as string;
           for (const file of files)
@@ -489,7 +489,7 @@ test('a focused check compiles on the host analysis: a statement is analysed onc
         (_program, _args, environment) => {
           const config = environment.REYLO_CONFIG!;
           expect(readFileSync(config, 'utf8')).toBe('direct_url: ""\n');
-          const queries = join(dirname(config), '.reylo', 'queries');
+          const queries = join(dirname(config), 'reylo/.cache', 'queries');
           const entries = readdirSync(queries);
           const offlineServer = createHash('sha256').update('').digest('hex').slice(0, 16);
           expect(entries.every((name) => name.endsWith(`-${offlineServer}.json`))).toBe(true);

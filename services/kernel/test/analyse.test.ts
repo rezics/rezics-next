@@ -16,7 +16,7 @@ test('a release analysis serves every .sql statement with no database connection
   try {
     const statements = await analyseStatements(process.env.DATABASE_URL!, directory);
     expect(statements).toBe(Array.from(new Bun.Glob('src/**/*.sql').scanSync({ cwd: KERNEL_ROOT })).length);
-    expect(readdirSync(resolve(directory, '.reylo/queries')).length).toBeGreaterThan(0);
+    expect(readdirSync(resolve(directory, 'reylo/.cache/queries')).length).toBeGreaterThan(0);
     await releaseCheck(directory);
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -27,7 +27,7 @@ test('the release check fails naming a statement without an entry', async () => 
   const directory = temporaryDirectory();
   try {
     await analyseStatements(process.env.DATABASE_URL!, directory);
-    const queries = resolve(directory, '.reylo/queries');
+    const queries = resolve(directory, 'reylo/.cache/queries');
     const [entry] = readdirSync(queries).filter((name) => name.endsWith('.json'));
     expect(entry).toBeDefined();
     rmSync(resolve(queries, entry!));
