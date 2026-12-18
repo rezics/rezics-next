@@ -1,6 +1,6 @@
 import { chooseSelectValue, readSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ComponentProps } from 'react';
 import { pickText } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { IdentifiersProfile } from '../../../features/catalogue/identifiers-profile-view';
@@ -107,7 +107,9 @@ function OriginEntryExample() {
 const meta = {
   title: 'Catalogue/Files and Evidence/Ordinary Identifier Evidence Editor',
   id: 'pages-catalogue-ordinary-identifier-evidence-editor',
-  component: Example,
+  component: IdentifiersProfile,
+  subcomponents: { IdentifierOriginChoice },
+  render: (args) => <Example {...args} />,
   parameters: {
     layout: 'fullscreen',
     viewport: {
@@ -119,13 +121,13 @@ const meta = {
     docs: {
       description: {
         component:
-          'Synthetic native-shaped payloads through production fact and candidate adapters. Locale, theme and viewport use globals. Web owns normal captures; native execution and visual acceptance are pending integration.',
+          'IdentifiersProfile uses synthetic payloads through production fact and candidate adapters. The Realm and unsupported context examples show IdentifierOriginChoice before the reader opens the Global editor. Locale, theme and viewport use globals. Web owns normal captures. Native execution and visual acceptance are pending integration.',
       },
     },
   },
-} satisfies Meta<typeof Example>;
+} satisfies Meta<ComponentProps<typeof IdentifiersProfile> & ComponentProps<typeof Example>>;
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj<typeof Example>;
 
 export const RouteEntry: Story = {
   render: () => <PageStory visitor="Signed In" prepareSessionOnEntry path={`${pagePaths.subject}/identifiers`} />,

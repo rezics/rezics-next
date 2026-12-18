@@ -1,6 +1,6 @@
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useMemo } from 'react';
+import { useMemo, type ComponentProps } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import {
   CharacterClassification,
@@ -163,7 +163,9 @@ function Example({
 const meta = {
   title: 'Catalogue/Characters/Character Classification Family',
   id: 'pages-catalogue-character-classification-family',
-  component: Example,
+  component: CharacterClassification,
+  subcomponents: { CharacterClassifications },
+  render: (args) => <Example {...args} />,
   parameters: {
     layout: 'fullscreen',
     viewport: {
@@ -175,13 +177,13 @@ const meta = {
     docs: {
       description: {
         component:
-          'Authored UNRUN. Actual CharacterClassification and unchanged connected CharacterProfile with the canonical character adapter fixture and supplied Concept statements. Use locale/theme globals and 390/1280 viewports. Drafts remain private; Review deliberately opens the exact candidate. Mounted assertions are not measured geometry, browser or native proof. Supplied selected rows grow at 1/8/32 with zero mount requests; no hidden population traversal or new transport is introduced. Physical/native growth remains UNRUN.',
+          'CharacterClassification edits one field. Changed Selection uses CharacterClassifications to review changes across fields. The connected CharacterProfile examples use the same character adapter fixture and supplied Concept statements. Drafts remain private. Review opens the exact candidate. Use the locale and theme globals and the 390/1280 viewports. The 1, 8 and 32 selected rows come from fixtures and require no requests on mount. Browser and native verification are pending.',
       },
     },
   },
-} satisfies Meta<typeof Example>;
+} satisfies Meta<ComponentProps<typeof CharacterClassification> & ComponentProps<typeof Example>>;
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj<typeof Example>;
 
 async function edit(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
