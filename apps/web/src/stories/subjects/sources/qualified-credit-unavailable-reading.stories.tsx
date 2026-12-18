@@ -208,8 +208,8 @@ const readingJourney: Story['play'] = async ({ canvasElement }) => {
   await expect(within(revealed).getByText(`${characterPrefix}: ${unavailable}`).closest('a')).toBeNull();
   await expect(revealed).toHaveTextContent('Concealed credited name');
   for (const id of [character, part]) await expect(canvasElement.innerHTML).not.toContain(id);
-  await userEvent.click(canvas.getByRole('button', { name: m.subject_spoiler_hide({}, options) }));
-  await expect(canvas.queryByRole('link', { name: 'Spoiler performer' })).toBeNull();
+  await expect(revealed.closest('[data-slot="spoiler-blur-content"]')).toHaveFocus();
+  await expect(list.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
 };
 
 export const UnavailableCredit: Story = {

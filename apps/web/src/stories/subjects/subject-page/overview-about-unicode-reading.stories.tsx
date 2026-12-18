@@ -158,9 +158,9 @@ export const SpoilerDocument: Story = {
     const gate = canvas.getByRole('button', { name: m.subject_spoiler_show() });
     gate.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(gate).toHaveAttribute('aria-expanded', 'true');
+    await expect(canvasElement.querySelector('[data-slot="spoiler-blur-content"]')).toHaveFocus();
+    await expect(canvasElement.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
     await readComplete(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.subject_spoiler_hide() }));
-    await expect(gate).toHaveAttribute('aria-expanded', 'false');
+    await expect(canvasElement.querySelector('[data-slot="spoiler-blur"]')).toHaveAttribute('data-state', 'revealed');
   },
 };

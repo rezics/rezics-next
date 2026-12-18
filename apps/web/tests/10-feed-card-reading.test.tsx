@@ -402,23 +402,21 @@ test('independent card controls survive long names, row retirement and review-po
       client.setQueryData(['session'], session('reader-a'));
       await act(async () => show(ready(post)));
       const parent = () => host.querySelector('[data-feed-card-parent="available"]')!;
-      const reveal = () => parent().querySelector('button')!;
+      const reveal = () => parent().querySelector<HTMLButtonElement>('[data-slot="spoiler-blur-toggle"]');
       expect(host.textContent).toContain('Reviewed book');
       expect(host.textContent).toContain('How clear was the ending?');
       expect(host.querySelector('[data-question-id]')?.getAttribute('data-vote-revision')).toBe('4');
-      expect(reveal().disabled).toBe(false);
-      expect(reveal().getAttribute('aria-expanded')).toBe('false');
-      await act(async () => reveal().click());
-      expect(parent().querySelector('[data-slot="spoiler-blur-content"][inert]')).toBeNull();
-      expect(parent().textContent).toContain('The parent reveals the ending');
-      expect(host.textContent?.match(/The parent reveals the ending/g)).toHaveLength(1);
-      expect(reveal().getAttribute('aria-expanded')).toBe('true');
-      await act(async () => reveal().click());
+      const retiredReveal = reveal()!;
+      expect(retiredReveal.disabled).toBe(false);
       expect(parent().querySelector('[inert][aria-hidden="true"]')?.textContent).toContain(
         'The parent reveals the ending',
       );
-      await act(async () => reveal().click());
-      const retiredReveal = reveal();
+      await act(async () => retiredReveal.click());
+      expect(parent().querySelector('[data-slot="spoiler-blur-content"][inert]')).toBeNull();
+      expect(parent().textContent).toContain('The parent reveals the ending');
+      expect(host.textContent?.match(/The parent reveals the ending/g)).toHaveLength(1);
+      expect(reveal()).toBeNull();
+      expect(window.document.activeElement).toBe(parent().querySelector('[data-slot="spoiler-blur-content"]'));
 
       if (context.citation.state !== 'available') throw new Error('Prepared citation missing');
       const refreshed: FollowingPost = {
@@ -443,8 +441,8 @@ test('independent card controls survive long names, row retirement and review-po
       expect(parent().querySelector('[inert][aria-hidden="true"]')?.textContent).toContain(
         'The parent reveals the ending',
       );
-      expect(reveal().disabled).toBe(false);
-      const previousViewerReveal = reveal();
+      expect(reveal()?.disabled).toBe(false);
+      const previousViewerReveal = reveal()!;
       await act(async () => {
         client.setQueryData(['session'], session('reader-b'));
         show({ state: 'loading', code: 'loading' });
@@ -476,7 +474,7 @@ test('independent card controls survive long names, row retirement and review-po
       await act(async () => previousViewerReveal.click());
       expect(host.querySelector('[data-question-id]')?.getAttribute('data-units')).toBe('17');
       expect(host.querySelector('[data-question-id]')?.getAttribute('data-question-revision')).toBe('9');
-      expect(reveal().disabled).toBe(false);
+      expect(reveal()?.disabled).toBe(false);
       expect(parent().querySelector('[inert][aria-hidden="true"]')?.textContent).toContain(
         'The parent reveals the ending',
       );

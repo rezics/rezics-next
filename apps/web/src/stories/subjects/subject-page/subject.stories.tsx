@@ -317,13 +317,16 @@ async function heroReady(context: { canvasElement: HTMLElement }, reveal: boolea
   await view.findByRole('heading', { level: 1, name: /The Little Prince/ });
   const spoiler = await view.findByRole('button', { name: m.subject_spoiler_show() });
   await expect(spoiler).toBeVisible();
-  const value = view.queryByText('the prince returns to his asteroid');
+  const fact = spoiler.closest('[data-slot="spoiler-blur"]')!;
+  await expect(fact.querySelector('[inert][aria-hidden="true"]')).toHaveTextContent(
+    'the prince returns to his asteroid',
+  );
   if (reveal) {
-    await expect(value).not.toBeInTheDocument();
     await userEvent.click(spoiler);
+    await expect(fact.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
+    await expect(fact.querySelector('[data-slot="spoiler-blur-content"]')).toHaveFocus();
+    await expect(fact.querySelector('[inert]')).toBeNull();
     await expect(await view.findByText('the prince returns to his asteroid')).toBeVisible();
-  } else {
-    await expect(value).not.toBeInTheDocument();
   }
 }
 

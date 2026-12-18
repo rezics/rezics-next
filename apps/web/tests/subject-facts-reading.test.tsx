@@ -340,14 +340,16 @@ test('Configured Subject Overview and Details preserve exact quantity meaning, n
         reveal.focus();
         await act(async () => user.keyboard('{Enter}'));
         expect(concealed()).toBeNull();
+        expect(spoiler.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
+        expect(window.document.activeElement).toBe(spoiler.querySelector('[data-slot="spoiler-blur-content"]'));
         expect(spoiler.textContent).toContain(`+777.001 ${m.quantity_unit_unavailable({}, { locale })}`);
         expect(spoiler.querySelector(`a[href*="${secretId}"]`)?.textContent).toBe('Concealed original');
         expect(spoiler.querySelector('a[href="https://secret.example.test/original"]')).not.toBeNull();
         expect(spoiler.querySelector('summary, a[href*="/value?"], a[href*="/edit?"]')).toBeNull();
         expect(host.innerHTML).not.toContain('https://secret.example.test/source');
         expect(host.innerHTML).not.toContain(missingUnit);
-        await act(async () => user.keyboard('{Enter}'));
-        expect(concealed()?.textContent).toContain('+777.001');
+        await act(async () => user.tab());
+        expect(window.document.activeElement).toBe(spoiler.querySelector(`a[href*="${secretId}"]`));
         expect(spoiler.querySelector('summary, a[href*="/value?"]')).toBeNull();
         expect(host.innerHTML).not.toContain('https://secret.example.test/source');
       }
