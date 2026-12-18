@@ -11,8 +11,9 @@ outcome changes to the decision owner. [Delivery efficiency](efficiency.md)
   Update affected assertions in the assigned acceptance phase and respect frozen files.
 - Use the open session and a long yield for foreground commands. For asynchronous wrapper checks, return the check
   ID and let the controller wake the session.
-- Test changed behaviour and its edge cases with the smallest evidence set. Usually keep test changes smaller than
-  product changes. Write stories for the states the brief names.
+- Apply [test value](verification.md#test-value) to the cases you encounter while changing behaviour. Reuse
+  existing evidence, close distinct gaps and clean up ineffective checks. Keep [review stories](storybook.md)
+  at rest. Follow [maximum efficiency mode](delivery.md#maximum-efficiency-mode) for execution.
 - Clean up the processes, containers, volumes and ports your attempt started.
 
 ## Blockers and handoff

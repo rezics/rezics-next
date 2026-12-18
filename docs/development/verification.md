@@ -7,27 +7,43 @@ neither. Record specified, implemented, exposed, tested and promoted status sepa
 
 ## Test value
 
-Before writing a test, find the nearest case and fixture at the behavior's owner. Name a change that would
-break the behavior while that case still passes. Reuse existing coverage when it catches the same defect.
-Extend the smallest reliable case for a missing outcome. Add a caller test only for a distinct integration
-risk. For example, test spoiler activation and keyboard behavior in the shared component. At the caller,
-cover a risk such as revealing the wrong credit after reordering. Remove repeated checks when adopting
-a shared component. Protect privacy, money, permissions, integrity, retry, accessibility and resource bounds.
+Review coverage as part of changing a behavior, including when the initial diff touches only product code.
+Start at the owner and the nearest relevant callers. Use the current contract to decide what matters.
 
-During ordinary source review, trace the changed assertions against that failure. For example, if the retry
-never fires, does the check fail? Check the expected count and identity before inspecting a collection. Tie
-writes to this actor and command. Exercise the production decision, including a positive control for a denial.
-Use semantic UI queries and dependency rules for architecture. Drop checks for incidental source spelling,
-CSS, prose or fixture order. Where a real risk remains, assert the observable result. Keep contract checks
-such as required notices. Product requirements come from the owning contract.
+**Before adding a case**, identify a concrete production defect that would pass the nearest existing checks
+and fail the proposed one. If you cannot identify one, skip the addition. Extend the smallest reliable
+existing case first. Add a separate case only when the missing outcome needs its own conditions or setup.
+Add a page, language or viewport case only when it exposes a different failure.
 
-Compare parallel changes before merging. Share setup through a fixture, keeping mutable state isolated.
-Importing another test file can register its cases again. Check which runner selects the file and which
-resources it already prepares before adding a browser, database or subprocess. Retire obsolete cases, helpers
-and selectors with the behavior they covered. Keep unrelated assertions intact during refactors.
+Exercise shared behavior once at its owner. Test a caller only when it can fail even if the shared
+component works correctly. For example, exercise spoiler activation, keyboard handling and the hover label in
+the shared component. A credit list can still reveal the wrong entry after reordering. Cover that risk at
+the list and assert which entry is readable. Leave [ordinary Storybook examples](storybook.md) at rest.
 
-Apply this review to the diff in the existing handoff. It adds no test run, report or merge gate. Judge the
-result by defects caught, reliability, maintenance and feedback time.
+**Clean up as you work.** Apply the same reasoning to existing tests, assertions and Storybook `play`
+steps you encounter. Make the cleanup in the same change without waiting for a separate request.
+
+| Finding | Action |
+| --- | --- |
+| Another case catches the same failure under equivalent conditions | Keep the clearest reliable case at the owner. Merge any distinct assertions and remove the duplicate. |
+| The contract retired the behavior | Delete the obsolete checks and any setup, helpers, fixtures or snapshots that lose their last use. |
+| A check would pass with the behavior broken, exercises only its own mock, or repeats the implementation | Repair it against the observable result if it protects a unique requirement. Otherwise remove it. |
+| A check breaks on harmless changes to CSS, source spelling, prose or fixture order | Assert the contractual outcome. Keep exact checks where the value itself matters, such as required notices. |
+| A case covers a distinct failure path, boundary or user outcome | Preserve that coverage, even when the steps look similar. Trim only the redundant parts. |
+
+Trace the production decision to the assertion. Would a missing retry fail it? Can an empty collection pass
+every assertion? Check identities and counts where they matter. Tie writes to the actor and command. Include
+a positive control for a denial. Use semantic UI queries and dependency rules for architecture. Protect
+privacy, money, permissions, integrity, retry, accessibility and resource bounds.
+
+A failure, slow run or similar wording alone never justifies deletion. If the requirement still holds,
+fix the product defect or the unreliable check. Preserve uncertain coverage until its purpose is clear.
+Keep unrelated tests intact and respect existing ownership and frozen acceptance files.
+
+Compare parallel changes during integration. Share setup through a fixture with isolated mutable state.
+Importing another test file can register its cases again. Check what the runner already prepares before
+adding a browser, database or subprocess. Use the existing source review and handoff. This requires no
+repository sweep, extra test run, report or merge gate.
 
 [Change detectors](https://testing.googleblog.com/2015/01/testing-on-toilet-change-detector-tests.html) ·
 [UI checks](https://playwright.dev/docs/best-practices) · [Duplication](https://martinfowler.com/articles/practical-test-pyramid.html)

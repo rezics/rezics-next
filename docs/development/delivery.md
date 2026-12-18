@@ -86,8 +86,8 @@ merge stops only dependent ref publication. Product, urgent, stabilize, specific
 can continue on `dev` while a release is qualified or repaired. Target-specific control-plane publication follows
 [checkout discipline](#checkout-and-landing-discipline).
 
-For changed tests, [review the behavior and setup](verification.md#test-value) against current `dev` and the
-other handoffs. Fold duplicate cases and fixture startup into the owning suite as part of this review.
+For each changed behavior, [review the nearest coverage](verification.md#test-value) against current `dev`
+and the other handoffs. Resolve duplicate cases and fixture setup across owners in the combined diff.
 Preserve product contracts, authorization, money invariants and production input validation.
 Route observed blockers to the owner while unrelated landings continue. The publisher qualifies and advances
 the pinned release independently. Behind platform grants, choose evidence by impact on shared behavior and granted users.
@@ -140,7 +140,8 @@ Verify:
 
 - paths, counts, package owners, exports, fixtures, Storybook locations and code dependencies on the recorded base;
 - acceptance against current contracts, the [nearest existing case](verification.md#test-value) for each
-  changed behavior, risk areas against paths, and target in parsed metadata;
+  changed behavior and the specific gap behind any proposed test;
+- risk areas against paths and target in parsed metadata;
 - skill reads and commands against the installed skill. [Skill instructions](#skill-instructions)
 - `after` with `afterSource` only for indispensable unlanded implementation, linked to its Goal contract;
 - the defect, boundary and repair rationale for each guard. [Agent conduct](agent-conduct.md#briefs)

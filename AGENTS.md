@@ -19,7 +19,7 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
 - Keep development credentials, including the local Telegram bot configuration, in the primary checkout's
   `.temp/.vault/`. Preserve that directory during cleanup and keep its contents out of Git and tool output.
 - Use `legacy`, `legacy-final` and `legacy-main-final` as read-only behaviour references outside merges.
-  Port only code the new contract needs, add tests and cite `legacy-final:<path>` in the commit.
+  Port only code the new contract needs, cover any missing behavior and cite `legacy-final:<path>` in the commit.
 - REZICS is pre-production. Update contracts, fixtures and local data directly, without shims or migrations for
   superseded pre-release contracts or data.
 - For product context, start with [How REZICS works](docs/README.md).
@@ -28,7 +28,9 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
 - For Kernel queries, follow [Writing Kernel SQL](services/kernel/scripts/README.md#writing-kernel-sql).
 - Design for [each region’s purpose](docs/development/feature-design.md#information-placement) across pages. Use
   [shared interface components](docs/development/feature-design.md#shared-interface-components).
-  Before adding a test, [find existing coverage and name the missed defect](docs/development/verification.md#test-value).
+- [Review test value](docs/development/verification.md#test-value) whenever you work on a behavior. Add a test
+  only for a concrete defect existing coverage would miss. Clean up redundant, obsolete or ineffective tests
+  you encounter in the same change, even when the task started with no planned test edits.
 - Keep small, self-contained tasks with the parent. For independent subagent work, prefer `fork_turns="none"`
   with a short brief, relevant file paths and a clear deliverable. Use `fork_turns="all"` when the work depends
   on prior discussion that would be costly to reconstruct.
