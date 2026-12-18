@@ -4,6 +4,8 @@ Apply the maintainer's current instruction first, then this file, repository own
 [discussion decisions](https://github.com/rezics/rezics-next-discussion) on topics still owned there.
 Keep one authority per topic. When adopting a topic here, replace its discussion page with a pointer in the same change.
 
+- **Design for AI-native development.** Optimize tools, APIs and workflows for agents to discover, change and
+  verify code. Skip separate optimizations solely for human developers.
 - Use [maximum efficiency mode](docs/development/delivery.md#maximum-efficiency-mode) on `dev`. Assign each
   [complete journey](docs/development/delivery.md#parallel-ownership) to one owner. Managers merge manually.
   Skip tests before and after merging unless an actual blocker needs diagnosis or confirmation. Keep local
