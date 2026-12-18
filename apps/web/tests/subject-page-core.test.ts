@@ -70,6 +70,8 @@ const names = {
   'schema:datePublished': { en: 'Published' },
   'schema:inLanguage': { en: 'Language' },
   'schema:abstract': { en: 'Abstract' },
+  'rezics:background': { en: 'Background' },
+  'rezics:history': { en: 'History' },
   'schema:image': { en: 'Image' },
   'schema:isbn': { en: 'ISBN' },
   'schema:genre': { en: 'Genre' },
@@ -190,6 +192,52 @@ const datePublished = statement(
   'time',
   value({ time: '+1943-04-06T00:00:00Z', precision: 11, calendarmodel: 'http://www.wikidata.org/entity/Q1985727' }),
 );
+
+test('Details groups each selected document once with the facts of its own Subject family', () => {
+  const details: CompositionDocument = {
+    root: { props: {} },
+    content: [
+      { type: 'Statements', props: { id: 'lead', properties: ['schema:datePublished'] } },
+      { type: 'MoreStatements', props: { id: 'all' } },
+    ],
+  };
+  const first = statement('rezics:history', 'document', value(document('The archive restored the original print.')));
+  const second = statement('rezics:history', 'document', value(document('A different account.')));
+  const movie = pageOf(
+    {
+      subject: subject(
+        [
+          second,
+          first,
+          datePublished,
+          statement('rezics:background', 'document', value(document('The crew built the entire town on a pier.'))),
+        ],
+        { type: 'schema:Movie' },
+      ),
+    },
+    details,
+  );
+  const screen = renderedDocument(render(movie, 'en', { view: 'details' }));
+  expect(screen.querySelector('#detail-creation h2')?.textContent).toBe('Production');
+  expect(screen.querySelector('#detail-creation')?.textContent).toContain('on a pier');
+  expect(screen.querySelector('#detail-history h2')?.textContent).toBe('Release history');
+  expect(screen.querySelector('#detail-history')?.textContent).toContain('April 6, 1943');
+  expect(screen.querySelectorAll('#detail-history [data-slot="fact-row"]')).toHaveLength(2);
+  expect(screen.body.textContent?.match(/restored the original print/g)).toHaveLength(1);
+  expect(screen.body.textContent).not.toContain('A different account.');
+  const person = pageOf(
+    {
+      subject: subject([statement('schema:abstract', 'document', value(document('A harbour architect.')))], {
+        type: 'schema:Person',
+      }),
+    },
+    { ...details, content: details.content.slice(1) },
+  );
+  const profile = renderedDocument(render(person, 'en', { view: 'details' }));
+  expect(profile.querySelector('#detail-biography')?.textContent).toContain('A harbour architect.');
+  expect(profile.querySelector('[data-slot="subject-encyclopedia"] nav')).toBeNull();
+  expect(profile.querySelector('#detail-history')).toBeNull();
+});
 
 test('a Zone visit opens the public Atlas directory for the exact Subject without its return parameters', () => {
   const page = pageOf({ subject: subject([]) });

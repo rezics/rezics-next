@@ -14,7 +14,8 @@ import { PlainLink } from '../src/features/pages/shared.tsx';
 import { loadViewPages, SubjectFrame, subjectFrame, SubjectViewPage } from '../src/features/pages/subject-frame.tsx';
 import { subjectBody } from '../src/features/pages/subject-read';
 import { bookShowcasePage } from '../src/kernel/fake/book-showcase';
-import { book, bookEditions, bookRealm } from '../src/kernel/fixtures/book-showcase';
+import { book, bookEditions, bookRealm, bookSubjectRead, bookId } from '../src/kernel/fixtures/book-showcase';
+import { explainSubjectSources } from '../src/features/catalogue/subject-sources';
 import type { SubjectPageData } from '../src/features/pages/subject.tsx';
 import { subjectTabs } from '../src/features/pages/views.ts';
 import { defaultReader } from '../src/subject/reader.ts';
@@ -106,6 +107,24 @@ function viewDocument(overview: SubjectPageData, view: Parameters<typeof Subject
         });
   return renderSubject(content, currentHref).then(renderedDocument);
 }
+
+test('publication history links to its own field and Sources selects only the candidate read in Details', async () => {
+  const page = await viewDocument(bookShowcasePage(), 'details');
+  const history = page.querySelector('#detail-history')!;
+  expect(history.textContent).toContain('new foldout map of the harbour');
+  const href = history.querySelector('a[href*="/authored?"]')!.getAttribute('href')!;
+  const params = new URL(href, 'https://site.test').searchParams;
+  expect(params.get('property')).toBe('rezics:history');
+  expect(JSON.parse(params.get('origin')!).returnHref).toBe(overviewHref + '/details#detail-history');
+  const read = bookSubjectRead(book.id);
+  const selected = read.subject.statements['rezics:history']![0]!;
+  const other = { ...selected, id: bookId(999999) };
+  const statements = { ...read.subject.statements, 'rezics:history': [other, selected] };
+  const sources = explainSubjectSources({ ...read, subject: { ...read.subject, statements } }, 'en');
+  expect(
+    sources.fields.find(({ property }) => property === 'rezics:history')?.facts.map((fact) => fact.statement),
+  ).toEqual([selected.id]);
+});
 
 test('named book views keep a linked identity without a second directory for the overview tabs', async () => {
   const overview = bookShowcasePage();

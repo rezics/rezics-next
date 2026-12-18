@@ -90,6 +90,57 @@ from its visible heading. Counts retain native exactness or a lower bound and st
 Headings and destination actions wrap within the available width. A supplied heading retains its language,
 including during recovery. Each reader owns its data, destinations, retry and focus restoration.
 
+## Details and editions
+
+Overview gives a reader enough information to identify the Subject. Place direct links to Details and the
+admitted Editions or Releases destination by the facts they expand. Use the same destination admission, locale,
+Context, return address and count as the view directory. Preserve the family’s existing inline destinations
+when they already cover this journey. A work, an individual edition and an adaptation retain separate identities.
+
+### Read a Subject in depth
+
+The canonical `/details` page assembles a readable reference entry from the current Subject observation.
+For the standard Details templates, combine the named statements and the remaining facts once, followed by
+the template’s Sources section. Custom layouts keep their placements. Accounts keep their own profiles.
+
+Group the selected facts by topic. For example, a Book places authors next to creation background and the first
+publication date next to publication history. A Movie groups directors and production background under Production,
+cast under Cast and crew, and release dates and history together. People, games, music, recipes and other Types
+reuse the same reader with their own applicable headings. Fall back to datatype groups and finally Other details
+for new properties. Keep native order within a field, the supplied date precision, unknown and no-value states,
+and each statement’s own qualifiers. Show an explicitly unresolved field with its available review action.
+Never borrow an edition’s language, translator, ISBN or page count for its work.
+
+Show only populated sections. Two or more sections get a linked outline, sticky on wide screens and collapsible
+on narrow screens. Omit the outline for a single topic. A sparse page can still offer an admitted contribution.
+Link to other available views at the relevant section or after the entry. Keep large lists, such as all editions,
+characters, credits and gallery items, at their own destinations.
+
+Read background, history and cultural impact as independent authored fields alongside their structured facts.
+Use the page’s selected document candidate for each property and language. Keep the synopsis independent.
+Each fact’s closed inspector reveals its own sources and available explanation and correction actions.
+Keep gated evidence behind the same spoiler control as the fact. The Sources view remains the place to
+inspect the combined bibliography. Editorial actions require the Subject’s exact released Type and field.
+[Authored contributions](catalogue-editing.md) can return to the current section. CreativeAsset and AssetVersion
+retain their existing fields at the 96-property limit and use the same structured reader.
+
+Grouping and the outline operate on the planned Subject read and released metadata. The existing document
+selection bound of fifteen applies to the entire observation. The reader does no additional per-fact lookup.
+
+### Find and compare editions
+
+On an inverse edition list, filter the current page by title and by distinguishing, disclosed language,
+format, platform, year or publisher values. Only the matching membership’s current release card can provide
+these values. Keep filtered and total counts scoped to this page, preserve native order and let readers clear
+the filters. A missing or stale card leaves the membership readable. A filter never scans a continuation.
+Software release history keeps its dedicated reader.
+
+Select two or three distinct literary editions from the visible list to compare. Fetch exact edition facts
+only after the reader requests comparison. Keep the edition identity and available language, format, date,
+publisher, translator, ISBN and page count in each column. Changing the filter retires the comparison.
+The game reader keeps its existing release comparison. The [literary window](#read-a-literary-work) still
+owns continuation and return to an individual edition.
+
 ## Reader Type display
 
 Reader labels, cover proportions and explicit Schema.org hints come from the shared Web Type-directory
@@ -335,8 +386,9 @@ Show an admitted exact word count and named work forms. Keep those forms out of 
 Add Web when hosted reading is available. Keep the
 publication date at its supplied precision. Label a work’s publication separately from an edition’s date.
 Omit missing facts from this short line. Keep detailed unknown states with their owning fields.
-Choose Details from the book’s More menu to view the admitted
-bibliography and edition previews in a dialog. Closing the dialog returns focus to More.
+Place links to [Details and Editions](#details-and-editions) beside these facts when available.
+The Details action in the book’s More menu still opens the short bibliography and edition preview.
+Closing that dialog returns focus to More.
 Book community destinations show the current disclosed count beside a large icon. A terminal initial discussion
 window gives the exact count for that read. A continuation gives a lower bound. The link opens the canonical
 Discussion view for the same place. When available, Questions is a peer of Discussion and Lists, with its own

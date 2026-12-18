@@ -11,6 +11,7 @@ import {
   bookPublisher,
   bookTranslator,
   bookStoryLabels,
+  bookSource,
   bookSummary,
   bookRealm,
   editionSpecs,
@@ -314,9 +315,25 @@ export const Details: Story = {
   render: () => <BookStory view="details" />,
   play: async (context) => {
     await atView(context, 'details');
+    const page = context.canvasElement;
     await expect(
-      await within(context.canvasElement).findByText(bookStoryLabels.author!, { exact: true }),
+      within(page.querySelector<HTMLElement>('#detail-creation')!).getByRole('link', { name: bookAuthor.label }),
     ).toBeVisible();
+    await expect(page.querySelector('#detail-setting')).toHaveTextContent('Lantern Harbour');
+    await expect(page.querySelector('#detail-impact')).toHaveTextContent('North Pier Illustration Prize');
+    const history = page.querySelector<HTMLElement>('#detail-history')!;
+    const prose = within(history).getByText(/new foldout map of the harbour/);
+    await expect(prose).toBeVisible();
+    const revision = within(history).getByRole('link', { name: m.subject_detail_revise() });
+    const target = new URL(linkHref(revision), window.location.origin);
+    await expect(target.searchParams.get('property')).toBe('rezics:history');
+    await expect(JSON.parse(target.searchParams.get('origin')!).returnHref).toBe(
+      subjectViewHref({ id: book.id, label: bookSummary(book.id, getLocale()).label.value }, getLocale(), 'details') +
+        '#detail-history',
+    );
+    const evidence = prose.closest('dd')!.querySelector<HTMLElement>('[data-slot="fact-evidence"]')!;
+    await userEvent.click(evidence.querySelector('summary')!);
+    await expect(evidence.querySelector(`a[href="${bookSource}"]`)).toBeVisible();
     await expect(
       await within(context.canvasElement).findByRole('link', { name: 'Lantern Quay bibliography' }),
     ).toBeVisible();

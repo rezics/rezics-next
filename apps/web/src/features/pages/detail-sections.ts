@@ -180,7 +180,7 @@ function topicFor(type: string, property: string, datatype: string): DetailTopic
 
 export function detailSections<T>(type: string, rows: ReadonlyMap<string, T>, datatype: (property: string) => string) {
   const sections = new Map<DetailTopic, T[]>();
-  // Put configured properties first, keeping native order for extensions and every repeated value.
+  // Use topic order for named properties and preserve native order for extensions and repeated values.
   const add = (property: string, row: T) => {
     const topic = topicFor(type, property, datatype(property));
     const section = sections.get(topic);

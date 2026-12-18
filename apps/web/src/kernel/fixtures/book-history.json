@@ -1,0 +1,27 @@
+{
+  "body": {
+    "version": "rezics-document-v1",
+    "profile": "text",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": null,
+            "id": "bd906622-6292-4637-8f14-c0eb815048fa",
+            "lang": null,
+            "dir": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Lantern Quay Press published the first Japanese hardback in September 2014. Mara Chen’s English translation followed in 2018 with a new foldout map of the harbour."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "digest": "1fc7bbdd1f0aeb4fd0b38495f53c4d6c4a6a2bff1e2a695bb3a455e244a9983e"
+}

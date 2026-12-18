@@ -1,6 +1,7 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import synopsis from './book-synopsis.json';
+import history from './book-history.json';
 import {
   catalogueStressSeries,
   catalogueStressSubjects,
@@ -16,6 +17,7 @@ export const book = { id: bookId(1), label: 'The Atlas of Borrowed Days' };
 export const bookSeries = { id: bookId(2), label: 'The Tide Archive' };
 export const bookAuthor = { id: bookId(3), label: 'Nao Mizuno' };
 export const atlasBiographyDocumentId = bookId(92);
+export const atlasHistoryDocumentId = bookId(93);
 const atlasBiographyDigest = '942c8a3a16332ebd35b81d5455da3f235848b58a02c95f78460351304775d8cc';
 export const bookCoauthor = { id: bookId(4), label: 'Elian Vale' };
 export const bookIllustrator = { id: bookId(5), label: 'Leila Haddad' };
@@ -431,6 +433,15 @@ for (let index = authoredBooks.length; index < atlasAuthorBookCount; index += 1)
     ]),
   );
 }
+bookSubjects.push(
+  subject(bookId(94), 'schema:Place', 'Lantern Harbour'),
+  subject(bookId(95), 'skos:Concept', 'North Pier Illustration Prize'),
+);
+primary.statements['wdt:P840'] = [bookStatement('wdt:P840', bookId(94))];
+primary.statements['wdt:P166'] = [bookStatement('wdt:P166', bookId(95), [snak('wdt:P585', date('2015-01-01', 9))])];
+primary.statements['rezics:history'] = [
+  bookStatement('rezics:history', { language: 'en', document: atlasHistoryDocumentId, digest: history.digest }),
+];
 export const bookSubjectMap = new Map(bookSubjects.map((item) => [item.id, item]));
 /** Keep Book page property and qualifier names available through the page's existing related-label fallback. */
 const bookPropertyRelated: SubjectRead['related'] = (() => {
@@ -572,11 +583,22 @@ export function bookSynopsisDocument(id: string): AuthoredDocument {
   };
 }
 
-/** Page reads embed the separately disclosed native document, keyed by its exact statement. */
-export function bookPageSubjectRead(id: string, locale: string, context: string) {
+export function atlasHistoryDocument(): AuthoredDocument {
+  return {
+    ...bookSynopsisDocument(book.id),
+    id: atlasHistoryDocumentId,
+    candidateId: primary.statements['rezics:history']![0]!.id,
+    digest: history.digest,
+    body: history.body as NonNullable<AuthoredDocument['body']>,
+  };
+}
+
+/** Page reads embed the separately disclosed native documents, keyed by their exact statements. */
+export function bookPageSubjectRead(id: string, locale: string, context: string, details = false) {
   const read = bookSubjectRead(id, locale, context);
   const pageRead = { ...read, related: { ...read.related, ...bookPropertyRelated } };
   if (!read.subject.statements['schema:abstract']?.length) return pageRead;
-  const document = bookSynopsisDocument(id);
-  return { ...pageRead, documents: { [document.candidateId]: document } };
+  const documents = [bookSynopsisDocument(id)];
+  if (details && id === book.id) documents.push(atlasHistoryDocument());
+  return { ...pageRead, documents: Object.fromEntries(documents.map((doc) => [doc.candidateId, doc])) };
 }

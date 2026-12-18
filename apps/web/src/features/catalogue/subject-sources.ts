@@ -8,7 +8,8 @@ import {
 import { synopsisVisit } from '../pages/subject-summary-reading/visit';
 import { actionState, type ConceptViewerActions } from './source-concept-explorer';
 import type { KernelClient, SubjectRead } from '@rezics/client';
-import { PAGE_GLOBAL_CONTEXT, pickLanguage } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, pageDocumentReferences, pickLanguage } from '@rezics/composition';
+import { encyclopediaProperty } from './encyclopedia-sections';
 import {
   bestRank,
   fieldLabel,
@@ -124,6 +125,11 @@ export function explainSubjectSources(
     let selected = bestRank(statements as Stmt[]).filter(
       (statement) => spoilerLevel(statement) <= defaultReader.spoilerLevel,
     );
+    // Match the single public candidate in Details even for tied translations or a gated higher rank.
+    if (encyclopediaProperty(property)) {
+      const selectedId = pageDocumentReferences(subject, [property], locale)[0]?.candidate;
+      selected = (statements as Stmt[]).filter((row) => row.id === selectedId);
+    }
     const languages = selected.flatMap(({ property, value }) =>
       property.data_type === 'document' &&
       value.type === 'value' &&

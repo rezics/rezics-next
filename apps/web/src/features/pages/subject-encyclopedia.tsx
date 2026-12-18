@@ -206,7 +206,7 @@ export function SubjectEncyclopedia({
       destinations.set(
         view,
         <a key={view} href={viewNavigationHref(navigation, view)} className={linkStyle}>
-          {navigation.labels.names[view]}
+          {m.subject_view_all({ label: navigation.labels.names[view] }, o)}
           <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
         </a>,
       );
@@ -234,7 +234,7 @@ export function SubjectEncyclopedia({
       );
     }
     return links.length ? (
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">{links}</div>
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-4 gap-y-2">{links}</div>
     ) : undefined;
   }
   const missing = narratives.filter(([property]) => !displayed.has(property));

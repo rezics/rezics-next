@@ -17,6 +17,8 @@ import type { SubjectPageData } from '../../features/pages/subject';
 import {
   atlasBiographyDocument,
   atlasBiographyDocumentId,
+  atlasHistoryDocument,
+  atlasHistoryDocumentId,
   book,
   bookAuthor,
   bookContext,
@@ -346,7 +348,7 @@ export function bookShowcasePage(
   for (const [key, read] of Object.entries(plan.reads)) {
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
     if (read.kind === 'subject') {
-      const body = bookPageSubjectRead(id, locale, context.id);
+      const body = bookPageSubjectRead(id, locale, context.id, view === 'details');
       if (options.withdrawEditionWork)
         body.subject.statements = { ...body.subject.statements, 'schema:exampleOfWork': [] };
       if (options.withholdFirstAuthor && id === book.id) {
@@ -581,6 +583,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/documents\/([^/]+)$/,
     story: ({ match }) => {
+      if (match?.[1] === atlasHistoryDocumentId) return { status: 200, document: atlasHistoryDocument() };
       if (match?.[1] === atlasBiographyDocumentId) {
         return selected.scenario === 'unavailable-author'
           ? { status: 503, code: 'dependency_unavailable' }

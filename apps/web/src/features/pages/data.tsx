@@ -962,7 +962,9 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
           {qualifiers.length > 0 && (
             <dl className="ms-4 min-w-0 space-y-2 text-sm text-muted-foreground">
               {qualifiers.map(({ qualifier, shownValue }, index) => {
-                const name = fieldLabel(relatedLabel(qualifier.property.id), options.locale);
+                const name = options.encyclopedia
+                  ? labelFor(qualifier.property.id)
+                  : fieldLabel(relatedLabel(qualifier.property.id), options.locale);
                 return (
                   <div
                     className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
@@ -1429,14 +1431,16 @@ export function PageData({
   const shown = new Set(shownProperties(composition));
   // The platform Details templates place optional named facts, then the remainder and Sources.
   // Only combine adjacent nodes bound to one read. A custom layout keeps its own placements.
-  const remainder = composition.content.find((node) => node.type === 'MoreStatements');
-  const sourceNode = composition.content.find((node) => node.type === 'Sources');
+  const offset = composition.content[0]?.type === 'Statements' ? 1 : 0;
+  const remainder = composition.content[offset];
+  const sourceNode = composition.content[offset + 1];
   const encyclopediaKey =
     readingView === 'details' &&
     subject &&
     !account &&
-    remainder &&
-    /^(Statements,)?MoreStatements(,Sources)?$/.test(composition.content.map((node) => node.type).join(',')) &&
+    remainder?.type === 'MoreStatements' &&
+    (!sourceNode || sourceNode.type === 'Sources') &&
+    composition.content.length <= offset + 2 &&
     composition.content.every((node) => plan.nodes[node.props.id] === plan.nodes[remainder.props.id])
       ? plan.nodes[remainder.props.id]
       : undefined;

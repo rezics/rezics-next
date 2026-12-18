@@ -23,7 +23,10 @@ export function AuthoredFieldEntry({
   return (
     <a
       href={entry.href}
-      className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm shrink text-center')}
+      className={cn(
+        buttonVariants({ variant: 'outline', size: 'sm' }),
+        'ui-control-sm h-auto max-w-full shrink text-center whitespace-normal wrap-anywhere',
+      )}
     >
       {label ?? entry.label}
     </a>
