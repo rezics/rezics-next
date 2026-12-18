@@ -1,3 +1,4 @@
+import { CitedWorkPicker, citedWorkProperty, referenceProperties } from './cited-work-picker';
 import { SubjectArtworkEditor, artworkQualifiers } from '../../subject/artwork-editor';
 import { assetCodeLabel, assetCodeOptions } from './asset-codes';
 import { FileSourceFields } from './file-source-fields';
@@ -674,7 +675,7 @@ function AddPart({
   const choices = visibleIds.flatMap((id) => {
     const definition = read.release.properties[id];
     const name = pageText(definition?.labels, locale).text;
-    const supportedItem = allowItems && definition?.datatype === 'wikibase-item' && !!definition.targets?.length;
+    const supportedItem = (allowItems || (lazy && id === citedWorkProperty)) && definition?.datatype === 'wikibase-item' && !!definition.targets?.length;
     return (supportedItem || editableScalar(definition)) && name ? [{ id, name }] : [];
   });
   const selected = choices.find((choice) => choice.id === property);
@@ -1212,7 +1213,14 @@ export function StatementFields({
             {reference.parts.map((part, partIndex) => (
               <PartEditor
                 localKey={identity(part).key}
-                control={partControl}
+                control={(item, update) => {
+                  const custom = partControl?.(item, update);
+                  if (custom != null) return custom;
+                  const definition = current.release.properties[item.property.id];
+                  if (item.property.id !== citedWorkProperty || definition?.datatype !== 'wikibase-item' ||
+                    !definition.targets?.length || item.value.type !== 'value') return;
+                  return <CitedWorkPicker part={item} read={current} locale={locale} onChange={update} />;
+                }}
                 feedback={scalarFeedback(`reference-${index}-part-${partIndex}`, part)}
                 ariaLabel={referencePartLabel?.(part, index, partIndex)}
                 key={identity(part).key}
@@ -1253,7 +1261,7 @@ export function StatementFields({
             ))}
             <AddPart
               allowItems={!!partControl}
-              ids={() => Object.keys(current.release.properties)}
+              ids={() => referenceProperties(current)}
               read={current}
               locale={locale}
               label={m.correction_add_part({}, o)}

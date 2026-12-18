@@ -196,8 +196,8 @@ test('Composed and default Sources preserve artwork, citations, locale and keybo
         expect(section.getAttribute('aria-labelledby')).toBe(`${section.id}-title`);
         expect(section.querySelector('h2')?.textContent).toBe(m.subject_sources({}, options));
         expect(section.querySelector('h2')?.id).toBe(`${section.id}-title`);
-        const rows = [...section.querySelectorAll(':scope > ul > li')];
-        expect(rows).toHaveLength(10); // Credit, four records, two bare values, three identifiers.
+        const rows = [...section.querySelectorAll('[data-slot="source-credits"] > li')];
+        expect(rows).toHaveLength(5); // The image and four reviewed records have separate credit lines.
         const named = rows.filter((row) => row.querySelector('h3'));
         expect(named.map((row) => row.querySelector('h3')?.textContent)).toEqual(records.map(({ name }) => name));
         expect(section.querySelector('a a, a button')).toBeNull();
@@ -212,43 +212,37 @@ test('Composed and default Sources preserve artwork, citations, locale and keybo
         expect(rows[0]!.textContent).toContain(credit.license);
         expect(rows[0]!.textContent).toContain(m.subject_cover_via({}, options));
         expect(rows[0]!.querySelector('a')?.textContent).toBe(credit.via.name);
-        expect(rows[5]!.querySelector('a')?.textContent).toBe(bareUrl);
-        expect(rows[6]!.textContent).toContain(plainUrl);
-        expect(rows[6]!.querySelector('a, h3')).toBeNull();
-        expect(rows[7]!.textContent).toBe(`${locale === 'fr' ? 'Identifiant du catalogue' : '目録番号'}CAT-42`);
-        expect(rows[8]!.querySelector('[lang="ar"]')?.textContent).toBe('معرّف الأرشيف');
-        expect(rows[8]!.textContent).toContain('AR-42');
-        expect(rows[9]!.textContent).toBe(`${m.subject_value_unlabelled({}, options)}UNLABELLED-42`);
+        const references = section.querySelector('[data-slot="subject-bibliography"]')!;
+        expect([...references.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([sourceUrl, bareUrl]);
+        expect(references.textContent).toContain(locale === 'fr' ? 'Identifiant du catalogue' : '目録番号');
+        expect(section.textContent).not.toContain(plainUrl);
+        expect(section.textContent).not.toContain('UNLABELLED-42');
         const links = [...section.querySelectorAll<HTMLAnchorElement>('a')];
-        const detailsHref = `/${locale}/subjects/${subject}/lectures/details`;
+        const fullHref = `/${locale}/subjects/${subject}/lectures/sources#references`;
         expect(links.map((link) => link.getAttribute('href'))).toEqual([
-          viaUrl,
-          sourceUrl,
-          licenceUrl,
-          records[1]!.url,
-          sourceUrl,
-          licenceUrl,
-          records[3]!.url,
-          bareUrl,
-          detailsHref,
+          fullHref, sourceUrl, bareUrl, viaUrl, sourceUrl, licenceUrl, records[1]!.url, sourceUrl, licenceUrl, records[3]!.url,
         ]);
-        expect(links.at(-1)?.textContent).toBe(m.subject_details({}, options));
-        expect(links.at(-1)?.hasAttribute('data-original-page-link')).toBe(true);
+        const full = links[0]!;
+        expect(full.textContent).toBe(m.sources_open_detail({}, options));
+        expect(full.hasAttribute('data-original-page-link')).toBe(true);
+        full.focus();
+        await user.keyboard('{Enter}');
+        expect(navigations.at(-1)).toBe(fullHref);
+        const first = references.querySelector('summary')!;
+        first.focus();
+        await user.keyboard('{Enter}');
+        expect(references.textContent).toContain('CAT-42');
+        expect(section.querySelector('[data-slot="source-credits"]')?.textContent).not.toContain('CAT-42');
         const destinations: string[] = [];
-        for (const link of links.slice(0, -1))
+        for (const link of links.slice(1)) {
           link.addEventListener('click', (event) => {
             event.preventDefault();
             destinations.push(link.getAttribute('href')!);
           });
-        host.ownerDocument.activeElement instanceof HTMLElement &&
-          (host.ownerDocument.activeElement as HTMLElement).blur();
-        for (const link of links) {
-          await user.tab();
-          expect(window.document.activeElement).toBe(link);
+          link.focus();
           await user.keyboard('{Enter}');
         }
-        expect(destinations).toEqual(links.slice(0, -1).map((link) => link.getAttribute('href')!));
-        expect(navigations.at(-1)).toBe(detailsHref);
+        expect(destinations).toEqual(links.slice(1).map((link) => link.getAttribute('href')!));
         expect(body).toEqual(before);
       }
     }
@@ -257,10 +251,10 @@ test('Composed and default Sources preserve artwork, citations, locale and keybo
       const supplied = structuredClone(body);
       supplied.subject.sourceRecords = Array.from({ length: size }, (_, index) => records[index % records.length]!);
       await show('composed', 'fr', supplied);
-      expect([...host.querySelectorAll('h3')].map((node) => node.textContent)).toEqual(
+      expect([...host.querySelectorAll('[data-slot="source-credits"] h3')].map((node) => node.textContent)).toEqual(
         supplied.subject.sourceRecords.map((record) => (record as { name: string }).name),
       );
-      expect(host.querySelectorAll('h3 a')).toHaveLength(size);
+      expect(host.querySelectorAll('[data-slot="source-credits"] h3 a')).toHaveLength(size);
     }
     for (const mode of ['template', 'paired'] as const) {
       await show(mode, 'fr');
@@ -288,7 +282,7 @@ test('Composed and default Sources preserve artwork, citations, locale and keybo
     await show('composed', 'fr', unavailable);
     expect(host.textContent).not.toContain(credit.rightsHolder);
     expect(host.textContent).not.toContain(credit.via.name);
-    expect(host.querySelector('h3')?.textContent).toBe(records[0]!.name);
+    expect(host.querySelector('[data-slot="source-credits"] h3')?.textContent).toBe(records[0]!.name);
 
     const empty = structuredClone(body);
     empty.subject.sourceRecords = [{ name: 'Missing destination' }, { url: 'https://unnamed.example.test/' }, null];

@@ -31,8 +31,15 @@ export type Stmt = Snak & {
 export type Sources = {
   credit: NonNullable<Summary['cover']>['credit'] | null;
   records: unknown[];
-  urls: string[];
-  identifiers: { label: ReturnType<typeof pageText>; value: string }[];
+};
+
+export type OverviewSources = Sources & {
+  selection?: {
+    id: string;
+    related: Related;
+    fields: import('../catalogue/source-fields').SourceField[];
+    labelFor: (property: string) => ReturnType<typeof pageText>;
+  };
 };
 
 export const linkClass = 'underline-offset-4';

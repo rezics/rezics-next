@@ -126,7 +126,7 @@ test('exact Sources reads one admitted selection and shows only its statement, i
   const [shown] = result.page.fields[0]!.facts;
   expect(shown!.statement).toBe(candidateId);
   expect(shown!.citations.map((parts) => parts.length)).toEqual([1]);
-  expect(result.page.sources).toEqual({ credit: null, records: [], urls: [], identifiers: [] });
+  expect(result.page.sources).toEqual({ credit: null, records: [] });
   const markup = render(result);
   expect(markup).toContain(citationUrl);
   expect(markup).not.toContain(documentId);

@@ -50,7 +50,10 @@ export const AllSourceRecordFields: Story = {
         'Catalogue editors, volunteer proofreaders, translators, and local librarians who checked this record against the original publication in several editions.',
       ),
     ).toBeTruthy();
-    expect(sources.queryByRole('link', { name: 'https://archive.example.test/little-prince' })).toBeNull();
+    const shared = section.querySelectorAll('a[href="https://archive.example.test/little-prince"]');
+    expect(shared).toHaveLength(2);
+    expect(shared[0]?.closest('[data-slot="subject-bibliography"]')).toBeTruthy();
+    expect(shared[1]?.closest('[data-slot="source-credits"]')).toBeTruthy();
   },
 };
 

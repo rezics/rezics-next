@@ -134,7 +134,7 @@ test('the book leads with its reading, keeps secondary views and counts in More,
   expect(sources.querySelector(`a[href="${bookSource}"]`)).not.toBeNull();
   expect(sources.textContent).toContain('Lantern Quay editorial collective');
   expect(sources.querySelector(`a[href="${subjectViewHref(book, 'en', 'details')}"]`)).toBeNull();
-  expect(document.querySelector(`a[href="${subjectViewHref(book, 'en', 'sources')}"]`)?.textContent).toBe(
+  expect(sources.querySelector(`a[href="${subjectViewHref(book, 'en', 'sources')}#references"]`)?.textContent).toBe(
     m.sources_open_detail(),
   );
 });

@@ -1,3 +1,4 @@
+import { sourceFact, type SourceField } from './source-fields';
 import { coverSource } from '../../media/summary';
 import {
   selectedSynopsisMatchesCurrent,
@@ -15,7 +16,6 @@ import {
   pageText,
   spoilerLevel,
   webUrl,
-  type Snak,
   type Sources,
   type Stmt,
 } from '../pages/shared';
@@ -28,24 +28,11 @@ import type { Related } from '../../subject/types';
 export { synopsisVisit };
 
 export type SourceDefinitions = {
-  types: Record<string, { labels?: Record<string, string>; properties?: readonly string[] }>;
-  properties: Record<string, { labels?: Record<string, string>; relation?: { group?: string } }>;
+  digest?: string;
+  types: Record<string, { bases?: readonly string[]; labels?: Record<string, string>; properties?: readonly string[] }>;
+  properties: Record<string, { labels?: Record<string, string>; relation?: { group?: string; inverse?: string }; targets?: readonly string[] }>;
 };
-export type SourcePart = { label: ReturnType<typeof pageText>; snak: Snak };
-export type SourceFact = {
-  statement?: string;
-  correctionHref?: string;
-  snak: Snak;
-  display?: 'document' | 'media';
-  qualifiers: SourcePart[];
-  citations: SourcePart[][];
-};
-export type SourceField = {
-  property: string;
-  label: ReturnType<typeof pageText>;
-  facts: SourceFact[];
-  compareHref?: string;
-};
+export type { SourcePart, SourceFact, SourceField } from './source-fields';
 export type SourcesPageData = {
   selectedSynopsis?: 'matched' | 'changed' | 'missing' | 'unsupported' | 'unavailable';
   realm?: string | undefined;
@@ -56,6 +43,7 @@ export type SourcesPageData = {
   typeLabel: ReturnType<typeof pageText>;
   href: string;
   sourcesHref: string;
+  citedByHref?: string;
   fields: SourceField[];
   related: Related;
   sources: Sources;
@@ -64,22 +52,6 @@ export type SourcesFailure = { kind: 'denied' | 'missing' | 'invalid' | 'conflic
 export type SourcesResult = SourcesFailure | { kind: 'ready'; page: SourcesPageData };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const literalTypes = new Set(['string', 'external-id', 'url', 'monolingualtext', 'time', 'quantity', 'wikibase-item']);
-/** Never turn a document/media locator or an undisclosed target into a human value or a browser image. */
-function presentable(snak: Snak, related: Related): boolean {
-  if (snak.value.type !== 'value') return true;
-  if (!literalTypes.has(snak.property.data_type)) return false;
-  const content = snak.value.content;
-  if (snak.property.data_type === 'wikibase-item')
-    return (
-      typeof content === 'string' &&
-      Object.hasOwn(related, content) &&
-      !!Object.keys(related[content]?.labels ?? {}).length
-    );
-  if (snak.property.data_type === 'url') return typeof content === 'string' && webUrl(content);
-  return typeof content === 'string' || isRecord(content);
-}
-
 /** Only the current native subject read is input. Definition labels never confer disclosure or authority. */
 export function explainSubjectSources(
   read: Pick<SubjectRead, 'subject' | 'related'> & {
@@ -103,6 +75,11 @@ export function explainSubjectSources(
   const original = originalLanguage(read.subject);
   const title = pageText(subject.labels, locale, original);
   const identity = { id: subject.id, label: title.text };
+  // This inverse stream contains explicit work citations, never links inferred from evidence URLs.
+  const citation = definitions?.properties['schema:citation'];
+  const citedBy = !exact && subject.context === PAGE_GLOBAL_CONTEXT && definitions?.digest === subject.release &&
+    citation?.relation?.inverse === 'rezics:citedBy' &&
+    citation.targets?.some((target) => target === subject.type || definitions?.types[subject.type]?.bases?.includes(target));
   const exactIds = admittedExact
     ? new Set(
         [
@@ -134,12 +111,6 @@ export function explainSubjectSources(
       ),
       locale,
     );
-  const parts = (snaks: Snak[]): SourcePart[] =>
-    snaks.flatMap((snak) =>
-      presentable(snak, related)
-        ? [{ label: labelFor(snak.property.id), snak: { property: snak.property, value: snak.value } }]
-        : [],
-    );
   const fields: SourceField[] = [];
   for (const [property, statements] of Object.entries(subject.statements)) {
     let selected = bestRank(statements as Stmt[]).filter(
@@ -161,27 +132,7 @@ export function explainSubjectSources(
         !isRecord(value.content) ||
         value.content.language === language,
     );
-    const facts = selected.flatMap((statement): SourceFact[] => {
-      const locator = statement.property.data_type === 'document' || statement.property.data_type === 'media';
-      if (!locator && !presentable(statement, related)) return [];
-      return [
-        {
-          statement: statement.id,
-          // Locators and digests do not cross the presentation boundary.
-          snak: {
-            property: statement.property,
-            value: locator && statement.value.type === 'value' ? { type: 'somevalue' } : statement.value,
-          },
-          ...(locator
-            ? { display: statement.property.data_type === 'document' ? ('document' as const) : ('media' as const) }
-            : {}),
-          qualifiers: parts(statement.qualifiers.filter((snak) => snak.property.id !== 'rezics:spoilerLevel')),
-          citations: statement.references
-            .map(({ parts: citation }) => parts(citation))
-            .filter((citation) => citation.length > 0),
-        },
-      ];
-    });
+    const facts = selected.flatMap((statement) => sourceFact(statement, related, labelFor));
     if (!facts.length) continue;
     const relation = definitions?.properties[property]?.relation;
     // Reuse the existing descriptive-slot candidate picker. Edge slots need a separate target address.
@@ -227,6 +178,7 @@ export function explainSubjectSources(
     typeLabel: pageText(definitions?.types[subject.type]?.labels, locale),
     href: subjectHref(identity, locale).href,
     sourcesHref: subjectViewHref(identity, locale, 'sources'),
+    ...(citedBy ? { citedByHref: subjectViewHref(identity, locale, 'relations', '?property=schema%3Acitation') } : {}),
     fields,
     related,
     sources: {
@@ -246,8 +198,6 @@ export function explainSubjectSources(
               }
             : {}),
         })),
-      urls: [],
-      identifiers: [],
     },
   };
 }

@@ -111,7 +111,6 @@ import {
   PageData,
   PublicationOverlayView,
   SubjectSources,
-  SubjectSourcesLink,
   type PageMessages,
 } from './data';
 import { layoutComponents, PageHost, PageRoot, pageDefinitions } from './layout';
@@ -2335,7 +2334,6 @@ export function SubjectPage({
                         {(readingLayout || software || !placesType(page.document.content, 'Sources')) && (
                           <SubjectSources />
                         )}
-                        <SubjectSourcesLink />
                       </>
                     )}
                   </BookOverviewTabs>

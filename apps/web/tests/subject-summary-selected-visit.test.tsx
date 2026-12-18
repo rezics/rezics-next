@@ -29,7 +29,10 @@ mock.module('@tanstack/react-start/server', () => start);
 
 const composition = {
   root: { props: {} },
-  content: [{ type: 'Summary', props: { id: 'about' } }],
+  content: [
+    { type: 'Summary', props: { id: 'about' } },
+    { type: 'Sources', props: { id: 'sources' } },
+  ],
 } satisfies CompositionDocument;
 
 test('selected second synopsis traverses authored inspection and fresh return; unsupported and changed visits never substitute a Global default', async () => {
@@ -279,11 +282,11 @@ test('selected second synopsis traverses authored inspection and fresh return; u
     await settle();
     const english = `English · ${m.subject_synopsis_candidate({ number: 2 }, { locale: 'en' })}`;
     await chooseSelect(synopsis(), english);
-    const evidence = host.querySelector('#subject-summary-evidence')!;
+    const evidence = host.querySelector('[data-slot="subject-sources"] #subject-summary-evidence')!;
     expect([...evidence.querySelectorAll('a')].some((link) => link.href.includes('via='))).toBe(true);
     expect(evidence.querySelector('ol')).toBeNull();
     const exactEvidence = [...evidence.querySelectorAll('a')].find(
-      (link) => link.textContent === m.subject_synopsis_evidence(),
+      (link) => link.textContent === m.sources_selected_synopsis(),
     )!;
     const readingReturn = new URL(exactEvidence.href).searchParams.get('via');
     expect(readingReturn).toBeTruthy();
@@ -337,7 +340,7 @@ test('selected second synopsis traverses authored inspection and fresh return; u
     await settle();
     await click(
       [...host.querySelectorAll('#subject-summary-evidence a')].find(
-        (link) => link.textContent === m.subject_synopsis_evidence(),
+        (link) => link.textContent === m.sources_selected_synopsis(),
       )!,
     );
     expect(sourceRequests.at(-1)).toMatchObject({

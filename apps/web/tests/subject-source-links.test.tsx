@@ -53,19 +53,16 @@ test.each([
           records: [
             { name: 'Original Archive', url, licence: { id: 'CC-BY-4.0', url }, attribution: '© Archive Curators' },
           ],
-          urls: [url],
-          identifiers: [],
         }}
       />,
     );
     const anchors = [...window.document.querySelectorAll('a')];
-    expect(anchors.map((anchor) => anchor.getAttribute('href'))).toEqual(linked ? [url, url, url, url] : []);
+    expect(anchors.map((anchor) => anchor.getAttribute('href'))).toEqual(linked ? [url, url, url] : []);
     if (linked)
       expect(anchors.map((anchor) => anchor.textContent)).toEqual([
         'Cover Archive',
         'Original Archive',
         'CC-BY-4.0',
-        url,
       ]);
     for (const text of [
       'Cover Artist',

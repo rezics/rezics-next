@@ -4,7 +4,7 @@ import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
-import { fromPlainText } from '@rezics/document';
+import { fromMarkdown, fromPlainText } from '@rezics/document';
 import recordedSubject from '../src/kernel/recorded/subject.json';
 import * as start from '../.storybook/react-start';
 import { summaryReadingFragment } from '../src/features/pages/subject-visit-navigation';
@@ -15,7 +15,10 @@ mock.module('@tanstack/react-start/server', () => start);
 
 const composition = {
   root: { props: {} },
-  content: [{ type: 'Summary', props: { id: 'about' } }],
+  content: [
+    { type: 'Summary', props: { id: 'about' } },
+    { type: 'Sources', props: { id: 'sources' } },
+  ],
 } satisfies CompositionDocument;
 
 test('mounted About chooses exact supplied language and candidate, shows selected evidence, and returns to that reading', async () => {
@@ -47,6 +50,7 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
       'https://evidence.test/second',
     ],
     ['00000000-0000-4000-8000-000000000103', 'ja', '日本語のあらすじ。'.repeat(60), 'https://evidence.test/japanese'],
+    ['00000000-0000-4000-8000-000000000104', 'fr', 'Le quai.[^a]\n\n[^a]: Une gare.', 'https://evidence.test/gated'],
   ] as const;
   const candidates = specifications.map(([id, language, text, evidence]) => {
     const statement = structuredClone(base);
@@ -55,7 +59,15 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
     statement.id = id;
     statement.rank = 'preferred';
     statement.value = { type: 'value', content: { document: documentId, digest, language } };
-    statement.qualifiers = [];
+    statement.qualifiers =
+      language === 'fr'
+        ? [
+            {
+              property: { id: 'rezics:spoilerLevel', data_type: 'quantity' },
+              value: { type: 'value', content: { amount: '+1', unit: '1' } },
+            },
+          ]
+        : [];
     statement.references = [
       {
         parts: [
@@ -75,7 +87,7 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
         digest,
         language,
         availability: 'available',
-        body: fromPlainText(text),
+        body: language === 'fr' ? fromMarkdown(text, 'text') : fromPlainText(text),
       },
     };
   });
@@ -123,15 +135,19 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
     const english = (number: number) => `English · ${m.subject_synopsis_candidate({ number }, { locale: 'en' })}`;
     expect(synopsis().textContent).toBe(english(1));
     expect(host.textContent).toContain('English first synopsis.');
-    expect(host.textContent).toContain('https://evidence.test/first');
-    expect(host.textContent).not.toContain('https://evidence.test/second');
+    const about = host.querySelector('[data-slot="subject-summary"]')!;
+    expect(about.querySelector('a[href*="/sources"], a[href*="/authored"], #subject-summary-evidence')).toBeNull();
+    const source = (name: string) =>
+      host.querySelector(`[data-slot="subject-sources"] a[href="https://evidence.test/${name}"]`);
+    expect(source('first')).not.toBeNull();
+    expect(source('second')).toBeNull();
     expect(host.querySelector('a[href^="/auth/sign-in"]')?.textContent).toBe(m.account_sign_in({}, { locale: 'en' }));
 
     await chooseSelect(synopsis(), english(2));
     expect(synopsis().textContent).toBe(english(2));
     expect(host.textContent).toContain('Second candidate paragraph.');
-    expect(host.textContent).toContain('https://evidence.test/second');
-    expect(host.textContent).not.toContain('https://evidence.test/first');
+    expect(source('second')).not.toBeNull();
+    expect(source('first')).toBeNull();
     const disclosure = host.querySelector('details') as HTMLDetailsElement;
     await act(async () => user.click(disclosure.querySelector('summary')!));
     expect(disclosure.open).toBe(true);
@@ -141,6 +157,31 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
     expect(host.querySelector('[data-slot="document-body"]')?.parentElement?.getAttribute('lang')).toBe('ja');
     expect((host.querySelector('details') as HTMLDetailsElement).open).toBe(false);
     expect(host.textContent).toContain('日本語のあらすじ。');
+    expect(source('japanese')).not.toBeNull();
+    expect(source('second')).toBeNull();
+
+    // A separate footer must never retain a hidden synopsis's references or footnotes.
+    await chooseSelect(synopsis(), 'French');
+    const notes = () => host.querySelector('[data-slot="subject-sources"] [data-slot="document-footnotes"]');
+    expect(source('japanese')).toBeNull();
+    expect(source('gated')).toBeNull();
+    expect(notes()).toBeNull();
+    const gate = about.querySelector<HTMLButtonElement>('#subject-summary-reading button')!;
+    await act(async () => user.click(gate));
+    expect(source('gated')).not.toBeNull();
+    expect(about.querySelector('[data-slot="document-footnotes"]')).toBeNull();
+    const more = about.querySelector('[data-slot="summary-disclosure"] details > summary');
+    if (more) await act(async () => user.click(more));
+    const reference = () => about.querySelector<HTMLAnchorElement>('a[href^="#document-footnote-"]')!;
+    await act(async () => user.click(reference()));
+    expect(notes()?.querySelector('details')?.open).toBe(true);
+    expect(window.document.activeElement).toBe(notes()?.querySelector('summary'));
+    await act(async () => user.click(notes()!.querySelector('button')!));
+    expect(window.document.activeElement).toBe(reference());
+    await act(async () => user.click(gate));
+    expect(source('gated')).toBeNull();
+    expect(notes()).toBeNull();
+    expect(host.querySelector('#subject-summary-evidence')).toBeNull();
 
     const [returnId, returnLanguage] = specifications[1];
     const returnDocument = candidates[1]!.document;

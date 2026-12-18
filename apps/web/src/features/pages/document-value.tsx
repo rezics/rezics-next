@@ -1,3 +1,4 @@
+import { useSynopsisFootnotes } from './synopsis-footnotes';
 import { checkDocument, type DocumentSnapshot } from '@rezics/document';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
 import { useContext } from 'react';
@@ -14,19 +15,23 @@ export function DocumentValue({
   lang,
   locale,
   labels,
+  synopsis,
 }: {
   document: DocumentSnapshot;
   lang: string | undefined;
   /** Reader-interface locale for embedded controls; authored `lang` stays the document language. */
   locale?: string;
   labels: ValueLabels;
+  synopsis?: boolean;
 }) {
+  const navigation = useSynopsisFootnotes(locale ?? 'en');
   const disclosure = useContext(ReadingDisclosureScope);
   return (
     <div lang={lang} className="max-w-prose">
       <DocumentBody
         key={disclosure}
         document={document}
+        {...(synopsis ? { footnoteNavigation: navigation } : {})}
         {...(locale === undefined ? {} : { locale })}
         labels={{ revealSpoiler: labels.documentSpoiler }}
       />

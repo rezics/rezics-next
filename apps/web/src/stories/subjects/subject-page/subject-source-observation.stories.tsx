@@ -96,7 +96,7 @@ const sourcesPage: SourcesPageData = {
   sourcesHref: `/en/subjects/${subjectId}/example/sources?realm=realm-a`,
   fields: [],
   related: {},
-  sources: { credit: null, records: [], urls: [], identifiers: [] },
+  sources: { credit: null, records: [] },
 };
 
 type Mode = 'compare' | 'scales' | 'sparse' | 'cleared' | 'missing' | 'retry' | 'conflict' | 'replacement';

@@ -412,7 +412,7 @@ async function openView(page: Page, id: string, name: string) {
     name === 'sources'
       ? page
           .locator(`a[href*="/subjects/${id}/"][href*="/sources"]`)
-          .filter({ hasText: 'Explain selected facts and sources' })
+          .filter({ hasText: 'View all sources' })
       : page.locator(`[data-slot="view-tabs"] a[href*="/subjects/${id}/"][data-view="${name}"]`);
   await link.first().waitFor({ state: 'attached' });
   const shown = link.filter({ visible: true }).first();

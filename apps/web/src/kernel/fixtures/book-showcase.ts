@@ -142,6 +142,27 @@ primary.aliases = {
   fr: ['Les cartes de la marée'],
 };
 primary.sourceRecords = sources;
+const catalogueEntry = (page: string) => ({
+  hash: 'lantern-quay-' + page,
+  parts: [
+    snak('schema:name', { text: 'Lantern Quay Press · Autumn catalogue', language: 'en' }),
+    snak('schema:url', bookSource),
+    snak('schema:pagination', page),
+  ],
+});
+primary.statements['schema:author']![0]!.references = [catalogueEntry('18')];
+primary.statements['schema:datePublished']![0]!.references = [catalogueEntry('19')];
+primary.statements['rezics:editorialNote'] = [bookStatement('rezics:editorialNote', {
+  text: 'The first publication date refers to the Japanese hardback. The English translation followed in 2018.',
+  language: 'en',
+})];
+primary.statements['rezics:furtherReadingUrl'] = [bookStatement(
+  'rezics:furtherReadingUrl', 'https://tide-archive.example/essays/atlas',
+  [snak('schema:name', { text: 'Mapping a city of borrowed time', language: 'en' }), snak('schema:inLanguage', 'en')],
+)];
+primary.statements['wdt:P973'] = [bookStatement('wdt:P973', bookSource, [
+  snak('schema:name', { text: 'Publisher’s page', language: 'en' }),
+])];
 export const editionSpecs = [
   ['First Japanese hardback', 'ja', '2014-09-18', 384, '9784991000003'],
   ['Japanese paperback', 'ja', '2016-04-12', 416, '9784991000010'],

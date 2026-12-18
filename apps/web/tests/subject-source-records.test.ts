@@ -133,12 +133,14 @@ test('Sources lists every read source record in order with linked or plain SPDX 
   expect(section).not.toContain('<script');
 });
 
-test('a reference that equals a source record URL appears once as that named record; other references and identifiers remain', () => {
+test('citation and attribution remain independently visible even when they use the same URL', () => {
   const html = render(page([{ name: 'Original archive bibliography', url: 'https://archive.example.test/record-1' }]));
   const section = html.slice(html.indexOf('data-slot="subject-sources"'));
-  expect(section.match(/https:\/\/archive\.example\.test\/record-1/g)).toHaveLength(1);
+  expect(section.match(/href="https:\/\/archive\.example\.test\/record-1"/g)).toHaveLength(2);
+  expect(section).toContain('data-slot="subject-bibliography"');
+  expect(section).toContain('data-slot="source-credits"');
   expect(section).toContain('https://other.example.test/source');
-  expect(section).toContain('9780000000000');
+  expect(section).not.toContain('9780000000000');
 });
 
 test('an empty sourceRecords array keeps the ordinary Sources section, and a section with no listed facts renders empty', () => {

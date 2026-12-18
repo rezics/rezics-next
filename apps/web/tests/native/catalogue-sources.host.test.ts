@@ -234,9 +234,8 @@ nativeTest(
             const label = m.subject_synopsis_candidate({ number });
             const choice = exactPage.getByLabel(m.subject_synopsis_choice(), { exact: true });
             await chooseBrowserSelect(choice, label);
-            const evidence = exactPage.locator('details[data-slot="synopsis-evidence"]');
-            await evidence.locator('summary').click();
-            const entry = evidence.getByRole('link', { name: m.sources_open_detail(), exact: true });
+            const evidence = exactPage.locator('[data-slot="subject-sources"] #subject-summary-evidence');
+            const entry = evidence.getByRole('link', { name: m.sources_selected_synopsis(), exact: true });
             if (index === 1) await entry.click();
             else
               await exactPage.goto(new URL((await entry.getAttribute('href'))!, stack.web).href, {

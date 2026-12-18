@@ -220,7 +220,7 @@ test('Cover, Summary, RelationGroups, Appearances, Credits, CollectionList and S
 
   const sources = section(html, 'subject-sources');
   expect(text(sources)).toContain('Reynal & Hitchcock');
-  expect(sources).toContain(`href="/en/subjects/${subjectId}/${slug('The Little Prince')}/details"`);
+  expect(sources).toContain(`href="/en/subjects/${subjectId}/${slug('The Little Prince')}/sources"`);
   expect(html.match(/data-slot="subject-sources"/g)).toHaveLength(1);
 });
 

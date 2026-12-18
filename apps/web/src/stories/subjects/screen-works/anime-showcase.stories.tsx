@@ -192,7 +192,10 @@ export const SeriesInteractions: Story = {
     const more = synopsis.getByText(m.subject_summary_expand());
     const toggle = more.closest('summary')!;
     const evidence = () =>
-      within(canvasElement).getByRole<HTMLAnchorElement>('link', { name: m.subject_synopsis_evidence() });
+      within(slot('subject-sources') as HTMLElement).getByRole<HTMLAnchorElement>('link', {
+        name: m.sources_selected_synopsis(),
+        exact: true,
+      });
     const returnSelection = () => {
       const via = new URL(evidence().href).searchParams.get('via');
       return via ? summaryReadingReturn(new URL(via, document.baseURI).hash) : undefined;
@@ -256,7 +259,7 @@ export const SynopsisLanguages: Story = {
       await waitFor(() => {
         expect(choice).toHaveTextContent(label);
         expect(canvasElement.querySelector('#subject-summary-reading')).toHaveTextContent(excerpt);
-        const link = scope.getByRole<HTMLAnchorElement>('link', { name: m.subject_synopsis_evidence() });
+        const link = scope.getByRole<HTMLAnchorElement>('link', { name: m.sources_selected_synopsis(), exact: true });
         const via = new URL(link.href).searchParams.get('via');
         expect(via && summaryReadingReturn(new URL(via, document.baseURI).hash)).toMatchObject({
           candidateId: item.statement.id,

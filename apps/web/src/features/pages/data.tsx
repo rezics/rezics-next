@@ -1,4 +1,5 @@
-import { isGameDestinationProperty } from '@rezics/definitions/contract';
+import { SynopsisFootnoteProvider } from './synopsis-footnotes';
+import { sourceFact, type SourceField } from '../catalogue/source-fields';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { subjectPurchaseChannels } from './subject-purchase-channels';
 import { ReadingDomainContext } from './reading-overview';
@@ -35,7 +36,6 @@ import { defaultReader, type Reader } from '../../subject/reader';
 import type { RelationDefinition } from '../../subject/relations';
 import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
 import type { Related, Subject, Summary } from '../../subject/types';
-import { viewHref } from './overview-context';
 import type { PageDocument } from './render';
 import { statementDocument } from './documents';
 import * as accounts from './account';
@@ -92,7 +92,7 @@ import {
   spoilerLevel,
   type PageLink,
   type Snak,
-  type Sources,
+  type OverviewSources as Sources,
   type Stmt,
 } from './shared';
 import { DocumentValue } from './document-value';
@@ -311,6 +311,10 @@ const BOOK_FACT_PROPERTIES = ['wdt:P179', 'wdt:P7937', 'schema:keywords', 'schem
 const BOOK_EDITION_FACT_PROPERTIES = ['schema:keywords', 'schema:numberOfPages', 'schema:isbn'];
 const DATE_PROPERTIES = ['schema:datePublished', 'schema:startDate', 'schema:dateCreated'];
 const MAX_CREATORS = 4;
+const SOURCE_PREVIEWS = new Set([
+  'rezics:editorialNote', 'schema:citation', 'rezics:furtherReading', 'rezics:furtherReadingUrl',
+  'schema:url', 'wdt:P973', 'schema:sameAs',
+]);
 const SOURCE_TAG_WEIGHT_PROPERTIES = new Set(['rezics:sourceTagWeight', 'rezics:sourceTagWeightMetric']);
 
 /** A name compared as written: no case, one space for any run of whitespace. */
@@ -764,12 +768,18 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
   const { reader } = options;
   const original = originalLanguage(read.subject);
   const headerMedia = read.summary?.cover?.media;
-  const urls = new Set<string>();
+  const fields: SourceField[] = [];
+  const labelFor = (id: string) => {
+    const label = relatedLabel(id);
+    const fallback = options.propertyLabels && Object.hasOwn(options.propertyLabels, id)
+      ? options.propertyLabels[id]?.labels
+      : undefined;
+    return fieldLabel(label.text ? label : pageText(fallback, options.locale), options.locale);
+  };
   const records = (() => {
     const value: unknown = Reflect.get(read.subject, 'sourceRecords');
     return Array.isArray(value) ? value : [];
   })();
-  const identifiers: Sources['identifiers'] = [];
   const named: Record<string, Creator[]> = {};
   const dates: Record<string, ReactNode> = {};
   const bookForms: string[] = [];
@@ -838,7 +848,12 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       ? pageText(translator.definitions.properties[property]?.labels, options.locale)
       : relatedLabel(property);
     const blocked = translator && translator.state !== 'admitted' ? translator.state : undefined;
-    const preview = blocked ? [] : options.overview && !translator ? chosen.slice(0, 3) : chosen;
+    const preview = blocked ? [] : options.overview && !translator
+      ? SOURCE_PREVIEWS.has(property)
+        ? chosen.filter((statement) => spoilerLevel(statement) <= reader.spoilerLevel).slice(0, 5)
+        : chosen.slice(0, 3)
+      : chosen;
+    const evidence: SourceField['facts'] = [];
     const values = preview.flatMap((statement) => {
       const snakValue = statement.value;
       const value = !snakValue ? (
@@ -860,20 +875,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       const gated = spoilerLevel(statement) > reader.spoilerLevel;
       const content = snakValue?.type === 'value' ? snakValue.content : undefined;
       if (!gated) {
-        for (const reference of statement.references) {
-          for (const part of reference.parts) {
-            if (
-              part.property.data_type === 'url' &&
-              !isGameDestinationProperty(part.property.id) &&
-              part.property.id !== 'rezics:purchaseUrl' &&
-              part.value.type === 'value' &&
-              typeof part.value.content === 'string'
-            )
-              urls.add(part.value.content);
-          }
-        }
-        if (statement.property.data_type === 'external-id' && typeof content === 'string')
-          identifiers.push({ label, value: content });
+        evidence.push(...sourceFact(statement, read.related, labelFor));
         if (CREATOR_PROPERTIES.includes(property) && statement.property.data_type === 'wikibase-item') {
           if (typeof content === 'string') {
             const entry = Object.hasOwn(read.related, content) ? read.related[content] : undefined;
@@ -1047,6 +1049,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
         </FactValue>,
       ];
     });
+    if (evidence.length) fields.push({ property, label: labelFor(property), facts: evidence });
     if (!values.length && !blocked) continue;
     groups.set(
       property,
@@ -1173,8 +1176,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
     sources: {
       credit: coverSource(read.summary?.cover),
       records,
-      urls: [...urls].filter((url) => !records.some((record) => isRecord(record) && record.url === url)),
-      identifiers,
+      selection: { id: read.subject.id, related: read.related, fields, labelFor },
     },
   };
 }
@@ -1474,12 +1476,12 @@ export function PageData({
       planned.kind === 'account' && reads[key]?.status === 200 ? [accountOf(reads[key].body)] : [],
     )[0];
   // A linked subject or a list of recommendations cannot supply the page's own cover.
-  const placesPrimary = (type: 'Cover' | 'SubjectHeader' | 'Sources') =>
+  const placesPrimary = (type: 'Cover' | 'SubjectHeader' | 'Sources' | 'Summary') =>
     nodesOfType(composition.content, type).some(({ id }) => nodes.get(id)?.sources === sources);
   const needsCoverSources =
     appendCoverSources &&
-    sources?.credit &&
-    (placesPrimary('Cover') || (!profile && placesPrimary('SubjectHeader'))) &&
+    sources &&
+    (placesPrimary('Summary') || (sources.credit && (placesPrimary('Cover') || (!profile && placesPrimary('SubjectHeader'))))) &&
     !placesPrimary('Sources');
   // About gathers the first Statements node's facts and the tags after the summary, when the page places a Summary.
   const firstStatements = primaryStatements;
@@ -1500,6 +1502,7 @@ export function PageData({
       : undefined;
   const overviewValue: overview.OverviewValue = {
     locale,
+    ...(firstSummary ? { hasSynopsis: true } : {}),
     ...(contentLanguage ? { contentLanguage } : {}),
     // Public pages intentionally use a null reader partition; do not interpret that as a missing page identity.
     cacheReader: cacheReader ?? null,
@@ -1585,6 +1588,7 @@ export function PageData({
         label={overviewSubjectLabel || resolved.unlabelled}
       >
         <overview.OverviewRoot value={overviewValue} PageValue={CandidateValue}>
+          <SynopsisFootnoteProvider>
           <CharacterReadingBinding>
             <TypeListContext.Provider
               value={{
@@ -1631,6 +1635,7 @@ export function PageData({
               </PageContext.Provider>
             </TypeListContext.Provider>
           </CharacterReadingBinding>
+          </SynopsisFootnoteProvider>
         </overview.OverviewRoot>
       </SubjectArtworkBoundary>
     </StatementReadingBinding>
@@ -1644,23 +1649,8 @@ export function SubjectSources() {
   if (!value) return null;
   if (sources && value.subject) return <overview.SourcesSection value={value} sources={sources} />;
   if (value.account && value.profile?.id === value.account.id && value.profile.avatar?.credit)
-    return <overview.SourcesSection value={value} sources={{ credit: null, records: [], urls: [], identifiers: [] }} />;
+    return <overview.SourcesSection value={value} sources={{ credit: null, records: [] }} />;
   return null;
-}
-
-/** Entry to the current, public per-field explanation, even when no citations were supplied. */
-export function SubjectSourcesLink() {
-  const { locale, link: Link } = useContext(PageContext);
-  const value = useContext(overview.OverviewContext);
-  const href = value && viewHref(value, 'sources');
-  if (!href) return null;
-  return (
-    <p className="text-sm">
-      <Link className="text-primary underline underline-offset-4" href={href}>
-        {m.sources_open_detail({}, { locale: locale as never })}
-      </Link>
-    </p>
-  );
 }
 
 function useNodeRead(id: unknown) {

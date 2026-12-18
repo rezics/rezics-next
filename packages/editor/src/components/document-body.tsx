@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { renderToReactElement } from '@tiptap/static-renderer/pm/react';
 import { type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import {
@@ -211,6 +212,8 @@ export type DocumentLinkAttributes = {
 };
 
 type FootnoteNavigation = {
+  /** Optional reader-owned destination for this document's complete footnote list. */
+  container?: HTMLElement | null;
   follow: (reference: HTMLAnchorElement, summary: HTMLElement) => boolean;
   returnToReference: (summary: HTMLElement) => void;
   returnLabel: string;
@@ -336,9 +339,10 @@ export function DocumentBody({
     if (
       concealment.current.id === visitId &&
       summary &&
-      reference.closest('[data-slot="document-body"]')?.contains(summary) &&
+      (footnoteNavigation?.container ?? reference.closest('[data-slot="document-body"]'))?.contains(summary) &&
       footnoteNavigation?.follow(reference, summary)
     ) {
+      if (footnoteNavigation.container) toggleFootnote(label, true);
       setFootnoteReturn({ visitId, label });
     }
   };
@@ -545,11 +549,7 @@ export function DocumentBody({
     },
   });
   const content = hasVisibleBlocks ? renderedContent : null;
-  return (
-    <DocumentRenderContext.Provider value={renderValue}>
-      <Prose className={className} data-slot="document-body">
-        {content}
-        {footnotes.size ? (
+  const notes = footnotes.size ? (
           <section
             className="mt-4 border-t pt-3"
             data-slot="document-footnotes"
@@ -607,7 +607,12 @@ export function DocumentBody({
               })}
             </ol>
           </section>
-        ) : null}
+  ) : null;
+  return (
+    <DocumentRenderContext.Provider value={renderValue}>
+      <Prose className={className} data-slot="document-body">
+        {content}
+        {notes && footnoteNavigation?.container ? createPortal(notes, footnoteNavigation.container) : notes}
       </Prose>
     </DocumentRenderContext.Provider>
   );

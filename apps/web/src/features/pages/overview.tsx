@@ -1,5 +1,10 @@
-import { ChevronRight, Info } from 'lucide-react';
-import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ChevronRight } from 'lucide-react';
+import { sourceFact } from '../catalogue/source-fields';
+import { SubjectNotes } from '../catalogue/subject-notes';
+import { SubjectBibliography, hasBibliography } from '../catalogue/subject-bibliography';
+import { SubjectResourceLinks } from '../catalogue/subject-resource-links';
+import { SynopsisFootnoteOutlet } from './synopsis-footnotes';
+import { SynopsisSources, SynopsisSourcesProvider, useSynopsisSources } from './synopsis-sources';
 import { ReadingDomainContext } from './reading-overview';
 import { BookOverviewContext } from './book-overview';
 import { READING_REVIEW_PREVIEW_LIMIT } from './reading-overview';
@@ -52,7 +57,6 @@ import { WorkCastWindow } from '../catalogue/work-cast/view';
 import { collectionListValue } from './collection-list-value';
 import {
   bestRank,
-  ExternalValue,
   fieldLabel,
   isRecord,
   linkClass,
@@ -62,7 +66,7 @@ import {
   webUrl,
   type PageLink,
   type Snak,
-  type Sources,
+  type OverviewSources as Sources,
   type Stmt,
 } from './shared';
 import { statementDocument } from './documents';
@@ -76,11 +80,10 @@ import {
   type SubjectTextRetryToken,
 } from '../../subject/reading-state';
 import { countFromLinks, hasMore, sumCounts, type Count } from '../count';
-import { SignInPrompt } from '../../threads/write-prompts';
 import { useSession } from '../../session/query';
 import { subjectHref } from '../../subject/subject-href';
 import { synopsisVisitHref } from './subject-summary-reading/visit';
-import { withSubjectVisitReturn, summaryReadingFragment, summaryReadingReturn } from './subject-visit-navigation';
+import { summaryReadingFragment, summaryReadingReturn } from './subject-visit-navigation';
 import {
   selectedSummary,
   synopsisChoices,
@@ -117,6 +120,7 @@ export function pageRepresentation(context?: SelectedContext): PageRepresentatio
 export type OverviewValue = {
   locale: string;
   readingView?: string;
+  hasSynopsis?: boolean;
   reviewsHref?: string | undefined;
   contentLanguage?: string;
   /** The actual routed address, retained for Subject region returns. */
@@ -194,7 +198,9 @@ export function OverviewRoot({
 }) {
   return (
     <ScreenReadingBinding PageValue={PageValue}>
-      <OverviewContext.Provider value={value}>{children}</OverviewContext.Provider>
+      <OverviewContext.Provider value={value}>
+        <SynopsisSourcesProvider>{children}</SynopsisSourcesProvider>
+      </OverviewContext.Provider>
     </ScreenReadingBinding>
   );
 }
@@ -941,6 +947,7 @@ function SummaryPassage({
     : documentExcerpt(document);
   const body = (
     <DocumentValue
+      synopsis
       document={document}
       lang={language === value.locale ? undefined : language}
       locale={value.locale}
@@ -1126,7 +1133,8 @@ function SummaryContent({
   const selectedId = selectedChoice?.statement.id;
   const candidateChoices = literary ? choices.filter(({ language }) => language === selectedChoice?.language) : choices;
   const synopsisItems = synopsisOptions(candidateChoices, value.locale);
-  const returnedFocus = useRef<'reading' | 'evidence' | null>(null);
+  const [returnIntent, setReturnIntent] = useState<{ sourceKey: string; focus: 'reading' | 'evidence' }>();
+  const returnedFocus = returnIntent?.sourceKey === sourceKey ? returnIntent.focus : undefined;
   const [changedReturn, setChangedReturn] = useState<string>();
   const choicesRef = useRef(choices);
   choicesRef.current = choices;
@@ -1138,7 +1146,7 @@ function SummaryContent({
       const changed = () => {
         setSelectionState(null);
         setChangedReturn(sourceKey);
-        returnedFocus.current = 'reading';
+        setReturnIntent({ sourceKey, focus: 'reading' });
       };
       if (
         !descriptor ||
@@ -1163,26 +1171,12 @@ function SummaryContent({
         candidateId: match.statement.id,
         expanded: descriptor.expanded ?? false,
       });
-      returnedFocus.current = descriptor.focus ?? 'reading';
+      setReturnIntent({ sourceKey, focus: descriptor.focus ?? 'reading' });
     };
     restore();
     window.addEventListener('hashchange', restore);
     return () => window.removeEventListener('hashchange', restore);
   }, [expectedContext, read.subject.id, revision, sourceKey, value.locale, value.realm, value.releaseDigest]);
-  useEffect(() => {
-    const focus = returnedFocus.current;
-    if (!focus) return;
-    returnedFocus.current = null;
-    const target = document.getElementById(
-      focus === 'evidence' ? 'subject-summary-evidence' : 'subject-summary-reading',
-    );
-    if (target) {
-      const disclosure = target.closest<HTMLDetailsElement>('details[data-slot="synopsis-evidence"]');
-      if (disclosure) disclosure.open = true;
-    }
-    (target ?? document.getElementById('subject-summary-reading'))?.focus();
-  }, [selectedId, selectionState, changedReturn, sourceKey]);
-
   const reference = summaryRetryReference(selectedChoice);
   const target = useMemo<SummaryRetryTarget | null>(
     () => (reference && selectedChoice ? { ...reference, subjectId: read.subject.id, locale: value.locale } : null),
@@ -1239,6 +1233,13 @@ function SummaryContent({
   const selectedDocument = selectedChoice
     ? (statementDocument(read.subject.id, selectedChoice.statement, read.documents) ?? freshBody)
     : freshBody;
+  const spoilered = !!selectedChoice && spoilerLevel(selectedChoice.statement) > value.reader.spoilerLevel;
+  useEffect(() => {
+    if (!returnedFocus) return;
+    if (returnedFocus === 'evidence' && choiceSet.kind === 'ready' && selectedDocument && !spoilered) return;
+    setReturnIntent(undefined);
+    document.getElementById('subject-summary-reading')?.focus();
+  }, [returnedFocus, choiceSet.kind, selectedDocument, spoilered]);
   const expanded =
     selectionState?.sourceKey === sourceKey && selectionState.candidateId === selectedId
       ? selectionState.expanded
@@ -1349,17 +1350,11 @@ function SummaryContent({
   const sourceReturn = returnAddress('evidence');
   const sourcesHref = `${readingHref}/sources${value.realm ? `?${new URLSearchParams({ realm: value.realm })}` : ''}`;
   const exactSourcesHref = sourceReturn && synopsisVisitHref(sourcesHref, sourceReturn, value.locale);
-  const qualifiers =
-    selectedChoice?.statement.qualifiers.filter((part) => part.property.id !== 'rezics:spoilerLevel') ?? [];
-  const citationGroups = selectedChoice?.statement.references.filter((reference) => reference.parts.length > 0) ?? [];
-  const evidenceLink: PageLink = ({ href, ...props }) => (
-    <value.link {...props} href={readingReturn ? withSubjectVisitReturn(href, readingReturn, value.locale) : href} />
-  );
   const passage =
     selectedDocument && selectedChoice ? (
       <div className="space-y-1">
         <SummaryPassage
-          key={`${read.subject.id}/${value.locale}/${read.subject.context}/${selectedChoice.statement.id}`}
+          key={`${sourceKey}/${selectedChoice.statement.id}`}
           document={selectedDocument}
           language={selectedChoice.language}
           value={value}
@@ -1373,57 +1368,6 @@ function SummaryContent({
         )}
       </div>
     ) : null;
-  const candidateEvidenceBody =
-    choiceSet.kind === 'ready' && selectedChoice && value.renderCandidateValue ? (
-      <div id="subject-summary-evidence" tabIndex={-1} className="scroll-mt-32 space-y-2 focus-visible:outline-2">
-        <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
-          {exactSourcesHref && (
-            <a className={`${linkClass} ${linkColor}`} href={exactSourcesHref}>
-              {literary ? m.sources_open_detail({}, options) : m.subject_synopsis_evidence({}, options)}
-            </a>
-          )}
-          <a className={`${linkClass} ${linkColor}`} href={sourcesHref}>
-            {m.subject_synopsis_general_sources({}, options)}
-          </a>
-        </p>
-        {qualifiers.length > 0 && (
-          <dl className="min-w-0 space-y-2 text-sm text-muted-foreground">
-            {qualifiers.map((part, index) => (
-              <div key={index} className="grid min-w-0 gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-                <dt className="[overflow-wrap:anywhere]">
-                  {value.candidatePropertyLabel?.(part.property.id) ?? value.unlabelled}
-                </dt>
-                <dd className="min-w-0 [overflow-wrap:anywhere]">
-                  {value.renderCandidateValue!(part, read.subject.id, evidenceLink)}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        {citationGroups.length > 0 && (
-          <ol aria-label={m.sources_citations({}, options)} className="list-decimal space-y-2 ps-5">
-            {citationGroups.map((reference, referenceIndex) => (
-              <li key={referenceIndex} className="space-y-1">
-                {reference.parts.map((part, partIndex) => (
-                  <div
-                    key={partIndex}
-                    className="grid min-w-0 gap-x-3 gap-y-1 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
-                  >
-                    <span className="text-muted-foreground [overflow-wrap:anywhere]">
-                      {value.candidatePropertyLabel?.(part.property.id) ?? value.unlabelled}
-                    </span>
-                    <span className="min-w-0 [overflow-wrap:anywhere]">
-                      {value.renderCandidateValue!(part, read.subject.id, evidenceLink)}
-                    </span>
-                  </div>
-                ))}
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
-    ) : null;
-  const spoilered = !!selectedChoice && spoilerLevel(selectedChoice.statement) > value.reader.spoilerLevel;
   const currentAction = value.viewer;
   const adviceMatches = !!(
     currentAction &&
@@ -1454,69 +1398,29 @@ function SummaryContent({
           value.locale,
         )
       : undefined;
-  const correctionIntent = (
+  const reading = (
     <>
-      {advice === 'sign-in' && readingReturn && (
-        <SignInPrompt returnTo={readingReturn} label={m.account_sign_in({}, options)} compact />
-      )}
-      {advice === 'allowed' && authoredHref && (
-        <p className="text-sm">
-          <a className={`${linkClass} ${linkColor}`} href={authoredHref}>
-            {m.correction_title({}, options)}
-          </a>
-        </p>
+      {passage}
+      {selectedChoice && selectedDocument && (
+        <SynopsisSources
+          subject={read.subject.id}
+          statement={selectedChoice.statement}
+          document={selectedDocument}
+          actions={
+            advice === 'none'
+              ? undefined
+              : {
+                  advice,
+                  readingReturn,
+                  exactSourcesHref,
+                  authoredHref,
+                  onReturn: returnedFocus === 'evidence' ? () => setReturnIntent(undefined) : undefined,
+                }
+          }
+        />
       )}
     </>
   );
-  const adviceStatus = (
-    <>
-      {advice === 'denied' && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.subject_synopsis_advice_refused({}, options)}
-        </p>
-      )}
-      {advice === 'unavailable' && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.subject_synopsis_advice_unavailable({}, options)}
-        </p>
-      )}
-    </>
-  );
-  const evidence =
-    literary && candidateEvidenceBody ? (
-      <details data-slot="synopsis-evidence" className="max-w-prose text-sm text-muted-foreground">
-        <DisclosureSummary
-          aria-label={m.subject_synopsis_evidence({}, options)}
-          title={m.subject_synopsis_evidence({}, options)}
-          className="absolute end-0 top-0 grid size-7 place-items-center rounded-full hover:bg-muted hover:text-foreground"
-        >
-          <Info aria-hidden="true" className="size-4" />
-        </DisclosureSummary>
-        <div className="mt-2 space-y-2 border-s border-border ps-4">
-          {candidateEvidenceBody}
-          {correctionIntent}
-          {adviceStatus}
-        </div>
-      </details>
-    ) : (
-      <>
-        {candidateEvidenceBody}
-        {correctionIntent}
-        {literary && adviceStatus}
-      </>
-    );
-  const reading =
-    literary && candidateEvidenceBody ? (
-      <div className="relative max-w-prose pe-8">
-        {passage}
-        {evidence}
-      </div>
-    ) : (
-      <>
-        {passage}
-        {evidence}
-      </>
-    );
   return (
     <OverviewSection
       id={id}
@@ -1536,6 +1440,7 @@ function SummaryContent({
             onValueChange={(value) => {
               if (value === null) return;
               setRetryState(null);
+              setReturnIntent(undefined);
               retryDocument.current = null;
               setSelectionState({ sourceKey, candidateId: value, expanded: false });
             }}
@@ -1599,6 +1504,7 @@ function SummaryContent({
               ])}
               label={value.spoilerShow}
               hideLabel={value.labels.spoilerHide}
+              unmountOnHide
             >
               {reading}
             </SpoilerGate>
@@ -1619,7 +1525,6 @@ function SummaryContent({
           {!literary && <LanguageTag lang={description.lang} locale={value.locale} />}
         </div>
       )}
-      {!literary && adviceStatus}
       {!value.about?.bookDetails && facts}
       {tags}
       {value.readingView !== 'details' &&
@@ -1765,7 +1670,7 @@ export function ReviewList(props: Record<string, unknown>) {
   return <CommunityList {...props} kind="review" />;
 }
 
-/** Cover credit, fact sources and external identifiers, then a link to Details. */
+/** Reviewed records retain their own licence and attribution, independently of references. */
 function sourceRecordRow(value: unknown): {
   name: string;
   url: string;
@@ -1801,30 +1706,61 @@ export function SourcesSection({
   const profile = value.account && value.profile?.id === value.account.id ? value.profile : undefined;
   const credit = profile ? coverSource(profile.avatar) : sources.credit;
   const gallerySource = useGallerySource(value.locale);
-  const bookOverview = useContext(ReadingDomainContext) === 'book';
+  const active = useSynopsisSources();
   const imageLabel = profile
     ? m.settings_profile_avatar({}, { locale: value.locale as never })
     : value.labels.cover.credit || value.cover;
   const records = sources.records.map(sourceRecordRow).filter((record) => record !== null);
-  if (
-    !credit &&
-    !gallerySource &&
-    records.length === 0 &&
-    sources.urls.length === 0 &&
-    sources.identifiers.length === 0
-  )
-    return null;
-  const details = !bookOverview && value.readingView !== 'details' && viewHref(value, 'details');
+  const { selection } = sources;
+  const primary = selection && selection.id === value.subject;
+  const synopsis = primary ? active : undefined;
+  const fields = useMemo(() => {
+    if (!selection) return [];
+    if (!synopsis) return selection.fields;
+    const rest = selection.fields.filter(({ property }) => property !== SUMMARY_PROPERTY);
+    if (!synopsis.statement) return rest;
+    const facts = sourceFact(synopsis.statement, selection.related, selection.labelFor);
+    return [{ property: SUMMARY_PROPERTY, label: selection.labelFor(SUMMARY_PROPERTY), facts }, ...rest];
+  }, [selection, synopsis]);
+  const options = { locale: value.locale as never };
+  const reading = selection && { fields, related: selection.related, locale: value.locale, link: Link };
+  const references = hasBibliography(fields);
+  const footnotes = synopsis?.document?.doc.content?.some((block) => block.type === 'footnoteDefinition');
+  const credits = !!credit || !!gallerySource || records.length > 0;
+  const href = primary && viewHref(value, 'sources');
+  const full = href && (fields.length || credits || synopsis?.content || footnotes) ? href : null;
+  if (!credits && !full && !fields.length && !synopsis?.content && !footnotes) return null;
   return (
     <OverviewSection
       id={id}
       data-slot="subject-sources"
       headingId={`${id}-title`}
       title={value.sources}
-      headingClassName="text-base font-medium in-data-[heading-scale=lg]:text-base"
-      className={`space-y-3 border-t border-border/60 pt-5 ${anchorClass}`}
+      headingClassName="text-xl font-semibold tracking-tight in-data-[heading-scale=lg]:text-2xl"
+      action={full && (
+        <Link href={references ? `${full}#references` : full} className="ui-touch-target text-sm font-medium underline-offset-4 hover:underline">
+          {m.sources_open_detail({}, options)}
+        </Link>
+      )}
+      className={`space-y-5 border-t border-border/60 pt-5 ${anchorClass}`}
     >
-      <ul className="min-w-0 space-y-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+      {reading && (
+        <>
+          <SubjectNotes fields={fields} locale={value.locale} preview={{ related: reading.related, link: Link }}>
+            {footnotes && <SynopsisFootnoteOutlet />}
+          </SubjectNotes>
+          {(references || synopsis?.content) && (
+            <div className="min-w-0 space-y-2">
+              {references && <h3 className="text-base font-medium">{m.sources_references({}, options)}</h3>}
+              {references && <SubjectBibliography {...reading} preview />}
+              {synopsis?.content}
+            </div>
+          )}
+          <SubjectResourceLinks {...reading} preview />
+        </>
+      )}
+      {credits && <ul data-slot="source-credits" aria-label={m.sources_credits({}, options)}
+        className="min-w-0 space-y-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
         {credit && (
           <li>
             <CoverCreditLine credit={credit} label={imageLabel} via={value.coverVia} />
@@ -1871,26 +1807,7 @@ export function SourcesSection({
             )}
           </li>
         ))}
-        {sources.urls.map((url) => (
-          <li key={url}>
-            <span className="me-2 font-medium text-muted-foreground">{value.source}</span>
-            <ExternalValue value={url} />
-          </li>
-        ))}
-        {sources.identifiers.map(({ label, value: identifier }, index) => (
-          <li key={index}>
-            <span lang={label.lang} className="me-2 font-medium text-muted-foreground">
-              {fieldLabel(label, value.locale).text || value.unlabelled}
-            </span>
-            {identifier}
-          </li>
-        ))}
-      </ul>
-      {details && (
-        <p className={`${linkClass} ${linkColor} text-sm font-medium`}>
-          <Link href={details}>{value.details}</Link>
-        </p>
-      )}
+      </ul>}
     </OverviewSection>
   );
 }

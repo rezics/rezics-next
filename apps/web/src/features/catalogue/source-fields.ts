@@ -1,0 +1,65 @@
+import { isGameDestinationProperty } from '@rezics/definitions/contract';
+import { isRecord, pageText, webUrl, type Related, type Snak, type Stmt } from '../pages/shared';
+
+type Label = ReturnType<typeof pageText>;
+export type SourcePart = { label: Label; snak: Snak; partial?: boolean };
+export type SourceFact = {
+  statement?: string;
+  correctionHref?: string;
+  snak: Snak;
+  display?: 'document' | 'media';
+  qualifiers: SourcePart[];
+  citations: SourcePart[][];
+};
+export type SourceField = {
+  property: string;
+  label: Label;
+  facts: SourceFact[];
+  compareHref?: string;
+};
+
+const literalTypes = new Set(['string', 'external-id', 'url', 'monolingualtext', 'time', 'quantity', 'wikibase-item']);
+
+function presentable(snak: Snak, related: Related): boolean {
+  if (snak.value.type !== 'value') return true;
+  if (!literalTypes.has(snak.property.data_type)) return false;
+  const content = snak.value.content;
+  if (snak.property.data_type === 'wikibase-item')
+    return typeof content === 'string' && Object.hasOwn(related, content) && Object.values(related[content]?.labels ?? {}).some((label) => typeof label === 'string' && !!label.trim());
+  if (snak.property.data_type === 'url') return typeof content === 'string' && webUrl(content);
+  return typeof content === 'string' || isRecord(content);
+}
+
+/** Rank, language, access and spoiler selection belong to the caller. Never expose document or media locators. */
+export function sourceFact(
+  statement: Stmt,
+  related: Related,
+  labelFor: (property: string) => Label,
+): SourceFact[] {
+  const type = statement.property.data_type;
+  const display = type === 'document' || type === 'media' ? type : undefined;
+  if (!display && !presentable(statement, related)) return [];
+  const parts = (values: Snak[]) => values.flatMap((snak): SourcePart[] =>
+    presentable(snak, related)
+      ? [{ label: labelFor(snak.property.id), snak: { property: snak.property, value: snak.value } }]
+      : [],
+  );
+  return [{
+    statement: statement.id,
+    snak: {
+      property: statement.property,
+      value: display && statement.value.type === 'value' ? { type: 'somevalue' } : statement.value,
+    },
+    ...(display ? { display } : {}),
+    qualifiers: parts(statement.qualifiers.filter((snak) => snak.property.id !== 'rezics:spoilerLevel')),
+    citations: statement.references.flatMap(({ parts: group }) => {
+      const shown = parts(group.filter(({ property }) =>
+        !isGameDestinationProperty(property.id) && property.id !== 'rezics:purchaseUrl',
+      ));
+      if (!shown.length) return [];
+      // A visible subset must not be equated with another record that happens to share those parts.
+      if (shown.length !== group.length) shown[0]!.partial = true;
+      return [shown];
+    }),
+  }];
+}
