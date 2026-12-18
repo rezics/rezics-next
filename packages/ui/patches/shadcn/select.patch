@@ -1,0 +1,7 @@
+diff --git a/src/shadcn/select.tsx b/src/shadcn/select.tsx
+--- a/src/shadcn/select.tsx
++++ b/src/shadcn/select.tsx
+@@ -118,2 +118,3 @@ function SelectItem({
+       data-slot="select-item"
++      data-value={props.value == null ? "" : typeof props.value === "object" ? undefined : String(props.value)}
+       className={cn(
