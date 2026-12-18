@@ -11,6 +11,7 @@ import {
   LayoutTemplate,
   Map,
   MapPinned,
+  Newspaper,
   ReceiptText,
   ShieldCheck,
 } from 'lucide-react';
@@ -100,6 +101,16 @@ export const defaultNavigation = createNavigation([
     href: '/',
     label: ({ locale }) => m.nav_home({}, { locale }),
     icon: House,
+  },
+  {
+    id: 'shell.feeds',
+    kind: 'navigation',
+    group: 'personal',
+    order: -1,
+    href: '/feeds',
+    label: ({ locale }) => m.feeds_title({}, { locale }),
+    icon: Newspaper,
+    signedIn: true,
   },
   {
     id: 'shell.library',

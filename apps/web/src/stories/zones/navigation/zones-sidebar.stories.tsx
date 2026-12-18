@@ -3,8 +3,14 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { env } from 'cloudflare:workers';
 import { pickZoneName } from '@rezics/composition';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { directoryZoneFixtureIdentity, directoryZoneFixtureIds } from '../../../kernel/fake/directory-zone-identity';
 import { interfaceRealmHome } from '../../../kernel/fake/realm-home-interface';
+import {
+  prepareRoutedReadingFixture,
+  readingFixture,
+  readingPageFixture,
+} from '../../../kernel/fake/settings-preferences-reading';
 import { prepareZoneDirectoryStory } from '../../../kernel/fake/zone-directory';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -26,8 +32,20 @@ const zones = directoryZoneFixtureIdentity('zones');
 const realms = directoryZoneFixtureIdentity('realms');
 const featured = [zones, catalogue, realms];
 const { realm } = interfaceRealmHome(false);
+const sidebarAccount = '0193ca00-0000-7000-8000-000000000011';
+const channels = [
+  {
+    targetId: '0193ca00-0000-7000-8000-000000000012',
+    target: { id: '0193ca00-0000-7000-8000-000000000013', kind: 'actor', displayName: 'Mina Chen' },
+  },
+  {
+    targetId: '0193ca00-0000-7000-8000-000000000014',
+    target: { id: '0193ca00-0000-7000-8000-000000000015', kind: 'organization', displayName: 'Night Train Press' },
+  },
+];
 
 function prepareSidebarFixture() {
+  const releaseRequests = prepareStoryServerRequests();
   const releaseDirectoryBindings = prepareDirectoryZoneBindings();
   const releaseZoneListing = prepareZoneDirectoryStory();
   const worker = env as { GUEST_SIDEBAR_ZONE_IDS?: string };
@@ -64,6 +82,20 @@ function prepareSidebarFixture() {
       }
       if (request.method === 'GET' && url.pathname === '/v1/follows') {
         if (!request.headers.has('authorization')) return Response.json({}, { status: 401 });
+        if (url.searchParams.get('targetType') === 'subject') {
+          const kind = url.searchParams.get('accountKind');
+          return Response.json({
+            next: null,
+            follows: channels
+              .filter(({ target }) => target.kind === kind)
+              .map((channel) => ({
+                ...channel,
+                targetType: 'subject',
+                state: 'following',
+                reason: 'explicit',
+              })),
+          });
+        }
         return Response.json({
           next: null,
           follows:
@@ -104,6 +136,7 @@ function prepareSidebarFixture() {
     if (previousIds === undefined) delete worker.GUEST_SIDEBAR_ZONE_IDS;
     else worker.GUEST_SIDEBAR_ZONE_IDS = previousIds;
     if (globalThis.fetch === fixture) globalThis.fetch = previous;
+    releaseRequests();
     releaseZoneListing();
     releaseDirectoryBindings();
   };
@@ -169,34 +202,76 @@ export const GuestSelection: Story = {
 };
 
 export const FollowedDirectory: Story = {
-  name: 'Followed directory Zone',
-  render: () => <PageStory visitor="Signed In" path={zonePath} prepareFixture={prepareSidebarFixture} />,
+  name: 'Followed directory Zone and Channels',
+  render: () => (
+    <PageStory visitor="Signed In" accountId={sidebarAccount} path={zonePath} prepareFixture={prepareSidebarFixture} />
+  ),
   play: async ({ canvasElement }) => {
     const locale = getLocale();
     const sidebar = await openSidebar(canvasElement);
-    const match = await within(sidebar).findByRole('link', { name: pickZoneName(realms, locale).text });
+    const rail = within(sidebar);
+    const match = await rail.findByRole('link', { name: pickZoneName(realms, locale).text });
     await expect(match).toHaveAttribute('href', `/${locale}/zones/${realms.id}`);
     const links = sidebar.querySelectorAll('[data-shell-navigation-group="zones"] a');
     await expect(links[0]).toHaveAttribute('href', `/${locale}/library/following?kind=zone`);
     await expect(links[1]).toBe(match);
-    await expect(within(sidebar).getByRole('link', { name: m.realm_directory_all() })).toHaveAttribute(
+    await expect(rail.getByRole('link', { name: m.realm_directory_all() })).toHaveAttribute(
       'href',
       `/${locale}/library/following?kind=realm`,
     );
+    await expect(rail.getByRole('link', { name: m.feeds_channels() })).toHaveAttribute(
+      'href',
+      `/${locale}/feeds/channels`,
+    );
+    const toggle = rail.getByRole('button', { name: m.feeds_channels() });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(toggle);
+    for (const { target, targetId } of channels) {
+      const link = await rail.findByRole('link', { name: target.displayName });
+      expect(link.getAttribute('href')).toContain(`/${locale}/subjects/${targetId}/`);
+    }
+    await userEvent.click(toggle);
+    for (const { target } of channels) expect(rail.queryByRole('link', { name: target.displayName })).toBeNull();
   },
 };
 
+function preparePersonalSidebar() {
+  const releaseSidebar = prepareSidebarFixture();
+  const releasePreferences = prepareRoutedReadingFixture(
+    sidebarAccount,
+    readingFixture('default', {
+      sidebar: {
+        sections: [{ id: 'subjects', visible: true, collapsed: false, limit: 6, items: [] }],
+        favorites: [],
+        hidden: [],
+        directories: {},
+        feeds: [{ id: 'books', title: 'Book releases', sources: ['books'], events: ['releases'], pinned: true }],
+      },
+    }),
+  );
+  return () => {
+    releasePreferences();
+    releaseSidebar();
+  };
+}
+
 export const PersonalSections: Story = {
-  name: 'Customize sections and keep a direct shortcut',
-  render: () => <PageStory visitor="Signed In" path={zonePath} prepareFixture={prepareSidebarFixture} />,
+  name: 'Reset sections, keep a pinned feed and add a direct shortcut',
+  render: () => (
+    <PageStory visitor="Signed In" accountId={sidebarAccount} path={zonePath} prepareFixture={preparePersonalSidebar} />
+  ),
   play: async ({ canvasElement }) => {
     const sidebar = await openSidebar(canvasElement);
     const rail = within(sidebar);
-    await userEvent.click(await rail.findByRole('button', { name: m.sidebar_customize() }));
-    const panel = within(
-      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.sidebar_customize() }),
-    );
-    await userEvent.click(panel.getByRole('checkbox', { name: m.character_person_people() }));
+    const customize = async () => {
+      await userEvent.click(await rail.findByRole('button', { name: m.sidebar_customize() }));
+      return within(
+        await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.sidebar_customize() }),
+      );
+    };
+    const panel = await customize();
+    await userEvent.click(panel.getByRole('button', { name: m.editor_preferences_reset() }));
+    await userEvent.click(panel.getByRole('checkbox', { name: m.following_kind_subject() }));
     await userEvent.type(panel.getByRole('textbox', { name: m.sidebar_section_name() }), 'Weekend');
     await userEvent.click(panel.getByRole('button', { name: m.sidebar_new() }));
     const section = panel.getByRole('group', { name: 'Weekend' });
@@ -210,9 +285,30 @@ export const PersonalSections: Story = {
       'href',
       `/${getLocale()}${zonePath}`,
     );
-    await expect(rail.getByRole('link', { name: m.discover_all_people() })).toHaveAttribute(
+    await expect(rail.getByRole('link', { name: m.sidebar_all_subjects() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/library/following?kind=actor`,
+      `/${getLocale()}/library/following?kind=subject`,
     );
+    await expect(rail.getByRole('link', { name: 'Book releases' })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/feeds/books`,
+    );
+
+    // A layout edit must not overwrite a feed changed on another device.
+    const draft = await customize();
+    await userEvent.click(draft.getByRole('button', { name: m.editor_preferences_reset() }));
+    const preferences = readingPageFixture()!;
+    const saved = preferences.current().sidebar!;
+    preferences.concurrent({
+      sidebar: { ...saved, feeds: saved.feeds!.map((feed) => ({ ...feed, title: 'Reading club' })) },
+    });
+    await userEvent.click(draft.getByRole('button', { name: m.favorites_save() }));
+    await expect(await draft.findByRole('alert')).toHaveTextContent(m.sidebar_save_error());
+    await userEvent.click(draft.getByRole('button', { name: m.action_cancel() }));
+    await expect(await rail.findByRole('link', { name: 'Reading club' })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/feeds/books`,
+    );
+    expect(rail.getByRole('link', { name: 'Browse this weekend' })).toBeVisible();
   },
 };

@@ -142,7 +142,9 @@ export function readingFixture(
       return finish;
     },
     current: () => ({ ...current, notifications: { ...notifications } }),
-    concurrent: (values: Partial<Pick<ReadingPreferences, 'spoilerLevel' | 'suitability' | 'editor'>> = {}) => {
+    concurrent: (
+      values: Partial<Pick<StoryPreferences, 'spoilerLevel' | 'suitability' | 'editor' | 'sidebar'>> = {},
+    ) => {
       current = { ...current, ...values, version: current.version + 1 };
       current.advice = preferenceAdvice(current);
       notifications = { ...recording.notifications, reply: false, mention: true };
@@ -154,8 +156,8 @@ const fixtures = new WeakMap<object, ReturnType<typeof readingFixture>>();
 let routedFixture: { accountId: string; preferences: ReturnType<typeof readingFixture> } | undefined;
 
 /** The same recorded account preferences serve consecutive routes of an explicitly mounted journey. */
-export function prepareRoutedReadingFixture(accountId: string) {
-  const owner = { accountId, preferences: readingFixture() };
+export function prepareRoutedReadingFixture(accountId: string, preferences = readingFixture()) {
+  const owner = { accountId, preferences };
   routedFixture = owner;
   return () => {
     if (routedFixture === owner) routedFixture = undefined;

@@ -27,23 +27,30 @@ test('localized route prefixes select the intended link only at segment boundari
   expect(neighboringPath?.current).toBe(false);
 });
 
-test('global placement admits only essentials and signed-in Library without changing contextual navigation', () => {
+test('global placement keeps Feeds and Library private without changing contextual navigation', () => {
   const entries = createNavigation([
-    ...['shell.home', 'shell.library', 'shell.orders', 'shell.inbox', 'library.import', 'zone.editor'].map(
-      (id, order) => ({
-        id,
-        order,
-        kind: 'navigation' as const,
-        group: 'primary' as const,
-        href: `/${id}` as const,
-        label: id,
-        signedIn: id === 'shell.library',
-      }),
-    ),
+    ...[
+      'shell.home',
+      'shell.library',
+      'shell.feeds',
+      'shell.orders',
+      'shell.inbox',
+      'library.import',
+      'zone.editor',
+    ].map((id, order) => ({
+      id,
+      order,
+      kind: 'navigation' as const,
+      group: 'primary' as const,
+      href: `/${id}` as const,
+      label: id,
+      signedIn: id === 'shell.library' || id === 'shell.feeds',
+    })),
     { id: 'create.post', order: 0, kind: 'creation', group: 'create', href: '/new', label: 'Create' },
   ]);
   expect(navigationForPlacement(entries, 'global-sidebar', 'signed-in').map(({ id }) => id)).toEqual([
     'shell.home',
+    'shell.feeds',
     'shell.library',
   ]);
   for (const session of ['unknown', 'signed-out', 'unavailable'] as const)

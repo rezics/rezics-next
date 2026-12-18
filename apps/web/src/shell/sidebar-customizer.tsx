@@ -347,7 +347,12 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
               {m.sidebar_save_error()}
             </p>
           )}
-          <Button type="button" variant="ghost" className="me-auto" onClick={() => setDraft(defaultSidebar)}>
+          <Button
+            type="button"
+            variant="ghost"
+            className="me-auto"
+            onClick={() => setDraft(settings.feeds ? { ...defaultSidebar, feeds: settings.feeds } : defaultSidebar)}
+          >
             {m.editor_preferences_reset()}
           </Button>
           <Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>

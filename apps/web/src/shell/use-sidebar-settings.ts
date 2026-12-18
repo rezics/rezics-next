@@ -33,8 +33,9 @@ export function useSidebarSettings(origin: ReturnType<typeof useReaderCurrentOri
     },
     client,
   );
-  const snapshot =
-    enabled && origin.current(0) && prefs.isSuccess && prefs.data.subject === subject ? prefs.data : undefined;
+  // A hydrated render can precede the layout effect that mounts the reader. Dispatch still requires it.
+  const current = enabled && origin.current(0, false);
+  const snapshot = current && prefs.isSuccess && prefs.data.subject === subject ? prefs.data : undefined;
   const settings = sidebarSettings(snapshot?.settings ?? null);
   const csrfToken = session.csrfToken;
   const save =
@@ -80,6 +81,7 @@ export function useSidebarSettings(origin: ReturnType<typeof useReaderCurrentOri
       : undefined;
   return {
     settings,
+    enabled: current,
     busy,
     ...(save ? { save } : {}),
     pending: enabled && prefs.isPending,

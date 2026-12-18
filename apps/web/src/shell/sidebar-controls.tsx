@@ -8,11 +8,22 @@ import type { SidebarSettings } from './sidebar-settings';
 
 export type SidebarController = {
   settings: SidebarSettings;
+  enabled: boolean;
+  pending: boolean;
+  failed: boolean;
+  retry: () => void;
   busy: boolean;
   save?: (settings: SidebarSettings) => Promise<boolean>;
 };
 
-export const SidebarContext = createContext<SidebarController>({ settings: defaultSidebar, busy: false });
+export const SidebarContext = createContext<SidebarController>({
+  settings: defaultSidebar,
+  enabled: false,
+  pending: false,
+  failed: false,
+  retry: () => {},
+  busy: false,
+});
 
 export function useDirectoryHref(kind: 'zone' | 'realm') {
   return publicDirectory(kind, useContext(SidebarContext).settings);
@@ -56,6 +67,7 @@ export function SidebarItemActions({ kind, id }: { kind: string; id: string }) {
   const choices = settings.sections.filter(
     (section) => subscription(section.id) === kind || section.id.startsWith('custom:'),
   );
+  if (!choices.length) return <StarAction item={item} />;
   return (
     <div className="inline-flex items-center">
       <StarAction item={item} />

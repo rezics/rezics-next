@@ -6,13 +6,12 @@ export type SidebarSection = SidebarSettings['sections'][number];
 export const subscriptions = {
   zones: 'zone',
   realms: 'realm',
-  people: 'actor',
-  organizations: 'organization',
   collections: 'collection',
   subjects: 'subject',
-} as const;
+} as const satisfies Record<string, ShellFollowType>;
+type Subscription = (typeof subscriptions)[keyof typeof subscriptions];
 
-export function subscription(id: string): ShellFollowType | undefined {
+export function subscription(id: string): Subscription | undefined {
   return Object.hasOwn(subscriptions, id) ? subscriptions[id as keyof typeof subscriptions] : undefined;
 }
 
@@ -22,10 +21,6 @@ export function sectionTitle(section: SidebarSection) {
       return m.following_kind_zone();
     case 'realms':
       return m.following_kind_realm();
-    case 'people':
-      return m.character_person_people();
-    case 'organizations':
-      return m.managed_organizations_title();
     case 'collections':
       return m.following_kind_collection();
     case 'subjects':
@@ -45,16 +40,12 @@ export function sectionTitle(section: SidebarSection) {
   }
 }
 
-export function allTitle(kind: ShellFollowType) {
+export function allTitle(kind: Subscription) {
   switch (kind) {
     case 'zone':
       return m.rw_zones_all();
     case 'realm':
       return m.realm_directory_all();
-    case 'actor':
-      return m.discover_all_people();
-    case 'organization':
-      return m.sidebar_all_organizations();
     case 'collection':
       return m.library_all_collections();
     case 'subject':

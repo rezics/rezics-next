@@ -33,21 +33,12 @@ async function sidebarOwner(expected?: string) {
 
 // Preserve list order but ignore JSON object key order, which can change between a PATCH and a database read.
 async function fingerprint(settings: SidebarSettings | null) {
-  const layout = settings && [
-    settings.sections.map(({ id, title, visible, collapsed, limit, items }) => [
-      id,
-      title,
-      visible,
-      collapsed,
-      limit,
-      items,
-    ]),
-    settings.favorites,
-    settings.hidden,
-    settings.directories.zone,
-    settings.directories.realm,
-  ];
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(layout)));
+  const layout = JSON.stringify(settings, (_key, value: unknown) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : value,
+  );
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(layout));
   return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 

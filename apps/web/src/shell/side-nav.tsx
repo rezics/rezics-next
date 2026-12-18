@@ -1,7 +1,9 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { createContext, lazy, Suspense, useContext, useId, useState, useEffect, type ReactNode } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
+import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown, List } from 'lucide-react';
+import { feedPath, feedsFor, type FeedDefinition } from '../feeds/model';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { shellFollowingQueryKey } from '../library/mine-following-refresh';
@@ -26,6 +28,9 @@ import { SidebarCustomizer } from './sidebar-customizer';
 import { useSidebarSettings } from './use-sidebar-settings';
 
 const CommunitiesContext = createContext<ReactNode>(null);
+const FeedShortcuts = lazy(() =>
+  import('../feeds/shortcuts').then(({ FeedShortcuts }) => ({ default: FeedShortcuts })),
+);
 export const shellGuestZonesQueryKey = (locale: string) => ['shell-guest-zones', locale] as const;
 const DisclosureContext = createContext<{
   open: Record<string, boolean>;
@@ -52,6 +57,55 @@ export function SideNavProvider({ communities, children }: { communities?: React
   );
 }
 export const useSideNavCommunities = () => useContext(CommunitiesContext);
+
+function FeedSection({ feed, context }: { feed: FeedDefinition; context: NavigationVisit }) {
+  const { open, toggle } = useContext(DisclosureContext);
+  const group = 'feed:' + feed.id;
+  const expanded = open[group] ?? false;
+  const contentId = useId();
+  const path = feedPath(feed.id);
+  return (
+    <section data-shell-navigation-group={group} className="min-w-0 border-t border-border/60 py-1">
+      <div className="flex min-w-0 items-center text-muted-foreground">
+        <h2 className="min-w-0 flex-1">
+          <ShellPathLink
+            path={path}
+            href={`/${context.locale}${path}`}
+            className={`${shellNavigationLinkClass} font-semibold`}
+            aria-current={navigationPathMatches(context, path, 'exact') ? 'page' : undefined}
+          >
+            <bdi className="min-w-0 wrap-anywhere">{feed.title}</bdi>
+          </ShellPathLink>
+        </h2>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-lg"
+          aria-label={feed.title}
+          title={m.feeds_sources()}
+          aria-expanded={expanded}
+          aria-controls={contentId}
+          onClick={() => toggle?.(group, !expanded)}
+        >
+          <ChevronDown aria-hidden className={expanded ? undefined : '-rotate-90 rtl:rotate-90'} />
+        </Button>
+      </div>
+      <div id={contentId} hidden={!expanded}>
+        {expanded && (
+          <Suspense
+            fallback={
+              <p role="status" className="px-3 text-xs text-muted-foreground">
+                {m.candidate_loading()}
+              </p>
+            }
+          >
+            <FeedShortcuts feed={feed} />
+          </Suspense>
+        )}
+      </div>
+    </section>
+  );
+}
 
 function BrowseSection({
   section,
@@ -185,9 +239,13 @@ export function SideNav({
   dynamic?: Record<string, ShellCommunity[]>;
 }) {
   const context = { locale: getLocale(), pathname, searchStr };
-  const { settings, save } = useContext(SidebarContext);
+  const { settings, save, pending, failed } = useContext(SidebarContext);
+  const feeds = showFollowing && !pending && !failed ? feedsFor(settings).filter((feed) => feed.pinned) : [];
   return (
     <div aria-busy={loading || undefined} className="mt-2 grid min-w-0 gap-1">
+      {feeds.map((feed) => (
+        <FeedSection key={feed.id} feed={feed} context={context} />
+      ))}
       {settings.sections
         .filter((s) => s.visible)
         .map((section) => {
@@ -229,9 +287,8 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
     origin.hydrated &&
     !!origin.subject &&
     origin.allowed[0] === true;
-  const visible = enabled && origin.current(0);
   const controller = useSidebarSettings(origin, enabled);
-  const { settings } = controller;
+  const { settings, enabled: visible } = controller;
   const types = settings.sections.flatMap((s) => {
     const kind = subscription(s.id);
     return s.visible && kind && (kind !== 'collection' || origin.allowed[2]) ? [kind] : [];

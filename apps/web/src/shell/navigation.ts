@@ -39,7 +39,7 @@ export type ResolvedNavigationEntry = Readonly<
 const groups = { primary: 0, personal: 1, create: 2 } as const;
 
 export type NavigationPlacement = 'global-sidebar' | 'utilities' | 'account-tools' | 'contextual';
-const shellEssentials = ['shell.home', 'shell.library'];
+const shellEssentials = ['shell.home', 'shell.feeds', 'shell.library'];
 const utilities = ['shell.browse', 'content.discussions', 'templates.gallery', 'atlas.gallery', 'semantic.catalogue'];
 
 /** Placement is shell presentation, independent of native operation admission. */

@@ -138,6 +138,7 @@ test('the rail keeps All first even with empty or unavailable subscriptions', ()
       </NavigationProvider>,
     );
     for (const label of ['Home', 'Library']) expect(rail).toContain(label);
+    expect(rail).toContain('href="/en/feeds"');
     for (const label of [
       'Book Library',
       'Film &amp; TV',
@@ -172,7 +173,15 @@ test('the rail keeps All first even with empty or unavailable subscriptions', ()
       </NavigationProvider>,
     );
     expect(visitor).toContain('Home');
-    for (const destination of ['/books', '/search', '/zones', '/realms/directory', '/library', '/library/collections'])
+    for (const destination of [
+      '/books',
+      '/search',
+      '/feeds',
+      '/zones',
+      '/realms/directory',
+      '/library',
+      '/library/collections',
+    ])
       expect(visitor).not.toContain(`href="/en${destination}"`);
     for (const session of ['unknown', 'signed-out', 'signed-in', 'unavailable'] as const) {
       const discover = html(
@@ -222,6 +231,7 @@ test('the rail keeps All first even with empty or unavailable subscriptions', ()
     expect(zones?.match(/href="[^"]+"/)?.[0]).toBe('href="/en/library/following?kind=zone"');
     expect(realms?.match(/href="[^"]+"/)?.[0]).toBe('href="/en/library/following?kind=realm"');
     const empty = html(<SideNav pathname="/en" items={[]} />);
+    expect(empty).toContain('href="/en/feeds/channels"');
     expect(empty).toContain('href="/en/library/following?kind=zone"');
     expect(empty).toContain('href="/en/library/following?kind=realm"');
     expect(empty).not.toContain('role="status"');
@@ -240,6 +250,7 @@ test('the rail keeps All first even with empty or unavailable subscriptions', ()
     );
     expect(onlyZones).toContain('href="/en/realms/directory"');
     expect(onlyZones).toContain('href="/en/zones"');
+    expect(onlyZones).not.toContain('href="/en/feeds/');
     expect(onlyZones).not.toContain('href="/en/library/following');
     const phone = html(
       <PhoneNavigationView

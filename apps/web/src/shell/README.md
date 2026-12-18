@@ -19,10 +19,15 @@ remains available. Review current shell navigation in [App Shell](https://storyb
 
 ## Global sidebar
 
-The desktop rail and phone drawer share Home, signed-in Library, More and the reader’s sections.
+The desktop rail and phone drawer share Home, signed-in Feeds and Library, More and the reader’s sections.
 More keeps Browse by type, Discussions, admitted Templates, Atlases and the encyclopedia reachable.
 The top bar owns Search and Create. Inbox stays in the top bar and phone navigation.
 A current workspace can replace global links and sections together.
+
+Open **Feeds** to choose or edit a [feed](../../../../docs/feeds.md). A pinned feed appears above the
+reader’s sections. Its title opens the feed and the adjacent arrow reveals its sources. The shell loads
+shortcuts only when expanded. Channels starts pinned and brings followed people and organizations
+together. Pinning and unpinning leave subscriptions intact.
 
 Zones and Realms are visible by default. Their headings fold the list. The first row is always All Zones
 or All Realms, even before a subscription, during a read or after a failure. Visitors and script-free
@@ -31,9 +36,8 @@ navigation open the public directories. Readers with Following access open the c
 directory or the reader’s chosen Zone. Each destination admits the visit independently. The account
 menu and Library still reach the complete mixed Following list.
 
-The [section model](sidebar-model.ts) supports People, Organizations, Collections and Subjects as
-additional subscription lists. Each enabled kind gets one private FULL window of up to 12 rows.
-Only the matching account kind is requested for People or Organizations. A partial failure leaves the
+The [section model](sidebar-model.ts) supports Collections and Subjects as additional subscription lists.
+Each enabled kind gets one private FULL window of up to 12 rows. A partial failure leaves the
 other sections usable. Confirmed Follow changes refresh the acting reader’s shell. A sparse window or
 no available shortcut says nothing about the complete list. Selected rows beyond these windows use
 current FULL point reads for at most 24 distinct selected subscriptions, four at a time. Unavailable
@@ -49,8 +53,9 @@ window when enabled. Ownership and membership never imply that a link is current
 A named section mixes follow references with personal shortcuts. Enter a name and a local path to
 keep a page independently of any subscription. Query strings and fragments are excluded. Removing,
 hiding, starring or rearranging links never changes subscriptions. Account preferences store the
-layout and explicit links. A reset takes effect on Save. Concurrent edits to the same layout require
-reopening the latest version. The desktop panel and phone menu share the current disclosure state.
+layout, explicit links and feed definitions together. A sidebar reset takes effect on Save and preserves
+feeds and their pins. Concurrent changes to the layout or feeds require reopening the latest version.
+The desktop panel and phone menu share the current disclosure state.
 
 Set `GUEST_SIDEBAR_ZONE_IDS` to an ordered, comma-separated list of saved Zone UUIDs. Visitors and
 readers with empty default follow windows can open these shortcuts without following them. The shell
@@ -117,7 +122,7 @@ navigation checks. Add each contribution once here.
 [`shell/navigation-view.tsx`](navigation-view.tsx) exports `defaultNavigation`,
 `NavigationProvider({contributions?, children})`, `NavigationEntries({context, session, kind?, children})` (a render
 function receiving `ResolvedNavigationEntry`) and `NavigationLinks({context, session, kind?, label, className?})`.
-The default IDs include `shell.home`, `shell.library`, and `shell.orders`. Library and Orders retain their
+The default IDs include `shell.home`, `shell.feeds`, `shell.library` and `shell.orders`. Library and Orders retain their
 signed-in operation gates and descendant matching. Public static leaves render SSR anchors without JavaScript.
 Signed-in entries wait for hydration and session preparation; operations use existing Exposure and its bounded,
 private no-store viewer read. An offered entry grants no read or command permission. There is no user registry,
