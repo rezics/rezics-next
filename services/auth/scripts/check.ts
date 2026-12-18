@@ -1,3 +1,4 @@
+import { bunCheckArgs } from '../../../scripts/bun-check.ts';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -219,8 +220,8 @@ if (import.meta.main) {
             run: () =>
               withCompilerSchema(database, async (compilerUrl) => {
                 run(
-                  resolve('../../node_modules/.bin/tsc'),
-                  ['--noEmit', '--runExternalCode', '-p', 'tsconfig.json'],
+                  resolve('../../node_modules/.bin/bun'),
+                  bunCheckArgs('tsconfig.json', { mapped: true }),
                   { ...env, DATABASE_URL: compilerUrl },
                   { timeout: 600_000 },
                 );

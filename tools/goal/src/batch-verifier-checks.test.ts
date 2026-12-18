@@ -19,7 +19,7 @@ import { typecheck } from '../../../scripts/typecheck.ts';
 import type { DevVerifierRun } from './types.ts';
 
 const rootTypecheck = resolve(import.meta.dir, '../../../scripts/typecheck.ts');
-const compiler = resolve(import.meta.dir, '../../../node_modules/.bin/tsc');
+const compiler = resolve(import.meta.dir, '../../../node_modules/.bin/bun');
 const sourceFile = 'apps/widget/src/value.ts';
 
 function setupCompilerFixture(h: ReturnType<typeof integrationHarness>, prelandingTypecheck = false): void {
@@ -38,7 +38,7 @@ function setupCompilerFixture(h: ReturnType<typeof integrationHarness>, prelandi
     join(h.root, 'apps/widget/package.json'),
     JSON.stringify({
       name: '@fixture/widget',
-      scripts: { check: 'true', typecheck: `${compiler} --noEmit -p tsconfig.json` },
+      scripts: { check: 'true', typecheck: `${compiler} check --no-script --all -p tsconfig.json` },
     }),
   );
   writeFileSync(
@@ -61,7 +61,7 @@ function setupCompilerFixture(h: ReturnType<typeof integrationHarness>, prelandi
     join(h.root, 'apps/other/package.json'),
     JSON.stringify({
       name: '@fixture/other',
-      scripts: { check: 'true', typecheck: `${compiler} --noEmit -p tsconfig.json` },
+      scripts: { check: 'true', typecheck: `${compiler} check --no-script --all -p tsconfig.json` },
     }),
   );
   writeFileSync(

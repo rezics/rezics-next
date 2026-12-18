@@ -503,7 +503,7 @@ export async function placeBrowserCheck(
   }
 }
 
-/** Same two tsc programs as official typecheck; generate already ran in `prepare`. */
+/** Same two Bun projects as official typecheck; generate already ran in `prepare`. */
 async function runWebTypecheck(env: NodeJS.ProcessEnv): Promise<void> {
   process.stdout.write('\n[web check] typecheck\n');
   const started = performance.now();

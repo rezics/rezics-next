@@ -395,7 +395,7 @@ the primary result when cleanup or the readiness diagnostic also fails.
 
 Auth's private Reylo view covers its own SQL and the shared Kernel SQL source set imported by Auth. It reuses a
 compatible Kernel snapshot under the same migrated database schema and toolchain identity, then remains alive with
-that database until Auth tsc settles. SQL preparation and tsc are reported as separate command phases.
+that database until the Auth checker exits. SQL preparation and type checking are reported as separate command phases.
 
 The declared return files remain in the physical run directory until the controller copies them. A return-copy
 transport interruption gets one retry against that same host and run before directory cleanup. The retry does not

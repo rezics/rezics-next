@@ -346,7 +346,7 @@ test('minimal verification parks check-host commands on the wrapper and keeps sh
     expect(prompt).toContain('End the turn without `--wait`');
     expect(prompt).toContain('On wake use the delivered result');
     expect(prompt).toContain(
-      'Commands that finish locally in under a minute (oxfmt, tsc on tools/goal) still run in the session.',
+      'Commands that finish locally in under a minute (oxfmt, bun check on tools/goal) still run in the session.',
     );
     expect(prompt).not.toContain('Wait for a long command, even one queued for a test slot');
     expect(prompt).not.toContain('in its open session with one yield of at least 300 seconds');
@@ -608,7 +608,7 @@ const MINIMAL_RULES = [
   '`{"status":"waiting","checks":["<bare UUID>"]}` using its printed UUID',
   'End the turn without `--wait`',
   'Commands that finish locally in under a minute',
-  'oxfmt, tsc on tools/goal',
+  'oxfmt, bun check on tools/goal',
   'After required checks pass or the shared infrastructure exception applies, commit and return success with `blocker: null`',
   'Success uses `"checks":[]`',
   'Deferred checks require no retry',

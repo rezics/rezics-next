@@ -10,7 +10,7 @@ const admitted = {
   supervisor: { pid: 1, started: '1', group: 1 },
 };
 
-test('Auth prepares its reached SQL cache before tsc and preserves diagnostics and disposal on compiler failure', async () => {
+test('Auth prepares its reached SQL cache before Bun check and preserves diagnostics and disposal on compiler failure', async () => {
   const repository = resolve(import.meta.dir, '../../..');
   const temporaryRoot = join(repository, '.temp');
   mkdirSync(temporaryRoot, { recursive: true });

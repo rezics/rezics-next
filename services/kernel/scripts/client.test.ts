@@ -73,13 +73,12 @@ if (outcomes.data) {
 `,
     );
     const result = spawnSync(
-      resolve(repository, 'node_modules/.bin/tsc'),
-      ['--noEmit', '-p', resolve(fixture, 'tsconfig.json')],
+      resolve(repository, 'node_modules/.bin/bun'),
+      ['check', '--no-script', '--all', '-p', resolve(fixture, 'tsconfig.json')],
       { cwd: repository, encoding: 'utf8' },
     );
     expect(result.error).toBeUndefined();
-    expect(`${result.stdout}${result.stderr}`).toBe('');
-    expect(result.status).toBe(0);
+    expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }

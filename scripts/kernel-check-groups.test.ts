@@ -84,10 +84,10 @@ test('full-quality group runs global tools and retains diagnostics outside the s
       ownedFiles: [file],
       environment: {},
       reyloConfig: 'fixture',
-      programs: { tsc: 'tsc', lintProgram: 'lint', formatProgram: 'fmt' },
+      programs: { checker: 'checker', lintProgram: 'lint', formatProgram: 'fmt' },
       captureCommand(program, args) {
         calls.push([program, ...args]);
-        return program === 'tsc'
+        return program === 'checker'
           ? { status: 2, output: 'src/other.ts(1,1): error TS2322: unrelated file' }
           : { status: 0, output: '' };
       },

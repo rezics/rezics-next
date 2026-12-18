@@ -1,21 +1,11 @@
 import { expect, spyOn, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { POSTGRES_IMAGE } from '../services/auth/scripts/database.ts';
 import { prepareCompilerDatabase } from './compiler-database.ts';
 import {
   affectedWorkspaces,
-  compilerIdentityPaths,
   reclaimAdmittedFileCache,
   typecheck,
   typecheckRunOrder,
@@ -137,13 +127,12 @@ test('a failing workspace fails the run and its output is printed under its name
   }
 });
 
-test('a workspace without a typecheck script falls back to tsc on its tsconfig', async () => {
+test('a workspace without a typecheck script falls back to Bun check on its tsconfig', async () => {
   const { root, remove } = fixture();
   try {
-    const record = join(root, 'tsc-invocations.jsonl');
-    installTsc(root, record);
     writeWorkspace(root, 'packages/plain', '@fixture/plain', undefined, {
-      'tsconfig.json': '{ "files": [] }\n',
+      'tsconfig.json': '{ "files": ["input.ts"] }\n',
+      'input.ts': 'export const value: number = 1;',
     });
     writeWorkspace(root, 'apps/scripted', '@fixture/scripted', 'bun pass.ts', { 'pass.ts': passScript });
     const output = collector();
@@ -152,19 +141,8 @@ test('a workspace without a typecheck script falls back to tsc on its tsconfig',
 
     expect(code).toBe(0);
     expect(existsSync(join(root, 'apps/scripted/typechecked'))).toBe(true);
-    const invocations = readFileSync(record, 'utf8')
-      .trim()
-      .split('\n')
-      .map((line) => JSON.parse(line) as { cwd: string; argv: string[] });
-    expect(invocations).toHaveLength(1);
-    expect(invocations[0]?.cwd).toBe(join(root, 'packages/plain'));
-    expect(invocations[0]?.argv.filter((arg) => arg.startsWith('-') || arg === 'tsconfig.json')).toEqual([
-      '--noEmit',
-      '-p',
-      'tsconfig.json',
-    ]);
     expect(output.text()).toMatch(/Workspace @fixture\/plain finished \d+\.\d{2}s/);
-    expect(output.text()).toContain('node_modules/.bin/tsc --noEmit -p tsconfig.json');
+    expect(output.text()).toContain('bun check --no-script --all --no-pretty -p tsconfig.json');
   } finally {
     remove();
   }
@@ -175,10 +153,8 @@ test('workspaces that need a database receive DATABASE_URL and the database is r
   try {
     const url = 'postgres://typecheck/needed';
     const gone = join(root, 'db-gone');
-    const record = join(root, 'tsc-invocations.jsonl');
     let starts = 0;
     let removals = 0;
-    installTsc(root, record, gone);
     const recordDatabase = `import { existsSync } from 'node:fs';
 if (existsSync(${JSON.stringify(gone)})) {
   console.error('removed too early');
@@ -198,7 +174,7 @@ await Bun.write('database-url', url);
       'record.ts': recordDatabase,
       'tsconfig.json': mapped,
     });
-    writeWorkspace(root, 'packages/client', '@fixture/client', undefined, { 'tsconfig.json': '{ "files": [] }\n' });
+    writeWorkspace(root, 'packages/client', '@fixture/client', 'bun record.ts', { 'record.ts': recordDatabase });
     const output = collector();
 
     const code = await typecheck({
@@ -232,13 +208,7 @@ await Bun.write('database-url', url);
     expect(existsSync(gone)).toBe(true);
     expect(readFileSync(join(root, 'services/kernel/database-url'), 'utf8')).toBe(url);
     expect(readFileSync(join(root, 'services/auth/database-url'), 'utf8')).toBe(url);
-    const invocations = readFileSync(record, 'utf8')
-      .trim()
-      .split('\n')
-      .map((line) => JSON.parse(line) as { cwd: string; argv: string[]; databaseUrl: string });
-    expect(invocations).toHaveLength(1);
-    expect(invocations[0]?.cwd).toBe(join(root, 'packages/client'));
-    expect(invocations[0]?.databaseUrl).toBe(url);
+    expect(readFileSync(join(root, 'packages/client/database-url'), 'utf8')).toBe(url);
     expect(output.text()).toContain('@fixture/kernel');
     expect(output.text()).toContain('@fixture/auth');
   } finally {
@@ -344,20 +314,6 @@ function relationNames(url: string): Record<string, string | null> {
   return JSON.parse(result.stdout) as Record<string, string | null>;
 }
 
-function installTsc(root: string, record: string, gone?: string): void {
-  const bin = join(root, 'node_modules/.bin');
-  mkdirSync(bin, { recursive: true });
-  const guard = gone ? `if (existsSync(${JSON.stringify(gone)})) process.exit(1);\n` : '';
-  writeFileSync(
-    join(bin, 'tsc'),
-    `#!/usr/bin/env bun
-import { appendFileSync, existsSync } from 'node:fs';
-${guard}appendFileSync(${JSON.stringify(record)}, JSON.stringify({ cwd: process.cwd(), argv: process.argv, databaseUrl: process.env.DATABASE_URL ?? '' }) + '\\n');
-`,
-  );
-  chmodSync(join(bin, 'tsc'), 0o755);
-}
-
 test('a workspace without a check script fails the run, because the root gate refuses it', async () => {
   const { root, remove } = fixture();
   try {
@@ -395,37 +351,6 @@ test('a change checks the workspaces containing it and their dependents; a root 
   expect(names(['apps/web/README.md'])).toEqual([]);
   expect(names(['bun.lock'])).toHaveLength(4);
   expect(names(undefined)).toHaveLength(4);
-});
-
-test('a local Kernel landing reuses the prior dev compiler state and publishes the candidate state', async () => {
-  const { root, remove } = fixture();
-  try {
-    writeWorkspace(root, 'services/kernel', '@fixture/kernel', 'bun pass.ts', {
-      'tsconfig.json': '{ "contentMappers": [] }\n',
-      'pass.ts': `
-const state = process.env.TYPECHECK_BUILD_INFO_FILE;
-if (!state) throw new Error('missing compiler state path');
-const previous = await Bun.file(state).text().catch(() => '');
-await Bun.write('reused', previous.length ? 'yes' : 'no');
-await Bun.write(state, previous + 'state');
-`,
-    });
-    const run = (base: string, candidate: string) =>
-      typecheck({
-        root,
-        changedFiles: ['services/kernel/src/changed.ts'],
-        env: { TYPECHECK_LOCAL: '1', TYPECHECK_DEV_COMMIT: base, TYPECHECK_CANDIDATE_COMMIT: candidate },
-        startDatabase: unusedDatabase(),
-        stdout: collector().stdout,
-      });
-
-    expect(await run('a'.repeat(40), 'b'.repeat(40))).toBe(0);
-    expect(readFileSync(join(root, 'services/kernel/reused'), 'utf8')).toBe('no');
-    expect(await run('b'.repeat(40), 'c'.repeat(40))).toBe(0);
-    expect(readFileSync(join(root, 'services/kernel/reused'), 'utf8')).toBe('yes');
-  } finally {
-    remove();
-  }
 });
 
 test('ordinary compiler cleanup keeps native status; no-diagnostic compiler failures stay infrastructure', async () => {
@@ -554,27 +479,6 @@ test('an admitted run reclaims inactive file pages before mapper compilers and i
   } finally {
     remove();
   }
-});
-
-test('compiler identity includes the Reylo mapper each workspace resolves and the Web workspace manifests', () => {
-  expect(compilerIdentityPaths()).toEqual([
-    'package.json',
-    'bun.lock',
-    'node_modules/typescript/package.json',
-    'services/kernel/package.json',
-    'services/kernel/node_modules/reylo/package.json',
-    'services/kernel/tsconfig.json',
-    'services/kernel/scripts/typecheck.ts',
-    'services/auth/package.json',
-    'services/auth/node_modules/reylo/package.json',
-    'services/auth/tsconfig.json',
-    'services/auth/scripts/database.ts',
-    'apps/web/package.json',
-    'apps/web/node_modules/reylo/package.json',
-    'apps/web/tsconfig.json',
-    'apps/web/tsconfig.scripts.json',
-    'apps/web/scripts/typecheck.ts',
-  ]);
 });
 
 test('an admitted explicit root DATABASE_URL reaches the selected compiler without provisioning a replacement', () => {

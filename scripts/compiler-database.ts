@@ -1,6 +1,6 @@
 // Reylo prepares `.sql` modules against DATABASE_URL. The root typecheck and the Auth check share this
 // preparation so those modules see the kernel schema and the Auth schema.
-// Kernel and Auth helpers load at runtime through a typed dynamic import so control-plane `tsc` does not follow
+// Kernel and Auth helpers load at runtime through a typed dynamic import so the control-plane typecheck does not follow
 // `.sql` modules.
 import { spawn, spawnSync, type SpawnSyncOptions } from 'node:child_process';
 import { createConnection } from 'node:net';

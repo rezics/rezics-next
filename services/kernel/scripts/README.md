@@ -14,13 +14,12 @@
 | `compiler`       | Outer bucket around the nested compiler commands             |
 | `client-emit`    | Optional `--emit-client`, nested in `compiler`               |
 | `typecheck`      | Workspace TypeScript check, nested in `compiler`             |
-| `tsc`            | Workspace `tsc --noEmit`, nested in `compiler`               |
 | `construct`      | `bun run construct`, nested in `compiler`                    |
 | `openapi`        | Optional `--emit-openapi`, nested in `compiler`              |
 | `sql-schema`     | Optional `--emit-schema=` dump from the same database        |
 | `cleanup`        | Remove the one-run container and its volume                  |
 
-Client emit stays before the workspace compiler so tests see source-checked declarations. Client emit, `tsc` and construct share the same migrated database; they do not start a second compiler database. `--emit-client` still runs a declaration compiler and then `tsc --noEmit`; that is the accepted client-publication order, not duplicate preparation.
+Client emit uses tsc to produce declarations before `bun check` checks the entire workspace. Client emit, type checking and construct share a single migrated database.
 
 For artifact generation independently of full project typing, add `--generate-only --emit-client` to the same command.
 This mode compiles the production API declaration roots, constructs the production contract, and emits the requested
@@ -65,7 +64,7 @@ When `REZICS_CHECK_PHASES` is set, stderr also records source HEAD, argv, concur
 
 Observation: the preceding labelled-volume Kernel typecheck on host a recorded 334s command, 324s compiler, 4.6s slot wait, 1.8s rsync, IO full 34% at start, and pre-existing compiler errors. That is an a-host command whose admitted time is mostly the broad compiler bucket; a failed compiler cannot establish a successful full typecheck and does not identify the 10–25 minute host-b symptom. Required-check ledger Kernel typechecks (`bun run --cwd services/kernel typecheck`) on 2026-11-04 used revision `7a651ea717c21e8c659dc7f447d371e556a973d4`, ledger host `remote`, compiler exit 2, command 269–591s and wrapper 330–1375s, with slot wait 4.4–512s. A passing Kernel typecheck on 2026-11-02 (revision `5be89aeae377487d93986e05d0f074321dd149b4`) had command 223s and wrapper 1591s at slot wait 4.6s, so wrapper wall time is not compiler duration. The [compiler placement contract](../../../docs/development/compiler-check-placement.md) records a host-b Kernel typecheck of 362s that returned 0, without nested compiler markers or slice memory/IO.
 
-Cache-aware admission (`3afee00d49` / `b1841e43808feae3d6f1c1f8617bc8ffdde2512f`) is on current dev and is not an ancestor of `main`. `main`'s `scripts/remote-check.ts` blob is `7d324057c430665feaf0c05d75ab1137c4cbe00b`; this tree's blob is `adf74d4a2321dd56bcea95279339f42dfd3c33f4`. Source integration is not live producer identity. Reclaim-stopgap state on the hosts is unobserved. Nested compiler markers exist so a later like-class b-host receipt can separate client emit, `tsc`, construct and OpenAPI without timing assertions. File-cache pressure remains a correlation until that receipt exists. Supermanager handoff: publish the live remote-check producer and confirm or remove the reclaim stopgap; do not treat this outcome as that deployment.
+Cache-aware admission (`3afee00d49` / `b1841e43808feae3d6f1c1f8617bc8ffdde2512f`) is on current dev and is not an ancestor of `main`. `main`'s `scripts/remote-check.ts` blob is `7d324057c430665feaf0c05d75ab1137c4cbe00b`; this tree's blob is `adf74d4a2321dd56bcea95279339f42dfd3c33f4`. Source integration is not live producer identity. Reclaim-stopgap state on the hosts is unobserved. Nested compiler markers exist so a later like-class b-host receipt can separate client emit, type checking, construct and OpenAPI without timing assertions. File-cache pressure remains a correlation until that receipt exists. Supermanager handoff: publish the live remote-check producer and confirm or remove the reclaim stopgap; do not treat this outcome as that deployment.
 
 ## Check quality and tests
 
@@ -83,7 +82,7 @@ Decision: One Kernel check and its permitted rerun report every reached product 
 
 - Touches: one phase-file append per start/end, one optional cgroup `memory.stat` and `io.pressure` read, one `git rev-parse`.
 - Bound: constant in the number of Kernel phases (six outer pairs plus at most five nested compiler pairs).
-- Growth check: `test/scripts/command-phases.test.ts` pins pairing, nested compiler order, failed-`tsc` pairing, observation keys, one-run volume/slice args and a single throwaway database for compiler work.
+- Growth check: `test/scripts/command-phases.test.ts` pins pairing, nested compiler order, failure pairing, observation keys, one-run volume/slice args and a single throwaway database for compiler work.
 
 ## Reylo native engine
 

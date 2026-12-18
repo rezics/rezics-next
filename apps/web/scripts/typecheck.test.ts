@@ -13,8 +13,8 @@ test('the scripts program still runs after a red web program', async () => {
     }),
   ).toBe(2);
   expect(ran).toEqual([
-    ['tsc', '--noEmit', '--runExternalCode', '-p', 'tsconfig.json'],
-    ['tsc', '--noEmit', '--runExternalCode', '-p', 'tsconfig.scripts.json'],
+    ['bun', 'check', '--no-script', '--all', '--no-pretty', '--threads=1', '--runExternalCode', '-p', 'tsconfig.json'],
+    ['bun', 'check', '--no-script', '--all', '--no-pretty', '--runExternalCode', '-p', 'tsconfig.scripts.json'],
   ]);
 });
 

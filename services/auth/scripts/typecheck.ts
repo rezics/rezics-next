@@ -1,3 +1,4 @@
+import { bunCheckArgs } from '../../../scripts/bun-check.ts';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -24,7 +25,7 @@ const kernelDirectory = resolve(directory, '../kernel');
 const label = 'auth typecheck';
 
 async function typecheck(env: NodeJS.ProcessEnv): Promise<number> {
-  const child = Bun.spawn(['tsc', '--noEmit', '--runExternalCode', '-p', 'tsconfig.json'], {
+  const child = Bun.spawn(['bun', ...bunCheckArgs('tsconfig.json', { mapped: true })], {
     cwd: directory,
     env,
     stdin: 'inherit',

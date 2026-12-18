@@ -1,3 +1,4 @@
+import { bunCheckArgs } from '../../../scripts/bun-check.ts';
 import {
   compilerConfigArgs,
   compilerEnvironment,
@@ -16,10 +17,10 @@ import { fileURLToPath } from 'node:url';
 const directory = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const repository = resolve(directory, '../..');
 
-/** Official typecheck and the check gate compile these two programs with the same tsc guidance. */
+/** Both entrypoints use one thread for the Web app because the default exceeded 250 seconds on host B. */
 export const WEB_COMPILER_PROGRAMS = [
-  ['tsc', '--noEmit', '--runExternalCode', '-p', 'tsconfig.json'],
-  ['tsc', '--noEmit', '--runExternalCode', '-p', 'tsconfig.scripts.json'],
+  ['bun', ...bunCheckArgs('tsconfig.json', { mapped: true, threads: 1 })],
+  ['bun', ...bunCheckArgs('tsconfig.scripts.json', { mapped: true })],
 ] as const;
 
 /** Both programs always run; the first nonzero status is kept so a red web program cannot skip the scripts. */

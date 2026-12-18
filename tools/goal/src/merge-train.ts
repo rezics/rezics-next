@@ -602,7 +602,7 @@ function localBranchSettings(mainCheckout: string): { stabilizeBranch?: string; 
 
 const CONTROL_PLANE_PATH = 'tools/goal/';
 // A train worktree lies outside the main checkout with nothing installed: the first control-plane landing on main
-// failed its typecheck with exit 127. The root tests' preloads need the root packages, tsc needs tools/goal's own.
+// failed its typecheck with exit 127. The root tests' preloads need the root packages, Bun check needs tools/goal's own.
 export function controlPlaneChecks(
   policy = defaultPolicy.controlPlane,
   plan?: ControlPlaneCheckPlan,

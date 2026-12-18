@@ -432,11 +432,9 @@ commands, full Kernel checks, browser work, database/container work and commands
 go to a performance-approved check host. Package-script, `--cwd` and ordinary `env` prefixes use the same classification.
 
 The dev train's serial prelanding root typecheck is a bounded placement exception: the train runs it on its local
-landing host, after selecting the changed workspace dependency closure. Kernel's incremental compiler state is copied
-from the base dev commit into a candidate-keyed entry, with the compiler, lockfile, project configuration and both
-Kernel/Auth migration sets in the compatibility key. A passing batch publishes that entry only after the throwaway
-database cleanup succeeds. The batch log reports elapsed seconds and selected workspace count. At three batch sizes,
-the landing acceptance records those durations; this worker did not run that deferred acceptance.
+landing host, after selecting the changed workspace dependency closure. The landing host binds both
+commit IDs and reports the batch duration and workspace count. It reuses the Reylo SQL analysis cache and
+does not require a TypeScript build-info file.
 
 Root typecheck outcomes distinguish compiler diagnostics from infrastructure. Database setup or cleanup failures,
 host loss, timeout and compiler startup without file/line diagnostics produce an infrastructure result; a type failure
@@ -447,7 +445,7 @@ including `scripts/check.test.ts`. Compiler startup without file/line diagnostic
 versions, schema dump mismatch and other infrastructure failures still return that stage and run cleanup.
 
 Kernel typecheck and kernel check command phases are `database-image`, `migrations`, `sql-schema`, `compiler` and
-`cleanup`, written to `REZICS_CHECK_PHASES`. Kernel typecheck nests `client-emit`, `tsc`, `construct` and `openapi`
+`cleanup`, written to `REZICS_CHECK_PHASES`. Kernel typecheck nests `client-emit`, `typecheck`, `construct` and `openapi`
 inside `compiler` so one receipt can split those commands. Slot wait and rsync remain transport-owned and must not be
 folded into those durations. Compare like command/source classes using command phases plus admission `inactive_file` /
 IO pressure; do not treat wrapper wall time as compiler work. Cache-aware admission counts reclaimable file cache as
@@ -465,10 +463,10 @@ facts and a comparable b-host receipt with command/source identity, concurrency,
 and IO pressure, nested phase durations and compiler outcome. The one-run Kernel compiler database uses a labelled
 volume in the run slice, matching kernel check storage.
 
-Auth SQL preparation and Auth tsc have separate command phases. The prepared cache covers Auth SQL and the shared
+Auth SQL preparation and Auth type checking have separate command phases. The prepared cache covers Auth SQL and the shared
 Kernel SQL source set imported by Auth, keyed by the migrated schema, compiler/mapper toolchain, SQL contents and
 database configuration. A compatible Kernel snapshot seeds Auth's private cache; schema or source changes regenerate
-the affected analysis. The database remains owned until tsc exits, and explicit owner Reylo configurations retain
+the affected analysis. The database remains owned until Bun exits, and explicit owner Reylo configurations retain
 their existing behavior.
 
 For the host-a transfer question, use genuine required-check receipts from the deployed class, bound to the deployed
@@ -630,7 +628,9 @@ Use the exact `bun@1.4.5-canary.20261216.1` npm distribution pinned in the root
 `packageManager`, development dependencies and lockfile. Its Linux x64 binary reports
 `1.5.0-canary.1+20acd7811` with `bun --revision` (full revision
 `20acd7811e188bf5ce7e920410a5e76b9d298722`).
-The canary supplies the built-in linter used by the repository.
+The canary supplies the built-in linter and type checker. Use `bun run typecheck` from the root for
+workspace checks. For direct Bun commands use `node_modules/.bin/bun` from the root. An older global
+Bun can dispatch a package's `check` script even when passed `--no-script`.
 
 `bun install --frozen-lockfile` installs this runtime into `node_modules/.bin`.
 The remote runner puts that directory first on `PATH` after installation. The root gate and root typecheck
@@ -694,15 +694,11 @@ checks that the corrected source passes both tools.
 | `packages/ui`            |       5.786 |       2.663 | Identical: zero errors |
 | `services/importer`      |       3.240 |       1.539 | Identical: zero errors |
 
-Keep Kernel, Auth and Web on the shared tsc and Reylo SQL workflow. The pinned Bun accepts
-`--runExternalCode` and loads Reylo for a PostgreSQL query. With content mappers enabled,
-[Bun disables incremental checking](https://bun.com/docs/runtime/check). A minimal SQL project
-passed with both compilers, but only tsc wrote the requested `.tsbuildinfo` file. Kernel landing
-requires that file to publish compiler state. The minimal project does not establish diagnostic
-parity for the full SQL workspaces.
-
-Use tsc for declaration emit, including the Kernel client, and for the generic root fallback when
-a workspace does not explicitly select a checker.
+Kernel, Auth and both Web projects use the repository Bun checker with `--runExternalCode` for Reylo.
+The shared arguments in [bun-check.ts](../../scripts/bun-check.ts) preserve all file diagnostics for the gate.
+[Bun disables incremental checking](https://bun.com/docs/runtime/check) for content mappers. SQL analysis
+has its own schema and query cache. Use Bun for the root fallback and Goal tooling too. Keep tsc for
+declaration emit, configuration inspection and the diagnostic comparison fixture.
 
 ### Lint
 

@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { reyloAnalysisCommand } from './reylo-project.ts';
+import { bunCheckArgs } from '../../../scripts/bun-check.ts';
 import { stackRun } from '../../../scripts/stack-run.ts';
 import { withThrowawayDatabase } from './derived.ts';
 
@@ -60,7 +61,7 @@ async function benchmark() {
       );
       const { DATABASE_URL: _, ...offline } = env;
       const compiler = await command(
-        [join(root, 'node_modules/.bin/tsc'), '--noEmit', '--runExternalCode', '-p', tsconfig],
+        [join(root, 'node_modules/.bin/bun'), ...bunCheckArgs(tsconfig, { mapped: true })],
         workspace,
         { ...offline, REYLO_CONFIG: config },
       );

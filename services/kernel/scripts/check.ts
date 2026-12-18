@@ -1,3 +1,4 @@
+import { bunCheckArgs } from '../../../scripts/bun-check.ts';
 import { spawnSync } from 'node:child_process';
 import { Client } from 'pg';
 import { hostname } from 'node:os';
@@ -503,7 +504,7 @@ export function invokeTypecheck<T>(
   reyloConfig: string,
   invoke: (program: string, args: string[], environment: NodeJS.ProcessEnv) => T,
 ): T {
-  const args = ['--noEmit', '--runExternalCode', '-p', 'tsconfig.json', '--pretty', 'false'];
+  const args = bunCheckArgs('tsconfig.json', { mapped: true });
   const environment = { ...baseEnvironment, REYLO_CONFIG: reyloConfig };
   return invoke(program, args, environment);
 }
@@ -602,7 +603,7 @@ export type QualityCommand = (
   args: string[],
   env: NodeJS.ProcessEnv,
 ) => Promise<CapturedCommand> | CapturedCommand;
-export type QualityPrograms = { tsc: string; lintProgram: string; formatProgram: string };
+export type QualityPrograms = { checker: string; lintProgram: string; formatProgram: string };
 export type QualityOutcome = { diagnostics: string[]; qualityFailures: string[]; compilerOutput: string };
 
 function commandFailed(program: string, args: string[], output: string): string {
@@ -624,7 +625,7 @@ function formatCommandArgs(files: string[] | null): string[] | null {
 /** Owned and global TS/Reylo diagnostics are product failures; an exit with no file/line diagnostic is infrastructure. */
 export function classifyTypecheckResult(result: CapturedCommand, ownedFiles: string[] | null): QualityOutcome {
   if (result.status !== 0 && !hasDiagnosticLine(result.output)) {
-    fail(`tsc exited with status ${result.status} without diagnostics:\n${result.output}`);
+    fail(`bun check exited with status ${result.status} without diagnostics:\n${result.output}`);
   }
   return {
     diagnostics: result.status === 0 ? [] : ownDiagnostics(result.output, ownedFiles),
@@ -712,7 +713,13 @@ export async function runKernelCheckStages(input: KernelCheckStages): Promise<vo
     try {
       const typecheck = await aroundCompiler(() =>
         Promise.resolve(
-          invokeTypecheck(input.programs.tsc, qualityFiles, input.environment, input.reyloConfig, input.captureCommand),
+          invokeTypecheck(
+            input.programs.checker,
+            qualityFiles,
+            input.environment,
+            input.reyloConfig,
+            input.captureCommand,
+          ),
         ),
       );
       const classified = classifyTypecheckResult(typecheck, input.plan.fullQuality ? null : input.ownedFiles);
@@ -1417,7 +1424,7 @@ async function main(): Promise<void> {
   const compilerConfig = reyloConfig;
   const compilerEntriesBefore = reyloEntryCount(compilerConfig);
 
-  const tsc = resolve(directory, '../../node_modules/.bin/tsc');
+  const checker = resolve(directory, '../../node_modules/.bin/bun');
   const oxfmt = resolve(directory, '../../node_modules/.bin/oxfmt');
   let searchUrl: string | undefined;
   const ownedFiles =
@@ -1430,7 +1437,7 @@ async function main(): Promise<void> {
     environment: analysisEnvironment,
     reyloConfig,
     ownedFiles,
-    programs: { tsc, lintProgram: process.execPath, formatProgram: oxfmt },
+    programs: { checker, lintProgram: process.execPath, formatProgram: oxfmt },
     captureCommand: capture,
     productFailures,
     aroundCompiler: async (work) => {

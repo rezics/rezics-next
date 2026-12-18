@@ -11,8 +11,8 @@ export const KERNEL_COMMAND_PHASES = [
   'cleanup',
 ] as const;
 
-/** Nested markers inside `compiler` so one receipt can split client emit, type checking, `tsc`, construct and OpenAPI. */
-export const KERNEL_COMPILER_NESTED_PHASES = ['client-emit', 'typecheck', 'tsc', 'construct', 'openapi'] as const;
+/** Nested markers inside `compiler` so one receipt can split client emit, type checking, construct and OpenAPI. */
+export const KERNEL_COMPILER_NESTED_PHASES = ['client-emit', 'typecheck', 'construct', 'openapi'] as const;
 
 export type KernelCommandPhase = (typeof KERNEL_COMMAND_PHASES)[number];
 

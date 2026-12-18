@@ -710,11 +710,11 @@ The root gate has its own placement rule: it uses the explicit hosts file and su
 
 Auth's standalone typecheck reuses its check's compiler database preparation: one throwaway container receives
 both the kernel and Auth migrations, since Auth's imports also reach kernel SQL. It removes that database after
-tsc exits or fails to start. An explicit `DATABASE_URL` does not bypass placement: it is accepted only inside an
+Bun exits or fails to start. An explicit `DATABASE_URL` does not bypass placement: it is accepted only inside an
 already admitted physical check-host run because credentials cannot be relocated. Outside that run, typecheck exits
 75 before placement. Inside an admitted run, the supplied URL is used and the throwaway database is not started. Auth
 prepares one schema/toolchain/content-keyed Reylo view for Auth SQL and the shared Kernel SQL source set it imports,
-seeding from a compatible Kernel snapshot. The private view and database stay owned through tsc settlement, and SQL
+seeding from a compatible Kernel snapshot. The private view and database stay owned until Bun exits, and SQL
 preparation has its own command phase. Explicit owner `REYLO_CONFIG` and workspace `.reylo.yaml` settings bypass this
 shared-cache path and keep their existing semantics.
 
@@ -724,8 +724,7 @@ never as type errors without diagnostics. A `.sql` file diagnostic with its line
 a `tsconfig.json` diagnostic such as TS18075 is infrastructure. Root, Kernel and Auth report a placed check-host signal or
 infrastructure exit (75, 124, 130, 143) as infrastructure status 75 with its raw status and placement phase.
 Placement, database setup/cleanup and compiler launch exceptions retain their original message and phase; ordinary
-compiler statuses remain native. See [compiler placement](../docs/development/compiler-check-placement.md#execution-failure-classification). The local prelanding cache is copy-on-write from the dev commit to the
-candidate commit and includes compiler, lockfile, Reylo configuration, Kernel/Auth SQL sources and migrations.
+compiler statuses remain native. See [compiler placement](../docs/development/compiler-check-placement.md#execution-failure-classification). Landing checks reuse Reylo SQL analysis independently of Bun type checking.
 
 Native stack setup and launch also consume that Kernel SQL analysis cache through
 `services/auth/scripts/dev-stack-native.ts`. It prepares before native imports, shares the private view with ordinary
@@ -753,8 +752,8 @@ Observation: On 2026-11-05 (UTC), a focused `bun run --cwd services/kernel check
 
 Decision: Web's public typecheck delegates workspace selection, placement and the shared migrated compiler database to
 root; root runs its `typecheck:root` entrypoint so Web compiles with its own Reylo mapper configuration. The official
-typecheck and the check gate both run `tsc --noEmit --runExternalCode` for `tsconfig.json` then `tsconfig.scripts.json`;
-the scripts program still runs after a red web program.
+typecheck and the check gate share the Bun commands in `apps/web/scripts/typecheck.ts`.
+The scripts project runs even when the application reports errors.
 
 Mapper preparation: the Reylo content mapper (`contentMappers` in `apps/web`, `services/kernel`, `services/auth`
 tsconfig files) is resolved by TypeScript 7 from the tsconfig's own directory upward, through the `reylo` link that

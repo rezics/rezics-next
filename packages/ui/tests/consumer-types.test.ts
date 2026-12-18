@@ -8,7 +8,7 @@ const root = join(import.meta.dir, '..');
 // compile under those settings too. Stories and their helpers are only for Storybook and are left out.
 // The shadcn CLI writes code for default optional-property typing and the files are never edited by hand, so the
 // three that do not satisfy `exactOptionalPropertyTypes` (the calendar, the code block and its highlighter) are
-// left out here; the package's own `tsc` run checks them, and a page that imports one needs a task of its own.
+// left out here; the package's own `bun check` run checks them, and a page that imports one needs a task of its own.
 const unstrict = [
   'shadcn/calendar.tsx',
   'shadcn/code-block.tsx',
@@ -33,7 +33,11 @@ test('the package sources type-check under the settings of the apps that import 
         ],
       }),
     );
-    const run = Bun.spawn(['bun', 'x', 'tsc', '--noEmit', '-p', config], { cwd: root, stdout: 'pipe', stderr: 'pipe' });
+    const run = Bun.spawn(['bun', 'check', '--no-script', '--all', '-p', config], {
+      cwd: root,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
     const [stdout, stderr, code] = await Promise.all([
       new Response(run.stdout).text(),
       new Response(run.stderr).text(),

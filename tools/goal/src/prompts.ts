@@ -69,7 +69,7 @@ const OWN_TESTS =
   "After your last edit, run the test files you created or changed once, with the landing's command (`bun test <files>`; services/kernel: `bun run --cwd services/kernel check <files>`; apps/web: `bun apps/web/scripts/focused.ts --private-network -- bun test <files>`), and fix failures you caused.";
 const REGRESSION = `Defer root typecheck and regression suites to landing. ${OWN_TESTS}`;
 const MINIMAL_SESSION_COMMANDS =
-  'Commands that finish locally in under a minute (oxfmt, tsc on tools/goal) still run in the session.';
+  'Commands that finish locally in under a minute (oxfmt, bun check on tools/goal) still run in the session.';
 // The result rule travels with the wrapper result protocol in the footer; the condition body states the check itself.
 const MINIMAL_RESULT =
   'After required checks pass{{task.minimalInfrastructureException}}, commit and return success with `blocker: null`. Summarize completed source and deferred acceptance.';

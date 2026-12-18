@@ -2069,7 +2069,7 @@ split them into a dev task. Without a `target` line it starts from `dev` and lan
 retries in the same session; [cp-sync](#control-plane-on-dev-cp-sync) is its release gate to `main`. `target: main` or
 `target: stabilize` uses the main release path: start from `main`, rebase, format, install, then
 `bun run --cwd tools/goal typecheck` and the Goal tests selected from the final candidate's changed owners.
-Decision: that typecheck is database-free `tsc`. `scripts/compiler-database.ts` loads Kernel/Auth helpers with a typed
+Decision: that typecheck is database-free `bun check --no-script`. `scripts/compiler-database.ts` loads Kernel/Auth helpers with a typed
 dynamic import so the program does not follow `.sql` modules; do not exclude files to hide those errors.
 
 Decision: `launch-smoke.ts` remains the sole executable entry; lazy lifecycle scenarios live in `launch-smoke-scenarios.ts`, bounded evidence/report helpers live in `launch-smoke-evidence.ts`, and the inner child still dispatches through the candidate entry.

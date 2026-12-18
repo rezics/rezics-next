@@ -53,18 +53,20 @@ test('Kernel typecheck reuses SQL analysis, keeps diagnostics, and scopes invali
   mkdirSync(bin, { recursive: true });
   writeFileSync(join(workspace, 'src/first.sql'), 'select 1;\n');
   writeFileSync(join(workspace, 'src/second.sql'), 'select 2;\n');
-  const tsc = join(bin, 'tsc');
+  const bun = join(bin, 'bun');
   writeFileSync(
-    tsc,
-    '#!/bin/sh\n[ -n "$REYLO_CONFIG" ] || exit 9\n[ -z "$DATABASE_URL" ] || exit 9\nprintf \'%s\\n\' \'services/kernel/src/query.ts(12,3): error TS2345: same cold/warm diagnostic\' > "$DIAGNOSTIC_FILE"\nexit 2\n',
+    bun,
+    `#!/bin/sh
+if [ "$1" = scripts/client.ts ]; then
+  [ -n "$DATABASE_URL" ] || exit 9
+  exit 0
+fi
+[ "$1" = check ] && [ -n "$REYLO_CONFIG" ] && [ -z "$DATABASE_URL" ] || exit 9
+printf '%s\\n' 'services/kernel/src/query.ts(12,3): error TS2345: same cold/warm diagnostic' > "$DIAGNOSTIC_FILE"
+exit 2
+`,
   );
-  chmodSync(tsc, 0o755);
-  const emitter = join(bin, 'bun');
-  writeFileSync(
-    emitter,
-    '#!/bin/sh\n[ -n "$DATABASE_URL" ] || exit 9\n[ "$1" = scripts/client.ts ] || exit 9\nexit 0\n',
-  );
-  chmodSync(emitter, 0o755);
+  chmodSync(bun, 0o755);
   let dumps = {
     'db/schema.sql': 'create table first (id integer);',
     'db/access/schema.sql': 'create table second (id integer);',
@@ -167,7 +169,7 @@ test('Kernel typecheck reuses SQL analysis, keeps diagnostics, and scopes invali
         durations[phase!] = (durations[phase!] ?? 0) + (Number(timestamp) - started!);
       }
     }
-    // Emission keeps its database while the following tsc still uses database-free cached analysis.
+    // Emission keeps its database while the following Bun check still uses database-free cached analysis.
     expect((await check(true)).status).toBe(2);
     expect(open.size).toBe(0);
     for (const phase of ['database-image', 'migrations', 'sql-analysis', 'typecheck'])

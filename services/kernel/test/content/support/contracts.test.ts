@@ -26,7 +26,7 @@ import type { SqlBarrier, SqlBoundary, SqlExecution, SqlFaultHook, SqlMatch, Sql
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 function same<T extends true>(..._proof: T[]): void {}
 
-// Checked by tsc, never invoked: factory implementations may own real resources.
+// Checked by Bun, never invoked: factory implementations may own real resources.
 function fixtureContracts(): void {
   same<Equal<typeof createContentSystem, (options: ContentSystemOptions) => Promise<ContentSystem>>>();
   same<

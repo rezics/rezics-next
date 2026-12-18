@@ -33,10 +33,11 @@ root run prepares one database with both schemas, shares it with the selected wo
 consumers finish. Direct Kernel and Auth retain their existing migration, SQL analysis, construct, diagnostic,
 failure-status and cleanup behavior. SQL content mappers and the selected tsconfig are unchanged. A workspace whose tsconfig names a content mapper declares that mapper's package itself, so the mapper resolves from that workspace (Web declares `reylo` 0.12.0 in `devDependencies` only, beside its `contentMappers` entry).
 
-Decision: Web's official typecheck and check gate both execute `tsc --noEmit --runExternalCode` for `tsconfig.json`
-then `tsconfig.scripts.json`. The scripts program still runs after a red web program. The check gate does not
-substitute `bun check --no-script`. Pin with `apps/web/scripts/typecheck.test.ts`. Native, browser and full root
-journeys remain separate acceptance.
+Web's typecheck and check gate share [the Bun commands](../../apps/web/scripts/typecheck.ts).
+Run the application with `--threads=1` and the scripts project with default concurrency, even if the
+application reports errors. On host B at `78743f9bb27bd`, default concurrency exceeded 250 seconds on
+the application. One thread reported the same 68 diagnostic headers as tsc in 94.2 seconds.
+Both projects use `--runExternalCode` and report all diagnostics.
 
 Decision: Web prepares SQL-derived types once per migrated schema with Kernel's immutable Reylo analysis cache, which
 covers the Kernel SQL imported by Web's compiler programs. Both programs share that prepared view; unchanged schema
@@ -73,7 +74,7 @@ it now expects status 75 while retaining the original cleanup assertion. Placeme
 recognizer so they still relocate when the suite itself runs inside a check-host checkout. Composition fixtures that
 call `runOnCheckHost` also inject that recognizer and a fake remote so nested-candidate refusal does not fire against
 the admitted checkout. Compiler diagnostic assertions unset `REZICS_CHECK_PHASES` so observation lines do not mix with
-tsc stderr. Compiler diagnostic/status,
+compiler stderr. Compiler diagnostic/status,
 selection, output and physical admission assertions remain unchanged. Native, browser and full root journeys remain
 separate acceptance; focused execution does not establish them.
 

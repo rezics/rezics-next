@@ -1,23 +1,13 @@
 #!/usr/bin/env bun
 // Typecheck every workspace from the repository root. One throwaway database receives the Kernel and Auth schemas,
 // is shared by mapper-enabled projects, then removed.
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { homedir } from 'node:os';
-import { createHash } from 'node:crypto';
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { keepCompilerStatusAfterCleanup } from './compiler-database.ts';
+import { bunCheckArgs } from './bun-check.ts';
 import { resolveBunCommand } from './gate.ts';
 import { runOnCheckHost, type StackRun } from './stack-run.ts';
 import { recognizeCheckHostRun } from './check-placement.ts';
@@ -86,116 +76,6 @@ export function isLocalTypecheckLanding(env: NodeJS.ProcessEnv): boolean {
     FULL_COMMIT.test(env.TYPECHECK_DEV_COMMIT ?? '') &&
     FULL_COMMIT.test(env.TYPECHECK_CANDIDATE_COMMIT ?? '')
   );
-}
-
-type CompilerState = {
-  file: string;
-  reused: boolean;
-  base: string;
-  candidate: string;
-  publish: () => void;
-  discard: () => void;
-};
-
-/**
- * Mapper, lockfile and workspace identities that must match between local and remote compiler runs. Each workspace
- * that declares the Reylo content mapper resolves `reylo` from its own `node_modules`, so that installed package is the
- * identity; the root has no such link, and naming it hashed nothing for the mapper.
- */
-export function compilerIdentityPaths(): readonly string[] {
-  return [
-    'package.json',
-    'bun.lock',
-    'node_modules/typescript/package.json',
-    'services/kernel/package.json',
-    'services/kernel/node_modules/reylo/package.json',
-    'services/kernel/tsconfig.json',
-    'services/kernel/scripts/typecheck.ts',
-    'services/auth/package.json',
-    'services/auth/node_modules/reylo/package.json',
-    'services/auth/tsconfig.json',
-    'services/auth/scripts/database.ts',
-    'apps/web/package.json',
-    'apps/web/node_modules/reylo/package.json',
-    'apps/web/tsconfig.json',
-    'apps/web/tsconfig.scripts.json',
-    'apps/web/scripts/typecheck.ts',
-  ];
-}
-
-function compilerStateFingerprint(root: string, env: NodeJS.ProcessEnv): string {
-  const files = new Set<string>(compilerIdentityPaths());
-  for (const glob of [
-    'services/kernel/db/**/migrations/*.sql',
-    'services/auth/db/**/migrations/*.sql',
-    'services/kernel/src/**/*.sql',
-    'services/auth/src/**/*.sql',
-  ])
-    for (const file of new Bun.Glob(glob).scanSync({ cwd: root })) files.add(file);
-
-  const hash = createHash('sha256').update(Bun.version).update('\0').update(Bun.revision);
-  const reyloConfig = env.REYLO_CONFIG ?? '';
-  hash.update('\0REYLO_CONFIG\0').update(reyloConfig).update('\0');
-  if (reyloConfig) {
-    const configured = resolve(root, 'services/kernel', reyloConfig);
-    const local = relative(root, configured);
-    if (local !== '..' && !local.startsWith(`..${sep}`) && !isAbsolute(local) && existsSync(configured)) {
-      try {
-        if (statSync(configured).isFile()) files.add(local);
-      } catch {
-        // Compiler config validation reports invalid inputs; this fingerprint only includes readable files.
-      }
-    }
-  }
-  for (const file of [...files].sort()) {
-    const path = join(root, file);
-    if (!existsSync(path)) continue;
-    hash.update(file).update('\0').update(readFileSync(path)).update('\0');
-  }
-  return hash.digest('hex').slice(0, 24);
-}
-
-function prepareCompilerState(
-  root: string,
-  workspaces: readonly Workspace[],
-  env: NodeJS.ProcessEnv,
-): CompilerState | undefined {
-  if (
-    !isLocalTypecheckLanding(env) ||
-    !workspaces.some((workspace) => relative(root, workspace.directory) === 'services/kernel')
-  )
-    return undefined;
-
-  const base = env.TYPECHECK_DEV_COMMIT!;
-  const candidate = env.TYPECHECK_CANDIDATE_COMMIT!;
-  const fingerprint = compilerStateFingerprint(root, env);
-  const stateRoot = join(root, '.temp/typecheck/compiler-state');
-  const source = join(stateRoot, base, fingerprint, 'kernel.tsbuildinfo');
-  const targetDirectory = join(stateRoot, candidate, fingerprint);
-  const target = join(targetDirectory, 'kernel.tsbuildinfo');
-  const runs = join(stateRoot, 'runs');
-  mkdirSync(runs, { recursive: true });
-  const runDirectory = mkdtempSync(join(runs, `${candidate}.`));
-  const file = join(runDirectory, 'kernel.tsbuildinfo');
-  const reused = existsSync(source);
-  if (reused) copyFileSync(source, file);
-
-  return {
-    file,
-    reused,
-    base,
-    candidate,
-    publish() {
-      if (!existsSync(file)) throw new Error('TypeScript did not write incremental compiler state');
-      mkdirSync(targetDirectory, { recursive: true });
-      const temporary = join(targetDirectory, `.kernel.${process.pid}.tmp`);
-      copyFileSync(file, temporary);
-      renameSync(temporary, target);
-    },
-    discard() {
-      rmSync(runDirectory, { recursive: true, force: true });
-    },
-  };
 }
 
 /** Null authorizes execution only in the physical directory of the entrypoint's own source. */
@@ -374,6 +254,11 @@ async function loadWorkspaces(root: string): Promise<Workspace[]> {
     const script = scripts?.typecheck;
     const rootScript = scripts?.['typecheck:root'];
     const directory = join(root, dirname(manifest));
+    const mapped = (
+      await Bun.file(join(directory, 'tsconfig.json'))
+        .text()
+        .catch(() => '')
+    ).includes('"contentMappers"');
     workspaces.push({
       name: name ?? dirname(manifest),
       directory,
@@ -382,18 +267,12 @@ async function loadWorkspaces(root: string): Promise<Workspace[]> {
           ? ['bun', 'run', 'typecheck:root']
           : typeof script === 'string' && script.trim() !== ''
             ? ['bun', 'run', 'typecheck']
-            : [join(root, 'node_modules/.bin/tsc'), '--noEmit', '-p', 'tsconfig.json'],
+            : ['bun', ...bunCheckArgs('tsconfig.json', { mapped })],
       hasCheck: typeof scripts?.check === 'string' && scripts.check.trim() !== '',
       dependencies: Object.entries({ ...dependencies, ...devDependencies, ...peerDependencies })
         .filter(([, version]) => version.startsWith('workspace:'))
         .map(([dependency]) => dependency),
-      needsDatabase:
-        (typeof script === 'string' && script.includes('--runExternalCode')) ||
-        (
-          await Bun.file(join(directory, 'tsconfig.json'))
-            .text()
-            .catch(() => '')
-        ).includes('"contentMappers"'),
+      needsDatabase: mapped || (typeof script === 'string' && script.includes('--runExternalCode')),
     });
   }
   return workspaces;
@@ -530,7 +409,7 @@ function processCgroupDirectory(): string | undefined {
 }
 
 /**
- * Drop inactive file pages in the admitted run cgroup so Kernel tsc is not sharing a 6GiB cap with install cache.
+ * Drop inactive file pages in the admitted run cgroup so the Kernel checker is not sharing a 6GiB cap with install cache.
  * A missing or unwritable `memory.reclaim` is ignored and never fails typecheck.
  */
 export function reclaimAdmittedFileCache(options: FileCacheReclaim = {}): number {
@@ -563,7 +442,6 @@ async function runWorkspaces(
   workspaces: readonly Workspace[],
   env: NodeJS.ProcessEnv,
   write: (chunk: string) => void,
-  state?: CompilerState,
   assertDatabaseReady?: StartedDatabase['assertReady'],
 ): Promise<number> {
   const databaseUrl = env.DATABASE_URL;
@@ -575,11 +453,7 @@ async function runWorkspaces(
   const failures: string[] = [];
   const results: WorkspaceResult[] = [];
   const runOne = async (workspace: Workspace): Promise<WorkspaceResult> => {
-    const workspaceEnv =
-      state && relative(root, workspace.directory) === 'services/kernel'
-        ? { ...childEnv, TYPECHECK_BUILD_INFO_FILE: state.file }
-        : childEnv;
-    const result = await runWorkspace(root, workspace, workspaceEnv);
+    const result = await runWorkspace(root, workspace, childEnv);
     if (result.code === 0) write(result.block);
     else failures.push(result.block);
     results.push(result);
@@ -625,13 +499,11 @@ async function withStartedDatabase(
   startDatabase: () => Promise<StartedDatabase>,
   run: (env: NodeJS.ProcessEnv, assertDatabaseReady?: StartedDatabase['assertReady']) => Promise<number>,
   env: NodeJS.ProcessEnv,
-  state?: CompilerState,
 ): Promise<number> {
   let database: StartedDatabase;
   try {
     database = await startDatabase();
   } catch (error) {
-    state?.discard();
     return infrastructure(
       'root typecheck',
       `compiler database setup could not be proven: ${error instanceof Error ? error.message : String(error)}`,
@@ -664,7 +536,6 @@ async function withStartedDatabase(
         `root typecheck infrastructure failure: compiler database cleanup could not be proven: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
-    state?.discard();
     process.exit(status);
   };
   const onSigint = (): void => abortOwnedCleanup(130);
@@ -695,32 +566,17 @@ async function withStartedDatabase(
     }
   }
   if (failure && cleanupFailure) {
-    state?.discard();
     return infrastructure(
       'root typecheck',
       retainOriginalAndCleanupMessage(failure, cleanupFailure, 'compiler run could not be completed'),
     );
   }
   if (cleanupFailure) {
-    state?.discard();
     return keepCompilerStatusAfterCleanup(result, cleanupFailure, 'root typecheck');
   }
   if (failure) {
-    state?.discard();
     return infrastructure('root typecheck', `compiler run could not be completed: ${failure}`);
   }
-  if (result === 0 && state) {
-    try {
-      state.publish();
-    } catch (error) {
-      state.discard();
-      return infrastructure(
-        'root typecheck',
-        `incremental compiler state could not be committed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-  }
-  state?.discard();
   return result;
 }
 
@@ -761,46 +617,17 @@ export async function typecheck(options: TypecheckOptions = {}): Promise<number>
   if (workspaces.length === 0) {
     return finish(Promise.resolve(0));
   }
-  let state: CompilerState | undefined;
-  try {
-    state = prepareCompilerState(root, workspaces, env);
-  } catch (error) {
-    return infrastructure(
-      'root typecheck',
-      `incremental compiler state could not be prepared: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-  if (state)
-    write(
-      `Kernel incremental state ${state.reused ? 'reused' : 'not found'} for dev ${state.base}; candidate ${state.candidate}.\n`,
-    );
   const run = (env: NodeJS.ProcessEnv, assertDatabaseReady?: StartedDatabase['assertReady']): Promise<number> =>
-    runWorkspaces(root, workspaces, env, write, state, assertDatabaseReady);
-  const completeWithoutDatabase = async (): Promise<number> => {
-    const result = await run(env);
-    if (result === 0 && state) {
-      try {
-        state.publish();
-      } catch (error) {
-        state.discard();
-        return infrastructure(
-          'root typecheck',
-          `incremental compiler state could not be committed: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
-    state?.discard();
-    return result;
-  };
+    runWorkspaces(root, workspaces, env, write, assertDatabaseReady);
   const completeWithDatabase = async (): Promise<number> => {
     if (root !== repository && !options.startDatabase)
       return unavailable('root typecheck', 'database-backed checks require the source checkout root');
-    if (options.startDatabase) return withStartedDatabase(options.startDatabase, run, env, state);
+    if (options.startDatabase) return withStartedDatabase(options.startDatabase, run, env);
     const { prepareCompilerDatabase } = await import('./compiler-database.ts');
-    return withStartedDatabase(prepareCompilerDatabase, run, env, state);
+    return withStartedDatabase(prepareCompilerDatabase, run, env);
   };
   // The compiler database only serves workspaces that type .sql imports; starting it costs most of a minute.
-  if (!workspaces.some((workspace) => workspace.needsDatabase)) return finish(completeWithoutDatabase());
+  if (!workspaces.some((workspace) => workspace.needsDatabase)) return finish(run(env));
   if (localLanding) return finish(completeWithDatabase());
   if (root !== repository && !options.place && !options.recognize)
     return unavailable('root typecheck', 'database-backed checks require the source checkout root');

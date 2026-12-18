@@ -442,18 +442,22 @@ test('admitted argv project configuration survives database preparation without 
   expect(compiled).toBe(true);
 });
 
-test('a tsc failure returns its status and diagnostics without running construct', () => {
+test('a Bun check failure returns its status and diagnostics without running construct', () => {
   const directory = temporaryDirectory();
   const bin = join(directory, 'bin');
   mkdirSync(bin);
-  const tsc = join(bin, 'tsc');
-  writeFileSync(
-    tsc,
-    '#!/bin/sh\nprintf "%s\\n" "src/example.ts(2,3): error TS2322: diagnostic stays exact" >&2\nexit 23\n',
-  );
-  chmodSync(tsc, 0o755);
   const bun = join(bin, 'bun');
-  writeFileSync(bun, `#!/bin/sh\nprintf '%s\\n' "$*" >> ${JSON.stringify(join(directory, 'bun.log'))}\nexit 19\n`);
+  writeFileSync(
+    bun,
+    `#!/bin/sh
+if [ "$1" = check ]; then
+  echo "src/example.ts(2,3): error TS2322: diagnostic stays exact" >&2
+  exit 23
+fi
+echo "$*" >> ${JSON.stringify(join(directory, 'bun.log'))}
+exit 19
+`,
+  );
   chmodSync(bun, 0o755);
   const result = spawnSync(process.execPath, [admittedEntrypoint('kernel', directory)], {
     cwd: repository,
@@ -467,15 +471,15 @@ test('a tsc failure returns its status and diagnostics without running construct
   expect(existsSync(join(directory, 'bun.log'))).toBe(false);
 }, 65_000);
 
-test('construct failure is returned after a successful tsc', () => {
+test('construct failure is returned after Bun check succeeds', () => {
   const directory = temporaryDirectory();
   const bin = join(directory, 'bin');
   mkdirSync(bin);
-  const tsc = join(bin, 'tsc');
-  writeFileSync(tsc, '#!/bin/sh\nexit 0\n');
-  chmodSync(tsc, 0o755);
   const bun = join(bin, 'bun');
-  writeFileSync(bun, `#!/bin/sh\nprintf '%s\\n' "$*" >> ${JSON.stringify(join(directory, 'bun.log'))}\nexit 19\n`);
+  writeFileSync(
+    bun,
+    `#!/bin/sh\n[ "$1" = check ] && exit 0\nprintf '%s\\n' "$*" >> ${JSON.stringify(join(directory, 'bun.log'))}\nexit 19\n`,
+  );
   chmodSync(bun, 0o755);
   const result = spawnSync(process.execPath, [admittedEntrypoint('kernel', directory)], {
     cwd: repository,
@@ -517,7 +521,7 @@ test('without DATABASE_URL, auth uses kernel placement and the host owns its mig
         },
         typecheck: async (databaseEnv) => {
           expect(databaseEnv.DATABASE_URL).toBe('postgres://host.test/auth');
-          events.push('host tsc');
+          events.push('host checker');
           return 23;
         },
       });
@@ -528,7 +532,7 @@ test('without DATABASE_URL, auth uses kernel placement and the host owns its mig
   });
 
   expect(status).toBe(23);
-  expect(events).toEqual(['host database', 'host tsc', 'close']);
+  expect(events).toEqual(['host database', 'host checker', 'close']);
 });
 
 test('admitted auth uses and closes its throwaway database', async () => {
@@ -569,14 +573,14 @@ test('admitted auth uses and closes its throwaway database', async () => {
         expect(env.DATABASE_URL).toBeUndefined();
         expect(env.REYLO_CONFIG).toBe('/private/auth/.reylo.yaml');
         expect(env.PATH).toBe(process.env.PATH);
-        events.push('tsc');
+        events.push('checker');
         return 0;
       },
     },
   );
 
   expect(status).toBe(0);
-  expect(events).toEqual(['database', 'ready', 'sql-analysis', 'tsc', 'dispose-analysis', 'close']);
+  expect(events).toEqual(['database', 'ready', 'sql-analysis', 'checker', 'dispose-analysis', 'close']);
 });
 
 test('admitted auth preserves its explicit database without nested placement or provisioning', async () => {
@@ -598,18 +602,18 @@ test('admitted auth preserves its explicit database without nested placement or 
   expect(status).toBe(0);
 });
 
-test('auth preserves tsc failure status and diagnostic lines with an existing, local or host database', () => {
+test('auth preserves checker failure status and diagnostic lines with an existing, local or host database', () => {
   mkdirSync(join(repository, '.temp'), { recursive: true });
   const directory = mkdtempSync(join(repository, '.temp/auth-typecheck-'));
   temporaryDirectories.push(directory);
-  const tsc = join(directory, 'tsc');
+  const checker = join(directory, 'bun');
   const settled = join(directory, 'cleanup-settled');
   const diagnostic = 'src/example.ts(2,3): error TS2322: diagnostic stays exact\n';
   writeFileSync(
-    tsc,
+    checker,
     `#!/bin/sh\nprintf '%s\\n' '${diagnostic.trimEnd()}'\nprintf '%s\\n' 'compiler stderr' >&2\nexit 23\n`,
   );
-  chmodSync(tsc, 0o755);
+  chmodSync(checker, 0o755);
   const fixture = join(directory, 'run.ts');
   writeFileSync(
     fixture,
@@ -660,7 +664,7 @@ test('a successful auth typecheck on a check host never starts another compiler 
         throw new Error('must not start a database after remote success');
       },
       typecheck: async () => {
-        throw new Error('must not run tsc locally after remote success');
+        throw new Error('must not run the checker locally after remote success');
       },
     },
   );
@@ -668,9 +672,9 @@ test('a successful auth typecheck on a check host never starts another compiler 
   expect(status).toBe(0);
 });
 
-test('auth removes its compiler database when starting tsc fails', async () => {
+test('auth removes its compiler database when Bun check fails to start', async () => {
   const events: string[] = [];
-  const failure = new Error('tsc executable unavailable');
+  const failure = new Error('checker executable unavailable');
   const result = runAuthTypecheck(
     {},
     {
@@ -685,14 +689,14 @@ test('auth removes its compiler database when starting tsc fails', async () => {
         },
       }),
       typecheck: async () => {
-        events.push('tsc');
+        events.push('checker');
         throw failure;
       },
     },
   );
 
   expect(await result).toBe(75);
-  expect(events).toEqual(['tsc', 'removed']);
+  expect(events).toEqual(['checker', 'removed']);
 });
 
 test('A compiler database remains reachable from the actual selected typecheck process until the compiler and kernel construct finish', async () => {
@@ -757,20 +761,17 @@ test('Compiler connection and SQL diagnostic fixtures retain exact output, argv 
   mkdirSync(join(repository, '.temp'), { recursive: true });
   const directory = mkdtempSync(join(repository, '.temp/compiler-diagnostics-'));
   temporaryDirectories.push(directory);
-  const tsc = join(directory, 'tsc');
+  const checker = join(directory, 'bun');
   writeFileSync(
-    tsc,
+    checker,
     `#!/bin/sh
-test "$*" = '--noEmit --runExternalCode -p tsconfig.json' || exit 99
+test "$*" = 'check --no-script --all --no-pretty --runExternalCode -p tsconfig.json' || exit 99
 printf '%s\\n' "$COMPILER_DIAGNOSTIC"
 printf '%s\\n' 'compiler stderr' >&2
 exit 23
 `,
   );
-  chmodSync(tsc, 0o755);
-  const construct = join(directory, 'bun');
-  writeFileSync(construct, '#!/bin/sh\nprintf "%s\\n" "unexpected construct" >&2\nexit 99\n');
-  chmodSync(construct, 0o755);
+  chmodSync(checker, 0o755);
   for (const workspace of ['kernel', 'auth']) {
     for (const diagnostic of [
       'src/access/account-agent-active-page.sql(1,1): error reylo5: CONNECTION_CLOSED at 127.0.0.1:34646/rezics',
@@ -859,7 +860,7 @@ test('direct compiler setup, launch and cleanup failures keep their cause, phase
         };
         const typecheck = async () => {
           compiled++;
-          if (failedPhase === 'compiler') throw new Error('spawn tsc ENOENT');
+          if (failedPhase === 'compiler') throw new Error('spawn checker ENOENT');
           return 23;
         };
         const dependencies = { recognize, typecheck };
@@ -888,7 +889,7 @@ test('direct compiler setup, launch and cleanup failures keep their cause, phase
         expect(diagnostic).toContain(`phase=${failedPhase}`);
         expect(diagnostic).toContain(
           failedPhase === 'compiler'
-            ? 'spawn tsc ENOENT'
+            ? 'spawn checker ENOENT'
             : failedPhase === 'database-setup'
               ? 'docker run ETIMEDOUT'
               : 'docker rm ETIMEDOUT',

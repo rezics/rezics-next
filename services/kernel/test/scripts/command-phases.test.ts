@@ -56,7 +56,7 @@ test('Kernel command phases pair without a duration assertion', async () => {
     'sql-schema',
     'cleanup',
   ]);
-  expect(KERNEL_COMPILER_NESTED_PHASES).toEqual(['client-emit', 'typecheck', 'tsc', 'construct', 'openapi']);
+  expect(KERNEL_COMPILER_NESTED_PHASES).toEqual(['client-emit', 'typecheck', 'construct', 'openapi']);
 });
 
 test('slice memory and IO pressure parse without inventing zeros', () => {
@@ -104,11 +104,7 @@ test('the one-run compiler database stays in the run slice on a labelled volume'
 test('admitted typecheck uses one throwaway database for compiler work and records its phases', async () => {
   const directory = temporaryDirectory();
   const phases = join(directory, 'command-phases.tsv');
-  for (const executable of ['tsc', 'bun']) {
-    const path = join(directory, executable);
-    writeFileSync(path, '#!/bin/sh\nexit 0\n');
-    chmodSync(path, 0o755);
-  }
+  writeExecutable(directory, 'bun', '#!/bin/sh\nexit 0\n');
   let databases = 0;
   const status = await runKernelTypecheck(
     {
@@ -151,8 +147,6 @@ test('admitted typecheck uses one throwaway database for compiler work and recor
     'sql-analysis',
     'compiler',
     'typecheck',
-    'tsc',
-    'tsc',
     'typecheck',
     'construct',
     'construct',
@@ -175,11 +169,10 @@ function writeExecutable(directory: string, name: string, script: string): void 
   chmodSync(path, 0o755);
 }
 
-test('nested compiler markers pair in publication order and skip after a failed tsc', async () => {
+test('nested compiler markers pair in publication order and skip after a failed Bun check', async () => {
   const directory = temporaryDirectory();
   const phases = join(directory, 'command-phases.tsv');
   writeExecutable(directory, 'bun', '#!/bin/sh\nexit 0\n');
-  writeExecutable(directory, 'tsc', '#!/bin/sh\nexit 0\n');
   const env = {
     PATH: `${directory}:${process.env.PATH}`,
     REZICS_CHECK_PHASES: phases,
@@ -200,8 +193,6 @@ test('nested compiler markers pair in publication order and skip after a failed 
     'client-emit',
     'client-emit',
     'typecheck',
-    'tsc',
-    'tsc',
     'typecheck',
     'construct',
     'construct',
@@ -210,15 +201,13 @@ test('nested compiler markers pair in publication order and skip after a failed 
     'compiler',
   ]);
   writeFileSync(phases, '');
-  writeExecutable(directory, 'tsc', '#!/bin/sh\nexit 2\n');
+  writeExecutable(directory, 'bun', '#!/bin/sh\nexit 2\n');
   expect(await runKernelTypecheck({ ...env, REZICS_CHECK_PHASES: phases }, dependencies, [])).toBe(2);
   expect(phaseNames(phases)).toEqual([
     'sql-analysis',
     'sql-analysis',
     'compiler',
     'typecheck',
-    'tsc',
-    'tsc',
     'typecheck',
     'compiler',
   ]);

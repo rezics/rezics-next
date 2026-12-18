@@ -373,8 +373,8 @@ test('root composes both real direct wrappers and their SQL/construct commands a
   const f = fixture();
   const bin = join(f.root, 'bin');
   mkdirSync(bin);
-  for (const executable of ['tsc', 'bun']) {
-    const path = join(bin, executable);
+  {
+    const path = join(bin, 'bun');
     writeFileSync(
       path,
       `#!${process.execPath}
@@ -382,10 +382,9 @@ import assert from 'node:assert/strict';
 import { appendFileSync, existsSync } from 'node:fs';
 assert.equal(existsSync(${JSON.stringify(join(f.root, 'alive'))}), true);
 assert.equal(process.env.DATABASE_URL, 'postgres://fixture/shared');
-assert.deepEqual(process.argv.slice(2), ${JSON.stringify(
-        executable === 'tsc' ? ['--noEmit', '--runExternalCode', '-p', 'tsconfig.json'] : ['run', 'construct'],
-      )});
-appendFileSync(${JSON.stringify(join(f.root, 'commands'))}, ${JSON.stringify(executable)} + '\\n');
+const args = process.argv.slice(2);
+assert.deepEqual(args, args[0] === 'check' ? ['check', '--no-script', '--all', '--no-pretty', '--runExternalCode', '-p', 'tsconfig.json'] : ['run', 'construct']);
+appendFileSync(${JSON.stringify(join(f.root, 'commands'))}, args[0] + '\\n');
 `,
     );
     chmodSync(path, 0o755);
@@ -426,7 +425,7 @@ process.exit(await run${workspace === 'kernel' ? 'Kernel' : 'Auth'}Typecheck(pro
     }),
   ).toBe(0);
   expect(f.events).toEqual(['database', 'cleanup']);
-  expect(readFileSync(join(f.root, 'commands'), 'utf8').trim().split('\n').sort()).toEqual(['bun', 'tsc', 'tsc']);
+  expect(readFileSync(join(f.root, 'commands'), 'utf8').trim().split('\n').sort()).toEqual(['check', 'check', 'run']);
 });
 
 test('real placement composes configured performance hosts, selected argv, native refusal and cancellation without replay', async () => {

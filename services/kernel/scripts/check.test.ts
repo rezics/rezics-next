@@ -88,7 +88,7 @@ test('Kernel tests-only reaches native setup and tests without compiler lint or 
     environment: {},
     reyloConfig: 'unused',
     ownedFiles: [],
-    programs: { tsc: 'unused', lintProgram: 'unused', formatProgram: 'unused' },
+    programs: { checker: 'unused', lintProgram: 'unused', formatProgram: 'unused' },
     captureCommand: async () => {
       throw new Error('quality command must not run');
     },
@@ -482,7 +482,7 @@ test('a focused check compiles on the host analysis: a statement is analysed onc
     try {
       // The compiler reads the host analysis offline: its project names no database, so every statement is an entry.
       const diagnostics = invokeTypecheck(
-        'tsc',
+        'checker',
         null,
         prepared.environment,
         prepared.environment.REYLO_CONFIG!,
@@ -577,13 +577,13 @@ function writeExecutable(path: string, source: string): void {
 }
 
 function checkStageFixture(options: {
-  tscStatus: number;
-  tscOutput: string;
+  checkerStatus: number;
+  checkerOutput: string;
   lintStatus?: number;
   formatStatus?: number;
 }): {
   directory: string;
-  programs: { tsc: string; lintProgram: string; formatProgram: string };
+  programs: { checker: string; lintProgram: string; formatProgram: string };
   ran: string;
   pass: string;
   fail: string;
@@ -593,16 +593,16 @@ function checkStageFixture(options: {
   mkdirSync(temporary, { recursive: true });
   const directory = mkdtempSync(resolve(temporary, 'kernel-check-stages-'));
   const ran = join(directory, 'ran.log');
-  const tsc = join(directory, 'tsc');
+  const checker = join(directory, 'checker');
   const lintProgram = join(directory, 'lint');
   const formatProgram = join(directory, 'format');
   writeExecutable(
-    tsc,
+    checker,
     `#!/bin/sh
-printf 'tsc\\n' >> "$KERNEL_CHECK_RAN"
+printf 'checker\\n' >> "$KERNEL_CHECK_RAN"
 cat <<'EOF'
-${options.tscOutput}EOF
-exit ${options.tscStatus}
+${options.checkerOutput}EOF
+exit ${options.checkerStatus}
 `,
   );
   writeExecutable(
@@ -639,7 +639,7 @@ test('fails', () => expect(1).toBe(2));
   );
   return {
     directory,
-    programs: { tsc, lintProgram, formatProgram },
+    programs: { checker, lintProgram, formatProgram },
     ran,
     pass: 'pass.test.ts',
     fail: 'fail.test.ts',
@@ -676,7 +676,7 @@ function extensionPolicyMessage(root: string): string {
 }
 
 test('one selected check runs every test after owned TS, Reylo, lint, format and module CREATE EXTENSION failures, then fails once with diagnostics and failed files', async () => {
-  const fixture = checkStageFixture({ tscStatus: 2, tscOutput: COMBINED_DIAGNOSTICS });
+  const fixture = checkStageFixture({ checkerStatus: 2, checkerOutput: COMBINED_DIAGNOSTICS });
   const phases: string[] = [];
   const env = { ...process.env, KERNEL_CHECK_RAN: fixture.ran };
   writeModuleTree(fixture.directory, {
@@ -717,7 +717,7 @@ test('one selected check runs every test after owned TS, Reylo, lint, format and
   } finally {
     const log = existsSync(fixture.ran) ? readFileSync(fixture.ran, 'utf8') : '';
     fixture.dispose();
-    expect(log).toContain('tsc');
+    expect(log).toContain('checker');
     expect(log).toContain('lint');
     expect(log).toContain('format');
     expect(log).toContain('pass.test.ts');
@@ -738,22 +738,37 @@ test('one selected check runs every test after owned TS, Reylo, lint, format and
 });
 
 test('selected type-only and test-only failures, foreign Reylo success, full-module diagnostics and infrastructure stop at the failing stage', async () => {
-  const typeOnly = checkStageFixture({ tscStatus: 2, tscOutput: COMBINED_DIAGNOSTICS, lintStatus: 0, formatStatus: 0 });
-  const testOnly = checkStageFixture({ tscStatus: 0, tscOutput: '', lintStatus: 0, formatStatus: 0 });
+  const typeOnly = checkStageFixture({
+    checkerStatus: 2,
+    checkerOutput: COMBINED_DIAGNOSTICS,
+    lintStatus: 0,
+    formatStatus: 0,
+  });
+  const testOnly = checkStageFixture({ checkerStatus: 0, checkerOutput: '', lintStatus: 0, formatStatus: 0 });
   const foreign = checkStageFixture({
-    tscStatus: 2,
-    tscOutput: 'src/foreign.sql(4,1): error reylo14: relation "other" does not exist\n',
+    checkerStatus: 2,
+    checkerOutput: 'src/foreign.sql(4,1): error reylo14: relation "other" does not exist\n',
     lintStatus: 0,
     formatStatus: 0,
   });
-  const full = checkStageFixture({ tscStatus: 2, tscOutput: COMBINED_DIAGNOSTICS, lintStatus: 0, formatStatus: 0 });
+  const full = checkStageFixture({
+    checkerStatus: 2,
+    checkerOutput: COMBINED_DIAGNOSTICS,
+    lintStatus: 0,
+    formatStatus: 0,
+  });
   const crashed = checkStageFixture({
-    tscStatus: 2,
-    tscOutput: 'fatal: compiler crashed\n',
+    checkerStatus: 2,
+    checkerOutput: 'fatal: compiler crashed\n',
     lintStatus: 0,
     formatStatus: 0,
   });
-  const search = checkStageFixture({ tscStatus: 2, tscOutput: COMBINED_DIAGNOSTICS, lintStatus: 0, formatStatus: 0 });
+  const search = checkStageFixture({
+    checkerStatus: 2,
+    checkerOutput: COMBINED_DIAGNOSTICS,
+    lintStatus: 0,
+    formatStatus: 0,
+  });
   try {
     const typeEnv = { ...process.env, KERNEL_CHECK_RAN: typeOnly.ran };
     let typeFailure = '';
@@ -833,7 +848,7 @@ test('selected type-only and test-only failures, foreign Reylo success, full-mod
         },
       }),
     ).rejects.toThrow(
-      /Module migrations must not create extensions[\s\S]*tsc exited with status 2 without diagnostics/,
+      /Module migrations must not create extensions[\s\S]*bun check exited with status 2 without diagnostics/,
     );
     expect(testsRan).toBe(false);
     expect(readFileSync(crashed.ran, 'utf8')).not.toContain('lint');

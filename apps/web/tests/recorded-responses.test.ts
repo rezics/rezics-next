@@ -206,7 +206,7 @@ test('each recorded JSON response type-checks against the kernel client', async 
       files: [module],
     }),
   );
-  const run = await command([join(root, 'node_modules/.bin/tsc'), '--noEmit', '-p', config]);
+  const run = await command([join(root, 'node_modules/.bin/bun'), 'check', '--no-script', '--all', '-p', config]);
   expect(run.code, run.output).toBe(0);
   expect(files, 'a successful empty compilation does not cover the recorded page responses').toEqual(
     expect.arrayContaining([

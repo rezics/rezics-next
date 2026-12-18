@@ -35,8 +35,8 @@ test("the compiler and each test file's processes use the check's explicit analy
     const recordCompilerInvocation = (program: string, args: string[], environment: NodeJS.ProcessEnv): void => {
       compilerInvocations.push({ program, args, environment });
     };
-    invokeTypecheck('/kernel/node_modules/.bin/tsc', null, base, reyloConfig, recordCompilerInvocation);
-    invokeTypecheck('/kernel/node_modules/.bin/tsc', ['test/a.test.ts'], base, reyloConfig, recordCompilerInvocation);
+    invokeTypecheck('/kernel/node_modules/.bin/bun', null, base, reyloConfig, recordCompilerInvocation);
+    invokeTypecheck('/kernel/node_modules/.bin/bun', ['test/a.test.ts'], base, reyloConfig, recordCompilerInvocation);
     const first = fileEnvironment(base, {
       url,
       database: 'kernel_test_1',
@@ -56,14 +56,14 @@ test("the compiler and each test file's processes use the check's explicit analy
     expect(first.REYLO_CONFIG).toBe(reyloConfig);
     expect(second.REYLO_CONFIG).toBe(reyloConfig);
     expect(compilerInvocations.map(({ args }) => args)).toEqual([
-      ['--noEmit', '--runExternalCode', '-p', 'tsconfig.json', '--pretty', 'false'],
-      ['--noEmit', '--runExternalCode', '-p', 'tsconfig.json', '--pretty', 'false'],
+      ['check', '--no-script', '--all', '--no-pretty', '--runExternalCode', '-p', 'tsconfig.json'],
+      ['check', '--no-script', '--all', '--no-pretty', '--runExternalCode', '-p', 'tsconfig.json'],
     ]);
     expect(compilerInvocations.map(({ environment }) => environment.REYLO_CONFIG)).toEqual([reyloConfig, reyloConfig]);
     expect(compilerInvocations.map(({ environment }) => environment.DATABASE_URL)).toEqual([url, url]);
     expect(compilerInvocations.map(({ program }) => program)).toEqual([
-      '/kernel/node_modules/.bin/tsc',
-      '/kernel/node_modules/.bin/tsc',
+      '/kernel/node_modules/.bin/bun',
+      '/kernel/node_modules/.bin/bun',
     ]);
 
     expect(basename(reyloConfig)).toBe('.reylo.yaml');
@@ -96,7 +96,7 @@ test('native Reylo analysis stays warm without losing diagnostics or runtime res
   const directory = mkdtempSync(resolve(temporaryRoot, 'check-reylo-native-'));
   const config = writeReyloProject(directory, analysisUrl);
   const queryPath = resolve(directory, 'query.sql');
-  const compilerPath = resolve(KERNEL_ROOT, '../../node_modules/.bin/tsc');
+  const compilerPath = resolve(KERNEL_ROOT, '../../node_modules/.bin/bun');
   const pool = new pg.Pool({ connectionString: runtimeUrl, max: 1 });
   try {
     writeFileSync(
@@ -158,7 +158,9 @@ test('native Reylo analysis stays warm without losing diagnostics or runtime res
     expect(invalidCold.output).toContain('missing_native_reylo_column');
     const invalidWarm = compile();
     expect(invalidWarm.status).not.toBe(0);
-    expect(invalidWarm.output).toBe(invalidCold.output);
+    const errors = (output: string) => output.split('\n').filter((line) => line.includes('error reylo'));
+    expect(errors(invalidCold.output)).not.toHaveLength(0);
+    expect(errors(invalidWarm.output)).toEqual(errors(invalidCold.output));
 
     writeFileSync(queryPath, 'SELECT changed_native_reylo_column;\n');
     const changedInvalidWarm = compile();

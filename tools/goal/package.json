@@ -7,10 +7,10 @@
     "goal": "src/cli.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p .",
+    "typecheck": "../../node_modules/.bin/bun check --no-script --all -p tsconfig.json",
     "test": "bun scripts/test-timings.ts",
     "test:fast": "bun scripts/test-timings.ts --fast",
-    "check": "tsc -p . && bun scripts/test-timings.ts"
+    "check": "bun run typecheck && bun scripts/test-timings.ts"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",

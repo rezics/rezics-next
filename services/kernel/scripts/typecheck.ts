@@ -1,3 +1,4 @@
+import { bunCheckArgs } from '../../../scripts/bun-check.ts';
 import { statSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +41,7 @@ function returnedPaths(
   const projectDirectory = env.REYLO_CONFIG ? dirname(resolve(directory, env.REYLO_CONFIG)) : directory;
   if (workspacePath(resolve(projectDirectory, 'reylo/.cache')) === undefined) return undefined;
 
-  // tsc, construct and optional client emission consume the compiler's `reylo/.cache/`
+  // Bun check, construct and optional client emission consume the compiler's `reylo/.cache/`
   // analyses before placement returns. The caller consumes only their status and
   // requested generated outputs. Release analyses are generated separately by analyse.ts;
   // returning this cache would recursively include entries from unrelated databases/runs.
@@ -96,7 +97,6 @@ async function typecheck(
   prepareSqlAnalysis: typeof prepareReyloAnalysisCache = prepareReyloAnalysisCache,
   generationOnly = false,
 ): Promise<number> {
-  const incremental = localCompilerStateArgs(env);
   const analysis = await withCommandPhase('sql-analysis', () => prepareSqlAnalysis(env), env);
   if (analysis.available)
     process.stdout.write(
@@ -121,17 +121,12 @@ async function typecheck(
         // Artifact publication checks production API roots in client.ts. Full project typing also
         // includes tests and operator scripts, and remains a separate command when generating only.
         if (!generationOnly) {
-          const tsc = await withCommandPhase(
+          const status = await compilerCommand(
             'typecheck',
-            () =>
-              compilerCommand(
-                'tsc',
-                ['tsc', '--noEmit', ...incremental, '--runExternalCode', '-p', 'tsconfig.json'],
-                typecheckEnv,
-              ),
-            env,
+            ['bun', ...bunCheckArgs('tsconfig.json', { mapped: true })],
+            typecheckEnv,
           );
-          if (tsc !== 0) return tsc;
+          if (status !== 0) return status;
         }
         const constructed = await compilerCommand('construct', ['bun', 'run', 'construct'], compilerEnv);
         if (constructed !== 0) return constructed;
@@ -165,15 +160,6 @@ async function typecheck(
     );
   }
   return 0;
-}
-
-function localCompilerStateArgs(env: NodeJS.ProcessEnv): string[] {
-  if (!isLocalTypecheckLanding(env)) return [];
-  const file = env.TYPECHECK_BUILD_INFO_FILE;
-  const allowed = `${resolve(repository, '.temp/typecheck/compiler-state/runs')}${sep}`;
-  const stateFile = file ? resolve(file) : '';
-  if (!stateFile.startsWith(allowed)) throw new Error('Local landing typecheck has no safe compiler state file');
-  return ['--incremental', '--tsBuildInfoFile', stateFile];
 }
 
 export async function runKernelTypecheck(
