@@ -11,6 +11,8 @@ export type InlineSpoilerBlurProps = {
   /** Admitted plain text only. Rich children and their resources stay unmounted while concealed. */
   preview?: string;
   initialRevealed?: boolean;
+  /** Add a compact hide button after the revealed passage. By default it stays open for this reading. */
+  allowRehide?: boolean;
   onRevealedChange?: (revealed: boolean) => void;
   /** Restore a reader's active passage if its renderer replaces the inline tree. */
   restoreFocus?: boolean;
@@ -25,6 +27,7 @@ export function InlineSpoilerBlur({
   hideLabel,
   preview,
   initialRevealed = false,
+  allowRehide = false,
   onRevealedChange,
   restoreFocus = false,
   concealedClassName,
@@ -88,7 +91,7 @@ export function InlineSpoilerBlur({
     <>
       <span
         ref={passage}
-        id={id}
+        id={allowRehide ? id : undefined}
         data-slot="inline-spoiler-blur"
         data-state="revealed"
         tabIndex={-1}
@@ -96,20 +99,22 @@ export function InlineSpoilerBlur({
       >
         {children}
       </span>
-      <Button
-        data-slot="inline-spoiler-blur-hide"
-        type="button"
-        variant="link"
-        size="icon-xs"
-        title={hideLabel}
-        aria-label={hideLabel}
-        aria-expanded={true}
-        aria-controls={id}
-        className="ms-0.5 cursor-pointer align-middle text-muted-foreground hover:bg-muted hover:text-foreground"
-        onClick={toggle}
-      >
-        <EyeOffIcon aria-hidden className="pointer-events-none size-3.5" />
-      </Button>
+      {allowRehide && (
+        <Button
+          data-slot="inline-spoiler-blur-hide"
+          type="button"
+          variant="link"
+          size="icon-xs"
+          title={hideLabel}
+          aria-label={hideLabel}
+          aria-expanded={true}
+          aria-controls={id}
+          className="ms-0.5 cursor-pointer align-middle text-muted-foreground hover:bg-muted hover:text-foreground"
+          onClick={toggle}
+        >
+          <EyeOffIcon aria-hidden className="pointer-events-none size-3.5" />
+        </Button>
+      )}
     </>
   );
 }

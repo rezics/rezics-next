@@ -19,8 +19,11 @@ editor dependency or re-exports. Preference consumers may import the pure leaf w
 
 `DocumentSpoiler` uses `InlineSpoilerBlur` from `@rezics/ui/inline-spoiler-blur`. Concealed text is present as a
 blurred, inert preview. Links, mentions and extension renderers mount only after activation. The reader focuses
-the revealed passage and provides a trailing eye button to hide it again. Supply localized `revealSpoiler` and
-`hideSpoiler` labels through `DocumentBody`.
+the revealed passage, which stays visible for the current visit with no extra button in the text.
+
+Set `allowRehide` on `DocumentSpoiler` or `DocumentBody` to offer a compact eye button immediately after the
+passage. The document setting also applies inside footnotes. Supply localized `revealSpoiler` and `hideSpoiler`
+labels through `DocumentBody`. Supplying a label alone leaves the default behavior unchanged.
 
 Use the complete set from `onDisclosureChange` for reading tools. Hiding a mark removes its index. A footnote
 appears only while at least one reference is visible, including in detached notes. Hiding its last visible

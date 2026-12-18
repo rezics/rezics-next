@@ -262,7 +262,7 @@ export const InlineSpoiler: Story = {
     await expectConcealed(button, secret, canvasElement);
     await userEvent.click(button);
     await expectRevealed(canvas, secret, canvasElement);
-    expect(canvas.queryByRole('button', { name: 'Reveal spoiler' })).toBeNull();
+    expect(canvas.queryByRole('button')).toBeNull();
   },
 };
 
@@ -296,11 +296,12 @@ export const TwoSpoilers: Story = {
     await expect(traitor).toHaveAttribute('aria-expanded', 'false');
     expect(unreadable(secretOf(traitor, 'the traitor'))).toBe(true);
 
-    traitor.focus();
+    await userEvent.tab();
+    await expect(traitor).toHaveFocus();
     await userEvent.keyboard(' ');
     await expectRevealed(canvas, 'the traitor', canvasElement);
     await expect(canvas.getByText('the ending')).toBeVisible();
-    expect(canvas.queryAllByRole('button', { name: 'Reveal spoiler' })).toHaveLength(0);
+    expect(canvas.queryAllByRole('button')).toHaveLength(0);
   },
 };
 
@@ -317,6 +318,7 @@ export const LocalizedLabel: Story = {
       },
     ]),
     labels: { revealSpoiler: 'ネタバレを表示', hideSpoiler: 'ネタバレを隠す' },
+    allowRehide: true,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
