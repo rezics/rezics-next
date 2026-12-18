@@ -320,20 +320,19 @@ test('spoiler gating hides the complete association and withheld targets disclos
     )!;
     expect(reveal.title).toBe(m.character_identity_visit_reveal({}, locale));
     expect(reveal.querySelector('svg')).toBeNull();
-    expect(reveal.parentElement?.querySelector('[inert][aria-hidden="true"]')).not.toBeNull();
+    const association = reveal.closest('[data-slot="spoiler-blur"]')!;
+    expect(association.querySelector('[inert][aria-hidden="true"]')).not.toBeNull();
     reveal.focus();
     await act(async () => reveal.click());
     expect(host.textContent).toContain('Secret identity, must stay hidden');
     expect(host.textContent).toContain(m.character_identity_visit_withheld({}, locale));
     expect(host.innerHTML).not.toContain(withheld);
-    expect(reveal.getAttribute('aria-expanded')).toBe('true');
-    expect(reveal.getAttribute('aria-label')).toBe(m.subject_spoiler_hide({}, locale));
-    expect(reveal.querySelector('svg')).not.toBeNull();
-    await act(async () => reveal.click());
-    expect(host.ownerDocument.activeElement).toBe(reveal);
-    expect(reveal.getAttribute('aria-expanded')).toBe('false');
-    expect(host.innerHTML).not.toContain(id(8));
-    expect(host.innerHTML).not.toContain(withheld);
+    expect(association.getAttribute('data-state')).toBe('revealed');
+    expect(association.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
+    const content = association.querySelector('[data-slot="spoiler-blur-content"]')!;
+    expect(content.hasAttribute('inert')).toBe(false);
+    expect(content.hasAttribute('aria-hidden')).toBe(false);
+    expect(host.ownerDocument.activeElement).toBe(content);
   });
 });
 

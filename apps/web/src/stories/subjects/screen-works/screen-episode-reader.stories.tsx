@@ -133,17 +133,14 @@ export const SpoilerChoice: Story = {
     toggle.focus();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByRole('link', { name: title })).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.screen_episode_reader_inspect() }));
-    await expect(canvas.getByRole('button', { name: m.screen_episode_reader_hide_evidence() })).toBeVisible();
-    await userEvent.click(toggle);
-    await expect(toggle).toHaveFocus();
-    await expect(canvas.queryByRole('link', { name: title })).toBeNull();
-    await userEvent.keyboard('{Enter}');
-    await expect(canvas.getByRole('button', { name: m.screen_episode_reader_inspect() })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    await userEvent.click(toggle);
+    await expect(canvasElement.querySelector('[data-slot="spoiler-blur-content"]')).toHaveFocus();
+    await expect(canvasElement.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
+    const inspect = canvas.getByRole('button', { name: m.screen_episode_reader_inspect() });
+    await userEvent.click(inspect);
+    await expect(inspect).toHaveAccessibleName(m.screen_episode_reader_hide_evidence());
+    await userEvent.click(inspect);
+    await expect(inspect).toHaveAttribute('aria-expanded', 'false');
+    await expect(canvas.getByRole('link', { name: title })).toBeVisible();
   },
 };
 

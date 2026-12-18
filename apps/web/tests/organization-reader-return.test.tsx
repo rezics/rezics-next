@@ -287,9 +287,9 @@ test('explicit spoiler reveals and concealed identities never survive equal succ
     expect(host.textContent).not.toContain('Private historical assertion');
     await click(m.subject_spoiler_show());
     expect(host.textContent).toContain('Private historical assertion');
-    await click(m.subject_spoiler_hide());
-    expect(host.textContent).not.toContain('Private historical assertion');
-    await click(m.subject_spoiler_show());
+    expect(host.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
+    await show(a);
+    expect(host.textContent).toContain('Private historical assertion');
     await click(m.organization_reader_inspect());
     const correction = host.querySelector('[role="region"] a')!;
     preferences = { spoilerLevel: 1, suitability: 'show' };
