@@ -25,6 +25,7 @@ export {
   defineRegistry,
   platformRegistry,
 } from './registry.ts';
+export { subjectStreams, selectSubjectStream, type SubjectStream, type SubjectStreams } from './subject-streams.ts';
 export { PAGE_GLOBAL_CONTEXT, LITERARY_REVIEW_PREVIEW_LIMIT, literaryReaderType } from './page-context.ts';
 export { curie, href, localizedText, plainText } from './strings.ts';
 export { PLAIN_TEXT } from './string-patterns.ts';
@@ -67,6 +68,8 @@ export {
   PageContinuationError,
   PageReadLimitError,
   planReads,
+  projectCreditDirectory,
+  singleCreditStream,
   readCost,
   shownProperties,
   walkStructuralContent,

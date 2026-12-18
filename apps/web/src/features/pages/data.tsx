@@ -316,6 +316,7 @@ type Creator = {
 
 /** The properties that name a subject's principal creators, in the order the first one present is used. */
 const CREATOR_PROPERTIES = ['schema:author', 'schema:creator', 'schema:director', 'schema:musicBy'];
+const SOFTWARE_CREATOR_PROPERTIES = ['wdt:P178', 'schema:author'];
 const BOOK_FACT_PROPERTIES = ['wdt:P179', 'wdt:P7937', 'schema:keywords', 'schema:wordCount', 'schema:character'];
 const BOOK_EDITION_FACT_PROPERTIES = ['schema:keywords', 'schema:numberOfPages', 'schema:isbn'];
 const DATE_PROPERTIES = ['schema:datePublished', 'schema:startDate', 'schema:dateCreated'];
@@ -612,6 +613,18 @@ function subjectHeader(
       </BookOverviewLead>
     );
   }
+  const byline =
+    creators.length > 0 ? (
+      <>
+        {creators.map((creator, index) => (
+          <span key={creator.id}>
+            {index > 0 && ', '}
+            {creator.node}
+          </span>
+        ))}
+        {creators[0]?.role?.text && <span lang={creators[0].role.lang}> ({creators[0].role.text})</span>}
+      </>
+    ) : null;
   if (software) {
     return (
       <header
@@ -631,16 +644,7 @@ function subjectHeader(
           >
             {title}
           </h1>
-          <SoftwareDeveloperLine subject={subject.id}>
-            {creators.length > 0
-              ? creators.map((creator, index) => (
-                  <span key={creator.id}>
-                    {index > 0 && ', '}
-                    {creator.node}
-                  </span>
-                ))
-              : null}
-          </SoftwareDeveloperLine>
+          <SoftwareDeveloperLine subject={subject.id}>{byline}</SoftwareDeveloperLine>
           <SoftwareSecondaryActions locale={options.locale}>{headerActions}</SoftwareSecondaryActions>
         </div>
         <div
@@ -726,14 +730,9 @@ function subjectHeader(
               <MetaLine items={facts} />
             </p>
           )}
-          {creators.length > 0 && (
+          {byline && (
             <p data-slot="subject-creators" className="text-sm font-medium">
-              {creators.map((creator, index) => (
-                <span key={creator.id}>
-                  {index > 0 && ', '}
-                  {creator.node}
-                </span>
-              ))}
+              {byline}
             </p>
           )}
           {options.subject === subject.id && <WorkRatingHeadline locale={options.locale} />}
@@ -804,6 +803,8 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
     const value: unknown = Reflect.get(read.subject, 'sourceRecords');
     return Array.isArray(value) ? value : [];
   })();
+  const software = read.subject.type === 'schema:SoftwareApplication' || read.subject.type === 'rezics:SoftwareRelease';
+  const creatorProperties = software ? SOFTWARE_CREATOR_PROPERTIES : CREATOR_PROPERTIES;
   const named: Record<string, Creator[]> = {};
   const dates: Record<string, ReactNode> = {};
   const bookForms: string[] = [];
@@ -902,16 +903,18 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       const content = snakValue?.type === 'value' ? snakValue.content : undefined;
       if (!gated) {
         if (snakValue) evidence.push(...sourceFact(statement, read.related, labelFor, true));
-        if (CREATOR_PROPERTIES.includes(property) && statement.property.data_type === 'wikibase-item') {
+        if (creatorProperties.includes(property) && statement.property.data_type === 'wikibase-item') {
           if (typeof content === 'string') {
             const entry = Object.hasOwn(read.related, content) ? read.related[content] : undefined;
             const id = entry?.redirect ?? content;
             const name = pageText(entry?.labels, options.locale).text;
-            (named[property] ??= []).push({
-              id,
-              name,
-              node: itemLink(id, entry?.labels, options),
-            });
+            if (!software || name)
+              (named[property] ??= []).push({
+                id: statement.id,
+                ...(software ? { role: labelFor(property) } : {}),
+                name,
+                node: itemLink(id, entry?.labels, options),
+              });
           }
         }
         if (options.bookLead && statement.rank !== 'deprecated') {
@@ -1158,7 +1161,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
   const creators =
     options.bookLead && options.subject === read.subject.id
       ? bookCreators(read, options)
-      : (named[CREATOR_PROPERTIES.find((property) => named[property]?.length) ?? ''] ?? []).slice(0, MAX_CREATORS);
+      : (named[creatorProperties.find((property) => named[property]?.length) ?? ''] ?? []).slice(0, MAX_CREATORS);
   const date = dates[DATE_PROPERTIES.find((property) => property in dates) ?? ''] ?? null;
   return {
     header: subjectHeader(
@@ -1245,6 +1248,7 @@ export function PageData({
   base,
   document,
   streamDocument,
+  selectedStream,
   reads,
   messages,
   link = PlainLink,
@@ -1298,6 +1302,7 @@ export function PageData({
   document: PageDocument;
   /** The selected stream's render document. Reads still use the full template. */
   streamDocument?: PageDocument | undefined;
+  selectedStream?: string | undefined;
   reads: Record<string, { status: number; body: unknown; retryAt?: number; headers?: Record<string, string> }>;
   messages: PageMessages;
   link?: PageLink;
@@ -1366,6 +1371,7 @@ export function PageData({
     initial?.plan ??
     planReads(platformRegistry, composition, {
       subject,
+      stream: selectedStream,
       account: account ?? null,
       ...(context ? { context } : {}),
       ...(continuation ? { continuation } : {}),

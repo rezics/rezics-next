@@ -3,7 +3,17 @@ import { bundledRelease } from '../src/bundled.ts';
 
 const locales = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
 const { types, properties } = bundledRelease;
-const creditQualifiers = ['schema:position', 'wdt:P1932', 'wdt:P3831', 'wdt:P518'];
+const creditQualifiers = [
+  'schema:position',
+  'wdt:P1932',
+  'wdt:P3831',
+  'wdt:P518',
+  'schema:inLanguage',
+  'schema:affiliation',
+  'schema:startDate',
+  'schema:endDate',
+  'rezics:spoilerLevel',
+];
 
 test('bundled item properties declare relation metadata except qualifier-only and current release references', () => {
   for (const [key, property] of Object.entries(properties)) {
@@ -147,6 +157,8 @@ test('credit properties are admitted on episodes and releases', () => {
   expect(credits.map(([term]) => term).sort()).toEqual(
     [
       ...oldRoles,
+      'wdt:P161',
+      'schema:maintainer',
       'marcrel:fds',
       'schema:byArtist',
       'schema:performer',
@@ -155,11 +167,17 @@ test('credit properties are admitted on episodes and releases', () => {
       'wdt:P6942',
     ].sort(),
   );
+  expect(properties['schema:contributor']?.relation?.slotKey).toBe('wdt:P3831');
+  const screen = ['wdt:P161', 'wdt:P6942', 'schema:editor'];
+  const software = ['schema:author', 'schema:contributor', 'schema:maintainer', 'schema:publisher', 'wdt:P178'];
   const applicability = {
-    'schema:Episode': oldRoles,
-    'bf:Instance': oldRoles,
+    'schema:Book': ['schema:author', 'schema:contributor', 'schema:editor', 'schema:illustrator'],
+    'schema:Episode': [...oldRoles, ...screen],
+    'bf:Instance': [...oldRoles, 'schema:editor'],
     'wd:Q20631656': oldRoles,
-    'rezics:AnimeRelease': releaseRoles,
+    'rezics:AnimeRelease': [...releaseRoles, ...screen],
+    'schema:SoftwareApplication': software,
+    'rezics:SoftwareRelease': [...software, 'schema:translator'],
   };
   for (const [holder, roles] of Object.entries(applicability)) {
     expect(
@@ -172,7 +190,7 @@ test('credit properties are admitted on episodes and releases', () => {
   }
   for (const [term, property] of credits) {
     if (term === 'schema:performer') {
-      expect(property.qualifiers).toEqual(['schema:position', 'wdt:P1303', 'wdt:P1932', 'wdt:P3831', 'wdt:P518']);
+      expect(property.qualifiers).toEqual([...creditQualifiers, 'wdt:P1303'].sort());
       expect(property.relation?.order).toBe('name');
       expect(property.relation?.filter).toBe('wdt:P1303');
       continue;
@@ -180,7 +198,7 @@ test('credit properties are admitted on episodes and releases', () => {
     expect(property.qualifiers).toEqual(expect.arrayContaining(creditQualifiers));
     expect(property.relation?.order).toBe('position');
     expect(property.relation?.filter).toEqual(['wdt:P3831', 'wdt:P518']);
-    if (term === 'wdt:P725') expect(property.qualifiers).toContain('wdt:P453');
+    if (term === 'wdt:P725' || term === 'wdt:P161') expect(property.qualifiers).toContain('wdt:P453');
   }
   for (const [holder, type] of Object.entries(types)) {
     if (holder !== 'rezics:AnimeRelease') expect(type.properties).not.toContain('marcrel:fds');

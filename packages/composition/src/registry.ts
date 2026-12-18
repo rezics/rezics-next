@@ -45,6 +45,8 @@ export interface PageContext {
   /** Review filters narrow the guarded population without changing its publication place. */
   reviewQuery?: SubjectReviewQuery;
   continuation?: PageContinuation;
+  /** A selected native stream in a large paged credit directory. */
+  stream?: string | undefined;
   /** The account the page is for, resolved before planning. */
   account?: { id: string; handle: string } | null;
 }

@@ -1,8 +1,15 @@
 import { expect, test } from 'bun:test';
-import { planReads, platformRegistry, resolveView, type CompositionDocument } from '@rezics/composition';
+import {
+  selectSubjectStream,
+  projectCreditDirectory,
+  subjectStreams,
+  planReads,
+  platformRegistry,
+  resolveView,
+  type CompositionDocument,
+} from '@rezics/composition';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { platformProfile } from '../../src/presentation/setup';
-import { selectSubjectStream, subjectStreams } from '../../src/presentation/subject-streams';
 
 const subject = '018f0000-0000-7000-8000-00a000000001';
 const profile = platformProfile();
@@ -23,14 +30,17 @@ test('shipped work and inverse credit views retain every released role and selec
   ] as const) {
     const doc = document(type, view);
     const entries = subjectStreams(doc, { subject });
-    expect(entries.map(({ property }) => property).sort()).toEqual(roles);
+    const expectedRoles =
+      direction === 'forward' ? roles : roles.filter((id) => bundledRelease.properties[id]?.targets?.includes(type));
+    expect(entries.map(({ property }) => property).sort()).toEqual(expectedRoles);
     expect(entries.every((entry) => entry.direction === direction)).toBe(true);
     const defaultSelection = selectSubjectStream(entries, undefined, undefined)!;
     expect(defaultSelection.selected).toBe(entries[0]!.node);
     for (const entry of entries) {
       const selection = selectSubjectStream(entries, entry.node, undefined)!;
       expect(selection.selected).toBe(entry.node);
-      const plan = planReads(platformRegistry, doc, { subject });
+      const plan = planReads(platformRegistry, doc, { subject, stream: selection.selected });
+      expect(Object.keys(plan.reads)).toHaveLength(1);
       expect(plan.reads[plan.nodes[selection.selected!]!]).toMatchObject({
         kind: direction === 'inverse' ? 'links' : 'relations',
         id: subject,
@@ -43,6 +53,36 @@ test('shipped work and inverse credit views retain every released role and selec
     expect(selectSubjectStream(entries, undefined, undefined, { [last.property]: 3 })?.selected).toBe(
       direction === 'forward' ? last.node : entries[0]!.node,
     );
+  }
+});
+
+test('projected credits keep disclosed roles, sparse continuations and positive counts without spending a read per empty job', () => {
+  const original = document('schema:Book', 'credits');
+  const current = {
+    statements: { 'schema:author': [{}], 'schema:director': [] },
+    relationCounts: { 'schema:editor': 2 },
+  };
+  expect(projectCreditDirectory(original, undefined)).toBe(original);
+  expect(projectCreditDirectory(original, { statements: {} }).content).toEqual([]);
+  const projected = projectCreditDirectory(original, current, 'credit-schema-contributor');
+  expect(projected.content.map(({ props }) => props.property)).toEqual([
+    'schema:author',
+    'schema:editor',
+    'schema:contributor',
+  ]);
+  expect(Object.keys(planReads(platformRegistry, projected, { subject }).reads)).toHaveLength(3);
+  const inverse = document('schema:Person', 'works');
+  expect(projectCreditDirectory(inverse, current)).toBe(inverse);
+  for (const type of ['schema:SoftwareApplication', 'rezics:SoftwareRelease']) {
+    const software = document(type, 'credits');
+    const expected = bundledRelease.types[type]!.properties.filter(
+      (key) => bundledRelease.properties[key]?.relation?.group === 'credit',
+    );
+    expect(
+      subjectStreams(software, { subject })
+        .map(({ property }) => property)
+        .sort(),
+    ).toEqual(expected.sort());
   }
 });
 
@@ -110,7 +150,7 @@ test('native HTTP selection returns the exact qualified relation window and reje
       value: { type: 'value', content: personId },
       qualifiers: [
         { property: { id: 'wdt:P1932' }, value: { type: 'value', content: 'M. Lantern' } },
-        { property: { id: 'schema:position' }, value: { type: 'value', content: { amount: '+7', unit: '1' } } },
+        { property: { id: 'schema:position' }, value: { type: 'value', content: '7' } },
       ],
       references: [
         {
@@ -130,7 +170,9 @@ test('native HTTP selection returns the exact qualified relation window and reje
     const target = { subject: id, view: 'credits' };
     const initial = await driver.request('anonymous', 'POST', '/v1/pages:read', { target });
     expect(initial.status, JSON.stringify(initial.body)).toBe(200);
-    expect(initial.body.streams).toMatchObject({ selected: 'credit-schema-director' });
+    expect(initial.body.streams).toEqual({
+      entries: [{ node: 'credit-schema-director', property: 'schema:director', direction: 'forward' }],
+    });
     const selected = await driver.request('editor', 'POST', '/v1/pages:read', {
       target,
       stream: 'credit-schema-director',
@@ -156,7 +198,7 @@ test('native HTTP selection returns the exact qualified relation window and reje
       >;
     };
     expect(body.streams.selected).toBe('credit-schema-director');
-    expect(body.document).toEqual(document('schema:VideoGame', 'credits'));
+    expect(body.document.content.map(({ props }) => props.id)).toEqual(['credit-schema-director']);
     const plan = planReads(platformRegistry, body.document, { subject: id });
     const result = body.reads[plan.nodes['credit-schema-director']!]!;
     const agentResult = (agentPage.body.reads as typeof body.reads)[plan.nodes['credit-schema-director']!]!;

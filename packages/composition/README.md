@@ -285,6 +285,19 @@ A section whose read did not succeed says so and offers a retry; the rest of the
 Full views use the same components with `paged: true`, which read one page and render a
 continuation link.
 
+The platform declares credit roles in reading order, with principal jobs ahead of general
+contributors. A forward preview reuses the Subject read. For a full directory consisting only of
+paged Credits, `projectCreditDirectory` selects roles witnessed by the current disclosed preview
+or a positive relation count. A requested node or cursor preserves that role even when the
+preview is empty. An unavailable preview leaves the directory intact. Inverse Works directories
+use their own native reads. Never infer inverse membership from a forward count.
+
+`subjectStreams` enumerates the remaining destinations. A directory that needs more than twelve
+reads or 124 requested slots executes one stream. Publication accounts for the most expensive
+alternative and the page planner binds the selected node before scheduling reads. The client
+uses the same projected document and selected node. Selection leaves the stored profile intact.
+The shared page budget remains 16 reads and 128 slots.
+
 A data component never renders a value as an id. `Statements` and `MoreStatements` render
 `media` values with `Cover`, `document` values with the document renderer, and item values as
 linked labels; a datatype a component cannot render is left out of the reading view and shown
@@ -582,14 +595,16 @@ largest `limit` each accepts.
 template does not define falls back to those.
 
 `bases` has `schema:CreativeWork` and `schema:CreativeWorkSeries`. The work template adds editions
-(`SubjectList` of `schema:exampleOfWork`), characters (a forward `Appearances` of `schema:character`), credits (a forward
-`Credits` of `schema:contributor`) and reviews. Its `Statements` properties are the work facts the bundled
+(`SubjectList` of `schema:exampleOfWork`), characters (a forward `Appearances` of `schema:character`), credits (forward
+`Credits` for the full published job directory) and reviews. Its `Statements` properties are the work facts the bundled
 release defines, in this order: `schema:author`, `schema:illustrator`, `schema:translator`,
 `schema:publisher`, `schema:datePublished`, `schema:inLanguage`, `schema:genre`,
 `schema:isPartOf`. The series template uses contents not editions: series works (`wdt:P179`), parts (`schema:isPartOf`)
 and inverse `rezics:crossMediaCounterpart`.
 
-`types` has four templates. Recipe remains a home `TypeList` vertical and uses the generic page; it has no type template.
+`types` includes dedicated templates for software applications and software releases, each with
+its own forward Credits preview and full directory. The release includes translators. Recipe
+and game release pages also have their own templates.
 Each list is a `SubjectList` after the header, with its title in the eight UI locales, and
 the type's view for those lists is Works (Appearances for a character, Characters for the voice roles of a person).
 `schema:Person` lists

@@ -16,7 +16,7 @@ test('the committed bundled release is the compilation of the bundled catalogue'
 
 test('book work, edition and recipe are profiles of the catalogue', () => {
   const { types, properties } = bundledRelease;
-  expect(bundledRelease.catalogue).toEqual({ id: 'https://rezics.com/catalogue/rezics', version: '1.0.26' });
+  expect(bundledRelease.catalogue).toEqual({ id: 'https://rezics.com/catalogue/rezics', version: '1.0.27' });
   expect(Object.keys(types)).toEqual(expect.arrayContaining(['bf:Instance', 'schema:Book', 'schema:Recipe']));
   expect(types['schema:Book']).toMatchObject({
     mappings: ['wd:Q47461344'],
@@ -49,7 +49,9 @@ test('book work, edition and recipe are profiles of the catalogue', () => {
       'schema:contributor',
       'schema:creativeWorkStatus',
       'schema:datePublished',
+      'schema:editor',
       'schema:genre',
+      'schema:illustrator',
       'schema:image',
       'schema:inLanguage',
       'schema:keywords',
@@ -95,6 +97,7 @@ test('book work, edition and recipe are profiles of the catalogue', () => {
       'schema:creativeWorkStatus',
       'schema:datePublished',
       'schema:director',
+      'schema:editor',
       'schema:exampleOfWork',
       'schema:genre',
       'schema:illustrator',
@@ -156,8 +159,13 @@ test('book work, edition and recipe are profiles of the catalogue', () => {
     multivalued: true,
     targets: ['schema:Organization', 'schema:Person'],
     qualifiers: [
+      'rezics:spoilerLevel',
+      'schema:affiliation',
+      'schema:endDate',
+      'schema:inLanguage',
       'schema:position',
       'schema:sameAs',
+      'schema:startDate',
       'wdt:P1932',
       'wdt:P3180',
       'wdt:P3831',

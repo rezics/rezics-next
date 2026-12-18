@@ -87,7 +87,7 @@ function selection(type: string): Scope {
     return { scope: 'type', key: type };
   if (['schema:TVSeries', 'schema:ComicSeries', 'schema:BookSeries', 'wd:Q7725310'].includes(type))
     return { scope: 'base', key: 'schema:CreativeWorkSeries' };
-  if (type === 'schema:SoftwareApplication') return { scope: 'generic', key: null };
+  if (type === 'schema:SoftwareApplication') return { scope: 'type', key: type };
   return { scope: 'base', key: 'schema:CreativeWork' };
 }
 function selectedViews(selected: Scope) {

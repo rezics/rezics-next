@@ -1,4 +1,4 @@
-import type { Release } from '@rezics/definitions';
+import { isCastCreditProperty, type Release } from '@rezics/definitions/contract';
 import { MAX_HISTORY_PAYLOAD_BYTES } from '../history/contract/index.ts';
 import { routeOf } from '../route/route.ts';
 import { LINKS_CHANGED } from './events.ts';
@@ -171,7 +171,7 @@ export function relationRepairPayload(address: LinkChange, statement: object, ho
   if (address.project_outbound) {
     if (target.target !== address.target) return;
   } else if (
-    address.property !== 'wdt:P725' ||
+    !isCastCreditProperty(address.property) ||
     target.value !== 'value' ||
     !target.target ||
     relationCharacter(qualifiers) !== address.target
@@ -244,7 +244,12 @@ function linksOf(
       };
       links.set(linkKey(keyed), keyed);
     }
-    if (link.property === 'wdt:P725' && relation?.slotKey === 'wdt:P453' && link.value === 'value' && link.target) {
+    if (
+      isCastCreditProperty(link.property) &&
+      relation?.slotKey === 'wdt:P453' &&
+      link.value === 'value' &&
+      link.target
+    ) {
       const character = relationCharacter(qualifiers);
       if (typeof character === 'string') {
         const keyed = {

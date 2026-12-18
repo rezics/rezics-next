@@ -56,7 +56,7 @@ import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../..
 import { httpWriteSessions } from '../../database/http-pool.ts';
 import { isRelationProperty, relationSlotForApi, SubjectInputError } from '../item.ts';
 import { createSubject, SubjectAccessDeniedError, subjectRoute, subjectTarget } from '../subject.ts';
-import { DATA_TYPES, type DataType, type Release } from '@rezics/definitions';
+import { DATA_TYPES, isCastCreditProperty, type DataType, type Release } from '@rezics/definitions';
 import { GrantDeniedError } from '../../access/grant-commands.ts';
 import { resourceAuthorization, type AuthorizationAnchor } from '../../access/resource-authorization.ts';
 import { createResourceCreationManifest } from '../../access/creation-manifest.ts';
@@ -3096,7 +3096,7 @@ function subjectRoutes(
         const relation = property?.relation;
         const slotQualifier =
           query.qualifier === 'wdt:P453' &&
-          query.property === 'wdt:P725' &&
+          isCastCreditProperty(query.property) &&
           query.filter !== undefined &&
           relation?.group === 'credit' &&
           relation.slotKey === 'wdt:P453' &&

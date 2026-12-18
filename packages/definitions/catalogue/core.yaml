@@ -763,7 +763,7 @@ slots:
       - wd:P50
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs position detailedRole openLibraryId bangumiPersonId vndbId sameAs appliesToPart
+      qualifiers: creditedAs position detailedRole openLibraryId bangumiPersonId vndbId sameAs appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: rezics:authorOf
       relation_order: position
@@ -884,7 +884,7 @@ slots:
       - wd:P110
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs position detailedRole appliesToPart
+      qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: rezics:illustratorOf
       relation_order: position
@@ -900,7 +900,7 @@ slots:
       - wd:P57
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs position detailedRole appliesToPart
+      qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: rezics:directorOf
       relation_order: position
@@ -916,7 +916,7 @@ slots:
       - wd:P86
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs position detailedRole appliesToPart
+      qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: rezics:musicByOf
       relation_order: position
@@ -932,7 +932,7 @@ slots:
       - wd:P6942
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs position detailedRole appliesToPart
+      qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: rezics:animatorOf
       relation_order: position
@@ -948,7 +948,7 @@ slots:
       - wd:P98
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs position detailedRole appliesToPart
+      qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: rezics:editorOf
       relation_order: position
@@ -964,7 +964,7 @@ slots:
       - wd:P676
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs position detailedRole appliesToPart
+      qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: rezics:lyricistOf
       relation_order: position
@@ -980,7 +980,7 @@ slots:
       - wd:P162
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs position detailedRole appliesToPart
+      qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: rezics:producerOf
       relation_order: position
@@ -996,7 +996,7 @@ slots:
       - wd:P272
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs position detailedRole appliesToPart
+      qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: rezics:productionCompanyOf
       relation_order: position
@@ -1012,7 +1012,7 @@ slots:
       - wd:P58
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs position detailedRole appliesToPart
+      qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: rezics:screenwriterOf
       relation_order: position
@@ -1028,11 +1028,49 @@ slots:
       - wd:P178
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs position detailedRole appliesToPart
+      qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: rezics:developerOf
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
+  maintainer:
+    slot_uri: schema:maintainer
+    description: A person or organization credited with ongoing maintenance of this application or release.
+    any_of:
+      - range: Person
+      - range: Organization
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
+      relation_group: credit
+      inverse: rezics:maintainerOf
+      relation_order: position
+      relation_filter: [wdt:P3831, wdt:P518]
+  castMember:
+    slot_uri: wdt:P161
+    description: A credited actor whose performance can identify the character portrayed.
+    range: Person
+    multivalued: true
+    exact_mappings:
+      - wd:P161
+    annotations:
+      datatype: wikibase-item
+      qualifiers: creditedAs position detailedRole characterRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
+      relation_group: credit
+      inverse: rezics:castMemberOf
+      relation_order: position
+      relation_filter: [wdt:P3831, wdt:P518]
+      relation_slot_key: wdt:P453
+  creditAffiliation:
+    slot_uri: schema:affiliation
+    description: The organization or team credited with this specific contribution.
+    range: Organization
+    annotations:
+      datatype: wikibase-item
+      relation_group: association
+      inverse: none
+      relation_order: name
   voiceActor:
     slot_uri: wdt:P725
     description: A person or organization credited with a voice performance.
@@ -1044,7 +1082,7 @@ slots:
       - wd:P725
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs position detailedRole characterRole appliesToPart
+      qualifiers: creditedAs position detailedRole characterRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: rezics:voiceActorOf
       relation_order: position
@@ -1061,9 +1099,10 @@ slots:
       - wd:P767
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs position detailedRole appliesToPart
+      qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: rezics:contributorOf
+      relation_slot_key: wdt:P3831
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
   creditedAs:
@@ -1082,7 +1121,7 @@ slots:
       relation_order: name
   characterRole:
     slot_uri: wdt:P453
-    description: The character portrayed in a voice performance.
+    description: The character portrayed in this acting or voice performance.
     range: Character
     annotations:
       datatype: wikibase-item

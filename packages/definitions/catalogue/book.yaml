@@ -29,6 +29,8 @@ classes:
       - stylisticallyComparableTo
       - representativeEdition
       - author
+      - illustrator
+      - editor
       - character
       - abstract
       - openLibraryId
@@ -71,7 +73,7 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
         importSources: []
-      facets: author character genre keywords partOfSeries datePublished contributor inLanguage wordCount workFormat stylisticallyComparableTo distributedOn
+      facets: author illustrator editor character genre keywords partOfSeries datePublished contributor inLanguage wordCount workFormat stylisticallyComparableTo distributedOn
       schema_org_type: https://schema.org/Book
   Edition:
     is_a: CreativeWork
@@ -94,6 +96,7 @@ classes:
       - musicBy
       - director
       - illustrator
+      - editor
       - author
       - exampleOfWork
       - openLibraryId
@@ -330,7 +333,7 @@ slots:
       - wd:P123
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs position detailedRole vndbId sameAs appliesToPart
+      qualifiers: creditedAs position detailedRole vndbId sameAs appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: rezics:publisherOf
       relation_order: position
@@ -356,7 +359,7 @@ slots:
       - wd:P655
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs position detailedRole openLibraryId sameAs appliesToPart
+      qualifiers: creditedAs position detailedRole openLibraryId sameAs appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: rezics:translatorOf
       relation_order: position

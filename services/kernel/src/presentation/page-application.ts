@@ -6,6 +6,10 @@ import {
   PageContinuationError,
   PageReadLimitError,
   planReads,
+  projectCreditDirectory,
+  singleCreditStream,
+  subjectStreams,
+  selectSubjectStream,
   parseTypeDirectoryFrame,
   type TypeDirectoryFrame,
   pickText,
@@ -48,7 +52,6 @@ import { readPartition } from '../partition/partition.ts';
 import { accessCheck, type Access, type Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { decodeSession, encodeSession, mergeSession, type SessionComponent } from '../tokens/session.ts';
-import { subjectStreams, selectSubjectStream } from './subject-streams.ts';
 import type {
   CharacterWorkIdentityOverlay,
   ConfiguredPageRequest,
@@ -841,9 +844,36 @@ async function answerPage(
         code: code === 'limit' ? 'out_of_range' : 'unsupported',
       })),
     });
+  const observed = new Map(input.probes);
+  const context = input.context ? { context: input.context.id } : {};
+  const observation = observed.get(canonicalize({ kind: 'subject', id: input.subject, ...context })!);
+  const subjectBody = observation?.status === 200 && isRecord(observation.body) ? observation.body.subject : undefined;
+  const document = input.continuationOnlyLists
+    ? input.resolved.document
+    : projectCreditDirectory(
+        input.resolved.document,
+        isRecord(subjectBody) ? subjectBody : undefined,
+        input.stream ?? input.continuation?.node,
+      );
+  const streams = !input.continuationOnlyLists
+    ? selectSubjectStream(
+        subjectStreams(document, {
+          subject: input.subject,
+          account: input.account,
+          ...(input.context ? { context: input.context } : {}),
+        }),
+        input.stream,
+        input.continuation?.node,
+        isRecord(subjectBody) ? (subjectBody.relationCounts as Record<string, number> | undefined) : undefined,
+        singleCreditStream(document),
+      )
+    : undefined;
+  if (input.stream && !streams?.entries.some(({ node }) => node === input.stream))
+    reject([{ pointer: '/stream', code: 'invalid_format' }]);
   const plan = (() => {
     try {
-      return planReads(platformRegistry, input.resolved.document, {
+      return planReads(platformRegistry, document, {
+        stream: streams?.selected,
         subject: input.subject,
         account: input.account,
         ...(input.literaryReviewPreview ? { literaryReviewPreview: true } : {}),
@@ -868,24 +898,6 @@ async function answerPage(
     reject([{ pointer: '/continuation', code: 'unsupported' }]);
   if (Object.values(plan.reads).reduce((cost, read) => cost + readCost(read), 0) > MAX_PAGE_COST)
     reject([{ pointer: '/reads', code: 'out_of_range' }]);
-  const observed = new Map(input.probes);
-  const context = input.context ? { context: input.context.id } : {};
-  const observation = observed.get(canonicalize({ kind: 'subject', id: input.subject, ...context })!);
-  const subjectBody = observation?.status === 200 && isRecord(observation.body) ? observation.body.subject : undefined;
-  const streams = !input.continuationOnlyLists
-    ? selectSubjectStream(
-        subjectStreams(input.resolved.document, {
-          subject: input.subject,
-          account: input.account,
-          ...(input.context ? { context: input.context } : {}),
-        }),
-        input.stream,
-        input.continuation?.node,
-        isRecord(subjectBody) ? (subjectBody.relationCounts as Record<string, number> | undefined) : undefined,
-      )
-    : undefined;
-  if (input.stream && !streams?.entries.some(({ node }) => node === input.stream))
-    reject([{ pointer: '/stream', code: 'invalid_format' }]);
   const continuedKey = streams?.selected
     ? plan.nodes[streams.selected]
     : input.continuation
@@ -919,7 +931,7 @@ async function answerPage(
   const documents = recipePageDocuments(
     quotationPageDocuments(
       application.characterPageDocuments(
-        documentRead(input.resolved.document, input.subject, properties, input.context?.id),
+        documentRead(document, input.subject, properties, input.context?.id),
         input.release,
         input.subjectType,
         input.subject,
@@ -1168,7 +1180,7 @@ async function answerPage(
       profile: input.digest,
       ...(input.draft ? { draft: input.draft } : {}),
       template: { scope: input.resolved.scope, key: input.resolved.key },
-      document: input.resolved.document,
+      document,
       ...(input.views === null ? {} : { views: input.views }),
       ...(input.catalogue ? { catalogue: input.catalogue } : {}),
       ...(catalogueViewer ? { viewer: catalogueViewer } : {}),

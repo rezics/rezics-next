@@ -182,7 +182,7 @@ slots:
       - wd:P175
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs position detailedRole appliesToPart
+      qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: rezics:artistOf
       relation_order: position

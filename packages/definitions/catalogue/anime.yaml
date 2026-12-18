@@ -51,6 +51,9 @@ classes:
       - producer
       - productionCompany
       - screenwriter
+      - animator
+      - editor
+      - castMember
       - voiceActor
       - creativeWorkStatus
     annotations:
@@ -115,6 +118,7 @@ classes:
       - productionCompany
       - screenwriter
       - developer
+      - castMember
       - voiceActor
       - contributor
       - character
@@ -179,6 +183,9 @@ classes:
       - productionCompany
       - screenwriter
       - developer
+      - animator
+      - editor
+      - castMember
       - voiceActor
       - contributor
       - character
@@ -243,6 +250,9 @@ classes:
       - productionCompany
       - screenwriter
       - developer
+      - animator
+      - editor
+      - castMember
       - voiceActor
       - contributor
       - character
@@ -309,6 +319,9 @@ classes:
       - musicBy
       - contributor
       - character
+      - animator
+      - editor
+      - castMember
       - voiceActor
       - genre
       - keywords
@@ -369,7 +382,7 @@ slots:
     multivalued: true
     annotations:
       datatype: wikibase-item
-      qualifiers: creditedAs position detailedRole appliesToPart
+      qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
       inverse: rezics:filmDistributionOf
       relation_order: position

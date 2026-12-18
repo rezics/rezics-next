@@ -213,7 +213,13 @@ An item property may compile a `relation` with a group, exactly one of an invers
 CURIE, `inverse: "none"`, or `symmetric: true`, optional acyclicity, an order key
 (default `name`), a filter naming one or a list of at most two distinct item qualifiers, and an optional `slotKey`.
 The `slotKey` names an admitted item qualifier whose value distinguishes repeated
-relations to the same target. For a voice credit, `wdt:P725` has a Person or Organization as its main value; `wdt:P453` is its Character qualifier and slot key. An appearance is instead a `schema:character` statement whose main value is the Character; its appearance role is a separate qualifier. A standard inverse is export and
+relations to the same target. Both a cast member (`wdt:P161`, Person) and a voice actor
+(`wdt:P725`, Person or Organization) can have a `wdt:P453` Character qualifier and slot key.
+The general contributor relation uses the optional detailed role (`wdt:P3831`) as its slot key so
+one person can hold several distinct jobs on a work. A contribution without a known role retains
+its own unqualified slot.
+An appearance is a separate `schema:character` statement with the Character as its main value and
+its own appearance role. A standard inverse is export and
 mapping metadata; it cannot also be a property in the release. Directed inverses
 also carry `relation.inverseLabels`, supplied under `inverseProperties` in the
 presentation group for the schema file that defines the property. Types may carry
@@ -848,9 +854,18 @@ concrete profiles add no slots of their own here.
 A credit is a statement whose property names the job and whose value is a person
 or organization. Its qualifiers record the name as credited, credit order and a
 detailed role concept, such as a Bangumi staff position. Existing identifier
-qualifiers remain available. A voice credit can also name the character portrayed.
-Only `schema:contributor` is inherited from `CreativeWork`; profiles attach other
-credit properties and character appearances to the types that use them.
+qualifiers remain available. The exact credit can name its team (`schema:affiliation`), language
+(`schema:inLanguage`), part (`wdt:P518`), time span (`schema:startDate` and `schema:endDate`)
+and spoiler level. Keep these qualifiers on the cited contribution. A contributor's current employer
+or a work's primary language cannot establish them. A cast or voice credit can also name the
+Character portrayed.
+
+Only `schema:contributor` is inherited from `CreativeWork`. Use a dedicated job property where
+the holder admits it, otherwise use a contributor with an explicit detailed role. Book Works
+can credit illustrators and editors. Translation and publication of a specific edition belong
+on that edition. Both software applications and independent releases support authors, developers,
+maintainers, publishers and contributors. A release can also name translators. Each holder owns its
+own assertions, including the exact episode, port or release for work specific to that version.
 
 An appearance is a `schema:character` statement, qualified by an appearance role
 concept (main, supporting, and so on), its credited name and spoiler level. The
