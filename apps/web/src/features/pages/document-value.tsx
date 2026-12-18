@@ -15,7 +15,7 @@ export function DocumentValue({
   lang,
   locale,
   labels,
-  synopsis,
+  footerNotes,
   fullWidth = false,
 }: {
   document: DocumentSnapshot;
@@ -23,7 +23,7 @@ export function DocumentValue({
   /** Reader-interface locale for embedded controls; authored `lang` stays the document language. */
   locale?: string;
   labels: ValueLabels;
-  synopsis?: boolean;
+  footerNotes?: boolean;
   fullWidth?: boolean;
 }) {
   const navigation = useSynopsisFootnotes(locale ?? 'en');
@@ -34,7 +34,7 @@ export function DocumentValue({
         key={disclosure}
         className={fullWidth ? 'max-w-none' : ''}
         document={document}
-        {...(synopsis ? { footnoteNavigation: navigation } : {})}
+        {...(footerNotes ? { footnoteNavigation: navigation } : {})}
         {...(locale === undefined ? {} : { locale })}
         labels={{ revealSpoiler: labels.documentSpoiler }}
       />

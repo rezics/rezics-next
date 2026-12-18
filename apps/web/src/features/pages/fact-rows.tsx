@@ -1,6 +1,6 @@
 import { cn } from '@rezics/ui/utils';
 import { ChevronRight } from 'lucide-react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 export function FactRows({ className, ...props }: ComponentProps<'dl'>) {
   return <dl data-slot="fact-rows" {...props} className={cn('min-w-0 divide-y divide-border/70', className)} />;
@@ -10,6 +10,7 @@ export function FactRows({ className, ...props }: ComponentProps<'dl'>) {
 export function FactRow({
   label,
   labelLang,
+  annotation,
   href,
   linkLabel,
   className,
@@ -18,6 +19,7 @@ export function FactRow({
 }: ComponentProps<'div'> & {
   label: string;
   labelLang?: string | undefined;
+  annotation?: ReactNode;
   href?: string | null | undefined;
   linkLabel?: string | undefined;
 }) {
@@ -50,6 +52,7 @@ export function FactRow({
         ) : (
           label
         )}
+        {annotation}
       </dt>
       {children}
     </div>

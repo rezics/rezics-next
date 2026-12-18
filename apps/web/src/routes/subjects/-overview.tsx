@@ -12,7 +12,6 @@ import { pageRelationProperties, subjectPageTitle, subjectPageType } from '../..
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../../features/pages/route-support';
 import { SubjectHeaderActions } from '../../features/pages/subject-reactions-view';
 import { subjectHref } from '../../subject/subject-href';
-import { SubjectCandidateCuration } from '../../features/pages/subject-candidate-curation';
 import {
   RatingControlContext,
   RatingsContext,
@@ -194,7 +193,6 @@ export function SubjectOverview({
                     <SubjectConnections page={page} viewer={browserSession} returnTo={search.via} />
                   ) : undefined
                 }
-                curation={realm ? undefined : <SubjectCandidateCuration id={id} locale={locale} />}
                 locale={getLocale()}
                 messages={subjectPageMessages()}
                 reader={reader}

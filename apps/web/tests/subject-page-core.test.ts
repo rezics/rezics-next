@@ -202,7 +202,17 @@ test('Details groups each selected document once with the facts of its own Subje
       { type: 'MoreStatements', props: { id: 'all' } },
     ],
   };
-  const first = statement('rezics:history', 'document', value(document('The archive restored the original print.')));
+  const references = [{ parts: [snak('schema:url', 'url', value('https://example.test/archive'))] }];
+  const date = {
+    ...datePublished,
+    qualifiers: [
+      snak('rezics:note', 'monolingualtext', value({ text: 'Date of the first screening.', language: 'en' })),
+    ],
+    references,
+  };
+  const first = statement('rezics:history', 'document', value(document('The archive restored the original print.')), {
+    references,
+  });
   const second = statement('rezics:history', 'document', value(document('A different account.')));
   const movie = pageOf(
     {
@@ -210,7 +220,8 @@ test('Details groups each selected document once with the facts of its own Subje
         [
           second,
           first,
-          datePublished,
+          date,
+          statement('schema:url', 'url', value('https://example.test/film')),
           statement('rezics:background', 'document', value(document('The crew built the entire town on a pier.'))),
         ],
         { type: 'schema:Movie' },
@@ -226,6 +237,23 @@ test('Details groups each selected document once with the facts of its own Subje
   expect(screen.querySelectorAll('#detail-history [data-slot="fact-row"]')).toHaveLength(2);
   expect(screen.body.textContent?.match(/restored the original print/g)).toHaveLength(1);
   expect(screen.body.textContent).not.toContain('A different account.');
+  const history = screen.querySelector('#detail-history')!;
+  const footer = screen.querySelector('[data-slot="subject-sources"]')!;
+  const note = history.querySelector('dd sup a')!;
+  expect(note.textContent).toBe('[a]');
+  expect(history.textContent).not.toContain('Date of the first screening.');
+  const target = footer.querySelector(note.getAttribute('href')!)!;
+  expect(target.textContent).toContain('Date of the first screening.');
+  expect(target.querySelector('a')?.getAttribute('href')).toBe('#' + note.closest('dd')!.id);
+  const citation = history.querySelector('dt sup a')!;
+  expect(citation.textContent).toBe('[1]');
+  expect(footer.querySelector(citation.getAttribute('href')!)?.querySelector('a')?.getAttribute('href')).toBe(
+    'https://example.test/archive',
+  );
+  expect(history.querySelector('dd a[href*="-reference-"]')).toBeNull();
+  expect(screen.querySelectorAll('[data-slot="subject-bibliography"]')).toHaveLength(1);
+  expect(screen.querySelectorAll('a[href="https://example.test/film"]')).toHaveLength(1);
+  expect(footer.querySelector('a[href="https://example.test/film"]')).not.toBeNull();
   const person = pageOf(
     {
       subject: subject([statement('schema:abstract', 'document', value(document('A harbour architect.')))], {
@@ -240,7 +268,7 @@ test('Details groups each selected document once with the facts of its own Subje
   expect(profile.querySelector('#detail-history')).toBeNull();
 });
 
-test('Details keeps role and alias wording localized, with order and duplicate names confined to inspection', () => {
+test('Details keeps localized roles and distinct aliases without repeated inspection controls', () => {
   const credit = statement('schema:contributor', 'wikibase-item', value(authorId), {
     qualifiers: [
       snak('schema:position', 'string', value('01')),
@@ -267,9 +295,7 @@ test('Details keeps role and alias wording localized, with order and duplicate n
     m.subject_credit_language({}, { locale: 'fr' }),
   ]);
   expect(row.querySelector('[data-property="wdt:P1932"] dd')?.textContent).toBe('A. de Saint-Exupéry');
-  expect(row.querySelector('[data-slot="fact-evidence"] a[href*="/value?"]')?.getAttribute('href')).toContain(
-    credit.id,
-  );
+  expect(row.querySelector('details, a[href*="/value?"], a[href*="/edit?"], a[href*="/authored?"]')).toBeNull();
 });
 
 test('a Zone visit opens the public Atlas directory for the exact Subject without its return parameters', () => {

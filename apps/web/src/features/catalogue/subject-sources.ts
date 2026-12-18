@@ -189,6 +189,9 @@ export function explainSubjectSources(
   }
   return {
     ...(exact && (exact.kind !== 'matched' || admittedExact) ? { selectedSynopsis: exact.kind } : {}),
+    ...(!exact && subject.context === PAGE_GLOBAL_CONTEXT
+      ? { context: { id: subject.context, population: { kind: 'global' as const } } }
+      : {}),
     viewer: { state: 'public', actions },
     id: subject.id,
     title,

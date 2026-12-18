@@ -137,6 +137,13 @@ from public totals. When stars show the rating scale, display the score in star 
 in its accessible name. Without a visible scale, show the maximum beside the score.
 Give supporting details a destination or disclosure only when readers need them.
 
+Keep reading, verification and contribution distinct. Give a reader the value and the context needed to
+understand it. Collect supporting material in the page’s shared [Sources section](../subject-pages.md#selected-fact-sources).
+Reserve inline markers for a specific note or a citation to the displayed prose. Avoid repeating reference
+counts, inspection controls or edit links on every row, including icon-only versions. Put comparison and
+correction where readers examine the evidence. Offer contributions through the resource’s own tools.
+Apply this division across Subject Types and reuse the shared reader when adding a new one.
+
 Preserve absent, unknown, withheld and unavailable values in the model. An optional fact can disappear quietly
 when the distinction changes no decision. Never imply a zero, a negative answer or a grant. Explain blocked
 tasks, uncertain writes, consequences and recovery where the user encounters them. Keep required notices at

@@ -4,6 +4,8 @@ import { isRecord, pageText, webUrl, type Related, type Snak, type Stmt } from '
 type Label = ReturnType<typeof pageText>;
 export type SourcePart = { label: Label; snak: Snak; partial?: boolean };
 export type SourceFact = {
+  /** A local return to a displayed value. Omitted for hidden facts and footer-only resources. */
+  readingAnchor?: string;
   statement?: string;
   correctionHref?: string;
   snak: Snak;

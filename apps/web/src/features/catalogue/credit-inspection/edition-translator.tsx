@@ -66,7 +66,7 @@ export function EditionTranslatorCredit({
   scope: EditionTranslatorScope;
   locale: string;
   link: PageLink;
-  /** Details owns the qualifier presentation and the statement's single source inspector. */
+  /** The reading page owns qualifiers and gathers all evidence in its Sources section. */
   detailQualifiers?: ((link: PageLink) => ReactNode) | undefined;
 }) {
   const credit = creditAssertion({

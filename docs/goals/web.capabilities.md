@@ -90,9 +90,14 @@ paths were unreached because Kernel never became ready. No reached product failu
 ## Subject pages, relations, editions and credits
 
 - **Spoiler reading** — Open Book Details and reveal one blurred contribution with a pointer or keyboard.
-  Its qualifiers and inspection open together. Verify the hover label, hide control and focus on return.
+  Its qualifiers open with the value. Check that the reveal adds no inspection tools or citations to the page.
+  Verify the hover label, hide control and focus on return.
   Repeat with a sentence, synopsis, artwork and reply excerpt. Hidden links stay out of tab order, rich
   media wait for disclosure and a replacement reading starts concealed. Runtime acceptance remains unverified.
+
+- **Subject sources** — Read a book or film in Details. Follow a fact note and a passage citation to the
+  single Sources section and return to each value. Open the full list, find a source by fact and compare
+  a permitted value. Check that ordinary reading stays free of repeated controls even when signed in.
 
 - **Credits acceptance** — Follow a book byline to [Credits](../subject-pages.md#credits-directory), compare
   the original and alphabetical orders, open a named role and inspect the translation on its own edition.

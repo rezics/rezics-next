@@ -52,6 +52,7 @@ import { WriteReviewAction } from '../../subject/write-review';
 import { subjectHead } from '../../features/pages/subject-head';
 import { pageHeadContext } from '../../shell/head-context';
 import { subjectRouteSearchLimit, subjectVisitReturn } from '../../features/pages/subject-visit-navigation';
+import { subjectReviewArrival } from '../../features/pages/subject-review-arrival';
 import { SubjectCandidateCuration } from '../../features/pages/subject-candidate-curation';
 import { SubjectViewError } from '../../subject/view-error';
 import { awaitSubjectRoute, readSubjectCanonicalQuery } from '../../features/pages/subject-canonical-lifetime';
@@ -622,7 +623,9 @@ function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { 
       {...(search.via ? { returnTo: search.via } : {})}
       subjectLabel={frame.title.text}
       curation={
-        view === 'details' && !realm ? <SubjectCandidateCuration id={page.subject!} locale={locale} /> : undefined
+        view === 'details' && !realm && subjectReviewArrival(location.publicHref, page.subject!, locale) ? (
+          <SubjectCandidateCuration id={page.subject!} locale={locale} />
+        ) : undefined
       }
       locale={locale}
       messages={subjectPageMessages()}

@@ -146,7 +146,6 @@ test('Configured Subject Overview and Details preserve exact quantity meaning, n
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const { subjectHref } = await import('../src/subject/subject-href');
-  const { valueExplanationHref } = await import('../src/features/catalogue/value-explanation');
   const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const { body, longLabel, longValue, external, labelledUnit, missingUnit, relatedId, secretId } = suppliedFacts();
@@ -264,11 +263,6 @@ test('Configured Subject Overview and Details preserve exact quantity meaning, n
           expect(groups[0]!.closest('section')?.id).toBe('detail-technical');
           expect(groups[5]!.closest('section')?.id).toBe('detail-impact');
           expect(host.querySelector('nav a[href="#detail-impact"]')).not.toBeNull();
-          const inspect = groups[0]!.querySelector<HTMLDetailsElement>('details[data-slot="fact-evidence"]')!;
-          expect(inspect.open).toBe(false);
-          await act(async () => user.click(inspect.querySelector('summary')!));
-          expect(inspect.open).toBe(true);
-          expect(inspect.querySelector('a[href*="/value?"]')).not.toBeNull();
         } else expect(rows).toEqual(groups);
         const values = (index: number) =>
           [...groups[index]!.querySelectorAll(':scope > dd > span:first-child')].map((node) => node.textContent);
@@ -321,19 +315,11 @@ test('Configured Subject Overview and Details preserve exact quantity meaning, n
         expect(window.document.activeElement).toBe(links[1]);
         expect(host.textContent?.includes('Additional native fact')).toBe(view === 'details');
         expect(host.querySelectorAll(`a[href*="/edit?"]`)).toHaveLength(0);
-        const why = groups[0]!.querySelector<HTMLAnchorElement>(`a[href*="/value?"]`)!;
-        expect(why.getAttribute('href')).toBe(
-          valueExplanationHref(
-            {
-              id: body.subject.id,
-              title: body.subject.labels[locale]!,
-              property: 'schema:width',
-              statement: body.subject.statements['schema:width']![0]!.id,
-              context: body.subject.context,
-            },
-            locale,
-          ),
-        );
+        for (const row of rows) {
+          expect(
+            row.querySelector('summary, a[href*="/value?"], a[href*="/authored?"], [data-slot="subject-bibliography"]'),
+          ).toBeNull();
+        }
         for (const withheld of [
           missingUnit,
           labelledUnit,
@@ -357,13 +343,8 @@ test('Configured Subject Overview and Details preserve exact quantity meaning, n
         expect(spoiler.textContent).toContain(`+777.001 ${m.quantity_unit_unavailable({}, { locale })}`);
         expect(spoiler.querySelector(`a[href*="${secretId}"]`)?.textContent).toBe('Concealed original');
         expect(spoiler.querySelector('a[href="https://secret.example.test/original"]')).not.toBeNull();
-        expect(spoiler.querySelector('a[href*="/value?"]')).not.toBeNull();
-        if (view === 'details') {
-          const inspection = spoiler.querySelector('[data-slot="fact-evidence"]')!;
-          const sources = host.querySelectorAll('a[href="https://secret.example.test/source"]');
-          expect(sources).toHaveLength(1);
-          expect(inspection.contains(sources[0]!)).toBe(true);
-        }
+        expect(spoiler.querySelector('summary, a[href*="/value?"], a[href*="/edit?"]')).toBeNull();
+        expect(host.innerHTML).not.toContain('https://secret.example.test/source');
         expect(host.innerHTML).not.toContain(missingUnit);
         await act(async () => user.keyboard('{Enter}'));
         expect(concealed()?.textContent).toContain('+777.001');
@@ -372,10 +353,10 @@ test('Configured Subject Overview and Details preserve exact quantity meaning, n
       }
     }
     await show('details', 'en', true);
-    const correction = host.querySelector<HTMLAnchorElement>('#detail-technical a[href*="/edit?"]')!;
-    expect(correction.getAttribute('href')).toBe(
-      `${subjectHref({ id: body.subject.id, label: body.subject.labels.en! }, 'en').href}/edit?${new URLSearchParams({ property: 'schema:width', statement: body.subject.statements['schema:width']![0]!.id })}`,
-    );
+    expect(host.querySelector('#detail-technical')).not.toBeNull();
+    expect(
+      host.querySelector('[data-slot="subject-facts"] :is(summary, a[href*="/edit?"], a[href*="/value?"])'),
+    ).toBeNull();
     expect(requests).toEqual([]);
     expect(body).toEqual(original);
   } finally {

@@ -522,23 +522,6 @@ export function classificationChangesHref(subjectId: string, title: string, loca
   return catalogueEntries.changes({ id: subjectId, title, locale }).href;
 }
 
-export function ClassificationAssessControl({
-  identity,
-  locale,
-}: {
-  identity: ClassificationAssociationIdentity;
-  locale: string;
-}) {
-  const handlers = useContext(ClassificationAssessmentHandlerContext);
-  if (!handlers) return null;
-  const options = localeOptions(locale);
-  return (
-    <Button type="button" variant="link" className={actionClass} onClick={() => handlers.onSelect(identity)}>
-      {m.subject_classification_assessment({}, options)}
-    </Button>
-  );
-}
-
 export function ClassificationAssessmentProviders({
   associations,
   snapshot,

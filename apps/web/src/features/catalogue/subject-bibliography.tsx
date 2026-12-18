@@ -196,6 +196,15 @@ function ReferenceRow({
                     )}
                     {!!use.locators.length && <Parts parts={use.locators} reading={reading} />}
                   </div>
+                  {use.fact.readingAnchor && !onInspect && (
+                    <a
+                      href={`#${use.fact.readingAnchor}`}
+                      aria-describedby={`${prefix}-use-${index}`}
+                      className="ui-touch-target text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      {m.sources_view_fact({}, o)}
+                    </a>
+                  )}
                   {onInspect && (
                     <Button
                       type="button"

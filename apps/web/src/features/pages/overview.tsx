@@ -958,7 +958,7 @@ function SummaryPassage({
   const excerpt = summaryExcerpt(document, book);
   const body = (
     <DocumentValue
-      synopsis
+      footerNotes
       document={document}
       lang={language === value.locale ? undefined : language}
       locale={value.locale}
@@ -1745,10 +1745,12 @@ export function SourcesSection({
   }, [selection, synopsis]);
   const options = { locale: value.locale as never };
   const reading = selection && { related: selection.related, locale: value.locale, link: Link };
-  const bibliography = useMemo(() => bibliographyIndex(fields, true), [fields]);
+  const detail = primary && selection?.detailSources?.id === id ? selection.detailSources : undefined;
+  const bibliography = useMemo(() => detail?.bibliography ?? bibliographyIndex(fields, true), [detail, fields]);
   const references = bibliography.rows.length > 0;
   const anchorPrefix = `${id}-reference-`;
-  const footnotes = synopsis?.document?.doc.content?.some((block) => block.type === 'footnoteDefinition');
+  const footnotes =
+    detail?.footnotes || synopsis?.document?.doc.content?.some((block) => block.type === 'footnoteDefinition');
   const credits = !!credit || !!gallerySource || records.length > 0;
   const href = primary && viewHref(value, 'sources');
   const full = href && (fields.length || credits || synopsis?.content || footnotes) ? href : null;
@@ -1794,7 +1796,12 @@ export function SourcesSection({
             key={visit}
             {...reading}
             fields={fields}
-            preview={{ anchorPrefix, numbers: bibliography.numbers }}
+            preview={{
+              anchorPrefix,
+              numbers: bibliography.numbers,
+              notes: detail?.notes,
+              notePrefix: detail?.notePrefix,
+            }}
           >
             {footnotes && <SynopsisFootnoteOutlet />}
           </SubjectNotes>

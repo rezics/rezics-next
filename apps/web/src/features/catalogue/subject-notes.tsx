@@ -16,6 +16,25 @@ function noteText(snak: Snak) {
     : undefined;
 }
 
+export function subjectNotes(fields: SourceField[]) {
+  return fields.flatMap((field, fieldIndex) =>
+    field.facts.flatMap((fact, factIndex) => {
+      const standalone = field.property === 'rezics:editorialNote';
+      const values = standalone
+        ? [fact.snak]
+        : fact.qualifiers.filter(({ snak }) => snak.property.id === 'rezics:note').map(({ snak }) => snak);
+      return values.flatMap((snak) => {
+        const note = noteText(snak);
+        return note ? [{ field, fact, fieldIndex, factIndex, note, standalone }] : [];
+      });
+    }),
+  );
+}
+
+export function noteLetter(index: number) {
+  return String.fromCharCode(97 + index);
+}
+
 /** A note on an assertion retains that assertion's scope. A standalone editorial note has its own citations. */
 export function SubjectNotes({
   fields,
@@ -29,25 +48,19 @@ export function SubjectNotes({
   fields: SourceField[];
   locale: string;
   onChoose?: (field: number, fact: number) => void;
-  preview?: { anchorPrefix: string; numbers: ReadonlyMap<SourcePart[], number> };
+  preview?: {
+    anchorPrefix: string;
+    numbers: ReadonlyMap<SourcePart[], number>;
+    notes?: ReturnType<typeof subjectNotes> | undefined;
+    notePrefix?: string | undefined;
+  };
   related: Related;
   link: PageLink;
   children?: ReactNode;
 }) {
   const o = { locale: locale as never };
   const Heading = preview ? 'h3' : 'h2';
-  const notes = fields.flatMap((field, fieldIndex) =>
-    field.facts.flatMap((fact, factIndex) => {
-      const standalone = field.property === 'rezics:editorialNote';
-      const values = standalone
-        ? [fact.snak]
-        : fact.qualifiers.filter(({ snak }) => snak.property.id === 'rezics:note').map(({ snak }) => snak);
-      return values.flatMap((snak) => {
-        const note = noteText(snak);
-        return note ? [{ field, fact, fieldIndex, factIndex, note, standalone }] : [];
-      });
-    }),
-  );
+  const notes = preview?.notes ?? subjectNotes(fields);
   if (!children && !notes.length) return null;
   return (
     <section className="min-w-0 space-y-2 [&:not(:has(li))]:hidden" data-slot="subject-notes">
@@ -56,7 +69,12 @@ export function SubjectNotes({
       {!!notes.length && (
         <ol className="list-[lower-alpha] space-y-2 ps-5 text-sm leading-relaxed marker:text-muted-foreground">
           {(preview ? notes.slice(0, 5) : notes).map(({ field, fact, fieldIndex, factIndex, note, standalone }, i) => (
-            <li key={i} className="min-w-0 wrap-anywhere">
+            <li
+              key={i}
+              id={preview?.notePrefix && preview.notePrefix + noteLetter(i)}
+              tabIndex={preview?.notePrefix ? -1 : undefined}
+              className="min-w-0 scroll-mt-32 wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
+            >
               {!standalone && (
                 <span className="me-2 font-medium">
                   <bdi lang={field.label.lang}>{field.label.text || m.subject_value_unlabelled({}, o)}</bdi>
@@ -69,6 +87,14 @@ export function SubjectNotes({
                 </span>
               )}
               <bdi lang={note.lang}>{note.text}</bdi>
+              {fact.readingAnchor && (
+                <a
+                  href={`#${fact.readingAnchor}`}
+                  className="ui-touch-target ms-2 text-sm text-primary underline-offset-4 hover:underline"
+                >
+                  {m.sources_back_to_text({}, o)}
+                </a>
+              )}
               {onChoose && (
                 <button
                   type="button"

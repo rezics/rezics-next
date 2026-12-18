@@ -110,7 +110,7 @@ publication date next to publication history. A Movie groups directors and produ
 cast under Cast and crew, and release dates and history together. People, games, music, recipes and other Types
 reuse the same reader with their own applicable headings. Fall back to datatype groups and finally Other details
 for new properties. Keep native order within a field, the supplied date precision, unknown and no-value states,
-and each statement’s own qualifiers. Show an explicitly unresolved field with its available review action.
+and each statement’s own qualifiers. Show an explicitly unresolved field as unresolved. Keep review in the contribution tools.
 Never borrow an edition’s language, translator, ISBN or page count for its work.
 
 Show only populated sections. Two or more sections get a linked outline, sticky on wide screens and collapsible
@@ -124,16 +124,21 @@ For credits, use the original sequence and the same qualifier labels as Credits.
 alias identical to the displayed name. Keep a distinct credited name, role, character, scope and language
 with the relevant contributor. Preserve the original qualifiers for inspection.
 
-Each fact’s closed inspector reveals its own sources and available explanation and correction actions.
-Keep gated evidence behind the same spoiler control as the fact. The Sources view remains the place to
-inspect the combined bibliography. Editorial actions require the Subject’s exact released Type and field.
-[Authored contributions](catalogue-editing.md) can return to the current section. CreativeAsset and AssetVersion
+Keep the fact rows and topic headings for reading. Omit repeated inspectors, reference counts, explanation
+links and contribution prompts. Preserve links to the named people, works and other destinations. Use the
+shared [Sources section](#selected-fact-sources) for citations, notes, reading lists, external links and credits.
+Place each source-only value once in that section. Preserve unknown and no-value states in the reader.
+
+Open the field chooser from the Subject’s Contribute menu. [Authored contributions](catalogue-editing.md)
+can return to the current section. Editorial actions require the Subject’s exact released Type and field.
+Mount private candidate comparison in Global Details only on an explicit review visit from Sources or
+the Subject tools. Signing in alone leaves the reading layout unchanged. CreativeAsset and AssetVersion
 retain their existing fields at the 96-property limit and use the same structured reader.
 
 Apply the [shared spoiler controls](../packages/ui/README.md#spoilers) once per fact or tag above the
-reader’s threshold. Blur the value, qualifiers and inspection affordance together. Keep references, actions
-and original media out of the concealed tree. A local reveal does not add hidden evidence to the combined
-bibliography. A change of reader, statement or applicable threshold resets the reveal. Keep each separate
+reader’s threshold. Blur the value and qualifiers together. Keep references, actions and original media
+out of the concealed tree. A local reveal shows the value and qualifiers only. Keep its hidden citations
+out of the combined bibliography. A change of reader, statement or applicable threshold resets the reveal. Keep each separate
 occurrence independent, including repeated contributions by the same person.
 
 Grouping and the outline operate on the planned Subject read and released metadata. The existing document
@@ -1228,11 +1233,11 @@ and reads current disclosure when opened.
 
 ### Selected-fact sources
 
-The overview ends with a single Sources section. Keep only groups with content, in this order.
+Overview and Details each end with one shared Sources section for the current reading. Keep only groups with content, in this order.
 
-- **Notes** gathers footnotes from the displayed synopsis, explanatory notes attached to specific facts and
+- **Notes** gathers footnotes from the displayed prose, explanatory notes attached to specific facts and
   standalone editorial notes. A fact note names its field and value. A standalone note can cite its own evidence.
-  A synopsis marker opens the shared document disclosure and offers a return to the same occurrence.
+  An authored footnote marker opens the shared document disclosure and offers a return to the same occurrence.
 - **References** groups sources in first-use order. Preserve every use and its own page, chapter or timecode.
   Share a row only when the complete ordered source parts agree after removing locators and include a work,
   external identifier or source URL. Withheld parts, different editions and matching titles alone stay separate.
@@ -1241,6 +1246,12 @@ The overview ends with a single Sources section. Keep only groups with content, 
   A purchase destination stays with its listing. A link becomes evidence only through an explicit citation.
 - **Credits and licences** lists image rights and reviewed provider records independently, including when their
   addresses also appear in References. Keep the exact attribution and licence of each occurrence.
+
+In Details, a letter such as `[a]` beside a value leads to its explicit explanatory note. A number such as
+`[1]` beside an authored field’s heading cites the whole passage. Preserve the scope of the supplied citation.
+Keep ordinary structured values free of citation markers. Number references in reading order and link only
+to entries present in the preview. A note or an expanded reference use can return to the exact displayed
+value, including when several values share a field. Keep the full list available through Sources.
 
 The preview uses existing admitted Subject data with no per-entry requests. Show up to five entries in each
 bibliography, editorial notes and navigation preview. Retain all uses within the selected preview and all
@@ -1258,7 +1269,7 @@ the inverse of `schema:citation`. Open the existing paged inverse relation reade
 from one work to another. A reference attached to a catalogue fact, an outbound URL or a related work supplies
 no such edge. Keep Realm visits and focused synopsis visits within their own scope.
 
-The overview's Sources entry also opens `/subjects/{id}/{slug}/sources`, a companion reader outside the
+The Sources entry on either page opens `/subjects/{id}/{slug}/sources`, a companion reader outside the
 Composition view template. It uses the ordinary anonymous `GET /v1/subjects/{id}` with the existing language chain,
 current disclosure and one-hop merge handling. Stale identities redirect to the current subject and retain the
 query and fragment. Missing and hidden subjects use the same concealed not-found state. Denied, invalid, changed
@@ -1283,7 +1294,10 @@ particular field's support. Missing metadata and unknown cover rights are explic
 not license authored text or images. This reader does not create a metadata producer or infer provider identity from
 a citation URL.
 
-A supported descriptive field links to the existing Details candidate comparison with `candidateField` selected.
+In the by-fact view, **Why this value?** opens the selected statement in its observed Global or matching Realm
+Context with a return to Sources. Keep focused synopsis visits separate. Offer a correction for an eligible
+value only with current permission. A supported descriptive field links to the existing Details candidate
+comparison with `candidateField` selected.
 The private review remains explicitly opened after session preparation and uses its existing CSRF-protected BFF;
 no candidate or authenticated overlay enters the public sources response. Back to subject returns to that same
 public subject. Relation-edge slots continue through their existing target-aware readers.

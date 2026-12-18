@@ -1,9 +1,10 @@
+import { detailSections } from './detail-sections';
 import { sourceFact, type SourceField } from '../catalogue/source-fields';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { subjectPurchaseChannels } from './subject-purchase-channels';
 import { ReadingDomainContext } from './reading-overview';
 import { FactRow, FactRows, FactValue } from './fact-rows';
-import { detailFieldLabel, FactEvidence, FactEvidencePlaceholder, SubjectEncyclopedia } from './subject-encyclopedia';
+import { detailFieldLabel, SubjectEncyclopedia } from './subject-encyclopedia';
 import { BookOverviewLead, BookPublication, bookCreditProperties } from './book-overview';
 import { cn } from '@rezics/ui/utils';
 import { SOURCE_TAG_WEIGHT_PROPERTIES } from '../catalogue/source-tag-weight';
@@ -65,7 +66,7 @@ import {
   type StatementReadingPort,
   type StatementReadingValueProps,
 } from '../catalogue/statement-reading';
-import { ValueExplanationEntry } from '../catalogue/value-explanation-entry';
+import { detailSources, DetailMarkers, DetailSourcesContext } from './detail-sources';
 import { SourceTagWeight } from '../catalogue/source-tag-weight';
 import {
   EditionTranslatorCredit,
@@ -77,15 +78,10 @@ import { creditAssertion } from '../catalogue/credit-inspection/model';
 import { editionTranslatorReturn } from '../catalogue/credit-inspection/destinations';
 import { withSubjectVisitReturn } from './subject-visit-navigation';
 import {
-  bindDisclosedClassificationAssociation,
   disclosedClassificationAssociations,
   type DisclosedClassificationAssociation,
 } from './subject-classification-assessment';
-import {
-  ClassificationAssessControl,
-  classificationChangesHref,
-  classificationInspectHref,
-} from './subject-classification-assessment-view';
+import { classificationChangesHref, classificationInspectHref } from './subject-classification-assessment-view';
 import {
   bestRank,
   fieldLabel,
@@ -140,7 +136,6 @@ const subjectMessages: SubjectMessages = {
 export { pageText };
 type Frame = { typeLabel?: string; ratio?: CoverRatio };
 type Options = {
-  valueRealm?: { id: string; context: string };
   locale: string;
   contentLanguage?: string;
   subject?: string;
@@ -150,7 +145,8 @@ type Options = {
   frame: Frame;
   labels: ValueLabels;
   overview?: boolean;
-  encyclopedia?: { sourcesId?: string | undefined; realm?: string | undefined };
+  overviewSources?: boolean;
+  encyclopedia?: { sourcesId: string };
   detailsHref?: string | undefined;
   naturalDates?: boolean;
   literaryOverview?: boolean;
@@ -796,7 +792,11 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
   const { reader } = options;
   const original = originalLanguage(read.subject);
   const headerMedia = read.summary?.cover?.media;
-  const fields: SourceField[] = [];
+  let fields: SourceField[] = [];
+  const sourcesId = options.encyclopedia?.sourcesId;
+  const hasSourceFooter = !!sourcesId || options.overviewSources;
+  let hasFootnotes = false;
+  const displayedDocuments = new Set<string>();
   const labelFor = (id: string) => {
     const label = relatedLabel(id);
     const fallback =
@@ -815,6 +815,13 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
     const qualifiers = statement.qualifiers.flatMap((qualifier) => {
       const id = qualifier.property.id;
       if (id === SPOILER_PROPERTY || SOURCE_TAG_WEIGHT_PROPERTIES.has(id)) return [];
+      if (
+        hasSourceFooter &&
+        id === 'rezics:note' &&
+        qualifier.value.type === 'value' &&
+        spoilerLevel(statement) <= reader.spoilerLevel
+      )
+        return [];
       const content = qualifier.value.type === 'value' ? qualifier.value.content : undefined;
       const text = isRecord(content) ? content.text : content;
       if (!visibleCreditQualifier(id, typeof text === 'string' ? text : undefined, name)) return [];
@@ -895,10 +902,20 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       const document = statementDocument(read.subject.id, statement, read.documents);
       if (!isRecord(content) || document === undefined || typeof content.language !== 'string')
         return <span>{m.candidate_value_unavailable({}, { locale: options.locale as never })}</span>;
+      if (sourcesId) displayedDocuments.add(statement.id);
+      const footerNotes =
+        !!sourcesId && document.doc.content?.some((block) => block.type === 'footnoteDefinition') === true;
+      if (footerNotes) hasFootnotes = true;
       const lang = content.language === options.locale ? undefined : content.language;
       return (
         <div className="space-y-1">
-          <DocumentValue document={document} lang={lang} locale={options.locale} labels={options.labels} />
+          <DocumentValue
+            footerNotes={footerNotes}
+            document={document}
+            lang={lang}
+            locale={options.locale}
+            labels={options.labels}
+          />
           <LanguageTag lang={content.language} locale={options.locale} />
         </div>
       );
@@ -958,7 +975,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
           scope={translator}
           locale={options.locale}
           link={options.link}
-          detailQualifiers={options.encyclopedia ? (link) => factQualifiers(statement, link) : undefined}
+          detailQualifiers={hasSourceFooter ? (link) => factQualifiers(statement, link) : undefined}
         />
       ) : (
         presentable(statement)
@@ -967,10 +984,18 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       if (value === null) return [];
       const gated = spoilerLevel(statement) > reader.spoilerLevel;
       const content = snakValue?.type === 'value' ? snakValue.content : undefined;
-      const facts =
-        snakValue && (!gated || options.encyclopedia) ? sourceFact(statement, read.related, labelFor, true) : [];
+      const fact = snakValue && !gated ? sourceFact(statement, read.related, labelFor, true)[0] : undefined;
+      if (fact) {
+        evidence.push(fact);
+        // Explicit source material has one home. Preserve unknown and withheld states in the fact reader.
+        if (hasSourceFooter && SOURCE_PREVIEWS.has(property) && snakValue?.type === 'value') return [];
+        if (
+          sourcesId &&
+          (fact.citations.length || fact.qualifiers.some(({ snak }) => snak.property.id === 'rezics:note'))
+        )
+          fact.readingAnchor = `${sourcesId}-value-${fields.length}-${evidence.length - 1}`;
+      }
       if (!gated) {
-        evidence.push(...facts);
         if (creatorProperties.includes(property) && statement.property.data_type === 'wikibase-item') {
           if (typeof content === 'string') {
             const entry = Object.hasOwn(read.related, content) ? read.related[content] : undefined;
@@ -1012,72 +1037,22 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       const body = (
         <>
           {value}
+          {fact?.readingAnchor && fact.display !== 'document' && <DetailMarkers fact={fact} locale={options.locale} />}
           {!TAG_PROPERTY_SET.has(property) && <SourceTagWeight statement={statement} locale={options.locale} />}
           {qualifiers}
         </>
       );
-      const tools = (
-        <div className="flex min-w-0 flex-wrap items-start gap-x-3 [&_a]:ms-0">
-          {read.subject.context === candidateContext && (
-            <StatementCorrectionLink
-              id={read.subject.id}
-              title={pageText(read.subject.labels, options.locale).text}
-              statement={statement.id}
-              property={property}
-              datatype={statement.property.data_type}
-              locale={options.locale}
-            />
-          )}
-          <ValueExplanationEntry
-            id={read.subject.id}
-            title={pageText(read.subject.labels, options.locale, original).text}
-            statement={statement.id}
-            property={property}
-            context={read.subject.context}
-            {...(options.valueRealm && options.valueRealm.context === read.subject.context
-              ? { realm: options.valueRealm.id }
-              : {})}
-            locale={options.locale}
-          />
-          {(() => {
-            if (!snakValue) return null;
-            const bound = bindDisclosedClassificationAssociation({
-              subjectId: read.subject.id,
-              contextId: read.subject.context,
-              statement,
-              related: read.related,
-            });
-            if ('kind' in bound) return null;
-            return <ClassificationAssessControl identity={bound} locale={options.locale} />;
-          })()}
-        </div>
-      );
-      const actions = options.encyclopedia ? (
-        <FactEvidence
-          field={{ property, label, facts }}
-          label={label.text || options.messages.unlabelled}
-          locale={options.locale}
-          related={read.related}
-          link={options.link}
-        >
-          {tools}
-        </FactEvidence>
-      ) : (
-        tools
-      );
-      // Documents may mount media and the standalone translator owns its own source disclosure.
-      const delayBody =
-        SOURCE_PREVIEWS.has(property) ||
-        statement.property.data_type === 'document' ||
-        (translator && !options.encyclopedia);
+      // Keep media, source links and standalone credit disclosures out of the concealed preview.
+      const delayBody = SOURCE_PREVIEWS.has(property) || statement.property.data_type === 'document' || !!translator;
       return [
         <FactValue
           key={statement.id}
           {...(read.subject.type === 'schema:Recipe' && !gated
             ? { 'data-recipe-current-statement': statement.id }
             : {})}
-          tabIndex={read.subject.type === 'schema:Recipe' ? -1 : undefined}
-          className="space-y-2 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center"
+          id={fact?.readingAnchor}
+          tabIndex={fact?.readingAnchor || read.subject.type === 'schema:Recipe' ? -1 : undefined}
+          className="scroll-mt-32 focus-visible:outline-2 focus-visible:outline-ring space-y-2 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center"
         >
           {snakValue?.type === 'value' && statement.property.data_type === 'media' ? (
             <SubjectArtworkDisclosure
@@ -1088,7 +1063,6 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
               hideLabel={options.labels.spoilerHide}
             >
               {body}
-              {actions}
             </SubjectArtworkDisclosure>
           ) : gated ? (
             <SpoilerBlur
@@ -1101,26 +1075,20 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
                   <div className="space-y-2">
                     {value}
                     {qualifiers}
-                    {options.encyclopedia && <FactEvidencePlaceholder locale={options.locale} />}
                   </div>
                 )
               }
             >
-              <div className="space-y-2">
-                {body}
-                {actions}
-              </div>
+              <div className="space-y-2">{body}</div>
             </SpoilerBlur>
           ) : (
-            <>
-              {body}
-              {actions}
-            </>
+            body
           )}
         </FactValue>,
       ];
     });
-    if (evidence.length) fields.push({ property, label: labelFor(property), facts: evidence });
+    if (evidence.length)
+      fields.push({ property, label: options.encyclopedia ? label : labelFor(property), facts: evidence });
     if (!values.length && !blocked) continue;
     groups.set(
       property,
@@ -1128,6 +1096,11 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
         key={property}
         label={fieldLabel(label, options.locale).text || options.messages.unlabelled}
         labelLang={label.lang}
+        annotation={
+          evidence[0]?.statement && displayedDocuments.has(evidence[0].statement) ? (
+            <DetailMarkers fact={evidence[0]} locale={options.locale} />
+          ) : undefined
+        }
         className={
           options.encyclopedia && chosen[0]?.property.data_type === 'document'
             ? 'sm:grid-cols-1 [&>dd]:text-base [&>dd]:leading-relaxed [&>dd]:sm:col-start-1'
@@ -1145,6 +1118,22 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       </FactRow>,
     );
   }
+  if (sourcesId) {
+    // Number sources in the order the reader encounters their topics, followed by footer-only resources.
+    const visible = new Map(
+      fields.filter(({ property }) => groups.has(property)).map((field) => [field.property, field]),
+    );
+    const sections = detailSections(
+      read.subject.type,
+      visible,
+      (property) => read.subject.statements[property]?.[0]?.property.data_type ?? '',
+    );
+    fields = [
+      ...sections.flatMap(({ content }) => content),
+      ...fields.filter(({ property }) => !visible.has(property)),
+    ];
+  }
+  const readingSources = sourcesId ? detailSources(sourcesId, fields, hasFootnotes) : undefined;
   const keywords = TAG_PROPERTIES.flatMap((property) =>
     bestRank(
       (Object.hasOwn(read.subject.statements, property) ? read.subject.statements[property] : []) as Stmt[],
@@ -1228,22 +1217,23 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
     ...(options.encyclopedia
       ? {
           encyclopedia: (
-            <SubjectEncyclopedia
-              key={JSON.stringify([
-                read.subject.id,
-                read.subject.context,
-                read.subject.revision,
-                options.locale,
-                reader.spoilerLevel,
-                reader.suitability,
-              ])}
-              subject={read.subject}
-              title={pageText(read.subject.labels, options.locale, original).text || options.messages.unlabelled}
-              locale={options.locale}
-              rows={groups}
-              realm={options.encyclopedia.realm}
-              sourcesId={fields.length ? options.encyclopedia.sourcesId : undefined}
-            />
+            <DetailSourcesContext value={readingSources}>
+              <SubjectEncyclopedia
+                key={JSON.stringify([
+                  read.subject.id,
+                  read.subject.context,
+                  read.subject.revision,
+                  options.locale,
+                  reader.spoilerLevel,
+                  reader.suitability,
+                ])}
+                subject={read.subject}
+                title={pageText(read.subject.labels, options.locale, original).text || options.messages.unlabelled}
+                locale={options.locale}
+                rows={groups}
+                sourcesId={fields.length || records.length || read.summary?.cover?.credit ? sourcesId : undefined}
+              />
+            </DetailSourcesContext>
           ),
         }
       : { more: [...groups].filter(([property]) => !shown.has(property)).map(([, group]) => group) }),
@@ -1270,7 +1260,14 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
     sources: {
       credit: coverSource(read.summary?.cover),
       records,
-      selection: { id: read.subject.id, revision: read.subject.revision, related: read.related, fields, labelFor },
+      selection: {
+        id: read.subject.id,
+        revision: read.subject.revision,
+        related: read.related,
+        fields,
+        labelFor,
+        detailSources: readingSources,
+      },
     },
   };
 }
@@ -1459,6 +1456,7 @@ export function PageData({
     composition.content.every((node) => plan.nodes[node.props.id] === plan.nodes[remainder.props.id])
       ? plan.nodes[remainder.props.id]
       : undefined;
+  const overviewSources = readingView === 'overview' && !account && nodesOfType(composition.content, 'Sources');
   const primaryStatements = nodesOfType(composition.content, 'Statements')[0];
   const templateFacts = primaryStatements?.props.properties;
   const bookFacts =
@@ -1518,13 +1516,17 @@ export function PageData({
         planned.id === subject
           ? {
               ...options,
+              overviewSources:
+                !!overviewSources &&
+                result.body.subject.id === subject &&
+                (!!pageSource || overviewSources.some(({ id }) => plan.nodes[id] === key)),
               ...(key === encyclopediaKey &&
               result.body.subject.id === subject &&
               (!context || context.id === result.body.subject.context)
-                ? { encyclopedia: { sourcesId: sourceNode?.props.id, realm }, naturalDates: true }
-                : {}),
-              ...(realm && context?.population.kind === 'realm' && context.population.id === realm
-                ? { valueRealm: { id: realm, context: context.id } }
+                ? {
+                    encyclopedia: { sourcesId: sourceNode?.props.id ?? 'subject-sources' },
+                    naturalDates: true,
+                  }
                 : {}),
               ...(editionTranslator ? { editionTranslator } : {}),
               ...(contentLanguage ? { contentLanguage } : {}),
@@ -1597,12 +1599,14 @@ export function PageData({
   // A linked subject or a list of recommendations cannot supply the page's own cover.
   const placesPrimary = (type: 'Cover' | 'SubjectHeader' | 'Sources' | 'Summary') =>
     nodesOfType(composition.content, type).some(({ id }) => nodes.get(id)?.sources === sources);
+  // A full Subject page supplies its own fallback after the reading. Standalone Details needs the same target.
   const needsPrimarySources =
-    appendCoverSources &&
     sources &&
-    (placesPrimary('Summary') ||
-      (sources.credit && (placesPrimary('Cover') || (!profile && placesPrimary('SubjectHeader'))))) &&
-    !placesPrimary('Sources');
+    !placesPrimary('Sources') &&
+    ((!pageSource && !!sources.selection?.detailSources) ||
+      (appendCoverSources &&
+        (placesPrimary('Summary') ||
+          (sources.credit && (placesPrimary('Cover') || (!profile && placesPrimary('SubjectHeader')))))));
   // About gathers the first Statements node's facts and the tags after the summary, when the page places a Summary.
   const firstStatements = primaryStatements;
   const firstSummary = nodesOfType(composition.content, 'Summary')[0];

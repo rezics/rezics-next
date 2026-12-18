@@ -327,6 +327,11 @@ test('independent detailed roots own their selected/property headings, localized
     const global = explainSubjectSources(fixture.read, 'en', sourceDefinitions);
     await render(0, h(SubjectSourcesPage, { result: { kind: 'ready', page: global }, locale: 'en' }));
     const compare = [...left.querySelectorAll('a')].find((node) => node.textContent === m.sources_compare());
+    const why = new URL(left.querySelector('a[href*="/value?"]')!.getAttribute('href')!, 'https://rezics.invalid');
+    expect(why.searchParams.get('property')).toBe(global.fields[0]!.property);
+    expect(why.searchParams.get('statement')).toBe(global.fields[0]!.facts[0]!.statement);
+    expect(why.searchParams.get('context')).toBe(fixture.read.subject.context);
+    expect(why.searchParams.get('via')).toBe(global.sourcesHref + '#subject-sources-heading');
     expect(global.fields[0]?.compareHref).toBeDefined();
     expect(compare?.getAttribute('href')).toBe(global.fields[0]!.compareHref);
     await render(

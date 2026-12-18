@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { websiteSignInHref } from '../../session/return-target';
 import { focusEvidence, returnToFieldIndex, SourceFieldIndex, useEvidenceFocus } from './source-field-index';
 import { ValueExplanationEntry } from './value-explanation-entry';
@@ -162,7 +163,12 @@ export function SubjectSourcesPage({
   const factContext =
     page.realm && page.context?.population.kind === 'realm' && page.context.population.id === page.realm
       ? { realm: page.realm, context: page.context.id }
-      : undefined;
+      : !page.realm &&
+          !page.selectedSynopsis &&
+          page.context?.population.kind === 'global' &&
+          page.context.id === PAGE_GLOBAL_CONTEXT
+        ? { context: page.context.id }
+        : undefined;
   const sourcesReturnHref = `${contextHref(page.sourcesHref, page.realm)}#subject-sources-heading`;
   const signInReturn = new URL(page.sourcesHref, 'https://rezics.invalid');
   if (returnTo) signInReturn.searchParams.set('via', returnTo);
@@ -511,16 +517,20 @@ export function SubjectSourcesPage({
                           <p className="text-sm text-muted-foreground">{m.sources_no_citations({}, o)}</p>
                         )}
                       </div>
-                      {factContext && !fact.display && fact.statement && fact.snak.property.id === field.property && (
-                        <ValueExplanationEntry
-                          id={page.id}
-                          title={page.title.text}
-                          property={field.property}
-                          statement={fact.statement}
-                          locale={locale}
-                          {...factContext}
-                        />
-                      )}
+                      {factContext &&
+                        evidence?.match?.fact !== fact &&
+                        fact.statement &&
+                        fact.snak.property.id === field.property && (
+                          <ValueExplanationEntry
+                            id={page.id}
+                            title={page.title.text}
+                            property={field.property}
+                            statement={fact.statement}
+                            locale={locale}
+                            returnTo={sourcesReturnHref}
+                            {...factContext}
+                          />
+                        )}
                       {fact.correctionHref && mayProposeCorrection && (
                         <a className={`${linkClassName} text-sm text-primary`} href={fact.correctionHref}>
                           {m.correction_title({}, o)}

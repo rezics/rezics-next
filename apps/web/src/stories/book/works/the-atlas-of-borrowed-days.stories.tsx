@@ -373,10 +373,7 @@ export const Details: Story = {
     await expect(spoiler.querySelector('summary, a[href*="/value?"]')).toBeNull();
     await userEvent.click(within(spoiler).getByRole('button', { name: m.subject_spoiler_show() }));
     await expect(contributors.getByRole('link', { name: 'Hana Mori' })).toBeVisible();
-    const inspector = spoiler.querySelector<HTMLElement>('[data-slot="fact-evidence"]')!;
-    await userEvent.click(inspector.querySelector('summary')!);
-    await expect(inspector.querySelector(`a[href="${bookSource}"]`)).toBeVisible();
-    await expect(inspector.querySelector('a[href*="/value?"]')).toBeVisible();
+    await expect(spoiler.querySelector('summary, a[href*="/value?"], a[href*="/edit?"]')).toBeNull();
     await userEvent.click(within(spoiler).getByRole('button', { name: m.subject_spoiler_hide() }));
     await expect(concealed()).toHaveTextContent('Hana Mori');
     await expect(spoiler.querySelector('summary, a[href*="/value?"]')).toBeNull();
@@ -385,16 +382,20 @@ export const Details: Story = {
     const history = page.querySelector<HTMLElement>('#detail-history')!;
     const prose = within(history).getByText(/new foldout map of the harbour/);
     await expect(prose).toBeVisible();
-    const revision = within(history).getByRole('link', { name: m.subject_detail_revise() });
-    const target = new URL(linkHref(revision), window.location.origin);
-    await expect(target.searchParams.get('property')).toBe('rezics:history');
-    await expect(JSON.parse(target.searchParams.get('origin')!).returnHref).toBe(
-      subjectViewHref({ id: book.id, label: bookSummary(book.id, getLocale()).label.value }, getLocale(), 'details') +
-        '#detail-history',
-    );
-    const evidence = prose.closest('dd')!.querySelector<HTMLElement>('[data-slot="fact-evidence"]')!;
-    await userEvent.click(evidence.querySelector('summary')!);
-    await expect(evidence.querySelector(`a[href="${bookSource}"]`)).toBeVisible();
+    const entry = page.querySelector('[data-slot="subject-encyclopedia"]')!;
+    await expect(
+      entry.querySelector(
+        'a[href*="/authored?"], a[href*="/edit?"], a[href*="/value?"], [data-slot="subject-bibliography"]',
+      ),
+    ).toBeNull();
+    await expect(page.querySelectorAll('[data-slot="subject-bibliography"]')).toHaveLength(1);
+    const citation = prose.closest('[data-slot="fact-row"]')!.querySelector<HTMLAnchorElement>('dt sup a')!;
+    const reference = page.querySelector<HTMLElement>(citation.getAttribute('href')!)!;
+    await expect(reference.closest('[data-slot="subject-sources"]')).toBeVisible();
+    await expect(reference.querySelector(`a[href="${bookSource}"]`)).toBeVisible();
+    await userEvent.click(reference.querySelector('summary')!);
+    const uses = await within(reference).findAllByRole('link', { name: m.sources_view_fact() });
+    await expect(uses.map(linkHref)).toContain('#' + prose.closest('dd')!.id);
     await expect(
       await within(context.canvasElement).findByRole('link', { name: 'Lantern Quay bibliography' }),
     ).toBeVisible();
