@@ -17,24 +17,25 @@ const gameRelease = 'wd:Q20631656';
 const gameAddon = 'wd:Q209163';
 const replaces = 'rezics:releaseSupersedes';
 const expands = 'wdt:P8646';
+const author = 'schema:author';
+const studioRoles = ['schema:publisher', 'wdt:P178'];
+const gameKinds = new Set<string>(gameTypes);
+const linkLimit = 20;
 
-function workKind(source: FeedSource, { sources, events }: FeedDefinition) {
-  if (source.kind !== 'subject') return;
+function workSelection(source: FeedSource, { sources, events }: FeedDefinition) {
+  if (source.kind !== 'subject' || (!events.includes('releases') && !events.includes('updates'))) return;
   const types = new Set([source.type, ...(source.types ?? [])]);
-  if (events.includes('releases') || events.includes('updates')) {
-    if (sources.includes('books') && literaryReaderType(source.type ?? '', source.types)) return 'books';
-    if (sources.includes('games') && gameTypes.some((type) => types.has(type))) return 'games';
-  }
-  if (
-    sources.includes('authors') &&
-    events.includes('releases') &&
-    (source.accountId || types.has('schema:Person') || types.has('schema:Organization'))
-  )
-    return 'authors';
+  if (sources.includes('books') && literaryReaderType(source.type ?? '', source.types))
+    return { kind: 'books' } as const;
+  if (sources.includes('games') && gameTypes.some((type) => types.has(type))) return { kind: 'games' } as const;
+  if (!source.accountId && !types.has('schema:Person') && !types.has('schema:Organization')) return;
+  const books = sources.includes('authors') && events.includes('releases');
+  const studio = sources.includes('studios');
+  if (books || studio) return { kind: 'credits', books, studio } as const;
 }
 
 export function acceptsWork(source: FeedSource, feed: FeedDefinition): boolean {
-  return !!workKind(source, feed);
+  return !!workSelection(source, feed);
 }
 
 /** Keep calendar precision. A year, an uncertain date or an editorial revision cannot date a release. */
@@ -74,6 +75,26 @@ function gameUpdate(subject: Subject) {
   );
 }
 
+function hasRelation(subject: Subject, property: string, target: string) {
+  return selectedStatements(subject.statements[property]).some(
+    (statement) =>
+      statement.property.id === property &&
+      statement.value.type === 'value' &&
+      statement.value.content === target &&
+      spoilerLevel(statement) === 0,
+  );
+}
+
+/** Software releases need a disclosed game association before appearing in a studio's games. */
+function gameVersion(read: SubjectRead) {
+  return selectedStatements(read.subject.statements[editionProperty]).some((statement) => {
+    if (statement.value.type !== 'value' || typeof statement.value.content !== 'string' || spoilerLevel(statement) > 0)
+      return false;
+    const work = read.related?.[statement.value.content];
+    return !!work?.type && !work.redirect && work.type !== gameRelease && gameKinds.has(work.type);
+  });
+}
+
 /** The caller supplies an anonymous client. Author and game windows hydrate only the few
  * public Subjects whose credit or replacement status the inverse page alone cannot establish. */
 export async function readWorkEntries(
@@ -85,8 +106,8 @@ export async function readWorkEntries(
   onPartial?: () => void,
 ): Promise<FeedEntry[]> {
   signal.throwIfAborted();
-  const kind = workKind(source, feed);
-  if (!kind) return [];
+  const selection = workSelection(source, feed);
+  if (!selection) return [];
   const { id } = source;
   const fetch = { cache: 'no-store', credentials: 'omit', redirect: 'manual', signal } as const;
   const entries = new Map<string, FeedEntry>();
@@ -123,12 +144,12 @@ export async function readWorkEntries(
     if (result.status === 403 || result.status === 404 || result.status === 308) return;
     if (result.status !== 200 || !result.data) throw new Error('Publication unavailable');
     const { subject } = result.data;
-    if (subject.id === id && (!type || subject.type === type)) return subject;
+    if (subject.id === id && (!type || subject.type === type)) return result.data;
   }
 
   async function associated(property: string, type?: string): Promise<Publication[]> {
     const result = await client.subjects({ id }).links.get({
-      query: { property, language: locale, limit: 20, ...(type ? { type } : {}) },
+      query: { property, language: locale, limit: linkLimit, ...(type ? { type } : {}) },
       fetch,
     });
     if (result.status === 403 || result.status === 404 || result.status === 308) return [];
@@ -137,7 +158,7 @@ export async function readWorkEntries(
     const { links, workReleaseCards } = result.data;
     const cards = workReleaseCards && admitWorkReleaseCards(workReleaseCards, links, id);
     const linked = new Map<string, Publication>();
-    for (const row of links.slice(0, 20)) {
+    for (const row of links.slice(0, linkLimit)) {
       const { assertion, summary } = row;
       if (
         !summary ||
@@ -174,31 +195,55 @@ export async function readWorkEntries(
   }
 
   async function details(rows: Publication[], limit: number, property: string) {
-    const subjects = await Promise.all(
-      rows.slice(0, limit).map((row) => optional(current(row.id, row.type), undefined)),
+    const reads = await Promise.all(rows.slice(0, limit).map((row) => optional(current(row.id, row.type), undefined)));
+    return reads.flatMap((read) => (read && hasRelation(read.subject, property, id) ? [read.subject] : []));
+  }
+
+  async function credited(books: boolean, studio: boolean) {
+    const roles = [...(books ? [author] : []), ...(studio ? studioRoles : [])];
+    const windows = await Promise.all(
+      roles.map(async (property) => {
+        const rows = (await links(property)).filter((row) =>
+          property === author ? literaryReaderType(row.type) : gameKinds.has(row.type),
+        );
+        return { property, rows };
+      }),
     );
-    return subjects.filter(
-      (subject): subject is Subject =>
-        !!subject &&
-        selectedStatements(subject.statements[property]).some(
-          (statement) =>
-            statement.value.type === 'value' && statement.value.content === id && spoilerLevel(statement) === 0,
-        ),
+    // Alternate roles before applying the detail budget. One work can carry both studio credits.
+    const candidates = new Map<string, { work: Publication; properties: string[] }>();
+    for (let index = 0; index < linkLimit; index++) {
+      for (const { property, rows } of windows) {
+        const work = rows[index];
+        if (!work) continue;
+        const existing = candidates.get(work.id);
+        if (existing) existing.properties.push(property);
+        else candidates.set(work.id, { work, properties: [property] });
+      }
+    }
+    const limit = studio ? 8 - roles.length : source.accountId ? 3 : 5;
+    await Promise.all(
+      [...candidates.values()].slice(0, limit).map(async ({ work, properties }) => {
+        const read = await optional(current(work.id, work.type), undefined);
+        if (!read || !properties.some((property) => hasRelation(read.subject, property, id))) return;
+        if (work.type === gameRelease && !gameVersion(read)) return;
+        record(publication(read.subject, locale), gameUpdate(read.subject));
+      }),
     );
   }
 
-  if (kind === 'authors') {
-    const [works, hosted] = await Promise.all([
-      links('schema:author').then((rows) => details(rows, source.accountId ? 3 : 5, 'schema:author')),
-      source.accountId ? optional(authorPublications(client, source.accountId, locale, signal), []) : [],
+  if (selection.kind === 'credits') {
+    const [, hosted] = await Promise.all([
+      credited(selection.books, selection.studio),
+      selection.books && source.accountId
+        ? optional(authorPublications(client, source.accountId, locale, signal), [])
+        : [],
     ]);
-    for (const book of works) record(publication(book, locale));
     for (const entry of hosted) entries.set(entry.id, entry);
   } else {
-    const subject = await current(id, source.type);
+    const subject = (await current(id, source.type))?.subject;
     if (!subject) return [];
     record(publication(subject, locale), gameUpdate(subject));
-    if (kind === 'books') {
+    if (selection.kind === 'books') {
       const series = subject.type === 'schema:BookSeries';
       const children = series
         ? await links('wdt:P179', 'schema:Book')
@@ -237,5 +282,7 @@ export async function readWorkEntries(
       for (const version of pages.flat()) record(publication(version, locale), gameUpdate(version));
     }
   }
-  return [...entries.values()].sort((left, right) => Date.parse(right.at) - Date.parse(left.at));
+  return [...entries.values()].sort(
+    (left, right) => Date.parse(right.at) - Date.parse(left.at) || left.id.localeCompare(right.id),
+  );
 }

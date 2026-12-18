@@ -231,3 +231,75 @@ test('an author can publish a Hosted book and separately have a current catalogu
     ['First book', `/en/subjects/${id(2)}/first-book`],
   ]);
 });
+
+test('studio credits combine with book authorship independently of the same organization’s channel', async () => {
+  const studio = { ...source, type: 'schema:Organization' };
+  const publisher = 'schema:publisher';
+  const developer = 'wdt:P178';
+  const author = 'schema:author';
+  const reads: string[] = [];
+  const client = kernel((url) => {
+    if (!url.pathname.startsWith('/v1/subjects/')) throw new Error('Unexpected channel read');
+    if (url.pathname.endsWith('/links')) {
+      const role = url.searchParams.get('property');
+      if (role === publisher)
+        return page(
+          link(7, 'bf:Instance', publisher),
+          link(2, 'schema:VideoGame', publisher),
+          link(3, 'wd:Q20631656', publisher),
+        );
+      if (role === developer)
+        return page(
+          link(2, 'schema:VideoGame', developer),
+          link(4, 'wd:Q209163', developer),
+          link(5, 'wd:Q20631656', developer),
+        );
+      if (role === author) return page(link(8, 'schema:VideoGame', author), link(6, 'schema:Book', author));
+    }
+    const target = url.pathname.split('/').at(-1)!;
+    reads.push(target);
+    function subject(type: string, title: string, day: string, roles: string[], other: Record<string, unknown> = {}) {
+      return {
+        subject: {
+          id: target,
+          type,
+          labels: { en: title },
+          statements: {
+            [publication]: [fact(publication, date(day))],
+            ...Object.fromEntries(roles.map((role) => [role, [fact(role, studio.id)]])),
+            ...other,
+          },
+        },
+      };
+    }
+    if (target === id(2)) return subject('schema:VideoGame', 'North quay', '2024-01-01', [publisher, developer]);
+    if (target === id(4))
+      return subject('wd:Q209163', 'New crossing', '2024-02-01', [developer], {
+        'wdt:P8646': [fact('wdt:P8646', id(2))],
+      });
+    if (target === id(6)) return subject('schema:Book', 'Field notes', '2023-08-03', [author]);
+    if (target === id(3) || target === id(5))
+      return {
+        ...subject('wd:Q20631656', 'Switch edition', '2024-01-16', [target === id(3) ? publisher : developer], {
+          [edition]: [fact(edition, id(2))],
+        }),
+        related: { [id(2)]: { type: target === id(3) ? 'schema:VideoGame' : 'schema:SoftwareApplication' } },
+      };
+    throw new Error('Unrelated credit');
+  });
+  const games = await readWorkEntries(
+    client,
+    { ...studio, accountId: id(10) },
+    { ...feed, sources: ['studios'] },
+    'en',
+    signal,
+  );
+  expect(games.map((row) => [row.event, row.title])).toEqual([
+    ['updates', 'New crossing'],
+    ['releases', 'Switch edition'],
+    ['releases', 'North quay'],
+  ]);
+  expect(reads.filter((target) => target === id(2))).toHaveLength(1);
+  const both = await readWorkEntries(client, studio, { ...feed, sources: ['authors', 'studios'] }, 'en', signal);
+  expect(both.map((row) => row.title)).toEqual(['New crossing', 'Switch edition', 'North quay', 'Field notes']);
+});
