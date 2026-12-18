@@ -75,13 +75,15 @@ test('the selected play payload adopts the actual authored slot and leaves unrel
   }
 });
 
-test('the authored fixture uses emitted multivalue metadata and the authored current selection for native adoption', async () => {
-  const fixture = authoredFixture();
+test('a history proposal preserves another admitted value and leaves the synopsis unchanged', async () => {
+  const fixture = authoredFixture('history');
+  const property = 'rezics:history';
+  const synopsis = structuredClone(fixture.publicRead.subject.statements[authoredProperty]);
   const proposed = await fixture.transport.propose({
     id: fixture.id,
     key: crypto.randomUUID(),
     statement: authoredStatement(
-      authoredProperty,
+      property,
       fromPlainText('Another reading.'),
       'en',
       'CC-BY-4.0',
@@ -89,11 +91,11 @@ test('the authored fixture uses emitted multivalue metadata and the authored cur
     ),
   });
   if (!proposed.ok) throw new Error('Expected proposal');
-  const review = await fixture.transport.review(authoredProperty, proposed.candidate);
+  const review = await fixture.transport.review(property, proposed.candidate);
   expect(review.comparison.ok && review.comparison.fields[0]?.multivalued).toBe(true);
   await fixture.confirm({
     id: fixture.id,
-    property: authoredProperty,
+    property,
     candidate: proposed.candidate,
     operation: 'accept',
     head: null,
@@ -101,7 +103,7 @@ test('the authored fixture uses emitted multivalue metadata and the authored cur
   });
   const selected = await fixture.confirm({
     id: fixture.id,
-    property: authoredProperty,
+    property,
     candidate: proposed.candidate,
     operation: 'adopt',
     head: 1,
@@ -112,10 +114,13 @@ test('the authored fixture uses emitted multivalue metadata and the authored cur
     ],
   });
   expect(selected.ok && selected.kind).toBe('selected');
-  expect(selected.ok && selected.public?.subject.statements[authoredProperty]?.map((value) => value.id)).toEqual([
+  expect(selected.ok && selected.public?.subject.statements[property]?.map((value) => value.id)).toEqual([
     fixture.old.id,
     proposed.candidate,
   ]);
+  expect(fixture.publicRead.subject.statements[authoredProperty]).toEqual(synopsis);
+  const current = await fixture.transport.read(property);
+  expect(current.ok && current.selected?.id).toBe(proposed.candidate);
 });
 
 test('both real conflict submissions retain the frozen draft across metadata refresh and explicit recovery', async () => {

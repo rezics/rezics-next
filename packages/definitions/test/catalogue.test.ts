@@ -16,7 +16,7 @@ test('the committed bundled release is the compilation of the bundled catalogue'
 
 test('book work, edition and recipe are profiles of the catalogue', () => {
   const { types, properties } = bundledRelease;
-  expect(bundledRelease.catalogue).toEqual({ id: 'https://rezics.com/catalogue/rezics', version: '1.0.27' });
+  expect(bundledRelease.catalogue).toEqual({ id: 'https://rezics.com/catalogue/rezics', version: '1.0.28' });
   expect(Object.keys(types)).toEqual(expect.arrayContaining(['bf:Instance', 'schema:Book', 'schema:Recipe']));
   expect(types['schema:Book']).toMatchObject({
     mappings: ['wd:Q47461344'],
@@ -24,16 +24,19 @@ test('book work, edition and recipe are profiles of the catalogue', () => {
       'rezics:alternativeSetting',
       'rezics:alternativeVersion',
       'rezics:artbookCounterpart',
+      'rezics:background',
       'rezics:bangumiLegacyVersion',
       'rezics:bangumiRelatedTo',
       'rezics:collaborationWith',
       'rezics:crossMediaCounterpart',
+      'rezics:culturalImpact',
       'rezics:distributedOn',
       'rezics:editionCounterpart',
       'rezics:editorialNote',
       'rezics:expansionCounterpart',
       'rezics:furtherReading',
       'rezics:furtherReadingUrl',
+      'rezics:history',
       'rezics:representativeEdition',
       'rezics:sameCharacters',
       'rezics:sameSetting',
@@ -60,11 +63,13 @@ test('book work, edition and recipe are profiles of the catalogue', () => {
       'schema:url',
       'schema:wordCount',
       'wdt:P155',
+      'wdt:P166',
       'wdt:P179',
       'wdt:P361',
       'wdt:P5732',
       'wdt:P648',
       'wdt:P7937',
+      'wdt:P840',
       'wdt:P973',
     ],
   });
@@ -75,16 +80,19 @@ test('book work, edition and recipe are profiles of the catalogue', () => {
       'rezics:alternativeSetting',
       'rezics:alternativeVersion',
       'rezics:artbookCounterpart',
+      'rezics:background',
       'rezics:bangumiLegacyVersion',
       'rezics:bangumiRelatedTo',
       'rezics:collaborationWith',
       'rezics:crossMediaCounterpart',
+      'rezics:culturalImpact',
       'rezics:distributedOn',
       'rezics:editionCounterpart',
       'rezics:editorialNote',
       'rezics:expansionCounterpart',
       'rezics:furtherReading',
       'rezics:furtherReadingUrl',
+      'rezics:history',
       'rezics:sameCharacters',
       'rezics:sameSetting',
       'rezics:sideStoryOf',
@@ -118,6 +126,7 @@ test('book work, edition and recipe are profiles of the catalogue', () => {
       'wdt:P178',
       'wdt:P179',
       'wdt:P361',
+      'wdt:P437',
       'wdt:P58',
       'wdt:P648',
       'wdt:P725',
@@ -125,10 +134,13 @@ test('book work, edition and recipe are profiles of the catalogue', () => {
     ],
   });
   expect(types['schema:Recipe']!.properties).toEqual([
+    'rezics:background',
+    'rezics:culturalImpact',
     'rezics:distributedOn',
     'rezics:editorialNote',
     'rezics:furtherReading',
     'rezics:furtherReadingUrl',
+    'rezics:history',
     'schema:abstract',
     'schema:author',
     'schema:cookTime',
@@ -145,6 +157,15 @@ test('book work, edition and recipe are profiles of the catalogue', () => {
     'wdt:P186',
     'wdt:P973',
   ]);
+  for (const field of ['rezics:background', 'rezics:history', 'rezics:culturalImpact']) {
+    expect(properties[field]).toMatchObject({ datatype: 'document', multivalued: true });
+    for (const type of ['schema:Movie', 'schema:Person', 'schema:VideoGame', 'skos:Concept', 'schema:Place'])
+      expect(types[type]?.properties).toContain(field);
+  }
+  expect(types['schema:Movie']?.properties).toEqual(expect.arrayContaining(['wdt:P840', 'wdt:P166']));
+  expect(properties['wdt:P840']).toMatchObject({ targets: ['schema:Place'], qualifiers: ['rezics:spoilerLevel'] });
+  expect(properties['wdt:P166']).toMatchObject({ targets: ['skos:Concept'], qualifiers: ['wdt:P585'] });
+  expect(properties['wdt:P585']?.datatype).toBe('time');
   expect(properties['schema:citation']).toMatchObject({
     targets: ['schema:CreativeWork'],
     relation: { group: 'association', inverse: 'rezics:citedBy' },

@@ -9,22 +9,23 @@ export function AuthoredFieldEntry({
   title,
   locale,
   origin,
+  property,
+  label,
 }: {
   id: string;
   title: string;
   locale: string;
   origin?: AuthoredPublicOrigin | undefined;
+  property?: string | undefined;
+  label?: string | undefined;
 }) {
-  const entry = catalogueEntries.authored({ id, title, locale, origin });
+  const entry = catalogueEntries.authored({ id, title, locale, origin, property });
   return (
     <a
       href={entry.href}
-      className={cn(
-        buttonVariants({ variant: 'outline', size: 'sm' }),
-        'ui-control-sm shrink text-center',
-      )}
+      className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm shrink text-center')}
     >
-      {entry.label}
+      {label ?? entry.label}
     </a>
   );
 }

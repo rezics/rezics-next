@@ -125,16 +125,18 @@ export const catalogueEntries = {
     title,
     locale,
     origin,
+    property,
   }: Locale & {
     id: string;
     title: string;
     origin?: AuthoredPublicOrigin | undefined;
+    property?: string | undefined;
   }): CatalogueEntry => {
     const base = `${subject({ id, label: title, locale })}/authored`;
     return {
       group: 'edit',
       label: m.authored_title({}, options(locale)),
-      href: origin ? authoredPublicCorrectionHref(base, origin) : base,
+      href: origin ? authoredPublicCorrectionHref(base, origin, property) : base,
     };
   },
   facts: (address: Subject & { origin?: FactsPublicOrigin | undefined }): CatalogueEntry => ({

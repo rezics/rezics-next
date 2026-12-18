@@ -1,3 +1,4 @@
+import { encyclopediaFieldForFragment } from '../catalogue/encyclopedia-sections';
 import { questionListReturn } from '../../threads/publication-return';
 import { realmReadingReturn } from '../../community/realm-reading-return';
 import { subjectHref } from '../../subject/subject-href';
@@ -1051,6 +1052,7 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       fragment !== '#screen-episode-list' &&
       screenEntry === null &&
       !recordingStatement &&
+      !(subject?.[2] === 'details' && encyclopediaFieldForFragment(fragment) !== undefined) &&
       !(subject?.[2] === 'sources' && fragment === '#subject-sources-heading')
     )
       return;

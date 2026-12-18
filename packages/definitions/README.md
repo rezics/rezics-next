@@ -58,6 +58,18 @@ retains no release, caller data or published authority. Publication and injected
 
 ## Subject reading and citations
 
+Release 1.0.28 adds three independent authored documents to the profiles that admit further reading.
+Use `rezics:background` for origins or creation, `rezics:history` for developments over time and
+`rezics:culturalImpact` for documented reception and influence. Each property has its own language
+selection, licence, citations and editorial decisions. Keep the short synopsis in `schema:abstract`.
+CreativeAsset and AssetVersion retain their current 96 fields.
+
+A Book or Movie can identify a narrative setting with `wdt:P840` targeting a Place, including a
+fictional place. Record an award with `wdt:P166` targeting a Concept. Qualify the award date with
+`wdt:P585` at the precision supported by the source. A book edition can name its distribution
+format with `wdt:P437`, such as a paperback or an ebook. Keep these assertions on the identity
+described by the evidence.
+
 Record a short explanation as `rezics:editorialNote` in its original language. It can carry a spoiler
 level and its own references. A note on a particular relationship stays on that relationship.
 

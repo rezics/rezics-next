@@ -35,6 +35,18 @@ test('authored public visit descriptors stay closed, bounded and separate from s
   });
   expect(authoredPublicVisitUnsupported(visit)).toBe(false);
 
+  const details = { ...observed, returnHref: `${publicHref}/details` };
+  const history = { ...observed, returnHref: `${details.returnHref}#detail-history` };
+  const parse = (href: string) =>
+    parseAuthoredPublicVisit(new URL(href, 'https://site.test').search, addonProfileId, 'en', base);
+  expect(parse(authoredPublicCorrectionHref(base, details))).toEqual({ kind: 'origin', origin: details });
+  const sectionHref = authoredPublicCorrectionHref(base, history, 'rezics:history');
+  expect(parse(sectionHref)).toEqual({ kind: 'origin', origin: history });
+  expect(parse(sectionHref.replace('property=rezics%3Ahistory', 'property=rezics%3Abackground'))).toEqual({
+    kind: 'invalid',
+  });
+  expect(parse(`${sectionHref}&property=rezics%3Ahistory`)).toEqual({ kind: 'invalid' });
+  expect(parse(`${href}&property=rezics%3Ahistory`)).toEqual({ kind: 'invalid' });
   const realmOrigin = {
     ...observed,
     realm: addonWorkId,

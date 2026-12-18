@@ -29,6 +29,9 @@ classes:
       schema_org_type: https://schema.org/MusicEvent
   Instrument:
     slots:
+      - background
+      - history
+      - culturalImpact
       - furtherReading
       - furtherReadingUrl
       - descriptiveLink

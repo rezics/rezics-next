@@ -1,3 +1,4 @@
+import { encyclopediaProperty } from '../encyclopedia-sections';
 import type { SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { PeopleRead } from '../people-profile';
@@ -55,7 +56,7 @@ export function organizationHistory(read: OrganizationReading, locale: string) {
   let limited = false;
   for (const id of release.types[type]?.properties ?? []) {
     const property = release.properties[id];
-    if (!property || identity.has(id)) continue;
+    if (!property || identity.has(id) || encyclopediaProperty(id)) continue;
     const kind = relationIds.has(id)
       ? 'relations'
       : property.datatype === 'time'
@@ -100,7 +101,7 @@ export function organizationHistory(read: OrganizationReading, locale: string) {
     fields,
     limited,
     authoredUnsupported: !(release.types[type]?.properties ?? []).some(
-      (id) => release.properties[id]?.datatype === 'document',
+      (id) => !encyclopediaProperty(id) && release.properties[id]?.datatype === 'document',
     ),
     unreleased: producerHistoryUnreleased(release, type),
   };

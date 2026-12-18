@@ -23,6 +23,7 @@ import definitions from '../recorded/definitions-release.json';
 
 export type AuthoredScenario =
   | 'ready'
+  | 'history'
   | 'empty'
   | 'no-selection'
   | 'denied'
@@ -46,7 +47,8 @@ export function authoredFixture(
   locale = 'en',
   options: AuthoredFixtureOptions = {},
 ) {
-  const base = candidateFixture('ready', locale, authoredProperty);
+  const field = scenario === 'history' ? 'rezics:history' : authoredProperty;
+  const base = candidateFixture('ready', locale, field);
   const release = structuredClone(definitions.release) as Release;
   if (scenario === 'empty')
     release.types[base.publicRead.subject.type]!.properties = release.types[
@@ -56,12 +58,16 @@ export function authoredFixture(
   const oldId = `${base.id.slice(0, -3)}771`;
   const oldCandidate = `${base.id.slice(0, -3)}770`;
   const newId = `${base.id.slice(0, -3)}772`;
-  const body = fromPlainText('An aviator meets a young traveller in the desert.');
+  const body = fromPlainText(
+    scenario === 'history'
+      ? 'The first edition appeared in French and English in New York in 1943.'
+      : 'An aviator meets a young traveller in the desert.',
+  );
   const old = structuredClone(base.candidate.statement);
   old.id = oldCandidate;
-  old.property = { id: authoredProperty, data_type: 'document' };
+  old.property = { id: field, data_type: 'document' };
   old.value = { type: 'value', content: { document: oldId, language: 'en', digest: 'b'.repeat(64) } };
-  base.publicRead.subject.statements[authoredProperty] = scenario === 'no-selection' ? [] : [old];
+  base.publicRead.subject.statements[field] = scenario === 'no-selection' ? [] : [old];
   const selectedFragment =
     options.selected && scenario !== 'no-selection'
       ? summaryReadingFragment({
@@ -73,7 +79,7 @@ export function authoredFixture(
       : undefined;
   const selectedVia = selectedFragment ? `/en/subjects/${base.id}/work${selectedFragment}` : undefined;
   if (selectedVia) {
-    base.publicRead.subject.statements[authoredProperty] = [structuredClone(recordedCurrentSynopsisStatement)];
+    base.publicRead.subject.statements[field] = [structuredClone(recordedCurrentSynopsisStatement)];
     documents.set(RECORDED_SELECTED_SYNOPSIS_DOCUMENT, {
       id: RECORDED_SELECTED_SYNOPSIS_DOCUMENT,
       subjectId: base.id,
@@ -131,7 +137,7 @@ export function authoredFixture(
       context: string;
       release: string;
     };
-    const live = base.publicRead.subject.statements[authoredProperty]?.find((row) => row.id === selected.statement);
+    const live = base.publicRead.subject.statements[field]?.find((row) => row.id === selected.statement);
     const content = live?.value.type === 'value' ? live.value.content : undefined;
     const matched =
       live &&
@@ -209,7 +215,7 @@ export function authoredFixture(
       base.candidate.source = null;
       base.candidate.statement = {
         ...base.candidate.statement,
-        property: { id: authoredProperty, data_type: 'document' },
+        property: { id: field, data_type: 'document' },
         value: { type: 'value', content: { document: newId, language: content.language, digest: 'c'.repeat(64) } },
         qualifiers: [],
         references: statement.references.map((reference, index) => ({
@@ -251,7 +257,7 @@ export function authoredFixture(
   const client = createKernelClient('https://authored.test', { fetch: fetcher });
   const address = (property?: string, session?: string): AuthoredAddress => ({
     id: base.id,
-    ...(property ? { property } : {}),
+    ...(property ? { property } : scenario === 'history' ? { property: field } : {}),
     ...(session ? { session } : {}),
     ...(selectedVia ? { via: selectedVia } : {}),
   });

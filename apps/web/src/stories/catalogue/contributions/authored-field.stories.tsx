@@ -52,7 +52,10 @@ function Example({ scenario = 'ready' }: { scenario?: AuthoredScenario | 'loadin
     locale,
   ).href;
   return (
-    <PatternStory visitor="Signed In" path={`${href}/authored?property=schema%3Aabstract`}>
+    <PatternStory
+      visitor="Signed In"
+      path={`${href}/authored?property=${scenario === 'history' ? 'rezics%3Ahistory' : 'schema%3Aabstract'}`}
+    >
       <AppShell>
         <EditorExample scenario={scenario} />
       </AppShell>
@@ -144,6 +147,15 @@ export const Ready: Story = {
     await expect(review.getByRole('button', { name: m.authored_submit_contribution() })).toBeEnabled();
     await userEvent.click(review.getByRole('button', { name: m.authored_edit_draft() }));
     await expect(canvas.getByRole('textbox', { name: m.authored_language() })).toHaveValue('en');
+  },
+};
+export const PublicationHistory: Story = {
+  args: { scenario: 'history' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const selected = await canvas.findByRole('region', { name: m.authored_selected() });
+    await expect(selected).toHaveTextContent('The first edition appeared in French and English in New York in 1943.');
+    await expect(canvas.getByRole('textbox', { name: m.authored_text() })).toHaveTextContent('');
   },
 };
 export const AdviceUnavailable: Story = {

@@ -176,6 +176,28 @@ export function cataloguePageMetadata(
   };
 }
 
+/** A generic Details view needs only its exact Type and supported fields, without an inverse directory. */
+export function catalogueDetailsMetadata(
+  release: Release | undefined,
+  digest: string | undefined,
+  type: string,
+): CataloguePageMetadata | undefined {
+  const definition = release?.types[type];
+  if (!release || !digest || !definition || !Object.hasOwn(release.types, type)) return;
+  const properties = Object.fromEntries(
+    definition.properties.flatMap((id) =>
+      Object.hasOwn(release.properties, id) ? [[id, release.properties[id]!]] : [],
+    ),
+  );
+  return {
+    state: 'released',
+    type,
+    digest,
+    directions: [],
+    definitions: structuredClone({ types: { [type]: definition }, properties }),
+  };
+}
+
 /** Reuse only the verified definitions selected by this page. Keep one Book and one other
  * projection for a single release, independently of the number of identities or past releases.
  */

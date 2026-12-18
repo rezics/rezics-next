@@ -1,3 +1,4 @@
+import { encyclopediaProperty } from '../encyclopedia-sections';
 import type { SubjectRead } from '@rezics/client';
 import { chooseLabel, languageRanges, type PropertyDefinition, type Release } from '@rezics/definitions';
 import { subjectHref } from '../../../subject/subject-href';
@@ -168,7 +169,7 @@ export function peopleBiographyGroups(
 ): PeopleBiographyGroup[] {
   const agent = peopleAgentType(release, type);
   const biographyIds = [...peopleBiographyRequested.biography, ...authoredProperties(release, type)].filter(
-    (id, index, all) => all.indexOf(id) === index,
+    (id, index, all) => !encyclopediaProperty(id) && all.indexOf(id) === index,
   );
   const occupationIds = [...peopleBiographyRequested.occupations];
   const languageIds = [...peopleBiographyRequested.languages];

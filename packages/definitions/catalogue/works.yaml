@@ -17,6 +17,9 @@ classes:
     abstract: true
     is_a: DistributableWork
     slots:
+      - background
+      - history
+      - culturalImpact
       - furtherReading
       - furtherReadingUrl
       - descriptiveLink
@@ -50,6 +53,9 @@ classes:
     exact_mappings:
       - wd:Q108041547
     slots:
+      - background
+      - history
+      - culturalImpact
       - furtherReading
       - furtherReadingUrl
       - descriptiveLink
@@ -82,6 +88,9 @@ classes:
     exact_mappings:
       - wd:Q5057302
     slots:
+      - background
+      - history
+      - culturalImpact
       - furtherReading
       - furtherReadingUrl
       - descriptiveLink
@@ -108,6 +117,9 @@ classes:
     exact_mappings:
       - wd:Q815341
     slots:
+      - background
+      - history
+      - culturalImpact
       - furtherReading
       - furtherReadingUrl
       - descriptiveLink

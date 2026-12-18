@@ -73,6 +73,9 @@ classes:
       Platform and language distinguish releases when the source identifies them; a work's lists of
       platforms and languages do not imply a Cartesian product of releases.
     slots:
+      - background
+      - history
+      - culturalImpact
       - furtherReading
       - furtherReadingUrl
       - descriptiveLink
