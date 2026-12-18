@@ -1,7 +1,5 @@
 import {
   PAGE_GLOBAL_CONTEXT,
-  planReads,
-  platformRegistry,
   profileDigest,
   resolveCatalogueSubjectView,
   type PageContinuation,
@@ -35,6 +33,7 @@ import {
   isAnimeShowcase,
 } from '../fixtures/anime-showcase';
 import type { FakeRoute } from '../fake-modules';
+import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import filmMedia from '../fixtures/anime-film-media.json';
 import type { DocumentImagePresentation } from '../../threads/document-media';
 import { subjectReactionKinds } from '../../threads/reaction-request';
@@ -45,6 +44,7 @@ import { storyViewerId } from './identities';
 import collectionRecording from '../recorded/library-collection.json';
 
 const profile = profileJson as PresentationProfile;
+const showcasePlan = createShowcaseSubjectPlan(animeRelease, animeDigest);
 type AnimeFailure = 'failure' | 'failed-episodes' | 'failed-counts' | 'failed-own-reaction' | 'failed-listings';
 export type AnimeScenario = 'rich' | 'synopses' | AnimeFailure | 'withheld-episodes' | 'withheld-cover';
 let scenario: AnimeScenario | undefined;
@@ -243,7 +243,7 @@ function windowOf<T>(rows: T[], limit: number, node: string, cursor?: string) {
 export function animeShowcasePage(
   id = anime.id,
   view: View = 'overview',
-  options: { locale?: string; realm?: string; continuation?: PageContinuation; member?: boolean } = {},
+  options: { locale?: string; realm?: string; continuation?: PageContinuation; stream?: string; member?: boolean } = {},
 ): SubjectPageData {
   const locale = options.locale ?? 'en';
   const item = animeSubjectMap.get(id)!;
@@ -251,12 +251,17 @@ export function animeShowcasePage(
   const context: SelectedContext = options.realm
     ? { id: animeContext, population: { kind: 'realm', id: options.realm, title: 'Observatory night visitors' } }
     : { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' } };
-  const plan = planReads(platformRegistry, resolved.document, {
-    subject: id,
-    context,
-    ...(options.continuation ? { continuation: options.continuation } : {}),
-  });
-  const selected = options.continuation ? plan.nodes[options.continuation.node] : undefined;
+  const { document, plan, directions, streams, selected } = showcasePlan(
+    item,
+    view,
+    resolved.document,
+    {
+      subject: id,
+      context,
+      ...(options.continuation ? { continuation: options.continuation } : {}),
+    },
+    options.stream,
+  );
   const reads: SubjectPageData['reads'] = {};
   for (const [key, read] of Object.entries(plan.reads)) {
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
@@ -312,8 +317,10 @@ export function animeShowcasePage(
     context,
     profile: profileDigest(profile),
     template: { scope: resolved.scope, key: resolved.key },
-    document: resolved.document,
+    document,
+    streams,
     views,
+    catalogue: { state: 'released', type: item.type, digest: animeDigest, definitions: animeRelease, directions },
     reads,
     ...(options.continuation ? { continuation: options.continuation } : {}),
   };
@@ -323,6 +330,7 @@ type PageInput = {
   target: { subject?: string; view?: View; realm?: string };
   languages?: string[];
   continuation?: PageContinuation;
+  stream?: string;
 };
 const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as PageInput;
@@ -338,6 +346,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       member: request.headers.has('authorization'),
       ...(input.target.realm ? { realm: input.target.realm } : {}),
       ...(input.continuation ? { continuation: input.continuation } : {}),
+      ...(input.stream ? { stream: input.stream } : {}),
     }),
   };
 };

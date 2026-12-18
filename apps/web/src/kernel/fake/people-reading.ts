@@ -3,8 +3,6 @@ import {
   definedViews,
   PAGE_GLOBAL_CONTEXT,
   pickText,
-  planReads,
-  platformRegistry,
   profileDigest,
   resolveView,
   type PageContinuation,
@@ -16,6 +14,7 @@ import type { Release } from '@rezics/definitions';
 import { fromPlainText, type DocumentProfile } from '@rezics/document';
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { FakeRoute } from '../fake-modules';
+import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import definitions from '../recorded/definitions-release.json';
 import { communityAuthor, communityThread, communityThreadPage } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
@@ -31,6 +30,7 @@ export const peopleReadingIds = {
 };
 const profile = profileJson as PresentationProfile;
 const release = definitions.release as Release;
+const showcasePlan = createShowcaseSubjectPlan(release, definitions.digest);
 const freshness = { consistency: 'eventual', target_seconds: 10, caught_up: true };
 const digest = 'c'.repeat(64);
 const origin = 'https://people-reading.example/catalogue';
@@ -453,21 +453,30 @@ export function peopleReadingPage(
   view: View = 'overview',
   scenario: PeopleReadingState = state,
   continuation?: PageContinuation,
+  stream?: string,
 ): SubjectPageData {
   const fixture = peopleReadingFixture(scenario);
   const current = fixture.subjects.get(id)!;
   const target = { type: current.subject.type, bases: release.types[current.subject.type]!.bases };
   const resolved = resolveView(profile, target, view)!;
   const context = { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' as const } };
-  const plan = planReads(platformRegistry, resolved.document, {
-    subject: id,
-    context,
-    ...(continuation ? { continuation } : {}),
-  });
+  const { document, plan, directions, streams, selected } = showcasePlan(
+    current.subject,
+    view,
+    resolved.document,
+    {
+      subject: id,
+      context,
+      ...(continuation ? { continuation } : {}),
+    },
+    stream,
+  );
   const reads: SubjectPageData['reads'] = {};
   for (const [key, read] of Object.entries(plan.reads)) {
     if (read.kind === 'subject') {
       reads[key] = { status: 200, body: { ...current, summary: summary(current, locale) } };
+    } else if (selected && selected !== key) {
+      reads[key] = { status: 204, body: null };
     } else if (read.kind === 'relations' || read.kind === 'links') {
       if (scenario === 'relation-failure' && read.property === failedRelation(id)) {
         reads[key] = { status: 503, body: { code: 'dependency_unavailable' } };
@@ -499,10 +508,17 @@ export function peopleReadingPage(
     context,
     profile: profileDigest(profile),
     template: { scope: resolved.scope, key: resolved.key },
-    document: resolved.document,
+    document,
+    streams,
     views: definedViews(profile, target),
     reads,
-    catalogue: { state: 'released', type: current.subject.type, digest: definitions.digest, definitions: release },
+    catalogue: {
+      state: 'released',
+      type: current.subject.type,
+      digest: definitions.digest,
+      definitions: release,
+      directions,
+    },
     ...(continuation ? { continuation } : {}),
   };
 }
@@ -517,6 +533,7 @@ export const routes: FakeRoute[] = [
         target: { subject?: string; view?: View };
         languages?: string[];
         continuation?: PageContinuation;
+        stream?: string;
       };
       if (!input.target.subject || !peopleReadingFixture().subjects.has(input.target.subject)) return;
       return {
@@ -527,6 +544,7 @@ export const routes: FakeRoute[] = [
           input.target.view,
           state,
           input.continuation,
+          input.stream,
         ),
       };
     },

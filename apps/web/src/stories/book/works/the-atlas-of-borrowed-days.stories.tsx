@@ -9,6 +9,7 @@ import {
   bookEditions,
   bookParts,
   bookPublisher,
+  bookTranslator,
   bookStoryLabels,
   bookSummary,
   bookRealm,
@@ -31,6 +32,7 @@ import {
   visit,
 } from '../../support/book-showcase-story';
 import { pageReady } from '../../page';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 
 const meta = {
   title: 'Book/Works/Editions and Translations',
@@ -233,7 +235,59 @@ export const Contents: Story = {
 };
 export const Credits: Story = {
   render: () => <BookStory view="credits" />,
-  play: (context) => atView(context, 'credits'),
+  play: async (context) => {
+    await atView(context, 'credits');
+    const { canvasElement } = context;
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('heading', { name: 'Illustrator' })).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: 'Cartographer' })).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: 'Lettering' })).toBeVisible();
+    await expect(canvasElement.querySelectorAll('[data-slot="relation-stream"]')).toHaveLength(2);
+    await expect(canvas.queryByText(m.subject_relation_empty_page())).toBeNull();
+    const ada = canvas.getByRole('link', { name: 'Ada Finch' }).closest('article')!;
+    await expect(ada.querySelector('[data-property="wdt:P1932"]')).toBeNull();
+    const tomas = canvas.getByRole('link', { name: 'Tomás Reyes' }).closest('article')!;
+    await expect(tomas.querySelector('[data-property="wdt:P1932"]')).toHaveTextContent('T. Reyes');
+    await expect(canvasElement.querySelector('article [data-property="schema:position"]')).toBeNull();
+  },
+};
+
+export const CreditOrder: Story = {
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'en' },
+  render: () => <BookStory />,
+  play: async (context) => {
+    await bookReady(context);
+    const { canvasElement } = context;
+    const link = canvasElement.querySelector<HTMLAnchorElement>('[data-slot="subject-creators"] > a')!;
+    await userEvent.click(link);
+    await atView(context, 'credits');
+    const select = await within(canvasElement).findByRole('combobox', { name: m.rw_collections_page_order() });
+    const authorOrder = () =>
+      Array.from(
+        canvasElement.querySelectorAll('[data-slot="relation-stream"] [data-slot="cover-card-title"]'),
+        (title) => title.textContent,
+      ).filter((name) => name === bookAuthor.label || name === bookCoauthor.label);
+    const original = [bookAuthor.label, bookCoauthor.label];
+    await expect(authorOrder()).toEqual(original);
+    await selectSharedOption(select, m.subject_credit_name_asc());
+    await waitFor(() => expect(authorOrder()).toEqual([...original].reverse()));
+    await selectSharedOption(select, m.subject_credit_name_desc());
+    await waitFor(() => expect(authorOrder()).toEqual(original));
+    await selectSharedOption(select, m.work_cast_original_order());
+    await waitFor(() => expect(authorOrder()).toEqual(original));
+  },
+};
+
+export const EditionCredits: Story = {
+  render: () => <BookStory subject="edition" view="credits" />,
+  play: async (context) => {
+    await atView(context, 'credits');
+    const canvas = within(context.canvasElement);
+    await expect(await canvas.findByRole('link', { name: bookTranslator.label })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: bookPublisher.label })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: bookAuthor.label })).toBeNull();
+  },
 };
 export const Relations: Story = {
   render: () => <BookStory view="relations" />,

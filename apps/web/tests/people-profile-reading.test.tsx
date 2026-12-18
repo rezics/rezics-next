@@ -68,6 +68,7 @@ function leaf(page: SubjectPageData, node: string) {
   const plan = planReads(platformRegistry, page.document, {
     subject: page.subject,
     context: page.context,
+    stream: page.streams?.selected,
     ...(page.continuation ? { continuation: page.continuation } : {}),
   });
   return page.reads[plan.nodes[node]!]!;
@@ -195,7 +196,11 @@ test('the routed native work continuation is finite and retains assertion identi
   selectPeopleReading();
   const kernel = createKernelClient('https://kernel.invalid', { fetch: createStoryRecordedKernelFetch() });
   const id = peopleReadingIds.person;
-  const initial = await kernel.pages.$read.post({ target: { subject: id, view: 'works' }, languages: ['ja'] });
+  const works = (stream: string) => {
+    const request = { target: { subject: id, view: 'works' as const }, languages: ['ja'], stream };
+    return kernel.pages.$read.post(request);
+  };
+  const initial = await works('credit-schema-director');
   expect(initial.status).toBe(200);
   const firstPage = initial.data as SubjectPageData;
   type Rows = {
@@ -229,7 +234,9 @@ test('the routed native work continuation is finite and retains assertion identi
     qualifiers: [{ property: { id: 'wdt:P1932' }, value: { content: 'M. Sato' } }],
     references: [{ parts: [{ value: { content: 'https://people-reading.example/catalogue' } }] }],
   });
-  const voice = leaf(peopleReadingPage(id, 'en', 'works'), 'credit-wdt-P725').body as Rows;
+  const cast = await works('credit-wdt-P725');
+  expect(cast.status).toBe(200);
+  const voice = leaf(cast.data as SubjectPageData, 'credit-wdt-P725').body as Rows;
   expect(voice.links[0]!.assertion.qualifiers).toMatchObject([
     { property: { id: 'wdt:P453' }, value: { content: peopleReadingIds.character } },
     { property: { id: 'wdt:P3831' }, value: { content: peopleReadingId(42) } },

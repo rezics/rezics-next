@@ -127,26 +127,24 @@ const readingJourney: Story['play'] = async ({ canvasElement }) => {
   const named = m.subject_credit_named({}, options);
   const rolePrefix = m.subject_credit_role({}, options);
   const characterPrefix = m.subject_credit_character({}, options);
-  const order = m.subject_credit_order({}, options);
   const partPrefix = m.subject_credit_part({}, options);
   const badge = (lang: string) => {
     const name = foreignLanguageName(lang, locale);
     return name ? ` ${name}` : '';
   };
   const facts = within(credit).getAllByRole('listitem');
+  await expect(credit.querySelector('[data-property="wdt:P1545"], [data-property="schema:position"]')).toBeNull();
   await expect(facts.map((fact) => fact.textContent)).toEqual([
-    `${order}: +0002.50`,
     `${rolePrefix}: ${roleLabel}`,
     `${characterPrefix}: ${unavailable}`,
     `${named}: ${creditedAs}${badge('ja')}`,
     `${partPrefix}: ${unavailable}`,
     `${characterPrefix}: ${unavailable}`,
-    `${order}: II`,
     `${named}: ${longNote}`,
     `${rolePrefix}: ${roleLabel}`,
     `${named}: ${arabicName}${badge('ar')}`,
   ]);
-  for (const index of [2, 4, 5]) {
+  for (const index of [1, 3, 4]) {
     await expect(facts[index]).toBeVisible();
     await expect(facts[index]!.querySelector('a')).toBeNull();
   }

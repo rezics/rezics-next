@@ -2,8 +2,6 @@ import type { SubjectLinksResponse, SubjectRead } from '@rezics/client';
 import {
   PAGE_GLOBAL_CONTEXT,
   pickText,
-  planReads,
-  platformRegistry,
   profileDigest,
   resolveCatalogueSubjectView,
   type PageContinuation,
@@ -24,11 +22,13 @@ import type { SubjectPageData } from '../../features/pages/page-model';
 import { GREGORIAN_CALENDAR } from '../../subject/time-presentation';
 import type { DocumentImagePresentation } from '../../threads/document-media';
 import type { FakeRoute } from '../fake-modules';
+import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import preferences from '../recorded/settings-preferences.json';
 import { storyAccountId } from './identities';
 import { communityThreadPage } from './subject-community';
 
 const profile = profileJson as PresentationProfile;
+const showcasePlan = createShowcaseSubjectPlan(definitions, digest);
 const id = (number: number) => `0193e100-0000-7000-8000-${String(number).padStart(12, '0')}`;
 const context = { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' as const } };
 
@@ -77,7 +77,31 @@ export const fieldnotesScreenshots: ReadonlyArray<DocumentImagePresentation & { 
 type Subject = SubjectRead['subject'];
 type Statement = Subject['statements'][string][number];
 type Snak = Statement['qualifiers'][number];
-type Item = typeof fieldnotes | typeof fieldnotesCurrent;
+export const fieldnotesDeveloper = { id: id(60), label: 'Tidemark Workshop', type: 'schema:Organization' };
+const maintainers = [
+  { id: id(61), label: 'Rin Park', type: 'schema:Person' },
+  { id: id(62), label: 'Alex Liu', type: 'schema:Person' },
+] as const;
+const writer = { id: id(63), label: 'Mia Xu', type: 'schema:Person' };
+const documentation = { id: id(64), label: 'Documentation', type: 'skos:Concept' };
+const translator = { id: id(65), label: 'Lin Wu', type: 'schema:Person' };
+const creditTargets = [fieldnotesDeveloper, ...maintainers, writer, documentation, translator];
+type Item = typeof fieldnotes | typeof fieldnotesCurrent | (typeof creditTargets)[number];
+
+const creditSummaries = new Map(
+  creditTargets.map(({ id, type, label }) => [
+    id,
+    {
+      id,
+      type,
+      types: [type, ...definitions.types[type]!.bases],
+      label: { language: 'en', value: label },
+      labels: { en: label },
+      creativeWork: false,
+      cover: null,
+    },
+  ]),
+);
 
 function snak(property: string, content: unknown): Snak {
   return {
@@ -105,7 +129,7 @@ function assertion(
 function subjectRead(target: Item, locale: string): SubjectRead {
   const rich = target.id === fieldnotes.id;
   const release = 'version' in target ? target : undefined;
-  const type = release ? softwareReleaseType : softwareApplicationType;
+  const type = 'type' in target ? target.type : release ? softwareReleaseType : softwareApplicationType;
   const labels = rich ? { en: target.label, ja: '野帳ノート' } : { en: target.label };
   const label = pickText(labels, locale);
   const base = 'https://fieldnotes.example';
@@ -134,6 +158,22 @@ function subjectRead(target: Item, locale: string): SubjectRead {
         }),
         assertion(36, currentSoftwareRelease, fieldnotesCurrent.id, { source: `${base}/stable` }),
         assertion(37, softwareLicense, 'MPL-2.0', { source: `${base}/license` }),
+        assertion(70, 'wdt:P178', fieldnotesDeveloper.id),
+        assertion(71, 'schema:maintainer', maintainers[0].id, {
+          qualifiers: [snak('schema:position', '1'), snak('schema:affiliation', fieldnotesDeveloper.id)],
+        }),
+        assertion(72, 'schema:maintainer', maintainers[1].id, {
+          qualifiers: [
+            snak('schema:position', '2'),
+            snak('schema:startDate', {
+              time: '+2023-01-01T00:00:00Z',
+              precision: 11,
+              calendarmodel: GREGORIAN_CALENDAR,
+            }),
+            snak('schema:endDate', { time: '+2025-11-30T00:00:00Z', precision: 11, calendarmodel: GREGORIAN_CALENDAR }),
+          ],
+        }),
+        assertion(73, 'schema:contributor', writer.id, { qualifiers: [snak('wdt:P3831', documentation.id)] }),
       ]
     : release && releaseSource
       ? [
@@ -161,6 +201,21 @@ function subjectRead(target: Item, locale: string): SubjectRead {
           ),
         ]
       : [];
+  if (release === fieldnotesCurrent) {
+    statements.push(
+      assertion(74, 'schema:translator', translator.id, { qualifiers: [snak('schema:inLanguage', 'zh-Hant')] }),
+    );
+  }
+  const grouped = Object.groupBy(statements, (statement) => statement.property.id) as Subject['statements'];
+  const related = Object.fromEntries(
+    statements
+      .flatMap((statement) => [statement, ...statement.qualifiers])
+      .flatMap(({ value }) => {
+        if (value.type !== 'value' || typeof value.content !== 'string') return [];
+        const summary = creditSummaries.get(value.content);
+        return summary ? [[summary.id, summary]] : [];
+      }),
+  );
   return {
     subject: {
       id: target.id,
@@ -186,13 +241,18 @@ function subjectRead(target: Item, locale: string): SubjectRead {
             ja: '野外での観察記録をまとめるデスクトップ用ノートです。日付、場所、写真を記録できます。',
           }
         : {},
-      statements: Object.groupBy(statements, (statement) => statement.property.id) as Subject['statements'],
-      relationCounts: {},
+      statements: grouped,
+      relationCounts: Object.fromEntries(
+        Object.entries(grouped)
+          .filter(([property]) => definitions.properties[property]!.datatype === 'wikibase-item')
+          .map(([property, rows]) => [property, rows.length]),
+      ),
       sourceRecords: [],
       resolution: {},
     },
     account: null,
     related: {
+      ...related,
       ...Object.fromEntries(
         statements.map(({ property }) => [property.id, { labels: definitions.properties[property.id]!.labels }]),
       ),
@@ -222,7 +282,8 @@ function subjectRead(target: Item, locale: string): SubjectRead {
   };
 }
 
-const items = [fieldnotes, paperClock, fieldnotesCurrent, olderRelease];
+const products = [fieldnotes, paperClock, fieldnotesCurrent, olderRelease];
+const items: Item[] = [...products, ...creditTargets];
 const historyRows = () =>
   [fieldnotesCurrent, olderRelease].map((target): SubjectLinksResponse['links'][number] => {
     const release = subjectRead(target, 'en');
@@ -251,34 +312,77 @@ const history = (target: Item) => {
   };
 };
 
+function creditRows(target: Item, property: string, inverse: boolean, locale: string) {
+  if (definitions.properties[property]?.relation?.group !== 'credit') return [];
+  return (inverse ? products : [target]).flatMap((owner) => {
+    const read = subjectRead(owner, locale);
+    return (read.subject.statements[property] ?? []).flatMap((assertion) => {
+      const { value } = assertion;
+      if (value.type !== 'value' || typeof value.content !== 'string' || (inverse && value.content !== target.id))
+        return [];
+      const summary = inverse ? read.summary : creditSummaries.get(value.content);
+      if (!summary?.label) return [];
+      return [
+        {
+          subject: summary.id,
+          target: summary.id,
+          external: null,
+          property,
+          label: summary.label.value,
+          type: summary.type,
+          summary,
+          statement: inverse ? assertion.id : assertion,
+          assertion,
+          related: read.related,
+        },
+      ];
+    });
+  });
+}
+
 /** Reuse the same released profile, exact Subject and native planned view as the ordinary route. */
 export function softwareShowcasePage(
   target: Item,
   locale = 'en',
   view: View = 'overview',
   continuation?: PageContinuation,
+  stream?: string,
 ): SubjectPageData {
   const data = subjectRead(target, locale);
   const { type } = data.subject;
   const { resolved, views } = resolveCatalogueSubjectView(profile, definitions, type, view)!;
-  const plan = planReads(platformRegistry, resolved.document, {
-    subject: target.id,
-    context,
-    ...(continuation ? { continuation } : {}),
-  });
+  const { document, plan, directions, streams, selected } = showcasePlan(
+    data.subject,
+    view,
+    resolved.document,
+    {
+      subject: target.id,
+      context,
+      ...(continuation ? { continuation } : {}),
+    },
+    stream,
+  );
   const reads: SubjectPageData['reads'] = {};
   for (const [key, read] of Object.entries(plan.reads)) {
+    if (selected && selected !== key && read.kind !== 'subject') {
+      reads[key] = { status: 204, body: null };
+      continue;
+    }
     let body: unknown;
     switch (read.kind) {
       case 'subject':
         body = data;
         break;
       case 'links':
-        body = read.property === releaseOfSoftware ? history(target) : { ...empty, links: [] };
+      case 'relations': {
+        const inverse = read.kind === 'links';
+        const rows = creditRows(target, read.property, inverse, locale);
+        body =
+          inverse && read.property === releaseOfSoftware
+            ? history(target)
+            : { ...empty, [read.kind]: rows, count: { value: rows.length, exact: true } };
         break;
-      case 'relations':
-        body = { ...empty, relations: [] };
-        break;
+      }
       case 'subjectThreads':
         body = communityThreadPage(read.threadKind, target, [], null, read.place);
         break;
@@ -289,7 +393,7 @@ export function softwareShowcasePage(
     if (body !== undefined) reads[key] = { status: 200, body };
   }
   const softwareTypes = [
-    ...new Set([softwareApplicationType, softwareReleaseType, ...definitions.types[softwareApplicationType]!.bases]),
+    ...new Set([softwareApplicationType, softwareReleaseType, type, ...definitions.types[type]!.bases]),
   ];
   const admittedTypes = softwareTypes.filter((id) => Object.hasOwn(definitions.types, id));
   const propertyIds = new Set(admittedTypes.flatMap((id) => definitions.types[id]!.properties));
@@ -300,13 +404,15 @@ export function softwareShowcasePage(
     context,
     profile: profileDigest(profile),
     template: { scope: resolved.scope, key: resolved.key },
-    document: resolved.document,
+    document,
+    streams,
     views,
     ...(continuation ? { continuation } : {}),
     catalogue: {
       state: 'released',
       type,
       digest,
+      directions,
       definitions: {
         types: Object.fromEntries(admittedTypes.map((id) => [id, definitions.types[id]!])),
         properties: Object.fromEntries([...propertyIds].map((id) => [id, definitions.properties[id]!])),
@@ -345,15 +451,16 @@ export const routes: FakeRoute[] = [
     method: 'POST',
     path: '/v1/pages:read',
     story: async ({ request }) => {
-      const { target, languages, continuation } = (await request.json()) as {
+      const { target, languages, continuation, stream } = (await request.json()) as {
         target?: { subject?: string; view?: View };
         languages?: string[];
         continuation?: PageContinuation;
+        stream?: string;
       };
       const software = items.find(({ id }) => id === target?.subject);
       if (!software) return;
       if (software === fieldnotesCurrent && currentMode === 'withheld') return { status: 404, code: 'not_found' };
-      return { status: 200, ...softwareShowcasePage(software, languages?.[0], target?.view, continuation) };
+      return { status: 200, ...softwareShowcasePage(software, languages?.[0], target?.view, continuation, stream) };
     },
   },
   {

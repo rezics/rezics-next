@@ -1,11 +1,8 @@
 import {
   PAGE_GLOBAL_CONTEXT,
   definedViews,
-  planReads,
-  platformRegistry,
   profileDigest,
   resolveView,
-  walkStructuralContent,
   type PageContinuation,
   type PresentationProfile,
   type SelectedContext,
@@ -13,7 +10,6 @@ import {
   type View,
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
-import { createReleasedRelationDirectionResolver } from '@rezics/definitions/contract';
 import { fromPlainText } from '@rezics/document';
 import { literaryReaderType } from '../../features/catalogue/literary-reader/model';
 import type { SubjectPageData } from '../../features/pages/subject';
@@ -40,6 +36,7 @@ import {
 } from '../fixtures/book-showcase';
 import { atlasAuthorFollowerCount, atlasSimilarBooks } from '../fixtures/book-overview-atlas';
 import type { FakeRoute } from '../fake-modules';
+import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import { bookFollowRoutes } from './book-follows';
 import { isCatalogueStressSubject } from '../fixtures/book-catalogue-stress';
 import {
@@ -64,7 +61,7 @@ import collectionRecording from '../recorded/library-collection.json';
 
 const profile = profileJson as PresentationProfile;
 const { digest, release } = bookShowcaseDefinitions;
-const catalogueDirection = createReleasedRelationDirectionResolver(release, digest);
+const showcasePlan = createShowcaseSubjectPlan(release, digest);
 export const staleComparisonEdition = bookEditions[14]!;
 export type BookScenario =
   | 'rich'
@@ -300,46 +297,20 @@ export function bookShowcasePage(
   const context: SelectedContext = options.realm
     ? { id: bookContext, population: { kind: 'realm', id: options.realm, title: 'The Tide Archive reading group' } }
     : { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' } };
-  const plan = planReads(platformRegistry, resolved.document, {
-    subject: id,
-    context,
-    ...(view === 'overview' && literaryReaderType(item.type, target.bases) ? { literaryReviewPreview: true } : {}),
-    ...(options.continuation ? { continuation: options.continuation } : {}),
-    ...(options.reviewQuery ? { reviewQuery: options.reviewQuery } : {}),
-  });
-  const relationStreams: NonNullable<SubjectPageData['streams']>['entries'] = [];
-  if (view !== 'overview') {
-    for (const node of walkStructuralContent(platformRegistry, resolved.document.content)) {
-      const key = plan.nodes[node.props.id];
-      const read = key === undefined ? undefined : plan.reads[key];
-      if (node.props.paged === true && (read?.kind === 'links' || read?.kind === 'relations'))
-        relationStreams.push({
-          node: node.props.id,
-          property: read.property,
-          direction: read.kind === 'links' ? 'inverse' : 'forward',
-        });
-    }
-  }
-  const requestedStream = options.stream ?? options.continuation?.node;
-  const activeStream = relationStreams.find(({ node }) => node === requestedStream);
-  const selectedNode = activeStream?.node ?? options.continuation?.node;
-  const selected = selectedNode === undefined ? undefined : plan.nodes[selectedNode];
+  const { document, plan, directions, streams, selected } = showcasePlan(
+    item,
+    view,
+    resolved.document,
+    {
+      subject: id,
+      context,
+      ...(view === 'overview' && literaryReaderType(item.type, target.bases) ? { literaryReviewPreview: true } : {}),
+      ...(options.continuation ? { continuation: options.continuation } : {}),
+      ...(options.reviewQuery ? { reviewQuery: options.reviewQuery } : {}),
+    },
+    options.stream,
+  );
   const reads: SubjectPageData['reads'] = {};
-  const catalogueDirections: NonNullable<NonNullable<SubjectPageData['catalogue']>['directions']> = [];
-  const providedDirections = new Set<string>();
-  const addDirection = (property: string, direction: 'forward' | 'inverse') => {
-    const key = `${property}:${direction}`;
-    if (providedDirections.has(key)) return;
-    providedDirections.add(key);
-    catalogueDirections.push(catalogueDirection.resolve(item.type, property, direction));
-  };
-  // Native catalogue metadata includes declared relations even when this view does not stream them.
-  for (const property of release.types[item.type]!.properties)
-    if (release.properties[property]?.relation) addDirection(property, 'forward');
-  for (const read of Object.values(plan.reads)) {
-    if (read.kind !== 'links' && read.kind !== 'relations') continue;
-    addDirection(read.property, read.kind === 'links' ? 'inverse' : 'forward');
-  }
   const sparse = emptyCommunity(id);
   for (const [key, read] of Object.entries(plan.reads)) {
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
@@ -439,19 +410,17 @@ export function bookShowcasePage(
     context,
     profile: profileDigest(profile),
     template: { scope: resolved.scope, key: resolved.key },
-    document: resolved.document,
+    document,
+    streams,
     views: definedViews(profile, target),
     catalogue: {
       state: 'released',
       type: item.type,
       digest,
       definitions: release,
-      directions: catalogueDirections,
+      directions,
     },
     reads,
-    ...(relationStreams.length
-      ? { streams: { entries: relationStreams, ...(activeStream ? { selected: activeStream.node } : {}) } }
-      : {}),
     ...(options.continuation ? { continuation: options.continuation } : {}),
   };
 }

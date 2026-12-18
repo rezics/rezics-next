@@ -148,6 +148,8 @@ const concepts = [
   subject(35, 'skos:Concept', 'x86-64'),
   subject(36, 'skos:Concept', 'Northbridge D2 processor class'),
   subject(37, 'skos:Concept', 'Breakwater G4 graphics class'),
+  subject(38, 'skos:Concept', 'Dialogue adaptation'),
+  subject(39, 'skos:Concept', 'Level design'),
 ];
 const people = [
   subject(
@@ -174,9 +176,16 @@ const people = [
 ];
 primary.statements['schema:illustrator'] = [gameStatement('schema:illustrator', gameId(8))];
 primary.statements['schema:contributor'] = [
-  gameStatement('schema:contributor', gameId(10), [gameSnak('wdt:P1932', 'Haru Sato — Japanese localization')]),
+  gameStatement('schema:contributor', gameId(10), [
+    gameSnak('wdt:P3831', gameId(38)),
+    gameSnak('schema:inLanguage', 'ja'),
+    gameSnak('schema:affiliation', gameCoDeveloper.id),
+  ]),
+  gameStatement('schema:contributor', gameId(8), [gameSnak('wdt:P3831', gameId(39)), gameSnak('wdt:P518', gameId(62))]),
 ];
-primary.statements['wdt:P725'] = [gameStatement('wdt:P725', gameId(9), [gameSnak('schema:character', gameId(50))])];
+primary.statements['wdt:P725'] = [
+  gameStatement('wdt:P725', gameId(9), [gameSnak('wdt:P453', gameId(50)), gameSnak('schema:inLanguage', 'en')]),
+];
 export const gameCharacters = [
   subject(50, 'wd:Q95074', 'Iona, the lighthouse keeper', [], 'A mapmaker learning to find her way home.'),
   subject(51, 'wd:Q95074', 'Tariq, the ferry captain', [], 'He knows every island and avoids one crossing.'),

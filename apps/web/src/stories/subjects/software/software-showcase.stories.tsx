@@ -26,7 +26,8 @@ function SoftwareShowcase({
   member = rich,
   artworkRetry = false,
   current = 'available',
-  gallery = false,
+  view = 'overview',
+  release = false,
   longAbout = false,
   presentation = rich && member,
 }: {
@@ -34,13 +35,14 @@ function SoftwareShowcase({
   member?: boolean;
   artworkRetry?: boolean;
   current?: 'available' | 'withheld' | 'unavailable';
-  gallery?: boolean;
+  view?: 'overview' | 'gallery' | 'credits';
+  release?: boolean;
   longAbout?: boolean;
   presentation?: boolean;
 }) {
   const locale = getLocale();
-  const item = rich ? fieldnotes : paperClock;
-  const label = rich && locale === 'ja' ? '野帳ノート' : item.label;
+  const item = release ? fieldnotesCurrent : rich ? fieldnotes : paperClock;
+  const label = item === fieldnotes && locale === 'ja' ? '野帳ノート' : item.label;
   const prepare = useCallback(
     () => prepareSoftwareShowcase({ artworkRetry, longAbout, current, ...(member ? { suitability: 'show' } : {}) }),
     [artworkRetry, longAbout, current, member],
@@ -49,7 +51,8 @@ function SoftwareShowcase({
   return (
     <SoftwareDemoContext.Provider value={presentation && locale === 'en' ? fieldnotesPresentation : null}>
       <PageStory
-        path={gallery ? subjectViewHref(target, locale, 'gallery') : subjectHref(target, locale).href}
+        previewNewTabs
+        path={view === 'overview' ? subjectHref(target, locale).href : subjectViewHref(target, locale, view)}
         visitor={member ? 'Signed In' : 'Signed Out'}
         accountId={member ? accounts.accounts[0]!.id : undefined}
         credentialMode={member ? 'session' : anonymousReadMode}
@@ -131,6 +134,28 @@ export const Rich: Story = {
   },
 };
 
+export const Credits: Story = {
+  args: { view: 'credits' },
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = scope(context);
+    await expect(await canvas.findByRole('link', { name: 'Rin Park' })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Alex Liu' })).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: 'Documentation' })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: 'Lin Wu' })).toBeNull();
+  },
+};
+export const ReleaseCredits: Story = {
+  args: { view: 'credits', release: true },
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = scope(context);
+    await expect(await canvas.findByRole('link', { name: 'Lin Wu' })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: 'Rin Park' })).toBeNull();
+    await expect(canvas.queryByRole('combobox', { name: m.rw_collections_page_order() })).toBeNull();
+  },
+};
+
 export const GalleryAndAbout: Story = {
   args: { longAbout: true },
   globals: english,
@@ -183,6 +208,7 @@ export const Sparse: Story = {
     await expect(canvas.queryByRole('link', { name: m.editor_open_link() })).not.toBeInTheDocument();
     await expect(canvas.queryByRole('region', { name: m.subject_gallery() })).not.toBeInTheDocument();
     await expect(canvas.queryByRole('region', { name: m.agent_links() })).not.toBeInTheDocument();
+    await expect(slot(context, 'view-tabs').querySelector('[data-view="credits"]')).toBeNull();
     await userEvent.click(await revealSubjectView(secondaryLink(context, 'gallery')));
     await expect(await canvas.findByText(m.subject_gallery_empty())).toBeVisible();
   },
@@ -263,7 +289,7 @@ export const WithheldCurrentRelease: Story = {
 };
 
 export const GalleryVideoConsent: Story = {
-  args: { gallery: true, member: false },
+  args: { view: 'gallery', member: false },
   globals: english,
   play: async (context) => {
     await pageReady(context);

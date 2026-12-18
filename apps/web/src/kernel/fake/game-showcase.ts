@@ -1,8 +1,6 @@
 import { subjectReactionKinds } from '../../features/pages/reaction-page-admission';
 import {
   PAGE_GLOBAL_CONTEXT,
-  planReads,
-  platformRegistry,
   profileDigest,
   resolveCatalogueSubjectView,
   type PageContinuation,
@@ -34,6 +32,7 @@ import {
   isGameShowcase,
 } from '../fixtures/game-showcase';
 import type { FakeRoute } from '../fake-modules';
+import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import { communityAuthor, communityThread, communityThreadPage, withShowcaseReviewReport } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
 import { bookReviewReaderAuthor, withBookReviewAuthor } from './book-review-fixtures';
@@ -42,6 +41,7 @@ import { storyAccountId, storyViewerId } from './identities';
 import collectionRecording from '../recorded/library-collection.json';
 
 const profile = profileJson as PresentationProfile;
+const showcasePlan = createShowcaseSubjectPlan(gameDefinitions, gameDigest);
 const freshness = { consistency: 'eventual', target_seconds: 10, caught_up: true };
 export type GameShowcaseState =
   | 'rich'
@@ -301,6 +301,7 @@ type Options = {
   locale?: string;
   member?: boolean;
   continuation?: PageContinuation;
+  stream?: string;
   failReleases?: boolean;
   failReviews?: boolean;
 };
@@ -310,13 +311,18 @@ export function gameShowcasePage(id = game.id, view: View = 'overview', options:
   const item = gameSubjectMap.get(id)!;
   const { resolved, views } = resolveCatalogueSubjectView(profile, gameDefinitions, item.type, view)!;
   const context = { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' as const } };
-  const plan = planReads(platformRegistry, resolved.document, {
-    subject: id,
-    context,
-    ...(options.continuation ? { continuation: options.continuation } : {}),
-  });
+  const { document, plan, directions, streams, selected } = showcasePlan(
+    item,
+    view,
+    resolved.document,
+    {
+      subject: id,
+      context,
+      ...(options.continuation ? { continuation: options.continuation } : {}),
+    },
+    options.stream,
+  );
   const reads: SubjectPageData['reads'] = {};
-  const selected = options.continuation ? plan.nodes[options.continuation.node] : undefined;
   for (const [key, read] of Object.entries(plan.reads)) {
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
     if (read.kind === 'subject') {
@@ -362,10 +368,11 @@ export function gameShowcasePage(id = game.id, view: View = 'overview', options:
     context,
     profile: profileDigest(profile),
     template: { scope: resolved.scope, key: resolved.key },
-    document: resolved.document,
+    document,
+    streams,
     views,
     reads,
-    catalogue: { state: 'released', type: item.type, digest: gameDigest, definitions: gameDefinitions },
+    catalogue: { state: 'released', type: item.type, digest: gameDigest, definitions: gameDefinitions, directions },
     ...(options.continuation ? { continuation: options.continuation } : {}),
   };
 }
@@ -374,6 +381,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     target: { subject?: string; view?: View };
     languages?: string[];
     continuation?: PageContinuation;
+    stream?: string;
   };
   if (!isGameShowcase(input.target.subject)) return;
   const failReleases = scenario === 'release-failure' && !failures.has('releases');
@@ -382,6 +390,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     locale: input.languages?.[0] ?? language(request),
     member: request.headers.has('authorization'),
     ...(input.continuation ? { continuation: input.continuation } : {}),
+    ...(input.stream ? { stream: input.stream } : {}),
     failReleases,
     failReviews,
   });

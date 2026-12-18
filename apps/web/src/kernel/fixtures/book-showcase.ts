@@ -21,6 +21,8 @@ export const bookCoauthor = { id: bookId(4), label: 'Elian Vale' };
 export const bookIllustrator = { id: bookId(5), label: 'Leila Haddad' };
 export const bookPublisher = { id: bookId(6), label: 'Lantern Quay Press' };
 const illustratorRole = bookId(22);
+const cartographyRole = bookId(35);
+const letteringRole = bookId(36);
 export const bookTranslator = { id: bookId(7), label: 'Mara Chen' };
 export const bookRealm = bookId(8);
 export const bookContext = bookId(9);
@@ -110,7 +112,7 @@ function subject(id: string, type: string, label: string, rows: Statement[] = []
 const primary = subject(book.id, 'schema:Book', book.label, [
   bookStatement('schema:author', bookAuthor.id, position(1)),
   bookStatement('schema:author', bookCoauthor.id, position(2)),
-  bookStatement('schema:contributor', bookIllustrator.id, [snak('wdt:P3831', illustratorRole)]),
+  bookStatement('schema:contributor', bookIllustrator.id, [...position(1), snak('wdt:P3831', illustratorRole)]),
   bookStatement('schema:datePublished', date('2014-09-18')),
   bookStatement('schema:inLanguage', 'ja'),
   bookStatement('schema:wordCount', quantity(128400)),
@@ -192,7 +194,9 @@ export const bookEditions = editionSpecs.map(([name, language, published, pages,
     bookStatement('schema:inLanguage', language),
     bookStatement('schema:isbn', isbn),
     ...(pages ? [bookStatement('schema:numberOfPages', quantity(pages))] : []),
-    ...(language === 'en' ? [bookStatement('schema:translator', bookTranslator.id)] : []),
+    ...(language === 'en'
+      ? [bookStatement('schema:translator', bookTranslator.id, [snak('schema:inLanguage', language)])]
+      : []),
   ]);
   edition.descriptions = {
     en: `${name}. ${pages ? `${pages} pages` : 'Reflowable digital publication'}. Published by Lantern Quay Press; a distinct edition of the same literary work.`,
@@ -303,8 +307,10 @@ for (const [index, character] of characters.entries()) {
 for (const [index, person] of people.slice(5).entries()) {
   (primary.statements['schema:contributor'] ??= []).push(
     bookStatement('schema:contributor', person.id, [
-      ...position(index + 1),
-      snak('wdt:P1932', person.labels.en!),
+      ...position(index + 2),
+      ...(index < 2 ? [snak('wdt:P3831', cartographyRole)] : []),
+      ...(index === 3 || index === 4 ? [snak('wdt:P3831', letteringRole)] : []),
+      snak('wdt:P1932', person.labels.en === 'Tomás Reyes' ? 'T. Reyes' : person.labels.en!),
       ...(person.labels.en === 'Hana Mori' ? [snak('rezics:spoilerLevel', quantity(1))] : []),
     ]),
   );
@@ -396,6 +402,8 @@ export const bookSubjects: Subject[] = [
   ...extraTopics,
   ...longTopics,
   subject(illustratorRole, 'skos:Concept', 'Illustrator'),
+  subject(cartographyRole, 'skos:Concept', 'Cartographer'),
+  subject(letteringRole, 'skos:Concept', 'Lettering'),
   ...catalogueStressSubjects(digest),
 ];
 const similarIds = new Set(atlasSimilarBooks.map(({ ordinal }) => bookId(ordinal)));
