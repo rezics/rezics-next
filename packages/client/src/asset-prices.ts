@@ -65,13 +65,13 @@ export async function wishlistPrices(client: KernelClient, signal?: AbortSignal)
   if (!labelId) return { labelId: null, prices: [] as WishPrice[] };
   const subjects = new Set<string>();
   let cursor: string | null = null;
-  type Page = NonNullable<Awaited<ReturnType<KernelClient['libraryLabelAssignments']['get']>>['data']>;
+  type PageResult = Awaited<ReturnType<KernelClient['libraryLabelAssignments']['get']>>;
   for (let i = 0; i < 20; i++) {
-    const result = await client.libraryLabelAssignments.get({
+    const result: PageResult = await client.libraryLabelAssignments.get({
       query: { view: 'FULL', labelId, limit: 100, ...(cursor ? { cursor } : {}) },
       fetch,
     });
-    const page: Page | null = result.data;
+    const page: PageResult['data'] = result.data;
     if (!page || result.error) throw new Error('Cannot read this wishlist. Review Library access.');
     for (const entry of page.assignments) {
       if (entry.labelId === labelId && 'subject' in entry && entry.subject?.id === entry.subjectId)

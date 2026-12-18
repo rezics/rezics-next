@@ -62,6 +62,29 @@ const participantRoutes = [
   'POST /v1/economy/prediction/:marketId/orders',
 ] as const;
 
+const assetShopRoutes = [
+  'GET /v1/assetShop',
+  'GET /v1/assetShop/sales',
+  'GET /v1/assetShop/submissions',
+  'GET /v1/assetShop/subscriptions',
+  'POST /v1/assetShop/benefit',
+  'POST /v1/assetShop/checkout',
+  'POST /v1/assetShop/credit',
+  'POST /v1/assetShop/file',
+  'POST /v1/assetShop/listing',
+  'POST /v1/assetShop/orders',
+  'POST /v1/assetShop/quote',
+  'POST /v1/assetShop/submissions',
+  'POST /v1/assetShop/subscriptions',
+] as const;
+
+const assetWorkspaceRoutes = [
+  'GET /v1/assetWorkspace',
+  'POST /v1/assetWorkspace',
+  'POST /v1/assetWorkspace/file',
+  'POST /v1/assetWorkspace/upload',
+] as const;
+
 // Type-checking proves that each entry is a typed route, that no typed route is missing, and that every success
 // response keeps its schema's type. An error names the offending routes.
 const typed = [
@@ -312,6 +335,8 @@ const typed = [
   'POST /v1/economy/market/trades/:tradeId/$repair',
   ...testFundingRoutes,
   ...participantRoutes,
+  ...assetShopRoutes,
+  ...assetWorkspaceRoutes,
   'POST /v1/subjects/:id/candidates',
   'DELETE /v1/subjects/:id/candidates/:candidate',
   'POST /v1/subjects/:id/candidates/:candidate/$restoreDeleted',
@@ -564,6 +589,17 @@ const typed = [
   'GET /v1/subjects/:id/classification-associations/:associationId/aggregate',
   'GET /v1/subjects/:id/threads',
   'GET /v1/accounts/:accountId/threads',
+  'GET /v1/accounts/:accountId/conversations',
+  'GET /v1/accounts/:accountId/conversations/:id',
+  'POST /v1/accounts/:accountId/conversations',
+  'PUT /v1/accounts/:accountId/conversations/:id',
+  'POST /v1/accounts/:accountId/conversations/:id/append',
+  'POST /v1/accounts/:accountId/conversations/:id/discard',
+  'POST /v1/accounts/:accountId/conversations/:id/preview',
+  'POST /v1/accounts/:accountId/conversations/:id/publish',
+  'POST /v1/accounts/:accountId/conversations/:id/withdraw',
+  'GET /v1/conversations/:id',
+  'GET /v1/subjects/:id/conversations',
   'GET /v1/accounts/:accountId/drafts',
   'GET /v1/accounts/:accountId/drafts/:id',
   'GET /v1/accounts/:accountId/posts',
@@ -972,6 +1008,8 @@ test('the Eden contract covers all supported routes and the default kernel omits
   const optionalRoutes = new Set<string>([
     ...testFundingRoutes,
     ...participantRoutes,
+    ...assetShopRoutes,
+    ...assetWorkspaceRoutes,
     'POST /v1/economy/market/trades/:tradeId/$repair',
   ]);
   expect(served.sort()).toEqual(typed.filter((route) => !optionalRoutes.has(route)).sort());

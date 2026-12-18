@@ -79,8 +79,10 @@ test('private context pins the draft before revealing any selected text', async 
     origin: 'https://kernel.test',
     accountId: crypto.randomUUID(),
     token: 'test-only',
-    fetch: (async () =>
-      Response.json({ ...(imported as object), id, revisionId, publicationId: null, publicId: null })) as typeof fetch,
+    fetch: Object.assign(
+      async () => Response.json({ ...(imported as object), id, revisionId, publicationId: null, publicId: null }),
+      { preconnect: () => {} },
+    ),
   });
   const selected = { id, revisionId, messageId: 'm3' };
   const result = await agent.call('conversation_draft_context', selected);
