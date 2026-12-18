@@ -151,6 +151,7 @@ export {
   type PreferenceSpoilerLevel,
   type PreferenceSuitability,
 } from './preference-page.ts';
+export { isSidebarSettings, type SidebarSettings } from './kernel/access/sidebar-settings.ts';
 export {
   applicationDataLimits,
   isApplicationDataKey,
@@ -349,6 +350,17 @@ type ProfileContributionSearchBinding = {
 type InstalledAccountRoutes = '$searchContributions' extends keyof KnowledgeCollaboratorRoutes[':accountId']
   ? KnowledgeCollaboratorRoutes
   : KnowledgeCollaboratorRoutes & ProfileContributionSearchBinding;
+// Use the shipped Kernel schema on the installed account methods until their next declaration emission.
+type SidebarField = { sidebar: import('./kernel/access/sidebar-settings.ts').SidebarSettings | null };
+type SidebarResponse = { response: { 200: SidebarField } };
+type InstalledPreferenceRoutes =
+  'sidebar' extends keyof InstalledAccountRoutes[':accountId']['preferences']['patch']['body']
+    ? InstalledAccountRoutes
+    : InstalledAccountRoutes & {
+        ':accountId': {
+          preferences: { get: SidebarResponse; patch: SidebarResponse & { body: Partial<SidebarField> } };
+        };
+      };
 type ProfileContributionSearchCall = InstalledAccountRoutes[':accountId']['$searchContributions']['post'];
 export type ProfileContributionSearchPage = ProfileContributionSearchCall['response'][200];
 export type ProfileContributionSearchHit = ProfileContributionSearchPage['hits'][number];
@@ -425,7 +437,7 @@ type ClientApp = Elysia<
           feedItems: InstalledFeedRoutes;
           hostedCatalogues: InstalledHostedCatalogueRoutes;
           knowledge: KnowledgePortabilityRoutes<KnowledgeCollaborationRoutes>;
-          accounts: ConversationAccounts<KnowledgePortabilityAccounts<InstalledAccountRoutes>>;
+          accounts: ConversationAccounts<KnowledgePortabilityAccounts<InstalledPreferenceRoutes>>;
           paymentMethods: InstalledBuyerPaymentMethodRoutes;
         }
       : KernelType['~Routes'][Prefix];

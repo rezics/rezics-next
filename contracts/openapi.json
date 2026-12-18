@@ -68724,6 +68724,109 @@
                       ],
                       "type": "object"
                     },
+                    "sidebar": {
+                      "additionalProperties": false,
+                      "description": "Private sidebar layout. Section IDs must be unique. At most 48 KiB of compact UTF-8 JSON.",
+                      "properties": {
+                        "directories": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "realm": {
+                              "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "zone": {
+                              "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "favorites": {
+                          "items": {
+                            "maxLength": 512,
+                            "minLength": 1,
+                            "pattern": "^[^\\s\\u0000-\\u001f\\u007f]+$",
+                            "type": "string"
+                          },
+                          "maxItems": 256,
+                          "type": "array",
+                          "uniqueItems": true
+                        },
+                        "hidden": {
+                          "items": {
+                            "maxLength": 512,
+                            "minLength": 1,
+                            "pattern": "^[^\\s\\u0000-\\u001f\\u007f]+$",
+                            "type": "string"
+                          },
+                          "maxItems": 256,
+                          "type": "array",
+                          "uniqueItems": true
+                        },
+                        "sections": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "collapsed": {
+                                "type": "boolean"
+                              },
+                              "id": {
+                                "maxLength": 512,
+                                "minLength": 1,
+                                "pattern": "^[^\\s\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              },
+                              "items": {
+                                "items": {
+                                  "maxLength": 512,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\s\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 256,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "limit": {
+                                "maximum": 256,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "title": {
+                                "maxLength": 80,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              },
+                              "visible": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "visible",
+                              "collapsed",
+                              "limit",
+                              "items"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 32,
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "sections",
+                        "favorites",
+                        "hidden",
+                        "directories"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
                     "spoilerLevel": {
                       "enum": [
                         0,
@@ -68753,6 +68856,7 @@
                     "suitability",
                     "shelf",
                     "editor",
+                    "sidebar",
                     "notifications",
                     "version",
                     "page",
@@ -70569,6 +70673,109 @@
                       "null"
                     ]
                   },
+                  "sidebar": {
+                    "additionalProperties": false,
+                    "description": "Private sidebar layout. Section IDs must be unique. At most 48 KiB of compact UTF-8 JSON.",
+                    "properties": {
+                      "directories": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "realm": {
+                            "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "zone": {
+                            "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "favorites": {
+                        "items": {
+                          "maxLength": 512,
+                          "minLength": 1,
+                          "pattern": "^[^\\s\\u0000-\\u001f\\u007f]+$",
+                          "type": "string"
+                        },
+                        "maxItems": 256,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "hidden": {
+                        "items": {
+                          "maxLength": 512,
+                          "minLength": 1,
+                          "pattern": "^[^\\s\\u0000-\\u001f\\u007f]+$",
+                          "type": "string"
+                        },
+                        "maxItems": 256,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "sections": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "collapsed": {
+                              "type": "boolean"
+                            },
+                            "id": {
+                              "maxLength": 512,
+                              "minLength": 1,
+                              "pattern": "^[^\\s\\u0000-\\u001f\\u007f]+$",
+                              "type": "string"
+                            },
+                            "items": {
+                              "items": {
+                                "maxLength": 512,
+                                "minLength": 1,
+                                "pattern": "^[^\\s\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              },
+                              "maxItems": 256,
+                              "type": "array",
+                              "uniqueItems": true
+                            },
+                            "limit": {
+                              "maximum": 256,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "title": {
+                              "maxLength": 80,
+                              "minLength": 1,
+                              "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                              "type": "string"
+                            },
+                            "visible": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "visible",
+                            "collapsed",
+                            "limit",
+                            "items"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 32,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "sections",
+                      "favorites",
+                      "hidden",
+                      "directories"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
                   "spoilerLevel": {
                     "enum": [
                       0,
@@ -72101,6 +72308,109 @@
                       ],
                       "type": "object"
                     },
+                    "sidebar": {
+                      "additionalProperties": false,
+                      "description": "Private sidebar layout. Section IDs must be unique. At most 48 KiB of compact UTF-8 JSON.",
+                      "properties": {
+                        "directories": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "realm": {
+                              "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "zone": {
+                              "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "favorites": {
+                          "items": {
+                            "maxLength": 512,
+                            "minLength": 1,
+                            "pattern": "^[^\\s\\u0000-\\u001f\\u007f]+$",
+                            "type": "string"
+                          },
+                          "maxItems": 256,
+                          "type": "array",
+                          "uniqueItems": true
+                        },
+                        "hidden": {
+                          "items": {
+                            "maxLength": 512,
+                            "minLength": 1,
+                            "pattern": "^[^\\s\\u0000-\\u001f\\u007f]+$",
+                            "type": "string"
+                          },
+                          "maxItems": 256,
+                          "type": "array",
+                          "uniqueItems": true
+                        },
+                        "sections": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "collapsed": {
+                                "type": "boolean"
+                              },
+                              "id": {
+                                "maxLength": 512,
+                                "minLength": 1,
+                                "pattern": "^[^\\s\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              },
+                              "items": {
+                                "items": {
+                                  "maxLength": 512,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\s\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 256,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "limit": {
+                                "maximum": 256,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "title": {
+                                "maxLength": 80,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              },
+                              "visible": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "visible",
+                              "collapsed",
+                              "limit",
+                              "items"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 32,
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "sections",
+                        "favorites",
+                        "hidden",
+                        "directories"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
                     "spoilerLevel": {
                       "enum": [
                         0,
@@ -72130,6 +72440,7 @@
                     "suitability",
                     "shelf",
                     "editor",
+                    "sidebar",
                     "notifications",
                     "version",
                     "page",

@@ -15,7 +15,7 @@ import { demoAgentAccounts, demoAgentSubjects } from './agent-fixtures';
 import { fakeAdmitted } from './fake-admissions';
 import { answerFakeRoute, discoveredRecordings, mergeFakeFixtures } from './fake-modules.ts';
 import defaultFixtures from './fixtures.json' with { type: 'json' };
-import { storyViewerId } from './fake/identities.ts';
+import { storyAccountId, storyViewerId } from './fake/identities.ts';
 import { languageList, localizeRecording } from './fake/languages.ts';
 import { recordedBookState } from './fake/library-entry-states.ts';
 import homePageRecording from './recorded/home-page.json';
@@ -501,7 +501,7 @@ async function selectRecording(
   }
   const library = libraryRecording(request, request.method, pathname, recordings);
   if (library) return library;
-  if (request.method === 'GET' && pathname === `/v1/accounts/${storyViewerId}/preferences`)
+  if (request.method === 'GET' && pathname === `/v1/accounts/${encodeURIComponent(storyAccountId())}/preferences`)
     return recordings['settings-preferences'];
   const community = communityRecording(request.method, pathname, recordings);
   if (community) return community;

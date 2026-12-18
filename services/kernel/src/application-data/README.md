@@ -59,7 +59,7 @@ write even after deletion. The receipt contains counters and the event payload i
 
 Each device decides which installation corresponds to a [portable profile](contract.ts).
 
-Account Preferences owns reading, notifications, shelf and editor choices independently. The Launcher namespace
+Account Preferences owns reading, notifications, shelf, editor and sidebar choices independently. The Launcher namespace
 does not transfer executable settings, local bindings, installation paths, credentials, extension grants,
 logs, binaries, saves or play history. A player can intentionally include private free text in a journal.
 Review notes before transfer. A Subject reference identifies a work and confers no access to its contents.
