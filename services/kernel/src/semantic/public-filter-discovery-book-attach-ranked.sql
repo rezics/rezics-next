@@ -1,0 +1,1 @@
+SELECT * FROM semantic.attach_discovery_book_pit(:target,:incarnation,:definition,:text_keys,:bootstrap,:request_key,:consumer,:snapshot,:epoch,:registration,:deadline,:search_consumer,:registered_definition,:work_parts,:at);

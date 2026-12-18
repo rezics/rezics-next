@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { routeOf } from '../route/route.ts';
 import pageLikedSubjects from './liked-page.sql';
 import findLikedSubjects from './liked-membership.sql';
@@ -23,12 +24,9 @@ export async function readLikedSubjectPage(
     after: input.after ?? '00000000-0000-7000-8000-000000000000',
     limit: input.limit + 1,
   };
-  const rows = await client.query<(typeof pageLikedSubjects)['~reylo']['element']>(
-    pageLikedSubjects.sql,
-    pageLikedSubjects.params.map((name) => parameters[name as keyof typeof parameters]),
-  );
-  const version = parseVersion(rows.rows[0]?.version);
-  const present = rows.rows.filter((row) => row.subjectId !== null);
+  const rows = await nativeSourceQuery(client, pageLikedSubjects, parameters);
+  const version = parseVersion(rows[0]?.version);
+  const present = rows.filter((row) => row.subjectId !== null);
   const hasMore = present.length > input.limit;
   const subjects = present.slice(0, input.limit).map((row) => {
     if (typeof row.subjectId !== 'string' || (row.kind !== 'like' && row.kind !== 'love'))
@@ -54,17 +52,14 @@ export async function readLikedMembership(
     actor_id: input.actorAccountId,
     target_ids: ids,
   };
-  const rows = await client.query<(typeof findLikedSubjects)['~reylo']['element']>(
-    findLikedSubjects.sql,
-    findLikedSubjects.params.map((name) => parameters[name as keyof typeof parameters]),
-  );
+  const rows = await nativeSourceQuery(client, findLikedSubjects, parameters);
   const liked = new Set<string>();
-  for (const row of rows.rows) {
+  for (const row of rows) {
     if (row.subjectId === null) continue;
     if (typeof row.subjectId !== 'string') throw new TypeError('Invalid liked membership row');
     liked.add(row.subjectId);
   }
-  return { subjects: liked, version: parseVersion(rows.rows[0]?.version) };
+  return { subjects: liked, version: parseVersion(rows[0]?.version) };
 }
 
 /** Read only the raw source version, never a permission or completeness claim. */
@@ -72,11 +67,8 @@ export async function readLikedVersion(client: Client, input: Readonly<{ actorAc
   const route = routeOf(input.actorAccountId);
   if (route === null) throw new TypeError('Invalid actor account id');
   const parameters = { route, actor_id: input.actorAccountId };
-  const rows = await client.query<(typeof findLikedVersion)['~reylo']['element']>(
-    findLikedVersion.sql,
-    findLikedVersion.params.map((name) => parameters[name as keyof typeof parameters]),
-  );
-  return parseVersion(rows.rows[0]?.version);
+  const row = await nativeSourceQuery(client, findLikedVersion, parameters);
+  return parseVersion(row?.version);
 }
 
 function parseVersion(value: unknown): bigint {

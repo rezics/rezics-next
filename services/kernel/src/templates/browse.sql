@@ -1,8 +1,9 @@
 -- Keep definitions and personal answers out of the gallery projection.
 WITH filters AS NOT MATERIALIZED (
-  SELECT $1::text AS scope,$2::uuid AS viewer,$3::uuid AS realm,$4::boolean AS manage,$5::text AS ordering,
-    $6::text AS kind,$7::text AS language,$8::uuid AS subject,$9::text AS tag,$10::uuid AS owner,
-    $11::text AS query,$12::text[] AS kinds
+  SELECT :scope::text AS scope,:viewer::nullable(uuid) AS viewer,:realm::nullable(uuid) AS realm,:manage::boolean AS manage,
+    :ordering::text AS ordering,:kind::nullable(text) AS kind,:language::nullable(text) AS language,
+    :subject::nullable(uuid) AS subject,:tag::nullable(text) AS tag,:owner::nullable(uuid) AS owner,
+    :query::nullable(text) AS query,:kinds::text[] AS kinds
 ), candidate AS NOT MATERIALIZED (
   SELECT t.route,t.id,t.owner_id,t.realm_id,t.visibility,t.published,t.version,t.retired,t.latest,
          t.source_id,t.source_revision,t.updated_at,t.published_at,t.saves,t.uses,
@@ -33,6 +34,6 @@ WITH filters AS NOT MATERIALIZED (
   AND (f.scope='mine' OR (f.scope='realm' AND f.manage) OR (r.kind=ANY(f.kinds) AND r.format_version=1))
 )
 SELECT * FROM candidate
-WHERE (coalesce(weight,0),changed,id)<($13::bigint,$14::timestamptz,$15::uuid)
+WHERE (coalesce(weight,0),changed,id)<(:after_weight::bigint,:after_changed::timestamptz,:after_id::uuid)
 ORDER BY coalesce(weight,0) DESC,changed DESC,id DESC
 LIMIT 21;

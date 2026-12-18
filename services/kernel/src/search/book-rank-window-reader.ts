@@ -1,3 +1,4 @@
+import { appendSql } from '../database/pg-parameters.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { walkDiscoveryFilter, type NumericFilterRange } from '@rezics/filter';
@@ -10,7 +11,6 @@ import { PUBLIC_FILTER_ACCOUNT_DOMAIN } from '../semantic/public-filter-coverage
 import { publicFilterCoverageKeys } from '../semantic/public-filter-coverage-pending.ts';
 import type { PublicFilterConsumer } from '../semantic/public-filter-source-contract.ts';
 import { bookRankGrantCurrentForDisclosure, readActiveBookRankGrant } from './book-rank-grant-custody.ts';
-import { appendBookStatement } from './book-page-controls.ts';
 import {
   BookRankCapacityError,
   BookRankGrantChangedError,
@@ -176,8 +176,8 @@ async function readStockBookOpening(
 ) {
   const identity = prepareDirectIdentitySubjectScope(keyword);
   const values: unknown[] = [...rank.values];
-  const identitySql = appendBookStatement(values, identity.text, identity.values);
-  const parentSql = appendBookStatement(values, stockBookRankParentSql, [
+  const identitySql = appendSql(values, identity.text, identity.values);
+  const parentSql = appendSql(values, stockBookRankParentSql, [
     ...parentValues,
     shape.domain,
     shape.predicate,
@@ -216,8 +216,8 @@ async function closeStockBookRank(
   const values: unknown[] = [...rank.values];
   // Both fragments are fixed owner statements. Only their positional bindings
   // move, and all three see the same read-only native disclosure snapshot.
-  const identitySql = appendBookStatement(values, identity.text, identity.values);
-  const parentSql = appendBookStatement(values, closeBookRankParentSql, parentValues);
+  const identitySql = appendSql(values, identity.text, identity.values);
+  const parentSql = appendSql(values, closeBookRankParentSql, parentValues);
   const {
     rows: [row],
   } = await client.query<

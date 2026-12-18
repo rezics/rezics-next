@@ -4,6 +4,8 @@ Apply the maintainer's current instruction first, then this file, repository own
 [discussion decisions](https://github.com/rezics/rezics-next-discussion) on topics still owned there.
 Keep one authority per topic. When adopting a topic here, replace its discussion page with a pointer in the same change.
 
+- **Design for AI-native development.** Optimize tools, APIs and workflows for agents to discover, change and
+  verify code. Skip separate optimizations solely for human developers.
 - Use [maximum efficiency mode](docs/development/delivery.md#maximum-efficiency-mode) on `dev`. Assign each
   [complete journey](docs/development/delivery.md#parallel-ownership) to one owner. Managers merge manually.
   Skip tests before and after merging unless an actual blocker needs diagnosis or confirmation. Keep local
@@ -23,6 +25,7 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
 - For product context, start with [How REZICS works](docs/README.md).
   Infer the requirement from the assignment and relevant owner sections. Fix the owning module and affected uses
   in scope. Coordinate cross-owner findings with the responsible owner. [Direct ownership](docs/development/ownership.md)
+- For Kernel queries, follow [Writing Kernel SQL](services/kernel/scripts/README.md#writing-kernel-sql).
 - Design for [each region’s purpose](docs/development/feature-design.md#information-placement) across pages. Use
   [shared interface components](docs/development/feature-design.md#shared-interface-components).
   Before adding a test, [find existing coverage and name the missed defect](docs/development/verification.md#test-value).

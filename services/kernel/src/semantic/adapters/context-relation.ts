@@ -1,3 +1,4 @@
+import { correlateSql } from '../../database/pg-parameters.ts';
 import partition from '../../partition/read.sql';
 import { partitionOf, routeOf } from '../../route/route.ts';
 import type { ContextAccessPort } from '../context-access-port.ts';
@@ -8,13 +9,7 @@ import pending from '../read-relation-receiver-pending.sql';
 import { relationRangeInputs } from '../relation-receiver-coverage.ts';
 
 function statement(query: { sql: string; params: readonly string[] }) {
-  const inputs = ['route', 'context_id', 'partition_no', 'scopes'];
-  const sql = query.sql.trim().replace(/;$/, '');
-  return sql.replace(/\$(\d+)\b/g, (_, number: string) => {
-    const index = inputs.indexOf(query.params[Number(number) - 1]!);
-    if (index < 0) throw new TypeError('Unknown Context relation input');
-    return '$' + (index + 1);
-  });
+  return correlateSql(query, { route: '$1', context_id: '$2', partition_no: '$3', scopes: '$4' });
 }
 
 // The custodian statement already joins the exact active, unfenced Account. Return the selected

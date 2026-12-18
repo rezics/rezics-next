@@ -1,3 +1,4 @@
+import { bindSqlOperands } from '../database/pg-parameters.ts';
 import type { Pool } from 'pg';
 import { privateSubjectReader } from '../access/private-subject-reader.ts';
 import { accessEvidenceDeadline } from '../access/evidence-deadline.ts';
@@ -20,12 +21,16 @@ export function termDisclosureSql() {
   return memoizedValue(termDisclosureSql, () => {
     // Each term read requests one Subject. Expose that cardinality to the planner
     // even on a generic plan, while using the same batched disclosure predicate.
-    const source = disclosure.sql
-      .trim()
-      .replace(/;$/, '')
-      .replace(/\$5\b/g, 'ARRAY[$5::integer]')
-      .replace(/\$6\b/g, 'ARRAY[$6::uuid]')
-      .replace(/\$[78]\b/g, 'transaction_timestamp()');
+    const source = bindSqlOperands(disclosure.sql.trim().replace(/;$/, ''), [
+      '$1',
+      '$2',
+      '$3',
+      '$4',
+      'ARRAY[$5::integer]',
+      'ARRAY[$6::uuid]',
+      'transaction_timestamp()',
+      'transaction_timestamp()',
+    ]);
     return `SELECT d.id, d.visibility, d.target, d.denied, d.revision, d.security_revision,
                    d.epoch, p.position::text
             FROM (${source}) d

@@ -1,4 +1,5 @@
 import type { AccessClient } from '../request/access.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import page from './page-subject-threads.sql';
 import type { AnchoredPosition } from './model.ts';
 
@@ -27,9 +28,6 @@ export async function readCandidateRange(
     after_thread_id: after?.threadId ?? '00000000-0000-0000-0000-000000000000',
     limit,
   };
-  const result = await client.query<(typeof page)['~reylo']['element']>(
-    page.sql,
-    page.params.map((name) => parameters[name as keyof typeof parameters]),
-  );
-  return result.rows.map((row) => ({ threadId: row.thread_id, lastActivityAt: row.last_activity_at! }));
+  const rows = await nativeSourceQuery(client, page, parameters);
+  return rows.map((row) => ({ threadId: row.thread_id, lastActivityAt: row.last_activity_at! }));
 }

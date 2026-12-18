@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { routeOf } from '../route/route.ts';
 import pageRevisions from './page-revisions.sql';
 
@@ -37,11 +38,7 @@ export async function pageRevisionCandidates(
     revision_id: after?.id ?? input.postId,
     limit: input.limit + 1,
   };
-  // Run the compiled typed statement directly; run() adds catalogue freshness reads.
-  const { rows } = await client.query<(typeof pageRevisions)['~reylo']['element']>(
-    pageRevisions.sql,
-    pageRevisions.params.map((name) => parameters[name as keyof typeof parameters]),
-  );
+  const rows = await nativeSourceQuery(client, pageRevisions, parameters);
   const candidates = rows.slice(0, input.limit).map((row) => ({ id: row.revision_id, at: row.at! }));
   return { candidates, nextKey: rows.length > input.limit ? candidates.at(-1)! : null };
 }

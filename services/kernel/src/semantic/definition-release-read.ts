@@ -1,3 +1,4 @@
+import { bindSqlOperands, correlateSql } from '../database/pg-parameters.ts';
 import { applyExtension, extensionDigest, termContext, type Extension } from '@rezics/definitions/extension';
 import { releaseDigest, storedReleaseValidator, type Release } from '@rezics/definitions';
 import type { FilterRelease } from '@rezics/filter';
@@ -180,7 +181,7 @@ export function routeZeroReleasePointer() {
   return memoizedValue(routeZeroReleasePointer, () => {
     if (releasePointer.params.length !== 1 || releasePointer.params[0] !== 'route')
       throw new TypeError('Unexpected native release pointer operands');
-    return releasePointer.sql.replace(/\$1\b/g, '0');
+    return bindSqlOperands(releasePointer.sql, ['0']);
   });
 }
 
@@ -475,21 +476,14 @@ async function readGlobalParts(db: Db, loadMissing: boolean, observed?: SubjectG
 // is shared. Each Subject or relation read observes the current grant and both layers.
 function scopedHeadsSql() {
   return memoizedValue(scopedHeadsSql, () => {
-    function bind(query: { sql: string; params: readonly string[] }, global = false) {
-      return query.sql.trim().replace(/;$/, '').replace(/\$(\d+)\b/g, (_, index: string) => {
-        const name = query.params[Number(index) - 1];
-        if (name === 'route') return global ? '0' : '$1';
-        if (name === 'context_id') return global ? '$3' : '$2';
-        throw new TypeError('Unknown scoped release operand');
-      });
-    }
+    const local = { route: '$1', context_id: '$2' };
     return `SELECT base.*, scope.available, scope.digest AS "localDigest", scope.head AS "localHead"
-      FROM (${bind(globalHeads, true)}) base
+      FROM (${correlateSql(globalHeads, { route: '0', context_id: '$3' })}) base
       LEFT JOIN (
         SELECT true AS available, local.digest, local.head
-        FROM (${bind(readCommunity)}) community
-        CROSS JOIN (${bind(readContextOwner)}) custodian
-        LEFT JOIN (${bind(pointer)}) local ON true
+        FROM (${correlateSql(readCommunity, local)}) community
+        CROSS JOIN (${correlateSql(readContextOwner, local)}) custodian
+        LEFT JOIN (${correlateSql(pointer, local)}) local ON true
       ) scope ON true`;
   });
 }
@@ -497,11 +491,15 @@ function scopedHeadsSql() {
 /** Resolve the active release for links or the exact revision for Detail, on the
  * caller's read snapshot. A live community with no local extension still inherits Global. */
 async function readScopedRelease(db: Db, route: number, context: string, revision?: string) {
-  const { rows: [heads] } = await db.query<SubjectGlobalReleaseHeads & {
-    available: boolean | null;
-    localDigest: string | null;
-    localHead: number | null;
-  }>({
+  const {
+    rows: [heads],
+  } = await db.query<
+    SubjectGlobalReleaseHeads & {
+      available: boolean | null;
+      localDigest: string | null;
+      localHead: number | null;
+    }
+  >({
     name: 'semantic_scoped_release_heads_v1',
     text: scopedHeadsSql(),
     values: [route, context, GLOBAL_CONTEXT],
@@ -510,13 +508,20 @@ async function readScopedRelease(db: Db, route: number, context: string, revisio
   const global = await readGlobalParts(db, true, heads);
   if (!global) throw new Error('Active definition release is missing');
   const { active, extension } = global;
-  const base = revision === undefined || revision === active.digest
-    ? baseLayer(active.digest, active.release)
-    : await readReleaseLayer(db, revision);
+  const base =
+    revision === undefined || revision === active.digest
+      ? baseLayer(active.digest, active.release)
+      : await readReleaseLayer(db, revision);
   if (!base) throw new Error('Subject revision release is missing');
   const layer = extension ? await compose(db, base, extension.digest, extension.body, false) : base;
   if (!heads.available) throw new ProblemError('not_found');
-  const local = await extensionAtHead(db, route, context, { digest: heads.localDigest, head: heads.localHead }, 'native');
+  const local = await extensionAtHead(
+    db,
+    route,
+    context,
+    { digest: heads.localDigest, head: heads.localHead },
+    'native',
+  );
   return { active, layer: local ? await compose(db, layer, local.digest, local.extension, false) : layer };
 }
 
@@ -553,12 +558,7 @@ export async function activeGlobalRelease(db: Db, persist = false, deadline?: nu
     const heads = await withStaticReadStatement(
       db,
       memoizedValue(readGlobalHeads, () =>
-        globalHeads.sql.replace(/\$(\d+)\b/g, (_, index: string) => {
-          const name = globalHeads.params[Number(index) - 1];
-          if (name === 'route') return '0';
-          if (name === 'context_id') return `'${GLOBAL_CONTEXT}'`;
-          throw new TypeError('Unknown Global release operand');
-        }),
+        correlateSql(globalHeads, { route: '0', context_id: "'" + GLOBAL_CONTEXT + "'" }),
       ),
       (rows) => globalHeads['~standard'].query.decode(rows),
       readGlobalHeads,
@@ -591,10 +591,14 @@ export async function effectiveRelease(
   }
   const route = contextRoute(context);
   if (!persist && route !== null) {
-    return definitionRead(pool, async (db) => {
-      const scoped = await readScopedRelease(db, route, context);
-      return scoped && { head: scoped.active.head, ...scoped.layer };
-    }, deadline);
+    return definitionRead(
+      pool,
+      async (db) => {
+        const scoped = await readScopedRelease(db, route, context);
+        return scoped && { head: scoped.active.head, ...scoped.layer };
+      },
+      deadline,
+    );
   }
   const resolve = async (db: Db) => {
     const active = await activeRelease(db, 'native', deadline);

@@ -1,3 +1,4 @@
+import { pg, and } from '../database/pg-fragment.ts';
 import type { Pool, PoolClient } from 'pg';
 import type { KernelClock } from '../clock.ts';
 import { noEffect } from '../command/command.ts';
@@ -114,41 +115,24 @@ export function createShelfScoreReader(): ShelfDateReader {
       if (query.typeId !== null && routeOf(query.typeId) !== route) throw new TypeError('Invalid private shelf type');
       if (after !== null && (routeOf(after.subjectId) === null || !validShelfScoreKey(after.key)))
         throw new TypeError('Invalid shelf seek');
-      const order = query.direction === 'asc' ? 'COALESCE(units,4097)' : 'COALESCE(-units,1)';
-      const parameters: unknown[] = [route, accountId];
-      let predicate = 'route=$1::integer AND account_id=$2::uuid';
-      if (query.state !== null) {
-        parameters.push(query.state);
-        predicate += ` AND state=$${parameters.length}::text`;
-      }
-      if (query.typeId !== null) {
-        parameters.push(query.typeId);
-        predicate += ` AND type_id=$${parameters.length}::uuid`;
-      }
+      const ascending = query.direction === 'asc';
+      const order = ascending ? pg`COALESCE(units,4097)` : pg`COALESCE(-units,1)`;
+      const conditions = [pg`route=${route}::integer`, pg`account_id=${accountId}::uuid`];
+      if (query.state !== null) conditions.push(pg`state=${query.state}::text`);
+      if (query.typeId !== null) conditions.push(pg`type_id=${query.typeId}::uuid`);
       if (after !== null) {
-        parameters.push(
-          after.key === ''
-            ? query.direction === 'asc'
-              ? 4097
-              : 1
-            : Number(after.key) * (query.direction === 'asc' ? 1 : -1),
-        );
-        const position = parameters.length;
-        parameters.push(after.subjectId);
-        predicate += ` AND (${order},subject_id)>($${position}::integer,$${position + 1}::uuid)`;
+        const key = after.key === '' ? (ascending ? 4097 : 1) : Number(after.key) * (ascending ? 1 : -1);
+        conditions.push(pg`(${order},subject_id)>(${key}::integer,${after.subjectId}::uuid)`);
       }
-      parameters.push(query.limit + 1);
-      const { rows } = await client.query<Omit<ShelfEntry, 'activeProgressSession'>>(
-        `WITH selected AS MATERIALIZED (
+      const statement = pg`WITH selected AS MATERIALIZED (
            SELECT route,account_id,subject_id,units,${order} AS score_key FROM library.shelf_score
-           WHERE ${predicate} ORDER BY ${order},subject_id LIMIT $${parameters.length}::integer
+           WHERE ${and(conditions)} ORDER BY ${order},subject_id LIMIT ${query.limit + 1}::integer
          ) SELECT e.subject_id AS "subjectId",e.incarnation_id AS "incarnationId",e.state,e.revision,
            e.created_at::text AS "createdAt",e.updated_at::text AS "updatedAt",
            e.activity_at::text AS "lastActivityAt",e.finished_at::text AS "finishedAt",s.units AS "personalScore"
            FROM selected s JOIN library.entry e USING(route,account_id,subject_id)
-           ORDER BY s.score_key,s.subject_id`,
-        parameters,
-      );
+           ORDER BY s.score_key,s.subject_id`.compile();
+      const { rows } = await client.query<Omit<ShelfEntry, 'activeProgressSession'>>(statement.text, statement.values);
       if (rows.some((row) => row.lastActivityAt === null))
         throw new (ShelfReadUnavailableError())('native entry date backfill');
       return { entries: rows.slice(0, query.limit), more: rows.length > query.limit };

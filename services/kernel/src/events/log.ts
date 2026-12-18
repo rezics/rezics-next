@@ -1,3 +1,4 @@
+import { bindSqlOperands } from '../database/pg-parameters.ts';
 import readProjectionSuffix from './read-projection-suffix.sql';
 import type { Pool, PoolClient } from 'pg';
 import { isPostgresServerError } from '../database/bounded-read-lifetime.ts';
@@ -156,14 +157,7 @@ export function inlineProjectionSuffixSql(home: string, epoch: string, through: 
     String(BATCH_ENVELOPES + 1),
     'false',
   ];
-  const select = readProjectionSuffix.sql
-    .trim()
-    .replace(/;$/, '')
-    .replace(/\$(\d+)\b/g, (_, n: string) => {
-      const arg = args[Number(n) - 1];
-      if (!arg) throw new TypeError('Unknown projection suffix operand');
-      return arg;
-    });
+  const select = bindSqlOperands(readProjectionSuffix.sql.trim().replace(/;$/, ''), args);
   return `SELECT jsonb_build_object('after',progress.position::text,'rows',(
       SELECT jsonb_agg(to_jsonb(entry) || jsonb_build_object('position',entry.position::text)
         ORDER BY entry.position,entry.event_seq)

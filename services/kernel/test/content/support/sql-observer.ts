@@ -11,16 +11,20 @@ export interface SqlExecution {
 }
 
 /** Decode both compiled and native UUID-array bindings at the driver boundary. */
-export function permissionResourceIds(execution: SqlExecution, parameters: readonly string[]): string[] {
-  const value = execution.parameters[parameters.indexOf('resource_ids')];
+export function uuidArrayParameter(execution: SqlExecution, parameters: readonly string[], name: string): string[] {
+  const value = execution.parameters[parameters.indexOf(name)];
   // pg-types' TypeId enum omits array OIDs; 2951 is PostgreSQL's UUID array.
   const ids: unknown =
     typeof value === 'string'
       ? types.getTypeParser(2951 as Parameters<typeof types.getTypeParser>[0], 'text')(value)
       : value;
   if (!Array.isArray(ids) || Array.from(ids).some((id) => typeof id !== 'string'))
-    throw new Error('Expected resource IDs in the observed permission statement');
+    throw new Error(`Expected UUIDs in the observed ${name} parameter`);
   return ids;
+}
+
+export function permissionResourceIds(execution: SqlExecution, parameters: readonly string[]): string[] {
+  return uuidArrayParameter(execution, parameters, 'resource_ids');
 }
 
 export function permissionResourceId(execution: SqlExecution, parameters: readonly string[]): string {

@@ -1,3 +1,4 @@
+import { appendSql } from '../database/pg-parameters.ts';
 import type { CommandTransaction } from './command.ts';
 import readReceipt from './read-receipt.sql';
 
@@ -31,15 +32,15 @@ export async function openAfterReceiptLookup(
   opening: Opening,
 ) {
   const receipt = readReceipt['~standard'].query;
-  const values = receipt.encode(input);
-  const allocate = opening.sql.replace(/\$(\d+)\b/g, (_, n: string) => '$' + (Number(n) + values.length));
+  const values: unknown[] = [...receipt.encode(input)];
+  const allocate = appendSql(values, opening.sql, opening.values);
   const [response, enrollment] = await Promise.allSettled([
     tx.query<(string | null)[]>({
       name: 'core_open_subject_v1',
       text: `WITH replay AS MATERIALIZED (${readReceipt.sql.trim().replace(/;$/, '')})
         SELECT existing::integer, CASE WHEN NOT existing THEN (${allocate}) END, replay.*
         FROM (SELECT EXISTS (SELECT FROM replay) AS existing) guard LEFT JOIN replay ON true`,
-      values: [...values, ...opening.values],
+      values,
       rowMode: 'array',
       types: { getTypeParser: () => (value: string) => value },
     }),

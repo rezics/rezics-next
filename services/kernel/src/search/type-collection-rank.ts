@@ -1,9 +1,9 @@
+import { appendSql } from '../database/pg-parameters.ts';
 import type { Pool, PoolClient } from 'pg';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { routeZeroReleasePointer } from '../semantic/definition-release-read.ts';
 import { readSearchCanonicalGenerationSql } from '../semantic/search-source.ts';
-import { appendBookStatement } from './book-page-controls.ts';
 import freshnessSql from './freshness.sql';
 import { freshnessAt } from './freshness.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
@@ -110,11 +110,11 @@ export async function readSingleTypePublication(
   const values: unknown[] = [];
   const cut = cutSql['~standard'].query;
   const first = firstSql['~standard'].query;
-  const publication = appendBookStatement(values, cut.text, cut.encode({ target, incarnation, types: [type] }));
-  const members = appendBookStatement(values, first.text, first.encode({ target, incarnation, type, size: limit + 1 }));
+  const publication = appendSql(values, cut.text, cut.encode({ target, incarnation, types: [type] }));
+  const members = appendSql(values, first.text, first.encode({ target, incarnation, type, size: limit + 1 }));
   const current = freshnessSql['~standard'].query;
-  const freshness = appendBookStatement(values, current.text, current.encode({ consumer }));
-  const allocation = appendBookStatement(values, '(0,$1::text,$2::text)', [target, incarnation]);
+  const freshness = appendSql(values, current.text, current.encode({ consumer }));
+  const allocation = appendSql(values, '(0,$1::text,$2::text)', [target, incarnation]);
   const statement = (sql: string) => sql.trimEnd().replace(/;$/, '');
   const { rows } = await client.query<
     {

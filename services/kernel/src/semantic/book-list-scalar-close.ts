@@ -1,3 +1,4 @@
+import { bindSqlOperands } from '../database/pg-parameters.ts';
 import { partitionOf, routeOf } from '../route/contract.ts';
 import type { AccessClient } from '../request/access.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
@@ -36,7 +37,7 @@ const closeInputs = `WITH requested AS MATERIALIZED (
       SELECT FROM unnest($4::integer[]) h(home)
       WHERE NOT EXISTS (SELECT FROM core.partition p WHERE p.partition_no=h.home AND p.write_state='active')
     ) AS ok
-  ), origins AS (${provenance.sql.trim().replace(/;$/, '').replace(/\$1\b/g, '$5')}),
+  ), origins AS (${bindSqlOperands(provenance.sql.trim().replace(/;$/, ''), ['$5'])}),
      accounts AS (${selectedAccounts})
   SELECT (SELECT json_agg(o) FROM origins o) AS origins,
     (SELECT coalesce(jsonb_agg(a ORDER BY id),'[]'::jsonb) FROM accounts a) AS accounts

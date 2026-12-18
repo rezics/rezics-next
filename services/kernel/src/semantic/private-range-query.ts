@@ -1,3 +1,4 @@
+import { bindSqlOperands, correlateSql } from '../database/pg-parameters.ts';
 import { memoizedValue } from '../memoized.ts';
 import disclosure from './private-subject-disclosure.sql';
 import keys from './private-range-keys.sql';
@@ -9,17 +10,13 @@ import provenance from './scope-leaf-selection-provenance.sql';
 // of the outer query. The wire statement binds each of its twelve operands once.
 function body(sql: string) {
   return sql
-    .replace(/--[^\n]*|\/\*file='[^']*'\*\//g, '')
+    .replace(/^(?:--[^\n]*\n)+/, '')
     .trim()
     .replace(/;$/, '');
 }
 
 function correlate(query: { sql: string; params: readonly string[] }, columns: Record<string, string>) {
-  return body(query.sql).replace(/\$(\d+)\b/g, (_, index: string) => {
-    const name = query.params[Number(index) - 1]!;
-    if (!Object.hasOwn(columns, name)) throw new TypeError('Unknown native catalogue operand: ' + name);
-    return columns[name]!;
-  });
+  return correlateSql({ sql: body(query.sql), params: query.params }, columns);
 }
 
 /** Scalar selection for a guarded prepared population and its active recording definition. */
@@ -29,11 +26,10 @@ export function preparedScalarRangeQuery() {
 
 function buildPreparedScalarRangeQuery() {
   const viewerColumns = ['viewer_route', 'viewer_id', 'floor', 'account_version', 'routes', 'ids', 'at', 'first_at'];
-  const authority = body(disclosure.sql).replace(/\$(\d+)\b/g, (_, index: string) => {
-    const column = viewerColumns[Number(index) - 1];
-    if (!column) throw new TypeError('Unknown native disclosure operand');
-    return 'page.' + column;
-  });
+  const authority = bindSqlOperands(
+    body(disclosure.sql),
+    viewerColumns.map((column) => 'page.' + column),
+  );
   const point = { route: 'k.route', subject_id: 'k.id', candidate_id: 'raw.witness' };
   const rawKeys = correlate(keys, { route: 'k.route', subject: 'k.id', slot: 'k.slot', width: 'page.width' });
   const publicFloor = correlate(privacy, point);

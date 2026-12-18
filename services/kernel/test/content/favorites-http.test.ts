@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
+import { favoritePageQuery } from '../../src/content/favorites.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
+import { checkStatement } from '../support/partition-binding.ts';
 import { seedResourceDenial } from './support/disclosure-fixtures.ts';
 import { replyNoticeFixture } from './support/reply-notice-fixture.ts';
 
@@ -250,6 +252,15 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect(JSON.stringify(stale.value)).not.toContain(note);
     expect(await page(owner)).toEqual(beforeConflict);
     expect((await change(owner, replyId, { moveToFirst: true })).status).toBe(200);
+    // Both saves display in one millisecond. The date cursor must retain their distinct microseconds,
+    // while the later move still controls the independent manual rank.
+    const savedTimes = await fixture.db.admin.query(
+      `UPDATE content.favorite SET created_at = CASE WHEN favorite_id=$3
+         THEN '2000-01-01 00:00:00.000123Z'::timestamptz ELSE '2000-01-01 00:00:00.000124Z'::timestamptz END
+       WHERE route=$1 AND account_id=$2 AND favorite_id IN ($3,$4)`,
+      [routeOf(owner), owner, replyId, discussionId],
+    );
+    expect(savedTimes.rowCount).toBe(2);
     const first = await page(owner, '?limit=1');
     expect(first.entries).toEqual([
       {
@@ -274,9 +285,21 @@ test('native private favorites preserve the owner’s notes and order through cu
     const [replyFavorite] = first.entries;
     const [threadFavorite] = next.entries;
     if (!replyFavorite || !threadFavorite) throw new Error('Both pages must contain a favorite');
-    const oldest = await page(owner, '?sort=oldest');
-    const newest = await page(owner, '?sort=newest');
-    expect(newest.entries.map(({ id }) => id)).toEqual(oldest.entries.map(({ id }) => id).reverse());
+    for (const sort of ['oldest', 'newest'] as const) {
+      const query = `?sort=${sort}&limit=1`;
+      const start = await page(owner, query);
+      expect(start.entries).toEqual([sort === 'oldest' ? replyFavorite : threadFavorite]);
+      expect(start.nextCursor).toBeString();
+      const end = await page(owner, `${query}&cursor=${encodeURIComponent(start.nextCursor!)}`);
+      expect(end).toEqual({ entries: [sort === 'oldest' ? threadFavorite : replyFavorite], nextCursor: null });
+    }
+    for (const sort of ['manual', 'oldest', 'newest'] as const) {
+      const statement = favoritePageQuery(sort, { at: '2000-01-01 00:00:00.000123Z', id: replyId }, 1);
+      expect(await checkStatement(fixture.db.admin, { sql: statement.sql, params: [...statement.params] })).toEqual({
+        bound: true,
+        parameter: 'route',
+      });
+    }
 
     const secondDevice = await fixture.newReadClient(owner);
     expect(await secondDevice(favorites)).toMatchObject({

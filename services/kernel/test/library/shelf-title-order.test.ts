@@ -134,6 +134,30 @@ test('native title rows retain returned order, missing coverage and the exact pr
   expect(page.after?.key).toBe('m:');
   expect(page.entries[0]).not.toHaveProperty('key');
   expect(page.entries[0]).not.toHaveProperty('current');
+  // Both union arms must apply the same owner and filters before their own sentinel limit.
+  const titleGeneration = newId(route);
+  const typeId = newId(route);
+  for (const key of ['l:' + row.key.toString('base64url'), 'm:']) {
+    await createShelfTitleReader().page(
+      client,
+      route,
+      accountId,
+      { orderBy: 'title', direction: 'desc', limit: 2, state: 'planned', typeId, titleGeneration },
+      { key, subjectId },
+    );
+    const call: readonly unknown[] = query.mock.calls.at(-1)!;
+    const text = String(call[0]);
+    const limits = text.match(/LIMIT \$\d+::integer/g);
+    expect(limits).toHaveLength(3);
+    expect(new Set(limits).size).toBe(1);
+    for (const column of ['route', 'account_id', 'generation', 'state', 'type_id']) {
+      const binds = text.match(new RegExp(column + '=\\$\\d+', 'g'));
+      expect(binds).toHaveLength(2);
+      expect(new Set(binds).size).toBe(1);
+    }
+    const bindings = [route, accountId, titleGeneration, 'planned', typeId];
+    expect(call[1]).toEqual(key === 'm:' ? [...bindings, 3, subjectId] : [...bindings, row.key, subjectId, 3]);
+  }
   query.mockImplementation(async () => ({
     rows: [{ ...row, current: false }],
     command: 'SELECT',

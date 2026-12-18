@@ -1,3 +1,4 @@
+import { appendSql } from '../database/pg-parameters.ts';
 import { transactionQueries } from '../database/transaction-queries.ts';
 import { encodePageWork, encodeRetainedWindow, treeByteLength } from './public-filter-codec.ts';
 import { settleObservationCloses } from './observation-retirement.ts';
@@ -59,7 +60,6 @@ import repairEffectSql from './public-filter-custody-repair-effect.sql';
 import repairPageSave from './public-filter-custody-repair-page-save.sql';
 import repairPageSql from './public-filter-custody-repair-page.sql';
 import {
-  appendBookStatement,
   bookReservedWindowDispatch,
   bookTargetBinding,
   closeExhaustedBookFirstWindow,
@@ -2337,7 +2337,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     let statement = bookReservedWindowDispatch;
     if (identity) {
       reservePageWork(page, stockKeywordPoint);
-      const point = appendBookStatement(values, identity.text, identity.values);
+      const point = appendSql(values, identity.text, identity.values);
       statement = {
         name: 'search_book_reserved_window_keyword_dispatch_v1',
         text: `SELECT dispatch.*,

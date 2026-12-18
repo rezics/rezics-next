@@ -9,6 +9,7 @@ import type {
 import { isTemplateDefinition, templateInputSchema, templateKind } from '@rezics/document/templates';
 import type { AccessClient, Actor } from '../request/access.ts';
 import { mintReadTime } from '../command/command.ts';
+import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction, partitionReadClient } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf } from '../route/route.ts';
@@ -41,7 +42,8 @@ import browseSql from './browse.sql';
 
 export async function getHead(db: AccessClient, id: string, lock = false) {
   const route = requireRoute(id);
-  const head = (await db.query<Head>(lock ? lockSql.sql : headSql.sql, [route, id])).rows[0];
+  const query = lock ? lockSql : headSql;
+  const head = (await db.query<Head>(query.sql, nativeQueryValues(query, { route, id }))).rows[0];
   if (!head) throw denied();
   return head;
 }
@@ -54,8 +56,6 @@ export async function home(config: Config, id: string, deadline: number) {
   });
 }
 
-type Citation = Pick<Head, 'route' | 'id' | 'realm_id' | 'owner_id' | 'visibility' | 'retired' | 'published'> &
-  Pick<Item, 'revision' | 'kind'>;
 async function citations(
   db: AccessClient,
   heads: Head[],
@@ -67,13 +67,11 @@ async function citations(
   );
   const result = new Set<string>();
   if (!sources.length) return result;
-  const rows = (
-    await db.query<Citation>(sourcesSql.sql, [
-      sources.map((item) => requireRoute(item.id)),
-      sources.map((item) => item.id),
-      sources.map((item) => item.revision),
-    ])
-  ).rows;
+  const rows = await nativeSourceQuery(db, sourcesSql, {
+    routes: sources.map((item) => requireRoute(item.id)),
+    ids: sources.map((item) => item.id),
+    revisions: sources.map((item) => item.revision),
+  });
   const owners = await activeOwners(db, rows);
   for (const row of rows) {
     const permission = row.realm_id ? permissions.get(row.realm_id) : undefined;
@@ -94,7 +92,8 @@ function cited(allowed: Set<string>, head: Head) {
 type Revision = Item & { definition: unknown; created_at: Date };
 async function storedRevision(db: AccessClient, head: Head, revision: number | null, viewer: string | null) {
   if (!revision) throw denied();
-  const item = (await db.query<Revision>(revisionSql.sql, [head.route, head.id, revision, viewer])).rows[0];
+  const values = nativeQueryValues(revisionSql, { route: head.route, id: head.id, revision, viewer });
+  const item = (await db.query<Revision>(revisionSql.sql, values)).rows[0];
   if (!item) throw denied();
   return item;
 }
@@ -110,13 +109,8 @@ export async function getRevision(db: AccessClient, head: Head, revision: number
 }
 
 async function history(db: AccessClient, head: Head, before: number | undefined) {
-  const rows = (
-    await db.query<Omit<TemplateRevision, 'createdAt'> & { created_at: Date }>(historySql.sql, [
-      head.route,
-      head.id,
-      before ?? 2147483647,
-    ])
-  ).rows;
+  const values = nativeQueryValues(historySql, { route: head.route, id: head.id, before: before ?? 2147483647 });
+  const { rows } = await db.query<Omit<TemplateRevision, 'createdAt'> & { created_at: Date }>(historySql.sql, values);
   return {
     history: rows
       .slice(0, 20)
@@ -226,6 +220,10 @@ type Row = Head & Item & { changed: Date; weight: string | null };
 const noRealm: RealmPermission = { read: false, manage: false };
 const start = ['9223372036854775807', 'infinity', 'ffffffff-ffff-ffff-ffff-ffffffffffff'];
 
+function isGalleryCursor(value: unknown): value is [string, string, string] {
+  return Array.isArray(value) && value.length === 3 && value.every((part) => typeof part === 'string');
+}
+
 export async function listTemplates(
   config: Config,
   actor: Actor,
@@ -242,25 +240,29 @@ export async function listTemplates(
   if ((scope === 'realm') !== !!realmId) throw invalid();
   for (const v of [q, language, tag]) if (v !== undefined) checkText(v);
   const kinds = activeTemplateKinds();
-  const args = [
+  // Keep the filter order stable for previously issued v1 cursors.
+  const filters = {
     scope,
     viewer,
-    realmId ?? null,
-    sort,
-    kind ?? null,
-    language ?? null,
-    subjectId ?? null,
-    tag ?? null,
-    ownerId ?? null,
-    q?.trim() || null,
+    realm: realmId ?? null,
+    ordering: sort,
+    kind: kind ?? null,
+    language: language ?? null,
+    subject: subjectId ?? null,
+    tag: tag ?? null,
+    owner: ownerId ?? null,
+    query: q?.trim() || null,
     kinds,
-  ];
-  const scopeKey = JSON.stringify(['template.list.v1', ...args]);
+  };
+  const scopeKey = JSON.stringify(['template.list.v1', ...Object.values(filters)]);
   const after = cursor ? unseal(config.tokens, scopeKey, cursor) : start;
-  if (!Array.isArray(after) || after.length !== 3 || after.some((p) => typeof p !== 'string'))
-    throw new ProblemError('invalid_cursor');
+  if (!isGalleryCursor(after)) throw new ProblemError('invalid_cursor');
+  const [after_weight, after_changed, after_id] = after;
   const page = (db: AccessClient, manage: boolean) =>
-    db.query<Row>(browseSql.sql, [...args.slice(0, 3), manage, ...args.slice(3), ...after]);
+    db.query<Row>(
+      browseSql.sql,
+      nativeQueryValues(browseSql, { ...filters, manage, after_weight, after_changed, after_id }),
+    );
   // A saved list can span Realms. Prepare only those on this bounded page, never while holding a client.
   const checks = new Map<string, Awaited<ReturnType<typeof prepareRealm>>>();
   if (realmId) checks.set(realmId, await prepareRealm(config, actor, realmId, deadline));

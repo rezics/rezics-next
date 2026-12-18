@@ -1,3 +1,4 @@
+import { correlateSql } from '../database/pg-parameters.ts';
 import type { CommandTransaction } from '../command/command.ts';
 import { createBookHolderRead } from './book-detail-compact.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -34,21 +35,14 @@ const nativePreviews = new WeakMap<
 >();
 function previewWithDisclosure(preview: string) {
   const bound = globalLinkPreviews.params.length;
-  const operands: Record<string, string> = {
+  const operands = {
     viewer_moderator: '$' + (bound + 1),
     viewer_account: '$' + (bound + 2),
     candidates: `jsonb_build_array(jsonb_build_object(
       'route', page.route, 'subject_id', page.subject_id, 'candidate_id', page.statement_id
     ))`,
   };
-  const hidden = slotsReadHidden.sql
-    .trim()
-    .replace(/;$/, '')
-    .replace(/\$(\d+)\b/g, (_, index: string) => {
-      const name = slotsReadHidden.params[Number(index) - 1]!;
-      if (!Object.hasOwn(operands, name)) throw new TypeError('Unknown relation disclosure operand: ' + name);
-      return operands[name]!;
-    });
+  const hidden = correlateSql(slotsReadHidden, operands);
   const composed = preview.replace(
     'native.fact AS native_fact',
     () => `native.fact AS native_fact,
@@ -60,7 +54,8 @@ function previewWithDisclosure(preview: string) {
 
 export function publicGlobalRelationPreviewSql(): string {
   return memoizedValue(publicGlobalRelationPreviewSql, () =>
-    previewWithDisclosure(globalLinkPreviews['~standard'].query.text));
+    previewWithDisclosure(globalLinkPreviews['~standard'].query.text),
+  );
 }
 
 export const publicBookHolders = createBookHolderRead(

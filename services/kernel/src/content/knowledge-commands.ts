@@ -1,3 +1,5 @@
+import { limit, orderBy, sql, where } from 'reylo';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { fenceKnowledgeAuthorization } from './knowledge-eligibility.ts';
 import {
   validateKnowledgeReferences,
@@ -49,6 +51,7 @@ import { collectKnowledgeMediaIds } from './knowledge-media-membership.ts';
 import { claimKnowledgeMedia, publishKnowledgeMedia } from './knowledge-media.ts';
 import { MediaUnavailableError } from './media.ts';
 import { readKnowledgePublicationPreview } from './knowledge-publication-preview.ts';
+import siblings from './knowledge-siblings.sql';
 
 const PUBLICATION_EVENT = 'com.rezics.content.knowledge.publication.changed.v1';
 const NOTEBOOK_CREATED_EVENT = 'com.rezics.content.knowledge.notebook.created.v1';
@@ -287,42 +290,39 @@ async function refreshKnowledgeSubtreeHeights(
   }
 }
 
-type KnowledgeSibling = Readonly<{
-  placement_id: string;
-  document_id: string;
-  parent_id: string | null;
-  position: string;
+type KnowledgeSibling = (typeof siblings)['~reylo']['element'];
+
+type SiblingPage = Readonly<{
+  omit?: string;
+  anchor?: { position: string; placementId: string };
+  direction: 'before' | 'from' | 'after';
+  limit: number;
 }>;
 
-async function knowledgeSiblings(
-  tx: import('../command/command.ts').CommandTransaction,
+export function knowledgeSiblingQuery(parentId: string | null, input: SiblingPage): typeof siblings {
+  const parent =
+    parentId === null ? where`${siblings.$parent_id} IS NULL` : where`${siblings.$parent_id} = ${parentId}::uuid`;
+  const omit = input.omit ? [where`${siblings.$placement_id} <> ${input.omit}::uuid`] : [];
+  const operator = input.direction === 'before' ? sql`<` : input.direction === 'from' ? sql`>=` : sql`>`;
+  const seek = input.anchor
+    ? [
+        where`(${siblings.$position}, ${siblings.$placement_id}) ${operator}
+              (${input.anchor.position}::numeric, ${input.anchor.placementId}::uuid)`,
+      ]
+    : [];
+  const order = input.direction === 'before' ? sql`DESC` : sql`ASC`;
+  const sortBy = orderBy`${siblings.$position} ${order}, ${siblings.$placement_id} ${order}`;
+  return siblings.extend(parent, ...omit, ...seek, sortBy, limit(input.limit));
+}
+
+function knowledgeSiblings(
+  tx: CommandTransaction,
   route: number,
   notebookId: string,
   parentId: string | null,
-  input: Readonly<{
-    omit?: string;
-    anchor?: { position: string; placementId: string };
-    direction: 'before' | 'from' | 'after';
-    limit: number;
-  }>,
-): Promise<readonly KnowledgeSibling[]> {
-  const values: (number | string)[] = [route, notebookId];
-  const parent = parentId === null ? 'placement.parent_id IS NULL' : `placement.parent_id=$${values.push(parentId)}`;
-  const omission = input.omit ? `AND placement.placement_id<>$${values.push(input.omit)}` : '';
-  const operator = input.direction === 'before' ? '<' : input.direction === 'from' ? '>=' : '>';
-  const anchor = input.anchor
-    ? `AND (placement.position,placement.placement_id) ${operator} ($${values.push(input.anchor.position)}::numeric,$${values.push(input.anchor.placementId)}::uuid)`
-    : '';
-  const order = input.direction === 'before' ? 'DESC' : 'ASC';
-  const result = await tx.query<KnowledgeSibling>(
-    `SELECT placement.placement_id,placement.document_id,placement.parent_id,placement.position::text AS position
-     FROM content.knowledge_placement placement
-     WHERE placement.route=$1 AND placement.notebook_id=$2 AND ${parent} ${omission} ${anchor}
-     ORDER BY placement.position ${order},placement.placement_id ${order}
-     LIMIT $${values.push(input.limit)}`,
-    values,
-  );
-  return result.rows;
+  input: SiblingPage,
+) {
+  return nativeSourceQuery(tx, knowledgeSiblingQuery(parentId, input), { route, notebook_id: notebookId });
 }
 
 async function rebalanceKnowledgeSiblings(

@@ -1,5 +1,5 @@
 WITH owner AS (
-  SELECT $1::integer AS route, $2::uuid AS account_id, $3::text AS app
+  SELECT :route::integer AS route, :account_id::uuid AS account_id, :app::text AS app
 ), removed AS (
   DELETE FROM application_data.record r USING owner o
   WHERE r.route=o.route AND r.account_id=o.account_id AND r.app=o.app

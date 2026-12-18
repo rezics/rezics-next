@@ -1,3 +1,4 @@
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { routeOf } from '../route/route.ts';
 import type { ReadContext } from './model.ts';
 import {
@@ -25,13 +26,9 @@ export async function locateThreadPost(
   if (route === null || routeOf(postId) !== route) throw new ContentNotFoundError();
   const initial = await readPost(dependencies, threadId, postId, context);
   if (initial.value?.availability !== 'available') throw new ContentNotFoundError();
-  const selected = await snapshot(dependencies, threadId, context, async (client) => {
+  const selected = await snapshot(dependencies, threadId, context, (client) => {
     const parameters = { route, thread_id: threadId, post_id: postId };
-    const { rows } = await client.query<(typeof predecessor)['~reylo']['element']>(
-      predecessor.sql,
-      predecessor.params.map((name) => parameters[name as keyof typeof parameters]),
-    );
-    return rows[0];
+    return nativeSourceQuery(client, predecessor, parameters);
   });
   const final = await readPost(dependencies, threadId, postId, context);
   if (
@@ -42,10 +39,15 @@ export async function locateThreadPost(
     throw new ContentNotFoundError();
   const key = selected.value;
   const cursor = key
-    ? await encodeThreadPostsCursor(dependencies, threadPostsCursorBinding(threadId, context.actor), final.anchor.epoch, {
-        at: key.at!,
-        id: key.id,
-      })
+    ? await encodeThreadPostsCursor(
+        dependencies,
+        threadPostsCursorBinding(threadId, context.actor),
+        final.anchor.epoch,
+        {
+          at: key.at!,
+          id: key.id,
+        },
+      )
     : null;
   return { value: { cursor }, anchor: final.anchor };
 }

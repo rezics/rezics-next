@@ -1,1 +1,1 @@
-SELECT * FROM semantic.attach_discovery_book_pit($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13);
+SELECT * FROM semantic.attach_discovery_book_pit(:target,:incarnation,:definition,:text_keys,:bootstrap,:request_key,:consumer,:snapshot,:epoch,:registration,:deadline,:search_consumer,:registered_definition);

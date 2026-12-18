@@ -1,3 +1,5 @@
+import { limit as pageLimit, orderBy, sql, where } from 'reylo';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import type { AccessClient, Actor } from '../request/access.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import {
@@ -34,6 +36,7 @@ import {
 } from './reads.ts';
 import { watchReadOptions } from './watch-authority.ts';
 import { readConversationTitles } from './conversation-reads.ts';
+import favorites from './favorite-page.sql';
 
 export const FAVORITES_PATH = '/v1/contentFavorites';
 export const FAVORITE_PAGE_LIMIT = 20;
@@ -43,12 +46,6 @@ export const FAVORITE_NOTE_LIMIT = 1000;
 export type FavoriteSort = 'manual' | 'newest' | 'oldest';
 type FavoriteTarget = { threadId: string; postId: string | null };
 type FavoriteReference = FavoriteTarget & { id: string };
-type FavoriteRow = {
-  id: string;
-  targetKind: 'thread' | FavoritePageKey['resourceKind'];
-  targetId: string;
-  postId: string | null;
-} & { note: string | null; createdAt: string; updatedAt: string; sortKey: string };
 type FavoritePresentation = FavoriteTarget & { title: string | null };
 type FavoriteUpdate =
   | { note: string | null; expectedNote: string | null; moveToFirst?: true }
@@ -198,6 +195,35 @@ async function requireDestination(deps: FavoriteDependencies, actor: Actor, id: 
     throw new ProblemError('not_found');
 }
 
+type FavoriteAnchor = Readonly<{ at: string; id: string }>;
+
+export function favoritePageQuery(sort: FavoriteSort, after: FavoriteAnchor | null, limit: number): typeof favorites {
+  const column = sort === 'manual' ? favorites.$rankedAt : favorites.$createdAt;
+  const order = sort === 'oldest' ? sql`ASC` : sql`DESC`;
+  const sortBy = orderBy`${column} ${order}, ${favorites.$id} ${order}`;
+  const withSentinel = pageLimit(limit + 1);
+  if (!after) return favorites.extend(sortBy, withSentinel);
+  const operator = sort === 'oldest' ? sql`>` : sql`<`;
+  return favorites.extend(
+    where`(${column}, ${favorites.$id}) ${operator} (${after.at}::timestamptz, ${after.id}::uuid)`,
+    sortBy,
+    withSentinel,
+  );
+}
+
+function savedPageKey(resourceKind: string, resourceId: string): FavoritePageKey {
+  switch (resourceKind) {
+    case 'subject':
+    case 'realm':
+    case 'zone':
+    case 'collection':
+    case 'conversation':
+      return { resourceKind, resourceId };
+    default:
+      throw new Error('Unexpected favorite target kind');
+  }
+}
+
 export async function listFavorites(
   deps: FavoriteDependencies,
   actor: Actor,
@@ -209,9 +235,6 @@ export async function listFavorites(
   await requireDestination(deps, actor, input.collectionId, deadline);
   const limit = input.limit ?? FAVORITE_PAGE_LIMIT;
   const sort = input.sort ?? 'manual';
-  const sortColumn = sort === 'manual' ? 'ranked_at' : 'created_at';
-  const direction = sort === 'oldest' ? 'ASC' : 'DESC';
-  const cursorOperator = sort === 'oldest' ? '>' : '<';
   if (!Number.isInteger(limit) || limit < 1 || limit > FAVORITE_PAGE_LIMIT) throw new ProblemError('invalid_request');
   const binding = {
     route: `GET ${FAVORITES_PATH}`,
@@ -230,8 +253,7 @@ export async function listFavorites(
     deadline,
     async (client) => {
       const epoch = await ownerPartitionEpoch(client, owner);
-      const parameters: (number | string | null)[] = [owner.route, owner.id, limit + 1, input.collectionId ?? null];
-      let seek = '';
+      let after: FavoriteAnchor | null = null;
       if (input.cursor !== undefined) {
         const cursor = await decodeListCursor(deps.tokens, binding, input.cursor, now);
         if (
@@ -244,16 +266,13 @@ export async function listFavorites(
           routeOf(cursor.after[1]) !== owner.route
         )
           throw new ProblemError('invalid_cursor');
-        seek = `AND (${sortColumn},favorite_id) ${cursorOperator} ($5::timestamptz,$6::uuid)`;
-        parameters.push(cursor.after[0], cursor.after[1]);
+        after = { at: cursor.after[0], id: cursor.after[1] };
       }
-      const { rows } = await client.query<FavoriteRow>(
-        `SELECT favorite_id AS id,target_kind AS "targetKind",target_id AS "targetId",post_id AS "postId",note,
-                created_at::text AS "createdAt",updated_at::text AS "updatedAt",${sortColumn}::text AS "sortKey"
-         FROM content.favorite WHERE route=$1 AND account_id=$2 AND collection_id IS NOT DISTINCT FROM $4::uuid ${seek}
-         ORDER BY ${sortColumn} ${direction}, favorite_id ${direction} LIMIT $3`,
-        parameters,
-      );
+      const rows = await nativeSourceQuery(client, favoritePageQuery(sort, after, limit), {
+        route: owner.route,
+        account_id: owner.id,
+        collection_id: input.collectionId ?? null,
+      });
       return { rows, epoch };
     },
     watchReadOptions,
@@ -264,7 +283,7 @@ export async function listFavorites(
     row.targetKind === 'thread' ? [{ threadId: row.targetId, postId: row.postId }] : [],
   );
   const resources = page.flatMap((row) =>
-    row.targetKind === 'thread' ? [] : [{ resourceKind: row.targetKind, resourceId: row.targetId }],
+    row.targetKind === 'thread' ? [] : [savedPageKey(row.targetKind, row.targetId)],
   );
   const [threads, pages] = await Promise.all([
     discloseFavoriteTargets(deps, actor, deadline, discussions),
@@ -276,7 +295,12 @@ export async function listFavorites(
   const last = page.at(-1);
   const nextCursor =
     last && rows.length > limit
-      ? await encodeListCursor(deps.tokens, binding, { epoch, after: [last.sortKey, last.id] }, now)
+      ? await encodeListCursor(
+          deps.tokens,
+          binding,
+          { epoch, after: [sort === 'manual' ? last.rankedAt : last.createdAt, last.id] },
+          now,
+        )
       : null;
   if (page.length) {
     await authorizeFavoriteList(deps, owner, deadline);

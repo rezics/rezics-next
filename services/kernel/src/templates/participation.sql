@@ -1,6 +1,7 @@
 -- The command locks the template before any personal change, including a first save.
 WITH args AS (
-  SELECT $1::integer AS home, $2::uuid AS target, $3::uuid AS actor, $4::boolean AS save, $5::boolean AS apply
+  SELECT :route::integer AS home, :id::uuid AS target, :actor::uuid AS actor,
+         :save::nullable(boolean) AS save, :apply::boolean AS apply
 ), previous AS MATERIALIZED (
   SELECT p.saved,p.used FROM templates.participation p JOIN args a
     ON (p.route,p.template_id,p.account_id)=(a.home,a.target,a.actor)

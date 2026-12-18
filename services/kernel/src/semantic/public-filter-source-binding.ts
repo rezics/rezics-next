@@ -43,8 +43,7 @@ import lookupDefinition from './public-filter-source-binding-lookup.sql';
 import readDefinition from './public-filter-source-binding-definition.sql';
 import captureBookWithdrawals from './public-filter-book-withdrawals.sql';
 import {
-  attachDiscoveryBookPit,
-  attachRankedDiscoveryBookPit,
+  discoveryBookAttachment,
   captureDiscoveryBookWithdrawals,
   captureDiscoveryBookWithdrawalsOnReadyPlacement,
   currentDiscoveryBookWithdrawalCoverage,
@@ -4656,6 +4655,26 @@ export function createNativePublicFilterSourceBinding(
             discoveryBook && inputLimit - cost.inputKeys >= bookAttachKeys + scopedBookRankClaimKeys
               ? request.rankedBookWorkParts?.('0:' + newId)
               : undefined;
+          const attachment = discoveryBook
+            ? discoveryBookAttachment(
+                {
+                  target: consumer.physicalTarget,
+                  incarnation: consumer.incarnation,
+                  definition: resolved.definition.readDefinition,
+                  text_keys: [],
+                  bootstrap: newId,
+                  request_key: 'pit:' + newId,
+                  consumer: encode(consumer),
+                  snapshot,
+                  epoch: resolved.definition.source.epoch,
+                  registration: registration.registration.id,
+                  deadline,
+                  search_consumer: ports.search.encodeConsumer(consumer),
+                  registered_definition: registration.registeredDefinition!,
+                },
+                workParts,
+              )
+            : undefined;
           const statement = {
             name: workParts
               ? 'semantic_attach_ranked_discovery_book_pit_v2'
@@ -4670,11 +4689,9 @@ export function createNativePublicFilterSourceBinding(
                     : bookList
                       ? 'semantic_attach_book_coverage_v1'
                       : 'semantic_attach_subject_coverage_v1',
-            text: workParts
-              ? `/* semantic.native-keyed:${bookAttachPoints + scopedBookRankClaimPoints}:${bookAttachKeys + scopedBookRankClaimKeys}:3 */\n${attachRankedDiscoveryBookPit}`
-              : discoveryBook
-                ? `/* semantic.native-keyed:${bookAttachPoints}:${bookAttachKeys}:2 */\n${attachDiscoveryBookPit}`
-                : `/* semantic.native-keyed:${independent ? '21:30:2' : bookList ? '36:52:1' : '18:24:1'} */
+            text: attachment
+              ? `/* semantic.native-keyed:${workParts ? `${bookAttachPoints + scopedBookRankClaimPoints}:${bookAttachKeys + scopedBookRankClaimKeys}:3` : `${bookAttachPoints}:${bookAttachKeys}:2`} */\n${attachment.text}`
+              : `/* semantic.native-keyed:${independent ? '21:30:2' : bookList ? '36:52:1' : '18:24:1'} */
            WITH parent AS MATERIALIZED (
              SELECT * FROM ${coverage}
            ), cut AS MATERIALIZED (SELECT parent.*, ${withdrawals} AS withdrawals FROM parent)${independent ? ', attached AS (' : ''}
@@ -4706,7 +4723,7 @@ export function createNativePublicFilterSourceBinding(
              ) SELECT b.* FROM attached b JOIN claimed USING(bootstrap)`
                : '::text'
            }`,
-            values: [
+            values: attachment?.values ?? [
               consumer.physicalTarget,
               consumer.incarnation,
               resolved.definition.readDefinition,
@@ -4718,8 +4735,6 @@ export function createNativePublicFilterSourceBinding(
               resolved.definition.source.epoch,
               ...(independent ? [registration.registration.id, deadline] : []),
               ...(mixed ? [ports.search.encodeConsumer(consumer)] : []),
-              ...(discoveryBook ? [registration.registeredDefinition] : []),
-              ...(workParts ? [workParts, Date.now()] : []),
             ],
           };
           if (independent) {

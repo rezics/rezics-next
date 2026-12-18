@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { shareAccount } from '../access/account-share.ts';
 import type { CommandTransaction } from '../command/command.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { seal, unseal, type KeyRing } from '../tokens/seal.ts';
 import { applicationDataLimits as limits } from './contract.ts';
@@ -13,7 +14,6 @@ import recordWrite from './record-write.sql';
 
 type Db = Pick<PoolClient, 'query'>;
 export type Owner = { route: number; id: string };
-type Namespace = { generation: number; change_no: string; record_count: number; used_bytes: number };
 type Row = { kind: string; id: string; revision: number; value: unknown };
 type Position = { generation: number; after: number; high: number; mode: 'list' | 'export' };
 
@@ -36,12 +36,12 @@ export function createApplicationDataStore<K extends string, V>({
   if (!/^[a-z][a-z_]{0,31}$/u.test(name)) throw new TypeError('Invalid application namespace.');
 
   function scope(owner: Owner) {
-    return [owner.route, owner.id, name];
+    return { route: owner.route, account_id: owner.id, app: name };
   }
 
-  async function current(db: Db, owner: Owner): Promise<Namespace> {
-    const { rows } = await db.query<Namespace>(namespaceRead.sql, scope(owner));
-    return rows[0] ?? { generation: 0, change_no: '0', record_count: 0, used_bytes: 0 };
+  async function current(db: Db, owner: Owner) {
+    const row = await nativeSourceQuery(db, namespaceRead, scope(owner));
+    return row ?? { generation: 0, change_no: '0', record_count: 0, used_bytes: 0 };
   }
 
   function present(row: Row, generation: number): StoredRecord<K, V> {
@@ -52,9 +52,8 @@ export function createApplicationDataStore<K extends string, V>({
     return { ...key, value, revision, generation };
   }
 
-  async function point(db: Db, owner: Owner, key: Key<K>) {
-    const { rows } = await db.query<Row & { bytes: number }>(recordRead.sql, [...scope(owner), key.kind, key.id]);
-    return rows[0];
+  function point(db: Db, owner: Owner, key: Key<K>) {
+    return nativeSourceQuery(db, recordRead, { ...scope(owner), kind: key.kind, id: key.id });
   }
 
   async function readRecord(db: Db, owner: Owner, key: Key<K>): Promise<StoredRecord<K, V>> {
@@ -100,11 +99,11 @@ export function createApplicationDataStore<K extends string, V>({
 
     const limit = query.limit ?? 20;
     if (!Number.isInteger(limit) || limit < 1 || limit > limits.page) throw new ProblemError('invalid_request');
-    const { rows } = await db.query<Row & { change_no: string }>(recordList.sql, [
+    const rows = await nativeSourceQuery(db, recordList, {
       ...scope(owner),
-      previous?.after ?? 0,
-      limit + 1,
-    ]);
+      after: previous?.after ?? 0,
+      limit: limit + 1,
+    });
     const hasMore = rows.length > limit;
     const after = hasMore ? Number(rows[limit - 1]!.change_no) : high;
     return {
@@ -129,7 +128,8 @@ export function createApplicationDataStore<K extends string, V>({
       throw new ProblemError('invalid_request');
     await shareAccount(tx, owner.id);
     const scopeKeys = scope(owner);
-    const state = (await tx.query<Namespace>(namespaceLock.sql, scopeKeys)).rows[0]!;
+    const state = await nativeSourceQuery(tx, namespaceLock, scopeKeys);
+    if (!state) throw new ProblemError('dependency_unavailable');
     if (input.operation === 'clear') {
       const reviewed = decode(keys, owner, input.cursor);
       if (
@@ -139,7 +139,7 @@ export function createApplicationDataStore<K extends string, V>({
         state.generation >= 2147483647
       )
         throw new ProblemError('conflict');
-      await tx.query(namespaceClear.sql, scopeKeys);
+      await nativeSourceQuery(tx, namespaceClear, scopeKeys);
       return { generation: state.generation + 1, revision: 0 };
     }
 
@@ -156,16 +156,16 @@ export function createApplicationDataStore<K extends string, V>({
       throw new ProblemError('content_too_large');
 
     const revision = input.expectedRevision + 1;
-    await tx.query(recordWrite.sql, [
+    await nativeSourceQuery(tx, recordWrite, {
       ...scopeKeys,
-      input.key.kind,
-      input.key.id,
+      kind: input.key.kind,
+      id: input.key.id,
       revision,
-      encoded,
-      count,
-      used,
+      value: encoded,
+      record_count: count,
+      used_bytes: used,
       bytes,
-    ]);
+    });
     // Never duplicate a journal, record identifier or device selection into durable command history.
     return { generation: state.generation, revision };
   }

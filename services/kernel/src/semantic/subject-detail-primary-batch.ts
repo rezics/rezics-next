@@ -1,3 +1,4 @@
+import { correlateSql } from '../database/pg-parameters.ts';
 import type { Pool, PoolClient } from 'pg';
 import { takeBookDetailCheck } from '../access/subject-detail-permission-clock.ts';
 import { hasQueryAccounting } from '../database/pool.ts';
@@ -13,15 +14,15 @@ const requests = `jsonb_to_recordset($1::jsonb) AS request(
   ordinal integer, route integer, subject_id uuid, partition_no integer, link_consumer text,
   observe_global_heads boolean, probe_global_properties boolean, public_detail boolean, include_term_sources boolean)`;
 
-function perRequest(query: { sql: string; params: readonly string[] }) {
-  return query.sql
-    .trim()
-    .replace(/;$/, '')
-    .replace(/\$(\d+)\b/g, (_, index: string) => `request.${query.params[Number(index) - 1]}`);
-}
-
+const identityForRequest = correlateSql(readIdentity, {
+  route: 'request.route',
+  subject_id: 'request.subject_id',
+  partition_no: 'request.partition_no',
+  link_consumer: 'request.link_consumer',
+  observe_global_heads: 'request.observe_global_heads',
+});
 const identities = `SELECT request.ordinal,identity.*
-FROM ${requests} CROSS JOIN LATERAL (${perRequest(readIdentity)}) identity`;
+FROM ${requests} CROSS JOIN LATERAL (${identityForRequest}) identity`;
 export const subjectDetailHolderBatchSql = publicBookHolders.sql;
 export const subjectDetailSingleHolderSql = publicBookHolders.singleSql;
 
