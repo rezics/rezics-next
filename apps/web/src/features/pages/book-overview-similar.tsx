@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { formatBookRating } from './book-rating-stars';
 import { ChevronRight, Star } from 'lucide-react';
 import { CoverCard } from '@rezics/ui/cover-card';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -210,10 +211,8 @@ function SimilarBook({ item, value, visible }: { item: Item; value: OverviewValu
             )}
             {figure && (
               <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-                <Star className="size-3.5 fill-current text-amber-600" aria-hidden="true" />
-                <span className="font-medium text-foreground">
-                  {new Intl.NumberFormat(value.locale, { maximumFractionDigits: 2 }).format(figure.mean)}
-                </span>
+                <Star className="size-3.5 fill-current text-brand" aria-hidden="true" />
+                <span className="font-medium text-foreground">{formatBookRating(figure.mean, value.locale)}</span>
                 <span aria-hidden="true">·</span>
                 <span>{new Intl.NumberFormat(value.locale).format(figure.count)}</span>
               </span>

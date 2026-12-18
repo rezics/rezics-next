@@ -1,13 +1,22 @@
 import { Star } from 'lucide-react';
-import { useContext } from 'react';
+import { useContext, type ReactNode } from 'react';
+import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { OverviewContext } from './overview-context';
 import { ReadingDomainContext } from './reading-overview';
-import { BookRatingMarks } from './book-rating-stars';
+import { BookRatingAverage } from './book-rating-stars';
 import { hasPublicMean, PUBLIC_RATING_SCALE, suppliedRatingSources } from './subject-ratings';
 import { RatingsContext, RatingsPreviewContext } from './subject-ratings-view';
 
-export function WorkRatingHeadline({ locale, showRatings }: { locale: string; showRatings?(): void }) {
+export function WorkRatingHeadline({
+  locale,
+  showRatings,
+  reviewCount,
+}: {
+  locale: string;
+  reviewCount?: ReactNode;
+  showRatings?(): void;
+}) {
   const route = useContext(RatingsContext);
   const preview = useContext(RatingsPreviewContext);
   const page = useContext(OverviewContext);
@@ -35,30 +44,28 @@ export function WorkRatingHeadline({ locale, showRatings }: { locale: string; sh
         showRatings();
         requestAnimationFrame(() => document.getElementById('work-ratings')?.scrollIntoView());
       }}
-      className="inline-flex min-h-8 max-w-full flex-wrap items-center gap-x-2 rounded-sm text-sm text-foreground hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+      className={cn(
+        'inline-flex min-h-8 max-w-full flex-wrap items-center rounded-sm text-sm text-foreground hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring',
+        book ? 'gap-x-3 gap-y-0.5' : 'gap-x-2',
+      )}
     >
       {book ? (
-        <BookRatingMarks value={(figure.mean * 5) / PUBLIC_RATING_SCALE.max} className="text-lg sm:text-xl" />
+        <BookRatingAverage mean={figure.mean} locale={locale} />
       ) : (
-        <Star aria-hidden className="size-4 shrink-0 fill-current" />
+        <>
+          <Star aria-hidden className="size-4 shrink-0 fill-current" />
+          <strong className="font-semibold tabular-nums">
+            {m.rating_public_mean(
+              { mean: number.format(figure.mean), maximum: number.format(PUBLIC_RATING_SCALE.max) },
+              options,
+            )}
+          </strong>
+        </>
       )}
-      {book && (
-        <strong aria-hidden="true" className="text-lg font-semibold tabular-nums sm:text-xl">
-          {number.format(figure.mean)}
-          <span className="ms-0.5 text-sm font-normal text-muted-foreground">
-            /{number.format(PUBLIC_RATING_SCALE.max)}
-          </span>
-        </strong>
-      )}
-      <strong className={book ? 'sr-only' : 'font-semibold tabular-nums'}>
-        {m.rating_public_mean(
-          { mean: number.format(figure.mean), maximum: number.format(PUBLIC_RATING_SCALE.max) },
-          options,
-        )}
-      </strong>
       <span className="text-muted-foreground">
         {!book && <>{m.work_rating_audience({}, options)} · </>}
         {m.work_rating_count({ count: number.format(figure.count) }, options)}
+        {book && reviewCount}
       </span>
     </a>
   );

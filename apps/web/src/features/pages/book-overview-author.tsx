@@ -14,6 +14,8 @@ import { OverviewSection, useOverview } from './overview-section';
 import { readPublicSubjectDocument, subjectCanonicalQuery } from './subject-queries';
 import { selectedSummary } from './subject-summary-reading/model';
 import { isRecord, spoilerLevel } from './shared';
+import { SubjectPassage } from './subject-passage';
+import { documentExcerpt } from './document-excerpt';
 import { DocumentValue } from './document-value';
 
 export function BookOverviewAuthor({ node }: { node: string }) {
@@ -76,13 +78,7 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
   const thumbnail = portrait && variant ? coverSrc(portrait.media, variant.format, variant.width) : undefined;
   const Link = value.link;
   return (
-    <OverviewSection
-      id={node}
-      data-slot="book-about-author"
-      headingId={`${node}-title`}
-      title={title}
-      className="max-w-3xl"
-    >
+    <OverviewSection id={node} data-slot="book-about-author" headingId={`${node}-title`} title={title}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <Avatar className="size-14 sm:size-16">
           {thumbnail && <AvatarImage src={thumbnail} alt="" />}
@@ -120,8 +116,22 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
         <FollowTargetControl targetId={author.id} />
       </div>
       {biography && choice && (
-        <div data-slot="book-author-biography" className="max-w-prose text-sm leading-relaxed sm:text-base">
-          <DocumentValue document={biography} lang={choice.language} locale={value.locale} labels={value.labels} />
+        <div data-slot="book-author-biography" className="text-base leading-7">
+          <SubjectPassage
+            book
+            biography
+            excerpt={documentExcerpt(biography, 900, { maxParagraphs: 3, paragraphSeparator: '\n', plain: true })}
+            language={choice.language}
+            locale={value.locale}
+          >
+            <DocumentValue
+              fullWidth
+              document={biography}
+              lang={choice.language}
+              locale={value.locale}
+              labels={value.labels}
+            />
+          </SubjectPassage>
         </div>
       )}
     </OverviewSection>

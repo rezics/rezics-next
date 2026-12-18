@@ -171,6 +171,6 @@ test('five Book stars represent valid native choices and retain an exact current
   );
   const document = renderedDocument(html);
   expect(document.querySelectorAll('button[data-slot=book-rating-star]')).toHaveLength(5);
-  expect(document.body.textContent).toContain('Your rating: 7.5 out of 10');
-  expect(document.body.textContent).toContain('Clear your rating');
+  expect(document.body.textContent).toContain('Your rating: 3.75');
+  expect(document.querySelector('button[aria-label="Clear your rating"]')).not.toBeNull();
 });

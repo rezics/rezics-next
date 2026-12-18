@@ -3325,6 +3325,8 @@
   "dependency_unavailable_heading": "El servicio no está disponible temporalmente",
   "dependency_unavailable_message": "Esta parte de REZICS no está disponible temporalmente. Puedes volver a intentarlo sin riesgo o regresar a la página anterior o al Inicio.",
   "dependency_unavailable_return": "Volver a la página anterior",
+  "disclosure_less": "Menos",
+  "disclosure_more": "Más",
   "disclosure_show_less": "Mostrar menos",
   "disclosure_show_more": "Mostrar más",
   "discover_all_people": "Todas las personas",

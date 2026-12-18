@@ -38,7 +38,9 @@ ratings in place. Metadata, revision identifiers and provenance belong in the di
 on cards, detail pages and replies.
 
 Use the [shared disclosure controls](../../packages/ui/README.md#form-fields) for content that opens in place.
-Use a link for a different page or view. A trailing chevron can mark that destination.
+Place **More** after the last visible item in a short list. Expand in place and keep **Less** after the final
+item. Omit the control when the list fits. When people need a separate view for grouping, qualifiers or
+pagination, link **More** directly to that view. A trailing chevron can mark a destination.
 
 ## Presentation surfaces
 
@@ -123,7 +125,9 @@ component slots and existing assertions carry no display requirement of their ow
 
 Group facts with the content they describe. Place a count or state beside an action when it describes that
 action, such as a reply count on a discussion link. Keep progress with the work. Distinguish personal judgments
-from public totals. Give supporting details a destination or disclosure only when readers need them.
+from public totals. When stars show the rating scale, display the score in star units and keep the maximum
+in its accessible name. Without a visible scale, show the maximum beside the score.
+Give supporting details a destination or disclosure only when readers need them.
 
 Preserve absent, unknown, withheld and unavailable values in the model. An optional fact can disappear quietly
 when the distinction changes no decision. Never imply a zero, a negative answer or a grant. Explain blocked

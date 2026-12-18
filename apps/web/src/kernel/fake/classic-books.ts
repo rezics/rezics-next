@@ -444,6 +444,9 @@ function threadPage(
         ? communityCurrentEntry(kind, subject, place, member ? 'allowed' : 'sign-in')
         : undefined,
     ),
+    ...(kind === 'review' && !cursor && place === PAGE_GLOBAL_CONTEXT
+      ? { reviewTotal: { state: 'exact' as const, value: rows.length } }
+      : {}),
     ...(reviewQuery ? { reviewQuery } : {}),
   };
 }

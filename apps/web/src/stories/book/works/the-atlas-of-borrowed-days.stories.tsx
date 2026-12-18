@@ -81,9 +81,18 @@ export const CreditsAndReviewActions: Story = {
     const canvas = within(canvasElement);
     const tags = lead.querySelector<HTMLElement>('[data-slot="book-tags"]')!;
     await expect(tags.querySelectorAll('[data-tag-action="browse"]')).toHaveLength(6);
-    await expect(tags.querySelector(':scope > a')).toHaveAttribute(
+    const toggle = within(tags).getByRole('button');
+    await userEvent.click(toggle);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(tags.querySelectorAll('[data-tag-action="browse"]')).toHaveLength(8);
+    await userEvent.click(toggle);
+    await expect(tags.querySelectorAll('[data-tag-action="browse"]')).toHaveLength(6);
+    await expect(lead.querySelector('[data-slot="subject-creators"] > a')).toHaveAttribute(
       'href',
-      expect.stringContaining('/details#work-tags'),
+      expect.stringContaining('/credits'),
+    );
+    await expect(lead.querySelector('[data-slot="work-rating-headline"]')).toHaveTextContent(
+      m.subject_review_profile_reviews({ count: '181' }),
     );
     await expect(lead.querySelector('[data-slot="book-publication"]')).toHaveTextContent(
       m.book_overview_words({ count: new Intl.NumberFormat(getLocale()).format(128400) }),
@@ -106,6 +115,7 @@ export const CreditsAndReviewActions: Story = {
     );
     await expect(state).toBeEnabled();
     await expect(collection).toBeEnabled();
+    await expect(collection.querySelector('svg')).toBeNull();
     await expect(await actions.findByText(bookRatingText(8.5, getLocale()))).toBeVisible();
     await expect(actions.queryByRole('link', { name: m.book_reader_open_books() })).toBeNull();
 

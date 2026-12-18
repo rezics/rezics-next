@@ -3,7 +3,8 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Release } from '@rezics/definitions';
 import type { Related } from '../../../subject/read-contract';
 import { catalogueEntries } from '../catalogue-entry';
-import { SourceTagWeight } from '../source-tag-weight';
+import { SubjectListPreview } from '../../pages/subject-list-preview';
+import { SOURCE_TAG_WEIGHT_PROPERTIES, SourceTagWeight } from '../source-tag-weight';
 import { m } from '../../../paraglide/messages.js';
 import type { WorkTagReturn } from '../../pages/subject-visit-navigation';
 import { conceptLabel, WORK_TAG_PAGE_SIZE, type WorkTagAssertion, type WorkTagProjection } from './model';
@@ -136,13 +137,21 @@ export function WorkTagReadingView({
     if (!definitions || !model.disclosedCount) return null;
     const seen = new Set<string>();
     const tags = [];
+    let complex = false;
+    const limit = 6;
+    let selectedBeyondPreview = false;
     for (const [index, row] of model.rows.entries()) {
-      if (
-        row.property === 'wdt:P7937' ||
-        seen.has(row.targetId) ||
-        !conceptLabel(row.targetId, related, definitions, locale)
-      )
+      if (row.property === 'wdt:P7937' || !conceptLabel(row.targetId, related, definitions, locale)) continue;
+      if (seen.has(row.targetId)) {
+        complex = true;
         continue;
+      }
+      if (
+        row.hasSpoilerQualifier ||
+        row.statement.qualifiers.some(({ property }) => SOURCE_TAG_WEIGHT_PROPERTIES.has(property.id))
+      )
+        complex = true;
+      if (index === selectedIndex && tags.length >= limit) selectedBeyondPreview = true;
       seen.add(row.targetId);
       tags.push(
         <li key={row.key} data-tag-index={index} className="min-w-0">
@@ -157,7 +166,10 @@ export function WorkTagReadingView({
           />
         </li>,
       );
-      if (tags.length === 6) break;
+      if (tags.length > WORK_TAG_PAGE_SIZE) {
+        complex = true;
+        break;
+      }
     }
     if (!tags.length) return null;
     return (
@@ -171,10 +183,16 @@ export function WorkTagReadingView({
         <h2 id={heading} tabIndex={-1} className="text-muted-foreground">
           {m.subject_tags({}, o)}
         </h2>
-        <ul className="contents">{tags}</ul>
-        <a className="font-medium text-muted-foreground underline-offset-4 hover:underline" href={previewHref}>
-          {m.subject_more_views({}, o)}…<span className="sr-only"> {m.subject_tags({}, o)}</span>
-        </a>
+        <SubjectListPreview
+          locale={locale}
+          label={m.subject_tags({}, o)}
+          count={tags.length}
+          limit={limit}
+          fullHref={complex ? previewHref : undefined}
+          initiallyExpanded={selectedBeyondPreview}
+        >
+          {(visible) => <ul className="contents">{tags.slice(0, visible)}</ul>}
+        </SubjectListPreview>
       </section>
     );
   }

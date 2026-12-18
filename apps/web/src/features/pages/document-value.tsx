@@ -14,18 +14,21 @@ export function DocumentValue({
   lang,
   locale,
   labels,
+  fullWidth = false,
 }: {
   document: DocumentSnapshot;
   lang: string | undefined;
   /** Reader-interface locale for embedded controls; authored `lang` stays the document language. */
   locale?: string;
   labels: ValueLabels;
+  fullWidth?: boolean;
 }) {
   const disclosure = useContext(ReadingDisclosureScope);
   return (
-    <div lang={lang} className="max-w-prose">
+    <div lang={lang} className={fullWidth ? undefined : 'max-w-prose'}>
       <DocumentBody
         key={disclosure}
+        className={fullWidth ? 'max-w-none' : ''}
         document={document}
         {...(locale === undefined ? {} : { locale })}
         labels={{ revealSpoiler: labels.documentSpoiler }}

@@ -26,7 +26,6 @@ export type BookAudience = {
   labels: AudienceLabels;
   reading?: ReadingGroup;
   wantToRead?: ReadingGroup;
-  reviewTotal?: number;
   friends?: readonly Friend[];
   recommendation?: { href: string; title: string };
 };

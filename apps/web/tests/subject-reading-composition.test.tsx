@@ -134,11 +134,12 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     if (domain === 'book') {
       expect(read.querySelector(`[data-slot="subject-primary-actions"] ${action}`)?.getAttribute('href')).toBe(signIn);
     }
+    const expectedScore = domain === 'book' ? '4.20' : '8.4';
     const publicScore =
       domain === 'book'
         ? '[data-slot="review-list"] #work-ratings'
         : '#work-ratings [data-slot="public-rating-figure"]';
-    expect(read.querySelector(publicScore)?.textContent).toContain('8.4');
+    expect(read.querySelector(publicScore)?.textContent).toContain(expectedScore);
 
     for (const kind of ['failed', 'unavailable'] as const) {
       const partial = await renderPage(page, { ...sources, figure: { kind } });
@@ -155,7 +156,7 @@ for (const domain of ['book', 'game', 'anime'] as const) {
       ).toBeNull();
       expect(empty.querySelector(action)?.getAttribute('href')).toBe(signIn);
       const noDistribution = await renderPage(page, { ...sources, global: { kind: 'failed' } });
-      expect(noDistribution.querySelector(publicScore)?.textContent).toContain('8.4');
+      expect(noDistribution.querySelector(publicScore)?.textContent).toContain(expectedScore);
       expect(noDistribution.querySelector('[data-source="global"] button')?.textContent).toBe(
         m.subject_section_retry(),
       );
@@ -165,7 +166,7 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(unknown.querySelector('[data-source="question"][data-state="unavailable"] button')?.textContent).toBe(
       m.subject_section_retry(),
     );
-    expect(unknown.querySelector(publicScore)?.textContent).toContain('8.4');
+    expect(unknown.querySelector(publicScore)?.textContent).toContain(expectedScore);
     expect(unknown.querySelector('[data-slot="rating-control-reserved"]')).toBeNull();
     const missing = await renderPage(page);
     expect(missing.querySelector('[data-slot="subject-summary"]')).not.toBeNull();

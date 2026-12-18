@@ -24,6 +24,7 @@ function descriptionExcerpt(text: string): Excerpt {
 /** Native disclosure hides the excerpt when open and keeps one intact body available without JavaScript. */
 export function SubjectPassage({
   excerpt,
+  biography = false,
   book = false,
   language,
   locale,
@@ -32,6 +33,7 @@ export function SubjectPassage({
   onOpenChange,
 }: {
   excerpt: Excerpt;
+  biography?: boolean;
   book?: boolean;
   language: string | undefined;
   locale: string;
@@ -39,6 +41,7 @@ export function SubjectPassage({
   open?: boolean | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;
 }) {
+  const lines = biography ? 3 : 5;
   const preview = useRef<HTMLParagraphElement>(null);
   const [clipped, setClipped] = useState(false);
   const fits = book && excerpt.complete && !clipped;
@@ -49,23 +52,25 @@ export function SubjectPassage({
     const measure = () => {
       if (!element.clientWidth) return;
       const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
-      if (lineHeight > 0) setClipped(element.scrollHeight > 5 * lineHeight + 1);
+      if (lineHeight > 0) setClipped(element.scrollHeight > lines * lineHeight + 1);
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [book, excerpt.text, excerpt.complete, fits]);
+  }, [book, lines, excerpt.text, excerpt.complete, fits]);
   if (excerpt.complete && (!book || !excerpt.text)) return children;
   const previewText = excerpt.text ? (
     <p
       ref={preview}
       lang={language}
       className={cn(
-        'max-w-prose leading-7 whitespace-pre-wrap wrap-anywhere',
+        'leading-7 whitespace-pre-wrap wrap-anywhere',
+        !biography && 'max-w-prose',
         !book && 'text-pretty',
-        book && !fits && 'line-clamp-5 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.6rem),transparent)]',
+        book && !fits && (biography ? 'line-clamp-3' : 'line-clamp-5'),
+        book && !fits && '[mask-image:linear-gradient(to_bottom,black_calc(100%-1.6rem),transparent)]',
       )}
     >
       {excerpt.text}
@@ -88,8 +93,20 @@ export function SubjectPassage({
       )}
       open={open}
       onOpenChange={onOpenChange}
-      moreLabel={book ? m.disclosure_show_more({}, options) : m.subject_summary_expand({}, options)}
-      lessLabel={book ? m.disclosure_show_less({}, options) : m.subject_summary_collapse({}, options)}
+      moreLabel={
+        biography
+          ? m.disclosure_more({}, options)
+          : book
+            ? m.disclosure_show_more({}, options)
+            : m.subject_summary_expand({}, options)
+      }
+      lessLabel={
+        biography
+          ? m.disclosure_less({}, options)
+          : book
+            ? m.disclosure_show_less({}, options)
+            : m.subject_summary_collapse({}, options)
+      }
       preview={previewText}
     >
       {children}
