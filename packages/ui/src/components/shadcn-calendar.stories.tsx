@@ -4,7 +4,7 @@ import type { Labels } from 'react-day-picker';
 import { useState } from 'react';
 import type { DateRange } from 'react-day-picker';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { Calendar } from '@rezics/ui/shadcn/calendar';
+import { Calendar } from '../stories/calendar.ts';
 import { withSurface } from '../stories/support.tsx';
 
 const meta = {

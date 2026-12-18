@@ -20,6 +20,7 @@ import { settled, withSurface } from '../stories/support.tsx';
 const meta = {
   title: 'Forms/Combobox',
   component: Combobox,
+  subcomponents: { ComboboxInput },
   tags: ['autodocs'],
   decorators: [withSurface],
   parameters: { docs: { story: { inline: false, iframeHeight: 420 } } },

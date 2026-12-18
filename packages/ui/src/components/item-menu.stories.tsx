@@ -2,14 +2,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { Button } from '../shadcn/button.tsx';
-import { ItemMenu } from './item-menu.tsx';
-function Example() {
+import { ItemMenu, type ItemMenuProps } from './item-menu.tsx';
+
+function Example(props: ItemMenuProps) {
   const [status, setStatus] = useState('planned');
   return (
     <ItemMenu
-      title="Item actions"
-      backLabel="Back"
-      trigger={<Button aria-label="Item actions">⋯</Button>}
+      {...props}
       entries={[
         {
           type: 'submenu',
@@ -35,13 +34,22 @@ function Example() {
     </ItemMenu>
   );
 }
+
 const meta = {
   title: 'Data Display/Shelves/Item Menu',
   id: 'overlays-shelf-item-menu',
-  component: Example,
-} satisfies Meta<typeof Example>;
+  component: ItemMenu,
+  args: {
+    title: 'Item actions',
+    backLabel: 'Back',
+    trigger: <Button aria-label="Item actions">⋯</Button>,
+  },
+  parameters: { controls: { include: ['title', 'backLabel'] } },
+  render: (args) => <Example {...args} />,
+} satisfies Meta<typeof ItemMenu>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
 export const ItemMenuStory: Story = {
   name: 'Status submenu',
   play: async ({ canvasElement }) => {

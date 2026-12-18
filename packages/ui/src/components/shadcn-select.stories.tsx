@@ -91,6 +91,7 @@ function ShelfSelect({ defaultValue, required, disabled, onValueChange }: ShelfS
 const meta = {
   title: 'Forms/Select',
   component: Select,
+  subcomponents: { SelectContent },
   decorators: [withSurface],
   render: (args) => <ShelfSelect key={args.defaultValue} {...args} />,
   args: {
