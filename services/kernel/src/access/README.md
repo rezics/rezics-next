@@ -3513,7 +3513,7 @@ records. Each record has its own revision and uses dedicated application permiss
     `sources` and `events` selections. Each selected source must supply a selected event and each selected
     event must have a selected source. [`feedEventsBySource`](sidebar-settings.ts) defines these pairs.
     A Collection filter requires both a `collectionId` UUID and a nonempty `collectionSources` subset
-    of the selected Channels, Books, Authors, Games and Subjects. Other sources keep their usual scope.
+    of the selected Subject sources. Realms and Collections keep their usual scope.
   - The [shared validator](sidebar-settings.ts) caps the layout at 48 KiB of compact UTF-8 JSON.
     The database allows 64 KiB for PostgreSQL's JSONB text representation including separator spaces.
 

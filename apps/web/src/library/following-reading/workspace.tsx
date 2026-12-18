@@ -47,9 +47,14 @@ export function FollowingWorkspace({
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <PersonalToolReturn locale={locale} />
         {showLinks ? (
-          <a className={personalToolLink} href={`/${locale}/library/follow-counts`}>
-            {m.library_follow_counts_heading()}
-          </a>
+          <div className="flex flex-wrap gap-x-4">
+            <Link className={personalToolLink} to="/feeds">
+              {m.feeds_title()}
+            </Link>
+            <a className={personalToolLink} href={`/${locale}/library/follow-counts`}>
+              {m.library_follow_counts_heading()}
+            </a>
+          </div>
         ) : null}
       </div>
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-2 pt-1 pb-4">

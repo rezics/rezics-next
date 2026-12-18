@@ -12,6 +12,7 @@ export const feedEventsBySource = {
   books: ['releases', 'updates'],
   authors: ['releases'],
   games: ['releases', 'updates'],
+  studios: ['releases', 'updates'],
   realms: ['discussions'],
   collections: ['collections'],
   subjects: ['discussions'],

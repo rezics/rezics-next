@@ -1,4 +1,66 @@
-# Home and Following feeds
+# Feeds
+
+## Personal feeds
+
+Open **Feeds** in the sidebar or from Library → Following. Choose a preset to read recent activity,
+switch to Sources to inspect the selection, or pin a feed to keep its sources in the sidebar.
+Open a pinned title for the timeline and expand the arrow to see up to six shortcuts.
+The [shared shell](../apps/web/src/shell/README.md#global-sidebar) keeps Zones and Realms directories accessible.
+
+Follow records who or what a reader follows. A feed selects sources and the activity to read from them.
+The same Subject can supply several feeds. For example, a reader can see a publisher's posts in Channels
+and see its game releases separately, without following every game in advance. Each activity links to its
+own destination. A reader can open a reply at the exact post or resume a chapter at its released occurrence.
+
+| Preset | Activity |
+| --- | --- |
+| Channels | Posts and reviews by followed accounts of either kind. Enable replies separately. |
+| Book updates | Dated book and edition releases, series members and the latest readable chapter of a selected publication. |
+| Authors | Dated books credited to an author and public Hosted publications from an associated account. |
+| Game updates | Dated games, versions, replacements and add-ons. |
+| Game developers and publishers | Game releases and updates carrying a direct developer or publisher credit. |
+| Realms | Discussions published in followed Realms. |
+| Collections | The current change time of a followed curated Collection. Dynamic membership supplies no such timestamp. |
+| Subjects | Discussions associated with a followed Subject, including selected Realm discussions. |
+
+Choose **New feed** or duplicate an existing feed. Select sources and activities, name it and save.
+Each selected source has to supply at least one selected activity. Channels starts pinned. Edited presets
+can be restored. Deleting a custom feed leaves its follows, Collections and their members alone.
+Changing a feed never subscribes the reader to a new object or grants access to it.
+
+### Select particular authors
+
+Duplicate Book updates, add Authors under Sources, then select only Authors under **Use collection members**.
+Choose a curated or dynamic Collection and save. All followed books remain in scope. Only the authors
+in that Collection supply author releases, including authors the reader does not follow. The next read
+uses current members and skips duplicate occurrences. The same rule works for a Collection of game
+publishers, works or channels. Each feed can use one Collection for any subset of its Subject sources.
+A missing or inaccessible Collection never widens that selection to everyone the reader follows.
+
+### Reading and saving
+
+The [definition](../apps/web/src/feeds/model.ts) stores selectors and a pin. The private
+[account preferences](../services/kernel/src/access/README.md#viewer-preferences) store up to 32
+custom feeds and preset overrides together. The compare-and-save operation preserves concurrent sidebar
+edits and unrelated account preferences. Personal feed URLs contain only the preset name or a private
+feed UUID. An address selects a definition from the current viewer's own settings.
+
+The [reader](../apps/web/src/feeds/read.ts) combines bounded current source pages. Channels advances actor
+and organization cursors independently. Other feeds use the narrowest common Follow target type and a
+separate Collection member cursor when selected. One activity read considers up to eight follows, or four
+when resolving works, and the same limit of selected members. Two sources resolve concurrently. An expanded
+sidebar reads up to twelve candidates per population without loading activity. A sparse read can advance
+over two additional empty pages. Load more sources to merge their activity into the timeline. Refresh
+rereads the loaded selection. A failed source is marked separately from an empty selection.
+
+Ordering is newest first across loaded sources. The timeline combines recent observations and does not
+provide a complete event archive. Authored and discussion reads request five rows per selected list.
+Released work evidence uses the current public catalogue, bounded inverse links, exact day precision
+and [Hosted chapter selection](../services/kernel/src/content/hosted-catalogue-subject.md). An edit
+timestamp cannot stand in for a release date. A single activity reached through several sources appears
+once. Current account attribution determines authorship. A mention alone cannot put a post in Channels.
+
+## Home and Following streams
 
 `GET /v1/feedItems` returns one mixed page. `stream` is `home` (default) or `following`,
 `limit` is 1–20 (default 20), and `cursor` is an opaque continuation. `Accept-Language`

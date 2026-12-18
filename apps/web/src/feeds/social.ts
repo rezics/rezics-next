@@ -94,6 +94,7 @@ export async function readSocialEntries(
   feed: FeedDefinition,
   locale: string,
   signal: AbortSignal,
+  onPartial?: () => void,
 ): Promise<FeedEntry[]> {
   signal.throwIfAborted();
   const fetch = { cache: 'no-store', redirect: 'manual', signal } as const;
@@ -158,7 +159,18 @@ export async function readSocialEntries(
     }
   }
 
-  const pages = await Promise.all(socialReads(source, feed).map(read));
+  // Review and discussion visibility are independent, including for the same author.
+  const pages = await Promise.all(
+    socialReads(source, feed).map(async (target) => {
+      try {
+        return await read(target);
+      } catch (error) {
+        if (!onPartial) throw error;
+        onPartial();
+        return [];
+      }
+    }),
+  );
   signal.throwIfAborted();
   return [...new Map(pages.flat().map((entry) => [entry.id, entry])).values()];
 }

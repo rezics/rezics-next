@@ -1,0 +1,224 @@
+import type { KernelClient } from '@rezics/client';
+import { realmHomePath } from '../community/realm-destination';
+import { accountOf } from '../features/pages/account-profile-reading';
+import { followListQuery, getFollowList, type FollowListKind } from '../library/follow-transport';
+import { libraryListQuery, readLibraryResult, type LibraryLabel } from '../library/reads';
+import { m } from '../paraglide/messages.js';
+import { accountHref, subjectHref } from '../subject/subject-href';
+import { mergePages, scopedFeed, type FeedDefinition, type FeedPage, type FeedSource, type Frontier } from './model';
+import { acceptsSocial, readSocialEntries } from './social';
+import { acceptsWork, readWorkEntries } from './works';
+
+type Reader = {
+  client: KernelClient;
+  publicClient: KernelClient;
+  authorization: string;
+  locale: string;
+  signal: AbortSignal;
+};
+
+type Page = { sources: FeedSource[]; next: string | null };
+const label = (value?: LibraryLabel) => (typeof value === 'string' ? value : value?.value)?.trim();
+
+function fromSubject(
+  target: { id: string; type: string; types?: readonly string[] | undefined; label?: LibraryLabel | undefined },
+  locale: string,
+): FeedSource {
+  const title = label(target.label) || m.subject_value_unlabelled({}, { locale: locale as never });
+  return {
+    id: target.id,
+    kind: 'subject',
+    type: target.type,
+    types: target.types ?? [target.type],
+    title,
+    href: subjectHref({ id: target.id, label: title }, locale).href,
+  };
+}
+
+async function followed(
+  reader: Reader,
+  kind: FollowListKind | undefined,
+  cursor: string | undefined,
+  size: number,
+): Promise<Page> {
+  const { client, authorization, signal, locale } = reader;
+  const page = readLibraryResult(
+    await getFollowList(client, authorization, followListQuery(cursor, size, kind), signal),
+  );
+  const sources: FeedSource[] = [];
+  for (const edge of page.follows) {
+    const { target, targetType, targetId: id, destination } = edge;
+    if (edge.state !== 'following' || !target || !('id' in target)) continue;
+    if (targetType === 'subject' && 'displayName' in target) {
+      const title = target.displayName?.trim() || m.discovery_unnamed_account({}, { locale: locale as never });
+      sources.push({
+        id,
+        kind: 'subject',
+        title,
+        accountId: target.id,
+        followedAt: edge.updatedAt,
+        href: subjectHref({ id, label: '' }, locale).href,
+      });
+      continue;
+    }
+    if (!('type' in target)) continue;
+    if (targetType === 'subject') {
+      sources.push(fromSubject(target, locale));
+      continue;
+    }
+    if (target.id !== id || !('label' in target)) continue;
+    const title = label(target.label);
+    if (!title) continue;
+    if (targetType === 'realm' && destination?.kind === 'realm' && destination.realmId === id)
+      sources.push({ kind: 'realm', id, title, href: '/' + locale + realmHomePath(id, destination.address) });
+    if (targetType === 'collection')
+      sources.push({ kind: 'collection', id, title, href: '/' + locale + '/collections/' + encodeURIComponent(id) });
+  }
+  return { sources, next: page.next };
+}
+
+async function members(reader: Reader, collectionId: string, cursor: string | undefined, size: number): Promise<Page> {
+  const { client, locale, signal } = reader;
+  const result = await client.collections({ collectionId }).members.get({
+    query: libraryListQuery(cursor, size),
+    fetch: { signal, cache: 'no-store', redirect: 'manual' },
+  });
+  const page = readLibraryResult(result);
+  if (!('members' in page)) throw new Error('Collection preparing');
+  return {
+    sources: page.members.flatMap(({ subject }) => (subject ? [fromSubject(subject, locale)] : [])),
+    next: page.next,
+  };
+}
+
+// A Person may have no channel. Only the owner's exact current binding supplies an account id.
+async function resolveChannel(reader: Reader, source: FeedSource, feed: FeedDefinition) {
+  if (
+    source.accountId ||
+    source.kind !== 'subject' ||
+    !feed.sources.some((kind) => kind === 'channels' || kind === 'authors')
+  )
+    return source;
+  if (
+    ![source.type, ...(source.types ?? [])].some(
+      (type) => type === 'schema:Person' || type === 'schema:Organization' || type === 'schema:SoftwareApplication',
+    )
+  )
+    return source;
+  const result = await reader.publicClient.accounts.get({
+    query: { agent: source.id },
+    fetch: { signal: reader.signal, cache: 'no-store', redirect: 'manual' },
+  });
+  if (result.status === 404) return source;
+  if (result.status !== 200 || !result.data) throw new Error('Channel unavailable');
+  const account = accountOf(result.data);
+  if (!account || account.subject?.id !== source.id) return source;
+  return {
+    ...source,
+    accountId: account.id,
+    ...(feed.sources.includes('channels') && account.handle
+      ? { title: account.displayName || '@' + account.handle, href: accountHref(reader.locale, account.handle) }
+      : {}),
+  };
+}
+
+function selector(feed: FeedDefinition): FollowListKind | undefined {
+  const kinds = new Set(
+    feed.sources.map((kind) => (kind === 'realms' ? 'realm' : kind === 'collections' ? 'collection' : 'subject')),
+  );
+  return kinds.size === 1 ? [...kinds][0] : undefined;
+}
+
+export async function readFeedPage(
+  reader: Reader,
+  feed: FeedDefinition,
+  cursor: Frontier,
+  preview: boolean,
+): Promise<FeedPage> {
+  const { client, publicClient, locale, signal } = reader;
+  const following = scopedFeed(feed, false);
+  const selected = scopedFeed(feed, true);
+  // A null frontier stays exhausted while the other populations keep advancing.
+  const next: Frontier = {};
+  function exhausted(key: keyof Frontier) {
+    if (cursor[key] !== null) return false;
+    next[key] = null;
+    return true;
+  }
+  const pages: { key: keyof Frontier; feed: FeedDefinition; read: Promise<Page> }[] = [];
+  const size = preview ? 12 : feed.events.some((event) => event === 'updates' || event === 'releases') ? 4 : 8;
+  if (following) {
+    // Keep the two native account cursors independent. Neither account kind can starve the other.
+    const channels = following.sources.length === 1 && following.sources[0] === 'channels';
+    if (!exhausted('follows'))
+      pages.push({
+        key: 'follows',
+        feed: following,
+        read: followed(reader, channels ? 'actor' : selector(following), cursor.follows, channels ? size / 2 : size),
+      });
+    if (channels && !exhausted('organizations'))
+      pages.push({
+        key: 'organizations',
+        feed: following,
+        read: followed(reader, 'organization', cursor.organizations, size / 2),
+      });
+  }
+  if (selected && feed.collectionId && !exhausted('members'))
+    pages.push({ key: 'members', feed: selected, read: members(reader, feed.collectionId, cursor.members, size) });
+  const results = await Promise.allSettled(pages.map((page) => page.read));
+  signal.throwIfAborted();
+  if (!results.some((result) => result.status === 'fulfilled')) throw new Error('Feed sources unavailable');
+  const page: FeedPage = { entries: [], sources: [], next: null, partial: false };
+  const onPartial = () => {
+    page.partial = true;
+  };
+  const work: Array<{ source: FeedSource; rule: FeedDefinition }> = [];
+  for (const [index, result] of results.entries()) {
+    const { key, feed: rule } = pages[index]!;
+    if (result.status === 'rejected') {
+      page.partial = true;
+      next[key] = null;
+      continue;
+    }
+    next[key] = result.value.next;
+    const unique = new Map(result.value.sources.map((source) => [source.kind + ':' + source.id, source]));
+    for (const source of unique.values()) work.push({ source, rule });
+  }
+  for (let index = 0; index < work.length; index += 2) {
+    signal.throwIfAborted();
+    const rows = await Promise.all(
+      work.slice(index, index + 2).map(async ({ source, rule }) => {
+        let current = source;
+        try {
+          current = await resolveChannel(reader, source, rule);
+        } catch {
+          signal.throwIfAborted();
+          page.partial = true;
+        }
+        const social = acceptsSocial(current, rule);
+        const works = acceptsWork(current, rule);
+        if (!social && !works) return;
+        const reads = preview
+          ? []
+          : [
+              ...(social ? [readSocialEntries(client, current, rule, locale, signal, onPartial)] : []),
+              ...(works ? [readWorkEntries(publicClient, current, rule, locale, signal, onPartial)] : []),
+            ];
+        return { current, results: await Promise.allSettled(reads) };
+      }),
+    );
+    for (const row of rows) {
+      if (!row) continue;
+      page.sources.push(row.current);
+      for (const result of row.results) {
+        if (result.status === 'rejected') {
+          page.partial = true;
+          continue;
+        }
+        for (const entry of result.value) page.entries.push({ ...entry, source: row.current });
+      }
+    }
+  }
+  signal.throwIfAborted();
+  return { ...mergePages([page]), next: Object.values(next).some(Boolean) ? next : null };
+}

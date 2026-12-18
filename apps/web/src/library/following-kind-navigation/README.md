@@ -1,9 +1,10 @@
 # Following kind navigation
 
-The signed-in sidebar opens All Zones, All Realms, People and Organizations at
+The signed-in sidebar opens All Zones and All Realms at
 `/{locale}/library/following?kind=…`. Each starts on Following. Browse opens the configured public
-directory for Zones or Realms, defaulting to `/zones` and `/realms/directory`. People and Organizations
-share Browse accounts in Search. Subjects open Browse by type. Collections open the public Collection
+directory for Zones or Realms, defaulting to `/zones` and `/realms/directory`. The People and
+Organizations filters inside Following share Browse accounts in Search. The [Channels feed](../../../../../docs/feeds.md#personal-feeds)
+combines their authored activity. Subjects open Browse by type. Collections open the public Collection
 directory. Browse links carry no private cursor, names or local search text.
 
 Zone creation opens the signed-in creator. Realm, Subject and Collection creation also require the

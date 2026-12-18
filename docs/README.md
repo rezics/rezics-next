@@ -158,7 +158,7 @@ can enable it in Settings. Discussions can also take place outside a Realm in th
 Their own confirmed choice and the public total answer different questions. A retry must preserve
 the reader's latest choice even while the count catches up.
 
-[Home and Following](feeds.md) · [Thread reading](../services/kernel/src/content/README.md#current-thread-reading-page) ·
+[Personal feeds](feeds.md#personal-feeds) · [Home and Following](feeds.md#home-and-following-streams) · [Thread reading](../services/kernel/src/content/README.md#current-thread-reading-page) ·
 [Membership and following](../services/kernel/src/community/README.md#realm-participation-and-following) ·
 [Moderation](goals/content.md#done-when) · [Reactions](feeds.md#content-reaction-summaries)
 

@@ -141,3 +141,13 @@ test('Collection changes use the disclosed update time and leave undated dynamic
   const dynamic = kernel(() => ({ collection: { id: source.id, membershipKind: 'dynamic', title: source.title } }));
   expect(await readSocialEntries(dynamic.client, source, feed, 'en', signal)).toEqual([]);
 });
+
+test('a hidden review list does not remove the same channel’s visible posts', async () => {
+  const { client } = kernel((url) => (url.searchParams.get('kind') === 'review' ? null : { threads: [thread] }));
+  let partial = false;
+  const result = await readSocialEntries(client, channel, posts, 'en', signal, () => {
+    partial = true;
+  });
+  expect(partial).toBe(true);
+  expect(result.map((row) => row.id)).toEqual(['thread:' + thread.id]);
+});

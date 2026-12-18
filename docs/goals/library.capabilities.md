@@ -50,6 +50,16 @@ owned routes and current page-story source exports. Product behavior remains in 
 [Library Goal](library.md). This file records evidence status; it does not replace frozen outcomes or establish
 completion.
 
+## Personal feeds
+
+[Personal feeds](../feeds.md#personal-feeds) uses the Library follow and Collection readers and account
+preferences. Library owns the signed-in journey through [Book club](../../apps/web/src/stories/library/following/feeds.stories.tsx)
+and [the mixed source reader](../../apps/web/src/feeds/read.test.ts). Verify that duplicating Book updates,
+adding authors from one Collection and pinning the copy retains followed books, excludes other authors
+and leaves both underlying selections unchanged. Accounts owns preference conflict and reset cases.
+Content owns authorship, release selection and exact chapter destinations. The source handoff leaves
+native runs, the mounted desktop and phone journey, and release qualification open.
+
 ## Source binding and evidence status
 
 The clean worker source inspected before editing was 5ff5df48738f205a35b56f18576c101e2c310567. The integrated
