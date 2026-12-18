@@ -99,6 +99,13 @@ export const CreditsAndReviewActions: Story = {
     await expect(lead.querySelector('[data-slot="book-publication"]')).toHaveTextContent(
       m.book_overview_words({ count: new Intl.NumberFormat(getLocale()).format(128400) }),
     );
+    const destinations = lead.querySelector<HTMLElement>('[data-slot="overview-fact-links"]')!;
+    const work = { id: book.id, label: bookSummary(book.id, getLocale()).label.value };
+    for (const view of ['details', 'editions'] as const) {
+      const link = destinations.querySelector(`a[data-view="${view}"]`)!;
+      await expect(link).toBeVisible();
+      await expect(link).toHaveAttribute('href', subjectViewHref(work, getLocale(), view));
+    }
     const byline = within(lead.querySelector<HTMLElement>('[data-slot="subject-creators"]')!);
     for (const credit of [bookAuthor, bookCoauthor, bookIllustrator]) {
       await expect(byline.getByRole('link', { name: credit.label })).toHaveAttribute(
@@ -352,7 +359,7 @@ export const SectionRetry: Story = {
   },
 };
 export const TabNavigationInteraction: Story = {
-  name: 'Interaction · switch panels in place and open Editions',
+  name: 'Interaction · switch panels and follow Details and Editions from the book',
   render: () => <BookStory />,
   tags: ['!dev', 'interaction'],
   play: async (context) => {
@@ -386,7 +393,16 @@ export const TabNavigationInteraction: Story = {
       await expect(bar.querySelector(`[data-view="${view}"]`)).toHaveAttribute('aria-selected', 'true');
       await expect(window.location.href).toBe(frameUrl);
     }
-    await visit(context, 'editions');
+    const destination = (view: 'details' | 'editions') =>
+      context.canvasElement.querySelector<HTMLElement>(
+        `[data-book-lead] [data-slot="overview-fact-links"] [data-view="${view}"]`,
+      )!;
+    destination('details').focus();
+    await userEvent.keyboard('{Enter}');
+    await atView(context, 'details');
+    await historyTo(context, 'back', 'overview');
+    await userEvent.click(destination('editions'));
+    await atView(context, 'editions');
     await visit(context, 'overview');
     await historyTo(context, 'back', 'editions');
     await historyTo(context, 'forward', 'overview');

@@ -1535,6 +1535,7 @@ function SummaryContent({
       {!value.about?.bookDetails && facts}
       {tags}
       {value.readingView !== 'details' &&
+        (value.readingView !== 'overview' || !!value.account || !value.pageTarget) &&
         !value.about?.bookDetails &&
         (!literary || facts || tags) &&
         viewHref(value, 'details') && (

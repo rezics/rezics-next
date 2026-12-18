@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, ExternalLink } from 'lucide-react';
+import { ChevronDown, ExternalLink } from 'lucide-react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ButtonGroup } from '@rezics/ui/shadcn/button-group';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -93,7 +93,7 @@ export function SoftwareOverview({
   locale,
   related,
   reader = defaultReader,
-  detailsHref,
+  destinations,
   afterAbout,
   children,
 }: {
@@ -101,7 +101,7 @@ export function SoftwareOverview({
   locale: string;
   related: Related;
   reader?: Reader | undefined;
-  detailsHref?: string | undefined;
+  destinations?: ReactNode;
   afterAbout?: ReactNode;
   children?: ReactNode;
 }) {
@@ -176,6 +176,7 @@ export function SoftwareOverview({
         ) : (
           children
         )}
+        {destinations}
         {demo && afterAbout && releaseDate ? (
           <section
             data-slot="software-current-panel"
@@ -244,11 +245,6 @@ export function SoftwareOverview({
                           </p>
                           <CandidateValue snak={statement} subject={subject} related={related} locale={locale} />
                         </div>
-                        {detailsHref && (
-                          <a href={detailsHref} aria-label={m.subject_details({}, options)}>
-                            <ChevronRight aria-hidden="true" className="size-5 rtl:rotate-180" />
-                          </a>
-                        )}
                       </li>
                     )),
                   )}

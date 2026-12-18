@@ -89,7 +89,10 @@ test("each subject view is its own server-rendered URL under the subject's addre
   const title = subjectPageTitle(result.overview, 'en');
   expect(overview.querySelector('h1')?.textContent).toBe(title);
   const details = subjectViewHref({ id: kokoro, label: title }, 'en', 'details');
-  expect(overview.querySelector(`nav a[href="${details}"]`)).toBeNull();
+  expect(overview.querySelector(`[data-slot="view-tabs"] a[href="${details}"]`)).toBeNull();
+  expect(overview.querySelector(`[data-slot="book-reading-lead"] a[href="${details}"]`)?.textContent).toBe(
+    m.subject_details(),
+  );
   expect(result.page.template).toEqual({ scope: 'base', key: 'schema:CreativeWork' });
   expect((await loaded(nikujaga, 'relations')).template).toEqual({ scope: 'type', key: 'schema:Recipe' });
   expect((await loaded(potato, 'relations')).template).toEqual({ scope: 'generic', key: null });
@@ -166,6 +169,8 @@ test('incomplete edition counts, concealed community reads and a restricted temp
   const document = await renderPage(page);
   const nav = document.querySelector('nav[data-slot="view-tabs"]')!;
   expect(nav.querySelector('[data-view="editions"] [data-slot="count"]')?.textContent).toBe('12+');
+  const lead = document.querySelector('[data-slot="book-reading-lead"]')!;
+  expect(lead.querySelector('[data-view="editions"] [data-slot="count"]')?.textContent).toBe('12+');
   expect(nav.querySelector('[data-view="reviews"], [data-view="discussion"]')).toBeNull();
   expect(nav.querySelector('[role="tab"][data-view="classification"]')?.textContent).toBe(m.subject_classification());
   expect(document.querySelector('a[href*="/questions"], a[href*="#write-review"]')).toBeNull();
@@ -178,6 +183,10 @@ test('incomplete edition counts, concealed community reads and a restricted temp
   for (const slot of ['rating-summary', 'review-list', 'thread-list']) {
     expect(restricted.querySelector(`[data-slot="${slot}"]`)).toBeNull();
   }
+  const facts = restricted.querySelector('[data-slot="overview-fact-links"]')!;
+  expect([...facts.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
+    subjectViewHref(book, 'en', 'details'),
+  ]);
   const links = restricted.querySelectorAll('nav[data-slot="view-tabs"] a');
   expect([...links].map((link) => link.getAttribute('href'))).toEqual(['/en/library?type=schema%3ABook']);
 });
@@ -223,6 +232,10 @@ test('a generic subject discloses alternate names in their own language without 
   const document = await renderPage(page);
   const header = document.querySelector('[data-slot="subject-header"]')!;
   expect(header.querySelector('h1')?.textContent).toBe('Potato');
+  const facts = document.querySelector('[data-slot="overview-fact-links"]')!;
+  expect(facts.querySelector('a')?.getAttribute('href')).toBe(
+    subjectViewHref({ id: potato, label: 'Potato' }, 'en', 'details'),
+  );
   expect(header.querySelector('[data-slot="subject-identity"] [lang="ja"]')?.textContent).toContain('ジャガイモ');
   const aliases = header.querySelector('details[data-slot="subject-aliases"]')!;
   expect(aliases.open).toBe(false);

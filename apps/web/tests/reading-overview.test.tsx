@@ -167,6 +167,18 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(document.querySelector<HTMLDetailsElement>('details[data-slot=reading-overview-tools]')?.open).toBe(false);
     const offered = subjectTabs(fixture.page).map(({ view }) => view);
     expect(offered).toContain('relations');
+    if (domain !== 'game') {
+      const groups = document.querySelectorAll('[data-slot="overview-fact-links"]');
+      expect(groups).toHaveLength(1);
+      const links = groups[0]!;
+      const identity = { id: fixture.identity.id, label: fixture.identity.title };
+      expect(links.querySelector('[data-view="details"]')?.getAttribute('href')).toBe(
+        subjectViewHref(identity, 'en', 'details'),
+      );
+      expect(links.querySelector('[data-view="editions"]')?.getAttribute('href')).toBe(
+        offered.includes('editions') ? subjectViewHref(identity, 'en', 'editions') : undefined,
+      );
+    }
     if (domain === 'book') {
       expect(offered).toContain('editions');
       expect(offered).toContain('contents');
