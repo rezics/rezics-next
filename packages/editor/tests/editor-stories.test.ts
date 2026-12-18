@@ -5,6 +5,7 @@ import { checkStories } from '../../ui/scripts/check-stories.ts';
 const root = join(import.meta.dir, '..');
 const stories = [
   'src/components/document-body.stories.tsx',
+  'src/components/document-spoiler.stories.tsx',
   'src/components/document-mixed-script.stories.tsx',
   'src/components/prose.stories.tsx',
   'src/components/rich-text-editor.stories.tsx',

@@ -162,7 +162,7 @@ const secretOf = (button: HTMLElement, secret: string): HTMLElement => {
 
 const unreadable = (element: HTMLElement): boolean => {
   const style = getComputedStyle(element);
-  return style.color === 'rgba(0, 0, 0, 0)' || style.color === 'transparent' || style.opacity === '0';
+  return style.filter.includes('blur(');
 };
 
 const painted = (canvas: HTMLElement, property: 'backgroundColor' | 'outlineColor', value: string): string => {
@@ -195,12 +195,13 @@ const expectConcealed = async (button: HTMLElement, secret: string, canvas: HTML
 
   await expect(button).toHaveAttribute('aria-expanded', 'false');
   await expect(button).toHaveAccessibleName(label);
+  await expect(button).toHaveAttribute('title', label);
+  await expect(hidden).toHaveAttribute('inert');
+  expect(button.querySelector('svg,a,button')).toBeNull();
   expect(unreadable(hidden)).toBe(true);
   expect(getComputedStyle(hidden).userSelect).toBe('none');
   expect(getComputedStyle(button).display).toContain('inline');
   expect(parseFloat(getComputedStyle(button).borderTopLeftRadius)).toBeGreaterThan(0);
-  expect(getComputedStyle(button).backgroundColor).toBe(painted(canvas, 'backgroundColor', 'var(--muted-foreground)'));
-  expect(getComputedStyle(button).backgroundColor).not.toBe(painted(canvas, 'backgroundColor', 'var(--brand)'));
 
   const leadRange = paragraph.ownerDocument.createRange();
   leadRange.setStart(lead, 0);
@@ -294,7 +295,7 @@ export const TwoSpoilers: Story = {
     expect(unreadable(secretOf(traitor, 'the traitor'))).toBe(true);
 
     traitor.focus();
-    await userEvent.keyboard('{Space}');
+    await userEvent.keyboard(' ');
     await expectRevealed(canvas, 'the traitor', canvasElement);
     await expect(canvas.getByText('the ending')).toBeVisible();
     expect(canvas.queryAllByRole('button', { name: 'Reveal spoiler' })).toHaveLength(0);
@@ -313,7 +314,7 @@ export const LocalizedLabel: Story = {
         ],
       },
     ]),
-    labels: { revealSpoiler: 'ネタバレを表示' },
+    labels: { revealSpoiler: 'ネタバレを表示', hideSpoiler: 'ネタバレを隠す' },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -323,6 +324,10 @@ export const LocalizedLabel: Story = {
     expect(button.textContent).not.toContain('ネタバレを表示');
     await userEvent.click(button);
     await expect(canvas.getByText('船はもうなかった')).toBeVisible();
+    const hide = canvas.getByRole('button', { name: 'ネタバレを隠す' });
+    await expect(hide).toHaveAttribute('title', 'ネタバレを隠す');
+    await userEvent.click(hide);
+    await expect(canvas.getByRole('button', { name: 'ネタバレを表示' })).toHaveFocus();
   },
 };
 
@@ -629,7 +634,7 @@ export const DisclosureReplacement: Story = {
     await expectConcealed(remounted[0]!, firstSecret, canvasElement, 'Afficher le spoiler');
     const callsBeforeFreshReveal = imageCall();
     remounted[0]!.focus();
-    await userEvent.keyboard('{Space}');
+    await userEvent.keyboard(' ');
     await expectRevealed(canvas, firstSecret, canvasElement);
     expect(imageCall()).toBe(callsBeforeFreshReveal);
   },

@@ -11,20 +11,24 @@ const meta = {
   args: {
     children: answer,
     label: 'Reveal spoiler',
+    hideLabel: 'Hide spoiler',
     initialRevealed: false,
     onReveal: fn<() => void>().mockName('onReveal'),
+    onHide: fn<() => void>().mockName('onHide'),
   },
   argTypes: {
     children: { control: 'text', description: 'Inline passage to conceal until the reader reveals it.' },
     label: { control: 'text', description: 'Localized accessible name for the reveal control.' },
+    hideLabel: { control: 'text', description: 'Localized accessible name for the hide control.' },
     initialRevealed: {
       control: false,
       description: 'Initial state for a caller restoring an already-revealed passage.',
     },
     onReveal: { control: false, description: 'Called when the reader reveals the passage.' },
+    onHide: { control: false, description: 'Called when the reader hides the passage again.' },
   },
   parameters: {
-    controls: { include: ['children', 'label'] },
+    controls: { include: ['children', 'label', 'hideLabel'] },
     docs: {
       description: {
         component: [
@@ -33,7 +37,7 @@ const meta = {
           '| State | Reader interaction |',
           '| --- | --- |',
           '| Concealed | Focus the named reveal control and press Enter or Space. |',
-          '| Revealed | Focus stays in the reading flow at the passage. |',
+          '| Revealed | Read the passage or activate the trailing eye to hide it again. |',
           '',
           'Supply text safe to send to the browser. Concealed text still occupies its inline space.',
         ].join('\n'),
@@ -52,16 +56,24 @@ export const RevealWithKeyboard: Story = {
   play: async ({ canvas, args }) => {
     const button = canvas.getByRole('button', { name: args.label });
     await expect(button).toHaveAttribute('aria-expanded', 'false');
-    await expect(canvas.getByText(answer)).not.toBeVisible();
+    await expect(button).toHaveAttribute('title', args.label);
+    await expect(canvas.getByText(answer)).toHaveAttribute('inert');
+    await expect(getComputedStyle(canvas.getByText(answer)).filter).toContain('blur(');
     await userEvent.tab();
     await expect(button).toHaveFocus();
-    await userEvent.keyboard('{Space}');
+    await userEvent.keyboard(' ');
     const passage = canvas.getByText(answer);
     await expect(passage).toBeVisible();
     await expect(passage).toHaveFocus();
     await expect(canvas.queryByRole('button', { name: args.label })).not.toBeInTheDocument();
     await expect(args.onReveal).toHaveBeenCalledTimes(1);
     await expect(args.onReveal).toHaveBeenCalledWith();
+    await userEvent.tab();
+    const hide = canvas.getByRole('button', { name: args.hideLabel });
+    await expect(hide).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('button', { name: args.label })).toHaveFocus();
+    await expect(args.onHide).toHaveBeenCalledTimes(1);
   },
 };
 

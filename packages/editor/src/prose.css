@@ -323,65 +323,32 @@ img.ProseMirror-separator {
   color: var(--accent-foreground);
   border-radius: var(--radius-sm);
 }
-/* Inline concealment, not a toolbar control. Cancel default Button metrics (h-7, padding, radius, press shift). */
+/* Keep the reader's inline target on the text baseline, including headings and vertical scripts. */
 .rezics-document .document-spoiler {
-  display: inline;
-  appearance: none;
-  width: auto;
-  height: auto;
-  min-width: 0;
-  min-height: 0;
-  max-width: 100%;
-  margin: 0;
-  padding: 0 0.12em;
-  border: 0;
-  border-radius: 0.25em;
-  background: var(--muted-foreground);
   font: inherit;
   letter-spacing: inherit;
-  line-height: inherit;
-  vertical-align: baseline;
-  cursor: pointer;
-  white-space: normal;
-  overflow-wrap: anywhere;
   text-align: inherit;
-  box-shadow: none;
+  vertical-align: baseline;
   translate: none;
-  transform: none;
-  transition: none;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-.rezics-document .document-spoiler,
-.rezics-document .document-spoiler :where(*) {
-  color: transparent !important;
-  -webkit-text-fill-color: transparent;
-  user-select: none !important;
-  -webkit-user-select: none !important;
-}
-.rezics-document .document-spoiler:hover {
-  background: color-mix(in oklab, var(--foreground) 72%, var(--muted-foreground));
 }
 .rezics-document .document-spoiler:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
   box-shadow: none;
-  translate: none;
 }
-.rezics-document button.document-spoiler:active {
-  translate: none;
-  transform: none;
-}
-.rezics-document .document-spoiler::selection,
-.rezics-document .document-spoiler *::selection {
-  background: transparent;
-  color: transparent;
+@media print {
+  .rezics-document .document-spoiler [inert],
+  .rezics-document [data-slot='inline-spoiler-blur-hide'] {
+    display: none;
+  }
+  .rezics-document .document-spoiler::after {
+    content: '[' attr(aria-label) ']';
+  }
 }
 .rezics-document .document-spoiler-revealed {
   background: color-mix(in oklab, var(--primary) 16%, transparent);
   border-radius: 0.2em;
   color: inherit;
-  outline: none;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }

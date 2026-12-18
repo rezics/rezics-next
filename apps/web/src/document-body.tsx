@@ -16,6 +16,7 @@ export function DocumentBody({ locale = getLocale(), labels, ...props }: Compone
       locale={locale}
       labels={{
         revealSpoiler: m.thread_reveal_spoiler({}, options),
+        hideSpoiler: m.subject_spoiler_hide({}, options),
         taskStatus: m.document_task_status({}, options),
         embeddedComponent: m.document_embedded_component({}, options),
         imageUnavailable: m.content_edition_image_unavailable({}, options),

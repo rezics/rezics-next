@@ -76,6 +76,7 @@ export function registerWideDocumentBlocks(
   while (stack.length > 0) {
     const entry = stack.pop()!;
     const { node } = entry;
+    if (node.type === 'footnoteDefinition') continue;
     if (!entry.exit) {
       let hidden = entry.hidden || node.attrs?.conceal === true;
       let unsupportedVisibility = entry.unsupportedVisibility;

@@ -80,6 +80,10 @@ test('mounted chapter find jumps by keyboard, follows spoiler disclosure and ret
     await act(async () => host.querySelector<HTMLButtonElement>('article .document-spoiler')!.click());
     const one = m.reader_find_count({ count: 1 }, options);
     await waitFor(() => (status() === one ? one : null));
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('article [data-slot="inline-spoiler-blur-hide"]')!.click(),
+    );
+    await waitFor(() => (status() === m.reader_find_empty({}, options) ? true : null));
 
     await type('SHUTTER');
     expect(status()).toBe(m.reader_find_count({ count: 4 }, options));

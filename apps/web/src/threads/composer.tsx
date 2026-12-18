@@ -182,6 +182,7 @@ function WritingRequestRecovery({
               className="mx-0! w-full [overflow-wrap:anywhere]"
               labels={{
                 revealSpoiler: m.thread_reveal_spoiler(),
+                hideSpoiler: m.subject_spoiler_hide(),
                 taskStatus: m.document_task_status(),
                 embeddedComponent: m.document_embedded_component(),
                 imageUnavailable: m.thread_inspection_image_unavailable(),
