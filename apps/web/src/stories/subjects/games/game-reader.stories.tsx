@@ -44,6 +44,7 @@ function GameReaderStory({ scenario = 'work' }: { scenario?: GameExample }) {
 }
 const meta = {
   title: 'Subjects/Games/Game Reader',
+  tags: ['api-owner'],
   id: 'pages-catalogue-game-reader',
   component: GameReaderStory,
   parameters: {

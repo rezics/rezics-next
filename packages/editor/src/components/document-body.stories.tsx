@@ -10,7 +10,9 @@ const snapshot = (profile: 'text' | 'blocks', content: DocumentSnapshot['doc']['
   profile,
   doc: { type: 'doc', content },
 });
-const meta = { title: 'Editor/Reading/Document Body', component: DocumentBody } satisfies Meta<typeof DocumentBody>;
+const meta = { title: 'Editor/Reading/Document Body', component: DocumentBody, tags: ['api-owner'] } satisfies Meta<
+  typeof DocumentBody
+>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

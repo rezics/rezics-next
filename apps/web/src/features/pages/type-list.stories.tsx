@@ -92,6 +92,7 @@ function State({ state }: { state: 'preview' | 'continued' | 'sparse' | 'unavail
 
 const meta = {
   title: 'Lists/Type Lists/Configured Preview and Continuation',
+  tags: ['api-owner'],
   id: 'discovery-browse-lists-configured-type-list',
   component: State,
   parameters: {

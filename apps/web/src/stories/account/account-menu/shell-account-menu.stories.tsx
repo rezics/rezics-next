@@ -68,6 +68,7 @@ async function unavailable(context: { canvasElement: HTMLElement }) {
 
 const meta = {
   title: 'Account/Account Menu/Shell Account Menu',
+  tags: ['api-owner'],
   id: 'patterns-account-shell-account-menu',
 } satisfies Meta;
 export default meta;

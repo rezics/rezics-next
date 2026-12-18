@@ -10,7 +10,7 @@ import { withSurface } from '../stories/support.tsx';
 const meta = {
   title: 'Forms/Calendar',
   component: Calendar,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'api-owner'],
   decorators: [withSurface],
 } satisfies Meta<typeof Calendar>;
 export default meta;

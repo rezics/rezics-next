@@ -17,7 +17,7 @@ const meta = {
   title: 'Realms/Appearance/Appearance Settings',
   id: 'patterns-community-realm-appearance-settings',
   component: RealmAppearanceSettings,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'api-owner'],
   parameters: {
     layout: 'fullscreen',
     docs: {
