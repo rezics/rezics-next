@@ -290,7 +290,9 @@ Paraglide output. It uses recorded or fake responses only. The accessibility pro
 `apps/web/storybook-static/`; `build.json` records the full commit SHA, Storybook version and UTC build time. The
 manager title displays the short commit and build time. The build reports its total bytes and elapsed time.
 
-Each catalogue publishes its v1 manifest and referenced service files. Read the full manifest debugger locally
+Each catalogue publishes its v1 manifest and referenced service files. Follow the
+[component API ownership rules](../../../docs/development/storybook.md#component-api-ownership) when adding
+a group for an existing component. Read the full manifest debugger locally
 at `/manifests/components.html` on the corresponding dev server or in that catalogue's raw build cache.
 [Publication checks](../../../docs/development/storybook.md#publication-transport) apply to cold and reused builds.
 

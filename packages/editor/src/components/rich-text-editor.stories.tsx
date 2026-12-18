@@ -36,7 +36,7 @@ function checkedSnapshot({ onChange, value }: RichTextEditorProps): DocumentSnap
 const meta = {
   title: 'Editor/Writing/Rich Text Editor',
   component: RichTextEditor,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'api-owner'],
   render: (args) => <SnapshotEditor {...args} />,
   args: {
     value: fromPlainText(''),

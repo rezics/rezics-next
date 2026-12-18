@@ -11,6 +11,7 @@ import { selectSharedOption } from '../../support/shared-select-interaction';
 
 const meta = {
   title: 'Catalogue/Changes and Corrections/Subject Candidate Review',
+  tags: ['api-owner'],
   id: 'patterns-subject-candidate-review',
   component: CandidateStory,
   decorators: [

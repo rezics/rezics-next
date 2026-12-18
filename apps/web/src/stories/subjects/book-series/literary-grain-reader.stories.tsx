@@ -9,6 +9,7 @@ import { grainExample, literaryReaderContext } from '../../support/literary-grai
 
 const meta = {
   title: 'Subjects/Book Series/Volume List',
+  tags: ['api-owner'],
   id: 'pages-subjects-literary-grain',
   component: LiteraryReaderEntry,
   args: grainExample(),

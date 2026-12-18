@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import { publishStorybookMetadata } from '../scripts/storybook-metadata.ts';
 import { checkStorybookSite, stageStorybookSite } from '../scripts/storybook-publication.ts';
 import {
   createStorybookArtifactStore,
@@ -55,6 +56,7 @@ test.each([
   'fixtures/literature/classics.json',
   'apps/launcher/src/renderer/installed-games.stories.tsx',
   'apps/web/scripts/storybook-publication.ts',
+  'apps/web/scripts/storybook-metadata.ts',
 ])('%s invalidates only the Storybook artifacts that use it', async (input) => {
   const { directory } = temporaryStore();
   try {
@@ -66,6 +68,7 @@ test.each([
       'apps/web/scripts/storybook-build-cleanup.ts',
       'apps/web/scripts/storybook-build-output.ts',
       'apps/web/scripts/storybook-publication.ts',
+      'apps/web/scripts/storybook-metadata.ts',
       'scripts/paraglide-filesystem.ts',
       input,
     ]) {
@@ -78,7 +81,11 @@ test.each([
     await writeFile(join(directory, input), 'changed');
     const changed = await Promise.all(modes.map((mode) => readStorybookArtifactIdentity(directory, mode, {})));
     expect(changed[0]).not.toBe(initial[0]);
-    if (input.startsWith('apps/launcher/') || input.endsWith('storybook-publication.ts'))
+    if (
+      input.startsWith('apps/launcher/') ||
+      input.endsWith('storybook-publication.ts') ||
+      input.endsWith('storybook-metadata.ts')
+    )
       expect(changed[1]).toBe(initial[1]);
     else expect(changed[1]).not.toBe(initial[1]);
   } finally {
@@ -204,27 +211,96 @@ test('a failed construction removes its reservation so the next request can reco
   }
 });
 
+function writeCatalogue(root: string, owners = ['sample']) {
+  const write = (path: string, data: unknown) => writeFileSync(join(root, path), JSON.stringify(data));
+  for (const path of ['manifests', 'services/core/docgen', 'services/core/story-docs'])
+    mkdirSync(join(root, path), { recursive: true });
+  writeFileSync(join(root, 'manifests/components.html'), 'diagnostics');
+  write('manifests/docs.json', { v: 1, docs: {} });
+  const entries: Record<string, unknown> = {};
+  const components: Record<string, unknown> = {};
+  for (const id of ['sample', 'visit', 'flow', 'host']) {
+    const story = {
+      id: id + '--one',
+      type: 'story',
+      tags: owners.includes(id) ? ['manifest', 'api-owner'] : ['manifest'],
+    };
+    entries[story.id] = story;
+    const ref = (source: string) => ({ $ref: `../services/core/${source}/${id}.json#/components/${id}` });
+    components[id] = { id, name: id, docgen: ref('docgen'), stories: ref('story-docs') };
+    const error = { name: 'No component found', message: 'implementation source' };
+    const reactComponentMeta = {
+      filePath: id === 'host' ? 'src/stories/host.tsx' : 'src/sample.tsx',
+      exportName: 'Sample',
+      props: { label: {}, error: { name: 'error' } },
+    };
+    const api = id === 'flow' ? { error } : { reactComponentMeta, argTypes: { label: { type: 'string' } } };
+    write('services/core/docgen/' + id + '.json', { components: { [id]: { id, ...api } } });
+    const example = id === 'flow' ? { error } : { snippet: '<Sample />', warning: 'implementation source' };
+    write('services/core/story-docs/' + id + '.json', {
+      components: { [id]: { id, stories: { [story.id]: { ...story, ...example } } } },
+      nonManifestStories: { [id]: { hidden: { id: 'hidden', error } } },
+    });
+  }
+  write('manifests/components.json', { v: 1, components });
+  write('index.json', { entries });
+}
+
+test('shared APIs keep per-story Controls and examples, while extraction failures stay in the raw catalogue', () => {
+  const { directory } = temporaryStore();
+  const source = join(directory, 'raw'),
+    output = join(directory, 'public');
+  try {
+    for (const id of ['', 'ui', 'launcher']) writeCatalogue(join(source, id));
+    stageStorybookSite(source, output);
+    checkStorybookSite(output);
+    const read = (path: string) => JSON.parse(readFileSync(join(output, path), 'utf8'));
+    const { components } = read('manifests/components.json');
+    expect(components.visit.docgen).toEqual(components.sample.docgen);
+    expect(components.visit.stories).not.toEqual(components.sample.stories);
+    expect(components.flow.docgen).toBeUndefined();
+    expect(components.host.docgen).toBeUndefined();
+    const folder = 'services/core/';
+    const controlPath = folder + 'docgen/visit.json';
+    const visit = read(controlPath).components.visit;
+    expect(visit.reactComponentMeta).toBeUndefined();
+    expect(visit.argTypes.label.type).toBe('string');
+    expect(read(folder + 'docgen/sample.json').components.sample.reactComponentMeta.props.error.name).toBe('error');
+    const storyPath = folder + 'story-docs/visit.json';
+    const docs = read(storyPath);
+    expect(docs.components.visit.stories['visit--one'].snippet).toBe('<Sample />');
+    expect(JSON.stringify(docs)).not.toContain('implementation source');
+    expect(read(folder + 'docgen/flow.json').components.flow.error).toBeUndefined();
+    expect(readFileSync(join(source, folder + 'docgen/flow.json'), 'utf8')).toContain('implementation source');
+    expect(readFileSync(join(source, controlPath), 'utf8')).toContain('reactComponentMeta');
+    writeFileSync(join(output, storyPath), readFileSync(join(source, storyPath)));
+    expect(() => checkStorybookSite(output)).toThrow('diagnostics');
+    writeFileSync(join(output, storyPath), JSON.stringify(docs));
+    writeFileSync(join(output, controlPath), readFileSync(join(source, controlPath)));
+    expect(() => checkStorybookSite(output)).toThrow(/Duplicate Storybook API|Invalid Storybook API owner/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('shared APIs require a single explicit owner', () => {
+  const { directory } = temporaryStore();
+  try {
+    for (const owners of [[], ['sample', 'visit']]) {
+      writeCatalogue(directory, owners);
+      expect(() => publishStorybookMetadata(directory)).toThrow('Expected one api-owner');
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('publication keeps local debuggers private and rechecks oversized assets and broken shards on reuse', () => {
   const { directory } = temporaryStore();
   const source = join(directory, 'raw');
   const output = join(directory, 'public');
   try {
-    for (const id of ['', 'ui', 'launcher']) {
-      const root = join(source, id);
-      mkdirSync(join(root, 'manifests'), { recursive: true });
-      mkdirSync(join(root, 'services'), { recursive: true });
-      writeFileSync(join(root, 'manifests/components.html'), 'diagnostics');
-      const story = { id: 'sample--one', type: 'story', tags: ['manifest'] };
-      writeFileSync(join(root, 'index.json'), JSON.stringify({ entries: { [story.id]: story } }));
-      writeFileSync(join(root, 'manifests/docs.json'), JSON.stringify({ v: 1, docs: {} }));
-      const ref = { $ref: '../services/sample.json#/components/sample' };
-      writeFileSync(
-        join(root, 'manifests/components.json'),
-        JSON.stringify({ v: 1, components: { sample: { docgen: ref } } }),
-      );
-      const sample = { reactComponentMeta: { props: { label: {} } }, stories: { [story.id]: story } };
-      writeFileSync(join(root, 'services/sample.json'), JSON.stringify({ components: { sample } }));
-    }
+    for (const id of ['', 'ui', 'launcher']) writeCatalogue(join(source, id));
     stageStorybookSite(source, output);
     for (const id of ['', 'ui', 'launcher']) {
       expect(existsSync(join(source, id, 'manifests/components.html'))).toBe(true);
@@ -239,7 +315,7 @@ test('publication keeps local debuggers private and rechecks oversized assets an
     truncateSync(asset, 25 * 1024 * 1024 + 1);
     expect(() => checkStorybookSite(output)).toThrow('large.js');
     rmSync(asset);
-    const shard = join(output, 'launcher/services/sample.json');
+    const shard = join(output, 'launcher/services/core/story-docs/sample.json');
     const data = JSON.parse(readFileSync(shard, 'utf8'));
     data.components.sample.stories = { 'sample--other': {} };
     writeFileSync(shard, JSON.stringify(data));

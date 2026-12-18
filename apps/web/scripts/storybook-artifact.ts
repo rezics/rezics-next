@@ -269,6 +269,7 @@ export async function readStorybookArtifactIdentity(
           'apps/web/scripts/storybook-build-cleanup.ts',
           'apps/web/scripts/storybook-build-output.ts',
           'apps/web/scripts/storybook-publication.ts',
+          'apps/web/scripts/storybook-metadata.ts',
         ]
       : []),
   ]) {

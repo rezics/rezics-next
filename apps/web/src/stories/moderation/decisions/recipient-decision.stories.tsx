@@ -31,6 +31,7 @@ const longReferencePage = {
 
 const meta = {
   title: 'Moderation/Decisions/Recipient Decision',
+  tags: ['api-owner'],
   id: 'pages-community-moderation-decision',
   component: DecisionPageView,
   parameters: { layout: 'fullscreen', viewport: { options: reporterStatusViewports } },

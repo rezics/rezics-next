@@ -100,6 +100,7 @@ function CatalogueFileReaderStory({
 
 const meta = {
   title: 'Subjects/Sources/Catalogue File Reader',
+  tags: ['api-owner'],
   id: 'pages-subjects-catalogue-file-reader',
   component: CatalogueFileReaderStory,
   parameters: {

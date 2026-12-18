@@ -65,6 +65,7 @@ function CountUnavailablePageStory() {
 
 const meta = {
   title: 'Subjects/Subject Page/Overview',
+  tags: ['api-owner'],
   id: 'pages-subjects-subject',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;
