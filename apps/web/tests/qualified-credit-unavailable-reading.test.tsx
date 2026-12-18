@@ -247,8 +247,10 @@ test('Credits retain actual role, character and part qualifier categories when t
       for (const index of [1, 3, 4]) expect(facts[index]!.querySelector('a')).toBeNull();
       expect(rows[1]!.querySelector('ul')).toBeNull();
       expect(within(rows[1]!).getAllByRole('link')).toHaveLength(1);
-      expect(reader.queryByText('Spoiler performer')).toBeNull();
-      expect(reader.queryByText('Concealed credited name')).toBeNull();
+      expect(reader.queryByRole('link', { name: 'Spoiler performer' })).toBeNull();
+      const hidden = rows[2]!.querySelector('[inert][aria-hidden="true"]');
+      expect(hidden?.textContent).toContain('Spoiler performer');
+      expect(hidden?.textContent).toContain('Concealed credited name');
       for (const id of [character, part]) expect(host.outerHTML).not.toContain(id);
       expect(list.querySelector('a a')).toBeNull();
       expect(rows[0]!.querySelector('[lang="ja"]')!.textContent).toBe(`Credited as: ${creditedAs}`);
@@ -266,7 +268,7 @@ test('Credits retain actual role, character and part qualifier categories when t
         await act(async () => user.keyboard('{Enter}'));
         expect(destinations.pop()).toBe(links[index]!.getAttribute('href'));
       }
-      const more = within(list.closest('section')!).getByRole('link', { name: 'More: Cast' });
+      const more = within(list.closest('section')!).getByRole('link', { name: 'Next page' });
       const url = new URL(more.getAttribute('href')!, window.location.href);
       expect(url.searchParams.get('node')).toBe('cast');
       expect(url.searchParams.get('cursor')).toBe('cast-next');

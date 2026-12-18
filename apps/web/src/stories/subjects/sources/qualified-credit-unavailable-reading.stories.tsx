@@ -156,8 +156,10 @@ const readingJourney: Story['play'] = async ({ canvasElement }) => {
   await expect(rows.map((row) => row.tagName)).toEqual(['LI', 'LI', 'LI']);
   await expect(rows[1]!.querySelector('ul')).toBeNull();
   await expect(within(rows[1]! as HTMLElement).getAllByRole('link')).toHaveLength(1);
-  await expect(canvas.queryByText('Spoiler performer')).toBeNull();
-  await expect(canvas.queryByText('Concealed credited name')).toBeNull();
+  await expect(canvas.queryByRole('link', { name: 'Spoiler performer' })).toBeNull();
+  const blurred = rows[2]!.querySelector('[inert][aria-hidden="true"]');
+  await expect(blurred).toHaveTextContent('Spoiler performer');
+  await expect(blurred).toHaveTextContent('Concealed credited name');
 
   const links = within(credit).getAllByRole('link');
   const primary = `${subjectHref({ id: person, label: personLabel }, locale).href}?realm=${qualifiedRealm}`;
@@ -193,7 +195,7 @@ const readingJourney: Story['play'] = async ({ canvasElement }) => {
   for (const fact of facts) await expect(fact.scrollHeight).toBeLessThanOrEqual(fact.clientHeight + 1);
   await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth + 1);
   const more = within(list.closest('section')!).getByRole('link', {
-    name: m.subject_section_more({ label: m.subject_cast({}, options) }, options),
+    name: m.subject_connections_next({}, options),
   });
   const continuation = new URL(more.getAttribute('href')!, window.location.href);
   await expect(continuation.searchParams.get('node')).toBe('cast');

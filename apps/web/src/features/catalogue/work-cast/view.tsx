@@ -1,10 +1,11 @@
+import { Info } from 'lucide-react';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { CoverList } from '../../pages/cover-list';
 import type { Item, RowValue } from '../../pages/overview';
-import { SpoilerGate } from '../../pages/values';
+import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { m } from '../../../paraglide/messages.js';
 import {
   withSubjectVisitReturn,
@@ -148,8 +149,19 @@ function canReceiveRestoredFocus(target: HTMLElement): boolean {
 
 function InspectTab({ href, lang, className, children }: LinkProps) {
   return (
-    <a href={href} lang={lang} className={className} target="_blank" rel="noopener noreferrer">
-      {children}
+    <a
+      href={href}
+      lang={lang}
+      className={cn(
+        className,
+        'ms-0 size-8 shrink-0 justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring',
+      )}
+      title={typeof children === 'string' ? children : undefined}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <Info className="size-4" aria-hidden="true" />
+      <span className="sr-only">{children}</span>
     </a>
   );
 }
@@ -387,22 +399,37 @@ export function WorkCastWindow({
     const visibleItem = item.gated ? { ...item, gated: false } : item;
     const returnTo = returnAddress(value, navigation, presentation, focus);
     const content = (
-      <>
-        <CoverList
-          items={[visibleItem]}
-          value={valueFor(focus)}
-          label={rowLabel}
-          creditRole={label}
-          creditVisit={creditVisit}
-          {...(itemVisit ? { itemVisit } : {})}
-        />
+      <div className="flex min-w-0 items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <CoverList
+            items={[visibleItem]}
+            value={valueFor(focus)}
+            label={rowLabel}
+            creditRole={label}
+            creditVisit={creditVisit}
+            {...(itemVisit ? { itemVisit } : {})}
+          />
+        </div>
         <OriginalCredit item={item} value={value} returnTo={returnTo} />
-      </>
+      </div>
     );
     return item.gated ? (
-      <SpoilerGate label={value.spoilerShow} hideLabel={value.labels.spoilerHide} unmountOnHide>
+      <SpoilerBlur
+        key={JSON.stringify([
+          currentContext,
+          currentNode,
+          value.locale,
+          value.reader.spoilerLevel,
+          item.statement,
+          item.label,
+          item.qualified,
+          item.credit,
+        ])}
+        label={value.spoilerShow}
+        hideLabel={value.labels.spoilerHide ?? m.subject_spoiler_hide({}, options)}
+      >
         {content}
-      </SpoilerGate>
+      </SpoilerBlur>
     ) : (
       content
     );

@@ -93,7 +93,7 @@ test('Subject credits preserve readable person role character and credited-as in
     expect(second.querySelector('a')!.textContent).toBe(unqualified.label);
     expect(second.querySelector('[data-property]')).toBeNull();
     const more = section.querySelector('[data-slot="continue-group"]')!;
-    expect(more.textContent).toBe(m.subject_section_more({ label }, { locale }));
+    expect(more.textContent).toBe(m.subject_connections_next({}, { locale }));
     expect(section.getAttribute('aria-labelledby')).toBe(section.querySelector('h2')!.id);
     expect(more.getAttribute('rel')).toBe('next');
     expect(host.getElementById(more.getAttribute('aria-describedby')!)?.getAttribute('role')).toBe('status');
@@ -161,7 +161,7 @@ test('authored multilingual stream headings keep their language and continuation
   expect(section.querySelector('h2')!.getAttribute('lang')).toBe('ja');
   expect(section.querySelector('h2')!.textContent).toBe('声の出演と語り');
   expect(section.querySelector('[data-slot="continue-group"]')!.textContent).toBe(
-    m.subject_section_more({ label: '声の出演と語り' }, { locale: 'en' }),
+    m.subject_connections_next({}, { locale: 'en' }),
   );
 });
 

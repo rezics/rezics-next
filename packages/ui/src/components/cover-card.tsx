@@ -13,6 +13,8 @@ import {
   type ReactNode,
 } from 'react';
 import { cn } from '../utils.ts';
+import { Avatar, AvatarFallback } from '../shadcn/avatar.tsx';
+import { initials } from './avatar-initials.tsx';
 import { Badge } from '../shadcn/badge.tsx';
 import { Button } from '../shadcn/button.tsx';
 import { Checkbox } from '../shadcn/checkbox.tsx';
@@ -92,12 +94,46 @@ export interface CoverCardProps {
   meta?: ReactNode;
   /** Essential statement metadata: a wrapping credit row with a compact cover and independent links. */
   essentialCredit?: ReactNode;
+  /** Compact identity for a credited person, character or organization. */
+  creditAvatar?: 'person' | 'organization' | undefined;
   selectable?: boolean;
   selected?: boolean;
   onSelectedChange?: (selected: boolean, event: MouseEvent<HTMLButtonElement>) => void;
   onSelect?: ComponentProps<typeof Checkbox>['onClick'];
   onPointerDown?: PointerEventHandler<HTMLElement>;
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
+}
+
+/** A missing portrait uses the same initials as other identities, without a fictitious cover. */
+function CreditAvatar({ cover, kind }: { cover: CoverCardProps['cover']; kind: 'person' | 'organization' }) {
+  const company = kind === 'organization';
+  const shape = company ? 'rounded-md' : 'rounded-full';
+  if (!cover.cover)
+    return (
+      <Avatar aria-hidden="true" className={cn(shape, company && 'after:rounded-md')}>
+        <AvatarFallback
+          className={cn(
+            shape,
+            'text-xs font-medium',
+            company ? 'bg-foreground text-background' : 'bg-accent text-accent-foreground',
+          )}
+        >
+          {initials(cover.subject.title)}
+        </AvatarFallback>
+      </Avatar>
+    );
+  const { listPresentation: _presentation, ...portrait } = cover;
+  return (
+    <Cover
+      {...portrait}
+      size="fill"
+      decorative
+      ratio="1:1"
+      crop={{ fit: 'cover', width: 32 }}
+      frameClassName={shape}
+      className={cn('w-8 shrink-0', independentControlsClassName)}
+    />
+  );
 }
 
 /** A subject card with a stretched title link; shadcn has no subject-cover card pattern. */
@@ -122,6 +158,7 @@ export function CoverCard({
   badge,
   meta,
   essentialCredit,
+  creditAvatar,
   selectable = false,
   selected = false,
   onSelectedChange,
@@ -137,7 +174,7 @@ export function CoverCard({
   const credit = essentialCredit != null;
   const secondaryContent = meta ?? secondary;
   const titleClass = credit
-    ? 'block text-base leading-snug font-semibold wrap-anywhere'
+    ? 'block text-base leading-snug font-medium wrap-anywhere'
     : 'block w-full justify-center text-center text-xs leading-snug font-semibold wrap-anywhere';
   const caption = compactTitle ? <span className="line-clamp-2 min-h-[2lh]">{title}</span> : title;
   const image = (
@@ -187,17 +224,21 @@ export function CoverCard({
       )}
     >
       {credit ? (
-        <div
-          className={
-            small
-              ? 'w-12 shrink-0'
-              : listPresentation?.imageAspect === 'landscape'
-                ? 'w-24 shrink-0 sm:w-32'
-                : 'w-[72px] shrink-0 sm:w-24'
-          }
-        >
-          {image}
-        </div>
+        creditAvatar ? (
+          <CreditAvatar cover={cover} kind={creditAvatar} />
+        ) : (
+          <div
+            className={
+              small
+                ? 'w-12 shrink-0'
+                : listPresentation?.imageAspect === 'landscape'
+                  ? 'w-24 shrink-0 sm:w-32'
+                  : 'w-[72px] shrink-0 sm:w-24'
+            }
+          >
+            {image}
+          </div>
+        )
       ) : (
         image
       )}

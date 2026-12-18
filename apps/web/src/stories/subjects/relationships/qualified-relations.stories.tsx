@@ -58,9 +58,10 @@ const completeCredit: Story['play'] = async ({ canvasElement }) => {
   await expect(credit.querySelector('[lang="ja"]')).toHaveTextContent(longCredit.name);
   await expect(credit.querySelector('[data-slot="cover-card-secondary"]')).toBeNull();
   const cast = person.closest('section')!;
-  await expect(
-    within(cast).getByRole('link', { name: m.subject_section_more({ label: m.subject_cast() }) }),
-  ).toHaveAttribute('href', expect.stringContaining('node=cast&cursor=cast-next'));
+  await expect(within(cast).getByRole('link', { name: m.subject_connections_next() })).toHaveAttribute(
+    'href',
+    expect.stringContaining('node=cast&cursor=cast-next'),
+  );
 };
 
 export const CompleteCredit: Story = {

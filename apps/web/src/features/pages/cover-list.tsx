@@ -20,6 +20,8 @@ import type { Fact } from '../../search/results';
 import { relationTargetHref } from './edition-work';
 import type { Item, RowValue } from './overview';
 import { QualifiedCredit } from './qualified-credit';
+import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
+import { m } from '../../paraglide/messages.js';
 import { SpoilerGate } from './values';
 import type { LinkProps } from './shared';
 import { CatalogueSecondary, CatalogueTargetLink } from './catalogue-list-context/secondary';
@@ -187,13 +189,18 @@ function ItemCard({
   );
   // Only rendered facts and the resolved presentation matter, not adapter function identity or unused facts.
   const disclosure = contentIdentity([keyFacts, listPresentation]);
+  if (item.gated && credit)
+    return (
+      <SpoilerBlur
+        key={disclosure}
+        label={value.spoilerShow}
+        hideLabel={value.labels.spoilerHide ?? m.subject_spoiler_hide({}, { locale: value.locale as never })}
+      >
+        {cardWithSupport}
+      </SpoilerBlur>
+    );
   return item.gated ? (
-    <SpoilerGate
-      key={disclosure}
-      label={value.spoilerShow}
-      hideLabel={value.labels.spoilerHide}
-      unmountOnHide={!!inspect}
-    >
+    <SpoilerGate key={disclosure} label={value.spoilerShow} hideLabel={value.labels.spoilerHide}>
       {cardWithSupport}
     </SpoilerGate>
   ) : (
@@ -385,7 +392,14 @@ export function CoverList({
             }}
           />
         )}
-        <ul aria-label={label} className="grid min-w-0 gap-x-6 gap-y-3 @2xl:grid-cols-2">
+        <ul
+          aria-label={label}
+          className={
+            creditRole !== undefined
+              ? 'flex min-w-0 flex-col gap-1 [&>li]:py-1.5'
+              : 'grid min-w-0 gap-x-6 gap-y-3 @2xl:grid-cols-2'
+          }
+        >
           {cards}
         </ul>
       </div>

@@ -276,8 +276,8 @@ test('session ABA retires pending public rows; Context replacements fence late A
     } as any);
     section.body.links = [spoiled, { ...row(31), summary: null }];
     await render(async () => hidden, page());
-    expect(host.querySelector(`[data-work-statement="${id(30)}"]`)).toBeNull();
-    expect(host.innerHTML).not.toContain('assertion-30');
+    const blurred = host.querySelector(`[data-work-statement="${id(30)}"]`)!.closest('[inert][aria-hidden="true"]');
+    expect(blurred?.textContent).toContain('assertion-30');
     expect(host.innerHTML).not.toContain(id(31));
   }));
 

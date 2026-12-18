@@ -72,10 +72,17 @@ export function QualifiedCredit({
   inspection?: ReactNode;
 }) {
   const visible = qualified.filter((note) => visibleNote(note, creditedSubject, creditRole));
+  const types = cover.subject.types;
+  const avatar = types.includes('schema:Organization')
+    ? 'organization'
+    : types.includes('schema:Person') || types.includes('wd:Q95074')
+      ? 'person'
+      : undefined;
   return (
     <div className="min-w-0 [&_h3_a]:inline-block [&_h3_a]:max-w-full [&_h3_a]:whitespace-pre-wrap">
       <CoverCard
         density="small"
+        creditAvatar={avatar}
         title={title}
         {...(titleLang ? { titleLang } : {})}
         href={href}

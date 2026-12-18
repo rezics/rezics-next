@@ -3523,16 +3523,33 @@ Credits entry. A direct visit with no results gives one page-level message. Hide
 window and its directory link. A cursor, a page still catching up, a positive count, a protected row or a read
 failure retains its own continuation, disclosure or recovery. Editing still offers admitted roles with no rows.
 
-Use the released role headings. Within Contributors, promote a single disclosed detailed role to a linked
-subheading when its target is available. Keep unqualified, ambiguous and concealed rows together. Do not
-collapse names or statements. The character view pairs each disclosed character with its performers and
-keeps the individual statements available for inspection. Switch to the performer list to compare the
-credits in their original order.
+Keep the Credits heading and one compact order selector. Each role gets a separated row with its
+heading on the left and a single list of names on the right. Stack the heading above the names when
+the container is narrow. Show small portraits or initials for people and a square mark for companies.
+Within the general contributor property, a single disclosed detailed job becomes a peer heading, linked
+when the job has a disclosed destination. Only the remaining unqualified, ambiguous or concealed entries
+use the general heading. Omit it when there are none. Never collapse names or statements.
+
+Ordinary rows lead to the credited subject. Keep evidence in Relations and the statement inspector.
+Do not append a Sources link after each name. The character view pairs each disclosed character with
+its performers and offers a compact inspection action for the exact original performance. Switch to the
+performer list to compare credits in their original order.
+
+Use the shared SpoilerBlur for already disclosed credit and performance rows above the reader's spoiler
+level. Keep the entire row in flow, blurred and inert, including all links and actions. A single activation
+reveals the row in place without following a link. The same keyboard control hides it again. A change of
+reading scope or assertion resets disclosure. A hidden role never becomes a heading or a sorting key.
+Withheld targets remain absent. Spoiler blur only applies after access and media suitability decisions.
 
 Position controls sequence. Do not print an order field on reading rows. The same selector and stable
 locale-aware comparison as Collections offer original order and name in either direction. Sort the loaded
 names within each role, preserving ties, keeping missing names last and concealed rows in their slots.
 Returning to original order restores the supplied sequence. No option changes an assertion, address or cursor.
+
+The platform requests up to twelve general contributors together since this one property can contain
+several jobs. Next page replaces the current group window. Previous page returns to a known address.
+A direct continuation without a known predecessor offers a restart. Render no paging controls for a
+complete first page.
 
 Large directories execute one role at a time within the existing 16-read and 128-slot budget. An explicit
 selection or continuation takes precedence. The native page identifies the selected node, property and

@@ -138,10 +138,12 @@ test('default qualified relation list exposes full readable credit facts and wor
       expect(rows[1]!.textContent).toContain(
         'Credited as: Alex Player — additional voices in the restored international edition',
       );
-      expect(reader.queryByText('Secret performer')).toBeNull();
-      expect(reader.queryByText('Credited as: Secret credited name')).toBeNull();
+      const concealed = rows[2]!.querySelector('[data-slot="spoiler-blur-content"][inert][aria-hidden="true"]');
+      expect(concealed?.textContent).toContain('Secret performer');
+      expect(concealed?.textContent).toContain('Credited as: Secret credited name');
+      expect(reader.queryByRole('link', { name: 'Secret performer' })).toBeNull();
       expect(reader.queryByRole('link', { name: 'Character: Secret character' })).toBeNull();
-      expect(host.querySelector(`a[href*="${secret}"]`)).toBeNull();
+      expect(concealed?.querySelector(`a[href*="${secret}"]`)).toBeTruthy();
       expect(host.innerHTML).not.toContain('undisclosed-character');
       expect(reader.queryByText('Unavailable performer')).toBeNull();
       expect(host.querySelector('a a')).toBeNull();

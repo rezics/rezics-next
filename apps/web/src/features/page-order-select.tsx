@@ -6,20 +6,27 @@ export function PageOrderSelect({
   label,
   value,
   orders,
+  compact = false,
   onChange,
 }: {
   label: string;
+  compact?: boolean;
   value: PageOrder;
   orders: readonly { value: PageOrder; label: string }[];
   onChange: (next: PageOrder) => void;
 }) {
   return (
     <div className="ms-auto flex min-w-0 max-w-full items-center gap-2">
-      <span
-        className={cn('min-w-0 text-sm text-muted-foreground wrap-anywhere', value === 'original' && 'hidden md:block')}
-      >
-        {label}
-      </span>
+      {!compact && (
+        <span
+          className={cn(
+            'min-w-0 text-sm text-muted-foreground wrap-anywhere',
+            value === 'original' && 'hidden md:block',
+          )}
+        >
+          {label}
+        </span>
+      )}
       <Select
         value={value}
         items={orders}

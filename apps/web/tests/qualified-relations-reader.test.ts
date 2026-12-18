@@ -142,9 +142,12 @@ test('qualified rows preserve unknown values and quantity bounds, retain unavail
   );
   body.relations[0]!.statement.qualifiers.push(snak('rezics:spoilerLevel', 'quantity', { amount: '+2', unit: '1' }));
   body.relations[0]!.label = 'Secret performer';
-  expect(render(page)).not.toContain('Secret performer');
-  expect(render(page)).not.toContain('A. Player');
-  expect(render(page)).toContain('Show spoiler');
+  const blurred = render(page);
+  expect(blurred).toContain('Secret performer');
+  expect(blurred).toContain('A. Player');
+  expect(blurred).toContain('data-slot="spoiler-blur-content"');
+  expect(blurred).toContain('aria-hidden="true" inert=""');
+  expect(blurred).toContain('Show spoiler');
   expect(render(page, 2)).toContain('Secret performer');
   expect(render(page, 2)).not.toContain('Order:');
 });

@@ -44,6 +44,7 @@ const compositions = [
   'shelf-toolbar',
   'shelf-type-chips',
   'show',
+  'spoiler-blur',
   'tombstone',
   'undo-toast',
   'withheld',

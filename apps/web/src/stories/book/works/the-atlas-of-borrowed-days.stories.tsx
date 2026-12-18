@@ -251,6 +251,28 @@ export const Credits: Story = {
     await expect(canvas.getByRole('heading', { name: 'Cartographer' })).toBeVisible();
     await expect(canvas.getByRole('heading', { name: 'Lettering' })).toBeVisible();
     await expect(canvasElement.querySelectorAll('[data-slot="relation-stream"]')).toHaveLength(2);
+    const groups = canvasElement.querySelectorAll('[data-slot="credit-role"]');
+    await expect(groups).toHaveLength(5);
+    await expect(Array.from(groups, (group) => group.querySelector('h2')?.textContent).slice(1, 4)).toEqual([
+      'Illustrator',
+      'Cartographer',
+      'Lettering',
+    ]);
+    await expect(canvasElement.querySelector('[data-credit-stream] [data-slot="continue-group"]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-credit-stream] a[href*="/value?"]')).toBeNull();
+    await expect(canvas.getByRole('link', { name: 'Iris Bell' })).toBeVisible();
+    const spoiler = canvasElement.querySelector<HTMLElement>('[data-credit-stream] [data-slot="spoiler-blur"]')!;
+    const hidden = spoiler.querySelector<HTMLElement>('[data-slot="spoiler-blur-content"]')!;
+    await expect(hidden).toHaveTextContent('Hana Mori');
+    await expect(hidden).toHaveAttribute('inert');
+    await expect(getComputedStyle(hidden).filter).toContain('blur(');
+    await expect(canvas.queryByRole('link', { name: 'Hana Mori' })).toBeNull();
+    const before = spoiler.getBoundingClientRect().height;
+    await userEvent.click(within(spoiler).getByRole('button', { name: m.subject_spoiler_show() }));
+    await expect(canvas.getByRole('link', { name: 'Hana Mori' })).toBeVisible();
+    await expect(spoiler.getBoundingClientRect().height).toBe(before);
+    await userEvent.click(within(spoiler).getByRole('button', { name: m.subject_spoiler_hide() }));
+    await expect(hidden).toHaveAttribute('inert');
     await expect(canvas.queryByText(m.subject_relation_empty_page())).toBeNull();
     const ada = canvas.getByRole('link', { name: 'Ada Finch' }).closest('article')!;
     await expect(ada.querySelector('[data-property="wdt:P1932"]')).toBeNull();

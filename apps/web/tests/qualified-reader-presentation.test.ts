@@ -139,14 +139,14 @@ test('qualified reader journey keeps complete statement fields and presentation-
     expect(secondRow.textContent).not.toContain('Role:');
     expect(secondRow.textContent).not.toContain('Character:');
     expect(secondRow.textContent).not.toContain(creditedAs);
-    expect(section.textContent).not.toContain('Spoiler performer');
+    expect(section.querySelector('[inert][aria-hidden="true"]')?.textContent).toContain('Spoiler performer');
     expect(section.textContent).not.toContain('Unavailable person');
     expect(section.innerHTML).not.toContain('withheld-role');
     for (const anchor of firstRow.querySelectorAll('a')) {
       expect(anchor.getAttribute('href')).toContain(`realm=${qualifiedRealm}`);
     }
     const more = section.querySelector('[data-slot="continue-group"]')!;
-    expect(more.textContent).toBe('More: Cast');
+    expect(more.textContent).toBe('Next page');
     const url = new URL(more.getAttribute('href')!, window.location.href);
     expect(url.searchParams.get('node')).toBe('cast');
     expect(url.searchParams.get('cursor')).toBe('cast-next');
@@ -210,7 +210,7 @@ test('qualified reader journey keeps complete statement fields and presentation-
       const stream = host.querySelector('[data-node="cast"]')!;
       expect(stream.querySelector('h2')!.textContent).toBe(label);
       expect(stream.querySelector('[data-slot="continue-group"]')!.textContent).toBe(
-        m.subject_section_more({ label }, { locale: locale as never }),
+        m.subject_connections_next({}, { locale: locale as never }),
       );
       expect(stream.textContent).toContain(creditedAs);
     }

@@ -176,7 +176,7 @@ export const ConcealedAssociation: Story = {
   args: { scenario: 'spoiler' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByText('Mina Sato / 佐藤ミナ')).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('link', { name: /Mina Sato/ })).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: m.subject_spoiler_show() }));
     await expect(canvas.findByRole('link', { name: /Mina Sato/ })).resolves.toBeVisible();
   },
@@ -238,11 +238,14 @@ export const OrdinarySignedIn: Story = {
 export const CurrentRetryAfterReadFailure: Story = {
   name: 'Current retry after a fresh relation-read failure',
   render: () => (
-    <PageStory visitor="Signed Out" path={`${subjectHref(qualifiedSubject, getLocale()).href}?realm=${qualifiedRealm}`} />
+    <PageStory
+      visitor="Signed Out"
+      path={`${subjectHref(qualifiedSubject, getLocale()).href}?realm=${qualifiedRealm}`}
+    />
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('link', { name: m.subject_section_more({ label: 'Cast' }) }));
+    await userEvent.click(await canvas.findByRole('link', { name: m.subject_connections_next() }));
     const retry = await canvas.findByRole('link', { name: m.subject_section_retry() });
     await userEvent.click(retry);
     await waitFor(() => expect(canvasElement.querySelector('[data-slot="continue-group"]')).toBeNull());
