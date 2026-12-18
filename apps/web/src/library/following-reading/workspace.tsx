@@ -5,7 +5,9 @@ import { m } from '../../paraglide/messages.js';
 import { RefreshCwIcon } from 'lucide-react';
 import { PersonalToolReturn, personalToolLink } from '../personal-tool-return';
 import { PageHeading } from '../../shell/page-heading';
-import type { FollowingKind } from '../following-kind-navigation/address';
+import { followingKinds, type FollowingKind } from '../following-kind-navigation/address';
+import { FollowingDirectoryLinks } from '../following-kind-navigation/directory';
+import { followingHeading, followingKindLabel } from '../following-kind-navigation/labels';
 import type { FollowingMovement, FollowingWindow } from '../following-kind-navigation/window-history';
 
 const filterClass = 'ui-control';
@@ -24,7 +26,7 @@ export function FollowingWorkspace({
   windowNavigation,
   inspection,
   locale,
-  showCounts,
+  showLinks,
 }: {
   articleRef: Ref<HTMLElement>;
   headingRef: Ref<HTMLHeadingElement>;
@@ -38,13 +40,13 @@ export function FollowingWorkspace({
   windowNavigation: ReactNode;
   inspection: ReactNode;
   locale: string;
-  showCounts: boolean;
+  showLinks: boolean;
 }) {
   return (
     <article ref={articleRef} className="mx-auto min-w-0 max-w-5xl text-foreground wrap-anywhere">
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <PersonalToolReturn locale={locale} />
-        {showCounts ? (
+        {showLinks ? (
           <a className={personalToolLink} href={`/${locale}/library/follow-counts`}>
             {m.library_follow_counts_heading()}
           </a>
@@ -52,8 +54,9 @@ export function FollowingWorkspace({
       </div>
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-2 pt-1 pb-4">
         <PageHeading ref={headingRef} tabIndex={-1}>
-          {m.library_following_heading()}
+          {followingHeading(kind)}
         </PageHeading>
+        {showLinks ? <FollowingDirectoryLinks kind={kind} locale={locale} /> : null}
         {onRefresh ? (
           <Button className={filterClass} variant="ghost" disabled={refreshDisabled} onClick={onRefresh}>
             <RefreshCwIcon aria-hidden="true" />
@@ -62,19 +65,8 @@ export function FollowingWorkspace({
         ) : null}
       </header>
       <nav aria-label={m.following_kind_label()} className="flex min-w-0 flex-wrap gap-1 border-b pb-3">
-        {(['all', 'subject', 'collection', 'realm', 'zone', 'realm_category'] as const).map((value) => {
-          const label =
-            value === 'all'
-              ? m.following_kind_all()
-              : value === 'subject'
-                ? m.following_kind_subject()
-                : value === 'collection'
-                  ? m.following_kind_collection()
-                  : value === 'realm'
-                    ? m.following_kind_realm()
-                    : value === 'zone'
-                      ? m.following_kind_zone()
-                      : m.rwcatfollow_categories();
+        {followingKinds.map((value) => {
+          const label = followingKindLabel(value);
           const variant = kind === value ? 'secondary' : 'ghost';
           return kindChangeDisabled ? (
             <Button

@@ -35,7 +35,8 @@ import { readMineFollowingForViewer, type MineFollowingRead } from './mine-follo
 import { PERSONAL_DIRECTORY_CURSOR_LIMITS, personalDirectoryAddress } from './personal-directory-address';
 import type { FollowState } from './follow-records';
 
-import { prepareFollowing } from './following-reading/presentation';
+import { FollowingPageTools } from './following-reading/page-view';
+import { displayedFollows, originalPageView, prepareFollowing } from './following-reading/presentation';
 import { useFollowingSelection } from './following-reading/current-selection';
 import { FollowingInspection, type FollowingRealmReader } from './following-reading/inspection';
 import { useFollowingReturn } from './following-reading/return';
@@ -602,6 +603,8 @@ function MineFollowingPageState({
     const activeIds = new Set(follows.map((follow) => follow.targetId));
     return prepared.rows.filter((row) => activeIds.has(row.follow.targetId));
   }, [prepared, follows]);
+  const [pageView, setPageView] = useState(originalPageView);
+  const displayed = useMemo(() => displayedFollows(active, pageView, locale), [active, pageView, locale]);
   const readingOrigin = useHistoryCurrentOrigin(
     JSON.stringify([locale, cursor, canReadCollection]),
     followingReadingOperations,
@@ -643,7 +646,15 @@ function MineFollowingPageState({
     trigger.focus();
     if (document.activeElement === trigger) returnFocus.current = { targetId: frontier.targetId, admission };
   };
-  useFollowingReturn(reading.returnCurrent, reading.suspend, onRefresh, restoreFollowingFrontier);
+  useFollowingReturn(
+    reading.returnCurrent,
+    () => {
+      setPageView(originalPageView);
+      reading.suspend();
+    },
+    onRefresh,
+    restoreFollowingFrontier,
+  );
   // The parent visit becomes current in its layout effect, after a newly keyed list mounts.
   useEffect(() => {
     if (returnFocus.current && (returnFocus.current.admission !== admission || addressRejected))
@@ -798,58 +809,76 @@ function MineFollowingPageState({
   );
   const directory =
     !addressRejected && !page.forbidden && active.length ? (
-      <ul className="min-w-0 list-none divide-y divide-border" aria-label={m.library_following_heading()}>
-        {active.map((row) => {
-          const { follow, actionTitle } = row;
-          return (
-            <FollowingReadingRow
-              key={follow.targetId || follow.idempotencyKey}
-              row={row}
-              selected={reading.selection?.row.follow.targetId === follow.targetId}
-              suspended={reading.suspended}
-              disabled={!!status || !follow.targetId}
-              canReadCollection={canReadCollection}
-              current={reading.current}
-              frontier={
-                readingOrigin.subject
-                  ? followingReturnFrontier(locale, readingOrigin.subject, cursor, kind, follow.targetId)
-                  : null
-              }
-              inspect={(trigger) => {
-                const current = prepared.byId.get(follow.targetId);
-                if (reading.selection?.row === row) reading.close();
-                else if (current) reading.select(current, trigger);
-              }}
-              controls={
-                follow.targetId ? (
-                  <span hidden={!canUnfollow}>
-                    <FollowTargetControl
-                      origin={origin}
-                      intentOwner={intentOwnerFor(follow.targetId)}
-                      targetId={follow.targetId}
-                      following
-                      disabled={!!status}
-                      idempotencyKey={follow.idempotencyKey}
-                      menuTitle={m.library_follow_more_actions({ title: actionTitle })}
-                      {...(navigation ? { onRemovalUnsettledChange: navigation.removalChanged } : {})}
-                      onReview={onReview ? () => onReview(follow.targetId) : undefined}
-                      onRemoved={() => {
-                        if (!origin.isCurrent()) return;
-                        if (reading.selection?.row.follow.targetId === follow.targetId) {
-                          reading.close(false);
-                          listHeading.current?.focus();
-                        }
-                        setFollows((items) => items.filter((item) => item.targetId !== follow.targetId));
-                        setRemoved(true);
-                      }}
-                    />
-                  </span>
-                ) : null
-              }
-            />
-          );
-        })}
-      </ul>
+      <>
+        {!status && !reading.suspended ? (
+          <FollowingPageTools
+            view={pageView}
+            shown={displayed.length}
+            total={active.length}
+            disabled={navigationDisabled}
+            change={(next) => {
+              if (!reading.current()) return;
+              if (next.query !== pageView.query) reading.close(false);
+              setPageView(next);
+            }}
+          />
+        ) : null}
+        <ul
+          className="min-w-0 list-none divide-y divide-border empty:hidden"
+          aria-label={m.library_following_heading()}
+        >
+          {displayed.map((row) => {
+            const { follow, actionTitle } = row;
+            return (
+              <FollowingReadingRow
+                key={follow.targetId || follow.idempotencyKey}
+                row={row}
+                selected={reading.selection?.row.follow.targetId === follow.targetId}
+                suspended={reading.suspended}
+                disabled={!!status || !follow.targetId}
+                canReadCollection={canReadCollection}
+                current={reading.current}
+                frontier={
+                  readingOrigin.subject
+                    ? followingReturnFrontier(locale, readingOrigin.subject, cursor, kind, follow.targetId)
+                    : null
+                }
+                inspect={(trigger) => {
+                  const current = prepared.byId.get(follow.targetId);
+                  if (reading.selection?.row === row) reading.close();
+                  else if (current) reading.select(current, trigger);
+                }}
+                controls={
+                  follow.targetId ? (
+                    <span hidden={!canUnfollow}>
+                      <FollowTargetControl
+                        origin={origin}
+                        intentOwner={intentOwnerFor(follow.targetId)}
+                        targetId={follow.targetId}
+                        following
+                        disabled={!!status}
+                        idempotencyKey={follow.idempotencyKey}
+                        menuTitle={m.library_follow_more_actions({ title: actionTitle })}
+                        {...(navigation ? { onRemovalUnsettledChange: navigation.removalChanged } : {})}
+                        onReview={onReview ? () => onReview(follow.targetId) : undefined}
+                        onRemoved={() => {
+                          if (!origin.isCurrent()) return;
+                          if (reading.selection?.row.follow.targetId === follow.targetId) {
+                            reading.close(false);
+                            listHeading.current?.focus();
+                          }
+                          setFollows((items) => items.filter((item) => item.targetId !== follow.targetId));
+                          setRemoved(true);
+                        }}
+                      />
+                    </span>
+                  ) : null
+                }
+              />
+            );
+          })}
+        </ul>
+      </>
     ) : !addressRejected && !page.forbidden && page.signedIn && !status ? (
       <ResultEmptyState
         locale={locale}
@@ -891,7 +920,9 @@ function MineFollowingPageState({
           ) : null}
           {nextCursor ? (
             navigationDisabled ? (
-              <Button className="ui-control" disabled>{m.library_collection_more()}</Button>
+              <Button className="ui-control" disabled>
+                {m.library_collection_more()}
+              </Button>
             ) : (
               <Link
                 to="/library/following"
@@ -954,7 +985,7 @@ function MineFollowingPageState({
       windowNavigation={windowNavigation}
       inspection={inspection}
       locale={locale}
-      showCounts={page.signedIn && !page.forbidden && !addressRejected && !status && !navigationDisabled}
+      showLinks={page.signedIn && !page.forbidden && !addressRejected && !status && !navigationDisabled}
     />
   );
 }

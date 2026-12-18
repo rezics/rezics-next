@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
+import { SidebarItemActions } from '../../shell/sidebar-controls';
 import { SubjectCover } from '../subject-row';
 import type { FollowingRow } from './presentation';
 import { followingDestinationClick, type FollowingReturnFrontier } from './return-context';
@@ -72,6 +73,13 @@ export function FollowingReadingRow({
       actions={
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {controls}
+          {href &&
+          !disabled &&
+          follow.target &&
+          follow.target.id === follow.targetId &&
+          follow.targetType !== 'realm_category' ? (
+            <SidebarItemActions kind={follow.target.accountKind ?? follow.targetType} id={follow.targetId} />
+          ) : null}
           <Button
             data-following-inspect=""
             className="ui-control"

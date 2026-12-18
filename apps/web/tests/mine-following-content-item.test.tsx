@@ -1,6 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { act, useState } from 'react';
+import { act } from 'react';
 import * as start from '../.storybook/react-start';
 import recording from '../src/kernel/recorded/library-follows.json';
 import type { MineFollow, MineFollowingPage } from '../src/library/mine-following';
@@ -34,6 +34,8 @@ test('Following uses shared item headings and independent native actions while p
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
     await import('@tanstack/react-router');
   const { sessionQuery } = await import('../src/session/query');
+  const { LibraryApplicationContext } = await import('../src/library/application');
+  const { libraryApplication } = await import('../src/session/library-application');
   const { MineFollowingPageView } = await import('../src/library/mine-following-page');
   const followActions = await import('../src/library/follow-actions');
   const { subjectOf } = await import('../src/library/reads');
@@ -60,14 +62,14 @@ test('Following uses shared item headings and independent native actions while p
     },
   };
   const collection = follows.find((follow) => follow.targetType === 'collection')!;
-  const space: MineFollow = { ...follows.find((follow) => follow.targetType === 'space')!, reason: 'membership' };
+  const realm: MineFollow = { ...follows.find((follow) => follow.targetType === 'realm')!, reason: 'membership' };
   const unavailable: MineFollow = {
     ...subject,
     targetId: 'unavailable-target',
     target: null,
     idempotencyKey: crypto.randomUUID(),
   };
-  const page: MineFollowingPage = { signedIn: true, follows: [space, collection, subject, unavailable], next: null };
+  const page: MineFollowingPage = { signedIn: true, follows: [realm, collection, subject, unavailable], next: null };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'owner', csrfToken: 'current-csrf' });
   const admit = (admitted: string[]) =>
@@ -81,22 +83,19 @@ test('Following uses shared item headings and independent native actions while p
     .mockResolvedValueOnce({ ok: false, reason: 'conflict' })
     .mockResolvedValue({ ok: true, following: false });
   let reviews = 0;
-  const edgeRead = spyOn(followActions, 'readFollowState').mockImplementation(() => {
+  const edgeRead = spyOn(followActions, 'readCurrentFollowState').mockImplementation(() => {
     throw new Error('Following already supplies its own edge state');
   });
   const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
-  let replacePage!: (next: MineFollowingPage) => void;
   const rootRoute = createRootRoute();
   const route = createRoute({
     getParentRoute: () => rootRoute,
     path: '/library/following',
     component: function FollowingFixture() {
-      const [current, setCurrent] = useState(page);
-      replacePage = setCurrent;
       return (
         <MineFollowingPageView
-          page={current}
+          page={page}
           cursor={null}
           onReview={async () => {
             reviews++;
@@ -119,7 +118,9 @@ test('Following uses shared item headings and independent native actions while p
     await act(async () => {
       root.render(
         <QueryClientProvider client={client}>
-          <RouterProvider router={router} />
+          <LibraryApplicationContext value={libraryApplication}>
+            <RouterProvider router={router} />
+          </LibraryApplicationContext>
         </QueryClientProvider>,
       );
       await tick();
@@ -129,21 +130,19 @@ test('Following uses shared item headings and independent native actions while p
       await tick();
     });
     const nativeRows = [...host.querySelectorAll<HTMLElement>('li[data-slot="list-row"]')];
-    // Native order replaces type grouping; the other assertions retain their target identities.
     expect(nativeRows.map((row) => row.dataset.followTargetType)).toEqual([
-      'space',
+      'realm',
       'collection',
       'subject',
       'subject',
     ]);
     const rows = [nativeRows[2]!, nativeRows[3]!, nativeRows[1]!, nativeRows[0]!];
     expect(host.textContent).not.toContain(m.library_directory_address_invalid());
-    expect(rows).toHaveLength(4);
     expect(rows.map((row) => row.querySelector('h2')?.textContent)).toEqual([
       'こころ',
       m.library_subject_unavailable(),
       collection.target!.label,
-      space.target!.label,
+      realm.target!.label,
     ]);
     expect(host.querySelector('ul')?.getAttribute('aria-label')).toBe(m.library_following_heading());
     const primary = rows[0]!.querySelector<HTMLAnchorElement>('a')!;
@@ -230,23 +229,6 @@ test('Following uses shared item headings and independent native actions while p
     expect(router.state.location.href).toBe('/library/following');
     expect(window.location.pathname).toBe('/en/library/following');
     expect(edgeRead.mock.calls).toHaveLength(0);
-
-    await act(async () => {
-      replacePage({ signedIn: true, follows: [], next: null });
-      await tick();
-    });
-    expect(host.textContent).toContain(m.library_following_empty());
-    expect(host.textContent).not.toContain(m.library_following_page_empty());
-    expect(host.querySelector('nav')).toBeNull();
-    await act(async () => {
-      replacePage({ signedIn: true, follows: [], next: 'bounded/next+' });
-      await tick();
-    });
-    expect(host.textContent).toContain(m.library_following_page_empty());
-    expect(host.textContent).not.toContain(m.library_following_empty());
-    expect(host.querySelector('[data-slot="empty-state"] a')?.getAttribute('href')).toBe('/en/search');
-    const more = host.querySelector<HTMLAnchorElement>('nav a')!;
-    expect(new URL(more.href).searchParams.get('cursor')).toBe('bounded/next+');
   } finally {
     await act(async () => root.unmount());
     client.clear();

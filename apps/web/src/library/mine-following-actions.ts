@@ -46,7 +46,9 @@ async function readFollowingRequest(data: MineFollowingInput): Promise<MineFollo
   const subject = loaded.signedIn ? (sessionSubject(request) ?? null) : null;
   const page = subject ? loaded : { signedIn: false, follows: [], next: null };
   if (!page.addressInvalid && !page.forbidden)
-    await nameSubjectTypes(page.follows.map((follow) => (follow.targetType === 'subject' ? follow.target : null)));
+    await nameSubjectTypes(
+      page.follows.map(({ targetType, target }) => (targetType === 'subject' && !target?.accountKind ? target : null)),
+    );
   return {
     subject,
     kind: data.kind ?? 'all',

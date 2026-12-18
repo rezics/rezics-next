@@ -1,24 +1,36 @@
 # Following kind navigation
 
-The URL `kind` names all, subject, collection, realm, zone or realm_category. Omission means all. Unknown or malformed values are invalid.
-Kind links start without a cursor. Browser history retains the kind and opaque cursor together. Read provenance,
-query identity and visit retirement include the kind; changing the address retires inspection and late row callbacks.
-The list remains bounded to twenty FULL rows with native order, locale and destination/action projections unchanged.
+The signed-in sidebar opens All Zones, All Realms, People and Organizations at
+`/{locale}/library/following?kind=…`. Each starts on Following. Browse opens the configured public
+directory for Zones or Realms, defaulting to `/zones` and `/realms/directory`. People and Organizations
+share Browse accounts in Search. Subjects open Browse by type. Collections open the public Collection
+directory. Browse links carry no private cursor, names or local search text.
 
-Decision: map URL kind to the native `targetType` selector on every read; all omits the selector.
-Zone is a native target kind, with its own localized navigation label and no page-local filtering.
+Zone creation opens the signed-in creator. Realm, Subject and Collection creation also require the
+current viewer's `realm.create`, `subject.create` or `collection.create` operation respectively. Each
+destination checks its own permissions. Readers can switch kinds or browse even on an empty page.
 
-Decision: in-app Previous retains up to eight admitted cursor/kind predecessors; Next, Previous, First and kind changes commit only after an exact current-viewer read, and page movement waits for the existing removal command to settle.
+## Reading a kind
 
-The browser retains at most eight predecessor cursors of 2,048 JavaScript code units each, the current and one staged cursor/kind coordinate, two opaque source identity tokens, and the current FULL twenty-row page. Visit markers are numbers; no prior row, destination or read body is archived.
+The URL accepts the following selectors. Omission means all. Unknown or malformed values are invalid.
 
-Commerce owns whole-population filtering, kind-bound cursors, disclosure and allowed actions. The native
-`personalLibraryRoutes` producer accepts subject, collection, realm, zone and realm_category. It returns the unchanged follows/next
-page. Initial reads, continuation, same-address retries and stale-cursor first-page recovery all keep the selector.
-Do not filter mixed pages or reinterpret subject subtypes as target kinds. Failed reads remain unavailable rather
-than establishing an empty population; only successful native exhaustion does that.
+| URL `kind` | Native `GET /v1/follows` selector |
+| --- | --- |
+| `all` | Omit both selectors |
+| `actor` | `targetType=subject&accountKind=actor` |
+| `organization` | `targetType=subject&accountKind=organization` |
+| `subject`, `collection`, `realm`, `zone`, `realm_category` | Pass the kind as `targetType` |
 
-The earlier repository's `features/following/pages/following-page.tsx` sends an owner filter in its cursor query.
-`legacy-final:apps/web/features/relationships/manager.tsx` sends kind and order through its relationship reader.
-These establish whole-population navigation, not permission to reuse their author/concept/Realm vocabulary,
-favorite writes, search or pinned sort. The rebuilt reader retains its native supplied ordering.
+Commerce selects the population before paging. Every read, continuation, same-address retry and stale
+cursor restart carries the same selector. The response supplies at most twenty FULL rows in native
+order, with the usual disclosure and action rules. Failed reads remain unavailable. Only a successful
+native read can establish an empty population. [Local search and ordering](../following-reading/README.md#finding-and-saving-a-follow)
+operate on this page alone.
+
+Kind links start without a cursor. Browser history retains the kind and opaque cursor together.
+Changing the address retires inspection and late row callbacks. Previous, Next, First and kind changes
+commit after an exact current-viewer read. Movement waits for any unsettled removal.
+
+The browser retains up to eight predecessor cursors of 2,048 JavaScript code units each, the current
+and one staged cursor and kind, two opaque source identity tokens and one FULL page. Visit markers
+are numbers. The predecessor stack stores no rows or destinations.

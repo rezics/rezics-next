@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { follow, mountFollowing, page, realmId, spaceId } from './helpers/following-reading';
 import { followedEntryLinks } from '../src/library/following-reading/destinations';
-import { prepareFollowing } from '../src/library/following-reading/presentation';
+import { displayedFollows, prepareFollowing } from '../src/library/following-reading/presentation';
 import { m } from '../src/paraglide/messages.js';
 import type { MineFollow } from '../src/library/mine-following';
 
@@ -57,6 +57,28 @@ test('one native-order index at 1/10/20 rows; repeated exact selections do not p
     for (let i = 0; i < 100; i++) expect(index.byId.get(`target-${i % n}`)?.follow).toBe(follows[i % n]);
     expect(presentations).toBe(n);
   }
+});
+
+test('local ordering keeps equal names stable and never uses a concealed follow reference as a label', () => {
+  const named = (id: string, label: string) => {
+    const item = follow('subject', id);
+    item.target!.label = label;
+    return item;
+  };
+  const rows = prepareFollowing(
+    page(
+      named('a', 'Room 10'),
+      { ...follow('subject', 'Room 1'), target: null },
+      named('b', 'Room 2'),
+      named('c', 'Room 2'),
+    ),
+    'en',
+  ).rows;
+  const ordered = displayedFollows(rows, { query: '', order: 'title' }, 'en');
+  expect(ordered.map(({ follow }) => follow.targetId)).toEqual(['b', 'c', 'a', 'Room 1']);
+  const matches = displayedFollows(rows, { query: 'Ｒoom', order: 'title-desc' }, 'en');
+  expect(matches.map(({ follow }) => follow.targetId)).toEqual(['a', 'b', 'c']);
+  expect(matches[0]).toBe(rows[0]);
 });
 
 test('a mixed twenty-row page inspects supplied Subject, Collection, Zone and missing identity without point reads', async () => {

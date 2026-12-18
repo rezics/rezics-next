@@ -391,6 +391,16 @@ test('Following management has a genuine discovery destination after the last un
     expect(details.textContent).toContain(m.library_follow_reason_library());
     await act(async () => within(dialog).getByRole('button', { name: m.following_reading_close() }).click());
     expect(document.activeElement).toBe(inspect);
+    const search = within(host).getByRole('searchbox', { name: m.following_search_page() });
+    await act(async () => user.type(search, 'KOKORO'));
+    expect(row()?.textContent).toContain('Kokoro');
+    await act(async () => user.type(search, '?'));
+    expect(row()).toBeNull();
+    expect(host.textContent).toContain(m.thread_saved_discussions_no_matches());
+    expect(new URL(more().href).searchParams.get('cursor')).toBe('opaque-next');
+    expect(empty()).toBeNull();
+    await act(async () => user.click(within(host).getByRole('button', { name: m.favorites_filter_clear() })));
+    expect(row()?.textContent).toContain('Kokoro');
     await awaitFollowAction();
     expect(empty()).toBeNull();
     await act(async () => showAddressRejected(true));
