@@ -1,3 +1,4 @@
+import { correlateSql, sqlParameter } from '../database/pg-parameters.ts';
 import { facetProperties } from '@rezics/filter';
 import type { Release } from '@rezics/definitions';
 import type { PoolClient } from 'pg';
@@ -9,23 +10,11 @@ import readPage from './public-filter-projection-page.sql';
 import startBuild from './public-filter-projection-build-start.sql';
 import retireBuildHeads from './public-filter-projection-build-retire.sql';
 
-/** Bind the existing owner statements to this snapshot's typed columns. */
-function correlate(query: { sql: string; params: readonly string[] }, bindings: Record<string, string>) {
-  return query.sql
-    .trim()
-    .replace(/;$/, '')
-    .replace(/\$(\d+)\b/g, (_, index: string) => {
-      const name = query.params[Number(index) - 1]!;
-      if (!Object.hasOwn(bindings, name)) throw new TypeError('Unknown projection operand ' + name);
-      return bindings[name]!;
-    });
-}
-
 const facetMaps = new WeakMap<Release, string>();
 
 const key = { partition_no: '$1::integer', route: '$2::integer', subject_id: '$3::uuid' };
 function subjectSql() {
-  return correlate(readSubjects, {
+  return correlateSql(readSubjects, {
     partition_no: key.partition_no,
     routes: 'ARRAY[$2::integer]',
     subject_ids: 'ARRAY[$3::uuid]',
@@ -35,8 +24,8 @@ function subjectSql() {
 /** Owner, revision, privacy and the actual selected keyset all come from one statement snapshot. */
 export function projectionWindowSql() {
   return memoizedValue(projectionWindowSql, () => {
-    const build = correlate(readBuild, { ...key, meaning_digest: '$4::text' });
-    const selected = correlate(readPage, {
+    const build = correlateSql(readBuild, { ...key, meaning_digest: '$4::text' });
+    const selected = correlateSql(readPage, {
       ...key,
       properties: 'ARRAY(SELECT jsonb_array_elements_text($5::jsonb -> s.type))',
       after_property: '$6::text',
@@ -47,7 +36,7 @@ export function projectionWindowSql() {
     return `SELECT to_jsonb(home) || jsonb_build_object('position',home.position::text) AS owner, to_jsonb(s) AS subject,
       h.position::text AS privacy, to_jsonb(b) AS build,
       ARRAY(SELECT to_jsonb(f) FROM (${selected}) f WHERE s.id IS NOT NULL ORDER BY f.property COLLATE "C", f.slot_id, f.candidate_id) AS selected
-      FROM (${correlate(readPartition, { partition_no: key.partition_no })}) home
+      FROM (${correlateSql(readPartition, { partition_no: key.partition_no })}) home
       LEFT JOIN LATERAL (${subjectSql()}) s ON true
       LEFT JOIN semantic.public_filter_privacy_head h ON h.partition_no=$1
       LEFT JOIN LATERAL (${build}) b ON $10::boolean`;
@@ -89,9 +78,9 @@ export async function startProjectionWithHeads(
 ) {
   const sql = memoizedValue(startProjectionWithHeads, () => {
     const bind = startBuild.params.length + 1;
-    const retired = correlate(retireBuildHeads, {
-      subject_id: '$' + (startBuild.params.indexOf('subject_id') + 1),
-      partition_no: '$' + (startBuild.params.indexOf('partition_no') + 1),
+    const retired = correlateSql(retireBuildHeads, {
+      subject_id: sqlParameter(startBuild, 'subject_id'),
+      partition_no: sqlParameter(startBuild, 'partition_no'),
     });
     return `WITH removed AS (${retired}),
       created AS (${startBuild.sql.trim().replace(/;$/, '')}),

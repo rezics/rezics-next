@@ -1,3 +1,4 @@
+import { bindSqlOperands, shiftSqlParameters } from '../database/pg-parameters.ts';
 import { decideExposure } from '@rezics/access';
 import { memoizedValue } from '../memoized.ts';
 import { privateSubjectDisclosureFootprint } from '../semantic/private-subject-disclosure.ts';
@@ -187,7 +188,7 @@ function logicalBindingSQL() {
 }
 function openEverythingBindingSQL() {
   return memoizedValue(openEverythingBindingSQL, () => {
-    const gate = normal(opening.sql).replace(/\$(\d+)/g, (_, n: string) => '$' + (4 + Number(n)));
+    const gate = shiftSqlParameters(normal(opening.sql), logicalBindingQuery.params.length, opening.params.length);
     return `SELECT b.*,g.open AS "groupOpen" FROM (${normal(logicalBindingSQL())}) b CROSS JOIN (${gate}) g
       WHERE g.open AND EXISTS (SELECT 1 FROM core.partition
         WHERE partition_no=0 AND write_state='active' AND moved_to IS NULL)`;
@@ -198,14 +199,14 @@ export function everythingEntryWindowSQL() {
   return memoizedValue(everythingEntryWindowSQL, () => {
     if (releasePointer.params.length !== 1 || releasePointer.params[0] !== 'route')
       throw new TypeError('Unexpected native release pointer operands');
-    const meaning = normal(releasePointer.sql).replace(/\$1\b/g, '0');
+    const meaning = bindSqlOperands(normal(releasePointer.sql), ['0']);
     return `SELECT e.*, m.digest AS "releaseDigest", m.head AS "releaseHead"
       FROM (${normal(entryWindow.sql)}) e LEFT JOIN (${meaning}) m ON true ORDER BY e.id`;
   });
 }
 export function openEverythingEntryWindowSQL() {
   return memoizedValue(openEverythingEntryWindowSQL, () => {
-    const gate = normal(opening.sql).replace(/\$(\d+)/g, (_, n: string) => '$' + (6 + Number(n)));
+    const gate = shiftSqlParameters(normal(opening.sql), entryWindow.params.length, opening.params.length);
     return `WITH gate AS MATERIALIZED (SELECT g.open, EXISTS (SELECT 1 FROM core.partition
         WHERE partition_no=0 AND write_state='active' AND moved_to IS NULL) AS live FROM (${gate}) g)
       SELECT gate.open AS "groupOpen", gate.live AS "gateHome", w.* FROM gate

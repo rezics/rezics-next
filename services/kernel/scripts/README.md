@@ -149,7 +149,8 @@ const predicate = and(terms);
 **Compound plans.** Use `appendSql(values, text, bindings)` for a complete locally numbered statement, or
 `shiftSqlParameters` when the owner prepares the text before the values exist. Derive offsets from the actual
 preceding bindings. For correlated subqueries, `correlateSql` maps a fixed Reylo query’s names to enclosing SQL
-expressions. `bindSqlOperands` supports existing positional sources. Both accept only owner-authored expressions.
+expressions. `sqlParameter` references an outer bind by name. `bindSqlOperands` supports existing positional
+sources. Use only owner-authored expressions.
 Bind all request data separately. The scanner assumes PostgreSQL standard-conforming strings. Avoid per-call
 regex renumbering. Keep prepared statement names unique to their SQL text.
 

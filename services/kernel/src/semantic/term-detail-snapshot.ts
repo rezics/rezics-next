@@ -1,3 +1,4 @@
+import { correlateSql } from '../database/pg-parameters.ts';
 import type { Pool } from 'pg';
 import { accessEvidenceDeadline } from '../access/evidence-deadline.ts';
 import { privateSubjectReader } from '../access/private-subject-reader.ts';
@@ -13,28 +14,16 @@ import { termDisclosureSql } from './term-summary-disclosure.ts';
 import detailSources from './read-subject-detail-sources.sql';
 import subjectTerms from './read-subject.sql';
 
-/** Bind the ordinary owner's named operands to columns of this statement. */
-function correlate(statement: { sql: string; params: readonly string[] }, columns: Record<string, string>) {
-  return statement.sql
-    .trim()
-    .replace(/;$/, '')
-    .replace(/\$(\d+)\b/g, (_, index: string) => {
-      const name = statement.params[Number(index) - 1]!;
-      if (!Object.hasOwn(columns, name)) throw new TypeError('Unknown subject detail operand: ' + name);
-      return columns[name]!;
-    });
-}
-
 export function termDetailSql() {
   return memoizedValue(termDetailSql, () => {
-    const terms = correlate(subjectTerms, {
+    const terms = correlateSql(subjectTerms, {
       route: 'eligible.route',
       subject_id: 'eligible.subject_id',
       probe_global_properties: 'false',
       public_detail: 'false',
       include_term_sources: 'false',
     });
-    const sources = correlate(detailSources, {
+    const sources = correlateSql(detailSources, {
       route: 'k.route',
       subject_id: 'k.subject_id',
       global_context: 'true',

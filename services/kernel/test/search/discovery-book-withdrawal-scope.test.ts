@@ -43,8 +43,7 @@ import {
   publicFilterCoverageKeys,
 } from '../../src/semantic/public-filter-coverage-pending.ts';
 import {
-  attachDiscoveryBookPit,
-  attachRankedDiscoveryBookPit,
+  discoveryBookAttachment,
   captureDiscoveryBookWithdrawals,
   captureDiscoveryBookWithdrawalsOnReadyPlacement,
   currentDiscoveryBookWithdrawalCoverage,
@@ -690,23 +689,27 @@ async function exerciseMixedCoverage(
         9999999999999,
         'fixture',
       );
-    const cleanAttach = (id: string) =>
-      q(
-        attachDiscoveryBookPit,
-        physicalTarget,
-        target.uuid,
-        childId,
-        [],
-        id,
-        'pit:' + id,
-        clauses(childId),
-        'pit',
-        epoch,
-        childId,
-        9999999999999,
-        clauses(childId),
-        'fixture',
+    const cleanAttach = (id: string, workParts?: readonly [string, string]) => {
+      const { text, values } = discoveryBookAttachment(
+        {
+          target: physicalTarget,
+          incarnation: target.uuid,
+          definition: childId,
+          text_keys: [],
+          bootstrap: id,
+          request_key: 'pit:' + id,
+          consumer: clauses(childId),
+          snapshot: 'pit',
+          epoch,
+          registration: childId,
+          deadline: workParts ? Date.now() + 30_000 : 9999999999999,
+          search_consumer: clauses(childId),
+          registered_definition: 'fixture',
+        },
+        workParts,
       );
+      return q(text, ...values);
+    };
     const addCompetingRegistration = () =>
       q(
         `INSERT INTO search.public_filter_registration(partition_no,id,physical_target,consumer,definition,state)
@@ -2152,26 +2155,7 @@ async function exerciseMixedCoverage(
     // The outer fixture uses repeatable read for the page proof. A combined
     // request cannot grant there because it needs a fresh post-attachment snapshot.
     const ranked = uid();
-    const rankedAttachment = (
-      await q(
-        attachRankedDiscoveryBookPit,
-        physicalTarget,
-        target.uuid,
-        childId,
-        [],
-        ranked,
-        'pit:' + ranked,
-        clauses(childId),
-        'pit',
-        epoch,
-        childId,
-        Date.now() + 30_000,
-        clauses(childId),
-        'fixture',
-        ['before:', ':after'],
-        Date.now(),
-      )
-    ).rows[0];
+    const rankedAttachment = (await cleanAttach(ranked, ['before:', ':after'])).rows[0];
     assert.equal(rankedAttachment?.bootstrap, ranked);
     assert.equal(rankedAttachment?.coverage_publication, cleanAttachment.coverage_publication);
     assert.equal(rankedAttachment?.rank_status, null);

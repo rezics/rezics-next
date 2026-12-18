@@ -1,3 +1,4 @@
+import { shiftSqlParameters } from '../database/pg-parameters.ts';
 import type { Pool } from 'pg';
 import type { checkSubjectInput } from '@rezics/definitions/validate';
 import { currentCommand, type CommandTransaction } from '../command/command.ts';
@@ -103,13 +104,6 @@ export function prepareBirthHolder(
     });
 }
 
-function statement(sql: string, offset: number) {
-  return sql
-    .trim()
-    .replace(/;$/, '')
-    .replace(/\$(\d+)\b/g, (_, n: string) => '$' + (offset + Number(n)));
-}
-
 /** Only a receipt miss can reach this scalar subquery. A mapped original
  * needs the real terminal protocol. Invalid or cross-home target groups go
  * through normal validation without any preliminary write. The insert still
@@ -163,7 +157,14 @@ export function planBookBirth(
   // nominate a single foreign target and never inline a wide label set.
   const namedRoute = ids.length === 1 && home !== partitionOf(target.route) ? routes[0]! : null;
   const targetValues = readTypes['~standard'].query.encode({ partition_no: home, routes, subject_ids: ids });
-  const sql = `WITH visible AS MATERIALIZED (${statement(readTypes.sql, 6)})
+  const prefix = [target.route, target.id, ids.length, ranges, partitionOf(target.route), namedRoute];
+  const visible = shiftSqlParameters(readTypes.sql.trim().replace(/;$/, ''), prefix.length, targetValues.length);
+  const birth = shiftSqlParameters(
+    insertSubject.sql.trim().replace(/;$/, ''),
+    prefix.length + targetValues.length,
+    insertSubject.params.length,
+  );
+  const sql = `WITH visible AS MATERIALIZED (${visible})
     SELECT CASE WHEN $1::integer / 16 = $5::integer AND NOT EXISTS (
       SELECT FROM semantic.identity_epoch_mapping
       WHERE route=$1::integer AND original=$2::uuid
@@ -171,7 +172,7 @@ export function planBookBirth(
       AND NOT EXISTS (SELECT FROM visible
         WHERE agent_account_id IS NOT NULL OR NOT coalesce(($4::jsonb -> id) ? type, false))
     THEN json_build_object(
-      'birth', (SELECT row_to_json(b) FROM (${statement(insertSubject.sql, 6 + targetValues.length)}) b),
+      'birth', (SELECT row_to_json(b) FROM (${birth}) b),
       'targets', (SELECT coalesce(json_agg(row_to_json(v)), '[]') FROM visible v),
       'labels', CASE WHEN $6::integer IS NOT NULL THEN (
         SELECT CASE WHEN count(*) BETWEEN 1 AND 8 AND sum(octet_length(body::text))<=8192
@@ -205,7 +206,7 @@ export function planBookBirth(
     });
     return {
       sql,
-      values: [target.route, target.id, ids.length, ranges, command.partition, namedRoute, ...targetValues, ...input],
+      values: [...prefix, ...targetValues, ...input],
       enroll: () => enrollRevisionErasureSource(tx, target.route, target.id, 1, true, receipt, true),
       accept(json) {
         const { birth, targets, labels } = JSON.parse(json) as {

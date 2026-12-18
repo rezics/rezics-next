@@ -1,3 +1,4 @@
+import { bindSqlOperands, correlateSql } from '../database/pg-parameters.ts';
 import {
   anonymousSubjectObservationSql,
   type AnonymousSubjectReadObservation,
@@ -91,14 +92,8 @@ export function bookSummaryClosingInputsSql({
   lookahead,
   representatives,
 }: Record<'partitions' | 'routes' | 'ids' | 'lookahead' | 'representatives', string>) {
-  const basis = readPublicationBasis.sql
-    .trim()
-    .replace(/;$/, '')
-    .replace(/\$1\b/g, () => partitions);
-  const slots = readRepresentativeEditions.sql
-    .trim()
-    .replace(/;$/, '')
-    .replace(/\$1\b/g, () => representatives);
+  const basis = bindSqlOperands(readPublicationBasis.sql.trim().replace(/;$/, ''), [partitions]);
+  const slots = correlateSql(readRepresentativeEditions, { subjects: representatives });
   return `WITH basis AS (${basis}),
   visible AS MATERIALIZED (
     SELECT subject.route,subject.subject_id,subject.type

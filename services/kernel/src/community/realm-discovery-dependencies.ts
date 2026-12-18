@@ -1,3 +1,4 @@
+import { appendSql } from '../database/pg-parameters.ts';
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { noEffect, runCommand } from '../command/command.ts';
@@ -94,11 +95,12 @@ async function observeReadiness(
   companion?: Companion,
   dispatch?: NativeDispatch,
 ) {
-  const scalar = companion?.text.replace(/\$(\d+)/g, (_, index: string) => '$' + (Number(index) + 2));
   // Each bounded lease wraps the same session in a fresh query facade. Scope
   // this immutable census to the physical connection, never the whole pool.
   const session = client.connection ?? client;
   const cached = coverageBySession.get(session);
+  const values: unknown[] = [cached?.snapshot ?? null, cached?.storage ?? null];
+  const scalar = companion && appendSql(values, companion.text, companion.values);
   // The change rows hold the last top-level writer for each authority partition.
   // Look for writers newer than the cached snapshot and writers that were still
   // active in it. A visible writer above xmin can already be in the cached census.
@@ -143,7 +145,7 @@ async function observeReadiness(
                   FROM installation CROSS JOIN tuple_coverage
                 ) END AS coverage${scalar ? `, (${scalar}) AS companion` : ''}
          FROM native LEFT JOIN community.realm_discovery_tuple_producer producer ON producer.singleton=true`,
-    values: [cached?.snapshot ?? null, cached?.storage ?? null, ...(companion?.values ?? [])],
+    values,
   };
   const row = dispatch
     ? await dispatch<ReadinessRow>(statement)

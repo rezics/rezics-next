@@ -1,3 +1,4 @@
+import { bindSqlOperands } from '../../database/pg-parameters.ts';
 import {
   IDENTITY_RATING_REVIEW_MAX_CONTROL_LOCATORS,
   IDENTITY_RATING_REVIEW_MAX_KEYS,
@@ -769,10 +770,7 @@ function directIdentityScopePage() {
   // that cardinality visible when a caller prepares the whole disclosure.
   // A redirect can still add an independently proved control home.
   const point = ['ARRAY[$1::uuid]', 'ARRAY[$2::integer]', 'ARRAY[$3::integer]'] as const;
-  const mapping = pageMappings.sql
-    .trim()
-    .replace(/;$/, '')
-    .replace(/\$([123])\b/g, (_, n: string) => point[Number(n) - 1]!);
+  const mapping = bindSqlOperands(pageMappings.sql.trim().replace(/;$/, ''), point);
   const subjects = identityScopeSubjects(point[0], point[1]);
   const group = identityScopeGroup('source.control_partition', 'source.terminal', 'source.epoch::bigint', point[0]);
   return `WITH mapping AS MATERIALIZED (${mapping})

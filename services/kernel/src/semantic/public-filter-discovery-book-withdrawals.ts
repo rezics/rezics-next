@@ -1,3 +1,7 @@
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import attach from './public-filter-discovery-book-attach.sql';
+import attachRanked from './public-filter-discovery-book-attach-ranked.sql';
+import { bindSqlOperands } from '../database/pg-parameters.ts';
 import { readFileSync } from 'node:fs';
 import type { DiscoveryFilterDocument } from '@rezics/filter';
 
@@ -62,8 +66,10 @@ export function discoveryBookWithdrawalScope(
   ready = false,
 ): string {
   const columns = ['target', 'incarnation', 'definition', 'bootstrap', 'consumer'];
-  const proof = scope
-    .replace(/\$([1-5])\b/g, (_, slot: string) => `book_withdrawal_arguments.${columns[Number(slot) - 1]}`)
+  const proof = bindSqlOperands(
+    scope,
+    columns.map((column) => 'book_withdrawal_arguments.' + column),
+  )
     .replace('/* book-withdrawal-ready-placement */', ready ? 'AND ready' : '')
     .replace(/\/\* book-withdrawal-tag-proof \*\/[\s\S]*?\/\* end-book-withdrawal-tag-proof \*\//, (direct) =>
       ready
@@ -114,8 +120,17 @@ function discoveryBookCaptureRegistration(
     ${registration},${target},${incarnation},${consumer},${definition})`;
 }
 
-export const attachDiscoveryBookPit = readStatement('./public-filter-discovery-book-attach.sql');
-export const attachRankedDiscoveryBookPit = attachDiscoveryBookPit.replace('$13)', '$13,$14,$15)');
+// Omit both optional arguments together so the unranked call keeps its PostgreSQL defaults.
+export function discoveryBookAttachment(
+  input: (typeof attach)['~reylo']['input'],
+  workParts?: readonly [string, string],
+) {
+  const query = workParts ? attachRanked : attach;
+  const values = workParts
+    ? nativeQueryValues(attachRanked, { ...input, work_parts: [...workParts], at: Date.now() })
+    : nativeQueryValues(attach, input);
+  return { text: query.sql.trimEnd().replace(/;$/, ''), values };
+}
 
 /** Persist the immutable Source cut and its exact Search claim together. */
 const capture = readStatement('./public-filter-discovery-book-withdrawal-capture.sql-fragment');

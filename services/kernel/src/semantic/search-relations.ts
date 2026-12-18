@@ -1,3 +1,4 @@
+import { appendSql, correlateSql } from '../database/pg-parameters.ts';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import {
@@ -345,21 +346,20 @@ async function readBookKeywordHeaders(phase: BookKeywordSnapshot, ids: readonly 
   for (const row of rows) phase.subjects.set(row.id, row);
 }
 
-const nativeProbeParameters = ['prefetch.partition_no', 'prefetch.requests', 'prefetch.property_limit', '1000'];
 const probeRowsForHome = () =>
-  readProbeBatch.sql
-    .trim()
-    .replace(/;$/, '')
-    .replace(/\$(\d+)/g, (_, index: string) => nativeProbeParameters[Number(index) - 1]!);
+  correlateSql(readProbeBatch, {
+    partition_no: 'prefetch.partition_no',
+    requests: 'prefetch.requests',
+    property_limit: 'prefetch.property_limit',
+    input_limit: '1000',
+  });
 
 function bookKeywordParameters(requests: RelationRequest[]) {
   const values: unknown[] = [...readCursors['~standard'].query.encode({ partition_no: null, requests })];
   return {
     values,
     append(statement: string, parameters: readonly unknown[]) {
-      const offset = values.length;
-      values.push(...parameters);
-      return statement.replace(/\$(\d+)/g, (_, index: string) => `$${offset + Number(index)}`);
+      return appendSql(values, statement, parameters);
     },
   };
 }
@@ -1405,10 +1405,10 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     const readIdentity = append('$1::boolean', [
       phase.keywordBases.has(keyword) ? null : confirmIdentity !== undefined,
     ]);
-    const cursors = readCursors.sql
-      .trim()
-      .replace(/;$/, '')
-      .replace(/\$2\b/g, () => "CASE WHEN (SELECT current FROM gate) THEN $2::jsonb ELSE '[]'::jsonb END");
+    const cursors = correlateSql(readCursors, {
+      partition_no: '$1',
+      requests: "CASE WHEN (SELECT current FROM gate) THEN $2::jsonb ELSE '[]'::jsonb END",
+    });
     const {
       rows: [packet],
     } = await phase.tx.query<{

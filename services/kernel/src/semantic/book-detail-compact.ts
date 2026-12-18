@@ -1,3 +1,4 @@
+import { correlateSql } from '../database/pg-parameters.ts';
 import { inlineProjectionSuffixSql, inlineProjectionUnaffected, type InlineProjectionSuffix } from '../events/log.ts';
 import { detailLinksUnaffected } from './link-projection-inputs.ts';
 import { capturePublicStampSql, rememberNativeBook, type PublicStamp } from './book-presentation-inputs.ts';
@@ -16,26 +17,15 @@ import holder from './read-subject.sql';
 import hidden from './slots-read-hidden.sql';
 import preview from './subject-global-link-previews.sql';
 
-function bind(sql: string, names: readonly string[], expressions: Readonly<Record<string, string>>) {
-  return sql
-    .trim()
-    .replace(/;$/, '')
-    .replace(/\$(\d+)\b/g, (_, index: string) => {
-      const key = names[Number(index) - 1]!;
-      if (!Object.hasOwn(expressions, key)) throw new TypeError('Unknown holder operand');
-      return expressions[key]!;
-    });
-}
-
 const subject = { route: 'request.route', subject_id: 'request.subject_id' };
 const audience = { viewer_moderator: '$2', viewer_account: '$3' };
-const read = bind(holder.sql, holder.params, {
+const read = correlateSql(holder, {
   ...subject,
   probe_global_properties: 'true',
   public_detail: 'true',
   include_term_sources: 'true',
 });
-const withheld = bind(hidden.sql, hidden.params, {
+const withheld = correlateSql(hidden, {
   ...audience,
   candidates: `(SELECT coalesce(jsonb_agg(jsonb_build_object('route',request.route,
     'subject_id',request.subject_id,'candidate_id',statement_id)), '[]'::jsonb)
@@ -48,13 +38,16 @@ export function createBookHolderRead<R extends { property: string }, P>(
   previewSql: string,
   expose: (client: CommandTransaction, id: string, rows: R[]) => P[],
 ) {
-  const links = bind(previewSql, [...preview.params, 'viewer_moderator', 'viewer_account'], {
-    ...subject,
-    ...audience,
-    page_limit: '13',
-    prove_native: 'true',
-    properties: 'ARRAY(SELECT DISTINCT property FROM compact_links)',
-  });
+  const links = correlateSql(
+    { sql: previewSql, params: [...preview.params, 'viewer_moderator', 'viewer_account'] },
+    {
+      ...subject,
+      ...audience,
+      page_limit: '13',
+      prove_native: 'true',
+      properties: 'ARRAY(SELECT DISTINCT property FROM compact_links)',
+    },
+  );
   const select = `SELECT request.ordinal,holder.*,
     CASE WHEN holder.type='schema:Book' AND holder.revision=1 AND holder.security_revision='0'
       AND holder.has_global_properties AND NOT holder.has_members AND holder.redirect IS NULL
@@ -111,7 +104,7 @@ export function createBookHolderRead<R extends { property: string }, P>(
         ${inlineProjectionSuffixSql('request.partition_no', 'i.epoch', 'i.position::bigint', 'request.link_consumer')}
       ) END AS suffix,
       (${capturePublicStampSql('request.route', 'request.subject_id')}) AS stamp
-    FROM roster CROSS JOIN LATERAL ${protectedInput} CROSS JOIN LATERAL (${bind(identity.sql, identity.params, {
+    FROM roster CROSS JOIN LATERAL ${protectedInput} CROSS JOIN LATERAL (${correlateSql(identity, {
       ...subject,
       partition_no: 'request.partition_no',
       link_consumer: 'request.link_consumer',

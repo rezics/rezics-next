@@ -1,3 +1,4 @@
+import { correlateSql } from '../database/pg-parameters.ts';
 import type { Release } from '@rezics/definitions';
 import type { Source } from '@rezics/definitions/bulk';
 import { admitFilter, FilterError, parseFilter, type FilterDocument } from '@rezics/filter';
@@ -70,22 +71,11 @@ const pairKey = (p: Pick<Pair, 'subject' | 'property' | 'target'>) => [p.subject
 
 // Compose only closed native point statements. Every substitution is a column or a literal
 // owned here. All caller data goes through a single bound JSON parameter.
-function point(statement: { sql: string; params: readonly string[] }, operands: Record<string, string>) {
-  return statement.sql
-    .trim()
-    .replace(/;$/, '')
-    .replace(/\$(\d+)\b/g, (_, index: string) => {
-      const name = statement.params[Number(index) - 1]!;
-      if (!Object.hasOwn(operands, name)) throw new TypeError('Unknown Semantic point operand');
-      return operands[name]!;
-    });
-}
-
 function subjectQuery() {
   return `SELECT k.id, p.write_state='active' AS active, s.*
     FROM jsonb_to_recordset($1::jsonb) AS k(id uuid, route integer, home integer)
     LEFT JOIN core.partition p ON p.partition_no=k.home
-    LEFT JOIN LATERAL (${point(anchor, { route: 'k.route', subject_id: 'k.id', max_bytes: '512' })}) s ON true`;
+    LEFT JOIN LATERAL (${correlateSql(anchor, { route: 'k.route', subject_id: 'k.id', max_bytes: '512' })}) s ON true`;
 }
 
 // One possible witness and one lookahead per domain. Empty means that both native
@@ -93,8 +83,8 @@ function subjectQuery() {
 function pairQuery() {
   function probe(statement: typeof pairCompact | typeof pairWitness, start: string) {
     const operands = { route: 'k.route', subject_id: 'k.subject', property: 'k.property', value: 'k.target' };
-    const first = point(statement, { ...operands, after: start, has_after: 'false' });
-    const second = point(statement, { ...operands, after: 'first_hit.after', has_after: 'true' });
+    const first = correlateSql(statement, { ...operands, after: start, has_after: 'false' });
+    const second = correlateSql(statement, { ...operands, after: 'first_hit.after', has_after: 'true' });
     return `SELECT first_hit.slot_id, first_hit.candidate_id, EXISTS (${second}) AS more FROM (${first}) first_hit`;
   }
   return `SELECT k.*, raw.slot_id AS slot, raw.candidate_id AS candidate, raw.more
@@ -121,7 +111,7 @@ type Selection = Hit & {
 
 function selectionQuery() {
   const at = { route: 'k.route', subject_id: 'k.subject', candidate_id: 'k.candidate', slot_id: 'k.slot' };
-  const recorded = point(provenance, {
+  const recorded = correlateSql(provenance, {
     routes: 'ARRAY[k.route]',
     subjects: 'ARRAY[k.subject]',
     candidates: 'ARRAY[k.candidate]',
@@ -133,10 +123,10 @@ function selectionQuery() {
              r.revision, r.source, r.source_bytes
     FROM jsonb_to_recordset($1::jsonb) AS k(
       route integer, subject uuid, property text, target text, slot uuid, candidate uuid, more boolean)
-    LEFT JOIN LATERAL (${point(slot, at)}) h ON true
-    LEFT JOIN LATERAL (${point(membership, at)}) m ON h.operation='expand'
-    LEFT JOIN LATERAL (${point(privacy, at)}) p ON true
-    LEFT JOIN LATERAL (${point(candidate, { ...at, max_bytes: '4096' })}) c ON true
+    LEFT JOIN LATERAL (${correlateSql(slot, at)}) h ON true
+    LEFT JOIN LATERAL (${correlateSql(membership, at)}) m ON h.operation='expand'
+    LEFT JOIN LATERAL (${correlateSql(privacy, at)}) p ON true
+    LEFT JOIN LATERAL (${correlateSql(candidate, { ...at, max_bytes: '4096' })}) c ON true
     LEFT JOIN LATERAL (${recorded}) r ON true`;
 }
 

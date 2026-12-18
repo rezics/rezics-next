@@ -1,3 +1,4 @@
+import { appendSql } from '../database/pg-parameters.ts';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import canonicalize from 'canonicalize';
@@ -10,7 +11,6 @@ import { publicFigureObservation } from '../rating/public-figure-http.ts';
 import { prepareDirectIdentitySubjectScope } from '../semantic/identity-subject-scope.ts';
 import type { BookGlobalCompanion } from '../semantic/eligibility.ts';
 import { publicBookInputs } from '../semantic/search-public-book-inputs.ts';
-import { appendBookStatement } from './book-page-controls.ts';
 import { publicBookOwners } from './book-owner-query.ts';
 import { singleStatementBookRankParentSql } from './book-rank-window-reader.ts';
 import {
@@ -87,7 +87,7 @@ function publicInputs(ids: readonly string[], positions: readonly string[], keyw
   if (!inputs) return;
   const figures = publicFigureObservation(ids);
   const values: unknown[] = [...inputs.values];
-  const rating = appendBookStatement(values, figures.text, figures.values);
+  const rating = appendSql(values, figures.text, figures.values);
   return {
     values,
     text: `WITH current_inputs AS MATERIALIZED (${inputs.text}),
@@ -410,14 +410,14 @@ export class PublicBookSessions {
         );
         const sample = owners.sample();
         const values: unknown[] = [];
-        const bind = (plan: Plan) => appendBookStatement(values, plan.text, plan.values);
+        const bind = (plan: Plan) => appendSql(values, plan.text, plan.values);
         // One read-only statement snapshot replaces the ordinary multi-statement
         // read-only transaction. No part of this query can issue a command.
         const text = `/* search:public-book-session */
         WITH parent AS MATERIALIZED (${bind({ text: singleStatementBookRankParentSql, values: rank.parentValues })}),
           stock AS MATERIALIZED (${bind(stock)}),
           checked AS MATERIALIZED (SELECT count(*)=1 AS stock_ok, bool_and(fresh) IS TRUE AS fresh,
-            (SELECT covered AND examined=$${values.push(ids.length)}::integer FROM parent) AS parent_ok FROM stock),
+            (SELECT covered AND examined=${bind({ text: '$1::integer', values: [ids.length] })} FROM parent) AS parent_ok FROM stock),
           source AS MATERIALIZED (SELECT (${bind(inputs)}) AS stamp,
             (SELECT row_to_json(tag) FROM (${bind(identity)}) tag) AS keyword
             FROM checked WHERE stock_ok AND parent_ok)

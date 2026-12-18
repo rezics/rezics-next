@@ -1,3 +1,4 @@
+import { appendSql, correlateSql, sqlParameter } from '../database/pg-parameters.ts';
 import { withCompiledPermissionChecks } from '../access/permission.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { currentReadSnapshot } from './read.ts';
@@ -143,11 +144,11 @@ const publicStateBytes = bytes({ visibility: 'taken_down', security_revision: '9
 
 export function subjectDetailEligibilityClockSql() {
   return memoizedValue(subjectDetailEligibilityClockSql, () => {
-    const route = subjectPublicEvidence.params.indexOf('route') + 1;
-    const id = subjectPublicEvidence.params.indexOf('subject_id') + 1;
+    const route = sqlParameter(subjectPublicEvidence, 'route');
+    const id = sqlParameter(subjectPublicEvidence, 'subject_id');
     return `WITH observed AS MATERIALIZED (
       SELECT visibility,security_revision::text AS security_revision,type='schema:Book' AS book
-      FROM semantic.subject WHERE route=$${route}::integer AND subject_id=$${id}::uuid
+      FROM semantic.subject WHERE route=${route}::integer AND subject_id=${id}::uuid
     ) SELECT observed.*,clock_timestamp()::text AS "databaseAt" FROM observed`;
   });
 }
@@ -335,7 +336,7 @@ export function globalReadEligibility(action: GlobalReadAction): ResourceEligibi
 const bookSearchOpeningSql = `SELECT admission.open, context.kind, clock_timestamp()::text AS "databaseAt"
   FROM (${openingAdmission.sql.trim().replace(/;$/, '')}) admission
   LEFT JOIN LATERAL (
-    ${contextPublicEvidence.sql.trim().replace(/;$/, '').replace(/\$1\b/g, '0').replace(/\$2\b/g, '$3')}
+    ${correlateSql(contextPublicEvidence, { route: '0', context_id: '$3' })}
   ) context ON admission.open`;
 
 const bookGlobalReadSql = `SELECT EXISTS (${contextPublicExists.sql.trim().replace(/;$/, '')}) AS active,
@@ -350,11 +351,7 @@ export type BookGlobalCompanion = (
   dispatch: <Row extends Record<string, unknown>>(statement: PublicBookStatement) => Promise<Row>,
 ) => Promise<void>;
 
-const publicAdmissionSql = openingAdmission.sql
-  .trim()
-  .replace(/;$/, '')
-  .replace(/\$1\b/g, '$4')
-  .replace(/\$2\b/g, '$5');
+const publicAdmissionSql = correlateSql(openingAdmission, { groups: '$4', at: '$5' });
 
 async function closePublicBook(
   client: AccessClient,
@@ -368,7 +365,8 @@ async function closePublicBook(
   await close(client, async <Row extends Record<string, unknown>>(projection: PublicBookStatement) => {
     if (used) throw new Error('Book disclosure observation already used');
     used = true;
-    const text = projection.text.replace(/\$(\d+)/g, (_match, index: string) => '$' + (Number(index) + 5));
+    const values: unknown[] = [0, GLOBAL_CONTEXT, deadline, groups, clock().toISOString()];
+    const text = appendSql(values, projection.text, projection.values);
     const {
       rows: [row],
     } = await client.query<{ active: boolean; live: boolean; open: boolean; atMs: number; projection: Row }>({
@@ -378,7 +376,7 @@ async function closePublicBook(
                     SELECT FROM core.partition WHERE partition_no=0 AND write_state='active' AND moved_to IS NULL
                   ) AS open, (SELECT row_to_json(checked) FROM (${text}) checked) AS projection
                   FROM (${bookGlobalReadSql}) access CROSS JOIN (${publicAdmissionSql}) admission`,
-      values: [0, GLOBAL_CONTEXT, deadline, groups, clock().toISOString(), ...projection.values],
+      values,
     });
     if (
       !row ||
