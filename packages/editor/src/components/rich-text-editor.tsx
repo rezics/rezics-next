@@ -45,6 +45,7 @@ import {
   type EditorWorkbenchHandle,
 } from './editor-workbench.tsx';
 import { EditorFindHighlights } from './editor-find.tsx';
+import { editorSpoilers } from './editor-spoilers.ts';
 import { EditorCompositionKeymap } from './editor-composition-keymap.ts';
 import { setEditorCommandPreferences } from './editor-command-preferences.ts';
 import { recordTextReplayBatch, skipProvenTextReplay } from './editor-compact-transaction.ts';
@@ -67,7 +68,7 @@ import type { TableControlLabels } from './editor-upstream/reactjs-tiptap-editor
 import { assertSnapshotSize, editorSnapshot } from './rich-text-editor-snapshot.ts';
 import { EditorGlossaryPasteControl, type GlossaryPasteLabels } from './editor-glossary-paste-control.tsx';
 
-import { richTextEditorLabels, type RichTextEditorLabels } from './editor-labels.ts';
+import { editorCommandLabel, richTextEditorLabels, type RichTextEditorLabels } from './editor-labels.ts';
 import { SelectionMenu } from './editor-selection-menu.tsx';
 import { EditorTouchBar } from './editor-touch-bar.tsx';
 import { TableControls } from './editor-upstream/reactjs-tiptap-editor/table-controls.tsx';
@@ -422,6 +423,7 @@ export function RichTextEditor({
   const controlledKey = useMemo(() => snapshotKey(normalizedValue), [normalizedValue]);
   const editable = !disabled && !readOnly;
   const latest = useRef({
+    readOnly: readOnly && !disabled,
     onChange,
     onBlur,
     onFocus,
@@ -434,6 +436,7 @@ export function RichTextEditor({
     onEditPosition,
   });
   latest.current = {
+    readOnly: readOnly && !disabled,
     onChange,
     onBlur,
     onFocus,
@@ -614,6 +617,10 @@ export function RichTextEditor({
         EditorCompositionKeymap,
         EditorHistory,
         EditorFindHighlights,
+        editorSpoilers(resetEditorHistory, () => ({
+          label: editorCommandLabel(labelsRef.current, 'spoiler'),
+          readOnly: latest.current.readOnly,
+        })),
         ...withMentionView(
           withMediaViews(
             editorExtensions(value.profile, {
