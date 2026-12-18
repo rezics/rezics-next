@@ -302,7 +302,7 @@ test('all locales retain compact honest discovery, exact review links and a priv
   setLocale('en', { reload: false });
 });
 
-test('the composed purchase slot renders localized loading before the private owner mounts', () => {
+test('the optional purchase slot adds no loading row or private data before hydration', () => {
   for (const locale of locales) {
     const client = new QueryClient();
     client.setQueryData(['session'], { state: 'signed-in', subject: 'buyer-a', csrfToken: 'session-a' });
@@ -316,7 +316,8 @@ test('the composed purchase slot renders localized loading before the private ow
         }),
       ),
     );
-    expect(ssr).toContain(m.subject_purchase_pending({}, { locale }));
+    expect(ssr).not.toContain(m.subject_purchase_pending({}, { locale }));
+    expect(ssr).not.toContain(m.subject_purchase_retry({}, { locale }));
     expect(ssr).not.toContain('/entitlements');
     expect(ssr).not.toContain('buyer-a');
     expect(ssr).not.toContain('session-a');

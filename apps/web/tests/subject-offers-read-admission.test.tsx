@@ -30,16 +30,21 @@ const page: SubjectOffersData = {
   projectionState: 'ready',
 };
 const calls: SubjectOffersInput[] = [];
+let currentSignal: AbortSignal;
 let read = async (): Promise<SubjectOffersData> => page;
 mock.module('../src/checkout/subject-offers', () => ({
-  readSubjectOffers: ({ data }: { data: SubjectOffersInput }) => {
+  readSubjectOffers: ({ data, signal }: { data: SubjectOffersInput; signal: AbortSignal }) => {
     calls.push(data);
+    currentSignal = signal;
     return read();
   },
 }));
+const { LoadingFeedbackProvider } = await import('@rezics/ui/loading-feedback');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createRoot } = await import('react-dom/client');
 const { CurrentSubjectOffersRegion: SubjectOffersRegion } = await import('../src/routes/-subject-purchase');
+const { browserObservation } = await import('../src/session/index');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 afterAll(async () => {
@@ -56,10 +61,19 @@ test('current page: local choices emit no reads and retire on equal replacements
   let context = { subjectId: offer.targetSubjectId, subjectType: 'work', locale: 'en' };
   const observe = (state = 'signed-in', subject = 'reader-a') =>
     client.setQueryData(['session'], { state, subject, csrfToken: null });
+  const exposureKey = () => {
+    const viewer = browserObservation(client).getSnapshot();
+    if (viewer.state !== 'signed-in') throw new Error('Missing viewer');
+    return viewerExposureQuery(viewer.observation).queryKey;
+  };
+  const grants = { subject: 'reader-a', admitted: ['purchases'] };
+  const progress = () => host.querySelector('[role="progressbar"]');
   const render = () =>
     root.render(
       <QueryClientProvider client={client}>
-        <SubjectOffersRegion {...context} />
+        <LoadingFeedbackProvider label="Loading">
+          <SubjectOffersRegion {...context} />
+        </LoadingFeedbackProvider>
       </QueryClientProvider>,
     );
   const flush = async (change = () => {}) => {
@@ -91,14 +105,41 @@ test('current page: local choices emit no reads and retire on equal replacements
     expect(rows()).toBe(2);
     expect(calls).toHaveLength(1);
     expect(calls[0]!.credentialMode).toBe('session');
+    const key = client.getQueryCache().findAll({ queryKey: ['subject-offers'] })[0]!.queryKey;
+    const directory = Promise.withResolvers<SubjectOffersData>();
+    read = () => directory.promise;
+    host.querySelector('details')!.open = true;
+    await choose();
+    const focused = host.querySelector('[data-offer-inspection] h2')!;
+    expect(window.document.activeElement).toBe(focused);
+    await flush(() => void client.refetchQueries({ queryKey: key, exact: true }));
+    expect(calls).toHaveLength(2);
+    expect(rows()).toBe(2);
+    expect(window.document.activeElement).toBe(focused);
+    expect(progress()).toBeNull();
+    await flush(() => directory.resolve(page));
+    noSelection();
+    read = async () => page;
     await choose();
     const beforeChoice = calls.length;
+    await flush(() => observe());
+    const exposure = Promise.withResolvers<typeof grants>();
+    await flush(() => {
+      client.setQueryData(exposureKey(), grants);
+      client.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted: [] });
+      void client.fetchQuery({ queryKey: exposureKey(), queryFn: () => exposure.promise });
+    });
+    const inspection = host.querySelector('[data-offer-inspection]');
+    expect(inspection).not.toBeNull();
+    expect(progress()).toBeNull();
+    await flush(() => exposure.resolve({ ...grants, admitted: ['personal_library', 'purchases'] }));
+    expect(host.querySelector('[data-offer-inspection]')).toBe(inspection);
+    expect(calls).toHaveLength(beforeChoice);
     await flush(() => host.querySelector('li button[aria-pressed]')!.click());
     await flush(() => host.querySelectorAll('li button[aria-pressed]')[1]!.click());
     await click(m.subject_choice_compare());
     expect(host.querySelector('[data-offer-comparison]')).not.toBeNull();
     expect(calls).toHaveLength(beforeChoice);
-    const key = client.getQueryCache().findAll({ queryKey: ['subject-offers'] })[0]!.queryKey;
     const equal = client.getQueryData(key);
     await flush(() => client.setQueryData(key, equal));
     noSelection();
@@ -135,11 +176,16 @@ test('current page: local choices emit no reads and retire on equal replacements
     expect(rows()).toBe(0);
     noSelection();
     expect(host.textContent).toContain(m.subject_purchase_unavailable());
-    read = async () => page;
+    const retry = Promise.withResolvers<SubjectOffersData>();
+    read = () => retry.promise;
     await click(m.subject_purchase_retry());
-    await flush();
+    expect(progress()).not.toBeNull();
+    expect(host.textContent).toContain(m.subject_purchase_unavailable());
+    await flush(() => retry.resolve(page));
+    expect(progress()).toBeNull();
     expect(calls.at(-1)!.cursor).toBe('native/+?=#cursor');
     expect(rows()).toBe(2);
+    read = async () => page;
     await click(m.subject_purchase_restart());
     await flush();
     expect(calls.at(-1)!.cursor).toBeUndefined();
@@ -148,7 +194,10 @@ test('current page: local choices emit no reads and retire on equal replacements
         observe('signed-in', 'reader-b');
         observe();
       },
-      () => client.setQueryData(['exposure', 'viewer'], ['reading']),
+      () => {
+        client.setQueryData(exposureKey(), { ...grants, admitted: [] });
+        client.setQueryData(exposureKey(), grants);
+      },
       () =>
         client.setQueryData(['session'], {
           state: 'signed-in',
@@ -165,23 +214,30 @@ test('current page: local choices emit no reads and retire on equal replacements
       },
     ]) {
       await choose();
-      let finish!: (page: SubjectOffersData) => void;
-      read = () =>
-        new Promise((resolve) => {
-          finish = resolve;
-        });
+      const next = Promise.withResolvers<SubjectOffersData>();
+      read = () => next.promise;
       await click(m.subject_purchase_next({}, { locale: context.locale as 'en' | 'fr' }));
-      expect(rows()).toBe(0);
+      const signal = currentSignal;
+      expect(rows()).toBe(2);
+      expect(progress()).not.toBeNull();
+      await flush(() => host.querySelector('li button')!.click());
       noSelection();
       read = async () => page;
       await flush(change);
       await flush();
+      expect(signal.aborted).toBe(true);
+      expect(progress()).toBeNull();
       expect(rows()).toBe(2);
       expect(calls.at(-1)!.cursor).toBeUndefined();
       noSelection();
-      await flush(() => finish({ kind: 'denied', status: 403, code: null }));
+      await flush(() => next.resolve({ kind: 'denied', status: 403, code: null }));
       expect(rows()).toBe(2);
     }
+    const beforeDenial = calls.length;
+    await flush(() => client.setQueryData(exposureKey(), { ...grants, admitted: [] }));
+    expect(rows()).toBe(0);
+    expect(host.querySelector('[data-slot="subject-buy"]')).toBeNull();
+    expect(calls).toHaveLength(beforeDenial);
     await flush(() => observe('unavailable'));
     const before = calls.length;
     expect(rows()).toBe(0);
@@ -193,10 +249,13 @@ test('current page: local choices emit no reads and retire on equal replacements
     expect(calls).toHaveLength(before + 1);
     expect(host.textContent).toContain(m.subject_purchase_denied({}, { locale: 'fr' }));
     expect(calls.every((input) => input.credentialMode === 'session')).toBe(true);
-    read = async () => ({ ...page, offers: [], next: null });
+    const empty = Promise.withResolvers<SubjectOffersData>();
+    read = () => empty.promise;
     await flush(() => observe('signed-out'));
     await flush();
     expect(calls.at(-1)!.credentialMode).toBe('anonymous');
+    expect(host.children).toHaveLength(0);
+    await flush(() => empty.resolve({ ...page, offers: [], next: null }));
     expect(host.textContent).toBe('');
   } finally {
     await act(async () => root.unmount());

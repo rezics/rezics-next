@@ -1,15 +1,21 @@
-import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
+import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
+import { memo, useCallback, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { SubjectPurchaseContext } from '../features/pages/subject-slots';
+import { operationIsAdmitted, type ExposureResult } from '../kernel/exposure';
+import type { ViewerExposure } from '../kernel/viewer-exposure';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, locales } from '../paraglide/runtime.js';
-import type { BrowserSession } from '../session/index';
+import { browserObservation, cachedBrowserSession, type BrowserSession } from '../session/index';
 import { SubjectBuyButton } from './subject-buy-button';
 import { SubjectOfferChoice } from './subject-offer-review';
 import { readSubjectOffers, type SubjectOffersData, type SubjectOffersInput } from './subject-offers';
+
+// Preserve the open inspection when only the network status changes. Actions still check the live page.
+const OfferChoice = memo(SubjectOfferChoice);
 
 export function purchaseHref(path: string, locale: string): string | null {
   const language = locales.find((candidate) => candidate === locale);
@@ -23,41 +29,72 @@ export type SubjectOffersViewer = {
   current?: () => boolean;
 };
 
-/** Cache events retire a read even when React batches an account change away and back. */
+/** Retire in-stack on a changed viewer or purchase gate, including A/B/A within one React update. */
 function useSubjectOffersReadBoundary() {
   const client = useQueryClient();
   const scope = useId();
   const boundary = useMemo(() => {
+    const observation = browserObservation(client);
+    let session = cachedBrowserSession(client);
+    // The site mounts this region only after admitting subject_offers.list.
+    let admitted = true;
     let epoch = 0;
     return {
       snapshot: () => epoch,
+      current: (version: number) => admitted && version === epoch,
       subscribe: (changed: () => void) =>
-        client.getQueryCache().subscribe((event) => {
+        observation.subscribeCache((event) => {
+          if (event.type !== 'updated' && event.type !== 'removed') return;
+          if (event.type === 'updated' && !['success', 'error', 'setState'].includes(event.action.type)) return;
           const key = event.query.queryKey;
-          if (
-            (event.type !== 'updated' && event.type !== 'removed') ||
-            !((key.length === 1 && key[0] === 'session') ||
-              (key[0] === 'exposure' && (key[1] === 'viewer' || key[1] === 'anonymous')))
-          )
-            return;
+          if (key[0] === 'session' && key.length === 1) {
+            const next = cachedBrowserSession(client);
+            if (
+              session.state === next.state &&
+              session.subject === next.subject &&
+              session.csrfToken === next.csrfToken
+            )
+              return;
+            session = next;
+            admitted = true;
+          } else if (key[0] === 'exposure') {
+            const viewer = observation.getSnapshot();
+            const matches =
+              viewer.state === 'signed-in'
+                ? key.length === 4 &&
+                  key[1] === 'viewer' &&
+                  key[2] === viewer.observation.subject &&
+                  key[3] === viewer.observation.id
+                : viewer.state === 'signed-out' && key.length === 2 && key[1] === 'anonymous';
+            if (!matches) return;
+            const source = client.getQueryState<ViewerExposure | ExposureResult>(key);
+            const data = source?.status === 'success' ? source.data : undefined;
+            const next =
+              !!data &&
+              (viewer.state !== 'signed-in' || ('subject' in data && data.subject === viewer.observation.subject)) &&
+              (data.state === undefined || data.state === 'ready') &&
+              operationIsAdmitted('subject_offers.list', data.admitted);
+            if (admitted === next) return;
+            admitted = next;
+          } else return;
           epoch += 1;
           // Cancel before notifying React: late reads cannot enter this mount's cache again.
           const queryKey = ['subject-offers', scope];
           void client.cancelQueries({ queryKey });
           client.removeQueries({ queryKey });
-          changed();
+          observation.publish(changed);
         }),
     };
   }, [client, scope]);
   const epoch = useSyncExternalStore(boundary.subscribe, boundary.snapshot, () => 0);
-  const current = useCallback(() => boundary.snapshot() === epoch, [boundary, epoch]);
+  const current = useCallback(() => boundary.current(epoch), [boundary, epoch]);
   return { scope, epoch, current };
 }
 /** Browser-only and bound to the prepared actor/session, including cancellation of late personal responses. */
 export function subjectOffersQuery(
   input: SubjectOffersInput,
   viewer: SubjectOffersViewer,
-  read: (input: { data: SubjectOffersInput }) => Promise<SubjectOffersData> = readSubjectOffers,
+  read: (input: { data: SubjectOffersInput; signal: AbortSignal }) => Promise<SubjectOffersData> = readSubjectOffers,
 ) {
   return queryOptions({
     queryKey: [
@@ -74,7 +111,7 @@ export function subjectOffersQuery(
     queryFn: async ({ signal }) => {
       signal.throwIfAborted();
       if (viewer.current && !viewer.current()) throw new Error('Subject offers read retired');
-      const page = await read({ data: input });
+      const page = await read({ data: input, signal });
       signal.throwIfAborted();
       if (viewer.current && !viewer.current()) throw new Error('Subject offers read retired');
       return page;
@@ -95,6 +132,7 @@ export function SubjectOffersView({
   channels = [],
   canBuy = true,
   compact = false,
+  busy = false,
   onNext,
   onRestart,
   onRetry,
@@ -107,6 +145,7 @@ export function SubjectOffersView({
   channels?: SubjectPurchaseContext['channels'];
   canBuy?: boolean;
   compact?: boolean;
+  busy?: boolean;
   onNext?: (cursor: string) => void;
   onRestart?: () => void;
   onRetry?: () => void;
@@ -137,22 +176,28 @@ export function SubjectOffersView({
       </Alert>
     ) : null;
   const next = page.kind === 'ready' && page.projectionState === 'ready' ? page.next : null;
-  const retry = page.kind === 'pending' || page.kind === 'unavailable' || preparing ? onRetry : undefined;
+  const retry = page.kind === 'unavailable' || preparing ? onRetry : undefined;
   const controls =
     (next && onNext) || onRestart || retry ? (
       <div className="flex flex-wrap gap-2">
         {next && onNext && (
-          <Button className="ui-control" type="button" variant="outline" onClick={() => onNext(next)}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            aria-disabled={busy}
+            onClick={() => onNext(next)}
+          >
             {m.subject_purchase_next({}, { locale: language })}
           </Button>
         )}
         {onRestart && (
-          <Button className="ui-control" type="button" variant="outline" onClick={onRestart}>
+          <Button className="ui-control" type="button" variant="outline" aria-disabled={busy} onClick={onRestart}>
             {m.subject_purchase_restart({}, { locale: language })}
           </Button>
         )}
         {retry && (
-          <Button className="ui-control" type="button" variant="outline" onClick={retry}>
+          <Button className="ui-control" type="button" variant="outline" aria-disabled={busy} onClick={retry}>
             {m.subject_purchase_retry({}, { locale: language })}
           </Button>
         )}
@@ -160,7 +205,7 @@ export function SubjectOffersView({
     ) : null;
   const buy = (
     <SubjectBuyButton
-      key={pageVersion}
+      key={admitted && canBuy ? pageVersion : undefined}
       locale={language}
       offers={admitted && canBuy ? page.offers : []}
       channels={channels}
@@ -177,7 +222,7 @@ export function SubjectOffersView({
         <h2 id="subject-purchase-heading" className={compact ? 'sr-only' : 'text-lg font-semibold'}>
           {m.subject_purchase_heading({}, { locale: language })}
         </h2>
-        <SubjectOfferChoice page={page} locale={language} version={pageVersion} current={current} origin={origin} />
+        <OfferChoice page={page} locale={language} version={pageVersion} current={current} origin={origin} />
         {controls}
       </section>
     );
@@ -194,7 +239,8 @@ export function SubjectOffersView({
       </div>
     );
   }
-  if (!state && !controls) return buy;
+  // The embedded directory is optional. Preserve external channels without inserting a temporary row.
+  if ((compact && page.kind === 'pending') || (!state && !controls)) return buy;
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {buy}
@@ -213,7 +259,8 @@ function PreparedSubjectOffersRegion({
   viewer: SubjectOffersViewer;
   credentialMode: SubjectOffersInput['credentialMode'];
 }) {
-  const [cursor, setCursor] = useState<string>();
+  const [{ cursor, previous }, setPage] = useState({ cursor: '', previous: '' });
+  const [retrying, setRetrying] = useState(false);
   const client = useQueryClient();
   const options = useMemo(
     () =>
@@ -228,17 +275,21 @@ function PreparedSubjectOffersRegion({
       ),
     [context.subjectId, context.locale, credentialMode, viewer, cursor],
   );
-  const query = useQuery(options);
+  // This component is keyed by the complete read scope. Only the cursor can change in place.
+  const query = useQuery({ ...options, placeholderData: keepPreviousData });
+  const displayedCursor = query.isPlaceholderData ? previous : cursor;
+  const busy = query.fetchStatus !== 'idle';
+  useLoadingFeedback(busy && (query.isPlaceholderData || retrying));
   // Success and removal events retire a received page even when React batches A/B/A.
   // Counting events also covers equal structural sharing and removal/recreation with a reset data count.
   const pageBoundary = useMemo(() => {
     let epoch = 0;
-    const key = JSON.stringify(options.queryKey);
+    const { queryHash } = client.defaultQueryOptions({ queryKey: options.queryKey });
     return {
       snapshot: () => epoch,
       subscribe: (changed: () => void) =>
         client.getQueryCache().subscribe((event) => {
-          if (JSON.stringify(event.query.queryKey) !== key) return;
+          if (event.query.queryHash !== queryHash) return;
           if (event.type !== 'removed' && !(event.type === 'updated' && event.action.type === 'success')) return;
           epoch += 1;
           changed();
@@ -251,11 +302,13 @@ function PreparedSubjectOffersRegion({
     const source = client.getQueryState(options.queryKey);
     return (
       (!viewer.current || viewer.current()) &&
+      !query.isPlaceholderData &&
       source?.status === 'success' &&
+      source.data === query.data &&
       source.fetchStatus === 'idle' &&
       pageBoundary.snapshot() === pageVersion
     );
-  }, [viewer, client, options.queryKey, pageBoundary, pageVersion]);
+  }, [viewer, client, options.queryKey, pageBoundary, pageVersion, query.isPlaceholderData, query.data]);
   useEffect(
     () => () => {
       void client.cancelQueries({ queryKey: options.queryKey, exact: true });
@@ -263,10 +316,15 @@ function PreparedSubjectOffersRegion({
     },
     [client, options],
   );
+  function retry() {
+    if (busy || !viewer.current?.()) return;
+    setRetrying(true);
+    void query.refetch({ cancelRefetch: false }).finally(() => setRetrying(false));
+  }
   return (
     <SubjectOffersView
       page={
-        !viewer.current?.() || query.isFetching
+        !viewer.current?.()
           ? { kind: 'pending' }
           : query.isError
             ? { kind: 'unavailable' }
@@ -276,25 +334,23 @@ function PreparedSubjectOffersRegion({
       channels={context.channels}
       canBuy={credentialMode === 'anonymous' || Boolean(viewer.sessionKey)}
       compact
+      busy={busy}
       pageVersion={pageVersion}
       current={pageCurrent}
       origin={origin}
       onNext={(next) => {
-        if (viewer.current?.()) setCursor(next);
+        if (!busy && pageCurrent()) setPage({ cursor: next, previous: cursor });
       }}
-      {...(cursor || query.data?.kind === 'cursor-error'
+      {...(displayedCursor || query.data?.kind === 'cursor-error'
         ? {
             onRestart: () => {
-              if (viewer.current?.()) {
-                if (cursor) setCursor(undefined);
-                else void query.refetch();
-              }
+              if (busy || !viewer.current?.()) return;
+              if (cursor) setPage({ cursor: '', previous: cursor });
+              else retry();
             },
           }
         : {})}
-      onRetry={() => {
-        if (viewer.current?.()) void query.refetch();
-      }}
+      onRetry={retry}
     />
   );
 }
@@ -315,8 +371,8 @@ export function SubjectOffersRegion({
     }),
     [session.subject, session.csrfToken, scope, epoch, current],
   );
-  if (session.state === 'unknown')
-    return <SubjectOffersView page={{ kind: 'pending' }} locale={context.locale} channels={context.channels} />;
+  if (session.state === 'unknown' || !current())
+    return <SubjectOffersView compact page={{ kind: 'pending' }} locale={context.locale} channels={context.channels} />;
   if (session.state === 'unavailable' || (session.state === 'signed-in' && !session.subject))
     return <SubjectOffersView page={{ kind: 'unavailable' }} locale={context.locale} channels={context.channels} />;
   return (

@@ -1,6 +1,5 @@
 import { lazy, Suspense } from 'react';
 import type { SubjectPurchaseContext, SubjectPurchaseRegions } from '../features/pages/subject-slots';
-import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
 
@@ -28,17 +27,8 @@ export function ExternalSubjectChannels({ channels, locale }: SubjectPurchaseCon
 /** The existing slot uses the installed session producer; checkout receives only its current snapshot. */
 export function CurrentSubjectOffersRegion(context: SubjectPurchaseContext) {
   const session = useSession();
-  const locale = locales.find((value) => value === context.locale);
   return (
-    <Suspense
-      fallback={
-        locale ? (
-          <p role="status" className="mt-6 text-sm text-muted-foreground">
-            {m.subject_purchase_pending({}, { locale })}
-          </p>
-        ) : null
-      }
-    >
+    <Suspense fallback={<ExternalSubjectChannels {...context} />}>
       <SubjectOffersRegion {...context} session={session} />
     </Suspense>
   );

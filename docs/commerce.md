@@ -191,10 +191,17 @@ A healthy signed-in session reads the embedded Subject offer directory without a
 separate mutation credential and explicit terms acceptance. Anonymous visitors use public discovery. Each page,
 retry and restart performs one bounded directory read, preserving native offer order and exact target identities.
 Missing or denied read authority remains distinct from an empty directory; there is no anonymous fallback or
-per-offer entitlement read. Session, Subject, locale and viewer-exposure changes retire previous rows and late replies.
-An exposure-cache update restarts at the first page with a fresh read, including when an account changes away and back
-before rendering. Public inspection reuses the owned captured-term/reference reader and compares at most two deliberate
-operands from one received page. Every replacement clears selection. Page-local Edition/version numbers are reading
+per-offer entitlement read.
+
+Optional discovery leaves the Subject controls in place while loading, including when no offers are found.
+Checking an unchanged session or purchase grant preserves the page and selection. While refreshing offers
+or moving between pages, keep the last rows visible. Only the current settled page can open a native review
+or select offers. Pagination and deliberate retries use the shared progress bar. Background checks stay quiet.
+An account, credential, Subject, locale or purchase grant change retires previous rows and late replies,
+including when access changes away and back before rendering. When access returns, start on the first page.
+
+Public inspection reuses the owned captured-term/reference reader and compares at most two deliberate operands
+from one received page. Every replacement clears selection. Page-local Edition/version numbers are reading
 labels only, never catalogue names or selection keys.
 
 ## VNDB score admission handoff
