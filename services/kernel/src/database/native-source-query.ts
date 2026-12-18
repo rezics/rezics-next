@@ -1,6 +1,11 @@
 import type { PoolClient, QueryConfig } from 'pg';
 import type { StandardQueryV1 } from 'reylo';
 
+/** Keep pg's row parsers or command rowCount while Reylo binds the complete query, including .extend() values. */
+export function nativeQueryValues<Input>(query: StandardQueryV1<Input, unknown, 'postgres'>, input: NoInfer<Input>) {
+  return [...query['~standard'].query.encode(input)];
+}
+
 /** Execute the declared statement inside an already admitted native work plan.
  * Schema analysis belongs to the compiler, rather than an undeclared runtime
  * catalog probe. Reylo still owns parameter binding, wire decoding and result
@@ -17,7 +22,7 @@ export async function nativeSourceQuery<Input, Output>(
   const result = await db.query<(string | null)[]>({
     ...(name ? { name } : typeof transport === 'object' ? { name: transport.name } : {}),
     text: transport === 'compiled' ? statement.text : query.sql,
-    values: [...statement.encode(input)],
+    values: nativeQueryValues(query, input),
     rowMode: 'array',
     types: { getTypeParser: () => (value: string) => value },
   });

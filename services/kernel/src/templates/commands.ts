@@ -7,6 +7,8 @@ import type {
 import { templateKind } from '@rezics/document/templates';
 import { authoritativeTimeValue, runCommand, type CommandAuthorization } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
+import { jsonObjectParameter } from '../database/json.ts';
+import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import type { AccessClient, AccountActor } from '../request/access.ts';
 import { newId, partitionOf } from '../route/route.ts';
 import { getHead, getRevision, home, readTemplate } from './reads.ts';
@@ -40,21 +42,21 @@ async function appendRevision(
   at: string,
 ) {
   const { title, description, tags, subjectIds, language, definition } = draft;
-  await db.query(append.sql, [
-    requireRoute(id),
+  await nativeSourceQuery(db, append, {
+    route: requireRoute(id),
     id,
     revision,
-    author,
+    author_id: author,
     title,
     description,
     tags,
-    subjectIds,
+    subject_ids: subjectIds,
     language,
-    templateKind(definition),
-    definition.format,
-    JSON.stringify(definition),
+    kind: templateKind(definition),
+    format_version: definition.format,
+    definition: jsonObjectParameter(definition),
     at,
-  ]);
+  });
 }
 
 type Advance = Pick<Head, 'latest' | 'published' | 'visibility' | 'retired'>;
@@ -154,15 +156,15 @@ export async function writeTemplate(
       if (input.action === 'create') {
         if (realm && !permission.manage) throw forbidden();
         const id = newId(route);
-        await db.query(create.sql, [
+        await nativeSourceQuery(db, create, {
           route,
           id,
-          actor.accountId,
-          realm,
-          input.source?.id ?? null,
-          input.source?.revision ?? null,
+          owner_id: actor.accountId,
+          realm_id: realm,
+          source_id: input.source?.id ?? null,
+          source_revision: input.source?.revision ?? null,
           at,
-        ]);
+        });
         await appendRevision(db, id, 1, actor.accountId, draft!, at);
         return { value: { id, revision: 1, version: 1 }, events: [event(id)] };
       }
@@ -177,13 +179,13 @@ export async function writeTemplate(
         const selected = await getRevision(db, head, revision, actor.accountId);
         validateDefinition(selected.definition);
         if (input.action === 'use') body = instantiate(selected.definition, input.inputs, { id, transactionId });
-        await db.query(participation.sql, [
+        await nativeSourceQuery(db, participation, {
           route,
           id,
-          actor.accountId,
-          input.action === 'save' ? input.saved : null,
-          input.action === 'use',
-        ]);
+          actor: actor.accountId,
+          save: input.action === 'save' ? input.saved : null,
+          apply: input.action === 'use',
+        });
         return { value: { id, revision, version: editable ? head.version : revision }, events: [event(id, true)] };
       }
       if (!editable) throw denied();
@@ -191,17 +193,17 @@ export async function writeTemplate(
       if (input.action === 'edit') await appendRevision(db, id, next.latest, actor.accountId, draft!, at);
       if (input.action === 'publish')
         validateDefinition((await getRevision(db, head, input.revision, actor.accountId)).definition);
-      const changed = await db.query(advance.sql, [
-        route,
-        id,
-        head.version,
-        next.latest,
-        next.published,
-        next.visibility,
-        next.retired,
-        at,
-        input.action === 'publish',
-      ]);
+      const changed = await db.query(
+        advance.sql,
+        nativeQueryValues(advance, {
+          route,
+          id,
+          version: head.version,
+          ...next,
+          at,
+          publish: input.action === 'publish',
+        }),
+      );
       if (changed.rowCount !== 1) throw conflict();
       return {
         value: { id, revision: input.action === 'publish' ? input.revision : next.latest, version: head.version + 1 },

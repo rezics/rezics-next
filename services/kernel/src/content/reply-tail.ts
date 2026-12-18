@@ -1,3 +1,4 @@
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { routeOf } from '../route/route.ts';
 import type { ReadContext } from './model.ts';
 import {
@@ -25,10 +26,7 @@ export async function locateReplyTail(dependencies: ContentReadDependencies, thr
   const openingId = initial.value.firstPost.id;
   const selected = await snapshot(dependencies, threadId, context, async (client) => {
     const parameters = { route, thread_id: threadId };
-    const { rows } = await client.query<(typeof tail)['~reylo']['element']>(
-      tail.sql,
-      tail.params.map((name) => parameters[name as keyof typeof parameters]),
-    );
+    const rows = await nativeSourceQuery(client, tail, parameters);
     const boundary = rows.at(-1);
     if (!boundary) throw new ContentNotFoundError();
     // A short window normally starts with the opening. If another key sorts before it,

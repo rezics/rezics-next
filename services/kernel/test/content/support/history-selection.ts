@@ -48,11 +48,11 @@ export function expectSelection(records: readonly SqlExecution[], { postId, afte
   expect(selections).toHaveLength(1);
   const args = selections[0]!.parameters;
   expect(Object.fromEntries(pageRevisions.params.map((name, index) => [name, args[index]]))).toEqual({
-    route: routeOf(postId),
+    route: String(routeOf(postId)),
     post_id: postId,
     at: after?.at ?? '-infinity',
     revision_id: after?.id ?? postId,
-    limit: limit + 1,
+    limit: String(limit + 1),
   });
 }
 

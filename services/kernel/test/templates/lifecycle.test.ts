@@ -60,15 +60,19 @@ const detail = (who: string, id: string) => send<TemplateDetail>(who, path + '/'
 test('draft edits, publication selection, withdrawal and source links have separate lifetimes', async () => {
   const { id } = await create();
   const url = path + '/' + id;
+  const created = await detail(author, id);
+  expect(created.history).toMatchObject([{ revision: 1, createdAt: created.updatedAt }]);
   await send(reader, url, undefined, 404);
   await send(reader, path, { action: 'publish', id, revision: 1, visibility: 'public', version: 1 }, 404);
   await send(author, path, { action: 'publish', id, revision: 1, visibility: 'public', version: 1 });
+  const published = await detail(author, id);
   const update = { action: 'edit', id, version: 2, draft: { ...draft, title: 'Private next revision' } };
   await send(author, path, update);
   await send(author, path, update, 409);
   expect(await detail(author, id)).toMatchObject({ version: 3, latest: 2, revision: 2, published: 1 });
   expect(await detail('anonymous', id)).toMatchObject({
     title: draft.title,
+    updatedAt: published.updatedAt,
     revision: 1,
     latest: 1,
     history: [],

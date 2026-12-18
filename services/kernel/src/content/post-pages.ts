@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { routeOf } from '../route/route.ts';
 import page from './page-posts.sql';
 
@@ -37,12 +38,7 @@ export async function pagePostCandidates(
     post_id: after?.id ?? '00000000-0000-0000-0000-000000000000',
     limit: limit + 1,
   };
-  // Execute the typed compiled query directly: run() also probes schema freshness
-  // on a cold call, which would violate this helper's single route-bound seek.
-  const { rows } = await client.query<(typeof page)['~reylo']['element']>(
-    page.sql,
-    page.params.map((name) => parameters[name as keyof typeof parameters]),
-  );
+  const rows = await nativeSourceQuery(client, page, parameters);
   // Preserve PostgreSQL microseconds: rounding these through Date loses seek keys.
   const candidates = rows.slice(0, limit).map((row) => ({ id: row.id, at: row.at! }));
   return { candidates, nextKey: rows.length > limit ? candidates.at(-1)! : null };

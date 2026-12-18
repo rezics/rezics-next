@@ -5,7 +5,7 @@ import membershipSql from '../../src/content/liked-membership.sql';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { assertGrowthAccessPaths, checkGrowth, measure } from '../support/growth.ts';
 import { explainPlanEntries, walkPlanTree, type PlanNode } from '../support/growth-plan-walk.ts';
-import { observeSql } from './support/sql-observer.ts';
+import { observeSql, uuidArrayParameter } from './support/sql-observer.ts';
 import {
   createMembershipGrowthFixture,
   membershipScales,
@@ -33,7 +33,7 @@ async function membership(f: Fixture, ids: readonly string[], actorId = f.actorI
     const execution = observer.records[0]!;
     expect(execution.statement).toBe(membershipSql.sql);
     expect(execution.parameters[membershipSql.params.indexOf('actor_id')]).toBe(actorId);
-    expect(execution.parameters[membershipSql.params.indexOf('target_ids')]).toEqual([...new Set(ids)]);
+    expect(uuidArrayParameter(execution, membershipSql.params, 'target_ids')).toEqual([...new Set(ids)]);
     expect(plans).toHaveLength(1);
     const nodes = [...walkPlanTree(plans[0]!)].map(({ node }) => node);
     const scans = nodes.filter((node) => node['Relation Name'] === 'reaction');
