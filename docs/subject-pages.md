@@ -274,10 +274,12 @@ bounds bytes, cursors and retained windows. Shared Subject wiring adds no View e
 
 ## Read a literary work
 
-Overview, Contents, Reviews and Relations are local book tabs. Show their names without counts.
+Book tabs show Overview, Contents, Categories and Relations in that order without counts. Always keep
+Categories visible, including when the book has no tags or reviews. Group the current book’s disclosed
+concepts by classification property and respect the same spoiler threshold as the preview.
 Switching tabs keeps the URL, title, cover and personal controls in place. Read each panel on demand.
 The standalone Contents, Reviews and Relations pages support direct visits, specific windows and return links.
-They omit the overview tab bar. The secondary views menu offers Editions and the admitted Library destination.
+They omit the overview tab bar. The secondary views menu links to Reviews, Editions and the Library when available.
 A chapter opened from Web carries the public Contents address for that book. A chapter opened inside a
 published volume returns to the exact membership row in the original literary or manga Contents view.
 The hosted chapter body and the reader's own Contents retain their exact addresses.
@@ -317,8 +319,9 @@ Keep the synopsis free of evidence controls. [Sources](#selected-fact-sources) h
 notes, citations, correction advice and sign-in together.
 Use the [shared More and Less pattern](development/feature-design.md#shared-interface-components) for credits
 and tags. Start with three credits. Link to Credits when there are more than eight entries or more than three
-roles and the view is available. Align Follow at the far end of About the author, vertically centered across the
-whole section. Show up to three lines of biography and expand the full text at the same width.
+roles and the view is available. Keep the author portrait, name, counts and Follow on one row. Align Follow
+to the right edge and center it vertically with the portrait. Place the biography below that row at full width.
+Show up to three lines and expand the text without moving the button.
 Use the shared [cover carousel](../packages/ui/README.md#work-shelves) for similar books. Keep the
 recommendation covers slightly shorter than the main book cover on phones and desktops. Load additional
 author and score information for visible books only.
@@ -394,7 +397,7 @@ Decision: Literary facts include the released work form, tag (`schema:keywords`)
 
 Decision: Generic Recipe and software-release templates have no Statements node; the overview projects those released facts from the current anonymous page so visible copy, sharing metadata and JSON-LD stay the same. Anonymous Game work overviews SSR admitted work facts from that same page; edition destinations stay the existing inverse window. SoftwareApplication pages overlay `schema:sameAs` and `schema:url`; Person and Organization keep their existing overviews. Route pages use that same current catalogue release so home TypeList selectors stay admitted.
 
-Decision: Book, Series and Edition Overview share the composition-owned cover, title, synopsis, available rating/review entry and essential facts. Use light/dark neutral surfaces, separators and purposeful whitespace; long prose expands in place. Long memberships, editions and related works belong in existing detailed destinations, with concise Overview links. Never repeat framed cards, action bars or identity headers, and never introduce a native select. Preserve canonical routes and supplied rating populations. Book and manga overviews promote Overview, Contents, Reviews and Relations when offered. Reach other views from More and their contextual links.
+Decision: Book, Series and Edition Overview share the composition-owned cover, title, synopsis, available rating/review entry and essential facts. Use light/dark neutral surfaces, separators and purposeful whitespace; long prose expands in place. Long memberships, editions and related works belong in existing detailed destinations, with concise Overview links. Never repeat framed cards, action bars or identity headers, and never introduce a native select. Preserve canonical routes and supplied rating populations. Book tabs follow the [literary work layout](#read-a-literary-work). Manga overviews promote Overview, Contents, Reviews and Relations when offered. Reach other views from More and their contextual links.
 
 Every supplied membership and Edition window is discoverable in native order within its detailed destination,
 labelled by its released property and direction. Contents appends membership windows on request. Editions retains one Edition

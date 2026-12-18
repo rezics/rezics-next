@@ -389,15 +389,18 @@ nativeTest(
         { width: 1280, height: 900 },
         { width: 390, height: 844 },
       ]) {
-        evidence.stage = `find the exact published Thread from the same Book Reviews tab at ${viewport.width}px`;
+        evidence.stage = `find the exact published Thread on the same Book Reviews page at ${viewport.width}px`;
         await reviewer.setViewportSize(viewport);
         overview.searchParams.set('realm', realm.realmId);
         await openBook(reviewer, overview, book.label);
         const reviewsPath = subjectHref(book.id, book.label, 'en', 'reviews');
-        const beforeTab = reviewer.url();
-        await reviewer.locator('[role="tab"][data-view="reviews"]').click();
-        await reviewer.locator('[role="tabpanel"] [data-slot="review-list"]').waitFor();
-        expect(reviewer.url()).toBe(beforeTab);
+        const more = reviewer.locator('[data-slot="subject-other-views"]');
+        await more.locator(':scope > summary').click();
+        await more.locator('a[data-view="reviews"]').click();
+        await reviewer.waitForURL(
+          (url) => url.pathname === reviewsPath && url.searchParams.get('realm') === realm.realmId,
+        );
+        await reviewer.locator('[data-slot="review-list"]').waitFor();
         const search = reviewer.getByRole('searchbox', { name: 'Search review text', exact: true });
         await search.fill(query);
         evidence.stage = `open the browser's exact filtered Book Reviews row at ${viewport.width}px`;

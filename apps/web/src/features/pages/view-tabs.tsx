@@ -65,7 +65,7 @@ const destinations = {
 
 function destination(
   navigation: ViewNavigation,
-  active: View | 'questions',
+  active: View | 'questions' | 'classification',
   { view, count }: ViewTab,
   placement: keyof typeof destinations,
 ) {
@@ -111,6 +111,13 @@ function readerLinks(tabs: readonly ViewTab[], book: boolean) {
   return [find('overview'), structure, community, book && find('relations')].filter((tab): tab is ViewTab => !!tab);
 }
 
+/** Classification belongs to the book in hand and has no separate composition route. */
+export function bookTabViews(tabs: readonly ViewTab[]) {
+  return (['overview', 'contents', 'classification', 'relations'] as const).filter(
+    (view) => view === 'classification' || tabs.some((tab) => tab.view === view),
+  );
+}
+
 export function ViewTabs({
   active,
   local = false,
@@ -121,7 +128,7 @@ export function ViewTabs({
   shelfType,
   ...navigation
 }: ViewNavigation & {
-  active: View;
+  active: View | 'classification';
   local?: boolean;
   contentsTab?: Ref<HTMLButtonElement>;
   book?: boolean;
@@ -130,8 +137,10 @@ export function ViewTabs({
   workLanguage?: { choices: readonly string[]; current: string; choose(language: string): void };
 }) {
   const { tabs, locale, labels } = navigation;
-  const primary = account ? tabs : readerLinks(tabs, book);
-  const secondary = account ? [] : tabs.filter((tab) => !primary.includes(tab) && (!book || tab.view !== 'details'));
+  const localViews = local ? bookTabViews(tabs) : undefined;
+  const primary = localViews ? [] : account ? tabs : readerLinks(tabs, book);
+  const promoted = new Set<View | 'classification'>(localViews ?? primary.map(({ view }) => view));
+  const secondary = tabs.filter(({ view }) => !promoted.has(view) && (!book || view !== 'details'));
   const activeSecondary = secondary.find(({ view }) => view === active);
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -163,21 +172,23 @@ export function ViewTabs({
           ref={bar}
           className={account || local ? 'min-w-0 flex-1 overflow-x-auto overscroll-x-contain' : 'min-w-0 flex-1'}
         >
-          {local ? (
+          {localViews ? (
             <TabsList
               variant="line"
               aria-label={labels.views}
               className="min-h-11 w-max min-w-full justify-start gap-0 p-0 @lg:min-w-0"
             >
-              {primary.map(({ view }) => (
+              {localViews.map((view) => (
                 <TabsTrigger
                   key={view}
                   ref={view === 'contents' ? contentsTab : undefined}
                   data-view={view}
                   value={view}
-                  className="min-h-11 flex-auto scroll-mt-[var(--shell-header-height,4rem)] rounded-none px-1 text-center text-[13px] whitespace-nowrap text-muted-foreground group-data-horizontal/tabs:after:bottom-0 @sm:px-2 @sm:text-sm @lg:flex-none @lg:px-3"
+                  className="min-h-11 flex-auto scroll-mt-[var(--shell-header-height,4rem)] rounded-none px-0.5 text-center text-xs whitespace-nowrap text-muted-foreground group-data-horizontal/tabs:after:bottom-0 @min-[21rem]:px-1 @min-[21rem]:text-[13px] @sm:px-2 @sm:text-sm @lg:flex-none @lg:px-3"
                 >
-                  {labels.names[view]}
+                  {view === 'classification'
+                    ? m.subject_classification({}, { locale: locale as never })
+                    : labels.names[view]}
                 </TabsTrigger>
               ))}
             </TabsList>

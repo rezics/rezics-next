@@ -10,12 +10,10 @@ import { pageRelationProperties, subjectPageRealm } from './subject-page-summary
 import { subjectRelationsQuery, subjectViewPagesQuery } from './subject-queries';
 import { bookContentsChaptersFragment } from './subject-visit-return';
 import { subjectBody } from './subject-read';
-import { BookReviewsContext } from './subject-community-view';
-import { viewNavigationHref, type ViewNavigation } from './view-tabs';
+import { bookTabViews, viewNavigationHref, type ViewNavigation } from './view-tabs';
 
-const panels = ['contents', 'reviews', 'relations'] as const;
-type Panel = (typeof panels)[number];
-export type BookSelection = 'overview' | Panel | 'chapters';
+export type BookSelection = ReturnType<typeof bookTabViews>[number] | 'chapters';
+type Panel = Extract<BookSelection, 'contents' | 'relations'>;
 type PanelProps = {
   overview: SubjectPageData;
   navigation: ViewNavigation;
@@ -82,7 +80,7 @@ function BookPanel({ overview, navigation, render, view, chapters }: PanelProps 
     view,
     page,
     currentHref: viewNavigationHref(navigation, view) + (chapters ? bookContentsChaptersFragment : ''),
-    detailIdentity: view === 'reviews' ? undefined : subjectBody(result.overview),
+    detailIdentity: subjectBody(result.overview),
     ...(view === 'relations' && definitions.data ? { relations: definitions.data } : {}),
     communityQueryKey: request.queryKey,
     refreshCommunityAdvice: async () => {
@@ -94,7 +92,7 @@ function BookPanel({ overview, navigation, render, view, chapters }: PanelProps 
       {content}
     </RelationEvidenceLink>
   ) : (
-    <BookReviewsContext value={view === 'reviews'}>{content}</BookReviewsContext>
+    content
   );
 }
 
@@ -104,6 +102,7 @@ export function BookOverviewTabs({
   selection,
   select,
   bar,
+  classification,
   children,
   ...panel
 }: Omit<PanelProps, 'navigation'> & {
@@ -111,33 +110,33 @@ export function BookOverviewTabs({
   selection: BookSelection;
   select(value: BookSelection): void;
   bar: ReactNode;
+  classification: ReactNode;
   children: ReactNode;
 }) {
   if (!navigation) return <>{children}</>;
+  const views = bookTabViews(navigation.tabs);
   const active = selection === 'chapters' ? 'contents' : selection;
   return (
     <Tabs
-      className="min-w-0 gap-8"
+      className="min-h-[calc(100svh-var(--shell-header-height,4rem))] min-w-0 gap-8"
       value={active}
       onValueChange={(value) => {
-        const next = value === 'overview' ? value : panels.find((view) => view === value);
+        const next = views.find((view) => view === value);
         if (next) select(next);
       }}
     >
       {bar}
-      <TabsContent className="min-w-0 text-base" value="overview">
-        <div className="flex min-w-0 flex-col gap-8">{children}</div>
-      </TabsContent>
-      {panels.map(
-        (view) =>
-          navigation.tabs.some((tab) => tab.view === view) && (
-            <TabsContent key={view} className="min-w-0 text-base" value={view}>
-              {active === view && (
-                <BookPanel {...panel} navigation={navigation} view={view} chapters={selection === 'chapters'} />
-              )}
-            </TabsContent>
-          ),
-      )}
+      {views.map((view) => (
+        <TabsContent key={view} className="min-w-0 text-base" value={view}>
+          {view === 'overview' ? (
+            <div className="flex min-w-0 flex-col gap-8">{children}</div>
+          ) : view === 'classification' ? (
+            classification
+          ) : active === view ? (
+            <BookPanel {...panel} navigation={navigation} view={view} chapters={selection === 'chapters'} />
+          ) : null}
+        </TabsContent>
+      ))}
     </Tabs>
   );
 }

@@ -309,8 +309,18 @@ export const TabNavigationInteraction: Story = {
     await expect(lead.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect(bar.querySelector('[data-view="details"]')).toBeNull();
     await expect(bar.querySelectorAll('[role="tab"] [data-slot="count"]')).toHaveLength(0);
-    for (const view of ['contents', 'reviews', 'relations', 'overview'] as const) {
+    await expect(bar.querySelector('[role="tab"][data-view="reviews"]')).toBeNull();
+    await expect(bar.querySelector('a[data-view="reviews"]')).toHaveAttribute(
+      'href',
+      expect.stringContaining('/reviews'),
+    );
+    for (const view of ['contents', 'classification', 'relations', 'overview'] as const) {
       await visit(context, view);
+      if (view === 'classification') {
+        const panel = context.canvasElement.querySelector('[data-slot="subject-concept-tags"]')!;
+        await expect(panel.querySelector('[data-tag-action="browse"]')).toBeVisible();
+        await expect(context.canvasElement.querySelectorAll('#work-tags')).toHaveLength(1);
+      }
       if (view === 'relations') {
         await waitFor(() =>
           expect(

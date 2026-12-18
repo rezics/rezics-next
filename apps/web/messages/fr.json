@@ -14736,6 +14736,7 @@
   "subject_choice_unknown_editions": "La correspondance historique d’au moins une offre est inconnue. Les conditions d’Édition ou de version manquantes ne peuvent pas être complétées à partir de l’autre offre.",
   "subject_choice_version_difference": "Une révision de contenu correspondante ne s’applique qu’avec son Édition. Le SHA-256 est comparé séparément.",
   "subject_choice_version_label": "Révision de contenu proposée",
+  "subject_classification": "Catégories",
   "subject_classification_assessment": "Évaluer la classification",
   "subject_classification_assessment_absent": "Vous n’avez pas évalué cette association.",
   "subject_classification_assessment_as_of": "Au {date}",

@@ -14736,6 +14736,7 @@
   "subject_choice_unknown_editions": "少なくとも1件のオファーは、過去の対応関係が不明です。不足しているエディションやバージョンの条件は、もう一方のオファーからは補えません。",
   "subject_choice_version_difference": "コンテンツの改訂の一致は、そのエディションと一緒の場合にだけ当てはまります。SHA-256 は別に比較します。",
   "subject_choice_version_label": "オファーのコンテンツ改訂",
+  "subject_classification": "分類",
   "subject_classification_assessment": "分類を評価",
   "subject_classification_assessment_absent": "この関連付けはまだ評価していません。",
   "subject_classification_assessment_as_of": "{date} 時点",

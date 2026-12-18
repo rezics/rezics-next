@@ -13,6 +13,7 @@ export function WorkTagReading({
   spoilerThreshold,
   currentHref,
   previewHref,
+  classification,
   standalone,
   realm,
 }: WorkTagReadingProps) {
@@ -46,6 +47,7 @@ export function WorkTagReading({
       key={model.sourceKey}
       model={model}
       previewHref={previewHref}
+      classification={classification}
       standalone={standalone}
       related={related}
       definitions={definitions}

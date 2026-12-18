@@ -14736,6 +14736,7 @@
   "subject_choice_unknown_editions": "At least one offer's historical mapping is unknown. Missing Edition or version terms cannot be filled from the other offer.",
   "subject_choice_version_difference": "A matching content revision applies only together with its Edition. The SHA-256 is compared separately.",
   "subject_choice_version_label": "Offered content revision",
+  "subject_classification": "Categories",
   "subject_classification_assessment": "Assess classification",
   "subject_classification_assessment_absent": "You have not assessed this association.",
   "subject_classification_assessment_as_of": "As of {date}",

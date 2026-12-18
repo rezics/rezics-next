@@ -1377,7 +1377,8 @@ export function SubjectPage({
   const [selection, setSelection] = useState<{ scope: string; value: BookSelection; request: number }>();
   const selected =
     selection?.scope === bookScope &&
-    viewNavigation?.tabs.some((tab) => tab.view === (selection.value === 'chapters' ? 'contents' : selection.value))
+    (selection.value === 'classification' ||
+      viewNavigation?.tabs.some((tab) => tab.view === (selection.value === 'chapters' ? 'contents' : selection.value)))
       ? selection.value
       : 'overview';
   const select = (value: BookSelection) =>
@@ -1423,22 +1424,33 @@ export function SubjectPage({
     />
   );
   const tagDestination = bookTop && viewHref('details');
-  const overviewTags = (
-    <>
-      {read && !page.account && (showcaseWork || page.catalogue?.state === 'released') && (
-        <SubjectConceptTags
-          previewHref={tagDestination ? `${tagDestination}#work-tags` : undefined}
-          subject={read.subject}
-          related={read.related}
-          definitions={subjectCatalogueTagDefinitions(read.subject, page.catalogue)}
-          locale={locale}
-          {...(realm !== undefined ? { realm } : {})}
-          {...(currentHref !== undefined ? { currentHref } : {})}
-          spoilerThreshold={(reader ?? defaultReader).spoilerLevel}
-        />
-      )}
-    </>
+  const tagProps =
+    read && !page.account && (showcaseWork || page.catalogue?.state === 'released')
+      ? {
+          subject: read.subject,
+          related: read.related,
+          definitions: subjectCatalogueTagDefinitions(read.subject, page.catalogue),
+          locale,
+          realm,
+          spoilerThreshold: (reader ?? defaultReader).spoilerLevel,
+        }
+      : undefined;
+  const overviewTags = tagProps && (
+    <SubjectConceptTags
+      {...tagProps}
+      previewHref={tagDestination ? `${tagDestination}#work-tags` : undefined}
+      currentHref={currentHref}
+    />
   );
+  const classification =
+    bookTop &&
+    (tagProps ? (
+      <SubjectConceptTags {...tagProps} classification currentHref={tagDestination || currentHref} />
+    ) : (
+      <p role="status" className="text-sm text-muted-foreground">
+        {m.subject_work_tags_unavailable({}, { locale: locale as never })}
+      </p>
+    ));
   const bookLead = bookParts
     ? {
         creditsHref: viewHref('credits'),
@@ -1890,6 +1902,7 @@ export function SubjectPage({
                     overview={page}
                     navigation={bookTop ? viewNavigation : undefined}
                     bar={bar}
+                    classification={classification}
                     selection={selected}
                     select={select}
                     render={(panel) => (
