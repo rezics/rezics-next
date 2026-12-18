@@ -1,5 +1,5 @@
 import { Type } from 'typebox';
-import { jsonParameter } from '../database/json.ts';
+import { jsonObjectParameter } from '../database/json.ts';
 import { memoizedValue } from '../memoized.ts';
 import type { PoolClient } from 'pg';
 import { BatchReferenceSchema, SourceSchema } from '@rezics/definitions/bulk';
@@ -156,8 +156,8 @@ export async function appendImportedField(
     revision: input.revision,
     body: Buffer.from(document.canonicalBytes),
     body_sha256: Buffer.from(document.sha256, 'hex'),
-    source: jsonParameter(input.source),
-    rights: jsonParameter(input.rights),
+    source: jsonObjectParameter(input.source),
+    rights: jsonObjectParameter(input.rights),
     language: input.language,
   });
   return { id, digest: document.sha256 };

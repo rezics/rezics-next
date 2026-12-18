@@ -29,7 +29,7 @@ export function createShelfHeads(): ShelfHeads {
   return {
     async ensure(write, subjectId) {
       const input = parameters(write, subjectId);
-      return ensureHead().run({ query: write.client.query.bind(write.client) }, input);
+      return ensureHead().run(write.client, input);
     },
   };
 }
@@ -39,7 +39,7 @@ export function createProgressActivity(): ProgressActivity {
   return {
     async touch(write, touch) {
       const input = { ...parameters(write, touch.subjectId), time: touch.time, completed: touch.completed };
-      const client = { query: write.client.query.bind(write.client) };
+      const client = write.client;
       await touchHead().run(client, input);
       // READ COMMITTED needs a fresh statement snapshot after waiting for an entry writer's head lock.
       await raiseEntry().run(client, input);

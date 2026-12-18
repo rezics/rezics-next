@@ -65,15 +65,14 @@ export function createShelfFinishedDescReader(): ShelfDateReader {
         subject_id: after?.subjectId ?? accountId,
         take: query.limit + 1,
       };
-      const bound = { query: client.query.bind(client) };
       const rows =
         query.state === null
           ? query.typeId === null
-            ? await all.run(bound, parameters)
-            : await type.run(bound, { ...parameters, type_id: query.typeId })
+            ? await all.run(client, parameters)
+            : await type.run(client, { ...parameters, type_id: query.typeId })
           : query.typeId === null
-            ? await state.run(bound, { ...parameters, state: query.state })
-            : await stateType.run(bound, { ...parameters, state: query.state, type_id: query.typeId });
+            ? await state.run(client, { ...parameters, state: query.state })
+            : await stateType.run(client, { ...parameters, state: query.state, type_id: query.typeId });
       const entries: ShelfDateRows['entries'] = rows.slice(0, query.limit).map((row) => {
         if (row.createdAt === null || row.updatedAt === null || row.lastActivityAt === null)
           throw new Error('Shelf dates must be backfilled before serving');

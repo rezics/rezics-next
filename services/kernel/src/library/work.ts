@@ -25,10 +25,12 @@ export function registerLibraryWork(context: WorkContext, maintenance?: ShelfMai
     async (collectionId: string, after: string): Promise<string | null> => {
       // The route/Collection/subject index bounds this seek, including tombstoned Collections.
       const subjects = await withConnection(pool, (connection) =>
-        memberSubjects.run(
-          { query: connection.query.bind(connection) },
-          { route: requireRoute(collectionId), collection_id: collectionId, after, limit: PAGE_SIZE },
-        ),
+        memberSubjects.run(connection, {
+          route: requireRoute(collectionId),
+          collection_id: collectionId,
+          after,
+          limit: PAGE_SIZE,
+        }),
       );
       // Release the Collection connection before entering any subject partition command.
       // A retry repeats the whole page against current source truth; completed syncs are no-ops.

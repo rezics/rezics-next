@@ -209,7 +209,7 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
           : undefined;
         return readSubjectSummaries(
           {
-            client: { query: pool.query.bind(pool) },
+            client: pool,
             pool,
             routeKey,
             deadline,

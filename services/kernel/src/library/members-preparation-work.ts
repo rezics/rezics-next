@@ -335,7 +335,7 @@ async function associateSelectedPreparation(tx: OperationalTransaction, locator:
       detail: 'Members selected execution coordinates are unavailable',
     });
   const associated = await selected.run(tx, { ...exactKey(locator), workflow_id: workflow, function_id: functionId });
-  if (associated.length !== 1)
+  if (!associated)
     throw new ProblemError('dependency_unavailable', {
       detail: 'Members native selected association differs from the current invocation',
     });
@@ -380,7 +380,7 @@ async function applyPreparationAdvance(
     (!result.exhausted && result.subjects.length === 0 && result.checkpoint === state.checkpoint)
   )
     throw new Error('Invalid ordered preparation advance');
-  const [applied] = await apply.run(tx, {
+  const applied = await apply.run(tx, {
     ...exactKey(locator),
     version: state.version,
     at: nativeTime(tx),
@@ -455,10 +455,10 @@ async function cleanupEpisode(deps: Dependencies, locator: PreparationLocator): 
         const time = commandTime(tx);
         if (!time) throw new TypeError('Missing cleanup native time');
         const exact = { ...key, collection_id: locator.collectionId, episode_id: locator.episodeId };
-        const [retired] = await cleanup.run(tx, { ...exact, at: authoritativeTimeValue(time) });
+        const retired = await cleanup.run(tx, { ...exact, at: authoritativeTimeValue(time) });
         if (!retired?.retired) return;
         const removed = await drainResults.run(tx, exact);
-        const [drained] = await drainHeader.run(tx, exact);
+        const drained = await drainHeader.run(tx, exact);
         if (!drained) {
           if (!removed.length) throw new Error('Retired preparation cleanup made no progress');
           await continueEpisode(tx, locator, `cleanup:${removed.at(-1)!.subjectId}`, true);

@@ -14,7 +14,7 @@ export async function lockErasureFence(
   client: CommandTransaction | PoolClient,
   accountId: string,
 ): Promise<string | null> {
-  return (await lock.run(client, key(accountId)))?.closed_at ?? null;
+  return lock.run(client, key(accountId));
 }
 
 /** Closes the account-local locator fence at the first content participant step. */

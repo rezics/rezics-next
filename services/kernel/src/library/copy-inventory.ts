@@ -18,10 +18,6 @@ import type { CopyInventoryChoice, CopyInventoryFacet, CopyInventory, CopyInvent
 export type { CopyInventoryChoice, CopyInventoryFacet, CopyInventory, CopyInventoryValue } from './contract/index.ts';
 export type CopyInventorySnapshot = Readonly<{ digest: string; release: Release }> | null;
 
-function queryClient(client: Pick<PoolClient, 'query'>) {
-  return { query: client.query.bind(client) };
-}
-
 /** Bounded distinct value seeks; the owner home remains the caller's already admitted transaction. */
 export async function readCopyInventoryValues(
   client: Pick<PoolClient, 'query'>,
@@ -33,7 +29,7 @@ export async function readCopyInventoryValues(
     account_id: accountId,
     limit: COPY_FILTER_OPTION_QUERY_LIMIT,
   });
-  const rows = await plan.run(queryClient(client));
+  const rows = await plan.run(client);
   // The generated UNION type marks these outputs nullable; both seeds exclude
   // null IDs and copy_id is a required native column.
   return rows.map((row) => ({

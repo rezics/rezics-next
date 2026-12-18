@@ -302,15 +302,12 @@ export function createLabelConsolidationReview(deps: {
           }
           const tuple = { route, accountId: actor.accountId, subjectId: item.subjectId };
           const source = assignment(await readStoredLabelAssignment(client, { ...tuple, labelId: sourceId }));
-          const rows = await reservations.run(
-            { query: client.query.bind(client) },
-            {
-              route,
-              account_id: actor.accountId,
-              subject_id: item.subjectId,
-              label_id: input.targetLabelId,
-            },
-          );
+          const rows = await reservations.run(client, {
+            route,
+            account_id: actor.accountId,
+            subject_id: item.subjectId,
+            label_id: input.targetLabelId,
+          });
           const target = assignment(rows.find((row) => row.desired));
           let outcome: LabelConsolidationReviewItem['outcome'];
           if (!source) outcome = 'missing';
@@ -319,14 +316,11 @@ export function createLabelConsolidationReview(deps: {
           else if (target?.effective) outcome = 'already_on_target';
           else {
             const reserved = rows.filter((row) => !row.desired);
-            const states = await parents.run(
-              { query: client.query.bind(client) },
-              {
-                route,
-                account_id: actor.accountId,
-                label_ids: reserved.map((row) => row.labelId),
-              },
-            );
+            const states = await parents.run(client, {
+              route,
+              account_id: actor.accountId,
+              label_ids: reserved.map((row) => row.labelId),
+            });
             // Native assign can reuse at most ONE reservation whose parent is actually deleted.
             // An absent parent is not a reclaim witness, and reads never reclaim or renew expiry.
             const canAssign = reserved.length < 32 || states.some((parent) => !parent.live);

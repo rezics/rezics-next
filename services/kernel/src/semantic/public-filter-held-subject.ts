@@ -525,5 +525,5 @@ async function advanceFrontier(db: PoolClient, page: Page, step: Step, recheckAf
     next_ordinal: step.complete ? 0 : page.ordinal + 1,
     after_writer: recheckAfterWriter,
   });
-  if (changed.length !== 1) return pending(page.firstHome);
+  if (!changed) return pending(page.firstHome);
 }

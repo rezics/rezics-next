@@ -49,10 +49,12 @@ export const readShelfSummary = async (
   typeId: string | null,
   generationId = EMPTY_SHELF_GENERATION,
 ): Promise<ShelfSummary> => {
-  const rows = await summaryRows.run(
-    { query: client.query.bind(client) },
-    { route, account_id: accountId, type_id: typeId, generation_id: generationId },
-  );
+  const rows = await summaryRows.run(client, {
+    route,
+    account_id: accountId,
+    type_id: typeId,
+    generation_id: generationId,
+  });
   const tabs = Object.fromEntries(
     ['all', ...ENTRY_STATES, 'collections'].map((tab) => [tab, { total: 0, shown: 0 }]),
   ) as ShelfSummary['tabs'];
@@ -78,16 +80,13 @@ export const readShelfFacets = async (
   byteBudget: number,
   generationId = EMPTY_SHELF_GENERATION,
 ): Promise<Awaited<ReturnType<ShelfFacetReader['types']>>> => {
-  const rows = await facetRows.run(
-    { query: client.query.bind(client) },
-    {
-      route,
-      account_id: accountId,
-      generation_id: generationId,
-      after: after ?? EMPTY_SHELF_GENERATION,
-      take: limit + 1,
-    },
-  );
+  const rows = await facetRows.run(client, {
+    route,
+    account_id: accountId,
+    generation_id: generationId,
+    after: after ?? EMPTY_SHELF_GENERATION,
+    take: limit + 1,
+  });
   // Missing dictionary evidence invalidates the page, including a discovered lookahead key.
   if (rows.some((row) => row.jsonBytes === null))
     throw new (ShelfReadUnavailableError())('complete private type dictionary');
@@ -106,15 +105,12 @@ export const readShelfFacets = async (
   const values =
     selected.length === 0
       ? []
-      : await valueRows.run(
-          { query: client.query.bind(client) },
-          {
-            route,
-            account_id: accountId,
-            generation_id: generationId,
-            type_ids: selected.map((row) => row.typeId),
-          },
-        );
+      : await valueRows.run(client, {
+          route,
+          account_id: accountId,
+          generation_id: generationId,
+          type_ids: selected.map((row) => row.typeId),
+        });
   const dictionary = new Map(values.map((row) => [row.typeId, row.type]));
   const types = selected.map((row) => {
     const type = dictionary.get(row.typeId);

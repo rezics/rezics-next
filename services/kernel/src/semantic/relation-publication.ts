@@ -218,7 +218,7 @@ export async function recordRelationPublication(
       }),
     ),
   };
-  const rows = await recordPublication.run(tx, {
+  const recorded = await recordPublication.run(tx, {
     partition,
     route: routeOf(subject)!,
     subject,
@@ -227,7 +227,7 @@ export async function recordRelationPublication(
     dirty_keys: changes.length,
     origin_input: originInput,
   });
-  if (rows.length) return { publication_id: transactionId, slot_id: slot };
+  if (recorded !== null) return { publication_id: transactionId, slot_id: slot };
 }
 
 /** Reopen the exact original envelope's continuation from its owning partition. */
@@ -407,7 +407,7 @@ async function stepRelationWithdrawal(
   const expected = work.withdrawal as RelationWithdrawal | null;
   async function save(next: RelationWithdrawal | null, completed: string | null, receipt: WithdrawalReceipt | null) {
     const result = await runCommand(pool, { partition: attempt.partition }, async (tx) => {
-      const rows = await checkpointWithdrawal.run(tx, {
+      const saved = await checkpointWithdrawal.run(tx, {
         ...attemptInput(attempt),
         phase: work.phase,
         withdrawn: work.withdrawn_candidates,
@@ -416,7 +416,7 @@ async function stepRelationWithdrawal(
         completed,
         receipt,
       });
-      if (!rows.length) return noEffect(false);
+      if (!saved) return noEffect(false);
       return { value: true, events: [publicationProgress(attempt)] };
     });
     return result.value;
@@ -640,7 +640,7 @@ export async function planRelationRepairPage(
       last = context;
     }
   }
-  return (await planRepair.run(tx, { ...attemptInput(attempt), previous, page })).length > 0;
+  return (await planRepair.run(tx, { ...attemptInput(attempt), previous, page })) !== null;
 }
 
 async function planRelationPublication(
@@ -686,7 +686,7 @@ export async function checkpointRelationPublication(
   after: string,
 ): Promise<boolean> {
   requirePublicationHome(tx, attempt);
-  return (await checkpointPublication.run(tx, { ...attemptInput(attempt), previous, after })).length > 0;
+  return (await checkpointPublication.run(tx, { ...attemptInput(attempt), previous, after })) !== null;
 }
 
 /** Commit at most one receiving page and record its actual native command coordinates at the source. */

@@ -60,7 +60,6 @@ type StatementRow = NonNullable<Awaited<ReturnType<typeof statementRead.run>>>;
 type Client = Pick<PoolClient, 'query'>;
 export type PayoutPage = { cursor: string | null; limit: number };
 class Unchanged extends Error {}
-const queryClient = (client: Client): Client => ({ query: client.query.bind(client) });
 const notFound = () => new ProblemError('not_found');
 function money(value: string | bigint): number {
   const result = Number(value);
@@ -99,14 +98,14 @@ async function ownAccount(pool: Pool, actor: Actor, check: AccessCheck): Promise
   if (actor.kind !== 'account') throw notFound();
   const route = routeOf(actor.accountId);
   if (route === null || !(await withConnection(pool, check))) throw notFound();
-  const current = await readAccount(queryClient(pool), route, actor.accountId);
+  const current = await readAccount(pool, route, actor.accountId);
   if (!current || current.state === 'deleted') throw notFound();
   return { route, id: actor.accountId };
 }
 export async function readPayoutStatement(pool: Pool, actor: Actor, id: string, check: AccessCheck) {
   const owner = await ownAccount(pool, actor, check);
   if (routeOf(id) !== owner.route) throw notFound();
-  const row = await statementRead.run(queryClient(pool), { route: owner.route, id });
+  const row = await statementRead.run(pool, { route: owner.route, id });
   if (!row || row.creatorAccountId !== owner.id) throw notFound();
   return statement(row);
 }
@@ -151,13 +150,13 @@ async function readPage<T>(
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     try {
       if (!(await check(client))) throw notFound();
-      const current = await readAccount(queryClient(client), route, owner.id);
+      const current = await readAccount(client, route, owner.id);
       if (!current || current.state === 'deleted') throw notFound();
       const partition = await readPartition(client, partitionOf(route));
       if (epoch !== null && epoch !== partition?.epoch) throw new ProblemError('stale_cursor');
       if (statementId !== null) {
         if (routeOf(statementId) !== route) throw notFound();
-        const row = await statementRead.run(queryClient(client), { route, id: statementId });
+        const row = await statementRead.run(client, { route, id: statementId });
         if (!row || row.creatorAccountId !== owner.id) throw notFound();
       }
       const { rows, last } = await read(client, owner, after, count);
@@ -183,7 +182,7 @@ export async function listPayoutStatements(
   page: PayoutPage,
 ) {
   const result = await readPage(pool, tokens, actor, check, page, null, async (client, owner, after, count) => {
-    const rows = await statementList.run(queryClient(client), {
+    const rows = await statementList.run(client, {
       route: owner.route,
       creator: owner.id,
       after: after ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff',
@@ -202,7 +201,7 @@ export async function listPayoutLines(
   page: PayoutPage,
 ) {
   const result = await readPage(pool, tokens, actor, check, page, id, async (client, owner, after, count) => {
-    const rows = await linesRead.run(queryClient(client), {
+    const rows = await linesRead.run(client, {
       route: owner.route,
       id,
       after: after ?? '',

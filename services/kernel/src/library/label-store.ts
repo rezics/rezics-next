@@ -65,10 +65,6 @@ export function personalLabelPrefixEnd(prefix: string): string | null {
   return null;
 }
 
-function queryClient(client: Client): Client {
-  return { query: client.query.bind(client) };
-}
-
 function asRecord(
   row: Omit<LabelRecord, 'createdAt' | 'updatedAt'> & { createdAt: string | null; updatedAt: string | null },
 ): LabelRecord {
@@ -80,15 +76,6 @@ function asRecord(
     deletedAt: row.deletedAt === null ? null : new Date(row.deletedAt).toISOString(),
     purgeAfter: row.purgeAfter === null ? null : new Date(row.purgeAfter).toISOString(),
   };
-}
-
-type ReadResult = Awaited<ReturnType<typeof readLabel.run>>;
-type ReadRow = NonNullable<ReadResult extends readonly (infer Row)[] ? Row : ReadResult>;
-
-/** A unique point may be one row or a one-element array; UNION ALL and RETURNING are arrays. */
-function firstRow(result: ReadResult): ReadRow | undefined {
-  if (result == null) return;
-  return (Array.isArray(result) ? result[0] : result) as ReadRow;
 }
 
 export async function insertPersonalLabel(
@@ -115,12 +102,9 @@ export async function insertPersonalLabel(
     time: context.time,
   });
   const plan = operation.leaves[0]!;
-  const rows = await executeLabelOperation(operation, () =>
-    executeLabelSql(plan, (operands) =>
-      insertLabel.run(queryClient(client), operands as Parameters<typeof insertLabel.run>[1]),
-    ),
+  const row = await executeLabelOperation(operation, () =>
+    executeLabelSql(plan, (operands) => insertLabel.run(client, operands as Parameters<typeof insertLabel.run>[1])),
   );
-  const row = rows[0];
   if (!row) throw new Error('Personal label insert returned no row');
   return asRecord(row);
 }
@@ -153,8 +137,7 @@ export async function readPersonalLabel(
     },
     outputRows: 1,
   });
-  const result = await executeLabelSql(plan, (operands) => readLabel.run(queryClient(client), operands));
-  const row = firstRow(result);
+  const row = await executeLabelSql(plan, (operands) => readLabel.run(client, operands));
   if (!row || (!includeDeleted && row.deletedAt !== null)) return null;
   return asRecord(row);
 }
@@ -181,9 +164,7 @@ export async function renamePersonalLabel(
   });
   const plan = operation.leaves[0]!;
   const rows = await executeLabelOperation(operation, () =>
-    executeLabelSql(plan, (operands) =>
-      renameLabel.run(queryClient(client), operands as Parameters<typeof renameLabel.run>[1]),
-    ),
+    executeLabelSql(plan, (operands) => renameLabel.run(client, operands as Parameters<typeof renameLabel.run>[1])),
   );
   return rows[0] ? asRecord(rows[0]) : null;
 }
@@ -208,12 +189,12 @@ async function lifecycle(
     includeRead: false,
   });
   const plan = operation.leaves[0]!;
-  const rows = await executeLabelOperation(operation, () =>
+  const row = await executeLabelOperation(operation, () =>
     executeLabelSql(plan, (operands) =>
-      lifecycleLabel.run(queryClient(client), operands as Parameters<typeof lifecycleLabel.run>[1]),
+      lifecycleLabel.run(client, operands as Parameters<typeof lifecycleLabel.run>[1]),
     ),
   );
-  return rows[0] ? asRecord(rows[0]) : null;
+  return row ? asRecord(row) : null;
 }
 
 export async function deletePersonalLabel(

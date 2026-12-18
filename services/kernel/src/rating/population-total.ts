@@ -191,7 +191,7 @@ async function receive(pool: Pool, item: Address, capabilities?: RatingCapabilit
         sum_delta: delta.sum,
         check_epoch: delta.questionId === STANDARD_QUESTION_ID || item.populationId !== GLOBAL_CONTEXT.id,
       });
-      if (!updated.length)
+      if (updated === null)
         throw new Error('Rating population total shard unavailable or arithmetic exceeded its bound');
     }
     await tx.query(

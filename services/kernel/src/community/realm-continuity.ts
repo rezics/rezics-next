@@ -91,7 +91,7 @@ export async function applyRealmOwnershipSuccession(
     throw new ProblemError('dependency_unavailable', { detail: 'Native Realm erasure succession is not applied.' });
   const route = routeOf(source.realmId);
   if (route === null) throw new RealmInputError();
-  const [row] = await applySuccession.run(tx, {
+  const row = await applySuccession.run(tx, {
     route,
     realm: source.realmId,
     state: applied.state,

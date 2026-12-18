@@ -75,7 +75,7 @@ test('exact authored tuple stores physical NULL and an exact idempotent generati
     await tx.query('BEGIN');
     expect(await lock.run(tx, input)).toMatchObject({ recorded: false, body_is_null: false });
     expect(await purge.run(tx, input)).toEqual({ id: field.stored.id });
-    expect(await bind.run(tx, input)).toEqual([{ document_id: field.stored.id }]);
+    expect(await bind.run(tx, input)).toEqual({ document_id: field.stored.id });
     expect(await lock.run(tx, input)).toMatchObject({
       recorded: true,
       same_source: true,
@@ -109,7 +109,7 @@ test('Content SQL refuses another authored tuple and exposes a stored generation
     ]) {
       expect(await lock.run(tx, { ...input, ...mismatch })).toBeNull();
       expect(await purge.run(tx, { ...input, ...mismatch })).toBeNull();
-      expect(await bind.run(tx, { ...input, ...mismatch })).toEqual([]);
+      expect(await bind.run(tx, { ...input, ...mismatch })).toBeNull();
     }
     expect((await readAuthoredField(tx, field.route, field.stored.id))?.body).toEqual(field.stored.body);
     await purge.run(tx, input);

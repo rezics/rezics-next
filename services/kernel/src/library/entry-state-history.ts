@@ -37,7 +37,7 @@ export async function captureEntryStateChange(
     changedAt: string;
   },
 ): Promise<void> {
-  const rows = await append.run(client, {
+  const row = await append.run(client, {
     ...key(input),
     prior_revision: input.priorRevision,
     revision: input.revision,
@@ -49,7 +49,7 @@ export async function captureEntryStateChange(
     command_kind: input.commandKind,
     changed_at: input.changedAt,
   });
-  if (rows.length !== 1) throw new Error('Entry state history capture did not insert one change');
+  if (row.revision !== input.revision) throw new Error('Entry state history captured an unexpected revision');
   const removed = await prune.run(client, {
     route: input.route,
     account_id: input.accountId,

@@ -67,7 +67,7 @@ async function observeChangedHomes(client: PoolClient, consumer: string, previou
     readObservation['~standard'].query.text,
     'search_freshness_observation_v2',
   );
-  const [row] = await readObservation.run(transport, {
+  const row = await readObservation.run(transport, {
     consumer,
     snapshot: previous?.snapshot ?? '',
     revision: previous?.revision ?? '',
@@ -97,7 +97,8 @@ async function observeChangedHomes(client: PoolClient, consumer: string, previou
   }
   const freshness = freshnessAt(new Date(row.now), pending.size, oldest === Infinity ? null : new Date(oldest));
   // An insert can fill a hole without moving the head or checkpoint.
-  const cut = missing ? undefined : { snapshot: row.snapshot, revision: row.revision, pending };
+  const cut =
+    missing || row.revision === null ? undefined : { snapshot: row.snapshot, revision: row.revision, pending };
   return { freshness, cut };
 }
 

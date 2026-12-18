@@ -1545,16 +1545,16 @@ export function createSearchWriterGuard(options: {
   }
   function publicationQueries(tx: CommandTransaction, context: PublicFilterConsumerContext): CommandTransaction {
     // Local SQL helpers may span several waits. Native receipt readers still receive the original tx.
-    return {
-      query: new Proxy(tx.query, {
-        async apply(query, _receiver, args) {
-          publicationDeadline(context);
-          const result: unknown = await Reflect.apply(query, tx, args);
-          publicationDeadline(context);
-          return result;
-        },
-      }),
-    };
+    const guarded = Object.create(tx) as CommandTransaction;
+    guarded.query = new Proxy(tx.query, {
+      async apply(query, _receiver, args) {
+        publicationDeadline(context);
+        const result: unknown = await Reflect.apply(query, tx, args);
+        publicationDeadline(context);
+        return result;
+      },
+    });
+    return guarded;
   }
   async function publicationPhysical(
     value: Readonly<{ consumer: PublicFilterConsumer }>,

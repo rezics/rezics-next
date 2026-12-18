@@ -914,7 +914,7 @@ export function createWorkflowApprovals<Config extends WorkflowApprovalConfig>(c
           },
         },
         async (tx, command) => {
-          const rows = await approvalInsert.run(tx, {
+          const row = await approvalInsert.run(tx, {
             route,
             approval_id: approvalId,
             actor_id: actor.accountId,
@@ -930,7 +930,6 @@ export function createWorkflowApprovals<Config extends WorkflowApprovalConfig>(c
             evidence_expires_at: new Date(evidenceDeadline).toISOString(),
             transaction_id: command.transactionId,
           });
-          const row = rows[0];
           requireAllowed(row);
           const value = {
             reference: seal(config.referenceKeys, APPROVAL_REFERENCE_PURPOSE, {
@@ -1101,7 +1100,7 @@ export function createWorkflowApprovals<Config extends WorkflowApprovalConfig>(c
             at: authoritativeTimeValue(command.time),
             transaction_id: command.transactionId,
           });
-          requireAllowed(consumed[0]);
+          requireAllowed(consumed);
           return {
             value: { receiptId: row.approvalId, expiresAt: row.expiresAt, subjectEpoch: operation.subjectEpoch },
             events: [

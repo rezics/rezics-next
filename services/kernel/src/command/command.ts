@@ -1,3 +1,4 @@
+import { transactionQueries } from '../database/transaction-queries.ts';
 import { hasSubjectOpening, subjectOpening, openAfterReceiptLookup } from './subject-opening.ts';
 import {
   IndirectSubjectBirth,
@@ -429,9 +430,7 @@ async function mintTime(
   const parameters = { at: configuredTime(clock) };
   const row = dispatch
     ? (await dispatch.control('time', () => client.query<{ at: string }>(COMMAND_DISPATCH_TIME_SQL))).rows[0]
-    : compiled
-      ? await runCompiledCommandControl(client, readTime, parameters)
-      : await readTime.run(client, parameters);
+    : await nativeSourceQuery(client, readTime, parameters, compiled ? 'compiled' : undefined);
   return retainTime(row);
 }
 
@@ -585,14 +584,7 @@ async function runCompiledCommandControl<Input, Output>(
   query: StandardQueryV1<Input, Output, 'postgres'> & { readonly sql: string },
   input: Input,
 ): Promise<Output> {
-  const statement = query['~standard'].query;
-  const result = await client.query<(string | null)[]>({
-    text: statement.text,
-    values: [...statement.encode(input)],
-    rowMode: 'array',
-    types: { getTypeParser: () => (value: string) => value },
-  });
-  return statement.decode(result.rows);
+  return nativeSourceQuery(client, query, input, 'compiled');
 }
 async function boundedRead<T>(client: PoolClient, deadline: number, read: () => Promise<T>): Promise<T> {
   await client.query('BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY');
@@ -1077,14 +1069,14 @@ async function executeCommand<T>(
         if (prepareBeforeBegin) {
           commandPhase('command_overhead');
           try {
-            await prepareBeforeBegin({ query: client.query.bind(client) });
+            await prepareBeforeBegin(transactionQueries(client));
           } catch (error) {
             preparationFailed = true;
             throw error;
           }
         }
         commandPhase('transaction_body');
-        const tx: CommandTransaction = { query: client.query.bind(client) };
+        const tx: CommandTransaction = transactionQueries(client);
         if (publisher) {
           const query = tx.query;
           tx.query = new Proxy(query, {
@@ -1403,12 +1395,10 @@ async function executeCommand<T>(
             await authorization!.finalize!(tx, attempt, evidence);
             await runCallbacks();
           }
-          const row =
-            orderedFence ??
-            (noEffect
-              ? await (dispatch ? dispatch.control('noEffectFence', noEffectFence) : noEffectFence())
-              : await (dispatch ? dispatch.control('eventFence', eventFence) : eventFence()));
-          if (row.length === 0) {
+          const row = noEffect
+            ? await (dispatch ? dispatch.control('noEffectFence', noEffectFence) : noEffectFence())
+            : (orderedFence ?? (await (dispatch ? dispatch.control('eventFence', eventFence) : eventFence())))[0];
+          if (!row) {
             if (dispatch || singleAttempt.getStore()) throw new CommandUnavailableError('contention', partition);
             receiptOwners.delete(tx);
             try {
@@ -1434,17 +1424,17 @@ async function executeCommand<T>(
               principal: options.receipt.principal,
               kind: options.receipt.kind,
               storageKey: receipt.key as string,
-              position: BigInt(row[0]!.position),
+              position: BigInt(row.position),
             });
           if (dispatch)
-            await dispatch.control('finalize', () => finalizeCommandRecordSources(tx, BigInt(row[0]!.position)));
-          else await finalizeCommandRecordSources(tx, BigInt(row[0]!.position));
+            await dispatch.control('finalize', () => finalizeCommandRecordSources(tx, BigInt(row.position)));
+          else await finalizeCommandRecordSources(tx, BigInt(row.position));
           if (publisher) {
             await publisher.store(
               client,
               {
-                epoch: row[0]!.epoch,
-                position: row[0]!.position,
+                epoch: row.epoch,
+                position: row.position,
                 transactionId,
               },
               value,
@@ -1456,16 +1446,16 @@ async function executeCommand<T>(
           if (projection && !projection.reservation)
             projection.attempted = Object.freeze({
               transactionId,
-              epoch: row[0]!.epoch,
-              position: BigInt(row[0]!.position),
+              epoch: row.epoch,
+              position: BigInt(row.position),
             });
           else if (projection?.confirms)
             projection.settlement = Object.freeze({
               kind: 'settlement',
               partition,
               transactionId,
-              epoch: row[0]!.epoch,
-              through: BigInt(row[0]!.position),
+              epoch: row.epoch,
+              through: BigInt(row.position),
             });
           await measureCommandPhase('commit', () =>
             dispatch ? dispatch.control('commit', () => client.query('COMMIT')) : commit(!noEffect || receipt !== null),
@@ -1474,8 +1464,8 @@ async function executeCommand<T>(
           return {
             value,
             partition,
-            epoch: row[0]!.epoch,
-            position: BigInt(row[0]!.position),
+            epoch: row.epoch,
+            position: BigInt(row.position),
             transactionId,
             replayed: false,
           };

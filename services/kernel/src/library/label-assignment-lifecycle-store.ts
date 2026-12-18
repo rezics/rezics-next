@@ -30,8 +30,7 @@ export type PrivateLabelAssignment = Tuple & {
   purgeAfter: string | null;
   transactionId: string;
 };
-type ReadResult = Awaited<ReturnType<typeof read.run>>;
-type Observed = NonNullable<ReadResult extends readonly (infer Row)[] ? Row : ReadResult>;
+type Observed = NonNullable<Awaited<ReturnType<typeof read.run>>>;
 export type UnassignStoredLabelAssignmentResult =
   | { kind: 'applied'; assignment: PrivateLabelAssignment }
   | { kind: 'not_found' | 'stale' | 'migration_required' };
@@ -47,11 +46,6 @@ function timestamp(value: string): string {
   const iso = new Date(value).toISOString();
   const submillisecond = value.match(/\.(\d+)/)?.[1]?.slice(3) ?? '';
   return /[1-9]/.test(submillisecond) ? iso.replace('Z', `${submillisecond}Z`) : iso;
-}
-
-function firstObserved(result: ReadResult): Observed | undefined {
-  if (result == null) return;
-  return (Array.isArray(result) ? result[0] : result) as Observed;
 }
 
 function record(row: Omit<Observed, 'identityMatches' | 'started' | 'expired'>): PrivateLabelAssignment {
@@ -74,7 +68,6 @@ function record(row: Omit<Observed, 'identityMatches' | 'started' | 'expired'>):
 
 /** Exact owner tuple only. The supplied client and caller own the real SERIALIZABLE transaction. */
 export async function readStoredLabelAssignment(client: Client, input: Tuple): Promise<PrivateLabelAssignment | null> {
-  const db = { query: client.query.bind(client) };
   const operands = { ...parameters(input), assignment_id: null, time: null };
   const plan = labelSqlPlan('assignment.read', read.sql, operands, {
     candidateKeys: 1,
@@ -100,7 +93,7 @@ export async function readStoredLabelAssignment(client: Client, input: Tuple): P
     },
     outputRows: 1,
   });
-  const row = firstObserved(await executeLabelSql(plan, (input) => read.run(db, input)));
+  const row = await executeLabelSql(plan, (input) => read.run(client, input));
   return row ? record(row) : null;
 }
 
@@ -123,7 +116,6 @@ async function observe(client: Client, input: Expected, context: Context, expect
     );
     if (parent.rows[0]?.revision !== expectedLabelRevision) return { row: null, parentChanged: true as const };
   }
-  const db = { query: client.query.bind(client) };
   const readInput = { ...parameters(input), assignment_id: input.assignmentId, time: context.time };
   const output = {
     route: 65_535,
@@ -150,7 +142,7 @@ async function observe(client: Client, input: Expected, context: Context, expect
     output,
     outputRows: 1,
   });
-  const identified = firstObserved(await executeLabelSql(identityPlan, (operands) => identityRead.run(db, operands)));
+  const identified = await executeLabelSql(identityPlan, (operands) => identityRead.run(client, operands));
   if (identified) return { row: identified, parentChanged: false as const };
   const tuplePlan = labelSqlPlan('assignment.observe-tuple-fallback', read.sql, readInput, {
     candidateKeys: 1,
@@ -160,8 +152,8 @@ async function observe(client: Client, input: Expected, context: Context, expect
     output,
     outputRows: 1,
   });
-  const fallback = firstObserved(await executeLabelSql(tuplePlan, (operands) => read.run(db, operands)));
-  return { row: fallback ?? null, parentChanged: false as const };
+  const fallback = await executeLabelSql(tuplePlan, (operands) => read.run(client, operands));
+  return { row: fallback, parentChanged: false as const };
 }
 
 async function unassignStoredLabelAssignmentInOperation(
@@ -231,11 +223,9 @@ async function unassignStoredLabelAssignmentInOperation(
     },
     outputRows: 1,
   });
-  const rows = await executeLabelSql(unassignPlan, (operands) =>
-    unassign.run({ query: client.query.bind(client) }, operands),
-  );
-  if (!rows[0]) throw new TypeError('Label assignment unassign lost its guarded observation');
-  return { kind: 'applied', assignment: record(rows[0]) };
+  const removed = await executeLabelSql(unassignPlan, (operands) => unassign.run(client, operands));
+  if (!removed) throw new TypeError('Label assignment unassign lost its guarded observation');
+  return { kind: 'applied', assignment: record(removed) };
 }
 
 async function restoreStoredLabelAssignmentInOperation(

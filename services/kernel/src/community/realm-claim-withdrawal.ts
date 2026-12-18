@@ -143,14 +143,14 @@ export function withdrawRealmClaim(
         orphaned: claim.orphaned_at,
         requested: claim.requested_at,
       });
-      if (!changed?.withdrawn_at) throw conflict();
+      if (!changed) throw conflict();
       const value: RealmClaimWithdrawal = {
         realmId,
         requestId,
         state: 'withdrawn',
         orphanedAt: claim.orphaned_at,
         requestedAt: claim.requested_at,
-        withdrawnAt: changed.withdrawn_at,
+        withdrawnAt: changed,
       };
       return {
         value,

@@ -155,14 +155,14 @@ export async function bootstrapGovernance(pool: Pool, accountId: string): Promis
   for (let conflict = 0; conflict < 3; conflict++) {
     try {
       await runCommand(pool, { partition: 0, deadline, authorization }, async (tx, { transactionId }) => {
-        const rows = await install.run(tx, {
+        const installed = await install.run(tx, {
           route: PLATFORM_RESOURCE.route,
           resource_id: PLATFORM_RESOURCE.id,
           account_id: accountId,
           role: PLATFORM_GOVERNANCE_ROLE,
           transaction_id: transactionId,
         });
-        if (rows.length !== 1) throw new BootstrapGovernanceUnavailableError();
+        if (!installed) throw new BootstrapGovernanceUnavailableError();
         return {
           value,
           events: [

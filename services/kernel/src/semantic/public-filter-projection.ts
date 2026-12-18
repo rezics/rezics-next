@@ -773,7 +773,7 @@ async function readPublicIdentities(
         complete = false;
         continue;
       }
-      const currentHead = { partition, epoch: result.owner.epoch, position: BigInt(result.privacy.position) };
+      const currentHead = { partition, epoch: result.owner.epoch, position: BigInt(result.privacy) };
       const priorHead = heads.get(partition);
       if (priorHead && (priorHead.epoch !== currentHead.epoch || priorHead.position !== currentHead.position)) {
         complete = false;
@@ -1720,7 +1720,7 @@ async function saveBuild(
       owner.epoch !== observation.epoch ||
       owner.position < observation.position ||
       !privacy ||
-      BigInt(privacy.position) !== privacyPosition ||
+      BigInt(privacy) !== privacyPosition ||
       !sameSource(expected, current)
     ) {
       await client.query('ROLLBACK');
@@ -1921,9 +1921,7 @@ async function produceProjection(
         if (!subject.selection_ready) return unready('owner_pending', cost);
         if (!subject.current_revision || !subject.currentRelease) return unready('metadata_missing', cost);
         const privacy = root
-          ? root.privacy_position !== null
-            ? { position: root.privacy_position }
-            : null
+          ? root.privacy_position
           : await nativeSourceQuery(client, readPrivacyHead, { partition_no: partition });
         if (!privacy) return unready('metadata_missing', cost);
         const time = rootTime ?? (await mintReadTime(client, config.clock, config.pool));
@@ -1948,10 +1946,7 @@ async function produceProjection(
             BigInt(build.generation) !== request.frontier.generation)
         )
           return { status: 'changed', frontier: request.frontier, cost };
-        if (
-          build &&
-          (!observationMatches(build, subject, owner.epoch, privacy.position) || build.terminal_id.length === 0)
-        )
+        if (build && (!observationMatches(build, subject, owner.epoch, privacy) || build.terminal_id.length === 0))
           return { status: 'changed', frontier: request.frontier!, cost };
 
         const probed = root?.probed_heads ?? 0;
@@ -2011,7 +2006,7 @@ async function produceProjection(
           owner,
           subject,
           meaning,
-          privacyPosition: privacy.position,
+          privacyPosition: privacy,
           time,
           build,
           rows: selected,
@@ -2353,7 +2348,7 @@ async function produceProjection(
       const currentHead = {
         partition: home,
         epoch: result.owner.epoch,
-        position: BigInt(result.privacy.position),
+        position: BigInt(result.privacy),
       };
       const priorHead = identities.heads.get(home);
       if (priorHead && (priorHead.epoch !== currentHead.epoch || priorHead.position !== currentHead.position))
@@ -2435,7 +2430,7 @@ async function produceProjection(
         currentSource.owner.writeState !== 'active' ||
         currentSource.owner.epoch !== snapshot.owner.epoch ||
         !currentSource.privacy ||
-        BigInt(currentSource.privacy.position) !== BigInt(snapshot.privacyPosition) ||
+        BigInt(currentSource.privacy) !== BigInt(snapshot.privacyPosition) ||
         !sameSource(snapshot.subject, currentSource.subject)
       )
         return request.frontier

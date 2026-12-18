@@ -34,19 +34,16 @@ function createReader(direction: ShelfDirection): ShelfPriorityReader {
       )
         throw new TypeError('Invalid priority shelf seek');
 
-      const rows = await statement.run(
-        { query: client.query.bind(client) },
-        {
-          route,
-          account_id: accountId,
-          state: query.state,
-          type_id: query.typeId,
-          has_after: after !== null,
-          after_priority: after?.key ? Number(after.key) : null,
-          after_subject_id: after?.subjectId ?? accountId,
-          limit: query.limit + 1,
-        },
-      );
+      const rows = await statement.run(client, {
+        route,
+        account_id: accountId,
+        state: query.state,
+        type_id: query.typeId,
+        has_after: after !== null,
+        after_priority: after?.key ? Number(after.key) : null,
+        after_subject_id: after?.subjectId ?? accountId,
+        limit: query.limit + 1,
+      });
       const entries: ShelfPriorityRows['entries'] = rows.slice(0, query.limit).map((row) => {
         if (
           row.state === null ||

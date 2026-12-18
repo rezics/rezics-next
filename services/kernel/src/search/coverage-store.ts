@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import type { Json } from 'reylo';
+import { requireJsonObject } from '../database/json.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
 import { subjectIndexName } from './indices.ts';
 import { subjectConsumer } from './consumer-name.ts';
@@ -181,8 +182,8 @@ export function createCoverageStore(pool: Pool): CoverageStore {
       const result = promotion
         ? await promoteHome.run(client, {
             ...key,
-            verified: json(next.verified)!,
-            covered_through: json(next.coveredThrough)!,
+            verified: requireJsonObject(json(next.verified)),
+            covered_through: requireJsonObject(json(next.coveredThrough)),
           })
         : await writeHome.run(client, {
             ...key,

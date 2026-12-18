@@ -117,7 +117,7 @@ export function createReinstatementCommands(config: { pool: Pool; access: Access
         },
         async (tx, { transactionId }) => {
           const receiptId = derivedId(PLATFORM_RESOURCE.id, `${transactionId}:reinstatement`, route);
-          const [restored] = await reinstateStatement.run(tx, {
+          const restored = await reinstateStatement.run(tx, {
             route,
             account_id: input.accountId,
             transaction_id: transactionId,

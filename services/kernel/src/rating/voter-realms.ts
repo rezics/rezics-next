@@ -39,12 +39,11 @@ async function deleteAndPromote(
   transitionId: string,
 ): Promise<VoterRealmJob | null> {
   await deleteRealm.run(tx, parameters(input));
-  const promoted = await promoteRealm.run(tx, {
+  const row = await promoteRealm.run(tx, {
     route: input.route,
     voter_id: input.voterId,
     transition_id: transitionId,
   });
-  const row = promoted[0];
   return row
     ? { voterId: input.voterId, realmId: row.realmId, transitionId: row.transitionId, direction: 'adding' }
     : null;

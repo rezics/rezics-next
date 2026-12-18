@@ -152,7 +152,7 @@ export async function readRevisionDetail(
   ];
   if (targets.length > 256) throw new SubjectNotFoundError();
   const redirects = await withReadTransaction(pool, async (client) => {
-    const states = await loadRelated({ query: client.query.bind(client) }, targets);
+    const states = await loadRelated(client, targets);
     return new Map(targets.map((id) => [id, states.get(id)?.redirect ?? null]));
   });
   const terminals = [...new Set([...redirects.values()].filter((id): id is string => id !== null))];
@@ -189,9 +189,8 @@ export async function readRevisionDetail(
       ).size
     )
       throw new SubjectNotFoundError();
-    const relatedClient = { query: client.query.bind(client) };
-    const states = await loadRelated(relatedClient, targets);
-    const terminalStates = await loadRelated(relatedClient, terminals);
+    const states = await loadRelated(client, targets);
+    const terminalStates = await loadRelated(client, terminals);
     for (const [id, check] of related) {
       const state = states.get(id) ?? terminalStates.get(id);
       if (state?.visibility !== 'visible' || !(await check(client))) throw new SubjectNotFoundError();

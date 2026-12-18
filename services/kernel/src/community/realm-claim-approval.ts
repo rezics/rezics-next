@@ -124,7 +124,7 @@ export async function applyRealmClaimApproval(
     requested: source.requestedAt,
     at,
   });
-  if (!approved?.approved_at) throw conflict();
+  if (!approved) throw conflict();
   sources.delete(source);
   return {
     realmId: source.realmId,
@@ -132,6 +132,6 @@ export async function applyRealmClaimApproval(
     claimantAccountId: source.claimantAccountId,
     state: 'owned',
     orphanedAt: source.orphanedAt,
-    approvedAt: approved.approved_at,
+    approvedAt: approved,
   };
 }

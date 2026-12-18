@@ -119,7 +119,7 @@ export function createSessionRevocationCommands(config: { pool: Pool; access: Ac
         },
         async (tx, { transactionId }) => {
           const receiptId = derivedId(PLATFORM_RESOURCE.id, `${transactionId}:revocation`, route);
-          const [fenced] = await revokeStatement.run(tx, {
+          const fenced = await revokeStatement.run(tx, {
             route,
             account_id: input.accountId,
             receipt_id: receiptId,

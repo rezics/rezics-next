@@ -41,13 +41,10 @@ export async function readBuiltinStateReference(
   client: Client,
   input: Readonly<{ route: number; collectionId: string }>,
 ): Promise<BuiltinStateReference | null> {
-  const row = await read.run(
-    { query: client.query.bind(client) },
-    {
-      route: input.route,
-      collection_id: input.collectionId,
-    },
-  );
+  const row = await read.run(client, {
+    route: input.route,
+    collection_id: input.collectionId,
+  });
   return row ? reference(row) : null;
 }
 
@@ -66,21 +63,18 @@ export async function bindBuiltinStateReference(
     stateId: input.stateId,
   } as const;
   const collectionId = builtinCollectionId(input.accountId, key);
-  const rows = await bind.run(
-    { query: client.query.bind(client) },
-    {
-      route: routeOf(input.accountId)!,
-      collection_id: collectionId,
-      account_id: input.accountId,
-      subject_id: input.subjectId,
-      source_revision: input.sourceRevision,
-      source_transaction_id: input.sourceTransactionId,
-      release_digest: input.releaseDigest,
-      profile_id: input.profileId,
-      state_set_id: input.stateSetId,
-      state_id: input.stateId,
-    },
-  );
+  const rows = await bind.run(client, {
+    route: routeOf(input.accountId)!,
+    collection_id: collectionId,
+    account_id: input.accountId,
+    subject_id: input.subjectId,
+    source_revision: input.sourceRevision,
+    source_transaction_id: input.sourceTransactionId,
+    release_digest: input.releaseDigest,
+    profile_id: input.profileId,
+    state_set_id: input.stateSetId,
+    state_id: input.stateId,
+  });
   return rows[0] ? reference(rows[0]) : null;
 }
 
@@ -89,15 +83,12 @@ export async function unbindBuiltinStateReference(
   client: Client,
   input: Witness & Readonly<{ route: number }>,
 ): Promise<boolean> {
-  const row = await unbind.run(
-    { query: client.query.bind(client) },
-    {
-      route: input.route,
-      account_id: input.accountId,
-      subject_id: input.subjectId,
-      source_revision: input.sourceRevision,
-      source_transaction_id: input.sourceTransactionId,
-    },
-  );
+  const row = await unbind.run(client, {
+    route: input.route,
+    account_id: input.accountId,
+    subject_id: input.subjectId,
+    source_revision: input.sourceRevision,
+    source_transaction_id: input.sourceTransactionId,
+  });
   return row?.removed === true;
 }

@@ -1,3 +1,4 @@
+import { transactionQueries } from '../database/transaction-queries.ts';
 import type { Pool, PoolClient } from 'pg';
 import { fenceOperationalAccount } from '../access/account-share.ts';
 import { AccessUnavailableError, classifyUnavailability, CommandUnavailableError } from '../access/unavailable.ts';
@@ -19,7 +20,7 @@ import { enterCommandGate } from './gate.ts';
 import fence from './operational-fence.sql';
 import type { SelectedExecutionPhase, WorkExecutionOriginal } from './execution-contract.ts';
 
-declare const operational: unique symbol;
+const operational = Symbol('operational');
 export type OperationalTransaction = Pick<PoolClient, 'query'> & { readonly [operational]: true };
 type CommonOptions = {
   partition: number;
@@ -222,7 +223,8 @@ export async function runOperationalTransaction<T>(
             },
           });
           // Access deadline clients inherit this object and shadow its query method.
-          const tx = (selected ? Object.freeze({ query }) : { query }) as OperationalTransaction;
+          const transport = { ...transactionQueries(client), query, [operational]: true } as const;
+          const tx: OperationalTransaction = selected ? Object.freeze(transport) : transport;
           await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
           try {
             return await withOperationalAttempt(tx, attempt, async () => {

@@ -18,7 +18,6 @@ import erasurePage from './erasure-money-observation-page.sql';
 import erasureDelete from './erasure-money-observation-delete.sql';
 
 type Client = Pick<PoolClient, 'query'>;
-const queryClient = (client: Client): Client => ({ query: client.query.bind(client) });
 export const moneyEconomicsHash = (value: string): string => createHash('sha256').update(value).digest('hex');
 
 function recordedStripeUnit(value: unknown): StripeMoneyUnit | null {
@@ -191,7 +190,7 @@ export async function appendCheckoutMoneyObservations(
 ) {
   const observations = checkoutMoneyObservations(snapshot, order);
   if (!observations.length) return [];
-  return insert.run(queryClient(client), {
+  return insert.run(client, {
     route,
     order_id: order.id,
     buyer: order.buyerAccountId,
@@ -210,7 +209,7 @@ export async function interpretedTransactions(
 ): Promise<StripeTransaction[]> {
   assertTransactionBound(transactions);
   if (!transactions.length) return [];
-  const rows = await read.run(queryClient(client), {
+  const rows = await read.run(client, {
     route,
     order_id: orderId,
     objects: transactions.map(({ id }) => ({ id, context: 'balance_transaction' })),
@@ -247,7 +246,7 @@ export async function checkoutIntegrationMoney(
   amountTaxMinor: number;
 }> | null> {
   if (!order.checkoutSessionId) return null;
-  const rows = await read.run(queryClient(client), {
+  const rows = await read.run(client, {
     route,
     order_id: order.id,
     objects: [{ id: order.checkoutSessionId, context: 'checkout.integration' }],

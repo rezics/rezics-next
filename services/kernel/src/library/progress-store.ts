@@ -96,10 +96,6 @@ const MODES = new Set<ProgressMode>(['scalar_amount', 'cursor_position', 'comple
 const UNITS = new Set<string>(['page', 'chapter', 'episode', 'volume', 'minute', 'percent']);
 const STATES = new Set<ProgressState>(['active', 'completed', 'abandoned', 'retired']);
 
-function queryClient(client: Client): Client {
-  return { query: client.query.bind(client) };
-}
-
 function iso(value: string): string {
   return new Date(value).toISOString();
 }
@@ -273,7 +269,7 @@ export async function insertSession(
       amount: null,
       total: measure.total,
     })),
-  }).run(queryClient(client));
+  }).run(client);
   if (!row) throw new Error('Library session insert returned no row');
   if (meaningDescriptors?.length) {
     if (!acceptedPin) throw new TypeError('Accepted progress meaning requires a profile pin');
@@ -298,7 +294,7 @@ export async function insertSession(
 }
 
 export async function readSession(client: Client, route: number, sessionId: string): Promise<ProgressSession | null> {
-  const row = await sessionReadPlan({ route, session_id: sessionId }).run(queryClient(client));
+  const row = await sessionReadPlan({ route, session_id: sessionId }).run(client);
   if (row && decodeLibraryProfilePin(row.libraryProfilePin) === null) {
     await consumeSessionWork('legacy-profile', sessionProfileMigrationWork(route, row.accountId), () =>
       assertPreProfileLibraryRead(client, row.accountId),
@@ -313,7 +309,7 @@ export async function readSessionFact(
   route: number,
   sessionId: string,
 ): Promise<{ session: ProgressSession; pin: LibraryProfilePin | null; hostedSource?: HostedProgressSource } | null> {
-  const row = await sessionReadPlan({ route, session_id: sessionId }).run(queryClient(client));
+  const row = await sessionReadPlan({ route, session_id: sessionId }).run(client);
   return row
     ? {
         session: asSession(row),
@@ -335,7 +331,7 @@ export async function readSessionJournal(
     route,
     account_id: accountId,
     session_id: sessionId,
-  }).run(queryClient(client));
+  }).run(client);
   return row ? asJournal(row) : null;
 }
 
@@ -349,7 +345,7 @@ export async function lockSessionJournal(
     route,
     account_id: accountId,
     session_id: sessionId,
-  }).run(queryClient(client));
+  }).run(client);
   return row ? { ...asJournal(row), assessmentPresence: row.assessmentPresence } : null;
 }
 
@@ -377,7 +373,7 @@ export async function updateSessionJournal(
     assessment_units: journal.assessment.units,
     assessment_presence: assessmentPresence ?? null,
     assessment_meaning_revision: journal.assessment.meaningRevision,
-  }).run(queryClient(client));
+  }).run(client);
   return row ? asJournal(row) : null;
 }
 
@@ -405,7 +401,7 @@ export async function updateSession(
     additional_measures: (changes.measures?.slice(1) ?? []).map(({ unit, amount, total }) => ({ unit, amount, total })),
     time: sourceLastChangedAt ?? context.time,
     transaction_id: context.transactionId,
-  }).run(queryClient(client));
+  }).run(client);
   // A missed revision returns no row. `null!` keeps that result while the declared
   // session type stays free of null, which Array.find's miss (undefined) can be compared with.
   return row ? asSession(row) : null!;
@@ -424,7 +420,7 @@ export async function addUnits(
     session_id: sessionId,
     unit_ids: [...unitIds],
     time: context.time,
-  }).run(queryClient(client));
+  }).run(client);
   return row.added;
 }
 
@@ -439,7 +435,7 @@ export async function removeUnits(
     route,
     session_id: sessionId,
     unit_ids: [...unitIds],
-  }).run(queryClient(client));
+  }).run(client);
   return row.removed;
 }
 
@@ -458,7 +454,7 @@ export async function appendChange(
     intent: jsonParameter(intent),
     time: context.time,
     transaction_id: context.transactionId,
-  }).run(queryClient(client));
+  }).run(client);
   return asChange(row);
 }
 
@@ -488,7 +484,7 @@ export async function pageSessionsWithCursor(
     after_session_id: page.after?.sessionId ?? '00000000-0000-0000-0000-000000000000',
     has_cursor: page.after !== null,
     limit: Math.min(MAX_PROGRESS_PAGE_SIZE, page.limit),
-  }).run(queryClient(client));
+  }).run(client);
   if (rows.some((row) => row.libraryProfilePin === null)) {
     await consumeSessionWork('legacy-profile', sessionProfileMigrationWork(route, accountId), () =>
       assertPreProfileLibraryRead(client, accountId),
@@ -499,7 +495,7 @@ export async function pageSessionsWithCursor(
 }
 
 export async function progressDiscoveryGeneration(client: Client, route: number, accountId: string): Promise<string> {
-  const row = await sessionDiscoveryGenerationPlan({ route, account_id: accountId }).run(queryClient(client));
+  const row = await sessionDiscoveryGenerationPlan({ route, account_id: accountId }).run(client);
   if (!/^(0|[1-9][0-9]*)$/.test(row.generation)) throw new Error('Invalid progress discovery generation');
   return row.generation;
 }
@@ -543,7 +539,7 @@ export async function pageProgressDiscovery(
     after_session_id: after?.sessionId ?? null,
     has_cursor: after !== null,
     limit,
-  }).run(queryClient(client));
+  }).run(client);
   if (rows.some((row) => row.libraryProfilePin === null)) {
     await consumeSessionWork('legacy-profile', sessionProfileMigrationWork(route, accountId), () =>
       assertPreProfileLibraryRead(client, accountId),
@@ -570,7 +566,7 @@ export async function pageUnits(
     after_unit_id: page.after?.unitId ?? '',
     has_cursor: page.after !== null,
     limit: Math.min(MAX_PROGRESS_PAGE_SIZE, page.limit),
-  }).run(queryClient(client));
+  }).run(client);
   return rows.map((row) => asUnitRecord(row));
 }
 
@@ -587,6 +583,6 @@ export async function pageChanges(
     after_change_no: page.after?.changeNo ?? 0,
     has_cursor: page.after !== null,
     limit: Math.min(MAX_PROGRESS_PAGE_SIZE, page.limit),
-  }).run(queryClient(client));
+  }).run(client);
   return rows.map((row) => asChange(row));
 }

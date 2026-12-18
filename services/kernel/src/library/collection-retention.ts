@@ -133,7 +133,7 @@ async function removeLocalPage(
       () => executeCollectionRetentionQuery('metadataHistory', metadataHistory, tx, args).then((rows) => rows.length),
     ],
     async removeHead() {
-      const [result] = await executeCollectionRetentionQuery('head', head, tx, {
+      const result = await executeCollectionRetentionQuery('head', head, tx, {
         ...args,
         account_id: accountId,
         revision: parent.revision,

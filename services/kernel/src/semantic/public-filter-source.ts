@@ -1,4 +1,4 @@
-import { jsonParameter } from '../database/json.ts';
+import { jsonArrayParameter } from '../database/json.ts';
 import { authoritativeTimeValue, currentCommand, type CommandTransaction } from '../command/command.ts';
 import type {
   PrivacyReduction,
@@ -575,15 +575,15 @@ export const recordPrivacyReduction: RecordPrivacyReductionType = async (
     : advancePrivacyHead.run(tx, advanceInput));
   const advanced = rows(advancedRows)[0];
   if (!advanced) throw new CommandUnavailableError('fenced', reduction.partition);
-  const position = BigInt(advanced.position);
+  const position = BigInt(advanced);
   const appendInput = {
     partition_no: reduction.partition,
     owner_epoch: owner.epoch,
     position: position.toString(),
     transaction_id: command.transactionId,
     cause: reduction.cause,
-    affected: jsonParameter(reduction.affected),
-    impacts: jsonParameter(reduction.impacts),
+    affected: jsonArrayParameter(reduction.affected),
+    impacts: jsonArrayParameter(reduction.impacts),
     recorded_at: authoritativeTimeValue(command.time),
   };
   const appended =

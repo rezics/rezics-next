@@ -24,13 +24,16 @@ export function createNativeCollectionMutationPorts(): CollectionMutationPorts<C
       await runLibraryBoundedStep(plan.kind, plan.total, () => executeCollectionMetadataHistoryOwner(tx, plan));
     },
     async append(tx, plan) {
-      return (
-        await runLibraryBoundedStep(plan.kind, plan.total, () => executeCollectionMetadataHistoryAppend(tx, plan))
-      ).length;
+      const row = await runLibraryBoundedStep(plan.kind, plan.total, () =>
+        executeCollectionMetadataHistoryAppend(tx, plan),
+      );
+      return row === null ? 0 : 1;
     },
     async prune(tx, plan) {
-      return (await runLibraryBoundedStep(plan.kind, plan.total, () => executeCollectionMetadataHistoryPrune(tx, plan)))
-        .length;
+      const row = await runLibraryBoundedStep(plan.kind, plan.total, () =>
+        executeCollectionMetadataHistoryPrune(tx, plan),
+      );
+      return row === null ? 0 : 1;
     },
     async pruned(tx, plan) {
       await runLibraryBoundedStep(plan.kind, plan.total, () => executeCollectionMetadataHistoryPruned(tx, plan));

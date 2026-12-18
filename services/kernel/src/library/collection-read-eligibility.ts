@@ -37,7 +37,7 @@ export function collectionReadEligibility(
     },
     async verify({ client }) {
       try {
-        const row = await plan.run({ query: client.query.bind(client) });
+        const row = await plan.run(client);
         if (observation) {
           observation.seen = true;
           observation.row = row;

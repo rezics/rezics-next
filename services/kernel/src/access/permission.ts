@@ -146,7 +146,7 @@ function discussionAction(action: string) {
   return action === 'realm:read' || action === 'thread:read' || action === 'post:read';
 }
 
-function readFormula(client: AccessClient, input: Parameters<typeof permissionRead.run>[1]) {
+async function readFormula(client: AccessClient, input: Parameters<typeof permissionRead.run>[1]) {
   if (
     !compiledPermissionChecks.getStore() &&
     input.anonymous === true &&
@@ -439,7 +439,7 @@ async function readSelfPreparation(client: AccessClient, resource: Resource, clo
 function mintPermissionReadTime(at: string): Promise<AuthoritativeTime> {
   return mintReadTime({
     query: (async () => ({
-      rows: [{ at }],
+      rows: [[at]],
       rowCount: 1,
       command: 'SELECT',
       oid: 0,
@@ -747,9 +747,9 @@ async function checkPreparedPermission(
       !page &&
       !facts.work &&
       !includeExplicit;
-    const rows = await accessNativeWork(facts.work, 'formula', formula.input, formula.shape, () => {
-      if (directPoint)
-        return discussionPermissionRead.run(
+    const rows = await accessNativeWork(facts.work, 'formula', formula.input, formula.shape, async () => {
+      if (directPoint) {
+        const row = await discussionPermissionRead.run(
           preparedStatementClient(
             source,
             discussionPermissionRead['~standard'].query.text,
@@ -757,6 +757,8 @@ async function checkPreparedPermission(
           ),
           formula.input,
         );
+        return row ? [row] : [];
+      }
       return compiledPermissionChecks.getStore()
         ? nativeSourceQuery(
             source,
@@ -1732,6 +1734,7 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
                 new Set(rows.map((row) => row.resourceId)).size !== ids.length ||
                 rows.some(
                   (row) =>
+                    typeof row.resourceId !== 'string' ||
                     !ids.includes(row.resourceId) ||
                     (policyCore ? typeof row.deadlineLive !== 'boolean' : typeof row.allowed !== 'boolean') ||
                     (!policyCore && typeof row.explicit !== 'boolean') ||
@@ -1964,35 +1967,60 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
           },
         });
         if (
-          typeActions && !context.work && !candidate && !context.time && !input.time &&
-          identity.kind === 'account' && identity.requestedBy === null && account?.operatorAccountId === null &&
-          principalId === null && assignmentRequestId === null && members.length === 1 && roles.length === 0 &&
-          !compiledPermissionChecks.getStore() && !kindOriginalInvocation.getStore()
+          typeActions &&
+          !context.work &&
+          !candidate &&
+          !context.time &&
+          !input.time &&
+          identity.kind === 'account' &&
+          identity.requestedBy === null &&
+          account?.operatorAccountId === null &&
+          principalId === null &&
+          assignmentRequestId === null &&
+          members.length === 1 &&
+          roles.length === 0 &&
+          !compiledPermissionChecks.getStore() &&
+          !kindOriginalInvocation.getStore()
         ) {
           installDirectViewerReader(handle, (client, request) => {
             const { type, ids, readAction } = request;
             if (
-              request.time !== time || hasLiveCommandTransaction(client) ||
+              request.time !== time ||
+              hasLiveCommandTransaction(client) ||
               (type !== 'content.thread' && type !== 'content.post') ||
               readAction !== (type === 'content.post' ? 'post:read' : 'thread:read') ||
-              !ids.length || ids.length > 21 || new Set(ids).size !== ids.length ||
+              !ids.length ||
+              ids.length > 21 ||
+              new Set(ids).size !== ids.length ||
               ids.some((id) => readRoute(id) === null || id === GLOBAL_CONTEXT.id) ||
-              request.actions.length > 16 || new Set(request.actions).size !== request.actions.length
-            ) return;
+              request.actions.length > 16 ||
+              new Set(request.actions).size !== request.actions.length
+            )
+              return;
             // The original loop handles every ineligible profile. A dispatched packet is never retried.
             const selected = request.actions.flatMap((action) => {
               const grants = grantRolesByAction.get(action);
               if (
-                !grants || !admitted.has(action) || !typeActions.get(type)?.has(action) ||
+                !grants ||
+                !admitted.has(action) ||
+                !typeActions.get(type)?.has(action) ||
                 actions.get(action)?.authority === 'own-account' ||
                 grants.includes('semantic.subject.classification_ballot_standing') ||
                 !hasNativePolicyProfile(policyCatalogue, action, type)
-              ) return [];
+              )
+                return [];
               return [{ action, grant_roles: grants, reach: isGlobalReachAction(action) }];
             });
             if (selected.length < 2) return;
             return ordinaryViewerActions(
-              client, request, selected, directViewerPolicy(policyCatalogue), identity.accountId, identity.scopes, deadline, databaseDeadline,
+              client,
+              request,
+              selected,
+              directViewerPolicy(policyCatalogue),
+              identity.accountId,
+              identity.scopes,
+              deadline,
+              databaseDeadline,
             );
           });
         }

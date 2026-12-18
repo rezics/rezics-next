@@ -87,11 +87,11 @@ export async function workCut(pool: Pool, workId: string): Promise<WorkCut | 'un
     if (!home) return 'unavailable';
     if (home.writeState === 'moved') return 'moved';
     const generation = await readSearchCanonicalGeneration(client);
-    const rows = (await readSubjects.run(client, {
+    const rows = await readSubjects.run(client, {
       partition_no: partition,
       routes: [route],
       subject_ids: [workId],
-    })) as WorkHeader[];
+    });
     const work = rows[0];
     if (!work) return 'unavailable';
     return { work, epoch: home.epoch, generation, ready: work.selection_ready && work.current_revision !== null };
@@ -271,11 +271,11 @@ export async function emptyCreditObservations(pool: Pool, partition: number, ids
       observe_title_inputs: false,
     });
     if (!home || home.writeState === 'moved') return empty;
-    const rows = (await readSubjects.run(client, {
+    const rows = await readSubjects.run(client, {
       partition_no: partition,
       routes,
       subject_ids: subjectIds,
-    })) as WorkHeader[];
+    });
     const cuts = rows
       .map((work) => ({ work, epoch: home.epoch, ready: work.selection_ready && work.current_revision !== null }))
       .filter(publicWorkCut);

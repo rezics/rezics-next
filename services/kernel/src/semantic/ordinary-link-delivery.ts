@@ -90,7 +90,7 @@ export function ordinaryLinkPageClaim<T>(delivery: OrdinaryLinkPages, page: stri
         return true;
       }
       const writer = preparedStatementClient(tx, claimPage['~standard'].query.text, 'semantic_link_page_claim_v1');
-      if ((await claimPage.run(writer, { ...origin, page_key: page, receiver, transaction_id: transactionId })).length)
+      if (await claimPage.run(writer, { ...origin, page_key: page, receiver, transaction_id: transactionId }))
         return true;
       const receipts = await readDeliveries.run(tx, {
         partition: origin.partition,
@@ -112,7 +112,7 @@ export async function completeOrdinaryLinkDelivery(pool: Pool, delivery: Ordinar
   await runCommand(pool, { partition: origin.partition }, async (tx, { transactionId }) => {
     if (!(await lockOrdered.run(tx, { partition: origin.partition, epoch: origin.epoch, position: origin.position })))
       return noEffect(undefined);
-    if (!(await completeDelivery.run(tx, { ...origin, transaction_id: transactionId, pages: expected })).length)
+    if (!(await completeDelivery.run(tx, { ...origin, transaction_id: transactionId, pages: expected })))
       return noEffect(undefined);
     await sparse.complete(tx);
     return {

@@ -55,7 +55,7 @@ export async function writeContributionRetentionLifecycle(
       candidate_id: input.candidate,
       at,
     });
-    if (!result.length) throw new Error('record_restore_expired');
+    if (!result) throw new Error('record_restore_expired');
     return true;
   }
   if (evidence.state !== 'active') throw new Error('record_restore_expired');
@@ -68,7 +68,7 @@ export async function writeContributionRetentionLifecycle(
     withdrawn_account_id: candidate.origin === 'proposal' ? evidence.owner.accountId : null,
     at,
   });
-  if (!changed.length) throw new Error('record_lifecycle_changed');
+  if (!changed) throw new Error('record_lifecycle_changed');
   const generation = (
     await tx.query<{ deletion_generation: string }>(
       `SELECT deletion_generation::text FROM semantic.record_lifecycle

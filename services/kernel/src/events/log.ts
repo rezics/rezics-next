@@ -547,19 +547,17 @@ export async function projectBatch(
       const scheduled = advanceScheduledCheckpoint(pool, advance);
       const advanced = scheduled
         ? await scheduled
-        : (
-            await withConnection(pool, async (client) =>
-              compareAdvanceCheckpoint.run(client, {
-                partition_no: options.partition,
-                consumer: options.consumer,
-                expected_epoch: checkpoint.epoch ?? 0,
-                expected_epoch_is_null: checkpoint.epoch === null,
-                expected_position: checkpoint.position,
-                next_epoch: last.epoch,
-                next_position: last.position,
-              }),
-            )
-          ).length > 0;
+        : (await withConnection(pool, async (client) =>
+            compareAdvanceCheckpoint.run(client, {
+              partition_no: options.partition,
+              consumer: options.consumer,
+              expected_epoch: checkpoint.epoch ?? 0,
+              expected_epoch_is_null: checkpoint.epoch === null,
+              expected_position: checkpoint.position,
+              next_epoch: last.epoch,
+              next_position: last.position,
+            }),
+          )) !== null;
       if (advanced) committed = last.position;
     }
     const advanced = committed !== undefined;

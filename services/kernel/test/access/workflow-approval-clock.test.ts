@@ -186,7 +186,7 @@ test('approval SQL uses evaluation T even when both lifetimes precede database t
   const at = Date.now() - 3_600_000;
   const id = newId(0x2345);
   const input = { route: routeOf(id)!, approval_id: id };
-  const [row] = await approvalInsert.run(pool, {
+  const row = await approvalInsert.run(pool, {
     ...input,
     actor_id: id,
     client_id: 'web',
@@ -211,8 +211,8 @@ test('approval SQL uses evaluation T even when both lifetimes precede database t
       at: iso(time),
       transaction_id: randomUUID(),
     });
-  expect(await consume(at + 30_000)).toHaveLength(0);
-  expect(await consume(at + 29_999)).toHaveLength(1);
+  expect(await consume(at + 30_000)).toBeNull();
+  expect(await consume(at + 29_999)).toEqual({ approval_id: id });
 });
 
 test('fence-operator suspension records the injected T in its committed continuation', async () => {

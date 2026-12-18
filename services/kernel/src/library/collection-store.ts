@@ -37,10 +37,6 @@ type WriteContext = { transactionId: string; time: string };
 type CollectionResult = NonNullable<Awaited<ReturnType<typeof collectionRead.run>>>;
 type MemberResult = NonNullable<Awaited<ReturnType<typeof memberRead.run>>>;
 
-function queryClient(client: Client): Client {
-  return { query: client.query.bind(client) };
-}
-
 function iso(value: string): string {
   return new Date(value).toISOString();
 }
@@ -111,7 +107,7 @@ export async function insertCollection(
   context: WriteContext,
 ): Promise<Collection> {
   return collectionMutationApplication().create(client, { route, collection, ...context }, async () => {
-    const rows = await collectionInsert.run(queryClient(client), {
+    const row = await collectionInsert.run(client, {
       route,
       id: collection.id,
       curator_account_id: collection.curatorAccountId,
@@ -122,15 +118,13 @@ export async function insertCollection(
       cover_media_id: collection.coverMediaId ?? null,
       ...write(context),
     });
-    const row = rows[0];
     if (!row) throw new Error('Collection insert returned no row');
-    const result = asCollection(row as CollectionResult);
-    return result;
+    return asCollection(row);
   });
 }
 
 export async function readCollection(client: Client, route: number, id: string): Promise<Collection | null> {
-  const row = await executeCollectionRetentionQuery('collectionRead', collectionRead, queryClient(client), {
+  const row = await executeCollectionRetentionQuery('collectionRead', collectionRead, client, {
     route,
     id,
   });
@@ -146,7 +140,7 @@ export async function updateCollection(
   context: WriteContext,
   membership?: Pick<Collection, 'membershipKind' | 'builtinKind' | 'hasSavedRule'>,
 ): Promise<Collection | null> {
-  const row = await collectionUpdate.run(queryClient(client), {
+  const row = await collectionUpdate.run(client, {
     route,
     id,
     revision,
@@ -168,7 +162,7 @@ export async function tombstoneCollection(
   id: string,
   context: WriteContext,
 ): Promise<Collection | null> {
-  const [row] = await executeCollectionRetentionQuery('tombstone', collectionTombstone, queryClient(client), {
+  const row = await executeCollectionRetentionQuery('tombstone', collectionTombstone, client, {
     route,
     id,
     ...write(context),
@@ -187,7 +181,7 @@ export async function readCollectionDeletion(
   deletedAt: string | null;
   purgeAfter: string | null;
 } | null> {
-  const row = await collectionDeletionRead.run(queryClient(client), { route, id });
+  const row = await collectionDeletionRead.run(client, { route, id });
   return row
     ? {
         revision: row.revision,
@@ -206,7 +200,7 @@ export async function restoreCollection(
   deletionId: string,
   context: WriteContext,
 ): Promise<Collection | null> {
-  const [row] = await executeCollectionRetentionQuery('restore', collectionRestore, queryClient(client), {
+  const row = await executeCollectionRetentionQuery('restore', collectionRestore, client, {
     route,
     id,
     revision: expectedRevision,
@@ -223,7 +217,7 @@ export async function listCuratorCollections(
   page: { after: string | null; visibility: CollectionVisibility | null; limit: number },
 ): Promise<Collection[]> {
   assertLimit(page.limit);
-  const rows = await collectionListCurator.run(queryClient(client), {
+  const rows = await collectionListCurator.run(client, {
     route,
     curator_account_id: curatorAccountId,
     after: page.after,
@@ -240,7 +234,7 @@ export async function insertMember(
   member: CollectionMemberDraft,
   context: WriteContext,
 ): Promise<CollectionMember | null> {
-  const rows = await memberInsert.run(queryClient(client), {
+  const row = await memberInsert.run(client, {
     route,
     collection_id: collectionId,
     member_id: member.id,
@@ -249,7 +243,6 @@ export async function insertMember(
     ordinal_key: member.ordinalKey,
     ...write(context),
   });
-  const row = rows[0];
   return row ? asMember(row) : null;
 }
 
@@ -259,7 +252,7 @@ export async function readMember(
   collectionId: string,
   memberId: string,
 ): Promise<CollectionMember | null> {
-  const row = await memberRead.run(queryClient(client), { route, collection_id: collectionId, member_id: memberId });
+  const row = await memberRead.run(client, { route, collection_id: collectionId, member_id: memberId });
   return row ? asMember(row) : null;
 }
 
@@ -270,7 +263,7 @@ export async function memberNeighbors(
   position: MemberPosition,
   excludedIds: readonly string[] = [],
 ): Promise<MemberNeighbors | null> {
-  const row = await memberNeighborsSql.run(queryClient(client), {
+  const row = await memberNeighborsSql.run(client, {
     route,
     collection_id: collectionId,
     kind: position.kind,
@@ -289,7 +282,7 @@ export async function updateMemberNote(
   note: string | null,
   context: WriteContext,
 ): Promise<CollectionMember | null> {
-  const row = await memberNote.run(queryClient(client), {
+  const row = await memberNote.run(client, {
     route,
     collection_id: collectionId,
     member_id: memberId,
@@ -310,7 +303,7 @@ export async function moveMember(
   // Only the addressed occurrence is a logical move. Later physical respacing updates in the same
   // transaction remain silent in the structure journal.
   await client.query("SELECT set_config('library.collection_structure_move_member', $1, true)", [memberId]);
-  const row = await memberMove.run(queryClient(client), {
+  const row = await memberMove.run(client, {
     route,
     collection_id: collectionId,
     member_id: memberId,
@@ -382,7 +375,7 @@ export async function deleteMembers(
 }
 
 export async function readMemberDeletion(client: Client, route: number, collectionId: string, memberId: string) {
-  const row = await memberRetentionRead.run(queryClient(client), {
+  const row = await memberRetentionRead.run(client, {
     route,
     collection_id: collectionId,
     member_id: memberId,
@@ -400,7 +393,7 @@ export async function restoreMember(
   expectedRevision: number,
   context: WriteContext,
 ): Promise<CollectionMember | null> {
-  const [row] = await memberRestore.run(queryClient(client), {
+  const row = await memberRestore.run(client, {
     route,
     collection_id: collectionId,
     member_id: memberId,
@@ -418,7 +411,7 @@ export async function listMembers(
   page: MemberPage,
 ): Promise<CollectionMember[]> {
   assertLimit(page.limit);
-  const rows = await membersList.run(queryClient(client), {
+  const rows = await membersList.run(client, {
     route,
     collection_id: collectionId,
     after_ordinal_key: page.after?.ordinalKey ?? null,

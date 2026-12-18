@@ -1,4 +1,4 @@
-import { Client } from 'pg';
+import { Client, type QueryConfig } from 'pg';
 import { jsonParameter } from '../../src/database/json.ts';
 import { expect, test } from 'bun:test';
 import { defineQuery, type Json } from 'reylo';
@@ -18,12 +18,11 @@ test('SQL work bounds include the comment Reylo adds only at dispatch', async ()
       sqlcommenter: true,
     });
     let sent = '';
-    const client = {
-      async query(text: string) {
-        sent = text;
-        return { rows: [{ answer: 7 }], fields: [] };
-      },
-    };
+    const client = new Client();
+    client.query = (async ({ text }: QueryConfig) => {
+      sent = text;
+      return { rows: [{ answer: 7 }], fields: [] };
+    }) as Client['query'];
     expect(await query.run(client, {})).toEqual({ answer: 7 });
     expect(query.sql).not.toContain('/*file=');
     expect(sent).toContain('/*file=');
@@ -47,7 +46,7 @@ test('the server SQL import graph loads against the migrated check database', as
 test('JSON wire values and parameter subscripts survive a PostgreSQL round trip', async () => {
   const transport = defineQuery<{ body: Json; index: number }, { body: Json; tag: string | null }, 'one', 'postgres'>({
     dialect: 'postgres',
-    sql: "SELECT :body::jsonb AS body, (ARRAY['first', 'second'])[(:index::int)] AS tag;",
+    sql: "SELECT $1::jsonb AS body, (ARRAY['first', 'second'])[($2::int)] AS tag;",
     params: ['body', 'index'],
     cardinality: 'one',
   });
@@ -74,7 +73,10 @@ test('absent command metadata writes neither a receipt nor an editorial basis', 
     const before = await metadata();
     const input = { partition_no: 4095, transaction_id: Bun.randomUUIDv7(), receipt: null };
     expect(await fence.run(client, { ...input, events: [], basis: null })).toHaveLength(1);
-    expect(await noEffectFence.run(client, input)).toHaveLength(1);
+    expect(await noEffectFence.run(client, input)).toMatchObject({
+      epoch: expect.any(Number),
+      position: expect.anything(),
+    });
     expect((await metadata()).rows).toEqual(before.rows);
   } finally {
     await client.query('ROLLBACK');

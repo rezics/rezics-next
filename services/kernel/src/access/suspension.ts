@@ -111,7 +111,7 @@ export function createSuspensionCommands(config: { pool: Pool; access: Access; c
         },
         async (tx, { transactionId }) => {
           const receiptId = derivedId(PLATFORM_RESOURCE.id, `${transactionId}:suspension`, route);
-          const [receipt] = await suspendStatement.run(tx, {
+          const receipt = await suspendStatement.run(tx, {
             route,
             account_id: input.accountId,
             receipt_id: receiptId,

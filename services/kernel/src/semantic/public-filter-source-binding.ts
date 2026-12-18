@@ -1137,7 +1137,7 @@ export async function reserveHeldSubjectBootstrap(
       throw new BindingError('binding_mismatch');
     return;
   }
-  const [row] = await nativeSourceQuery(db, beginBootstrap, {
+  const [created] = await nativeSourceQuery(db, beginBootstrap, {
     bootstrap,
     read_definition: consumer.readDefinition,
     request_key: requestKey,
@@ -1145,7 +1145,7 @@ export async function reserveHeldSubjectBootstrap(
     snapshot_kind: 'prepared',
     mixed: false,
   });
-  if (row?.bootstrap !== bootstrap) throw new BindingError('binding_mismatch');
+  if (created !== bootstrap) throw new BindingError('binding_mismatch');
   await db.query('INSERT INTO semantic.subject_source_preparation_v1(birth,bootstrap) VALUES($1,$2)', [
     birth,
     bootstrap,
@@ -3983,7 +3983,7 @@ export function createNativePublicFilterSourceBinding(
           );
           if (plans) return plans;
         }
-        const [observed] = await nativeSourceQuery(db, lookupDefinition, definitionInput);
+        const observed = await nativeSourceQuery(db, lookupDefinition, definitionInput);
         // An active Source can witness base custody even for a new capture. Copied
         // releases and composite meanings still go through the release owner.
         const release =
@@ -4026,7 +4026,7 @@ export function createNativePublicFilterSourceBinding(
           definition = await define(source);
         }
         if (!definition) throw new BindingError('configuration_changed');
-        const native = await loadDefinition(definition.read_definition, db);
+        const native = await loadDefinition(definition, db);
         freeze(native);
         resolvedDefinitions.add(native);
         return { status: 'resolved' as const, definition: native, cost };
@@ -4550,7 +4550,7 @@ export function createNativePublicFilterSourceBinding(
                     !isDeepStrictEqual(retained.covered, bootstrap.covered)
                   )
                     throw new BindingError('binding_mismatch');
-                  const [adopted] = await nativeSourceQuery(store, adoptBootstrap, {
+                  const adopted = await nativeSourceQuery(store, adoptBootstrap, {
                     bootstrap: id,
                     observation: q.snapshot.observation,
                   });
@@ -4827,7 +4827,7 @@ export function createNativePublicFilterSourceBinding(
         }
       }
       const inserted = existing
-        ? { bootstrap: existing.row.bootstrap }
+        ? existing.row.bootstrap
         : (
             await nativeSourceQuery(db, beginBootstrap, {
               bootstrap: randomUUID(),
@@ -4839,14 +4839,14 @@ export function createNativePublicFilterSourceBinding(
             })
           )[0];
       if (!inserted) throw new BindingError('configuration_changed');
-      const cut = existing ?? (await loadBootstrap('0:' + inserted.bootstrap, db, resolved.definition));
+      const cut = existing ?? (await loadBootstrap('0:' + inserted, db, resolved.definition));
       let keyPageAdvanced = false;
       let committed: Awaited<ReturnType<typeof loadBootstrap>> | undefined;
       let readingCommitted = false;
       if (cut.row.state === 'capturing') {
         if (cut.row.held_birth != null) throw new BindingError('owner_unavailable');
         const baseline = {
-          bootstrap: inserted.bootstrap,
+          bootstrap: inserted,
           registration: registration.registration,
           definition: resolved.definition.readDefinition,
           consumer: ports.search.encodeConsumer(consumer),
@@ -4870,7 +4870,7 @@ export function createNativePublicFilterSourceBinding(
           let missedProbeInputs = 0;
           const receipts: AccountDiscoveryEnrollment[] = [];
           const nativeInput = {
-            bootstrap: inserted.bootstrap,
+            bootstrap: inserted,
             registration: baseline.registration,
             readDefinition: baseline.definition,
             keys: compilerKeys,
@@ -4944,7 +4944,7 @@ export function createNativePublicFilterSourceBinding(
                 ? async (client) => {
                     if (failure || receipts.length !== page.homes) return;
                     readingCommitted = true;
-                    return loadBootstrap('0:' + inserted.bootstrap, client, resolved.definition);
+                    return loadBootstrap('0:' + inserted, client, resolved.definition);
                   }
                 : undefined,
             );
@@ -4954,7 +4954,7 @@ export function createNativePublicFilterSourceBinding(
           if (readingCommitted || ports.access.classifyUnavailability(error) !== 'contention') throw error;
         }
       }
-      const begun = committed ?? (await loadBootstrap('0:' + inserted.bootstrap, db, resolved.definition));
+      const begun = committed ?? (await loadBootstrap('0:' + inserted, db, resolved.definition));
       if (begun.row.state === 'capturing')
         return {
           status: 'preparing' as const,
@@ -6130,12 +6130,10 @@ export function createNativePublicFilterSourceBinding(
         )
           throw new BindingError('binding_mismatch');
         if (
-          !(
-            await nativeSourceQuery(db, adoptBootstrap, {
-              bootstrap: cut.row.bootstrap,
-              observation: joined.queried.snapshot.observation,
-            })
-          )[0]
+          !(await nativeSourceQuery(db, adoptBootstrap, {
+            bootstrap: cut.row.bootstrap,
+            observation: joined.queried.snapshot.observation,
+          }))
         )
           throw new BindingError('binding_mismatch');
         return {
@@ -6451,7 +6449,7 @@ export function createNativePublicFilterSourceBinding(
           );
           return { status: result.rowCount === 1 ? ('aborted' as const) : ('pending' as const), cost };
         }
-        const result = (await nativeSourceQuery(db, abortBootstrap, { bootstrap: cut.row.bootstrap }))[0];
+        const result = await nativeSourceQuery(db, abortBootstrap, { bootstrap: cut.row.bootstrap });
         if (!result) throw new BindingError('configuration_changed');
         // Search's public lookup cannot distinguish closed from unknown/expired/uncertain native custody.
         // Persist the barrier and retain the cut; neither a timeout nor observation_lost proves closure.
@@ -6501,12 +6499,10 @@ export function createNativePublicFilterSourceBinding(
         if (joined.status !== 'joined') return { ...joined, cost };
         if (encode(joined.covered) !== encode(cut.bootstrap.covered)) return { status: 'pending' as const, cost };
         if (
-          !(
-            await nativeSourceQuery(db, adoptBootstrap, {
-              bootstrap: cut.row.bootstrap,
-              observation: joined.queried.snapshot.observation,
-            })
-          )[0]
+          !(await nativeSourceQuery(db, adoptBootstrap, {
+            bootstrap: cut.row.bootstrap,
+            observation: joined.queried.snapshot.observation,
+          }))
         )
           throw new BindingError('binding_mismatch');
         return {

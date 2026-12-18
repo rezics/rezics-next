@@ -278,7 +278,7 @@ export async function resolveSubjectTarget(
   readEpoch: RatingIdentityEpochReader = (tx, partition) => identityEpochStore().readEpoch(tx, partition),
 ): Promise<string> {
   if (!validId(targetId)) throw new TypeError('Invalid rating vote target');
-  const [row] = await resolveTarget.run(client, { subject_id: targetId });
+  const row = await resolveTarget.run(client, { subject_id: targetId });
   if (!row || typeof row.subjectId !== 'string')
     throw new RatingSubjectTargetPendingError(
       'identity_epoch_unavailable',

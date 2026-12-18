@@ -70,10 +70,7 @@ export async function readCreatorFinancialSource(
     return { kind: 'invalid_operation' };
   const order = await readOrder(client, buyerRoute, orderId);
   if (!order) return { kind: 'unresolved' };
-  const [retained] = await namedTransactions.run(
-    { query: client.query.bind(client) },
-    { route: buyerRoute, ids: [movementId] },
-  );
+  const [retained] = await namedTransactions.run(client, { route: buyerRoute, ids: [movementId] });
   if (!retained) return { kind: 'unresolved' };
   if (retained.orderId !== order.id) return { kind: 'operation_conflict' };
   const amountMinor = Number(retained.amountMinor);

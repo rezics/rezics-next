@@ -89,9 +89,9 @@ export async function retireCollectionKindPage(
   const retired = await withConnection(context.pool, (client) => retiredQuery.run(client, parameters));
   if (!retired)
     return transaction(context, input, workStepDeadline(), async (tx) => {
-      const moved = await retireCurrent.run(tx, parameters);
-      if (moved.length === 0) return 'complete';
-      await enqueueCollectionKindRepair(tx, { ...input, cleanup: (input.cleanup ?? 0) + 1 }, moved[0]!.generation);
+      const generation = await retireCurrent.run(tx, parameters);
+      if (!generation) return 'complete';
+      await enqueueCollectionKindRepair(tx, { ...input, cleanup: (input.cleanup ?? 0) + 1 }, generation);
       return 'progress';
     });
   const result = await native.retire({

@@ -171,7 +171,7 @@ export async function processImage(pool: Pool, storage: MediaStorage, mediaId: M
         focal_y: media.focal_y,
         variants,
       });
-      if (changed.length !== 1) throw new Error('Image transition lost its locked source');
+      if (!changed) throw new Error('Image transition lost its locked source');
       const value: ImageJobOutcome = { mediaId, state, variants };
       if (state === 'rejected') {
         const data: MediaEventData<'com.rezics.content.media.rejected.v1'> = {

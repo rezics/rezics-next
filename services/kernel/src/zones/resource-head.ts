@@ -42,7 +42,7 @@ export async function insertZone(
     transactionId: string;
   },
 ): Promise<ZoneHead> {
-  const [row] = await insert.run(tx, {
+  const row = await insert.run(tx, {
     route: input.route,
     id: input.id,
     owner_id: input.ownerId,
@@ -79,7 +79,7 @@ export async function compareAndSetZone(
   >,
   context: { at: string; transactionId: string },
 ): Promise<ZoneHead | null> {
-  const [row] = await cas.run(tx, {
+  const row = await cas.run(tx, {
     route: before.route,
     id: before.id,
     revision: before.revision,

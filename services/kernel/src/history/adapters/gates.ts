@@ -35,5 +35,5 @@ export async function sealHistoryAccount(
   accountId: string,
 ) {
   const rows = await seal.run(tx, { partition_no: partition, account_route: accountRoute, account_id: accountId });
-  if (rows.length !== 1) throw new TypeError('Missing committed erasure obligation');
+  if (!rows) throw new TypeError('Missing committed erasure obligation');
 }

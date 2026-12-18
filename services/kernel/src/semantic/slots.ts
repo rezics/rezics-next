@@ -1,4 +1,4 @@
-import { jsonParameter } from '../database/json.ts';
+import { jsonObjectParameter, jsonParameter } from '../database/json.ts';
 import { collectSemanticRecordFacts, currentSemanticRecordSourceSet } from './record-source-set.ts';
 import listRelationContexts from './relation-context-list.sql';
 import listRelationReplacements from './relation-context-replacements.sql';
@@ -307,7 +307,7 @@ export async function candidateVisibilityStart(
   const replacements = await listRelationReplacements.run(tx, { ...address, candidate_id: candidate });
   const registrations = replacements.map(({ context_id }) => {
     if (!context_id) throw new Error('Missing relation Context');
-    return { context_id };
+    return context_id;
   });
   return { before, registrations };
 }
@@ -766,7 +766,7 @@ export async function insertAcceptance(
     verdict,
     revision,
   });
-  if (!inserted.length) throw new StaleEditorialHeadError();
+  if (!inserted) throw new StaleEditorialHeadError();
   await insertAcceptanceCurrent.run(tx, {
     route,
     subject_id: subject,
@@ -802,7 +802,7 @@ export async function insertAdoption(
     selection,
     revision,
   });
-  if (!inserted.length) throw new StaleEditorialHeadError();
+  if (!inserted) throw new StaleEditorialHeadError();
   return head;
 }
 
@@ -829,7 +829,7 @@ export async function expandSlot(
       slot_id: slot,
       property,
       rank: row.rank,
-      statement: jsonParameter(row.statement),
+      statement: jsonObjectParameter(row.statement),
       release: row.release,
       revision: row.revision,
       view_order: row.view_order,

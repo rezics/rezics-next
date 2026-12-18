@@ -9,5 +9,5 @@ SELECT :route, :operator_id, :receipt_id, :subject_id, :human_id,
        :human_floor, :operator_floor, :subject_floor, :version,
        :reservation_id, t.at, t.at + interval '60 seconds', :transaction_id
 FROM authority t
-WHERE t.observed_at < :deadline::timestamptz AND :membership_valid::tstzrange @> t.at
+WHERE t.observed_at < :deadline::timestamptz AND :membership_valid::text::tstzrange @> t.at
 RETURNING expires_at::text AS "expiresAt";

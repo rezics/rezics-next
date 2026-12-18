@@ -1,6 +1,5 @@
-import { memoizedValue } from '../memoized.ts';
 import type { Pool } from 'pg';
-import { defineQuery } from 'reylo';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { GLOBAL_CONTEXT_RESOURCE as GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -15,22 +14,6 @@ import readPublicRatingEpochSql from './public-rating-source-epoch.sql';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
 
 const MAX_SUBJECTS = 256;
-
-function readPublicRatingEpoch() {
-  return memoizedValue(readPublicRatingEpoch, () =>
-    defineQuery<
-      (typeof readPublicRatingEpochSql)['~reylo']['input'],
-      (typeof readPublicRatingEpochSql)['~reylo']['element'],
-      typeof readPublicRatingEpochSql.cardinality,
-      'postgres'
-    >({
-      dialect: readPublicRatingEpochSql.dialect,
-      sql: readPublicRatingEpochSql.raw,
-      params: readPublicRatingEpochSql.params,
-      cardinality: readPublicRatingEpochSql.cardinality,
-    }),
-  );
-}
 
 type PriorEpochRow = { priorEpoch: number | null };
 
@@ -167,7 +150,7 @@ export function createPublicRatingSource(pool: Pool): PublicRatingSource {
 
     async epoch(): Promise<PublicRatingEpoch> {
       return withConnection(pool, async (client) => {
-        const row = (await readPublicRatingEpoch().run(client, {
+        const row = (await nativeSourceQuery(client, readPublicRatingEpochSql, {
           route: routeOf(GLOBAL_CONTEXT.id)!,
           question_id: STANDARD_QUESTION_ID,
           population_id: GLOBAL_CONTEXT.id,

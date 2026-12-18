@@ -216,7 +216,7 @@ export async function executeCollectionBulkStatus(
               transaction_id: native.transactionId,
               seq,
             });
-            if (stamped.length !== 1) throw new Error('Library entry owner sequence stamp failed');
+            if (!stamped) throw new Error('Library entry owner sequence stamp failed');
             events.push({
               type: 'com.rezics.library.entry.updated.v1',
               subject: key.accountId,

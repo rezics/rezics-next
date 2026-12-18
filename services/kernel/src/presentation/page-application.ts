@@ -700,7 +700,7 @@ async function preparePublicSemanticPageMetadata(
         await ports.semantic.withReadTransaction(
           deps.pool,
           async (connection) => {
-            const client = deadlineClient({ query: connection.query.bind(connection) }, deps.deadline);
+            const client = deadlineClient(connection, deps.deadline);
             const epoch = await anchor(client, home);
             const states = await ports.semantic.readSubjectPageStates(client, home, group);
             const details = await ports.semantic.readItemDetails(client, group);

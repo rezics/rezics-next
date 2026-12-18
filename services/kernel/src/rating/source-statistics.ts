@@ -386,7 +386,7 @@ export function createSourceStatisticCommands(config: CommandDependencies) {
           seekOrder,
           lastSeekOrder,
         });
-        const rows = await sourceStatisticUpsert.run(tx, {
+        const row = await sourceStatisticUpsert.run(tx, {
           route,
           subject_id: input.subjectId,
           source: input.source,
@@ -403,7 +403,6 @@ export function createSourceStatisticCommands(config: CommandDependencies) {
           transaction_id: command.transactionId,
           observation_digest: next.digest,
         });
-        const row = rows[0];
         if (!row) throw new SourceStatisticNotFoundError();
         const value = statistic(row as Row);
         return {

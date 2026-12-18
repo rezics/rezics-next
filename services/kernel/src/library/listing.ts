@@ -209,7 +209,7 @@ export async function subjectCollections(pool: Pool, subjectId: string, after: s
     limit,
   });
   return withConnection(pool, async (client) => {
-    const rows = await executeSubjectCollectionPairs({ query: client.query.bind(client) }, plan);
+    const rows = await executeSubjectCollectionPairs(client, plan);
     return rows.map((row) => ({ ...row, updatedAt: new Date(row.updatedAt).toISOString() }));
   });
 }

@@ -154,15 +154,15 @@ export async function activateExtension(
         const violations = checkExtensionUpdate(prior.extension, next);
         if (violations.length) throw new ExtensionInputError(violations);
       }
-      const rows = await activate.run(tx, {
+      const activated = await activate.run(tx, {
         route: where.route,
         context_id: options.context,
         digest,
         expected_head: options.expectedHead ?? 0,
         transaction_id: transactionId,
       });
-      if (!rows.length) throw new StaleEditorialHeadError();
-      const head = rows[0]!.head;
+      if (!activated) throw new StaleEditorialHeadError();
+      const { head } = activated;
       return {
         value: { digest, head },
         events: [

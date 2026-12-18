@@ -210,8 +210,8 @@ export async function claimRealmAddress(
         at,
         transaction_id: command.transactionId,
       });
-      if (!affected(result)) throw new RealmAddressConflictError();
-      const alreadyActive = result[0]?.state === 'active';
+      if (!result) throw new RealmAddressConflictError();
+      const alreadyActive = result.state === 'active';
       return {
         value: { realmId: input.realmId, alreadyActive },
         events: [

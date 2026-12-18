@@ -332,7 +332,7 @@ export async function purgeOwnedGraphPage(
         };
       }
       if (kind === 'progress_discovery_generation') {
-        const removed = (await discoveryGeneration.run(tx, args)).length;
+        const removed = (await discoveryGeneration.run(tx, args)) ? 1 : 0;
         const value = { kind, removed, parent: null, retain: false, blocked: false, hasMore: false };
         if (!removed) return noEffect(value);
         return {
@@ -499,19 +499,19 @@ export async function purgeOwnedGraphPage(
             removed = (await canonicalFacts.run(tx, query)).length;
             break;
           case 'canonicalState':
-            removed = (await canonicalState.run(tx, query)).length;
+            removed = (await canonicalState.run(tx, query)) ? 1 : 0;
             break;
           case 'collectionHistory':
             removed = (await collectionHistory.run(tx, query)).length;
             break;
           case 'sessionDelete':
-            removed = (await sessionDelete.run(tx, query)).length;
+            removed = (await sessionDelete.run(tx, query)) ? 1 : 0;
             break;
           case 'collectionDelete':
-            removed = (await collectionDelete.run(tx, query)).length;
+            removed = (await collectionDelete.run(tx, query)) ? 1 : 0;
             break;
           case 'collectionRetain':
-            removed = (await collectionRetain.run(tx, query)).length;
+            removed = (await collectionRetain.run(tx, query)) ? 1 : 0;
             break;
           default:
             throw new TypeError('Invalid graph child');

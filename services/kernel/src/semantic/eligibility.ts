@@ -310,13 +310,13 @@ export function globalReadEligibility(action: GlobalReadAction): ResourceEligibi
     },
   );
   const verify = measured<Verify<{ kind: string } | null>, boolean>(
-    ({ resource }) => pointWork(resource, bytes({ '?column?': 1 }), false),
+    ({ resource }) => pointWork(resource, bytes({ present: 1 }), false),
     async ({ client, resource: identity }) => {
       const row = await point(client, contextPublicExists, { route: identity.route, context_id: identity.id });
       return {
         value: row !== null,
         usage: {
-          ...pointWork(identity, bytes({ '?column?': 1 }), false),
+          ...pointWork(identity, bytes({ present: 1 }), false),
           bytes: parameterBytes(identity) + bytes(row),
           emptySeeks: row === null ? 1 : 0,
         },

@@ -134,9 +134,9 @@ test('native test admission captures the original initial attempt once and remov
         "INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES ($1,$2,'actor','active',$2)",
         [route, id],
       );
-    await expect(
-      reserveInitialTestWorkSubscription({ query: pool.query.bind(pool) }, terms, period, consent),
-    ).rejects.toThrow('A live test subscription command is required');
+    await expect(reserveInitialTestWorkSubscription(pool, terms, period, consent)).rejects.toThrow(
+      'A live test subscription command is required',
+    );
     await expect(reserve(pool, 'live-mode', { ...terms, livemode: true })).rejects.toThrow(
       'Invalid test subscription terms',
     );

@@ -21,10 +21,11 @@ const defaultSource: Source = {
     return readPartition(client, partition);
   },
   async readTruth(client: Pick<PoolClient, 'query'>, key: ListingKey) {
-    const row = await observation.run(
-      { query: client.query.bind(client) },
-      { route: routeOf(key.collectionId)!, collection_id: key.collectionId, subject_id: key.subjectId },
-    );
+    const row = await observation.run(client, {
+      route: routeOf(key.collectionId)!,
+      collection_id: key.collectionId,
+      subject_id: key.subjectId,
+    });
     if (!row) throw new Error('Listing source truth returned no row');
     return row;
   },

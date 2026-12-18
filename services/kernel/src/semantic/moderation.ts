@@ -1,4 +1,4 @@
-import { jsonParameter } from '../database/json.ts';
+import { jsonObjectParameter } from '../database/json.ts';
 import { subjectPageSlot, recordSubjectPageDiff, invalidateSubjectPage } from './subject-page-publication-native.ts';
 import type { Pool } from 'pg';
 import {
@@ -253,7 +253,7 @@ export async function moderateSubject(
         action: options.action,
         visibility: nextVisibility,
         actor: options.actor.accountId,
-        body: jsonParameter(body),
+        body: jsonObjectParameter(body),
         transaction_id: transactionId,
       });
       if (nextVisibility !== 'visible')
@@ -395,7 +395,7 @@ export async function moderateStatement(
           ? await candidateVisibilityStart(tx, options.subject, property, slot, options.candidate, located.relation)
           : { before: [], registrations: [] };
       const contexts = new Map<string, { defaults: ContextRecord['defaults']; before: FactRow[]; after: FactRow[] }>();
-      for (const { context_id } of registrations) {
+      for (const context_id of registrations) {
         const defaults = await readContextDefaults(tx, context_id);
         contexts.set(context_id, {
           defaults,
@@ -418,7 +418,7 @@ export async function moderateStatement(
         action: options.action,
         visibility: nextVisibility,
         actor: options.actor.accountId,
-        body: jsonParameter(body),
+        body: jsonObjectParameter(body),
         transaction_id: transactionId,
         candidate_id: options.candidate,
       });

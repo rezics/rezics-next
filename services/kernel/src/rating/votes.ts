@@ -1,6 +1,6 @@
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import { ratingCapabilities } from './adapters/ambient.ts';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import {
   GrantDeniedError,
   readAccount,
@@ -145,7 +145,6 @@ type Dependencies = {
   clock?: KernelClock;
   semantic?: RatingVoteSemantic;
 };
-type Queryable = Pick<Pool | PoolClient, 'query'>;
 type QuestionRow = NonNullable<Awaited<ReturnType<typeof questionRead.run>>>;
 type VoteRow = NonNullable<Awaited<ReturnType<typeof voteRead.run>>>;
 
@@ -224,10 +223,6 @@ function changedVoteEvent(input: {
     revision: input.revision,
     populations: input.populations,
   });
-}
-
-function queryClient(client: Queryable): Queryable {
-  return { query: client.query.bind(client) };
 }
 
 async function findQuestion(
@@ -482,13 +477,13 @@ export function createVoteCommands(config: Dependencies) {
             compareVoteIdentityEpochs(guard.subject.epochs, prepared.epochs);
           }
           const route = requireRoute(owner.accountId);
-          const previousRow = await voteLock.run(queryClient(tx), {
+          const previousRow = await voteLock.run(tx, {
             route,
             voter_id: owner.accountId,
             question_id: question.id,
             target_id: resolved.subjectId,
           });
-          const countedRow = await voteCountedTargetLock.run(queryClient(tx), {
+          const countedRow = await voteCountedTargetLock.run(tx, {
             route,
             voter_id: owner.accountId,
             question_id: question.id,
@@ -573,7 +568,7 @@ export function createVoteCommands(config: Dependencies) {
               questionId: question.id,
               targetId: countedRow.targetId,
             });
-            const cleared = await voteCountedTargetSet.run(queryClient(tx), {
+            const cleared = await voteCountedTargetSet.run(tx, {
               route,
               voter_id: owner.accountId,
               question_id: question.id,
@@ -599,7 +594,7 @@ export function createVoteCommands(config: Dependencies) {
           } else if (countedRow) countedRevision = Number(countedRow.countedRevision) + 1;
 
           if (previousRow) {
-            nextRow = await voteUpdate.run(queryClient(tx), {
+            nextRow = await voteUpdate.run(tx, {
               route,
               voter_id: owner.accountId,
               question_id: question.id,
@@ -612,7 +607,7 @@ export function createVoteCommands(config: Dependencies) {
               transaction_id: command.transactionId,
             });
           } else {
-            nextRow = await voteInsert.run(queryClient(tx), {
+            nextRow = await voteInsert.run(tx, {
               route,
               voter_id: owner.accountId,
               question_id: question.id,

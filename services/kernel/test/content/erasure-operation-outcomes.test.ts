@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import reylo from 'reylo/esbuild';
+import { reyloBuild } from '../support/reylo-build.ts';
 
 const driverURL = new URL('./erasure-operation-driver.ts', import.meta.url);
 process.env.ERASURE_OPERATION_DRIVER = fileURLToPath(driverURL);
@@ -19,7 +19,7 @@ const built = await Bun.build({
   splitting: true,
   packages: 'external',
   plugins: [
-    reylo(),
+    reyloBuild(),
     {
       name: 'external-parent-imports',
       setup(build) {

@@ -168,7 +168,7 @@ export async function writeSourceRecordMetadata(
       },
     },
     async (tx, { transactionId }) => {
-      const result = await writeMetadata.run(tx, {
+      const current = await writeMetadata.run(tx, {
         route,
         source,
         external_id,
@@ -177,7 +177,6 @@ export async function writeSourceRecordMetadata(
         expected_revision: expected_metadata_revision ?? 0,
         transaction_id: transactionId,
       });
-      const current = result[0];
       if (!current || current.conflict) throw new SourceRecordMetadataConflictError();
       const record = current.record as SourceRecord;
       const revision = current.metadata_revision as number;

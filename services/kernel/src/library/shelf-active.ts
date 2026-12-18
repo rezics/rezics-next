@@ -23,9 +23,7 @@ export function createShelfActiveReader(): ShelfActiveReader {
 
       const orderedSubjectIds = [...distinct];
       const plan = labelActiveSessionsPlan({ route, accountId, subjectIds: orderedSubjectIds });
-      const rows = await executeLabelSql(plan, (operands) =>
-        activeSessions.run({ query: client.query.bind(client) }, operands),
-      );
+      const rows = await executeLabelSql(plan, (operands) => activeSessions.run(client, operands));
       const sessionsBySubject = new Map(rows.map((row) => [row.subjectId, row]));
       for (const subjectId of orderedSubjectIds) {
         const row = sessionsBySubject.get(subjectId);

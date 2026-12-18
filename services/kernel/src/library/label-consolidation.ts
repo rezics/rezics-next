@@ -428,10 +428,12 @@ export function createLabelConsolidationCommands(deps: {
   ) {
     const tuple = { route, accountId, subjectId: item.selected.subjectId },
       source = observation(await readStoredLabelAssignment(client, { ...tuple, labelId: sourceLabelId })),
-      rows = await reservations.run(
-        { query: client.query.bind(client) },
-        { route, account_id: accountId, subject_id: item.selected.subjectId, label_id: targetLabelId },
-      ),
+      rows = await reservations.run(client, {
+        route,
+        account_id: accountId,
+        subject_id: item.selected.subjectId,
+        label_id: targetLabelId,
+      }),
       target = observation(rows.find((row) => row.desired));
     let outcome: EvidenceItem['outcome'] | 'changed' | 'capacity_limited' | 'missing';
     if (!source) outcome = 'missing';
@@ -441,10 +443,11 @@ export function createLabelConsolidationCommands(deps: {
     else if (target?.effective) outcome = 'already_on_target';
     else {
       const reserved = rows.filter((row) => !row.desired),
-        states = await parents.run(
-          { query: client.query.bind(client) },
-          { route, account_id: accountId, label_ids: reserved.map((row) => row.labelId) },
-        );
+        states = await parents.run(client, {
+          route,
+          account_id: accountId,
+          label_ids: reserved.map((row) => row.labelId),
+        });
       outcome = reserved.length < 32 || states.some((parent) => !parent.live) ? 'movable' : 'capacity_limited';
     }
     return { source, target, outcome };
@@ -747,10 +750,12 @@ export function createLabelConsolidationCommands(deps: {
         return 'changed' as const;
       const tuple = { route, accountId: owner.accountId, subjectId: item.subjectId },
         currentSource = observation(await readStoredLabelAssignment(client, { ...tuple, labelId: plan.sourceLabelId })),
-        targetRows = await reservations.run(
-          { query: client.query.bind(client) },
-          { route, account_id: owner.accountId, subject_id: item.subjectId, label_id: plan.targetLabelId },
-        ),
+        targetRows = await reservations.run(client, {
+          route,
+          account_id: owner.accountId,
+          subject_id: item.subjectId,
+          label_id: plan.targetLabelId,
+        }),
         currentTarget = observation(targetRows.find((row) => row.desired)),
         expectedTarget =
           item.targetAssignmentId === null

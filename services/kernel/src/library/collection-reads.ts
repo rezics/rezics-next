@@ -221,13 +221,9 @@ function invalidCursor(): ProblemError {
   return new ProblemError('invalid_cursor');
 }
 
-function queryOf(client: QueryClient): QueryClient {
-  return { query: client.query.bind(client) };
-}
-
 /** Reuse the directory owner's exact immutable point declaration in the shared reader. */
 function readCollectionRow(client: QueryClient, input: Parameters<typeof collectionRead.run>[1]) {
-  return collectionDirectoryRowPlan(input).run(queryOf(client));
+  return collectionDirectoryRowPlan(input).run(client);
 }
 
 function iso(value: string): string {
@@ -347,7 +343,7 @@ function cursorToken(cursor: unknown): string | null {
 }
 
 function readOnly<T>(pool: Pool, deadline: number, work: (client: QueryClient) => Promise<T>): Promise<T> {
-  return withCollectionReadSnapshot(pool, deadline, (client) => work(queryOf(client)));
+  return withCollectionReadSnapshot(pool, deadline, (client) => work(client));
 }
 
 export function createCollectionReads(
@@ -1103,7 +1099,6 @@ export function createCollectionReads(
       const partition = await readPartition(client, partitionOf(route));
       if (!partition) throw new ProblemError('partition_unavailable');
       if (cursor && cursor.epoch !== partition.epoch) throw new ProblemError('stale_cursor');
-      const query = queryOf(client);
       const parameters = {
         route,
         curator_account_id: curatorAccountId,
@@ -1112,7 +1107,7 @@ export function createCollectionReads(
         has_cursor: after !== null,
         limit: remaining + 1,
       };
-      const rows = await collectionDirectoryPagePlan(parameters, listFilter).run(query);
+      const rows = await collectionDirectoryPagePlan(parameters, listFilter).run(client);
       const hasMore = rows.length > remaining;
       const shown = rows.slice(0, remaining);
       const last = shown.at(-1);
@@ -1579,7 +1574,7 @@ export function createCollectionReads(
         if (collection.membershipKind === 'dynamic') throw new ProblemError('unsupported_query');
         const route = routeOf(collectionId)!;
         const position = memberPosition(unseal(cursorToken(page.cursor), binding), route, collection.orderEpoch);
-        const rows = await memberPage.run(queryOf(client), {
+        const rows = await memberPage.run(client, {
           route,
           collection_id: collectionId,
           after_ordinal_key: position?.ordinalKey ?? null,
@@ -1670,7 +1665,7 @@ export function createCollectionReads(
     const capture = async () => {
       const source = await withReadableCollection(ANONYMOUS, collectionId, deadline, async (client, collection) => {
         if (!isPublicCuratedCopySource(collection)) return null;
-        const rows = await memberContext.run(queryOf(client), {
+        const rows = await memberContext.run(client, {
           route,
           collection_id: collectionId,
           member_id: memberId,
@@ -1849,7 +1844,7 @@ export function createCollectionReads(
           const row = await collectionDirectoryRowPlan({
             route: pair.collectionRoute,
             id: pair.collectionId,
-          }).run(queryOf(client));
+          }).run(client);
           // Publication is eventual. A detected withdrawn positive cannot certify an exact count.
           if (!row || row.state !== 'active' || row.visibility !== 'public')
             throw new ProblemError('dependency_unavailable');
@@ -1895,7 +1890,7 @@ export function createCollectionReads(
           const row = await collectionDirectoryRowPlan({
             route: routeOf(original.row.id)!,
             id: original.row.id,
-          }).run(queryOf(client));
+          }).run(client);
           if (!row || row.state !== 'active' || row.visibility !== 'public')
             throw new ProblemError('dependency_unavailable');
           const views = row.curatorAccountId === null ? null : await readPublicViews(client, [row.curatorAccountId]);

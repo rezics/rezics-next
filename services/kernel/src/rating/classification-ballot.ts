@@ -183,10 +183,6 @@ function account(actor: Actor, scope: string): AccountActor {
   return actor;
 }
 
-function queryClient(tx: CommandTransaction) {
-  return { query: tx.query.bind(tx) };
-}
-
 function hashBytes(value: Uint8Array): string {
   return Buffer.from(value).toString('hex');
 }
@@ -234,10 +230,10 @@ function changedEvent(input: {
 }
 
 async function ensureActorState(tx: CommandTransaction, route: number, actorId: string): Promise<ActorState> {
-  let row = await actorStateRead.run(queryClient(tx), { route, actor_id: actorId });
+  let row = await actorStateRead.run(tx, { route, actor_id: actorId });
   if (!row) {
-    await actorStateInsert.run(queryClient(tx), { route, actor_id: actorId });
-    row = await actorStateRead.run(queryClient(tx), { route, actor_id: actorId });
+    await actorStateInsert.run(tx, { route, actor_id: actorId });
+    row = await actorStateRead.run(tx, { route, actor_id: actorId });
   }
   if (!row) throw new Error('Could not initialize classification ballot eligibility');
   return row as ActorState;
@@ -251,7 +247,7 @@ async function reactivateActorState(
 ): Promise<{ state: ActorState; event?: CommandEvent }> {
   if (state.tombstoned) throw new GrantDeniedError();
   if (state.eligible) return { state };
-  const row = await actorStateActivate.run(queryClient(tx), { route, actor_id: actorId });
+  const row = await actorStateActivate.run(tx, { route, actor_id: actorId });
   if (!row) throw new GrantDeniedError();
   const next = row as ActorState;
   return {
@@ -338,7 +334,7 @@ export function createClassificationBallotCommands(config: Dependencies) {
         let state = await ensureActorState(tx, route, owner.accountId);
         const activation = await reactivateActorState(tx, route, owner.accountId, state);
         state = activation.state;
-        const prior = (await slotLock.run(queryClient(tx), {
+        const prior = (await slotLock.run(tx, {
           route,
           actor_id: owner.accountId,
           subject_id: prepared.subjectId,
@@ -362,7 +358,7 @@ export function createClassificationBallotCommands(config: Dependencies) {
 
         const revision = nextRevision(prior?.revision);
         const bindingHash = Buffer.from(prepared.bindingHash, 'hex');
-        await slotUpsert.run(queryClient(tx), {
+        await slotUpsert.run(tx, {
           route,
           actor_id: owner.accountId,
           subject_id: prepared.subjectId,
@@ -429,7 +425,7 @@ export function createClassificationBallotCommands(config: Dependencies) {
         let state = await ensureActorState(tx, route, owner.accountId);
         const activation = await reactivateActorState(tx, route, owner.accountId, state);
         state = activation.state;
-        const prior = (await slotLock.run(queryClient(tx), {
+        const prior = (await slotLock.run(tx, {
           route,
           actor_id: owner.accountId,
           subject_id: subjectId,
@@ -444,7 +440,7 @@ export function createClassificationBallotCommands(config: Dependencies) {
           return noEffect(null);
         }
         const revision = nextRevision(prior.revision);
-        const cleared = await slotUpsert.run(queryClient(tx), {
+        const cleared = await slotUpsert.run(tx, {
           route,
           actor_id: owner.accountId,
           subject_id: subjectId,

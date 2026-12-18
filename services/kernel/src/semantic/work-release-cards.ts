@@ -356,7 +356,7 @@ export async function readNativeWorkReleaseCards(input: WorkReleaseCardsInput): 
       const batch = targets.slice(offset, offset + 256);
       const response = await readSubjectSummaries(
         {
-          client: { query: input.pool.query.bind(input.pool) },
+          client: input.pool,
           pool: input.pool,
           routeKey: input.routeKey,
           deadline: input.deadline,

@@ -13,5 +13,5 @@ WHERE r.route = :route AND r.operator_account_id = :operator_id AND r.receipt_id
   AND r.credential_effect_reference = :effect_reference AND r.credential_effect_digest = :effect_digest
   AND r.consumed_at IS NULL AND t.at < r.expires_at
   AND t.observed_at < :deadline::timestamptz
-  AND :membership_valid::tstzrange @> t.at
+  AND :membership_valid::text::tstzrange @> t.at
 RETURNING r.expires_at::text AS "expiresAt";

@@ -55,10 +55,9 @@ const worker = await composeWork(
             ref.sessionId ?? (ref.paymentIntentId ? stripe.findCheckoutSession(ref.paymentIntentId) : null),
           { name: 'commerce.resolveCheckout' },
         );
-        const clock = DBOS.registerStep(
-          async () => (await clockQuery.run({ query: pool.query.bind(pool) }))!.observedAt,
-          { name: 'commerce.clock' },
-        );
+        const clock = DBOS.registerStep(async () => (await clockQuery.run(pool))!.observedAt, {
+          name: 'commerce.clock',
+        });
         const read = DBOS.registerStep(
           async (sessionId: string, observedAt: string): Promise<CheckoutSnapshot> => ({
             ...(await stripe.readCheckout(sessionId)),

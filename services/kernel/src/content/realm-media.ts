@@ -65,16 +65,14 @@ export async function claimRealmPresentationMedia(
   // Stable lock order for the at most two exact media keys.
   for (const slot of slots.sort((left, right) => left.id.localeCompare(right.id))) {
     if (
-      (
-        await claim.run(tx, {
-          route,
-          realm_id: input.realmId,
-          uploader_id: input.author.accountId,
-          media_id: slot.id,
-          purpose: slot.purpose,
-          at: authoritativeTimeValue(command.time),
-        })
-      ).length !== 1
+      (await claim.run(tx, {
+        route,
+        realm_id: input.realmId,
+        uploader_id: input.author.accountId,
+        media_id: slot.id,
+        purpose: slot.purpose,
+        at: authoritativeTimeValue(command.time),
+      })) === null
     )
       throw new MediaUnavailableError();
   }

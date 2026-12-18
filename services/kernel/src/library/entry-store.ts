@@ -50,10 +50,6 @@ type CopyAcceptance = Readonly<{ pin: LibraryProfilePin; kind: string; statusSup
 const ENTRY_STATES = new Set<string>(['planned', 'in_progress', 'completed', 'paused', 'dropped']);
 const COPY_STATUSES = new Set<string>(['ordered', 'owned', 'lent', 'disposed']);
 
-function queryClient(client: Client): Client {
-  return { query: client.query.bind(client) };
-}
-
 async function assertCopyProfileRead(client: Client, accountId: string, suppliedWork?: ProfileReadWork): Promise<void> {
   const route = routeOf(accountId)!;
   await executeCopyStatementWork(
@@ -145,7 +141,7 @@ export async function insertEntry(
 ): Promise<Entry> {
   const acceptedPin = pin === undefined ? null : decodeLibraryProfilePin(pin);
   if (acceptedPin === null) assertState(entry.state);
-  const rows = await entryInsert.run(queryClient(client), {
+  const row = await entryInsert.run(client, {
     route,
     account_id: entry.accountId,
     subject_id: entry.subjectId,
@@ -162,7 +158,6 @@ export async function insertEntry(
     library_profile_pin: acceptedPin,
     ...write(context),
   });
-  const row = rows[0];
   if (!row) throw new Error('Library entry insert returned no row');
   return asEntry(row);
 }
@@ -173,7 +168,7 @@ export async function readEntry(
   accountId: string,
   subjectId: string,
 ): Promise<Entry | null> {
-  const row = await entryRead.run(queryClient(client), { route, account_id: accountId, subject_id: subjectId });
+  const row = await entryRead.run(client, { route, account_id: accountId, subject_id: subjectId });
   if (row && decodeLibraryProfilePin(row.libraryProfilePin) === null) {
     await assertPreProfileLibraryRead(client, accountId);
     assertState(row.state);
@@ -187,7 +182,7 @@ export async function readEntryFact(
   accountId: string,
   subjectId: string,
 ): Promise<{ entry: Entry; pin: LibraryProfilePin | null } | null> {
-  const row = await entryRead.run(queryClient(client), { route, account_id: accountId, subject_id: subjectId });
+  const row = await entryRead.run(client, { route, account_id: accountId, subject_id: subjectId });
   return row ? { entry: asEntry(row), pin: decodeLibraryProfilePin(row.libraryProfilePin) } : null;
 }
 
@@ -204,7 +199,7 @@ export async function updateEntryState(
 ): Promise<Entry | null> {
   const acceptedPin = pin === undefined ? null : decodeLibraryProfilePin(pin);
   if (acceptedPin === null) assertState(state);
-  const [row] = await entryUpdate.run(queryClient(client), {
+  const row = await entryUpdate.run(client, {
     route,
     account_id: accountId,
     subject_id: subjectId,
@@ -225,7 +220,7 @@ export async function deleteEntry(
   revision: number,
   expectedIncarnationId?: string,
 ): Promise<Entry | null> {
-  const [row] = await entryDelete.run(queryClient(client), {
+  const row = await entryDelete.run(client, {
     route,
     account_id: accountId,
     subject_id: subjectId,
@@ -237,7 +232,7 @@ export async function deleteEntry(
 
 export async function pageEntries(client: Client, route: number, accountId: string, page: EntryPage): Promise<Entry[]> {
   assertLimit(page.limit);
-  const rows = await entryPage.run(queryClient(client), {
+  const rows = await entryPage.run(client, {
     route,
     account_id: accountId,
     state: page.state,
@@ -281,8 +276,7 @@ export async function insertCopy(
     ...acceptance,
     ...write(context),
   });
-  const rows = await plan.run(queryClient(client));
-  const row = rows[0];
+  const row = await plan.run(client);
   if (!row) throw new Error('Library copy insert returned no row');
   return asCopy(row);
 }
@@ -293,7 +287,7 @@ export async function readCopy(
   copyId: string,
   profileReadWork?: ProfileReadWork,
 ): Promise<Copy | null> {
-  const row = await copyReadStatementPlan({ route, copy_id: copyId }).run(queryClient(client));
+  const row = await copyReadStatementPlan({ route, copy_id: copyId }).run(client);
   if (row && decodeLibraryProfilePin(row.libraryProfilePin) === null) {
     await assertCopyProfileRead(client, row.accountId, profileReadWork);
     assertStatus(row.status);
@@ -307,7 +301,7 @@ export async function readCopyFact(
   route: number,
   copyId: string,
 ): Promise<{ copy: Copy; pin: LibraryProfilePin | null; kind: string | null } | null> {
-  const row = await copyReadStatementPlan({ route, copy_id: copyId }).run(queryClient(client));
+  const row = await copyReadStatementPlan({ route, copy_id: copyId }).run(client);
   return row ? { copy: asCopy(row), pin: decodeLibraryProfilePin(row.libraryProfilePin), kind: row.kind } : null;
 }
 
@@ -342,7 +336,7 @@ export async function updateCopy(
     library_profile_pin: accepted?.statusSupplied === false ? null : acceptance.library_profile_pin,
     ...write(context),
   });
-  const row = await plan.run(queryClient(client));
+  const row = await plan.run(client);
   return row ? asCopy(row) : null;
 }
 
@@ -360,8 +354,7 @@ export async function deleteCopy(
     deletion_id: context.transactionId,
     time: context.time,
   });
-  const rows = await plan.run(queryClient(client));
-  const row = rows[0];
+  const row = await plan.run(client);
   return row ? asCopy({ ...row, revision }) : null;
 }
 
@@ -386,7 +379,7 @@ export async function pageCopies(
     limit: Math.min(MAX_LIBRARY_PAGE_SIZE, page.limit),
   };
   const plan = copyPageStatementPlan(parameters, subjectId, kind, status, location, platformId);
-  const rows = await plan.run(queryClient(client));
+  const rows = await plan.run(client);
   if (rows.some((row) => row.libraryProfilePin === null)) {
     await assertCopyProfileRead(client, accountId, profileReadWork);
     for (const row of rows) if (row.libraryProfilePin === null) assertStatus(row.status);

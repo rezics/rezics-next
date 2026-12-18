@@ -664,13 +664,13 @@ export function createOperatorCommands(config: OperatorConfig) {
             transaction_id: transactionId,
             deadline: bound,
           });
-          requireAllowed(changed[0]);
+          requireAllowed(changed);
           live(deadline);
           return {
             subjectAccountId: input.subjectAccountId,
             operatorAccountId: input.operatorAccountId,
             reservationId: input.reservationId,
-            version: changed[0].version,
+            version: changed.version,
           };
         },
       );
@@ -817,9 +817,9 @@ export function createOperatorCommands(config: OperatorConfig) {
             receipt_id: receiptId,
             transaction_id: transactionId,
           });
-          requireAllowed(inserted[0]);
+          requireAllowed(inserted);
           await finalOpening(tx, context, input, facts);
-          let expiresAt = inserted[0].expiresAt;
+          let expiresAt = inserted.expiresAt;
           if (input.credential) {
             const bound = await credentialBind.run(tx, {
               route: route(input.operatorAccountId),
@@ -834,8 +834,8 @@ export function createOperatorCommands(config: OperatorConfig) {
                 ),
               ).toISOString(),
             });
-            requireAllowed(bound[0]);
-            expiresAt = bound[0].expiresAt;
+            requireAllowed(bound);
+            expiresAt = bound.expiresAt;
           }
           return openingValue(context, input, facts, receiptId, expiresAt);
         },
@@ -875,9 +875,9 @@ export function createOperatorCommands(config: OperatorConfig) {
             receipt_id: input.receiptId,
             transaction_id: transactionId,
           });
-          requireAllowed(consumed[0]);
+          requireAllowed(consumed);
           await finalOpening(tx, context, input, facts);
-          return openingValue(context, input, facts, input.receiptId, consumed[0].expiresAt);
+          return openingValue(context, input, facts, input.receiptId, consumed.expiresAt);
         },
       );
       // Consumption replay cannot authorize another Auth issuance. Lost issuance

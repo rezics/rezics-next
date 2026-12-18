@@ -49,7 +49,7 @@ export async function grantRealmClaimOwner(
   const at = authoritativeTimeValue(command.time);
   // Missing installation/frontier or a due transition is unknown, never no owners.
   // The exclusive frontier lock serializes every native role writer through commit.
-  const [coverage] = await frontier.run(tx, { ...key, at });
+  const coverage = await frontier.run(tx, { ...key, at });
   if (!coverage?.ready) throw new AccessUnavailableError('overloaded');
   await shareAccount(tx, claimantAccountId);
   // Finite current owner intervals also block takeover. Group subjects are not

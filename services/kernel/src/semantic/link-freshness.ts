@@ -220,7 +220,7 @@ export async function readRelatedLinkCoverage(
     readRelatedCoverage['~standard'].query.text,
     'semantic_related_link_coverage_v1',
   );
-  const [observed] = await readRelatedCoverage.run(transport, {
+  const observed = await readRelatedCoverage.run(transport, {
     consumer: LINKS_CONSUMER,
     partitions: seen.map(({ partition }) => partition),
     epochs: seen.map(({ epoch }) => epoch),

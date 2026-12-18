@@ -442,12 +442,25 @@ class CommandDispatchLifetime {
         )
           fail('unsupported body query config');
         const fields = Object.getOwnPropertyDescriptors(config);
+        // Reylo supplies per-query decoders. Only allow a plain pg type table,
+        // never a callback, a stream, or an accessor on the query config.
+        if (fields.types) {
+          const types = fields.types.value;
+          if (
+            !types ||
+            typeof types !== 'object' ||
+            Object.getPrototypeOf(types) !== Object.prototype ||
+            Reflect.ownKeys(types).length !== 1 ||
+            typeof Object.getOwnPropertyDescriptor(types, 'getTypeParser')?.value !== 'function'
+          )
+            fail('unsupported body query types');
+        }
         if (
           typeof fields.text?.value !== 'string' ||
           Reflect.ownKeys(config).some(
             (key) =>
               typeof key !== 'string' ||
-              !['text', 'values', 'name', 'rowMode'].includes(key) ||
+              !['text', 'values', 'name', 'rowMode', 'types'].includes(key) ||
               !('value' in fields[key]!),
           )
         )

@@ -124,7 +124,7 @@ export async function readCurrentSubjectSummaries(
       deps.pool,
       async (connection) => {
         // A new wrapper also prevents reuse of eligibility's client-local snapshot cache.
-        const client = deadlineClient({ query: connection.query.bind(connection) }, deps.deadline);
+        const client = deadlineClient(connection, deps.deadline);
         const current = await read(client, keys);
         const visible: string[] = [];
         for (const id of keys) {

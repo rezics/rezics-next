@@ -1763,7 +1763,7 @@ export async function readPublicFilterRepairSettlement(
         next: 'representation' in retained.definition.capture ? encodeRetainedWindow(fenced) : encode(fenced),
         previous: current.stateRow.repair_settlement!,
       });
-      if (stored.length !== 1) throw new Failure('binding_mismatch');
+      if (!stored) throw new Failure('binding_mismatch');
       if (!previous?.done || previous.basis !== basis) await save(db, current, { ...progress, winners: cursor });
       if (input.commitReceiverManifest) {
         if (!subjectPublication) throw new Failure('binding_mismatch');

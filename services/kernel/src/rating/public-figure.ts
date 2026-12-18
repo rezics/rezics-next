@@ -1,8 +1,6 @@
 import { runCommand } from '../command/command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
-import { memoizedValue } from '../memoized.ts';
 import type { Pool, PoolClient } from 'pg';
-import { defineQuery } from 'reylo';
 import { Value } from 'typebox/value';
 import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
@@ -36,22 +34,6 @@ import publicFigurePosition from './public-figure-next-position.sql';
 import markPriorRepublishPage from './public-figure-republish-mark-page.sql';
 import { flushPopulationTotalDeliveries, readPopulationTotalClock } from './population-total.ts';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
-
-function pagePublicFiguresStatement() {
-  return memoizedValue(pagePublicFiguresStatement, () =>
-    defineQuery<
-      (typeof pagePublicFiguresSql)['~reylo']['input'],
-      (typeof pagePublicFiguresSql)['~reylo']['element'],
-      typeof pagePublicFiguresSql.cardinality,
-      'postgres'
-    >({
-      dialect: pagePublicFiguresSql.dialect,
-      sql: pagePublicFiguresSql.raw,
-      params: pagePublicFiguresSql.params,
-      cardinality: pagePublicFiguresSql.cardinality,
-    }),
-  );
-}
 
 const FIGURE_CHANGED = 'com.rezics.rating.public_figure.changed.v1';
 const AGGREGATE_APPLIED = 'com.rezics.rating.aggregate.applied.v1';
@@ -732,7 +714,7 @@ export async function pagePublicFigures(
     (input.after !== null && (afterRoute === null || partitionOf(afterRoute) !== input.partition))
   )
     throw new TypeError('Invalid public rating figure page');
-  const rows = (await pagePublicFiguresStatement().run(client, {
+  const rows = (await nativeSourceQuery(client, pagePublicFiguresSql, {
     partition_no: input.partition,
     question_id: input.questionId,
     population_id: input.populationId,

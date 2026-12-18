@@ -15,11 +15,11 @@ type Checkpoint = Home & {
 
 const key = (partition: number, consumer: string) => `${partition}:${consumer}`;
 
-function compareCheckpoints(client: PoolClient, inputs: readonly Checkpoint[]) {
+async function compareCheckpoints(client: PoolClient, inputs: readonly Checkpoint[]) {
   const only = inputs.length === 1 ? inputs[0] : undefined;
   if (only && !only.maintenance) {
     const writer = preparedStatementClient(client, advanceReady['~standard'].query.text, 'events_ready_checkpoint_v1');
-    return advanceReady.run(writer, {
+    const advanced = await advanceReady.run(writer, {
       partition_no: only.partition,
       consumer: only.consumer,
       expected_epoch: only.previous.epoch ?? -1,
@@ -27,6 +27,7 @@ function compareCheckpoints(client: PoolClient, inputs: readonly Checkpoint[]) {
       next_epoch: only.next.epoch,
       next_position: only.next.position,
     });
+    return advanced ? [advanced] : [];
   }
   const writer = preparedStatementClient(client, advance['~standard'].query.text, 'events_scheduled_checkpoint_v2');
   return advance.run(writer, {

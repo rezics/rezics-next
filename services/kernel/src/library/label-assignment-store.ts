@@ -62,7 +62,6 @@ export async function lockLabelAssignmentSubject(
   client: Pick<PoolClient, 'query'>,
   input: { route: number; accountId: string; subjectId: string; labelId?: string },
 ) {
-  const db = { query: client.query.bind(client) };
   const operands = {
     route: input.route,
     account_id: input.accountId,
@@ -77,7 +76,7 @@ export async function lockLabelAssignmentSubject(
     output: { labelId: 'f'.repeat(36) },
     outputRows: 1,
   });
-  return executeLabelSql(plan, (input) => guard.run(db, input));
+  return executeLabelSql(plan, (input) => guard.run(client, input));
 }
 
 /** Private admission storage, called inside one admitted SERIALIZABLE native command transaction.
@@ -97,7 +96,6 @@ async function setLabelAssignmentInOperation(
   },
   context: { transactionId: string; time: string },
 ): Promise<SetLabelAssignmentResult> {
-  const db = { query: client.query.bind(client) };
   const tuple = {
     route: input.route,
     account_id: input.accountId,
@@ -126,7 +124,7 @@ async function setLabelAssignmentInOperation(
     },
     outputRows: LABEL_SUBJECT_RESERVATIONS + 1,
   });
-  const rows = await executeLabelSql(reservationPlan, (input) => reservations.run(db, input));
+  const rows = await executeLabelSql(reservationPlan, (input) => reservations.run(client, input));
   // Reservation witnesses use only the covering source index; response dates come from the exact tuple point.
   const sources = rows.filter((row) => !row.desired);
   const desired = rows.find((row) => row.desired);
@@ -154,8 +152,7 @@ async function setLabelAssignmentInOperation(
     },
     outputRows: parentInput.label_ids.length,
   });
-  const locked = await executeLabelSql(parentPlan, (operands) => parents.run(db, operands));
-  const parentRows = Array.isArray(locked) ? locked : locked ? [locked] : [];
+  const parentRows = await executeLabelSql(parentPlan, (operands) => parents.run(client, operands));
   const current = new Map(parentRows.map((parent) => [parent.labelId, parent]));
   const parent = current.get(labelId);
   if (!parent || parent.deletedAt !== null) return { kind: 'not_found' };
@@ -248,8 +245,8 @@ async function setLabelAssignmentInOperation(
       output: { assignment_id: 'f'.repeat(36) },
       outputRows: 1,
     });
-    const reclaimed = await executeLabelSql(reclaimPlan, (operands) => reclaim.run(db, operands));
-    if (reclaimed[0]?.assignment_id !== victim.id) lostObservation();
+    const reclaimed = await executeLabelSql(reclaimPlan, (operands) => reclaim.run(client, operands));
+    if (reclaimed?.assignment_id !== victim.id) lostObservation();
     slot = victim.slotNo;
   }
   const setInput = {
@@ -287,7 +284,7 @@ async function setLabelAssignmentInOperation(
     },
     outputRows: 1,
   });
-  const written = await executeLabelSql(setPlan, (operands) => set.run(db, operands));
+  const written = await executeLabelSql(setPlan, (operands) => set.run(client, operands));
   const row = written[0];
   if (!row) lostObservation();
   return { kind: 'applied', assignment: liveRecord(row) };

@@ -211,7 +211,7 @@ export async function processImportedMedia(
           sha256: fetched.sha256,
           transaction_id: transactionId,
         });
-        if (changed.length !== 1) throw new Error('Import completion lost its locked row');
+        if (!changed) throw new Error('Import completion lost its locked row');
         const value: ImportedMediaOutcome = { mediaId, state: 'uploaded' };
         return {
           value,

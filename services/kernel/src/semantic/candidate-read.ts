@@ -150,7 +150,7 @@ async function candidatePage(pool: Pool, ring: KeyRing, options: CandidatePageOp
           candidate_ids: window.map((row) => row.candidate_id),
           ...(await statementAudience(client)),
         });
-        for (const row of listed(concealed)) hidden.add(row.candidate_id);
+        for (const candidateId of concealed) hidden.add(candidateId);
       }
       // Hidden rows leave this page short. next stays set until the candidate sequence ends.
       const shown = window.filter((row) => !hidden.has(row.candidate_id));

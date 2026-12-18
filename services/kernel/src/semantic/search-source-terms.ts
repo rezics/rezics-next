@@ -8,6 +8,17 @@ import readTerms from './search-catalogue-terms.sql';
 type TermRow = { kind: string; language: string | null; operation: string; body: unknown };
 type TermTuple = [string, string | null, string, unknown];
 
+/** Redirected subjects never become candidates, even when the original is visible. */
+export function searchVisibility(row: {
+  redirect: string | null;
+  visibility: string | null;
+}): IndexedSubject['visibility'] {
+  if (row.redirect) return 'hidden';
+  const { visibility } = row;
+  if (visibility === 'visible' || visibility === 'hidden' || visibility === 'taken_down') return visibility;
+  throw new Error('Incomplete Subject visibility');
+}
+
 function termValues(rows: TermRow[], kind: 'label' | 'description' | 'alias') {
   const current = new Map<string, string>();
   const aliases = new Map<string, string[]>();
@@ -44,7 +55,7 @@ export async function readCatalogueTextCandidate(pool: Pool, id: string): Promis
   const route = routeOf(id);
   if (route === null) throw new TypeError('A catalogue candidate must have a routed Subject ID');
   const partition = partitionOf(route);
-  const [row] = await withReadStatement(pool, (client) =>
+  const row = await withReadStatement(pool, (client) =>
     nativeSourceQuery(
       client,
       readTerms,
@@ -64,7 +75,7 @@ export async function readCatalogueTextCandidate(pool: Pool, id: string): Promis
       {
         id,
         type: row.type,
-        visibility: row.redirect ? 'hidden' : (row.visibility as IndexedSubject['visibility']),
+        visibility: searchVisibility(row),
         redirect: row.redirect,
         securityRevision: Number(row.revision),
         ...currentTerms(facts),

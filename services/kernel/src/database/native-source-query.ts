@@ -27,8 +27,7 @@ export async function nativeSourceQuery<Input, Output>(
 /** Reuse only the declared statement's native plan. Schema checks and every parameter still go through the caller's client. */
 export function preparedStatementClient<T extends Pick<PoolClient, 'query'>>(client: T, text: string, name: string): T {
   const transport = Object.create(client) as T;
-  // Reylo invokes a transaction's query-only port with (text, values).
-  // Pools and full clients receive a config including their type parsers.
+  // Preserve the driver config and its query-specific type parsers.
   transport.query = ((input: QueryConfig | string, ...args: unknown[]) => {
     const statement = typeof input === 'string' ? input : input.text;
     if (statement !== text) return Reflect.apply(client.query, client, [input, ...args]);

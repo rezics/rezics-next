@@ -10,16 +10,15 @@ import { ShelfReadUnavailableError } from './shelf-reader-unavailable.ts';
 /** Read-only consumer of the installed root/edge/value dictionary; no reservation or allocation. */
 export function createShelfTypeLookup(digest: ShelfTypeDigest = sha256ShelfTypeDigest): ShelfTypeKeys['lookup'] {
   return async (client, route, accountId, fullType) => {
-    const query = { query: client.query.bind(client) };
     const bytes = Buffer.from(fullType, 'utf8');
-    const found = await root.run(query, {
+    const found = await root.run(client, {
       route,
       account_id: accountId,
       digest: applyShelfTypeDigest(bytes, digest),
     });
     if (found === null) return null;
     async function matches(typeId: string) {
-      const value = await equal.run(query, { route, account_id: accountId, type_id: typeId, full_type: fullType });
+      const value = await equal.run(client, { route, account_id: accountId, type_id: typeId, full_type: fullType });
       if (!value) throw new (ShelfReadUnavailableError())('complete private type dictionary');
       return value.equal;
     }
@@ -28,7 +27,7 @@ export function createShelfTypeLookup(digest: ShelfTypeDigest = sha256ShelfTypeD
     let terminal: string | null = null;
     // Work follows the input's exact bytes, never the number of dictionary siblings.
     for (let offset = 0; offset < bytes.length; offset += 256) {
-      const next = await edge.run(query, {
+      const next = await edge.run(client, {
         route,
         account_id: accountId,
         parent_id: nodeId,

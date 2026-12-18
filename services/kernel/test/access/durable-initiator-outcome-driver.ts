@@ -166,7 +166,7 @@ async function inNativeBatches<T>(values: readonly T[], apply: (value: T) => Pro
 async function buildWorker(): Promise<string> {
   const directory = fileURLToPath(new URL('../../.temp/durable-initiator-worker/', import.meta.url));
   mkdirSync(directory, { recursive: true });
-  const { default: reylo } = await import('reylo/esbuild');
+  const { reyloBuild } = await import('../support/reylo-build.ts');
   const entryPath = resolve(directory, 'durable-initiator-worker-entry.ts');
   await Bun.write(
     entryPath,
@@ -179,7 +179,7 @@ async function buildWorker(): Promise<string> {
     splitting: true,
     packages: 'external',
     plugins: [
-      reylo(),
+      reyloBuild(),
       {
         name: 'external-parent-imports',
         setup(build) {

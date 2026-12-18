@@ -1,7 +1,7 @@
 WITH input AS NOT MATERIALIZED (
   SELECT :route::integer AS route, :resource_id::uuid AS resource_id,
-    :account_id::uuid AS account_id, :previous_valid::tstzrange AS previous_valid,
-    :retains_owner::boolean AS retains_owner, :valid::tstzrange AS valid, :at::timestamptz AS at
+    :account_id::uuid AS account_id, :previous_valid::text::tstzrange AS previous_valid,
+    :retains_owner::boolean AS retains_owner, :valid::text::tstzrange AS valid, :at::timestamptz AS at
 )
 SELECT EXISTS (
   SELECT 1 FROM access.resource_initialization

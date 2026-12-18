@@ -238,9 +238,7 @@ export async function readSavedCollectionRule(
   collectionId: string,
 ): Promise<SavedCollectionRule | null> {
   const plan = collectionRuleReadPlan({ route, collection_id: collectionId });
-  const row = await runLibraryBoundedStep(plan.operation, plan.total, () =>
-    executeCollectionRuleRead({ query: client.query.bind(client) }, plan),
-  );
+  const row = await runLibraryBoundedStep(plan.operation, plan.total, () => executeCollectionRuleRead(client, plan));
   if (!row || row.releaseDigest === null || row.sort === null || row.source === null) return null;
   const rule = parseCollectionRule({
     ...(row.filter === null ? {} : { filter: JSON.parse(row.filter) }),

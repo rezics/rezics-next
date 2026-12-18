@@ -217,14 +217,14 @@ export async function scanRelationPublications(
         }
       } else if (page.subjects) {
         await runCommand(pool, { partition: proof.partition }, async (tx) => {
-          const [held] = await deferPublication.run(tx, { ...proof, subjects: page.subjects! });
-          if (!held) return noEffect(undefined);
+          const [publicationId] = await deferPublication.run(tx, { ...proof, subjects: page.subjects! });
+          if (!publicationId) return noEffect(undefined);
           return {
             value: undefined,
             events: [
               {
                 type: RELATION_PUBLICATION_PROGRESS,
-                data: { partition: proof.partition, publication_id: held.publication_id! },
+                data: { partition: proof.partition, publication_id: publicationId },
               },
             ],
           };

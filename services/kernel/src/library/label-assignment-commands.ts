@@ -654,7 +654,6 @@ export function createLabelAssignmentCommands(deps: {
               throw new ProblemError('stale_cursor');
             after = cursor.after[0];
           }
-          const db = { query: client.query.bind(client) };
           const pagePlan = labelAssignmentPagePlan({
             route,
             accountId: account.accountId,
@@ -666,10 +665,10 @@ export function createLabelAssignmentCommands(deps: {
           return executeLabelOperation(pagePlan, async () => {
             const rawRows: AssignmentPageRow[] = labelId
               ? await executeLabelSql(pageLeaf, (operands) =>
-                  labelPage.run(db, operands as Parameters<typeof labelPage.run>[1]),
+                  labelPage.run(client, operands as Parameters<typeof labelPage.run>[1]),
                 )
               : await executeLabelSql(pageLeaf, (operands) =>
-                  subjectPage.run(db, operands as Parameters<typeof subjectPage.run>[1]),
+                  subjectPage.run(client, operands as Parameters<typeof subjectPage.run>[1]),
                 );
             const rows = labelId
               ? rawRows

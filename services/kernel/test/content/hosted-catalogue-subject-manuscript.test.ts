@@ -97,7 +97,11 @@ test('original Subject discovery and Library resume recheck the released Book ac
     );
     expect(await page()).toEqual([]);
     const published = await visibility('published', opening.revisionId);
-    const malformed = spyOn(openingSql, 'run').mockResolvedValueOnce({ subject_ids: [subjectId, null] });
+    // Inject a malformed database array outside the inferred non-null element contract.
+    const rawOpening: {
+      run(...args: Parameters<typeof openingSql.run>): Promise<{ subject_ids: (string | null)[] } | null>;
+    } = openingSql;
+    const malformed = spyOn(rawOpening, 'run').mockResolvedValueOnce({ subject_ids: [subjectId, null] });
     try {
       await expect(project.run(published.event)).rejects.toThrow('Missing manuscript Subject');
     } finally {

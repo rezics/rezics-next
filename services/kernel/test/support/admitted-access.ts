@@ -102,7 +102,7 @@ export function collectionReadEligibility(resource: Pick<Resource, 'route' | 'id
     },
     async verify({ client }) {
       // GET members `readCollectionRow` binds only `query`; a wrapped client is not a PoolClient.
-      const row = await plan.run({ query: client.query.bind(client) });
+      const row = await plan.run(client);
       return row != null && row.state === 'active' && row.visibility !== 'private';
     },
   });

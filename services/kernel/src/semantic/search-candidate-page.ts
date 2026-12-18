@@ -53,7 +53,7 @@ import { currentReadSnapshot, withReadStatement, withReadTransaction } from './r
 import type { PublicFilterBookKeyword } from './public-filter-source-contract.ts';
 import { ownsNativeBookKeywordReader, relationSource } from './search-relations.ts';
 import { indexedStatement, selectedRank } from './scope-leaf-selection.ts';
-import { currentTerms } from './search-source-terms.ts';
+import { currentTerms, searchVisibility } from './search-source-terms.ts';
 import { statementAgentIds, withoutErasedStatementAgents } from './search-statement-attribution.ts';
 import anchors from './search-candidate-anchors.sql';
 import stableBookAnchors from './search-book-stable-anchors.sql';
@@ -71,7 +71,7 @@ type CandidateHeader = {
   route: number;
   id: string;
   type: string;
-  visibility: string;
+  visibility: string | null;
   redirect: string | null;
   securityRevision: string;
 };
@@ -175,7 +175,9 @@ async function bookAnchorSuffix(
           // reverse edges. Subject edits emit their own events. Its canonical
           // generation and any locator delivery retain independent checks.
           const notice = event.data as Static<(typeof SEMANTIC_EVENTS)[typeof SUBJECT_PAGE_WORK_COMMITTED]>;
-          return Object.keys(notice).length === 2 && notice.partition === partition && bookPageProgress.has(notice.kind);
+          return (
+            Object.keys(notice).length === 2 && notice.partition === partition && bookPageProgress.has(notice.kind)
+          );
         }
         if (event.type === CANONICAL_GENERATION_CONTINUATION)
           return (event.data as { after: number }).after === partition;
@@ -352,7 +354,7 @@ function candidateSubject(row: CandidateHeader): IndexedSubject {
   return {
     id: row.id,
     type: row.type,
-    visibility: row.redirect ? 'hidden' : (row.visibility as IndexedSubject['visibility']),
+    visibility: searchVisibility(row),
     redirect: row.redirect,
     securityRevision: Number(row.securityRevision),
     labels: [],

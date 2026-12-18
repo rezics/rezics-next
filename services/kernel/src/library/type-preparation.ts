@@ -1,4 +1,4 @@
-import { jsonParameter } from '../database/json.ts';
+import { jsonObjectParameter, jsonParameter } from '../database/json.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { PoolClient } from 'pg';
@@ -395,7 +395,7 @@ export function createNativeTypePreparationPorts(
         await writeHeader.run(tx, {
           ...locator(actor.accountId, preparationId),
           binding_digest: bindingDigest,
-          binding: jsonParameter(binding),
+          binding: jsonObjectParameter(binding),
           origin: originBinding,
           principal_namespace: namespace,
           reservation_id: header.reservationId,

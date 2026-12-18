@@ -1,3 +1,4 @@
+import { transactionQueries } from '../../database/transaction-queries.ts';
 import { memoizedValue } from '../../memoized.ts';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection } from '../../database/pool.ts';
@@ -310,7 +311,7 @@ export async function identityHistoryConnection<T>(
   history.assertAgentIdentityHistoryUnit(pool, context);
   const answer = await withConnection(pool, async (client) => {
     history.assertAgentIdentityHistoryUnit(pool, context);
-    const tx = { query: client.query.bind(client) };
+    const tx = transactionQueries(client);
     const close = await guardIdentityHistoryTransaction(pool, context, tx);
     try {
       return await body(tx);

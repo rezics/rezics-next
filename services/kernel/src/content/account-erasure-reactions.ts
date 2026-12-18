@@ -107,7 +107,7 @@ export async function eraseAccountReactionsPage(
       let removedLikedVersion = false;
       if (page.length < pageSize) {
         const removed = await deleteLikedVersion.run(tx, { route: home, actor_id: accountId });
-        removedLikedVersion = removed.length > 0;
+        removedLikedVersion = removed !== null;
         if (removedLikedVersion)
           await tx.query(
             'UPDATE content.account_erasure_progress SET content_found=true WHERE route=$1 AND account_id=$2',

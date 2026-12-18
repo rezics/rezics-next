@@ -689,7 +689,7 @@ export function createEntryCommands(config: Dependencies) {
             transaction_id: command.transactionId,
             seq,
           });
-          if (stamped.length !== 1) throw new Error('Library entry owner sequence stamp failed');
+          if (!stamped) throw new Error('Library entry owner sequence stamp failed');
           const events = [entryEvent(UPDATED_EVENT, owner.accountId, entry.subjectId)];
           if (entry.state === 'in_progress') {
             const followed = await follows.followFromLibrary(tx, route, {
@@ -743,10 +743,7 @@ export function createEntryCommands(config: Dependencies) {
           const current = await store.readEntry(client, route, accountOwner.accountId, subjectId);
           if (!current) throw new LibraryNotFoundError();
           if (!current.incarnationId && options.cursor !== undefined) throw new ProblemError('stale_cursor');
-          const epoch = await partitionEpochRead.run(
-            { query: client.query.bind(client) },
-            { partition_no: partitionOf(route) },
-          );
+          const epoch = await partitionEpochRead.run(client, { partition_no: partitionOf(route) });
           if (!current.incarnationId) {
             return {
               epoch: epoch?.epoch,
@@ -849,10 +846,7 @@ export function createEntryCommands(config: Dependencies) {
           });
           if (!change) throw new LibraryNotFoundError();
           // One fixed authority read anchors delivery after the source releases.
-          const epoch = await partitionEpochRead.run(
-            { query: client.query.bind(client) },
-            { partition_no: partitionOf(route) },
-          );
+          const epoch = await partitionEpochRead.run(client, { partition_no: partitionOf(route) });
           return { current, change, epoch: epoch?.epoch ?? null };
         },
         deadline,
@@ -1025,7 +1019,7 @@ export function createEntryCommands(config: Dependencies) {
           transaction_id: command.transactionId,
           seq: sequence,
         });
-        if (stamped.length !== 1) throw new Error('Library entry owner sequence stamp failed');
+        if (!stamped) throw new Error('Library entry owner sequence stamp failed');
         if (
           current.state !== entry.state ||
           canonicalize(current.libraryProfilePin) !== canonicalize(prepared.source.pin)
@@ -1152,7 +1146,7 @@ export function createEntryCommands(config: Dependencies) {
           transaction_id: command.transactionId,
           seq,
         });
-        if (stamped.length !== 1) throw new Error('Restored entry owner sequence stamp failed');
+        if (!stamped) throw new Error('Restored entry owner sequence stamp failed');
         const entry = await store.readEntry(tx, route, owner.accountId, subjectId);
         if (!entry) throw new Error('Restored entry is missing');
         return { value: { entry }, events: [entryEvent(UPDATED_EVENT, owner.accountId, subjectId)] };
@@ -1202,10 +1196,7 @@ export function createEntryCommands(config: Dependencies) {
     const operationPlan = entryOperationPlan('library.entry.list', options, limit + 1);
     const selected = await withEntryOperation(operationPlan, () =>
       snapshot(actor, 'library_entry:list', async (client, accountOwner, route) => {
-        const epoch = await partitionEpochRead.run(
-          { query: client.query.bind(client) },
-          { partition_no: partitionOf(route) },
-        );
+        const epoch = await partitionEpochRead.run(client, { partition_no: partitionOf(route) });
         const cursorBinding = binding(accountOwner, selectedState);
         let after: [string, string] | null = null;
         if (options.cursor !== undefined) {
@@ -1214,18 +1205,15 @@ export function createEntryCommands(config: Dependencies) {
           if (cursor.epoch !== epoch?.epoch) throw new ProblemError('stale_cursor');
           after = cursor.after;
         }
-        const rows = await entryPage.run(
-          { query: client.query.bind(client) },
-          {
-            route,
-            account_id: accountOwner.accountId,
-            state: selectedState,
-            after_updated_at: after?.[0] ?? '2026-01-01T00:00:00.000Z',
-            after_subject_id: after?.[1] ?? '00000000-0000-0000-0000-000000000000',
-            has_cursor: after !== null,
-            limit: limit + 1,
-          },
-        );
+        const rows = await entryPage.run(client, {
+          route,
+          account_id: accountOwner.accountId,
+          state: selectedState,
+          after_updated_at: after?.[0] ?? '2026-01-01T00:00:00.000Z',
+          after_subject_id: after?.[1] ?? '00000000-0000-0000-0000-000000000000',
+          has_cursor: after !== null,
+          limit: limit + 1,
+        });
         if (rows.some((row) => row.libraryProfilePin === null)) {
           await assertPreProfileLibraryRead(client, accountOwner.accountId);
           const legacyStates = ['planned', 'in_progress', 'completed', 'paused', 'dropped'];

@@ -1,10 +1,12 @@
-import { expect, spyOn, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { checks, defineQuery } from 'reylo';
+import { Client, type QueryConfig } from 'pg';
+import { transactionQueries } from '../../src/database/transaction-queries.ts';
 
 test('fixed SQL keeps exact source attribution and binds every concurrent input independently', async () => {
   const query = defineQuery<{ id: string }, { id: string }, 'one', 'postgres'>({
     dialect: 'postgres',
-    sql: 'SELECT :id::text AS id -- origin\n; ',
+    sql: 'SELECT $1::text AS id -- origin\n; ',
     params: ['id'],
     columns: [['id', 'text']],
     cardinality: 'one',
@@ -14,13 +16,16 @@ test('fixed SQL keeps exact source attribution and binds every concurrent input 
   const expected = "SELECT $1::text AS id -- origin\n/*file='src%2F%C3%A9\\'notes.sql'*/;";
   const ids = ['first', "quote'--", 'third'];
   const sent: string[] = [];
-  const client = {
-    async query(text: string, values: string[]) {
-      sent.push(text);
-      await Promise.resolve();
-      return { rows: [{ id: values[0] }], fields: [] };
-    },
-  };
+  const connection = new Client();
+  connection.query = (async ({ text, values, types }: QueryConfig) => {
+    expect(typeof types?.getTypeParser).toBe('function');
+    sent.push(text);
+    await Promise.resolve();
+    return { rows: [{ id: values![0] }], fields: [] };
+  }) as Client['query'];
+  const client = transactionQueries(connection);
+  expect('release' in client).toBe(false);
+  expect('connect' in client).toBe(false);
   const results = await Promise.all(ids.map((id) => query.run(client, { id })));
   expect(results).toEqual(ids.map((id) => ({ id })));
   expect(sent).toEqual(ids.map(() => expected));
@@ -34,10 +39,9 @@ test('a structured insert retains the SQL variant and bound values for each call
   const sql = 'INSERT INTO t (a, b) SELECT a, b FROM source(?)';
   const field = (name: string, optional: boolean) => ({
     name,
-    optional,
+    ...(optional ? { optional: true as const } : {}),
     written: 'text',
-    nullable: false,
-    type: { kind: 'scalar' as const, name: 'text' },
+    type: { kind: 'string' as const },
   });
   const lists = [sql.indexOf('a, b'), sql.lastIndexOf('a, b')].map((start) => ({
     start,
@@ -55,7 +59,12 @@ test('a structured insert retains the SQL variant and bound values for each call
     sqlcommenter: true,
     structured: [{ name: 'row', lists }],
     checks,
-    inputs: { row: { type: { kind: 'rows', one: true, fields: [field('a', false), field('b', true)] } } },
+    inputs: {
+      row: {
+        type: { kind: 'struct', fields: [field('a', false), field('b', true)] },
+        members: [{ written: 'text' }, { written: 'text' }],
+      },
+    },
   });
   const sent: { text: string; values: string[] }[] = [];
   const client = {
@@ -75,63 +84,16 @@ test('a structured insert retains the SQL variant and bound values for each call
   expect(() => query['~standard'].query.encode({ row: rows[0]! })).toThrow('depends on its input');
 });
 
-test('the pinned Reylo executor rechecks attribution settings on a mutable query module', async () => {
-  // defineQuery snapshots its definition. Exercise the lower-level module received by the patched executor itself.
-  const { execute } = await import(new URL('./execute.js', import.meta.resolve('reylo')).href);
-  const module = { dialect: 'postgres', sql: 'SELECT 1;', params: [], source: 'before.sql', sqlcommenter: true };
-  const sent: string[] = [];
-  const client = {
-    async query(text: string) {
-      sent.push(text);
-      return { rows: [] };
-    },
-  };
-  await execute(client, module, {});
-  module.sqlcommenter = false;
-  await execute(client, module, {});
-  module.source = 'after.sql';
-  module.sqlcommenter = true;
-  await execute(client, module, {});
-  module.sql = 'SELECT 2;  ';
-  await execute(client, module, {});
-  module.source = '';
-  await execute(client, module, {});
-  // A hand-built JavaScript definition may supply mutable string coercion.
-  let name = 'one.sql';
-  const mutable = { ...module, source: { toString: () => name } };
-  await execute(client, mutable, {});
-  name = 'two.sql';
-  await execute(client, mutable, {});
-  expect(sent).toEqual([
+test('separate query definitions keep their own wire attribution after reuse', () => {
+  const definition = { dialect: 'postgres' as const, sql: 'SELECT 1;', params: [], sqlcommenter: true };
+  const before = defineQuery({ ...definition, source: 'before.sql' });
+  const after = defineQuery({ ...definition, source: 'after.sql' });
+  const plain = defineQuery({ ...definition, source: 'before.sql', sqlcommenter: false });
+  const wire = (query: typeof before) => query['~standard'].query.text;
+  expect([before, plain, after, before].map(wire)).toEqual([
     "SELECT 1 /*file='before.sql'*/;",
     'SELECT 1;',
     "SELECT 1 /*file='after.sql'*/;",
-    "SELECT 2 /*file='after.sql'*/;",
-    'SELECT 2;  ',
-    "SELECT 2 /*file='one.sql'*/;",
-    "SELECT 2 /*file='two.sql'*/;",
+    "SELECT 1 /*file='before.sql'*/;",
   ]);
-});
-
-test('each query retains only its last matching wire text', async () => {
-  const { execute } = await import(new URL('./execute.js', import.meta.resolve('reylo')).href);
-  const source = 'wire-cache-test.sql';
-  const module = { dialect: 'postgres', sql: 'SELECT 1;', params: [], source, sqlcommenter: true };
-  const client = {
-    async query() {
-      return { rows: [] };
-    },
-  };
-  const encode = spyOn(globalThis, 'encodeURIComponent');
-  try {
-    for (const sql of ['SELECT 1;', 'SELECT 1;', 'SELECT 2;', 'SELECT 1;']) {
-      module.sql = sql;
-      await execute(client, module, {});
-    }
-    // A second query with the same text and source owns an independent entry.
-    await execute(client, { ...module }, {});
-    expect(encode.mock.calls.filter(([value]) => value === source)).toHaveLength(4);
-  } finally {
-    encode.mockRestore();
-  }
 });

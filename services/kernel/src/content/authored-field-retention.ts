@@ -80,7 +80,7 @@ export async function purgeAuthoredFieldForDeletedRecord(
   }
   // The INSERT independently requires the exact native tombstone with NULL bytes.
   // A failed INSERT aborts the same transaction as the body change and source lock.
-  if ((await bind.run(tx, binding)).length !== 1) throw new Error('Authored field purge source binding did not commit');
+  if ((await bind.run(tx, binding)) === null) throw new Error('Authored field purge source binding did not commit');
   return {
     documentId: reference.documentId,
     deletionGeneration: reference.deletionGeneration,

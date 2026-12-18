@@ -439,16 +439,28 @@ export async function reserveMedia(
         const accessContext = commandAccessContext({ pool: dependencies.pool, deadline: context.deadline }, attempt);
         if (realmId)
           placeRead = await accessCheck(
-            dependencies.access, actor, 'realm:read', { ...place, eligibility: realmReadEligibility(place) },
+            dependencies.access,
+            actor,
+            'realm:read',
+            { ...place, eligibility: realmReadEligibility(place) },
             accessContext,
           );
         if (publication.subjectId)
           subjectCheck = await prepareThreadSubjectReferences(
-            dependencies, actor, [publication.subjectId], context.deadline, attempt,
+            dependencies,
+            actor,
+            [publication.subjectId],
+            context.deadline,
+            attempt,
           );
         if (dependencies.realmParticipation) {
           const proof = await prepareRealmParticipation(
-            dependencies.pool, dependencies.realmParticipation, actor, realmId, attempt.time, context.deadline,
+            dependencies.pool,
+            dependencies.realmParticipation,
+            actor,
+            realmId,
+            attempt.time,
+            context.deadline,
           );
           if (!proof.allowed) throw new GrantDeniedError();
           participation.set(attempt.time, proof);
@@ -767,7 +779,7 @@ export async function completeMedia(
         sha256: body.sha256,
         transaction_id: command.transactionId,
       });
-      if (rows.length !== 1) throw new GrantDeniedError();
+      if (!rows) throw new GrantDeniedError();
       return {
         value: { mediaId, state: 'uploaded' as const },
         events: [

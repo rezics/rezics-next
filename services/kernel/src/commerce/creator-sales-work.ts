@@ -513,8 +513,7 @@ async function observeCreatorSaleSource(client: Client, locator: Locator): Promi
   const home = partitionOf(locator.route),
     partition = await readPartition(client, home);
   if (!partition || partition.writeState !== 'active') throw new CommandUnavailableError('fenced', home);
-  const rows = await sourceRead.run(client, { route: locator.route, order_id: locator.orderId });
-  const row = rows[0];
+  const row = await sourceRead.run(client, { route: locator.route, order_id: locator.orderId });
   if (!row || row.buyerState === 'deleted') {
     return null;
   }

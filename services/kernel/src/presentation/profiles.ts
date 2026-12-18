@@ -149,14 +149,14 @@ export async function activateProfile(
       // This runs after command authorization and receipt lookup, even for a malformed digest.
       if (DIGEST.exec(digest)?.[0] !== digest || !(await read.run(tx, { route: resource.route, digest })))
         throw new ProfileNotFoundError();
-      const rows = await activate.run(tx, {
+      const activated = await activate.run(tx, {
         route: resource.route,
         digest,
         expected_head: expectedHead ?? 0,
         transaction_id: transactionId,
       });
-      if (!rows.length) throw new StaleProfileHeadError();
-      const head = rows[0]!.head;
+      if (!activated) throw new StaleProfileHeadError();
+      const head = activated.head;
       return {
         value: { digest, head },
         events: [
@@ -211,13 +211,13 @@ export async function bootstrapProfile(pool: Pool, profile: PresentationProfile)
         body: jsonParameter(body),
         transaction_id: transactionId,
       });
-      const rows = await activate.run(tx, {
+      const activated = await activate.run(tx, {
         route: resource.route,
         digest,
         expected_head: 0,
         transaction_id: transactionId,
       });
-      if (!rows.length) throw new StaleProfileHeadError();
+      if (!activated) throw new StaleProfileHeadError();
       return {
         value: digest,
         events: [

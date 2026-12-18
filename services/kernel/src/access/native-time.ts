@@ -37,7 +37,7 @@ export async function readNativeAccessTime(
   if (!row) throw new AccessUnavailableError('overloaded');
   return mintReadTime({
     query: (async () => ({
-      rows: [{ at: row.at }],
+      rows: [[row.at]],
       rowCount: 1,
       command: 'SELECT',
       oid: 0,

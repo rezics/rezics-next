@@ -60,11 +60,7 @@ import { decodeWorkBuyoutTerms } from './work-buyout.ts';
 import creditFunded from './work-upgrade-credit-funded.sql';
 
 type Client = Pick<PoolClient, 'query'>;
-// All projections normalize PostgreSQL scalars explicitly, so the minimal pg interface
-// keeps execution to the declared statement without driver metadata queries.
-function queryClient(client: Client): Client {
-  return { query: client.query.bind(client) };
-}
+// Keep scalar projections explicit so pg needs no additional metadata queries.
 type WriteContext = { transactionId: string; time: string };
 type OfferRow = NonNullable<Awaited<ReturnType<typeof offerRead.run>>>;
 type OrderRow = Omit<NonNullable<Awaited<ReturnType<typeof orderRead.run>>>, 'chargeEvidence' | 'presentmentEvidence'>;
@@ -131,7 +127,7 @@ export async function insertOffer(
 ): Promise<Offer> {
   return asOffer(
     required(
-      await offerInsert.run(queryClient(client), {
+      await offerInsert.run(client, {
         route,
         id: offer.id,
         creator_account_id: offer.creatorAccountId,
@@ -153,12 +149,12 @@ export async function insertOffer(
   );
 }
 export async function readOffer(client: Client, route: number, id: string): Promise<Offer | null> {
-  const row = await offerRead.run(queryClient(client), { route, id });
+  const row = await offerRead.run(client, { route, id });
   return row ? asOffer(row) : null;
 }
 /** Serialize repricing with delisting and other revisions on the creator home. */
 export async function lockOffer(client: Client, route: number, id: string): Promise<Offer | null> {
-  const row = await offerLock.run(queryClient(client), { route, id });
+  const row = await offerLock.run(client, { route, id });
   return row ? asOffer(row) : null;
 }
 export async function setOfferState(
@@ -168,7 +164,7 @@ export async function setOfferState(
   state: Offer['state'],
   context: WriteContext,
 ): Promise<Offer> {
-  return asOffer(required(await offerState.run(queryClient(client), { route, id, state, ...write(context) })));
+  return asOffer(required(await offerState.run(client, { route, id, state, ...write(context) })));
 }
 export async function reviseOfferPrice(
   client: Client,
@@ -178,7 +174,7 @@ export async function reviseOfferPrice(
   money: Readonly<{ moneyUnit: StripeMoneyUnit; taxBehavior: 'exclusive' }>,
   context: WriteContext,
 ): Promise<Offer | null> {
-  const row = await offerPrice.run(queryClient(client), {
+  const row = await offerPrice.run(client, {
     route,
     id,
     unit_amount_minor: unitAmountMinor,
@@ -197,7 +193,7 @@ export async function insertOrder(
   const { offer } = input;
   return asOrder(
     required(
-      await orderInsert.run(queryClient(client), {
+      await orderInsert.run(client, {
         route,
         id: input.id,
         buyer_account_id: input.buyerAccountId,
@@ -230,7 +226,7 @@ export async function listBuyerOrders(
 ) {
   if (!Number.isInteger(page.limit) || page.limit < 1 || page.limit > 101)
     throw new RangeError('Buyer order page must contain 1 to 101 rows');
-  const rows = await orderAccountPage.run(queryClient(client), {
+  const rows = await orderAccountPage.run(client, {
     route,
     buyer_account_id: buyerAccountId,
     after: page.after ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff',
@@ -256,7 +252,7 @@ export async function readBuyerOrdersCurrent(
   ids: readonly string[],
 ) {
   if (ids.length === 0) return [];
-  const rows = await buyerOrdersCurrent.run(queryClient(client), {
+  const rows = await buyerOrdersCurrent.run(client, {
     route,
     buyer_account_id: buyerAccountId,
     ids: [...ids],
@@ -274,7 +270,7 @@ export async function readBuyerOrdersCurrent(
   }));
 }
 export async function readOrder(client: Client, route: number, id: string): Promise<Order | null> {
-  const row = await orderRead.run(queryClient(client), { route, id, receipt: false });
+  const row = await orderRead.run(client, { route, id, receipt: false });
   if (!row) return null;
   const { chargeEvidence: _, presentmentEvidence: __, ...order } = row;
   return asOrder(order);
@@ -318,7 +314,7 @@ export async function readOrderPaidDisposition(
     input.offerRevision > 2_147_483_647
   )
     return null;
-  const row = await orderFirstPaid.run(queryClient(client), {
+  const row = await orderFirstPaid.run(client, {
     route,
     order_id: input.orderId,
     buyer_account_id: input.buyerAccountId,
@@ -338,7 +334,7 @@ export async function readOrderPaidDisposition(
 
 /** One order anchor plus two exact Session/context seeks, each capped at one row. */
 export async function readBuyerOrder(client: Client, route: number, id: string) {
-  const row = await orderRead.run(queryClient(client), { route, id, receipt: true });
+  const row = await orderRead.run(client, { route, id, receipt: true });
   if (!row) return null;
   const { chargeEvidence, presentmentEvidence, ...captured } = row;
   const order = asOrder(captured);
@@ -346,7 +342,7 @@ export async function readBuyerOrder(client: Client, route: number, id: string) 
 }
 /** A private point read includes the buyer predicate in SQL and its exact current entitlement locator. */
 export async function readBuyerOrderForAccount(client: Client, route: number, id: string, buyerAccountId: string) {
-  const row = await buyerOrderRead.run(queryClient(client), {
+  const row = await buyerOrderRead.run(client, {
     route,
     id,
     buyer_account_id: buyerAccountId,
@@ -364,7 +360,7 @@ export async function readBuyerOrderForAccount(client: Client, route: number, id
 }
 /** Caller retains this transaction and lock through completion lookup, claim or apply. */
 export async function lockOrder(client: Client, route: number, id: string): Promise<Order | null> {
-  const locked = await orderLock.run(queryClient(client), { route, id });
+  const locked = await orderLock.run(client, { route, id });
   return locked ? readOrder(client, route, id) : null;
 }
 export async function claimOrderRefresh(
@@ -376,7 +372,7 @@ export async function claimOrderRefresh(
   if (order.revision >= 2147483647) throw new RangeError('Commerce order revision exhausted');
   return asOrder(
     required(
-      await orderRefresh.run(queryClient(client), {
+      await orderRefresh.run(client, {
         route,
         id: order.id,
         revision: order.revision,
@@ -387,7 +383,7 @@ export async function claimOrderRefresh(
   );
 }
 export async function readOrderBySession(client: Client, route: number, sessionId: string): Promise<Order | null> {
-  const row = await orderSessionRead.run(queryClient(client), { route, session_id: sessionId });
+  const row = await orderSessionRead.run(client, { route, session_id: sessionId });
   return row ? asOrder(row) : null;
 }
 export async function recordCheckoutSession(
@@ -399,7 +395,7 @@ export async function recordCheckoutSession(
 ): Promise<Order> {
   return asOrder(
     required(
-      await orderSession.run(queryClient(client), {
+      await orderSession.run(client, {
         route,
         id,
         session_id: session.id,
@@ -417,12 +413,10 @@ export async function setOrderSettlement(
   settlement: 'failed' | 'unknown',
   context: WriteContext,
 ): Promise<Order> {
-  return asOrder(
-    required(await orderSettlement.run(queryClient(client), { route, id, settlement, ...write(context) })),
-  );
+  return asOrder(required(await orderSettlement.run(client, { route, id, settlement, ...write(context) })));
 }
 export async function readEntitlement(client: Client, route: number, id: string): Promise<Entitlement | null> {
-  const row = await entitlementRead.run(queryClient(client), { route, id });
+  const row = await entitlementRead.run(client, { route, id });
   return row ? asEntitlement(row) : null;
 }
 /** A private point read includes the buyer predicate in SQL. */
@@ -432,7 +426,7 @@ export async function readBuyerEntitlementForAccount(
   id: string,
   accountId: string,
 ): Promise<Entitlement | null> {
-  const row = await buyerEntitlementRead.run(queryClient(client), { route, id, account_id: accountId });
+  const row = await buyerEntitlementRead.run(client, { route, id, account_id: accountId });
   return row ? asEntitlement(row) : null;
 }
 export async function readOrderEntitlement(
@@ -440,7 +434,7 @@ export async function readOrderEntitlement(
   route: number,
   orderId: string,
 ): Promise<Entitlement | null> {
-  const row = await entitlementOrder.run(queryClient(client), { route, order_id: orderId });
+  const row = await entitlementOrder.run(client, { route, order_id: orderId });
   return row ? asEntitlement(row) : null;
 }
 export async function listEntitlements(
@@ -450,7 +444,7 @@ export async function listEntitlements(
   page: { after: string | null; limit: number },
 ): Promise<Entitlement[]> {
   if (!Number.isInteger(page.limit) || page.limit < 1) throw new RangeError('Page limit must be a positive integer');
-  const rows = await entitlementList.run(queryClient(client), {
+  const rows = await entitlementList.run(client, {
     route,
     account_id: accountId,
     after: page.after ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff',
@@ -465,7 +459,7 @@ export async function listBuyerEntitlements(
   accountId: string,
   page: { after: string | null; limit: number },
 ): Promise<Entitlement[]> {
-  const rows = await entitlementList.run(queryClient(client), {
+  const rows = await entitlementList.run(client, {
     route,
     account_id: accountId,
     after: page.after ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff',
@@ -481,7 +475,7 @@ export async function readBuyerEntitlementsCurrent(
   ids: readonly string[],
 ): Promise<Entitlement[]> {
   if (ids.length === 0) return [];
-  const rows = await buyerEntitlementsCurrent.run(queryClient(client), { route, account_id: accountId, ids: [...ids] });
+  const rows = await buyerEntitlementsCurrent.run(client, { route, account_id: accountId, ids: [...ids] });
   return rows.map(asEntitlement);
 }
 function asTransaction(row: Awaited<ReturnType<typeof transactionsRead.run>>[number]): StripeTransaction {
@@ -507,7 +501,7 @@ export async function readNamedOrderTransactions(
   ids: readonly string[],
 ): Promise<StripeTransaction[]> {
   assertTransactionBound(ids);
-  const rows = await transactionsNamed.run(queryClient(client), { route, ids: [...ids] });
+  const rows = await transactionsNamed.run(client, { route, ids: [...ids] });
   if (rows.some((row) => row.orderId !== orderId)) throw new MovementIntegrityError();
   return interpretedTransactions(client, route, orderId, rows.map(asTransaction));
 }
@@ -517,7 +511,7 @@ export async function readOrderTransactions(
   route: number,
   orderId: string,
 ): Promise<StripeTransaction[]> {
-  const rows = await transactionsRead.run(queryClient(client), { route, order_id: orderId });
+  const rows = await transactionsRead.run(client, { route, order_id: orderId });
   return interpretedTransactions(client, route, orderId, rows.map(asTransaction));
 }
 export async function readSettlementState(
@@ -530,7 +524,7 @@ export async function readSettlementState(
   const order = await readOrder(client, route, orderId);
   if (!order) return null;
   const entitlement = await readOrderEntitlement(client, route, orderId);
-  const transactions = await transactionsProbe.run(queryClient(client), { route, ids: [...ids] });
+  const transactions = await transactionsProbe.run(client, { route, ids: [...ids] });
   return {
     order,
     entitlement,
@@ -558,7 +552,7 @@ async function grantOrderEntitlement(
 ): Promise<Entitlement> {
   return asEntitlement(
     required(
-      await entitlementInsert.run(queryClient(client), {
+      await entitlementInsert.run(client, {
         route,
         id: context.newEntitlementId,
         account_id: order.buyerAccountId,
@@ -590,7 +584,7 @@ export async function fulfilCreditFundedWorkOrder(
     !(await canActivateBenefit(client, order))
   )
     return null;
-  const row = await creditFunded.run(queryClient(client), {
+  const row = await creditFunded.run(client, {
     route,
     order_id: order.id,
     buyer_account_id: order.buyerAccountId,
@@ -629,9 +623,9 @@ export async function applyCheckoutDecision(
     throw new RangeError('Invalid Checkout tax amount');
   if (decision.entitlement.kind === 'grant' || decision.entitlement.kind === 'restore')
     await lockBenefitAcquisition(client, state.order);
-  const lockedOrder = required(await orderLock.run(queryClient(client), { route, id: state.order.id }));
+  const lockedOrder = required(await orderLock.run(client, { route, id: state.order.id }));
   if (lockedOrder.revision !== state.order.revision) throw new Error('Commerce order revision changed');
-  const currentEntitlement = await entitlementLock.run(queryClient(client), { route, order_id: state.order.id });
+  const currentEntitlement = await entitlementLock.run(client, { route, order_id: state.order.id });
   if (currentEntitlement?.id !== state.entitlement?.id || currentEntitlement?.revision !== state.entitlement?.revision)
     throw new Error('Commerce entitlement revision changed');
   // Late money always applies, but another legitimate acquisition/active benefit owns the slot.
@@ -647,13 +641,13 @@ export async function applyCheckoutDecision(
   )
     throw new Error('Checkout entitlement action conflicts with current state');
   if (decision.newTransactions.length) {
-    const storedTransactions = await transactionsCount.run(queryClient(client), { route, order_id: state.order.id });
+    const storedTransactions = await transactionsCount.run(client, { route, order_id: state.order.id });
     if (storedTransactions.length + decision.newTransactions.length > MAX_ORDER_TRANSACTIONS)
       throw new CheckoutMismatchError('Checkout would exceed the order transaction limit');
   }
   const order = asOrder(
     required(
-      await orderDecision.run(queryClient(client), {
+      await orderDecision.run(client, {
         route,
         id: state.order.id,
         revision: state.order.revision,
@@ -669,7 +663,7 @@ export async function applyCheckoutDecision(
     ),
   );
   if (decision.newTransactions.length) {
-    const inserted = await transactionsInsert.run(queryClient(client), {
+    const inserted = await transactionsInsert.run(client, {
       route,
       order_id: order.id,
       transactions: decision.newTransactions.map((t) => ({
@@ -695,7 +689,7 @@ export async function applyCheckoutDecision(
     const previous = required(entitlement);
     entitlement = asEntitlement(
       required(
-        await entitlementChange.run(queryClient(client), {
+        await entitlementChange.run(client, {
           route,
           id: previous.id,
           revision: previous.revision,

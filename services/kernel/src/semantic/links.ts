@@ -2341,7 +2341,7 @@ export async function listSubjectLinks(
   const summaries = summaryRelease
     ? await readSubjectSummaries(
         {
-          client: { query: pool.query.bind(pool) },
+          client: pool,
           pool,
           routeKey: options.routeKey,
           deadline,
@@ -2719,7 +2719,7 @@ export async function listSubjectRelations(
   const summaryIds = [...new Set(relatedIds.map((id) => survivors.get(id) ?? id))];
   const summaries = await readSubjectSummaries(
     {
-      client: { query: pool.query.bind(pool) },
+      client: pool,
       pool,
       routeKey: options.routeKey,
       deadline,

@@ -126,7 +126,7 @@ async function changeContribution(
         string,
         { defaults: ContextRecord['defaults']; before: typeof before; after: typeof before }
       >();
-      for (const { context_id } of registrations) {
+      for (const context_id of registrations) {
         const defaults = await readContextDefaults(tx, context_id);
         contexts.set(context_id, {
           defaults,

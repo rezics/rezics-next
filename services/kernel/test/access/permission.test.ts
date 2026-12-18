@@ -1,6 +1,7 @@
 import { setFixtureAccountState } from '../support/native-suspension-driver.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { afterAll, beforeEach, expect, test } from 'bun:test';
+import { deepStrictEqual } from 'node:assert';
 import pg from 'pg';
 import { readAccount } from '../../src/access/account-data.ts';
 import { governanceReachUse, PLATFORM_RESOURCE, usedGovernanceReach } from '../../src/access/governance-reach.ts';
@@ -516,7 +517,7 @@ test('direct discussion checks keep both grant keys, denials, exact buyer and de
         const expected = await general.run(pool, input);
         expect(expected).toHaveLength(1);
         const observed = await direct.run(pool, input);
-        expect(expected).toEqual(observed);
+        deepStrictEqual(observed, expected[0]);
       }
     }
   } finally {
@@ -556,7 +557,7 @@ test('anonymous grants and missing branches match the native formula for every r
             const byId = (a: { resourceId: string | null }, b: { resourceId: string | null }) =>
               String(a.resourceId).localeCompare(String(b.resourceId));
             const expected = await general.run(pool, input);
-            expect(expected.sort(byId)).toEqual((await anonymous.run(pool, input)).sort(byId));
+            deepStrictEqual((await anonymous.run(pool, input)).sort(byId), expected.sort(byId));
           }
         }
       }

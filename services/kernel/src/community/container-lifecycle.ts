@@ -461,14 +461,14 @@ function transition(
         role: recordedRole,
         reason: body.reason,
       };
-      const [changed] = await writeRealm.run(tx, params);
+      const changed = await writeRealm.run(tx, params);
       if (!changed) throw new ContainerLifecycleConflictError();
       const value = {
         kind: body.kind,
         id: body.id,
         state,
         headRevisionId: row.head_revision_id,
-        version: changed.lifecycle_version,
+        version: changed,
       };
       return {
         value,

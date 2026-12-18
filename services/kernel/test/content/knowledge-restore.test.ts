@@ -121,7 +121,7 @@ test('portable review and exact retry restore fresh private identities with nati
   const src = ownNotebook(owner, original.notebookId);
   const file = await expectHttp('GET', `${src}/documents/${root.documentId}/export?revisionId=${root.revisionId}`, 200);
   const conversationTarget = {
-    kind: 'conversation',
+    kind: 'conversation' as const,
     conversationId: crypto.randomUUID(),
     revisionId: crypto.randomUUID(),
     messageId: 'm1',

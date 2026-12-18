@@ -191,14 +191,14 @@ export async function activateRelease(
       await assertSelectedFollowsReleaseHoldFree(tx, expectedHead, digest);
       await stageReleaseTypeDirectory(tx, digest, stored.body as Release);
       await lockDefinitionActivation(tx, 'write');
-      const rows = await activate.run(tx, {
+      const activated = await activate.run(tx, {
         route: resource.route,
         digest,
         expected_head: expectedHead,
         transaction_id: transactionId,
       });
-      if (!rows.length) throw new StaleEditorialHeadError();
-      const head = rows[0]!.head;
+      if (!activated) throw new StaleEditorialHeadError();
+      const { head } = activated;
       return {
         value: { digest, head },
         events: [
@@ -248,13 +248,13 @@ export async function bootstrapRelease(pool: Pool, release: Release, clock: () =
       });
       await stageReleaseTypeDirectory(tx, digest, body);
       await lockDefinitionActivation(tx, 'write');
-      const rows = await activate.run(tx, {
+      const activated = await activate.run(tx, {
         route: resource.route,
         digest,
         expected_head: 0,
         transaction_id: transactionId,
       });
-      if (!rows.length) throw new StaleEditorialHeadError();
+      if (!activated) throw new StaleEditorialHeadError();
       return {
         value: digest,
         events: [

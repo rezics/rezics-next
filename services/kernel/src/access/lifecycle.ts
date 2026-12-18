@@ -1433,7 +1433,7 @@ export function createLifecycleInternals(
           },
         },
         async (tx, transactionId) => {
-          const receipts = await authBarrier.run(tx, {
+          const receipt = await authBarrier.run(tx, {
             route,
             account_id: input.accountId,
             receipt_id: derivedId(ID_NAMESPACE, `${transactionId}:fence`, route),
@@ -1441,8 +1441,8 @@ export function createLifecycleInternals(
             expected_floor: String(input.expectedMinimumAuthnEpoch),
             purpose: input.purpose,
           });
-          requireAllowed(receipts[0]);
-          return receipts[0];
+          requireAllowed(receipt);
+          return receipt;
         },
       );
     },

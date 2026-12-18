@@ -95,7 +95,7 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
           viewer_account: '00000000-0000-0000-0000-000000000000',
           viewer_moderator: false,
         });
-        for (const row of listed(concealed)) hiddenCandidates.add(row.candidate_id);
+        for (const candidateId of concealed) hiddenCandidates.add(candidateId);
       }
       const state = await resolveSlot(tx, options.subject, options.property, options.context, slot);
       const compact = new Set(state.compact.map((candidate) => candidate.candidate_id));
@@ -177,7 +177,7 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
           subject_id: options.subject,
           delta: newGlobalCount - oldGlobalCount,
         });
-        if (updated.length === 0) throw new EditorialConflictError();
+        if (!updated) throw new EditorialConflictError();
       }
       try {
         await appendEditorialRevision(tx, {

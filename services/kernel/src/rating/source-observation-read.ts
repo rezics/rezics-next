@@ -6,7 +6,7 @@ import { t } from 'elysia';
 import { Compile } from 'typebox/compile';
 import type { Static } from 'typebox';
 import type { Pool } from 'pg';
-import { withSourceRatingReadConnection, type SourceRatingReadClient } from './source-rating-read-connection.ts';
+import { withSourceRatingReadConnection } from './source-rating-read-connection.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { tupleRoute } from '../content/imported-contract.ts';
 import { readFences, type SourceFenceTuple } from '../content/source-fences.ts';
@@ -257,40 +257,41 @@ function encodeHistoryCursor(
   );
 }
 
+function requireMetadata(row: Omit<HistoryQueryRow, 'hasRow' | 'cursorRetained'>): MetaRow {
+  if (
+    row.digest === null ||
+    row.sourceAlias === null ||
+    row.sourceRecordId === null ||
+    row.asOf === null ||
+    row.payloadVersion === null ||
+    row.seekOrder === null ||
+    row.legacy === null
+  )
+    throw new ProblemError('partition_unavailable');
+  return {
+    digest: row.digest,
+    sourceAlias: row.sourceAlias,
+    sourceRecordId: row.sourceRecordId,
+    asOf: row.asOf,
+    payloadVersion: row.payloadVersion,
+    seekOrder: row.seekOrder,
+    nativeOrder: row.nativeOrder,
+    legacy: row.legacy,
+    subjectEpoch: row.subjectEpoch,
+  };
+}
+
 function historyItems(rows: readonly HistoryQueryRow[]): { items: MetaRow[]; cursorRetained: boolean } {
   const first = rows[0];
   if (!first) throw new ProblemError('partition_unavailable');
   const items = rows.flatMap((row) => {
     if (!row.hasRow) return [];
-    if (
-      row.digest === null ||
-      row.sourceAlias === null ||
-      row.sourceRecordId === null ||
-      row.asOf === null ||
-      row.payloadVersion === null ||
-      row.seekOrder === null ||
-      row.legacy === null
-    )
-      throw new ProblemError('partition_unavailable');
-    return [
-      {
-        digest: row.digest,
-        sourceAlias: row.sourceAlias,
-        sourceRecordId: row.sourceRecordId,
-        asOf: row.asOf,
-        payloadVersion: row.payloadVersion,
-        seekOrder: row.seekOrder,
-        nativeOrder: row.nativeOrder,
-        legacy: row.legacy,
-        subjectEpoch: row.subjectEpoch,
-      },
-    ];
+    return [requireMetadata(row)];
   });
   return { items, cursorRetained: first.cursorRetained };
 }
 
-function subjectEpochOf(rows: readonly { subjectEpoch: string | null }[]): number | null {
-  const value = rows[0]?.subjectEpoch;
+function subjectEpochOf(value: string | null | undefined): number | null {
   if (value === undefined || value === null) return null;
   const epoch = Number(value);
   if (!Number.isSafeInteger(epoch) || epoch < 0) throw new ProblemError('partition_unavailable');
@@ -392,41 +393,27 @@ function sameRows(left: readonly MetaRow[], right: readonly MetaRow[]): boolean 
 }
 
 export function createSourceObservationReadCommands(dependencies: SourceObservationReadDependencies) {
-  async function query<T>(
-    sql: { run: (client: SourceRatingReadClient, parameters: never) => Promise<unknown[]> },
-    parameters: unknown,
-    deadline: number,
-  ): Promise<T[]> {
-    return withSourceRatingReadConnection(dependencies.pool, deadline, (client) =>
-      sql.run(client, parameters as never),
-    ) as Promise<T[]>;
-  }
-
   async function metadataFor(
     input: SourceObservationReadInput,
     source: SourceProvider,
     route: number,
     cursor: Cursor | null,
   ) {
-    const currentRows = await query<MetaRow & { inconsistent: boolean; emptySubjectEpoch: string }>(
-      headQuery,
-      { route, subject_id: input.subjectId, source },
-      input.deadline,
+    const head = await withSourceRatingReadConnection(dependencies.pool, input.deadline, (client) =>
+      headQuery.run(client, { route, subject_id: input.subjectId, source }),
     );
-    if (currentRows[0]?.inconsistent) throw new ProblemError('partition_unavailable');
-    const current = currentRows[0]?.digest ? currentRows[0] : null;
-    let subjectEpoch = subjectEpochOf(
-      currentRows.map((row) => ({ subjectEpoch: row.subjectEpoch ?? row.emptySubjectEpoch })),
-    );
-    if (input.digest !== undefined) {
-      const selectedRows = await query<MetaRow>(
-        exactQuery,
-        { route, subject_id: input.subjectId, source, digest: input.digest },
-        input.deadline,
+    if (head?.inconsistent) throw new ProblemError('partition_unavailable');
+    const current: MetaRow | null = head?.digest
+      ? { ...requireMetadata(head), projectionExists: head.projectionExists }
+      : null;
+    let subjectEpoch = subjectEpochOf(head?.subjectEpoch ?? head?.emptySubjectEpoch);
+    const digest = input.digest;
+    if (digest !== undefined) {
+      const selected = await withSourceRatingReadConnection(dependencies.pool, input.deadline, (client) =>
+        exactQuery.run(client, { route, subject_id: input.subjectId, source, digest }),
       );
-      subjectEpoch = mergeSubjectEpoch(subjectEpoch, subjectEpochOf(selectedRows));
-      const selected = selectedRows[0] ?? null;
-      if (selected === null) throw new ProblemError('not_found');
+      if (!selected) throw new ProblemError('not_found');
+      subjectEpoch = mergeSubjectEpoch(subjectEpoch, subjectEpochOf(selected.subjectEpoch));
       return {
         current,
         selected,
@@ -444,19 +431,17 @@ export function createSourceObservationReadCommands(dependencies: SourceObservat
         subjectEpoch,
       };
 
-    const rows = await query<HistoryQueryRow>(
-      historyQuery,
-      {
+    const rows = await withSourceRatingReadConnection(dependencies.pool, input.deadline, (client) =>
+      historyQuery.run(client, {
         route,
         subject_id: input.subjectId,
         source,
         cursor_order: cursor?.order ?? null,
         cursor_digest: cursor?.digest ?? null,
         ceiling_order: cursor?.ceiling ?? null,
-      },
-      input.deadline,
+      }),
     );
-    subjectEpoch = mergeSubjectEpoch(subjectEpoch, subjectEpochOf(rows));
+    subjectEpoch = mergeSubjectEpoch(subjectEpoch, subjectEpochOf(rows[0]?.subjectEpoch));
     const page = historyItems(rows);
     if (!page.cursorRetained) throw new ProblemError('conflict');
     const selected = page.items[0] ?? null;
@@ -522,10 +507,8 @@ export function createSourceObservationReadCommands(dependencies: SourceObservat
     const hydrated = [...required, ...(disclosedHistory === null ? [] : [disclosedHistory])];
     const payloadDigests = [...new Set(hydrated.map((row) => row.digest))];
     const storedPayloads = payloadDigests.length
-      ? await query<PayloadRow>(
-          payloadQuery,
-          { route, subject_id: input.subjectId, source, digests: payloadDigests },
-          input.deadline,
+      ? await withSourceRatingReadConnection(dependencies.pool, input.deadline, (client) =>
+          payloadQuery.run(client, { route, subject_id: input.subjectId, source, digests: payloadDigests }),
         )
       : [];
     const payloadByDigest = new Map(storedPayloads.map((row) => [row.digest, row]));

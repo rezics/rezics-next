@@ -133,7 +133,7 @@ export function createCommerceWork(deps: CommerceWorkDependencies): WorkModule {
       );
       const clock = DBOS.registerStep(
         async () => {
-          const row = await clockQuery.run({ query: pool.query.bind(pool) });
+          const row = await clockQuery.run(pool);
           if (!row) throw new Error('PostgreSQL clock is unavailable');
           return row.observedAt;
         },
@@ -141,7 +141,7 @@ export function createCommerceWork(deps: CommerceWorkDependencies): WorkModule {
       );
       const expiryDelay = DBOS.registerStep(
         async (checkoutExpiresAt: string) => {
-          const row = await clockQuery.run({ query: pool.query.bind(pool) });
+          const row = await clockQuery.run(pool);
           if (!row) throw new Error('PostgreSQL clock is unavailable');
           const remaining = Date.parse(checkoutExpiresAt) + 600_000 - Date.parse(row.observedAt);
           return remaining <= 0 ? 0 : Math.ceil(remaining / 1000);

@@ -195,7 +195,7 @@ export function createCollectionBatchCommands(
         const moved: CollectionMember[] = [];
         for (let index = 0; index < members.length; index++) {
           const member = members[index]!;
-          const rows = await transfer.run(tx, {
+          const row = await transfer.run(tx, {
             route,
             source_id: collectionId,
             destination_id: destinationId,
@@ -203,14 +203,14 @@ export function createCollectionBatchCommands(
             ordinal_key: keys[index]!,
             transaction_id: command.transactionId,
           });
-          if (rows.length !== 1) conflict();
+          if (!row) conflict();
           moved.push({ ...member, collectionId: destinationId, ordinalKey: keys[index]! });
         }
         for (const [id, suppliedRevision, delta, spaced] of [
           [collectionId, input.revision, -members.length, 0],
           [destinationId, input.destinationRevision, members.length, Number(respaced)],
         ] as const) {
-          const rows = await finish.run(tx, {
+          const row = await finish.run(tx, {
             route,
             collection_id: id,
             revision: suppliedRevision,
@@ -219,7 +219,7 @@ export function createCollectionBatchCommands(
             time: command.time,
             transaction_id: command.transactionId,
           });
-          if (rows.length !== 1) conflict();
+          if (!row) conflict();
         }
         return {
           value: {

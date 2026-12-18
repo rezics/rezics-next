@@ -58,15 +58,14 @@ export function createShelfCreatedAscReader(): ShelfDateReader {
         after_created_at: after?.key ?? '2000-01-01T00:00:00Z',
         after_subject_id: after?.subjectId ?? '00000000-0000-0000-0000-000000000000',
       };
-      const connection = { query: client.query.bind(client) };
       const rows =
         query.state === null
           ? query.typeId === null
-            ? await unfiltered.run(connection, parameters)
-            : await typeOnly.run(connection, { ...parameters, type_id: query.typeId })
+            ? await unfiltered.run(client, parameters)
+            : await typeOnly.run(client, { ...parameters, type_id: query.typeId })
           : query.typeId === null
-            ? await stateOnly.run(connection, { ...parameters, state: query.state })
-            : await stateType.run(connection, { ...parameters, state: query.state, type_id: query.typeId });
+            ? await stateOnly.run(client, { ...parameters, state: query.state })
+            : await stateType.run(client, { ...parameters, state: query.state, type_id: query.typeId });
       const entries = rows.slice(0, query.limit).map((row) => {
         if (row.state === null || row.createdAt === null || row.lastActivityAt === null)
           throw new Error('Shelf rollout invariant violated');

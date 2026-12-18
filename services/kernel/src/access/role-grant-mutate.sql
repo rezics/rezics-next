@@ -1,8 +1,8 @@
 WITH candidate AS NOT MATERIALIZED (
   SELECT :route::integer AS route, :resource_id::uuid AS resource_id,
          :subject_kind::text AS subject_kind, :subject_id::uuid AS subject_id, :subject_role::text AS subject_role,
-         :grant_role::text AS grant_role, :valid::tstzrange AS valid, :operation::text AS operation,
-         :previous_role::text AS previous_role, :previous_valid::tstzrange AS previous_valid
+         :grant_role::text AS grant_role, :valid::text::tstzrange AS valid, :operation::text AS operation,
+         :previous_role::text AS previous_role, :previous_valid::text::tstzrange AS previous_valid
 ), input AS MATERIALIZED (
   SELECT candidate.*,
     CASE WHEN subject_kind='active_accounts' AND 'semantic.subject.classification_ballot_standing' IN (grant_role,previous_role)

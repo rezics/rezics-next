@@ -207,7 +207,7 @@ test('PoolClient and query-only snapshot callers retain their transaction withou
     expect(new Set(statements.map((row) => row.checkout)).size).toBe(1);
     expect(lifetimes).toEqual([`acquire:${checkout}`, 'BEGIN']);
     resetTrace();
-    expect((await readAggregate({ query: client.query.bind(client) }, input))?.sum).toBe(38n);
+    expect((await readAggregate(client, input))?.sum).toBe(38n);
     expectAnchors();
     expect(lifetimes).toEqual([]);
     resetTrace();

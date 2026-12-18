@@ -13,10 +13,6 @@ import {
 
 type Client = Pick<PoolClient, 'query'>;
 
-function queryClient(client: Client): Client {
-  return { query: client.query.bind(client) };
-}
-
 function iso(value: string): string {
   return new Date(value).toISOString();
 }
@@ -74,8 +70,8 @@ export async function applyFollow(tx: Client, route: number, input: ApplyFollowI
     time: input.time,
     transaction_id: input.transactionId,
     intent: input.intent,
-  }).run(queryClient(tx));
-  return result[0]?.changed === true;
+  }).run(tx);
+  return result?.changed === true;
 }
 
 export async function readFollow(
@@ -88,7 +84,7 @@ export async function readFollow(
     route,
     account_id: accountId,
     target_id: targetId,
-  }).run(queryClient(tx));
+  }).run(tx);
   return row ? asFollow(row) : null;
 }
 
@@ -103,6 +99,6 @@ export async function pageFollows(tx: Client, route: number, accountId: string, 
     after_target_id: page.after?.targetId ?? '00000000-0000-0000-0000-000000000000',
     has_cursor: page.after !== null,
     limit: Math.min(MAX_FOLLOW_PAGE_SIZE, page.limit),
-  }).run(queryClient(tx));
+  }).run(tx);
   return rows.map(asFollow);
 }

@@ -36,9 +36,6 @@ export type PublishedLogPage = { after: { publishedAt: string; logId: string } |
 type Context = { transactionId: string; time: string };
 type Episode = { route: number; accountId: string; logId: string; revision: number; deletionId: string };
 
-function queryClient(client: Client): Client {
-  return { query: client.query.bind(client) };
-}
 function iso(value: string | null): string | null {
   return value === null ? null : new Date(value).toISOString();
 }
@@ -66,7 +63,7 @@ export async function insertPublishedLog(
     throw new RangeError('A published log note is at most 1000 characters');
   return normalize(
     await executePublishedLogInsert(
-      queryClient(client),
+      client,
       publishedLogInsertPlan({
         route,
         log_id: log.id,
@@ -88,19 +85,19 @@ export async function readPublishedLog(
   route: number,
   logId: string,
 ): Promise<PublishedLogRecord | null> {
-  const row = await executePublishedLogRead(queryClient(client), publishedLogReadPlan({ route, log_id: logId }));
+  const row = await executePublishedLogRead(client, publishedLogReadPlan({ route, log_id: logId }));
   return row ? normalize(row) : null;
 }
 export async function lockPublishedLog(client: Client, route: number, accountId: string, logId: string, time: string) {
   const row = await executePublishedLogLock(
-    queryClient(client),
+    client,
     publishedLogLockPlan({ route, account_id: accountId, log_id: logId, time }),
   );
   return row ? normalize(row) : null;
 }
 export async function deletePublishedLog(client: Client, key: Episode, context: Context): Promise<boolean> {
   const row = await executePublishedLogDelete(
-    queryClient(client),
+    client,
     publishedLogDeletePlan({
       route: key.route,
       account_id: key.accountId,
@@ -115,7 +112,7 @@ export async function deletePublishedLog(client: Client, key: Episode, context: 
 }
 export async function restorePublishedLog(client: Client, key: Episode, context: Context): Promise<boolean> {
   const row = await executePublishedLogRestore(
-    queryClient(client),
+    client,
     publishedLogRestorePlan({
       route: key.route,
       account_id: key.accountId,
@@ -132,7 +129,7 @@ export async function pagePublishedLogs(client: Client, route: number, accountId
   if (!Number.isInteger(page.limit) || page.limit < 1 || page.limit > 101)
     throw new RangeError('Page limit must be an integer from 1 through 101');
   const rows = await executePublishedLogPage(
-    queryClient(client),
+    client,
     publishedLogPagePlan({
       route,
       account_id: accountId,

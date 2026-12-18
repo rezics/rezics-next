@@ -53,18 +53,15 @@ export function createShelfActivityDescReader(): ShelfDateReader {
         throw new TypeError('Invalid activity shelf seek');
       const statement =
         query.state === null ? (query.typeId === null ? all : type) : query.typeId === null ? state : stateType;
-      const rows = await statement.run(
-        { query: client.query.bind(client) },
-        {
-          route,
-          account_id: accountId,
-          state: query.state,
-          type_id: query.typeId,
-          after_key: after?.key ?? null,
-          after_subject_id: after?.subjectId ?? null,
-          take: query.limit + 1,
-        },
-      );
+      const rows = await statement.run(client, {
+        route,
+        account_id: accountId,
+        state: query.state,
+        type_id: query.typeId,
+        after_key: after?.key ?? null,
+        after_subject_id: after?.subjectId ?? null,
+        take: query.limit + 1,
+      });
       const entries = rows.slice(0, query.limit).map((row) => {
         if (row.state === null || row.createdAt === null || row.updatedAt === null || row.lastActivityAt === null)
           throw new Error('Shelf date storage is not ready');

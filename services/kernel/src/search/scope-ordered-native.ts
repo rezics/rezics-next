@@ -57,13 +57,11 @@ export function createScopeOrderedNative(config: {
     const home = Number(q.snapshot.observation.split(':')[0]);
     if (!Number.isSafeInteger(home) || home < 0 || home > 4095) unavailable();
     work.consume({ ...zeroScopeWork(), statements: 1 });
-    const rows = await custodySql.run(config.pool, {
+    const row = await custodySql.run(config.pool, {
       partition: home,
       observation: q.snapshot.observation,
       pit_id: createHash('sha256').update(encodePublicFilterNativeState(q.snapshot.pit)).digest('hex'),
     });
-    if (rows.length !== 1) unavailable();
-    const row = rows[0]!;
     work.consume({
       ...zeroScopeWork(),
       nativeRows: Number(row.queried !== null) + Number(row.locator !== null),

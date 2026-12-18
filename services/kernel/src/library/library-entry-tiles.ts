@@ -52,9 +52,7 @@ export async function readLibraryEntryTiles(
     accountId: input.accountId,
     subjectIds: orderedSubjectIds,
   });
-  const entries = await executeLabelSql(entryPlan, (operands) =>
-    entryTiles.run({ query: client.query.bind(client) }, operands),
-  );
+  const entries = await executeLabelSql(entryPlan, (operands) => entryTiles.run(client, operands));
   if (entries.length === 0) return result;
   const entriesBySubject = new Map(entries.map((entry) => [entry.subjectId, entry]));
   const sessions = await createShelfActiveReader().sessions(

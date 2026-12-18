@@ -67,6 +67,7 @@ import { prepareDirectIdentitySubjectScope, readIdentitySubjectScope } from './i
 import { prepareCharacterPersonPage } from '../search/character-person-voice.ts';
 import { anyCurrentMatch } from '../search/current-filter-plan.ts';
 import { indexedStatement, inSearchSnapshot, readSearchCanonicalGeneration } from './search-source.ts';
+import { searchVisibility } from './search-source-terms.ts';
 import readSubjects from './search-source-subjects.sql';
 import readCandidateContent from './search-candidate-content.sql';
 import readBookKeywordPrefix from './search-book-keyword-prefix.sql';
@@ -111,7 +112,7 @@ type SourceSubject = {
   id: string;
   route: number;
   type: string;
-  visibility: string;
+  visibility: string | null;
   redirect: string | null;
   currentRelease: string | null;
   securityRevision: string;
@@ -441,7 +442,7 @@ function stableBookKeywordAnchors(phase: BookKeywordSnapshot, anchors: BookKeywo
     snapshot.subjects.push({
       id,
       type: row.type,
-      visibility: row.redirect ? 'hidden' : (row.visibility as SubjectAnchor['visibility']),
+      visibility: searchVisibility(row),
       redirect: row.redirect,
       securityRevision: Number(row.securityRevision),
     });
@@ -587,7 +588,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
               throw new AccessUnavailableError('contention');
             if (!home || home.writeState === 'moved') return [];
             return snapshot && !snapshot.bookKeywords
-              ? ((await nativeSourceQuery(client, readSubjects, parameters)) as SourceSubject[])
+              ? await nativeSourceQuery(client, readSubjects, parameters)
               : readSubjects.run(client, parameters);
           };
           values = snapshot ? await readSubjectsAt(snapshot.tx) : await inSearchSnapshot(pool, readSubjectsAt);
@@ -1924,11 +1925,11 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           const home = await readPartition(client, partition);
           const runtime = await activeRelease(client);
           if (!home || home.writeState === 'moved' || !runtime) return null;
-          const subjects = (await readSubjects.run(client, {
+          const subjects = await readSubjects.run(client, {
             partition_no: partition,
             routes: ids.map((id) => routeOf(id)!),
             subject_ids: ids,
-          })) as SourceSubject[];
+          });
           const byId = new Map(subjects.map((subject) => [subject.id, subject]));
           const eligible = ids.filter((id) => {
             const subject = byId.get(id);

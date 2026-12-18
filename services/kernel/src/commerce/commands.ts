@@ -617,7 +617,12 @@ export function createCommerceCommands(config: {
     return { ...command, value: { order, quote } };
   }
   async function fulfilWorkUpgradeWithCredit(actor: Actor, consent: WorkUpgradeConsent, requestKey: string) {
-    const { command, order, quote, creditFunded } = await createWorkUpgrade(actor, consent, requestKey, 'credit-funded');
+    const { command, order, quote, creditFunded } = await createWorkUpgrade(
+      actor,
+      consent,
+      requestKey,
+      'credit-funded',
+    );
     if (!creditFunded) throw new WorkUpgradeSourceConflictError();
     return { ...command, value: { order, quote, fulfilment: creditFunded } };
   }
@@ -1054,16 +1059,13 @@ export function createCommerceCommands(config: {
       if (!order || order.checkoutSessionId !== null || order.settlement === 'failed' || order.settlement === 'paid')
         return unchanged;
       if (order.workBuyout && !work) return unchanged;
-      const counts = await checkoutCount.run(
-        { query: pool.query.bind(pool) },
-        {
-          partition: partitionOf(r),
-          buyer: order.buyerAccountId,
-          idempotency_keys: [0, 1].flatMap((n) =>
-            nativeReceiptKeyCandidates(pool, 'commerce.checkout.record', order.buyerAccountId, `${prefix}${n}`),
-          ),
-        },
-      );
+      const counts = await checkoutCount.run(pool, {
+        partition: partitionOf(r),
+        buyer: order.buyerAccountId,
+        idempotency_keys: [0, 1].flatMap((n) =>
+          nativeReceiptKeyCandidates(pool, 'commerce.checkout.record', order.buyerAccountId, `${prefix}${n}`),
+        ),
+      });
       try {
         return await runCommand(
           pool,
@@ -1310,7 +1312,11 @@ export function createCommerceCommands(config: {
           // Receipt replay and claim fencing precede evidence validation. Unavailable evidence rolls back
           // this apply, retaining the committed admission and durable work's retry/reconciliation debt.
           assertCheckoutEvidence(snapshot, state.order.settlement === 'paid' || snapshot.paymentStatus === 'paid');
-          const checkout = decideCheckoutWithPaidDisposition(state, snapshot, claim ? 'admitted-revision' : 'legacy-time');
+          const checkout = decideCheckoutWithPaidDisposition(
+            state,
+            snapshot,
+            claim ? 'admitted-revision' : 'legacy-time',
+          );
           let { decision } = checkout;
           if (
             decision.changed &&
@@ -1497,7 +1503,7 @@ export function createCommerceCommands(config: {
   async function privateAccountReadable(accountId: string) {
     const r = routeOf(accountId);
     if (r === null) return false;
-    const current = await readAccount({ query: pool.query.bind(pool) }, r, accountId);
+    const current = await readAccount(pool, r, accountId);
     return current !== null && current.state !== 'deleted';
   }
   async function readOrderForAccount(accountId: string, id: string) {

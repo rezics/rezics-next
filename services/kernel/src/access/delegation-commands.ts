@@ -65,7 +65,7 @@ export function createDelegationCommands(config: { pool: Pool; access: Access; a
           operation === 'create' && 'assignedActorId' in input
             ? await createStatement.run(tx, { ...parameters, actor_id: input.assignedActorId, valid: input.valid })
             : await revokeStatement.run(tx, { ...parameters, at: authoritativeTimeValue(currentCommand(tx).time) });
-        if (row.length !== 1) throw new DelegationDeniedError();
+        if (!row) throw new DelegationDeniedError();
         return { requestedBy: `urn:rezics:request:${input.principalId}:${input.requestId}` };
       },
     );

@@ -1,4 +1,4 @@
-import { jsonParameter } from '../database/json.ts';
+import { jsonObjectParameter } from '../database/json.ts';
 import {
   beginSemanticRecordSourceSet,
   collectSemanticRecordFacts,
@@ -239,7 +239,7 @@ export async function writeProposal(tx: CommandTransaction, transactionId: strin
       slot_id: input.fact.slot_id,
       property: input.property,
       rank: (input.fact.body as { rank: string }).rank,
-      statement: jsonParameter(factBody),
+      statement: jsonObjectParameter(factBody),
       release: options.release.digest,
       relation: isRelationProperty(options.release.release, input.property),
       revision,

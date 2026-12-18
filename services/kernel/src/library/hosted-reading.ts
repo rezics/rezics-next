@@ -211,13 +211,12 @@ async function readHostedReadingCheckpoint(
     owner,
     deadline,
     async (client, home) => {
-      const row = await readCheckpoint.run(client, {
+      const [row] = await readCheckpoint.run(client, {
         route: home.route,
         account_id: owner.accountId,
         subject_id: subjectId,
       });
-      const found = Array.isArray(row) ? row[0] : row;
-      return { epoch: home.epoch, row: found ? (found as HostedReadingRow) : null };
+      return { epoch: home.epoch, row: row ?? null };
     },
     signal,
   );
@@ -421,8 +420,6 @@ export function createHostedReadingReads(dependencies: HostedReadingDependencies
   };
 }
 
-type StoredWrite = HostedReadingRow;
-
 function writeParams(route: number, accountId: string, input: HostedReadingSaveInput) {
   return {
     route,
@@ -472,22 +469,20 @@ export function createHostedReadingCommands(dependencies: HostedReadingDependenc
         },
         async (tx): Promise<CommandResult<HostedReadingSaveResult>> => {
           const params = writeParams(route, actor.accountId, value);
-          const locked = await lockCheckpointFence.run(tx, {
+          const fence = await lockCheckpointFence.run(tx, {
             route,
             account_id: actor.accountId,
             subject_id: value.subjectId,
           });
-          const fence = (Array.isArray(locked) ? locked[0] : locked) as { revision: string } | undefined;
           if (!fence) throw new ProblemError('conflict');
-          const advanced = await advanceCheckpointFence.run(tx, {
+          const nextFence = await advanceCheckpointFence.run(tx, {
             route,
             account_id: actor.accountId,
             subject_id: value.subjectId,
             expected_revision: value.expectedRevision ?? fence.revision,
           });
-          const nextFence = (Array.isArray(advanced) ? advanced[0] : advanced) as { revision: string } | undefined;
           if (!nextFence) throw new ProblemError('conflict');
-          const written =
+          const row =
             value.expectedRevision === null
               ? await insertCheckpoint.run(tx, { ...params, revision: nextFence.revision })
               : await updateCheckpoint.run(tx, {
@@ -495,7 +490,6 @@ export function createHostedReadingCommands(dependencies: HostedReadingDependenc
                   revision: nextFence.revision,
                   expected_revision: value.expectedRevision,
                 });
-          const row = (Array.isArray(written) ? written[0] : written) as StoredWrite | undefined;
           if (!row) throw new ProblemError('conflict');
           return {
             value: { subjectId: value.subjectId, revision: row.revision, address: addressFromRow(row) },
@@ -523,28 +517,26 @@ export function createHostedReadingCommands(dependencies: HostedReadingDependenc
           input: value,
         },
         async (tx): Promise<CommandResult<HostedReadingClearResult>> => {
-          const locked = await lockCheckpointFence.run(tx, {
+          const fence = await lockCheckpointFence.run(tx, {
             route,
             account_id: actor.accountId,
             subject_id: value.subjectId,
           });
-          const fence = (Array.isArray(locked) ? locked[0] : locked) as { revision: string } | undefined;
           if (!fence) throw new ProblemError('conflict');
-          const advanced = await advanceCheckpointFence.run(tx, {
+          const nextFence = await advanceCheckpointFence.run(tx, {
             route,
             account_id: actor.accountId,
             subject_id: value.subjectId,
             expected_revision: value.expectedRevision,
           });
-          if (!(Array.isArray(advanced) ? advanced[0] : advanced)) throw new ProblemError('conflict');
+          if (!nextFence) throw new ProblemError('conflict');
           const removed = await deleteCheckpoint.run(tx, {
             route,
             account_id: actor.accountId,
             subject_id: value.subjectId,
             expected_revision: value.expectedRevision,
           });
-          const row = Array.isArray(removed) ? removed[0] : removed;
-          if (!row) throw new ProblemError('conflict');
+          if (!removed) throw new ProblemError('conflict');
           return {
             value: { subjectId: value.subjectId, cleared: true },
             events: [

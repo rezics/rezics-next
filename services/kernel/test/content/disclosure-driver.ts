@@ -16,7 +16,7 @@ import { exportJWK, generateKeyPair } from 'jose';
 import { Pool } from 'pg';
 import { ANONYMOUS_PRINCIPAL_ID, normalizeCommandKey, type CommandPrincipal } from '../../src/command/key.ts';
 import { receiptKeyCandidates, receiptKeysFor } from '../../src/command/receipt-key.ts';
-import reylo from 'reylo/esbuild';
+import { reyloBuild } from '../support/reylo-build.ts';
 import type {
   Place,
   Content,
@@ -104,7 +104,7 @@ export function prepareDisclosureWorker(): Promise<{ path: string; close(): Prom
         target: 'bun',
         packages: 'external',
         plugins: [
-          reylo(),
+          reyloBuild(),
           {
             name: 'preserve-source-locations',
             setup(builder) {

@@ -238,7 +238,7 @@ export function createShelfTypeKeys(options: ShelfTypeKeysOptions = {}): ShelfTy
               type_id: typeId,
               node_id: newId(write.route),
             });
-            if (insertedRoot[0]) return { done: true, typeId };
+            if (insertedRoot) return { done: true, typeId };
           }
           throw new Error('Native root UUID allocation exhausted');
         }

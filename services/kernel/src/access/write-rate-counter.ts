@@ -1,31 +1,10 @@
 import { Pool } from 'pg';
-import { preparedStatementClient } from '../database/native-source-query.ts';
 import { withBoundedCommandConnection } from '../database/pool.ts';
 import { deadlineClient } from './deadline.ts';
 import { AccessUnavailableError } from './unavailable.ts';
-import { memoizedValue } from '../memoized.ts';
-import { defineQuery } from 'reylo';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import type { AccessClient } from '../request/access.ts';
 import statement from './write-rate-counter.sql';
-
-// Keep Reylo's SQL-derived types and execution, without its periodic catalog
-// freshness query. Schema compatibility is checked at build/deploy; every spend,
-// including the first one on a new connection, must execute only the upsert.
-function spend() {
-  return memoizedValue(spend, () =>
-    defineQuery<
-      (typeof statement)['~reylo']['input'],
-      (typeof statement)['~reylo']['element'],
-      typeof statement.cardinality,
-      'postgres'
-    >({
-      dialect: statement.dialect,
-      sql: statement.raw,
-      params: statement.params,
-      cardinality: statement.cardinality,
-    }),
-  );
-}
 
 type CounterInput = {
   route: number;
@@ -77,9 +56,9 @@ async function spendCounter(
     budget.seconds > 172800
   )
     throw new RangeError('Invalid write rate counter input');
-  const counter = spend();
-  const [row] = await counter.run(
-    preparedStatementClient(client, counter['~standard'].query.text, 'access_write_rate_counter_v1'),
+  const row = await nativeSourceQuery(
+    client,
+    statement,
     {
       standalone,
       route,
@@ -90,6 +69,7 @@ async function spendCounter(
       maximum: budget.maximum,
       seconds: budget.seconds,
     },
+    { name: 'access_write_rate_counter_v1' },
   );
   if (!row || row.allowed === null || row.retryAfter === null) throw new Error('Write rate counter unavailable');
   return row.allowed ? { allowed: true } : { allowed: false, retryAfter: row.retryAfter };

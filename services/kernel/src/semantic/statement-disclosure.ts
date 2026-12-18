@@ -227,15 +227,15 @@ type DisclosureSlot = { subject_id: string; property: string; slot_id: string };
 async function disclosureViews(tx: CommandTransaction, slot: DisclosureSlot) {
   const global = (await slotView(tx, slot.subject_id, slot.property, GLOBAL_CONTEXT, {}, slot.slot_id)).facts;
   const contexts = new Map<string, { defaults: ContextRecord['defaults']; facts: FactRow[] }>();
-  for (const row of await listRelationContexts.run(tx, {
+  for (const contextId of await listRelationContexts.run(tx, {
     route: routeOf(slot.subject_id)!,
     subject_id: slot.subject_id,
     slot_id: slot.slot_id,
   })) {
-    const defaults = await readContextDefaults(tx, row.context_id);
-    contexts.set(row.context_id, {
+    const defaults = await readContextDefaults(tx, contextId);
+    contexts.set(contextId, {
       defaults,
-      facts: (await slotView(tx, slot.subject_id, slot.property, row.context_id, defaults, slot.slot_id)).facts,
+      facts: (await slotView(tx, slot.subject_id, slot.property, contextId, defaults, slot.slot_id)).facts,
     });
   }
   return { global, contexts };

@@ -1,3 +1,4 @@
+import { transactionQueries } from '../database/transaction-queries.ts';
 import { encodePageWork, encodeRetainedWindow, treeByteLength } from './public-filter-codec.ts';
 import { settleObservationCloses } from './observation-retirement.ts';
 import {
@@ -1526,7 +1527,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         }
       },
       sql,
-      observeClient: (client: PoolClient) => ({ query: queryMethod(wrapQuery(client)) }),
+      observeClient: (client: PoolClient) => ({ ...transactionQueries(client), query: queryMethod(wrapQuery(client)) }),
       unavailable,
       take,
       takePreparation,
@@ -5625,7 +5626,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       empty_page_ordinal: emptyPage?.ordinal ?? 0,
       empty_page_intent: emptyPage?.intent ?? '',
     });
-    if (saved.length !== 1) throw new ConsumerFailure('source_pending');
+    if (!saved) throw new ConsumerFailure('source_pending');
     m.cost.frontierWrites++;
     return next;
   }

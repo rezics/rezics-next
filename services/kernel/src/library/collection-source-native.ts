@@ -582,6 +582,8 @@ async function readOnly<T>(
   if (tx) {
     // Core owns this transaction and its locks. No checkout, BEGIN, COMMIT or foreign read here.
     const client: QueryClient = {
+      // Keep pg's decoder capabilities on the guarded transaction, including frozen work steps.
+      ...tx,
       query: (async (config: string | QueryConfig, parameters: unknown[] = []) => {
         const sql = typeof config === 'string' ? config : config.text;
         const values = (typeof config === 'string' ? parameters : config.values) ?? [];
@@ -596,7 +598,12 @@ async function readOnly<T>(
         reservation.dispatch();
         let result: QueryResult | undefined;
         try {
-          const request = { text: sql, values, query_timeout: Math.max(1, deadline - Date.now()) };
+          const request = {
+            text: sql,
+            values,
+            ...(typeof config !== 'string' && config.types ? { types: config.types } : {}),
+            query_timeout: Math.max(1, deadline - Date.now()),
+          };
           result = await reservation.query(() => tx.query(request));
           revalidateBoundLibraryIdentityWork(work);
           return result;

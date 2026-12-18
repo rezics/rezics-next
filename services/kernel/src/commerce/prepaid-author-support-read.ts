@@ -95,21 +95,18 @@ export function createPrepaidAuthorSupportReader(pool: Pool, readAdmittedTerms: 
         )
           return inactive;
 
-        const terms = await readAdmittedTerms(
-          { query: client.query.bind(client) },
-          {
-            orderId,
-            buyerAccountId,
-            sellerAccountId,
-            beneficiaryAccountId,
-            targetSubjectId,
-            offerId,
-            offerRevision,
-            time,
-            deadline,
-            buyerRoute,
-          },
-        );
+        const terms = await readAdmittedTerms(client, {
+          orderId,
+          buyerAccountId,
+          sellerAccountId,
+          beneficiaryAccountId,
+          targetSubjectId,
+          offerId,
+          offerRevision,
+          time,
+          deadline,
+          buyerRoute,
+        });
         if (
           terms?.kind !== 'prepaid-author-support' ||
           !isPrepaidAuthorSupportTerm(terms.term) ||

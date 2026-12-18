@@ -1564,17 +1564,16 @@ async function disclosedTargets(
     return disclosed(allowed);
   }
   // No owner is checked out while Access prepares evidence, including on a max-one pool.
-  const client = { query: pool.query.bind(pool) };
   const allowed = new Map<string, boolean>();
   const visiting = new Set<string>();
   const check = async (id: string): Promise<boolean> => {
     if (allowed.has(id)) return allowed.get(id)!;
     if (visiting.has(id)) return false;
     visiting.add(id);
-    const state = (await loadRelatedIdentities(client, [id])).get(id);
+    const state = (await loadRelatedIdentities(pool, [id])).get(id);
     const visible =
       state?.visibility === 'visible' &&
-      (!authorize || (await authorize(client, id, [id]))) &&
+      (!authorize || (await authorize(pool, id, [id]))) &&
       (!state.redirect || (await check(state.redirect)));
     visiting.delete(id);
     allowed.set(id, !!visible);
@@ -2263,7 +2262,7 @@ async function readSubjectNative(
         ? ((
             await readSummaries(
               {
-                client: { query: pool.query.bind(pool) },
+                client: pool,
                 pool,
                 routeKey,
                 deadline,
@@ -2412,7 +2411,7 @@ async function readSubjectNative(
   // its selected media's exact source home before disclosing the cover metadata.
   if (summary?.cover && routeKey) {
     const lifecycle = ports;
-    const media = await lifecycle.checkCover({ query: pool.query.bind(pool) }, summary.cover.media);
+    const media = await lifecycle.checkCover(pool, summary.cover.media);
     if (!media?.source) summary.cover = null;
     else {
       const { source, external_id, field_group } = media.source;
@@ -2904,7 +2903,7 @@ async function readAdmittedSubjectPage(
     (active && referencedIds.length
       ? await application.readSubjectSummaries(
           {
-            client: { query: pool.query.bind(pool) },
+            client: pool,
             pool,
             routeKey,
             deadline,

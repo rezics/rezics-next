@@ -82,7 +82,7 @@ export async function changeContextLifecycle(
         events: row.state === state ? 0 : 1,
       });
       if (row.state === state) return noEffect(value);
-      const [changed] = await writeContext.run(tx, {
+      const changed = await writeContext.run(tx, {
         route,
         context_id: context,
         state,

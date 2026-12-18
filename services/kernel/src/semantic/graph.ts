@@ -269,7 +269,7 @@ export async function listSubjectGraph(
     if (!batch.length) break;
     const filled = await readSubjectSummaries(
       {
-        client: { query: pool.query.bind(pool) },
+        client: pool,
         pool,
         routeKey: options.routeKey,
         release: options.release,

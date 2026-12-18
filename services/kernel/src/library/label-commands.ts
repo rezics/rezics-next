@@ -528,10 +528,9 @@ export function createPersonalLabelCommands(config: {
       );
       return executeLabelOperation(plan, () =>
         snapshot(actor, 'library_entry:list', deadline, async (client) => {
-          const rows = await executeLabelSql(query.leaves[0]!, (operands) =>
-            wishLabel.run({ query: client.query.bind(client) }, operands as Parameters<typeof wishLabel.run>[1]),
+          const row = await executeLabelSql(query.leaves[0]!, (operands) =>
+            wishLabel.run(client, operands as Parameters<typeof wishLabel.run>[1]),
           );
-          const row = Array.isArray(rows) ? rows[0] : rows;
           return { labels: row ? [visible(row)] : [], next: null };
         }),
       );
@@ -600,12 +599,11 @@ export function createPersonalLabelCommands(config: {
           limit,
         });
         const leaf = operation.leaves[0]!;
-        const db = { query: client.query.bind(client) };
         const rows = await executeLabelOperation(operation, () =>
           executeLabelSql(leaf, (operands) =>
             q
-              ? prefixPage.run(db, operands as Parameters<typeof prefixPage.run>[1])
-              : page.run(db, operands as Parameters<typeof page.run>[1]),
+              ? prefixPage.run(client, operands as Parameters<typeof prefixPage.run>[1])
+              : page.run(client, operands as Parameters<typeof page.run>[1]),
           ),
         );
         const last = rows.at(-1);

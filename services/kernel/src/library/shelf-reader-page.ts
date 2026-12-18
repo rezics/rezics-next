@@ -37,19 +37,16 @@ export function createShelfCreatedDescReader(): ShelfDateReader {
         throw new TypeError('Invalid shelf seek');
       const statement =
         query.state === null ? (query.typeId === null ? all : type) : query.typeId === null ? state : stateType;
-      const rows = await statement.run(
-        { query: client.query.bind(client) },
-        {
-          route,
-          account_id: accountId,
-          state: query.state!,
-          type_id: query.typeId!,
-          has_after: after !== null,
-          count: query.limit + 1,
-          after_created_at: after?.key ?? '2000-01-01T00:00:00Z',
-          after_subject_id: after?.subjectId ?? '00000000-0000-0000-0000-000000000000',
-        },
-      );
+      const rows = await statement.run(client, {
+        route,
+        account_id: accountId,
+        state: query.state!,
+        type_id: query.typeId!,
+        has_after: after !== null,
+        count: query.limit + 1,
+        after_created_at: after?.key ?? '2000-01-01T00:00:00Z',
+        after_subject_id: after?.subjectId ?? '00000000-0000-0000-0000-000000000000',
+      });
       const entries = rows.slice(0, query.limit).map((row) => {
         if (row.state === null || row.createdAt === null || row.updatedAt === null || row.lastActivityAt === null)
           throw new (ShelfReadUnavailableError())('native entry date backfill');
