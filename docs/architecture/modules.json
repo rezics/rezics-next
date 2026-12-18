@@ -1129,6 +1129,8 @@
         "services/kernel/src/database/json.ts",
         "services/kernel/src/database/statement-bytes.ts",
         "services/kernel/src/database/native-source-query.ts",
+        "services/kernel/src/database/pg-fragment.ts",
+        "services/kernel/src/database/pg-parameters.ts",
         "services/kernel/src/database/transaction-queries.ts",
         "services/kernel/src/events/catalogue.ts",
         "services/kernel/src/events/consumer-lag.ts",

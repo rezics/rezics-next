@@ -1,3 +1,4 @@
+import { pg, and } from '../database/pg-fragment.ts';
 import type { PoolClient } from 'pg';
 import { routeOf } from '../route/route.ts';
 import type { ShelfDateReader, ShelfEntry, ShelfSeek } from './shelf-contract.ts';
@@ -55,36 +56,31 @@ export function createShelfTitleReader(): ShelfDateReader {
       if (query.typeId !== null && routeOf(query.typeId) !== route) throw new TypeError('Invalid private shelf type');
       if (!query.titleGeneration || (after && (routeOf(after.subjectId) === null || !validShelfTitleSeek(after.key))))
         throw new TypeError('Invalid shelf title seek or generation');
-      const order = query.direction === 'asc' ? 'ASC' : 'DESC';
-      const comparison = query.direction === 'asc' ? '>' : '<';
-      const args: unknown[] = [route, accountId, query.titleGeneration];
-      let predicate = 'route=$1 AND account_id=$2::uuid AND generation=$3::uuid';
-      for (const [column, value, type] of [
-        ['state', query.state, 'text'],
-        ['type_id', query.typeId, 'uuid'],
-      ] as const)
-        if (value !== null) {
-          args.push(value);
-          predicate += ` AND ${column}=$${args.length}::${type}`;
-        }
-      let labelled = `${predicate} AND NOT missing`;
-      let missing = `${predicate} AND missing`;
+      const order = query.direction === 'asc' ? pg`ASC` : pg`DESC`;
+      const comparison = query.direction === 'asc' ? pg`>` : pg`<`;
+      const conditions = [
+        pg`route=${route}`,
+        pg`account_id=${accountId}::uuid`,
+        pg`generation=${query.titleGeneration}::uuid`,
+      ];
+      if (query.state !== null) conditions.push(pg`state=${query.state}::text`);
+      if (query.typeId !== null) conditions.push(pg`type_id=${query.typeId}::uuid`);
+      const predicate = and(conditions);
+      let labelled = pg`${predicate} AND NOT missing`;
+      let missing = pg`${predicate} AND missing`;
       if (after) {
-        args.push(after.subjectId);
-        const subject = `$${args.length}::uuid`;
+        const subject = pg`${after.subjectId}::uuid`;
         if (after.key === 'm:') {
-          labelled += ' AND FALSE';
-          missing += ` AND subject_id${comparison}${subject}`;
+          labelled = pg`${labelled} AND FALSE`;
+          missing = pg`${missing} AND subject_id${comparison}${subject}`;
         } else {
-          args.push(Buffer.from(after.key.slice(2), 'base64url'));
-          labelled += ` AND (key,subject_id)${comparison}($${args.length}::bytea,${subject})`;
+          const key = Buffer.from(after.key.slice(2), 'base64url');
+          labelled = pg`${labelled} AND (key,subject_id)${comparison}(${key}::bytea,${subject})`;
         }
       }
-      args.push(query.limit + 1);
-      const count = `$${args.length}::integer`;
+      const count = pg`${query.limit + 1}::integer`;
       type Row = Omit<ShelfEntry, 'activeProgressSession'> & { key: Buffer; missing: boolean; current: boolean };
-      const { rows } = await client.query<Row>(
-        `WITH selected AS MATERIALIZED (
+      const statement = pg`WITH selected AS MATERIALIZED (
            SELECT * FROM (
              (SELECT * FROM library.shelf_title_key WHERE ${labelled}
                ORDER BY key ${order},subject_id ${order} LIMIT ${count})
@@ -98,9 +94,8 @@ export function createShelfTitleReader(): ShelfDateReader {
            (e.subject_id IS NOT NULL AND e.incarnation_id=s.incarnation_id AND e.transaction_id=s.transaction_id
              AND e.state=s.state AND e.type_id=s.type_id) AS current
          FROM selected s LEFT JOIN library.entry e USING(route,account_id,subject_id)
-         ORDER BY s.missing,s.key ${order},s.subject_id ${order}`,
-        args,
-      );
+         ORDER BY s.missing,s.key ${order},s.subject_id ${order}`.compile();
+      const { rows } = await client.query<Row>(statement.text, statement.values);
       if (rows.some((row) => row.current !== true || row.lastActivityAt === null))
         throw new (ShelfReadUnavailableError())('current complete title Entry basis');
       const page = rows.slice(0, query.limit);
