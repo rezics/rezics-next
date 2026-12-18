@@ -54,13 +54,14 @@ function demo(value = initial, readOnly = false) {
       setDocument(next);
     };
     return (
-      <>
+      <div className="mx-auto max-w-2xl space-y-6">
         <form
           onSubmit={(event) => {
             event.preventDefault();
             submissions.current++;
           }}
         >
+          {readOnly && <h2 className="mb-2 font-semibold">Read-only draft</h2>}
           <RichTextEditor
             value={document}
             label="Annotated document"
@@ -71,12 +72,13 @@ function demo(value = initial, readOnly = false) {
               setDocument(next);
             }}
           />
-          <button type="submit">Save chapter</button>
+          {!readOnly && <button type="submit">Save chapter</button>}
         </form>
-        <section aria-label="Reading preview">
-          <DocumentBody document={document} />
+        <section aria-label="Reading preview" className="space-y-2 border-t pt-5">
+          <h2 className="font-semibold">Reading preview</h2>
+          <DocumentBody document={document} className="mx-0" />
         </section>
-      </>
+      </div>
     );
   }
   return { Demo, latest, host, submissions };
@@ -94,12 +96,16 @@ function nodes(document: DocumentSnapshot, type: string): DocumentNode[] {
 
 const annotations = demo();
 const stale = demo();
-const readOnly = demo(fromMarkdown('Read >!concealed text!< and note[^Source].\n\n[^Source]: Saved source'), true);
+const readOnly = demo(
+  fromMarkdown('The captain recognized >!her own voice!< on the recording[^Source].\n\n[^Source]: Radio log, entry 47'),
+  true,
+);
 const meta = { title: 'Editor/Writing/Domain Annotations', parameters: { layout: 'padded' } } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const DomainAnnotations: Story = {
+  tags: ['!dev', '!autodocs', 'interaction'],
   render: () => <annotations.Demo />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
@@ -173,6 +179,7 @@ export const DomainAnnotations: Story = {
 };
 
 export const StaleAnnotationTarget: Story = {
+  tags: ['!dev', '!autodocs', 'interaction'],
   render: () => <stale.Demo />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
@@ -193,17 +200,22 @@ export const StaleAnnotationTarget: Story = {
 
 export const ReadOnlyAnnotations: Story = {
   render: () => <readOnly.Demo />,
+};
+
+export const ReadOnlyFootnote: Story = {
+  ...ReadOnlyAnnotations,
+  tags: ['!dev', '!autodocs', 'interaction'],
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    expect(canvas.getByRole('textbox', { name: 'Annotated document' })).toHaveAttribute('contenteditable', 'false');
+    const editor = canvas.getByRole('textbox', { name: 'Annotated document' });
+    await expect(editor).toHaveAttribute('contenteditable', 'false');
     expect(canvas.queryByRole('button', { name: 'Ruby annotation' })).toBeNull();
     expect(canvas.queryByRole('button', { name: /^Block actions\b/ })).toBeNull();
     const preview = within(canvas.getByRole('region', { name: 'Reading preview' }));
-    await userEvent.click(preview.getByRole('button', { name: 'Reveal spoiler' }));
     const disclosure = preview.getByText('Footnote Source');
     expect(preview.getByRole('link', { name: 'Go to footnote Source' })).toHaveAttribute('href', `#${disclosure.id}`);
     await userEvent.click(disclosure);
-    await waitFor(() => expect(preview.getByText('Saved source')).toBeVisible());
+    await waitFor(() => expect(preview.getByText('Radio log, entry 47')).toBeVisible());
     expect(checkDocument(readOnly.latest.current)).toBe(true);
   },
 };

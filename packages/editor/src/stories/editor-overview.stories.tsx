@@ -5,6 +5,7 @@ const examples = [
     heading: 'Writing',
     items: [
       { id: 'editor-writing-rich-text-editor--blocks-profile', name: 'Rich text editor' },
+      { id: 'editor-writing-rich-text-editor--inline-spoiler', name: 'Edit a spoiler with a live preview' },
       { id: 'editor-presets-review--writing', name: 'Chapter draft' },
       { id: 'editor-presets-review--knowledge', name: 'Knowledge notes' },
       { id: 'editor-presets-review--compact', name: 'Compact reply' },
@@ -16,6 +17,7 @@ const examples = [
     heading: 'Reading',
     items: [
       { id: 'editor-reading-document-body--blocks-profile', name: 'Document body' },
+      { id: 'editor-reading-document-body--inline-spoiler', name: 'Inline spoiler in a paragraph' },
       { id: 'editor-reading-document-spoiler--hidden-until-revealed', name: 'Reveal a spoiler' },
       { id: 'editor-document-reader-review--missing-media', name: 'Missing media' },
       { id: 'editor-reading-document-mixed-script--traditional-chinese', name: 'Mixed-script reading' },
