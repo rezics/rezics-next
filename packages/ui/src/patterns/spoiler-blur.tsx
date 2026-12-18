@@ -15,6 +15,7 @@ export function SpoilerBlur({ label, hideLabel, children }: SpoilerBlurProps) {
   const scope = useContext(ReadingDisclosureScope);
   const { value: revealed, setValue: reveal, generation } = useIncarnationState(scope, () => false);
   const id = useId();
+  const action = revealed ? hideLabel : label;
   return (
     <div
       data-slot="spoiler-blur"
@@ -26,8 +27,8 @@ export function SpoilerBlur({ label, hideLabel, children }: SpoilerBlurProps) {
         type="button"
         size="icon-sm"
         variant="link"
-        aria-label={revealed ? hideLabel : label}
-        title={revealed ? hideLabel : undefined}
+        aria-label={action}
+        title={action}
         aria-expanded={revealed}
         aria-controls={id}
         className={cn(

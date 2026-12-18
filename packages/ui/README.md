@@ -110,8 +110,9 @@ or divide regions within a control.
 ### Spoilers
 
 Wrap a complete, admitted row in `SpoilerBlur` from `@rezics/ui/spoiler-blur` to leave its shape visible while
-blurring its contents. Supply localized `label` and `hideLabel` for the disclosure button. While blurred,
-the row shows no icon, caption or tooltip. A pointer cursor and a keyboard focus ring indicate the target.
+blurring its contents. Supply localized `label` and `hideLabel` for the disclosure button's accessible name
+and native hover tooltip. The blurred row has no visible icon or caption. A pointer cursor and a keyboard
+focus ring indicate the target.
 Click anywhere on the row or use Enter or Space to reveal it. The same button retains focus and shows a
 crossed-out eye at the trailing edge to hide the row again. Tab reaches the revealed links and actions.
 Reserve the same space in both states.
