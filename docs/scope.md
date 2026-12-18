@@ -50,7 +50,7 @@ The maintainer retired the combined Explore example from active product developm
 qualify or promote it. This does not retire the book catalogue, ordinary Zone pages and back
 navigation, Realm community pages, or the shared search entry point.
 
-Discover's Browse by type links to independent destinations. It carries no combined inventory.
+The [catalogue Zone](zones.md#public-directory) and Browse by type link to independent destinations. It carries no combined inventory.
 A discovery home helps readers choose a destination. Its full catalogue retains filters and page position.
 Use owner-provided data for a **Zone directory** for
 discoverable published Zones, and a **Realm directory** for discoverable Realm communities.

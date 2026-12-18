@@ -1,4 +1,5 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { loadCatalogueZoneId } from '../zones/directory/server';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { BrowseByType, occupationIds } from '../discovery/browse';
 import { m } from '../paraglide/messages.js';
@@ -11,8 +12,19 @@ const occupations = createServerFn({ method: 'GET' }).handler(async () => {
 });
 
 export const Route = createFileRoute('/discover')({
-  staticData: { publicCache: true },
-  loader: () => occupations(),
+  preload: false,
+  shouldReload: true,
+  loader: async () => {
+    const id = await loadCatalogueZoneId();
+    if (id)
+      throw redirect({
+        to: '/zones/$id',
+        params: { id },
+        replace: true,
+        headers: { 'cache-control': 'private, no-store' },
+      });
+    return occupations();
+  },
   head: ({ match }) => pageHead({ title: m.discover_by_type() }, pageHeadContext(match.pathname)),
   component: () => <BrowseByType occupations={Route.useLoaderData()} />,
 });

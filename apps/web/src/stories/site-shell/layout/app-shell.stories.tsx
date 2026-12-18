@@ -303,7 +303,9 @@ export const FoldedCommunities: Story = {
       ? await within(document.body).findByRole('navigation', { name: m.shell_navigation() })
       : await canvas.findByRole('navigation', { name: m.shell_navigation() });
     const surface = within(navigation);
-    const discover = within(navigation.querySelector<HTMLElement>('[data-shell-discovery-links]')!);
+    const utilities = navigation.querySelector<HTMLElement>('[data-shell-utilities]')!;
+    await userEvent.click(utilities.querySelector('summary')!);
+    const discover = within(utilities);
     await expect(discover.getByRole('link', { name: m.discover_by_type() })).toHaveAttribute(
       'href',
       `/${getLocale()}/discover`,
@@ -316,14 +318,7 @@ export const FoldedCommunities: Story = {
       'href',
       `/${getLocale()}/catalogue`,
     );
-    await expect(discover.getByRole('link', { name: m.following_kind_realm() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/realms/directory`,
-    );
-    await expect(discover.getByRole('link', { name: m.following_kind_zone() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/zones`,
-    );
+    await userEvent.click(utilities.querySelector('summary')!);
     const zones = navigation.querySelector<HTMLElement>('[data-shell-navigation-group="zones"]')!;
     const realms = navigation.querySelector<HTMLElement>('[data-shell-navigation-group="realms"]')!;
     const zone = within(zones).getByRole('link', { name: 'Field Notes' });
@@ -355,10 +350,9 @@ export const FoldedCommunities: Story = {
     const visible = compactPhone()
       ? within(await within(document.body).findByRole('navigation', { name: m.shell_navigation() }))
       : surface;
-    const section = within(visible.getByRole('region', { name: m.library_following_heading() }));
-    await expect(section.getByRole('link', { name: m.shell_manage_following() })).toHaveAttribute(
+    await expect(visible.getByRole('link', { name: m.realm_directory_all() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/library/following`,
+      `/${getLocale()}/library/following?kind=realm`,
     );
   },
 };
@@ -468,7 +462,7 @@ export const NavigationDrawer: Story = {
     await userEvent.keyboard('{Enter}');
     const menu = within(await within(document.body).findByRole('dialog', { name: m.shell_navigation() }));
     await expect(menu.getByRole('link', { name: m.nav_home() })).toHaveAttribute('href', `/${getLocale()}`);
-    await expect(menu.getByRole('link', { name: m.shell_manage_following() })).toBeVisible();
+    await expect(menu.getByRole('link', { name: m.rw_zones_all() })).toBeVisible();
     await closeToTrigger(trigger);
   },
 };
@@ -486,7 +480,7 @@ export const CurrentWorkspaceNavigation: Story = {
     await expect(region).toBeVisible();
     const rail = region.closest('nav')!;
     expect(
-      rail.querySelector('[data-shell-primary-links],[data-shell-navigation-group],[data-shell-discovery-links]'),
+      rail.querySelector('[data-shell-primary-links],[data-shell-navigation-group],[data-shell-utilities]'),
     ).toBeNull();
     expect(within(rail).queryByRole('region', { name: m.library_following_heading() })).toBeNull();
     expect(document.querySelectorAll('[data-shell-context-navigation]')).toHaveLength(1);

@@ -31,22 +31,8 @@ import { getLocale } from '../paraglide/runtime.js';
 import { searchPageHref } from '../search/search-address';
 import { PageHeading } from '../shell/page-heading';
 
-const roles = ['writers', 'video', 'artists', 'developers'] as const;
-type Role = (typeof roles)[number];
-type Occupations = Partial<Record<Role, string>>;
-
-/** The public index can bind each shortcut to an exact occupation Concept in this deployment. */
-export function occupationIds(value: unknown): Occupations {
-  if (typeof value !== 'string' || value.length > 1024) return {};
-  const params = new URLSearchParams(value);
-  const ids: Occupations = {};
-  for (const role of roles) {
-    const id = params.get(role);
-    if (id && /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))
-      ids[role] = id.toLowerCase();
-  }
-  return ids;
-}
+import type { Occupations, Role } from './occupations';
+export { occupationIds } from './occupations';
 
 type Destination = { title: string; href: string; icon: LucideIcon; all?: { label: string; href: string } };
 
@@ -90,7 +76,7 @@ function Group({ heading, items }: { heading: string; items: Destination[] }) {
   );
 }
 
-export function BrowseByType({ occupations }: { occupations: Occupations }) {
+export function BrowseByType({ occupations, heading }: { occupations: Occupations; heading?: string }) {
   const locale = getLocale();
   const root = '/' + locale;
   const search = (type: string, query?: Record<string, string>) =>
@@ -108,7 +94,7 @@ export function BrowseByType({ occupations }: { occupations: Occupations }) {
   };
   return (
     <div className="@container mx-auto max-w-6xl py-6">
-      <PageHeading>{m.discover_by_type()}</PageHeading>
+      <PageHeading>{heading ?? m.discover_by_type()}</PageHeading>
       <div className="mt-8 grid items-start gap-x-10 gap-y-8 @min-[40rem]:grid-cols-2 @min-[64rem]:grid-cols-3">
         <Group
           heading={m.literary_reader_explore()}

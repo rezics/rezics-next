@@ -1,3 +1,4 @@
+import { occupationIds } from '../discovery/occupations';
 import type { KernelClient, ZoneDirectoryPage } from '@rezics/client';
 import { isView, type View, type ZoneLanguage } from '@rezics/composition';
 import { notFound, redirect } from '@tanstack/react-router';
@@ -62,6 +63,7 @@ export type ZonePageRouteOutcome = ZoneWindow &
         kind: 'page';
         page: ReceivedZonePage;
         directory?:
+          | { kind: 'catalogue'; occupations: ReturnType<typeof occupationIds> }
           | { kind: 'realms' }
           | { kind: 'zones'; listing: { kind: 'ready'; page: ZoneDirectoryPage } | PageReadFailure };
         common?: {
@@ -358,6 +360,14 @@ async function readForRequest(input: ZonePageInput, followContinuations: boolean
   }
   if (outcome.kind === 'page') {
     const role = admittedDirectoryZoneRole(env as DirectoryZoneEnvironment, input, outcome.page);
+    if (role === 'catalogue')
+      outcome = {
+        ...outcome,
+        directory: {
+          kind: role,
+          occupations: occupationIds((env as { DISCOVER_OCCUPATIONS?: string }).DISCOVER_OCCUPATIONS),
+        },
+      };
     if (role === 'realms') outcome = { ...outcome, directory: { kind: role } };
     if (role === 'zones') {
       const { readZoneDirectoryPage } = await import('./directory/server');

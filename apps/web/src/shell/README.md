@@ -19,33 +19,50 @@ remains available. Review current shell navigation in [App Shell](https://storyb
 
 ## Global sidebar
 
-The desktop rail, script-free fallback and phone drawer start with Home and a signed-in reader's Library.
-Library indicates when its operation is unavailable. The Discover group opens Browse by type, global Discussions, admitted Templates,
-the [encyclopedia](../features/catalogue/README.md#encyclopedia), Realms and Zones. These public entrances stay useful before a visitor joins
-or follows anything. Render the native discussion contribution once. Keep configured Zones and actual
-subscriptions in their own short groups below the public links. Directories still resolve their assigned
-Zone at the destination. The top bar owns search and Create. Inbox stays in the top bar and phone navigation.
+The desktop rail and phone drawer share Home, signed-in Library, More and the reader’s sections.
+More keeps Browse by type, Discussions, admitted Templates, Atlases and the encyclopedia reachable.
+The top bar owns Search and Create. Inbox stays in the top bar and phone navigation.
+A current workspace can replace global links and sections together.
 
-[Browse by type](../discovery/browse.tsx) at `/discover` links to the owners of each catalogue.
-Zones and Realms offer both a discovery home and a full listing. Work and People shortcuts open
-the typed Search page. Browser Back restores the index. Set `DISCOVER_OCCUPATIONS` to a query string
-with any of `writers`, `video`, `artists`, and `developers` mapped to public occupation Concept UUIDs.
-Each configured link applies the Person occupation predicate (`wdt:P106`). Without a binding, a link
-starts a localized keyword search within People. A Person can have multiple occupations.
+Zones and Realms are visible by default. Their headings fold the list. The first row is always All Zones
+or All Realms, even before a subscription, during a read or after a failure. Visitors and script-free
+navigation open the public directories. Readers with Following access open the corresponding
+[Following directory](../library/following-kind-navigation/README.md). Browse opens the default public
+directory or the reader’s chosen Zone. Each destination admits the visit independently. The account
+menu and Library still reach the complete mixed Following list.
 
-Set `GUEST_SIDEBAR_ZONE_IDS` to an ordered, comma-separated list of saved Zone UUIDs. After session observation
-confirms a signed-out visitor, the shell requests metadata for up to 12 distinct IDs in parallel with a three-second
-deadline and anonymous credentials. Matching, current public Zones appear in the configured order. Their localized
-names and avatars come from the native response and their links open the ordinary Zone homes. The Zones and Realms
-directory sites are themselves Zones and use the same selection rules. An unset list leaves the guest group empty.
+The [section model](sidebar-model.ts) supports People, Organizations, Collections and Subjects as
+additional subscription lists. Each enabled kind gets one private FULL window of up to 12 rows.
+Only the matching account kind is requested for People or Organizations. A partial failure leaves the
+other sections usable. Confirmed Follow changes refresh the acting reader’s shell. A sparse window or
+no available shortcut says nothing about the complete list. Selected rows beyond these windows use
+current FULL point reads for at most 24 distinct selected subscriptions, four at a time. Unavailable
+targets lose their label and destination. A stored key conveys no access.
 
-For signed-in readers, two parallel indexed Follow reads each request one 12-row FULL page, for
-`targetType=zone` and `targetType=space`. The shell displays current admitted Zone and Realm destinations and
-omits groups with no links. An empty shortcut list leaves Manage following in place. It says nothing about
-other follow types or pages. A partial failure keeps the available group and a short warning. Only the full
-Following page describes an empty result. Confirmed Follow changes refresh the acting reader's shell queries. A Manage following
-link opens the existing authority for all follow types, including ordinary Spaces. Desktop and phone share
-disclosure state. Closing a group hides its links from focus. Collapsing the desktop
+Choose **Customize sidebar** to drag sections or use their move controls, hide them, set an initial
+fold state, select a list length, or show only explicit selections. Stars precede manually selected
+shortcuts, then the native order applies. Starred combines the selected stars. The optional Recent
+section keeps at most twelve shortcut references in memory for this viewer and locale. Recently
+updated, My Zones and Your Realms each read one independent Following feed, owner or membership
+window when enabled. Ownership and membership never imply that a link is currently followed.
+
+A named section mixes follow references with personal shortcuts. Enter a name and a local path to
+keep a page independently of any subscription. Query strings and fragments are excluded. Removing,
+hiding, starring or rearranging links never changes subscriptions. Account preferences store the
+layout and explicit links. A reset takes effect on Save. Concurrent edits to the same layout require
+reopening the latest version. The desktop panel and phone menu share the current disclosure state.
+
+Set `GUEST_SIDEBAR_ZONE_IDS` to an ordered, comma-separated list of saved Zone UUIDs. Visitors and
+readers with empty default follow windows can open these shortcuts without following them. The shell
+reads at most twelve distinct public identities anonymously, with a three-second deadline per read.
+Missing or withheld identities are omitted. An unset list still leaves both All links in place.
+
+[Browse by type](../discovery/browse.tsx) opens a [catalogue Zone](../../../../docs/zones.md#public-directory)
+when configured. Set `DISCOVER_OCCUPATIONS` to a query string mapping any of `writers`, `video`,
+`artists` and `developers` to public occupation Concept UUIDs. Each link applies the Person occupation
+predicate (`wdt:P106`) or starts a localized keyword search when no binding exists.
+
+Closing a group hides its links from focus. Collapsing the desktop
 sidebar hides the whole navigation panel and releases its width apart from a 32px reopening gutter.
 A 1px divider runs from the visible header to the viewport bottom in both states. The 32px round toggle sits
 20px below the header on the divider. Its opaque surface hides the line even on hover, when the outline gains contrast. On phones, global and workspace navigation slide in from the left at full viewport height.
@@ -58,7 +75,7 @@ Decision: followed-community navigation consumes `session/reader` directly, pres
 operation and response guards. The root shell surrounds the Library route boundary; its default rail must render
 without that boundary. The existing mounted `app-shell.test.tsx` case exercises the default rail rather than replacing
 it with prepared communities, retaining its landmark and destination assertions. The test is registered at file
-scope. Focused shell assertions cover compact placement, both native destination kinds and the single manage link.
+scope. Focused shell assertions cover compact placement, directory links, admitted destinations and empty groups.
 
 Decision: locale selection uses router-managed document navigation, preserving the current page, query and fragment
 in browser history and honoring leave-page blockers. The destination rereads native data and renders translated UI;
@@ -225,7 +242,7 @@ reaches the preceding localized address and query through the same router. The e
 can restore its own position and selection.
 
 Signed-in Inbox links in the header and phone tabs share the destination and current-page policy. Followed
-Zones and Realms, Manage following, ordinary account-menu destinations, and path-only route contributions in
+Zones and Realms, ordinary account-menu destinations, and path-only route contributions in
 Account tools and Create use the same shell router link. The shell keeps the localized native href on each
 link. Sign-in, issuer security, account switching and contributed query or fragment addresses retain their
 existing document or exact-address behavior. The no-script navigation continues to use native anchors.

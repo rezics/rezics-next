@@ -1,92 +1,157 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
-import { ChevronDown, Settings2 } from 'lucide-react';
+import { ChevronDown, List } from 'lucide-react';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { shellFollowingQueryKey } from '../library/mine-following-refresh';
 import { useReaderCurrentOrigin } from '../session/reader';
-import { useSession } from '../session/query';
-import { navigationPathMatches, type NavigationVisit } from './navigation';
+import { navigationPathMatches, navigationPathname, type NavigationVisit } from './navigation';
 import { shellNavigationLinkClass } from './navigation-view';
 import { ShellPathLink } from './path-link';
 import { useShellWorkspaceNavigation } from './contextual-navigation';
 import { useLocation } from '@tanstack/react-router';
-import type { ShellCommunities } from './community-navigation';
+import { SHELL_PIN_LIMIT, type ShellCommunity } from './community-navigation';
+import {
+  allTitle,
+  itemKey,
+  publicDirectory,
+  sectionItems,
+  sectionTitle,
+  subscription,
+  type SidebarSection,
+} from './sidebar-model';
+import { SidebarContext, StarAction } from './sidebar-controls';
+import { SidebarCustomizer } from './sidebar-customizer';
+import { useSidebarSettings } from './use-sidebar-settings';
 
 const CommunitiesContext = createContext<ReactNode>(null);
-type BrowseGroup = 'zones' | 'realms';
 export const shellGuestZonesQueryKey = (locale: string) => ['shell-guest-zones', locale] as const;
-const BrowseGroupContext = createContext<{
-  open: Readonly<Record<BrowseGroup, boolean>>;
-  setOpen?: (group: BrowseGroup, value: boolean) => void;
-}>({ open: { zones: true, realms: true } });
+const DisclosureContext = createContext<{
+  open: Record<string, boolean>;
+  toggle?: (id: string, value: boolean) => void;
+}>({ open: {} });
+
+function SharedDisclosure({ children, scope = '' }: { children: ReactNode; scope?: string }) {
+  const [local, setLocal] = useState({ scope, open: {} as Record<string, boolean> });
+  const open = local.scope === scope ? local.open : {};
+  return (
+    <DisclosureContext value={{ open, toggle: (id, value) => setLocal({ scope, open: { ...open, [id]: value } }) }}>
+      {children}
+    </DisclosureContext>
+  );
+}
 
 export function SideNavProvider({ communities, children }: { communities?: ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState({ zones: true, realms: true });
-  const setGroupOpen = (group: BrowseGroup, value: boolean) => {
-    setOpen((previous) => (previous[group] === value ? previous : { ...previous, [group]: value }));
-  };
-  return (
-    <BrowseGroupContext value={{ open, setOpen: setGroupOpen }}>
-      {communities === undefined ? (
-        <ShellCommunitiesProvider>{children}</ShellCommunitiesProvider>
-      ) : (
-        <CommunitiesContext value={communities}>{children}</CommunitiesContext>
-      )}
-    </BrowseGroupContext>
+  return communities === undefined ? (
+    <ShellCommunitiesProvider>{children}</ShellCommunitiesProvider>
+  ) : (
+    <SharedDisclosure>
+      <CommunitiesContext value={communities}>{children}</CommunitiesContext>
+    </SharedDisclosure>
   );
 }
 export const useSideNavCommunities = () => useContext(CommunitiesContext);
 
 function BrowseSection({
-  group,
-  title,
+  section,
   items,
   context,
+  personal,
 }: {
-  group: BrowseGroup;
-  title: string;
-  items: ShellCommunities['items'];
+  section: SidebarSection;
+  items: ShellCommunity[];
   context: NavigationVisit;
+  personal: boolean;
 }) {
-  const { open, setOpen } = useContext(BrowseGroupContext);
+  const { settings, save, busy } = useContext(SidebarContext);
+  const { open, toggle } = useContext(DisclosureContext);
+  const kind = subscription(section.id);
+  const inventory = section.id === 'owned' ? '/my/zones' : section.id === 'joined' ? '/realms' : undefined;
+  const all =
+    inventory ??
+    (kind &&
+      (personal
+        ? `/library/following?kind=${kind}`
+        : kind === 'zone' || kind === 'realm'
+          ? publicDirectory(kind, settings)
+          : undefined));
+  const active =
+    all &&
+    navigationPathMatches(context, all, 'exact') &&
+    (inventory || !personal || new URLSearchParams(context.searchStr).get('kind') === kind);
+  const expanded = open[section.id] ?? !section.collapsed;
   return (
     <details
-      data-shell-navigation-group={group}
-      className="group/browse min-w-0"
-      open={open[group]}
-      onToggle={(event) => setOpen?.(group, event.currentTarget.open)}
+      data-shell-navigation-group={section.id}
+      className="group/browse min-w-0 border-t border-border/60 py-1"
+      open={expanded}
+      onToggle={(event) => {
+        const next = event.currentTarget.open;
+        if (next === expanded) return;
+        toggle?.(section.id, next);
+        if (save && !busy)
+          void save({
+            ...settings,
+            sections: settings.sections.map((s) => (s.id === section.id ? { ...s, collapsed: !next } : s)),
+          });
+      }}
     >
       <summary
         className={`${shellNavigationLinkClass} cursor-pointer list-none justify-between font-semibold text-muted-foreground [&::-webkit-details-marker]:hidden`}
       >
-        <span>{title}</span>
-        <ChevronDown aria-hidden="true" className="size-4 shrink-0 -rotate-90 group-open/browse:rotate-0" />
+        <span>{sectionTitle(section)}</span>
+        <ChevronDown aria-hidden className="size-4 shrink-0 -rotate-90 group-open/browse:rotate-0" />
       </summary>
-      <ul className="grid min-w-0 gap-1 ps-2">
-        {items.map((item) => {
-          const current = navigationPathMatches(context, item.path, 'prefix');
-          return (
-            <li key={item.id} className="min-w-0">
-              <ShellPathLink
-                path={item.path}
-                href={`/${context.locale}${item.path}`}
-                title={item.title}
-                aria-current={current ? 'page' : undefined}
-                className={shellNavigationLinkClass}
+      <ul className="grid min-w-0 gap-0.5 ps-2">
+        {all && (
+          <li>
+            <ShellPathLink
+              href={`/${context.locale}${all}`}
+              className={shellNavigationLinkClass}
+              aria-current={active ? 'page' : undefined}
+            >
+              <span className="grid size-6 place-items-center">
+                <List aria-hidden className="size-4" />
+              </span>
+              {kind ? allTitle(kind) : sectionTitle(section)}
+            </ShellPathLink>
+          </li>
+        )}
+        {items.map((item) => (
+          <li key={itemKey(item)} className="group/item flex min-w-0 items-center">
+            <ShellPathLink
+              path={/[?#]/.test(item.path) ? undefined : item.path}
+              href={`/${context.locale}${item.path}`}
+              title={item.title}
+              aria-current={
+                navigationPathMatches(context, item.path, item.kind === 'link' ? 'exact' : 'prefix')
+                  ? 'page'
+                  : undefined
+              }
+              className={`${shellNavigationLinkClass} flex-1`}
+            >
+              <Avatar size="sm" aria-hidden>
+                {item.avatar && <AvatarImage src={item.avatar} alt="" />}
+                <AvatarFallback>{Array.from(item.title.trim())[0]?.toUpperCase()}</AvatarFallback>
+              </Avatar>
+              <span lang={item.titleLanguage} className="min-w-0 wrap-anywhere">
+                {item.title}
+              </span>
+            </ShellPathLink>
+            {!['recent', 'owned', 'joined', 'updates'].includes(section.id) && (
+              <span
+                className={
+                  settings.favorites.includes(itemKey(item))
+                    ? undefined
+                    : 'md:opacity-0 md:group-hover/item:opacity-100 md:focus-within:opacity-100'
+                }
               >
-                <Avatar size="sm" aria-hidden="true">
-                  {item.avatar && <AvatarImage src={item.avatar} alt="" />}
-                  <AvatarFallback>{Array.from(item.title.trim())[0]?.toUpperCase()}</AvatarFallback>
-                </Avatar>
-                <span lang={item.titleLanguage} className="min-w-0 wrap-anywhere">
-                  {item.title}
-                </span>
-              </ShellPathLink>
-            </li>
-          );
-        })}
+                <StarAction item={itemKey(item)} />
+              </span>
+            )}
+          </li>
+        ))}
       </ul>
     </details>
   );
@@ -95,91 +160,85 @@ function BrowseSection({
 export function SideNav({
   items,
   pathname,
+  searchStr = '',
   loading = false,
   unavailable = false,
   showFollowing = true,
+  recent = [],
+  dynamic = {},
 }: {
-  items: ShellCommunities['items'];
+  items: ShellCommunity[];
   pathname: string;
+  searchStr?: string;
   loading?: boolean;
   unavailable?: boolean;
   showFollowing?: boolean;
+  recent?: ShellCommunity[];
+  dynamic?: Record<string, ShellCommunity[]>;
 }) {
-  const locale = getLocale();
-  const context = { locale, pathname };
-  const zones = items.filter((item) => item.kind === 'zone');
-  const realms = items.filter((item) => item.kind === 'realm');
-  if (items.length === 0 && !showFollowing) return null;
+  const context = { locale: getLocale(), pathname, searchStr };
+  const { settings, save } = useContext(SidebarContext);
   return (
-    <div aria-busy={loading || undefined} className="mt-3 grid min-w-0 gap-1 border-t border-border/60 pt-3">
-      {zones.length > 0 && (
-        <BrowseSection group="zones" title={m.following_kind_zone()} items={zones} context={context} />
+    <div aria-busy={loading || undefined} className="mt-2 grid min-w-0 gap-1">
+      {settings.sections
+        .filter((s) => s.visible)
+        .map((section) => {
+          const rows = dynamic[section.id] ?? sectionItems(section, settings, items, recent);
+          if (!subscription(section.id) && !rows.length && !['owned', 'joined'].includes(section.id)) return null;
+          const selected =
+            section.limit === 0
+              ? rows.filter((row) => section.items.includes(itemKey(row)) || settings.favorites.includes(itemKey(row)))
+              : rows.slice(0, section.limit);
+          return (
+            <BrowseSection
+              key={section.id}
+              section={section}
+              context={context}
+              items={selected}
+              personal={showFollowing}
+            />
+          );
+        })}
+      {unavailable && (
+        <p role="status" className="px-3 text-xs text-muted-foreground">
+          {m.shell_shortcuts_unavailable()}
+        </p>
       )}
-      {realms.length > 0 && (
-        <BrowseSection group="realms" title={m.public_account_realms()} items={realms} context={context} />
-      )}
-      {showFollowing && (
-        <section aria-label={m.library_following_heading()} className="grid min-w-0 gap-1">
-          {unavailable && (
-            <p role="status" className="min-w-0 px-3 pt-2 text-xs wrap-anywhere text-muted-foreground">
-              {m.shell_shortcuts_unavailable()}
-            </p>
-          )}
-          <ShellPathLink
-            path="/library/following"
-            href={`/${locale}/library/following`}
-            className={`${shellNavigationLinkClass} text-muted-foreground`}
-            aria-current={navigationPathMatches(context, '/library/following', 'exact') ? 'page' : undefined}
-          >
-            <Settings2 aria-hidden="true" className="size-4 shrink-0" />
-            <span className="min-w-0 wrap-anywhere">{m.shell_manage_following()}</span>
-          </ShellPathLink>
-        </section>
-      )}
+      {showFollowing && save && <SidebarCustomizer items={items} pathname={navigationPathname(context)} />}
     </div>
   );
 }
 
-const operations = ['follow.list'] as const;
-/** The rail and drawer share one view of the current guest or followed destinations. */
+const operations = ['follow.list', 'follow.get'] as const;
 function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
   const locale = getLocale();
-  const { pathname } = useLocation();
-  const { state: session } = useSession();
+  const { pathname, searchStr } = useLocation();
   const origin = useReaderCurrentOrigin(`shell-communities:${locale}`, operations);
-  const current = () => origin.current(0);
   const workspace = useShellWorkspaceNavigation();
-  const showGuestZones = !workspace && session === 'signed-out' && origin.hydrated;
-  const showFollowing =
-    !workspace && session === 'signed-in' && origin.hydrated && !!origin.subject && origin.allowed[0] === true;
-  const guest = useQuery(
-    {
-      queryKey: shellGuestZonesQueryKey(locale),
-      enabled: showGuestZones,
-      queryFn: async ({ signal }) => {
-        const { readShellGuestZones } = await import('./guest-zone-navigation-action');
-        signal.throwIfAborted();
-        return readShellGuestZones({ data: locale, signal });
-      },
-      staleTime: 60_000,
-      retry: false,
-    },
-    origin.client,
-  );
+  const enabled =
+    !workspace &&
+    origin.session.state === 'signed-in' &&
+    origin.hydrated &&
+    !!origin.subject &&
+    origin.allowed[0] === true;
+  const visible = enabled && origin.current(0);
+  const controller = useSidebarSettings(origin, enabled);
+  const { settings } = controller;
+  const types = settings.sections.flatMap((s) => {
+    const kind = subscription(s.id);
+    return s.visible && kind ? [kind] : [];
+  });
+  const base = [...shellFollowingQueryKey(origin.subject), locale, origin.lifetime(0)];
   const read = useQuery(
     {
-      queryKey: [...shellFollowingQueryKey(origin.subject), locale, origin.lifetime(0)],
-      enabled: showFollowing,
+      queryKey: [...base, types],
+      enabled: enabled && types.length > 0,
       queryFn: async ({ signal }) => {
-        const guard = () => {
-          if (signal.aborted || !current()) throw new DOMException('Community viewer changed', 'AbortError');
-        };
-        guard();
         const { readShellCommunities } = await import('./community-navigation-actions');
-        guard();
-        const data = await readShellCommunities();
-        guard();
-        if (!data || data.subject !== origin.subject || data.locale !== locale)
+        signal.throwIfAborted();
+        if (!origin.current(0)) throw new DOMException('Community viewer changed', 'AbortError');
+        const data = await readShellCommunities({ data: types, signal });
+        if (!origin.current(0) || !data || data.subject !== origin.subject || data.locale !== locale)
           throw new Error('Community navigation unavailable');
         return data;
       },
@@ -190,16 +249,144 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
     },
     origin.client,
   );
-  const visible = showFollowing && current();
-  const data = read.isSuccess && read.data.subject === origin.subject && read.data.locale === locale ? read.data : null;
-  const communities = (
-    <SideNav
-      items={showGuestZones ? (guest.data ?? []) : visible ? (data?.items ?? []) : []}
-      pathname={pathname}
-      showFollowing={visible}
-      loading={visible && read.isPending}
-      unavailable={visible && (read.isError || Boolean(data?.unavailable?.length))}
-    />
+  const data =
+    visible && read.isSuccess && read.data.subject === origin.subject && read.data.locale === locale ? read.data : null;
+  const defaults =
+    origin.session.state === 'signed-out' ||
+    (data && types.includes('zone') && !data.unavailable?.includes('zone') && !data.items.length && !data.more);
+  const guest = useQuery(
+    {
+      queryKey: shellGuestZonesQueryKey(locale),
+      enabled: !workspace && Boolean(defaults) && origin.hydrated,
+      queryFn: async ({ signal }) => {
+        const { readShellGuestZones } = await import('./guest-zone-navigation-action');
+        signal.throwIfAborted();
+        return readShellGuestZones({ data: locale, signal });
+      },
+      staleTime: 60_000,
+      retry: false,
+    },
+    origin.client,
   );
-  return <CommunitiesContext value={communities}>{children}</CommunitiesContext>;
+  const first = [...(data?.items ?? []), ...(defaults ? (guest.data ?? []) : [])];
+  const selected = [
+    ...new Set(
+      [...settings.favorites, ...settings.sections.filter((s) => s.visible).flatMap((s) => s.items)].flatMap((key) => {
+        const match = /^(?:zone|realm|actor|organization|subject|collection):([0-9a-f-]{36})$/i.exec(key);
+        return match?.[1] && !first.some((item) => itemKey(item) === key) ? [match[1]] : [];
+      }),
+    ),
+  ].slice(0, SHELL_PIN_LIMIT);
+  const pins = useQuery(
+    {
+      queryKey: [...base, 'selected', origin.lifetime(1), selected],
+      enabled: visible && origin.allowed[1] === true && selected.length > 0 && !read.isFetching,
+      queryFn: async ({ signal }) => {
+        const { readSidebarPins } = await import('./community-navigation-actions');
+        signal.throwIfAborted();
+        if (!origin.current(0) || !origin.current(1)) throw new DOMException('Reader changed', 'AbortError');
+        const response = await readSidebarPins({ data: selected, signal });
+        if (
+          !origin.current(0) ||
+          !origin.current(1) ||
+          !response ||
+          response.subject !== origin.subject ||
+          response.locale !== locale
+        )
+          throw new Error('Sidebar pins unavailable');
+        return response.items;
+      },
+      staleTime: 60_000,
+      gcTime: 0,
+      retry: false,
+    },
+    origin.client,
+  );
+  const items = [
+    ...new Map(
+      [...first, ...(visible && origin.current(1) && pins.isSuccess ? pins.data : [])].map((item) => [
+        itemKey(item),
+        item,
+      ]),
+    ).values(),
+  ];
+  const recent = useRecentItems(
+    visible && settings.sections.some((s) => s.visible && s.id === 'recent') ? origin.lifetime(0) : '',
+    pathname,
+    items,
+  );
+  const sources = (['owned', 'joined', 'updates'] as const).filter((id) =>
+    settings.sections.some((s) => s.id === id && s.visible),
+  );
+  const windows = useQueries(
+    {
+      queries: sources.map((source) => ({
+        queryKey: [...base, 'inventory', source],
+        enabled,
+        queryFn: async ({ signal }: { signal: AbortSignal }) => {
+          const { readDynamicSection } = await import('./community-navigation-actions');
+          signal.throwIfAborted();
+          if (!origin.current(0)) throw new DOMException('Reader changed', 'AbortError');
+          const result = await readDynamicSection({ data: source, signal });
+          if (!origin.current(0) || !result || result.subject !== origin.subject || result.locale !== locale)
+            throw new Error('Sidebar unavailable');
+          return result.items;
+        },
+        staleTime: 60_000,
+        gcTime: 0,
+        retry: false,
+      })),
+    },
+    origin.client,
+  );
+  const dynamic = visible
+    ? Object.fromEntries(sources.map((source, index) => [source, windows[index]?.data ?? []]))
+    : {};
+  const communities = (
+    <>
+      <SideNav
+        key={origin.lifetime(0)}
+        items={items}
+        pathname={pathname}
+        searchStr={searchStr}
+        showFollowing={visible}
+        recent={recent}
+        dynamic={dynamic}
+        loading={visible && read.isFetching}
+        unavailable={
+          visible &&
+          (read.isError || pins.isError || windows.some((w) => w.isError) || Boolean(data?.unavailable?.length))
+        }
+      />
+      {controller.failed && (
+        <button type="button" className={shellNavigationLinkClass} onClick={controller.retry}>
+          {m.shell_shortcuts_unavailable()} {m.changes_retry()}
+        </button>
+      )}
+    </>
+  );
+  return (
+    <SidebarContext value={controller}>
+      <SharedDisclosure scope={origin.lifetime(0) + JSON.stringify(settings.sections.map((s) => [s.id, s.collapsed]))}>
+        <CommunitiesContext value={communities}>{children}</CommunitiesContext>
+      </SharedDisclosure>
+    </SidebarContext>
+  );
+}
+
+/** Keep only session-local references. A withdrawn shortcut immediately loses its label and destination. */
+function useRecentItems(reader: string, pathname: string, items: ShellCommunity[]) {
+  const [history, setHistory] = useState({ reader, keys: [] as string[] });
+  const current = items.find((item) => navigationPathMatches({ locale: getLocale(), pathname }, item.path, 'prefix'));
+  const key = current && itemKey(current);
+  useEffect(() => {
+    setHistory((previous) => {
+      const keys = reader === previous.reader ? previous.keys : [];
+      if (!reader || !key) return previous.reader === reader ? previous : { reader, keys: [] };
+      return { reader, keys: [key, ...keys.filter((k) => k !== key)].slice(0, 12) };
+    });
+  }, [reader, key]);
+  return reader && history.reader === reader
+    ? history.keys.flatMap((k) => items.find((item) => itemKey(item) === k) ?? [])
+    : [];
 }

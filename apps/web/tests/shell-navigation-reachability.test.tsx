@@ -49,9 +49,9 @@ test('the site navigation resolves each journey once and matches whole path segm
   );
 });
 
-test('Atlas browsing lives in Discover while creation has its own localized destination', () => {
+test('Atlas browsing lives in More while creation has its own localized destination', () => {
   const visit = { locale: 'fr' as const, pathname: '/fr/atlases/new' };
-  const discover = navigationForPlacement(defaultNavigation, 'discover', 'signed-out');
+  const discover = navigationForPlacement(defaultNavigation, 'utilities', 'signed-out');
   const tools = navigationForPlacement(defaultNavigation, 'account-tools', 'signed-in');
   expect(resolveNavigation(discover, visit).filter((entry) => entry.href.startsWith('/fr/atlases'))).toMatchObject([
     { href: '/fr/atlases', current: false },

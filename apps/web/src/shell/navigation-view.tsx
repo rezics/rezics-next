@@ -1,11 +1,9 @@
 import { createContext, Fragment, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import {
   BookOpen,
-  Compass,
   FilePenLine,
   FileText,
   Folders,
-  Globe,
   LayoutGrid,
   House,
   Inbox,
@@ -93,24 +91,6 @@ export const defaultNavigation = createNavigation([
     href: '/catalogue',
     label: ({ locale }) => m.wikidesk_title({}, { locale }),
     icon: BookOpen,
-  },
-  {
-    id: 'shell.realms',
-    kind: 'navigation',
-    group: 'primary',
-    order: 30,
-    href: '/realms/directory',
-    label: ({ locale }) => m.following_kind_realm({}, { locale }),
-    icon: Globe,
-  },
-  {
-    id: 'shell.zones',
-    kind: 'navigation',
-    group: 'primary',
-    order: 40,
-    href: '/zones',
-    label: ({ locale }) => m.following_kind_zone({}, { locale }),
-    icon: Compass,
   },
   {
     id: 'shell.home',
@@ -274,6 +254,12 @@ export function NavigationEntries({
     () => false,
   );
   return resolveNavigation(navigationForPlacement(entries, placement, session), context).map((entry) => {
+    if (
+      entry.id === 'shell.library' &&
+      context.pathname.endsWith('/library/following') &&
+      new URLSearchParams(context.searchStr).has('kind')
+    )
+      entry = { ...entry, current: false };
     if ((kind && entry.kind !== kind) || (entry.desktopOnly && !desktop)) return null;
     if (entry.signedIn && (!hydrated || session !== 'signed-in')) {
       return entry.retainWhenUnavailable ? (

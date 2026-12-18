@@ -9,7 +9,7 @@ template lookup.
 
 ## Authoring and reuse
 
-Open Templates from Discover, a Realm or the editor. Start from a document, a board, a copy or an imported
+Open Templates from More, a Realm or the editor. Start from a document, a board, a copy or an imported
 definition. A new draft can also start with tiers, three reactions, a ranking, a nine-cell grid,
 an alignment matrix or a short review. The board presets include an optional Subject pool. Review the
 copy before saving a Post as a template. The engine removes local uploads and account

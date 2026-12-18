@@ -2,7 +2,7 @@ import { siteNavigation } from './site-navigation';
 import { AppearanceControls, AppearancePreferenceSync } from './appearance-controls';
 import './detail-layout.css';
 import { TopBar, ShellTopActions, MessagesLink } from './top-bar';
-import { SideNavProvider, useSideNavCommunities } from './side-nav';
+import { SideNav, SideNavProvider, useSideNavCommunities } from './side-nav';
 import { RezicsMark } from './mobile-mark';
 import { PhoneNavigation, PhoneUnreadDot, phoneTabClass, shellSignInHref } from './phone-navigation';
 import { useOperation, useOperationAdmission } from '../kernel/exposure';
@@ -132,7 +132,7 @@ function GlobalNavigationLinks({
   surface: 'desktop' | 'phone' | 'script-free';
 }) {
   const scriptFree = surface === 'script-free';
-  const links = (placement: 'global-sidebar' | 'discover') => (
+  const links = (placement: 'global-sidebar' | 'utilities') => (
     <NavigationEntries context={visit} session={session} placement={placement} desktop={surface !== 'phone'}>
       {(entry) => (
         <SidebarMenuItem>
@@ -146,16 +146,15 @@ function GlobalNavigationLinks({
       <SidebarMenu data-shell-primary-links className={scriptFree ? 'flex-row flex-wrap' : undefined}>
         {links('global-sidebar')}
       </SidebarMenu>
-      <div className={scriptFree ? 'mt-1' : 'mt-4 border-t border-sidebar-border pt-4'}>
-        <h2
-          className={scriptFree ? 'sr-only' : 'mb-1.5 px-2 text-xs font-semibold tracking-wide text-muted-foreground'}
-        >
-          {m.rw_shell_discover()}
-        </h2>
-        <SidebarMenu data-shell-discovery-links className={scriptFree ? 'flex-row flex-wrap' : undefined}>
-          {links('discover')}
-        </SidebarMenu>
-      </div>
+      <details className="group/utilities" data-shell-utilities>
+        <summary className="ui-touch-target flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md p-2 text-sm hover:bg-sidebar-accent [&::-webkit-details-marker]:hidden">
+          <Ellipsis aria-hidden className="size-4" />
+          {m.disclosure_more()}
+          <ChevronDown aria-hidden className="ms-auto size-4 -rotate-90 group-open/utilities:rotate-0" />
+        </summary>
+        <SidebarMenu className="ps-2">{links('utilities')}</SidebarMenu>
+      </details>
+      {scriptFree && <SideNav items={[]} pathname={visit.pathname} showFollowing={false} />}
     </>
   );
 }
@@ -440,11 +439,7 @@ export function AccountMenu({
               </ShellPathLink>
             ) : null}
             {canOpenFollowing ? (
-              <ShellPathLink
-                path="/library/following"
-                href={`/${locale}/library/following`}
-                className="ui-menu-row"
-              >
+              <ShellPathLink path="/library/following" href={`/${locale}/library/following`} className="ui-menu-row">
                 <Users aria-hidden="true" />
                 {m.library_nav_following()}
               </ShellPathLink>

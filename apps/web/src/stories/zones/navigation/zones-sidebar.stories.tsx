@@ -145,9 +145,10 @@ export const GuestSelection: Story = {
     const sidebar = await openSidebar(canvasElement);
     await waitFor(() => {
       const links = sidebar.querySelectorAll<HTMLAnchorElement>('[data-shell-navigation-group="zones"] a');
-      expect([...links].map((link) => link.getAttribute('href'))).toEqual(
-        featured.map(({ id }) => `/${locale}/zones/${id}`),
-      );
+      expect([...links].map((link) => link.getAttribute('href'))).toEqual([
+        `/${locale}/zones`,
+        ...featured.map(({ id }) => `/${locale}/zones/${id}`),
+      ]);
     });
     for (const zone of featured) {
       const label = pickZoneName(zone, locale);
@@ -159,7 +160,10 @@ export const GuestSelection: Story = {
         await waitFor(() => expect(link.querySelector('img')).toHaveAttribute('src', avatar));
       }
     }
-    expect(sidebar.querySelector('[data-shell-navigation-group="realms"]')).toBeNull();
+    expect(sidebar.querySelector('[data-shell-navigation-group="realms"] a')).toHaveAttribute(
+      'href',
+      `/${locale}/realms/directory`,
+    );
     expect(sidebar.querySelector('a[href$="/library/following"]')).toBeNull();
   },
 };
@@ -173,8 +177,11 @@ export const FollowedDirectory: Story = {
     const match = await within(sidebar).findByRole('link', { name: pickZoneName(realms, locale).text });
     await expect(match).toHaveAttribute('href', `/${locale}/zones/${realms.id}`);
     const links = sidebar.querySelectorAll('[data-shell-navigation-group="zones"] a');
-    await expect([...links]).toEqual([match]);
-    expect(sidebar.querySelector('[data-shell-navigation-group="realms"]')).toBeNull();
-    await expect(within(sidebar).getByRole('link', { name: m.shell_manage_following() })).toBeVisible();
+    await expect(links[0]).toHaveAttribute('href', `/${locale}/library/following?kind=zone`);
+    await expect(links[1]).toBe(match);
+    await expect(within(sidebar).getByRole('link', { name: m.realm_directory_all() })).toHaveAttribute(
+      'href',
+      `/${locale}/library/following?kind=realm`,
+    );
   },
 };

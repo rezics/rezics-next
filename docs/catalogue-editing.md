@@ -30,7 +30,7 @@ series or private handoff context retain their own navigation.
 
 ### AI models
 
-In Discover, choose AI models and search by name or alias. Check the developer and linked family
+In More → Browse by type, choose AI models and search by name or alias. Check the developer and linked family
 before using a result for [a conversation](conversations.md). If the entry is missing, use the
 [AI model Types](../packages/definitions/README.md#ai-models) in the Create Subject directory.
 Create the family, model and release separately when the source identifies each one. Cite the

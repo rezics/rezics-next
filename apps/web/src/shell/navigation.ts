@@ -38,17 +38,9 @@ export type ResolvedNavigationEntry = Readonly<
 >;
 const groups = { primary: 0, personal: 1, create: 2 } as const;
 
-export type NavigationPlacement = 'global-sidebar' | 'discover' | 'account-tools' | 'contextual';
+export type NavigationPlacement = 'global-sidebar' | 'utilities' | 'account-tools' | 'contextual';
 const shellEssentials = ['shell.home', 'shell.library'];
-const discovery = [
-  'shell.browse',
-  'content.discussions',
-  'templates.gallery',
-  'atlas.gallery',
-  'semantic.catalogue',
-  'shell.realms',
-  'shell.zones',
-];
+const utilities = ['shell.browse', 'content.discussions', 'templates.gallery', 'atlas.gallery', 'semantic.catalogue'];
 
 /** Placement is shell presentation, independent of native operation admission. */
 export function navigationForPlacement(
@@ -57,16 +49,15 @@ export function navigationForPlacement(
   session: NavigationSession,
 ): readonly NavigationContribution[] {
   if (placement === 'contextual') return entries;
-  if (placement === 'discover') return entries.filter((entry) => discovery.includes(entry.id));
+  if (placement === 'utilities') return entries.filter((entry) => utilities.includes(entry.id));
   if (placement === 'account-tools')
     return entries.filter(
       (entry) =>
         entry.kind === 'navigation' &&
         !shellEssentials.includes(entry.id) &&
-        !discovery.includes(entry.id) &&
+        !utilities.includes(entry.id) &&
         entry.id !== 'shell.inbox',
     );
-  // TODO: receive user-customized sidebar placement here when its native contract exists.
   return entries
     .filter((entry) => shellEssentials.includes(entry.id) && (!entry.signedIn || session === 'signed-in'))
     .toSorted((a, b) => shellEssentials.indexOf(a.id) - shellEssentials.indexOf(b.id));

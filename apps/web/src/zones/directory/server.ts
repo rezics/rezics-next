@@ -15,7 +15,7 @@ import {
   type ZoneDirectorySearch,
 } from './role';
 
-async function publicDirectoryZoneId(role: DirectoryZoneRole, locale: string, signal: AbortSignal) {
+async function publicDirectoryZoneId(role: DirectoryZoneRole | 'catalogue', locale: string, signal: AbortSignal) {
   const id = configuredDirectoryZoneId(env as DirectoryZoneEnvironment, role);
   if (!id) return;
   const client = kernelClient(locale, undefined, anonymousZoneFetch);
@@ -62,4 +62,9 @@ export const loadZoneDirectory = createServerFn({ method: 'GET' })
 export const loadRealmDirectoryZoneId = createServerFn({ method: 'GET' }).handler(async () => {
   setResponseHeader('cache-control', 'private, no-store');
   return (await publicDirectoryZoneId('realms', getLocale(), getRequest().signal)) ?? null;
+});
+
+export const loadCatalogueZoneId = createServerFn({ method: 'GET' }).handler(async () => {
+  setResponseHeader('cache-control', 'private, no-store');
+  return (await publicDirectoryZoneId('catalogue', getLocale(), getRequest().signal)) ?? null;
 });

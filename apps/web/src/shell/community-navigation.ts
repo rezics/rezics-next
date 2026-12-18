@@ -1,12 +1,19 @@
 import { realmHomePath } from '../community/realm-destination';
 import type { KernelClient } from '@rezics/client';
-import { followListQuery, getFollowList, type FollowEdge } from '../library/follow-transport';
+import {
+  followListQuery,
+  getFollowList,
+  followsPoint,
+  type FollowEdge,
+  type FollowPointPage,
+} from '../library/follow-transport';
+import { subjectHref } from '../subject/subject-href';
 
-type NativeDestination = Extract<NonNullable<FollowEdge['destination']>, { kind: 'realm' | 'zone' }>;
-type ShellFollowType = 'realm' | 'zone';
+export const shellFollowTypes = ['realm', 'zone', 'actor', 'organization', 'collection', 'subject'] as const;
+export type ShellFollowType = (typeof shellFollowTypes)[number];
 export type ShellCommunity = {
   id: string;
-  kind: NativeDestination['kind'];
+  kind: ShellFollowType | 'link' | 'owned' | 'joined' | 'updates';
   title: string;
   titleLanguage?: string;
   avatar?: string;
@@ -20,72 +27,103 @@ export type ShellCommunities = {
   unavailable?: readonly ShellFollowType[];
 };
 export const SHELL_COMMUNITY_LIMIT = 12;
+export const SHELL_PIN_LIMIT = 24;
 
-/** Remember the current destinations supplied by the native FULL projection. */
-export function shellFollowDestination(follow: FollowEdge): ShellCommunity | null {
-  const { target, destination } = follow;
+/** An account attribution names the agent. Only the followed Subject id can open its page. */
+export function shellFollowDestination(
+  follow: FollowEdge | NonNullable<FollowPointPage['follow']>,
+  locale = 'en',
+): ShellCommunity | null {
+  const { target, destination, targetType, targetId: id } = follow;
+  if (follow.state !== 'following' || !target || !('id' in target)) return null;
   if (
-    follow.state !== 'following' ||
-    !target ||
-    !('label' in target) ||
-    !target.label ||
-    target.id !== follow.targetId ||
-    !destination ||
-    (destination.kind !== 'realm' && destination.kind !== 'zone') ||
-    (destination.kind === 'zone' ? destination.zoneId : destination.realmId) !== follow.targetId ||
-    follow.targetType !== destination.kind
-  )
-    return null;
+    'displayName' in target &&
+    targetType === 'subject' &&
+    (target.kind === 'actor' || target.kind === 'organization')
+  ) {
+    if (!target.displayName) return null;
+    return { id, kind: target.kind, title: target.displayName, path: subjectPath(id, '', locale) };
+  }
+  if (!('label' in target) || !target.label || target.id !== id) return null;
   const title = typeof target.label === 'string' ? target.label : target.label.value;
-  const titleLanguage = typeof target.label === 'string' ? undefined : target.label.language;
-  const path = shellDestinationPath(destination);
-  return {
-    id: follow.targetId,
-    kind: destination.kind,
-    title,
-    ...(titleLanguage === undefined ? {} : { titleLanguage }),
-    path,
-  };
+  const language = typeof target.label === 'string' ? undefined : target.label.language;
+  const identity = { id, title, ...(language ? { titleLanguage: language } : {}) };
+  if (!title) return null;
+  if (targetType === 'subject') return { ...identity, kind: targetType, path: subjectPath(id, title, locale) };
+  if (targetType === 'collection')
+    return { ...identity, kind: targetType, path: `/collections/${encodeURIComponent(id)}` };
+  if (targetType === 'zone' && destination?.kind === 'zone' && destination.zoneId === id)
+    return { ...identity, kind: targetType, path: shellZonePath(id) };
+  if (targetType === 'realm' && destination?.kind === 'realm' && destination.realmId === id)
+    return { ...identity, kind: targetType, path: realmHomePath(id, destination.address) };
+  return null;
+}
+
+function subjectPath(id: string, label: string, locale: string): `/${string}` {
+  const { params } = subjectHref({ id, label }, locale);
+  return `/subjects/${encodeURIComponent(id)}/${params.slug}`;
 }
 
 export function shellZonePath(id: string): `/zones/${string}` {
   return `/zones/${encodeURIComponent(id)}`;
 }
 
-function shellDestinationPath(destination: NativeDestination): `/${string}` {
-  return destination.kind === 'zone'
-    ? shellZonePath(destination.zoneId)
-    : realmHomePath(destination.realmId, destination.address);
-}
-
-/** Each destination family gets its own bounded first page. */
+/** Each enabled destination family gets its own bounded first page. */
 export async function loadShellCommunities(
   client: KernelClient,
   authorization: string,
+  types: readonly ShellFollowType[] = ['realm', 'zone'],
+  locale = 'en',
 ): Promise<Omit<ShellCommunities, 'subject' | 'locale'>> {
-  const types = ['realm', 'zone'] as const;
   const pages = await Promise.allSettled(
-    types.map(async (targetType) => {
+    types.map(async (kind) => {
       const result = await getFollowList(
         client,
         authorization,
-        followListQuery(undefined, SHELL_COMMUNITY_LIMIT, targetType),
+        followListQuery(undefined, SHELL_COMMUNITY_LIMIT, kind),
       );
       if (result.error || !result.data) throw new Error('Community navigation unavailable');
       return {
         items: result.data.follows.flatMap((follow) => {
-          const item = follow.targetType === targetType ? shellFollowDestination(follow) : null;
-          return item ? [item] : [];
+          const item = shellFollowDestination(follow, locale);
+          return item?.kind === kind ? [item] : [];
         }),
         more: !!result.data.next,
       };
     }),
   );
   const unavailable = types.filter((_, index) => pages[index]?.status === 'rejected');
-  if (unavailable.length === types.length) throw new Error('Community navigation unavailable');
+  if (types.length && unavailable.length === types.length) throw new Error('Community navigation unavailable');
   return {
     items: pages.flatMap((page) => (page.status === 'fulfilled' ? page.value.items : [])),
     more: pages.some((page) => page.status === 'fulfilled' && page.value.more),
     ...(unavailable.length ? { unavailable } : {}),
   };
+}
+
+/** Resolve only explicitly selected follows outside the first pages, never walk continuation cursors. */
+export async function loadSelectedFollows(
+  client: KernelClient,
+  subject: string,
+  locale: string,
+  ids: string[],
+  signal: AbortSignal,
+) {
+  const items: ShellCommunity[] = [];
+  for (let offset = 0; offset < ids.length; offset += 4) {
+    const page = await Promise.all(
+      ids.slice(offset, offset + 4).map(async (targetId) => {
+        const result = await followsPoint(client, targetId).get({
+          query: { view: 'FULL' },
+          fetch: { cache: 'no-store', redirect: 'manual', signal },
+        });
+        if (result.status >= 500) throw new Error('Follow unavailable');
+        const follow = result.data?.follow;
+        if (!follow || follow.ownerId !== subject || follow.targetId !== targetId) return null;
+        return shellFollowDestination(follow, locale);
+      }),
+    );
+    for (const item of page) if (item) items.push(item);
+  }
+  return items;
 }

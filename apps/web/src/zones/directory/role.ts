@@ -7,6 +7,7 @@ import { validZoneCursor, zonePageSearch, type ZonePageSearch } from '../visit';
 
 export type DirectoryZoneRole = 'zones' | 'realms';
 export type DirectoryZoneEnvironment = {
+  CATALOGUE_ZONE_ID?: unknown;
   ZONES_DIRECTORY_ZONE_ID?: unknown;
   REALMS_DIRECTORY_ZONE_ID?: unknown;
 };
@@ -19,11 +20,14 @@ function configuredZoneId(value: unknown): string | undefined {
 
 export function configuredDirectoryZoneId(
   environment: DirectoryZoneEnvironment,
-  role: DirectoryZoneRole,
+  role: DirectoryZoneRole | 'catalogue',
 ): string | undefined {
   const zones = configuredZoneId(environment.ZONES_DIRECTORY_ZONE_ID);
   const realms = configuredZoneId(environment.REALMS_DIRECTORY_ZONE_ID);
-  if (zones !== realms) return role === 'zones' ? zones : realms;
+  const catalogue = configuredZoneId(environment.CATALOGUE_ZONE_ID);
+  const roles = { zones, realms, catalogue };
+  const id = roles[role];
+  if (id && Object.values(roles).filter((value) => value === id).length === 1) return id;
 }
 
 /** The deployment binds a role to an exact native identity. The current Zone home read admits its use. */
@@ -31,7 +35,7 @@ export function admittedDirectoryZoneRole(
   environment: DirectoryZoneEnvironment,
   input: { id: string; target: ZonePageRequest['target'] },
   page: ReceivedZonePage,
-): DirectoryZoneRole | undefined {
+): DirectoryZoneRole | 'catalogue' | undefined {
   if (
     !('route' in input.target) ||
     input.target.route !== '' ||
@@ -42,6 +46,7 @@ export function admittedDirectoryZoneRole(
     !page.zone.navigation.some(({ route }) => route === '')
   )
     return;
+  if (input.id === configuredDirectoryZoneId(environment, 'catalogue')) return 'catalogue';
   if (input.id === configuredDirectoryZoneId(environment, 'zones')) return 'zones';
   if (input.id === configuredDirectoryZoneId(environment, 'realms')) return 'realms';
 }

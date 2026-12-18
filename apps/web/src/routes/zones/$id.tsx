@@ -1,3 +1,4 @@
+import { BrowseByType } from '../../discovery/browse';
 import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
 import { RealmDirectory } from '../../community/realm-discovery/directory';
 import { PageReadError } from '../../features/pages/page-read-failure';
@@ -100,6 +101,8 @@ function ZoneHomeRoute() {
           <ZoneShell zone={page.zone} locale={locale}>
             <ZonePageSurface zone={page.zone} document={page.document}>
               {() => {
+                if (directory.kind === 'catalogue')
+                  return <BrowseByType heading={heading} occupations={directory.occupations} />;
                 if (directory.kind === 'realms')
                   return (
                     <RealmDirectory

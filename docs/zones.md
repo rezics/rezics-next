@@ -563,7 +563,18 @@ owner's rows are mutated. Error paths leave no new revision, receipt or event.
 
 ## Public directory
 
-Discover links to separate Zones and Realms homes at `/zones` and `/realms/directory`. Each shows the
+Any number of Zones can help people discover works, people, other Zones or communities.
+Readers can follow several views of the same catalogue and choose a Zone for each Browse link
+in their [personal sidebar](../apps/web/src/shell/README.md#global-sidebar). An individual choice
+only changes the link. It never changes the chosen site’s content or grants access.
+
+Set `CATALOGUE_ZONE_ID` to a public Zone to host Browse by type on its home route. The deployment
+must use distinct identities for each built-in directory. Conflicting bindings have no effect.
+The `/discover` shortcut opens this Zone after a current public metadata read, or serves the
+standalone index when no eligible binding exists. The Zone reader checks the exact admitted public
+home again before displaying the catalogue. Subpages retain their own authored composition.
+
+The default public directories have separate Zones and Realms homes at `/zones` and `/realms/directory`. Each shows the
 first few entries from its own public window in the [featured carousel](../apps/web/src/discovery/featured-carousel.tsx).
 The remaining cards follow in disclosure order. One entry needs no slide controls. An empty window
 uses the native empty or continuation state. The homes keep their existing public visibility checks,
@@ -728,7 +739,7 @@ in the configured guest sidebar and in an account's native Zone follows in the s
 Existing public directory URLs lead to the configured public Zone and keep their listing cursor or sort.
 Catalogue Zones use ordinary authored Zone pages and their admitted sources.
 
-Platform navigation provides Home and discovery. The [Zone hero](../apps/web/src/shell/README.md#zone-navigation)
+Platform navigation provides Home and personal sections. The [Zone hero](../apps/web/src/shell/README.md#zone-navigation)
 contains the local title, menu and admitted Zone actions. The name links home only when that route is disclosed.
 Nested routes show links to disclosed parents. The same destinations remain available in the script-free menu.
 An admitted document with no blocks has its own empty state. Missing, denied and unavailable reads

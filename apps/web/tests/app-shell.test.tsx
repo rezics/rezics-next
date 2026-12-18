@@ -122,7 +122,7 @@ test('the default shell rail renders outside the Library boundary with one page 
   }
 });
 
-test('main navigation limits fixed destinations and groups only the supplied Zones and Realms', () => {
+test('the rail keeps All first even with empty or unavailable subscriptions', () => {
   const hydration = spyOn(React, 'useSyncExternalStore').mockImplementation((_, client) => client());
   const operation = spyOn(exposure, 'useOperation').mockReturnValue(true);
   try {
@@ -177,20 +177,18 @@ test('main navigation limits fixed destinations and groups only the supplied Zon
     for (const session of ['unknown', 'signed-out', 'signed-in', 'unavailable'] as const) {
       const discover = html(
         <NavigationLinks
-          context={{ locale: 'en', pathname: '/en/realms/directory' }}
+          context={{ locale: 'en', pathname: '/en/catalogue' }}
           session={session}
-          placement="discover"
-          label="Discover"
+          placement="utilities"
+          label="More"
         />,
       );
       expect(discover.match(/href="[^"]+"/g)).toEqual([
         'href="/en/discover"',
         'href="/en/discussions"',
         'href="/en/catalogue"',
-        'href="/en/realms/directory"',
-        'href="/en/zones"',
       ]);
-      expect(discover).toContain('href="/en/realms/directory" aria-current="page"');
+      expect(discover).toContain('href="/en/catalogue" aria-current="page"');
       expect(discover.match(/aria-current/g)).toHaveLength(1);
     }
     for (const destination of ['/discussions', '/catalogue', '/realms/directory', '/zones'])
@@ -221,16 +219,18 @@ test('main navigation limits fixed destinations and groups only the supplied Zon
     expect(realms).toContain('data-shell-navigation-group="realms"');
     expect(realms).not.toContain('href="/en/realms/directory"');
     expect(realms).toContain('Reading together');
-    expect(communities.match(/href="\/en\/library\/following"/g)).toHaveLength(1);
+    expect(zones?.match(/href="[^"]+"/)?.[0]).toBe('href="/en/library/following?kind=zone"');
+    expect(realms?.match(/href="[^"]+"/)?.[0]).toBe('href="/en/library/following?kind=realm"');
     const empty = html(<SideNav pathname="/en" items={[]} />);
-    expect(empty).toContain('href="/en/library/following"');
+    expect(empty).toContain('href="/en/library/following?kind=zone"');
+    expect(empty).toContain('href="/en/library/following?kind=realm"');
     expect(empty).not.toContain('role="status"');
     const partial = html(
       <SideNav pathname="/en" unavailable items={[{ id: 'z', kind: 'zone', title: 'Atlas', path: '/zones/z' }]} />,
     );
     expect(partial).toContain('href="/en/zones/z"');
     expect(partial).toContain('role="status"');
-    expect(partial).toContain('href="/en/library/following"');
+    expect(partial).toContain('href="/en/library/following?kind=realm"');
     const onlyZones = html(
       <SideNav
         showFollowing={false}
@@ -238,8 +238,9 @@ test('main navigation limits fixed destinations and groups only the supplied Zon
         items={[{ id: 'z', kind: 'zone', title: 'Atlas', path: '/zones/z' }]}
       />,
     );
-    expect(onlyZones).not.toContain('data-shell-navigation-group="realms"');
-    expect(onlyZones).not.toContain('href="/en/library/following"');
+    expect(onlyZones).toContain('href="/en/realms/directory"');
+    expect(onlyZones).toContain('href="/en/zones"');
+    expect(onlyZones).not.toContain('href="/en/library/following');
     const phone = html(
       <PhoneNavigationView
         pathname="/library"
@@ -388,4 +389,20 @@ test('failure of both native Follow pages reports unavailable', async () => {
     fetch: async () => Response.json({ code: 'unavailable' }, { status: 503 }),
   });
   await expect(loadShellCommunities(client, 'Bearer viewer')).rejects.toThrow('Community navigation unavailable');
+});
+
+test('mixed sections keep named links but drop withdrawn follow references and unsafe destinations', async () => {
+  const { defaultSidebar, linkKey, sectionItems } = await import('../src/shell/sidebar-model');
+  const link = linkKey('Studio notes', '/studio')!;
+  const section = {
+    id: 'custom:writing',
+    title: 'Writing',
+    collapsed: false,
+    visible: true,
+    limit: 6,
+    items: ['zone:z', link, 'link:External://outside.test', 'link:Query:/search?private=1'],
+  };
+  const zone = { id: 'z', kind: 'zone' as const, path: '/zones/z' as const, title: 'Reading' };
+  expect(sectionItems(section, defaultSidebar, [zone], []).map((row) => row.path)).toEqual(['/zones/z', '/studio']);
+  expect(sectionItems(section, defaultSidebar, [], []).map((row) => row.path)).toEqual(['/studio']);
 });
