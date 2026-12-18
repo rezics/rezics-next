@@ -4,10 +4,9 @@ import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { parseDocument, serializeDocument, withDocumentIds, type DocumentSnapshot } from '@rezics/document';
 import { DocumentBody } from '../src/components/document-body.tsx';
-import { DocumentSpoiler } from '../src/components/document-spoiler.tsx';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
 
-test('independently serialized document snapshots keep SSR semantics and standalone spoilers stay compatible', () => {
+test('independently serialized document snapshots keep concealed passages and their localized labels during SSR', () => {
   const document: DocumentSnapshot = {
     version: 'rezics-document-v1',
     profile: 'text',
@@ -34,12 +33,6 @@ test('independently serialized document snapshots keep SSR semantics and standal
   expect(first).toContain('aria-label="Show secret"');
   expect(first).toContain('aria-hidden="true"');
   expect(first).toContain('Server rendered secret');
-
-  const standalone = renderToStaticMarkup(createElement(DocumentSpoiler, { children: 'Standalone secret' }));
-  expect(standalone).toContain('role="button"');
-  expect(standalone).toContain('aria-label="Reveal spoiler"');
-  expect(standalone).toContain('Standalone secret');
-  expect(standalone).toContain('aria-hidden="true"');
 });
 
 test('renderer-supported extension snapshots need no producer fallback to render', () => {

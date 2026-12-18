@@ -2,6 +2,7 @@
 export const behaviorControlLabels = {
   underline: 'Underline',
   spoiler: 'Spoiler',
+  revealSpoiler: 'Reveal spoiler',
   annotations: 'Annotations',
   ruby: 'Ruby annotation',
   rubyHelp: 'Add a reading while preserving the selected text and its formatting.',

@@ -24,6 +24,10 @@ blurred. Click the phrase in either view to reveal it independently. Select text
 [reading example](https://storybook.rezics.com/ui/?path=/story/editor-reading-document-body--inline-spoiler)
 shows the same passage on its own. Focus the phrase and press Enter or Space to reveal it.
 
+In an editable draft, moving the caret into a supplied spoiler also reveals it. New marks stay readable
+while you write. The editor keeps the spoiler mark in the document and the temporary blur in the view.
+Revealing text leaves the draft and undo history unchanged.
+
 `DocumentSpoiler` uses `InlineSpoilerBlur` from `@rezics/ui/inline-spoiler-blur`. Concealed text is present as a
 blurred, inert preview. Links, mentions and extension renderers mount only after activation. The reader focuses
 the revealed passage, which stays visible for the current visit with no extra button in the text.

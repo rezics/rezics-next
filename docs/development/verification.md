@@ -10,7 +10,9 @@ neither. Record specified, implemented, exposed, tested and promoted status sepa
 Before writing a test, find the nearest case and fixture at the behavior's owner. Name a change that would
 break the behavior while that case still passes. Reuse existing coverage when it catches the same defect.
 Extend the smallest reliable case for a missing outcome. Add a caller test only for a distinct integration
-risk. Protect privacy, money, permissions, integrity, retry, accessibility and resource bounds.
+risk. For example, test spoiler activation and keyboard behavior in the shared component. At the caller,
+cover a risk such as revealing the wrong credit after reordering. Remove repeated checks when adopting
+a shared component. Protect privacy, money, permissions, integrity, retry, accessibility and resource bounds.
 
 During ordinary source review, trace the changed assertions against that failure. For example, if the retry
 never fires, does the check fail? Check the expected count and identity before inspecting a collection. Tie

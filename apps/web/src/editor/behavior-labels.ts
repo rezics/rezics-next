@@ -5,6 +5,7 @@ export function localizedBehaviorLabels(): BehaviorControlLabels {
   return {
     underline: m.editor_behavior_underline(),
     spoiler: m.editor_behavior_spoiler(),
+    revealSpoiler: m.thread_reveal_spoiler(),
     annotations: m.editor_behavior_annotations(),
     ruby: m.editor_behavior_ruby(),
     rubyHelp: m.editor_behavior_ruby_help(),

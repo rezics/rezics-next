@@ -618,7 +618,7 @@ export function RichTextEditor({
         EditorHistory,
         EditorFindHighlights,
         editorSpoilers(resetEditorHistory, () => ({
-          label: editorCommandLabel(labelsRef.current, 'spoiler'),
+          label: editorCommandLabel(labelsRef.current, 'revealSpoiler'),
           readOnly: latest.current.readOnly,
         })),
         ...withMentionView(

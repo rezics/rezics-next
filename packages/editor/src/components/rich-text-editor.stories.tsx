@@ -1,6 +1,5 @@
 import { useEditorStoryCopy } from '../stories/writing/editor-copy.ts';
-import { hiddenPhrase, spoilerDraft } from '../stories/writing/inline-spoiler.ts';
-import { selectEditorText } from '../test/editor-selection.ts';
+import { spoilerDraft } from '../stories/writing/inline-spoiler.ts';
 import type { DocumentSnapshot } from '@rezics/document';
 import { checkDocument, fromPlainText } from '@rezics/document';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -139,22 +138,6 @@ export const InlineSpoiler: Story = {
           'Select words in the draft and choose Spoiler from Commands to change what readers see.',
       },
     },
-  },
-};
-
-export const EditInlineSpoiler: Story = {
-  ...InlineSpoiler,
-  tags: ['!dev', '!autodocs', 'interaction'],
-  async play({ canvas, args }) {
-    const editor = await canvas.findByRole('textbox', { name: args.label });
-    const preview = within(canvas.getByRole('region', { name: 'Reading preview' }));
-    await userEvent.click(preview.getByRole('button', { name: 'Reveal spoiler' }));
-    await expect(preview.getByText(hiddenPhrase, { selector: '.document-spoiler-revealed' })).toBeVisible();
-    await expect(editor.querySelector('[data-slot="editor-spoiler-mask"]')).toHaveTextContent(hiddenPhrase);
-    await selectEditorText(editor, 'Mara');
-    await userEvent.keyboard('Nora');
-    await waitFor(() => expect(preview.getByText(/Nora finally learns/)).toBeInTheDocument());
-    await expect(preview.getByRole('button', { name: 'Reveal spoiler' })).toHaveTextContent(hiddenPhrase);
   },
 };
 
