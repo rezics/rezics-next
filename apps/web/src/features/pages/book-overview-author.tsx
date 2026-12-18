@@ -1,3 +1,4 @@
+import { cn } from '@rezics/ui/utils';
 import { useQuery } from '@tanstack/react-query';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { FollowTargetControl } from '../../library/follow-target-control';
@@ -78,9 +79,15 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
   const thumbnail = portrait && variant ? coverSrc(portrait.media, variant.format, variant.width) : undefined;
   const Link = value.link;
   return (
-    <OverviewSection id={node} data-slot="book-about-author" headingId={`${node}-title`} title={title}>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <Avatar className="size-14 sm:size-16">
+    <OverviewSection
+      id={node}
+      data-slot="book-about-author"
+      headingId={`${node}-title`}
+      title={title}
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-y-4 space-y-0"
+    >
+      <div className="col-start-1 row-start-2 flex min-w-0 items-center gap-x-3">
+        <Avatar className="size-14 sm:size-18">
           {thumbnail && <AvatarImage src={thumbnail} alt="" />}
           <AvatarFallback aria-hidden="true">{Array.from(author.label.text)[0]}</AvatarFallback>
         </Avatar>
@@ -113,10 +120,19 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
             </p>
           )}
         </div>
+      </div>
+      <div
+        data-slot="book-author-follow"
+        className={cn(
+          'col-start-2 row-start-1 ms-3 max-w-28 self-center empty:hidden has-[>span[hidden]]:hidden sm:ms-6 sm:max-w-32 [&_[data-slot=follow-control]]:justify-end',
+          '[&_button]:min-h-11 [&_button]:min-w-22 sm:[&_button]:min-w-28',
+          biography ? 'row-span-3' : 'row-span-2',
+        )}
+      >
         <FollowTargetControl targetId={author.id} />
       </div>
       {biography && choice && (
-        <div data-slot="book-author-biography" className="text-base leading-7">
+        <div data-slot="book-author-biography" className="col-start-1 text-base leading-7">
           <SubjectPassage
             book
             biography

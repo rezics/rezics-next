@@ -20,8 +20,8 @@ import { viewNavigationHref, type ViewNavigation } from './view-tabs';
 
 const destinations = [
   { view: 'discussion', Icon: MessagesSquare, tone: 'fill-brand/15 text-brand' },
-  { view: 'reviews', Icon: Quote, tone: 'fill-brand/15 text-brand' },
-  { view: 'lists', Icon: LibraryBig, tone: 'fill-primary/10 text-primary' },
+  { view: 'reviews', Icon: Quote, tone: 'fill-amber-500/15 text-amber-600 dark:text-amber-400' },
+  { view: 'lists', Icon: LibraryBig, tone: 'fill-teal-500/15 text-teal-700 dark:text-teal-400' },
 ] as const;
 
 function previewThreads(region: CommunityRegion | undefined) {
@@ -111,7 +111,7 @@ export function ReadingCommunity({
             href: questionsHref,
             label: questionsLabel,
             Mark: MessageCircleQuestionIcon,
-            tone: 'fill-brand/15 text-brand',
+            tone: 'fill-violet-500/15 text-violet-600 dark:text-violet-400',
             count: undefined,
           },
         ]
@@ -135,7 +135,7 @@ export function ReadingCommunity({
               <a
                 href={href}
                 data-view={view}
-                className="group flex h-full min-h-18 min-w-0 items-center gap-4 rounded-md py-2 text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:gap-5"
+                className="group flex h-full min-h-18 min-w-0 items-center gap-4 rounded-md py-2 text-foreground hover:no-underline focus-visible:outline-2 focus-visible:outline-ring sm:gap-5"
               >
                 <Mark aria-hidden="true" className={cn('size-12 shrink-0 sm:size-[4.5rem]', tone)} strokeWidth={1.4} />
                 <span className="min-w-0">

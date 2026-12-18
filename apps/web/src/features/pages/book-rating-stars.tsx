@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CircleX, Star } from 'lucide-react';
+import { CircleX } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
@@ -39,37 +39,47 @@ export function BookRatingAverage({
 }) {
   const score = formatBookRating(mean, locale);
   return (
-    <span className={cn('inline-flex items-center tabular-nums', compact ? 'gap-2' : 'gap-3')}>
+    <span
+      role="img"
+      aria-label={m.rating_public_mean(
+        { mean: score, maximum: new Intl.NumberFormat(locale).format(stars.length) },
+        { locale: locale as never },
+      )}
+      className={cn('inline-flex items-center tabular-nums', compact ? 'gap-2' : 'gap-3 sm:gap-[1.125rem]')}
+    >
       <BookRatingMarks
         value={bookStars(mean)}
-        className={compact ? 'text-base' : 'gap-[0.25em] text-xl sm:gap-[0.3em] sm:text-[1.8rem]'}
+        className={compact ? 'text-base' : 'gap-1.5 text-xl sm:gap-3 sm:text-[1.625rem]'}
       />
       <strong
-        className={cn('font-semibold', !compact && 'font-work-title text-xl sm:text-[1.625rem] sm:leading-[2.3125rem]')}
+        className={cn(
+          'font-semibold',
+          !compact && 'font-work-title text-2xl sm:text-[1.875rem] sm:leading-[2.4375rem]',
+        )}
       >
-        <span aria-hidden="true">{score}</span>
-        <span className="sr-only">
-          {m.rating_public_mean(
-            { mean: score, maximum: new Intl.NumberFormat(locale).format(stars.length) },
-            { locale: locale as never },
-          )}
-        </span>
+        {score}
       </strong>
     </span>
   );
 }
 
+const starPoints = '50,2 62,36 98,36 69,58 80,94 50,73 20,94 31,58 2,36 38,36';
+
 function StarMark({ portion, filledBase = false }: { portion: number; filledBase?: boolean }) {
   return (
-    <span data-slot="book-rating-mark" className="relative block size-[1em]" aria-hidden="true">
-      <Star
-        strokeWidth={filledBase ? 2 : 1.25}
-        className={cn('size-full', filledBase && 'fill-current text-muted-foreground/40')}
+    <svg data-slot="book-rating-mark" aria-hidden="true" className="block size-[1em]" viewBox="0 0 100 100">
+      <polygon
+        points={starPoints}
+        className={filledBase ? 'fill-foreground/20' : 'fill-none stroke-current'}
+        strokeWidth="4"
+        strokeLinejoin="round"
       />
-      <span className="absolute inset-y-0 start-0 overflow-hidden" style={{ width: `${portion * 100}%` }}>
-        <Star className="size-[1em] max-w-none fill-current" />
-      </span>
-    </span>
+      <polygon
+        points={starPoints}
+        className="fill-current"
+        style={{ clipPath: 'inset(0 ' + (1 - portion) * 100 + '% 0 0)' }}
+      />
+    </svg>
   );
 }
 

@@ -38,9 +38,9 @@ export function useBookAudience(subjectId: string) {
   return audience?.subjectId === subjectId ? audience : undefined;
 }
 
-function ReaderAvatar({ reader }: { reader: ReaderPortrait }) {
+function ReaderAvatar({ reader, compact = false }: { reader: ReaderPortrait; compact?: boolean }) {
   return (
-    <Avatar size="sm" aria-hidden="true">
+    <Avatar size={compact ? 'sm' : 'default'} className={compact ? undefined : 'sm:size-9'} aria-hidden="true">
       {reader.avatar && <AvatarImage src={reader.avatar} alt="" />}
       <AvatarFallback>{reader.initials}</AvatarFallback>
     </Avatar>
@@ -51,7 +51,7 @@ function ReadingStatusItem({ group, label, locale }: { group: ReadingGroup; labe
   return (
     <li className="flex min-w-0 items-center gap-3">
       {!!group.portraits?.length && (
-        <AvatarGroup aria-hidden="true" className="shrink-0">
+        <AvatarGroup aria-hidden="true" className="shrink-0 -space-x-2.5">
           {group.portraits.slice(0, 3).map((reader) => (
             <ReaderAvatar key={reader.id} reader={reader} />
           ))}
@@ -103,7 +103,7 @@ export function BookFriendsFollowing({ subjectId }: AudienceProps) {
         <ul className="divide-y text-sm">
           {friends.map((friend) => (
             <li key={friend.id} className="flex min-w-0 items-center gap-3 py-3 first:pt-0 last:pb-0">
-              <ReaderAvatar reader={friend} />
+              <ReaderAvatar compact reader={friend} />
               <div className="min-w-0 wrap-break-word">
                 <div className="font-medium">{friend.name}</div>
                 <div className="text-muted-foreground">{labels.friendActivity[friend.state]}</div>
@@ -119,10 +119,7 @@ export function BookFriendsFollowing({ subjectId }: AudienceProps) {
               key={recommendation.href}
               {...recommendation}
               trigger={
-                <Button
-                  variant="link"
-                  className="ui-control min-w-0 justify-start px-0 text-start underline"
-                >
+                <Button variant="link" className="ui-control min-w-0 justify-start px-0 text-start underline">
                   {labels.recommend}
                 </Button>
               }

@@ -41,6 +41,11 @@ export const FollowAndBrowse: Story = {
 
     const profile = within(author).getByRole('link', { name: bookAuthor.label });
     await expect(profile).toHaveAttribute('href', expect.stringContaining(bookAuthor.id));
+    const follow = await within(author).findByRole('button', { name: m.library_follow() });
+    const centerY = (element: Element) => {
+      const { top, height } = element.getBoundingClientRect();
+      return top + height / 2;
+    };
     const more = await within(author).findByText(m.disclosure_more(), { exact: true });
     await userEvent.click(more);
     const biography = author.querySelector<HTMLElement>('[data-slot="book-author-biography"]')!;
@@ -51,12 +56,13 @@ export const FollowAndBrowse: Story = {
     await expect(less.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       paragraphs[2]!.getBoundingClientRect().bottom,
     );
+    await expect(Math.abs(centerY(follow) - centerY(author))).toBeLessThan(1);
     await userEvent.click(less);
     await expect(more).toBeVisible();
     await expect(await within(author).findByText(m.book_overview_author_books({ count: '68' }))).toBeVisible();
     await expect(await within(author).findByText(m.book_overview_author_followers({ count: '275' }))).toBeVisible();
-    const follow = await within(author).findByRole('button', { name: m.library_follow() });
     await waitFor(() => expect(follow).toBeEnabled());
+    await expect(Math.abs(centerY(follow) - centerY(author))).toBeLessThan(1);
     await userEvent.click(follow);
     const unfollow = await within(author).findByRole('button', { name: m.library_follow_unfollow() });
     await userEvent.click(unfollow);
@@ -73,8 +79,11 @@ export const FollowAndBrowse: Story = {
       });
     };
     await expect(cards).toHaveLength(atlasSimilarBooks.length);
-    const wide = window.innerWidth >= 1024;
-    await waitFor(() => expect(fullyVisible()).toHaveLength(wide ? 4 : 2));
+    const hero = canvasElement.querySelector('[data-slot="book-lead-cover"]')!;
+    const cover = cards[0]!.querySelector('[data-slot="cover"]')!;
+    await waitFor(() => expect(fullyVisible().length).toBeGreaterThanOrEqual(3));
+    await expect(cover.getBoundingClientRect().height).toBeGreaterThan(0);
+    await expect(cover.getBoundingClientRect().height).toBeLessThan(hero.getBoundingClientRect().height);
     await expect(fullyVisible()[0]).toHaveTextContent(atlasSimilarBooks[0]!.title);
     await expect(await within(rail).findByText('Ada Finch')).toBeVisible();
     await expect(await within(rail).findByText('6,174')).toBeVisible();

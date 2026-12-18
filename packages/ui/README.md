@@ -422,6 +422,11 @@ adjacent covers in reading order and reflect the current scroll range when the s
 The default density layout also accepts navigation. Use the existing row without navigation when a feature owns
 its own scrolling controls. A loaded window may still have a separate product continuation action.
 
+`CoverCarousel` presents a finite set of portrait cover cards with page controls. It sets a responsive
+cover width and centers the arrows on the artwork. Pass large-density cards with compact captions.
+The renderer receives the visibility of each slide so it can defer supporting reads.
+Key the carousel by the collection identity so navigation starts at the beginning of each new collection.
+
 `SectionCarousel` combines `ContentSection` with a carousel that requests another page at the trailing scroll edge.
 The caller supplies the collection destination, cursor loader, card renderer and localized labels. The component
 retains up to 50 distinct cards and presents a link to the full collection when continuation ends. Its Work Shelf

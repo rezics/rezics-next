@@ -45,8 +45,10 @@ export function WorkRatingHeadline({
         requestAnimationFrame(() => document.getElementById('work-ratings')?.scrollIntoView());
       }}
       className={cn(
-        'inline-flex min-h-8 max-w-full flex-wrap items-center rounded-sm text-sm text-foreground hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring',
-        book ? 'gap-x-3 gap-y-0.5' : 'gap-x-2',
+        'inline-flex min-h-8 max-w-full flex-wrap items-center text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring',
+        book
+          ? '-mx-2 max-w-[calc(100%+1rem)] gap-x-3 gap-y-0.5 rounded-lg px-2 transition-colors hover:bg-muted hover:no-underline'
+          : 'gap-x-2 rounded-sm hover:underline hover:underline-offset-4',
       )}
     >
       {book ? (

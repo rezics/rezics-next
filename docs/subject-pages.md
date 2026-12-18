@@ -317,8 +317,11 @@ Keep the synopsis free of evidence controls. [Sources](#selected-fact-sources) h
 notes, citations, correction advice and sign-in together.
 Use the [shared More and Less pattern](development/feature-design.md#shared-interface-components) for credits
 and tags. Start with three credits. Link to Credits when there are more than eight entries or more than three
-roles and the view is available. About the author spans the section, with Follow at the far end of the author
-row. Show up to three lines of the biography and expand the full text at the same width.
+roles and the view is available. Align Follow at the far end of About the author, vertically centered across the
+whole section. Show up to three lines of biography and expand the full text at the same width.
+Use the shared [cover carousel](../packages/ui/README.md#work-shelves) for similar books. Keep the
+recommendation covers slightly shorter than the main book cover on phones and desktops. Load additional
+author and score information for visible books only.
 
 Show up to six distinct, readable concept links in one flat list, applying the reader’s spoiler threshold before
 selection. Expand ordinary tags in place. Link to the full reader at `/details#work-tags` when there are
@@ -334,7 +337,7 @@ bibliography and edition previews in a dialog. Closing the dialog returns focus 
 Book community destinations show the current disclosed count beside a large icon. A terminal initial discussion
 window gives the exact count for that read. A continuation gives a lower bound. The link opens the canonical
 Discussion view for the same place. When available, Questions is a peer of Discussion and Lists, with its own
-icon and link. Show a count only when supplied for that destination.
+icon and link. Use distinct icon colors for the three destinations. Show a count only when supplied for that destination.
 
 Show the same five-star control below the cover and in Ratings and Reviews. A signed-in reader can set,
 change or clear one rating from either place. Both controls show the same value, pending state and recovery.

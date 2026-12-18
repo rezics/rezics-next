@@ -136,7 +136,10 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     const headline = header.querySelector('[data-slot="work-rating-headline"]')!;
     if (domain === 'book') expect(headline.getAttribute('href')).toContain('/reviews');
     else expect(headline.getAttribute('href')).toBe('#work-ratings');
-    expect(headline.textContent).toContain(domain === 'book' ? '4.20 out of 5' : '8.4 out of 10');
+    if (domain === 'book') {
+      expect(headline.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('4.20 out of 5');
+      expect(headline.querySelector('strong')?.textContent).toBe('4.20');
+    } else expect(headline.textContent).toContain('8.4 out of 10');
     expect(headline.textContent).toContain('1,203');
     expect(document.querySelectorAll('#work-ratings')).toHaveLength(1);
     expect(document.querySelector('[data-slot=subject-summary]')).not.toBeNull();
