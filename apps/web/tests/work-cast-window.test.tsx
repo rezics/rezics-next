@@ -277,6 +277,7 @@ test('mounted P725 cast stays on its current window, preserves assertion identit
     expect(inspectionAddress.searchParams.get('property')).toBe('wdt:P725');
     expect(inspectionAddress.searchParams.get('statement')).toBe(id(11));
     expect(inspectionAddress.searchParams.get('context')).toBe(context);
+    expect(inspectionAddress.searchParams.get('realm')).toBe(realm);
     const inspectionReturn = new URL(inspectionAddress.searchParams.get('via')!, 'https://rezics.test');
     expect(workCastVisitReturn(inspectionReturn.hash)).toMatchObject({
       statement: id(11),

@@ -41,7 +41,7 @@ import { candidateContext } from '../../subject/candidates';
 import { conceptPublicReturnHref, mangaObservedOrigin } from './subject-page-composition';
 import type { AuthoredPublicOrigin } from './semantic-render-port';
 import { VIEWS, type View } from '@rezics/composition';
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { ArrowLeft, Ellipsis, MessagesSquare } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -60,7 +60,6 @@ import { SubjectViewDirectory, viewNavigationHref, withZoneListReturn, type View
 import { profileRelationWindows, type ViewTab } from './views';
 import { CreditOrder, CreditOrderSelect } from './credit-directory';
 import type { PageOrder } from '../page-order';
-import { useState } from 'react';
 import { contextHref } from './context-navigation';
 import { withSubjectVisitReturn, workTagOriginatingReturn, zoneVisitReturn } from './subject-visit-navigation';
 import { PageStreamHeadingContext, ViewHeadingActions } from './view-heading';

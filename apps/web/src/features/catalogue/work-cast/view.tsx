@@ -31,6 +31,7 @@ export type WorkCastNavigation = {
   node?: string;
   cursor?: string | null;
   hasPrevious?: boolean;
+  hasNext?: boolean;
   previousCursor?: string | null;
   previousHref?: string | undefined;
   returnHistory?: readonly (string | null)[] | undefined;
@@ -155,18 +156,14 @@ function InspectTab({ href, lang, className, children }: LinkProps) {
 
 function OriginalCredit({ item, value, returnTo }: { item: Item; value: WorkCastValue; returnTo: string | undefined }) {
   const options = { locale: value.locale as never };
-  if (!item.credit)
-    return (
-      <p role="note" className="text-sm text-muted-foreground">
-        {m.work_cast_inspection_unavailable({}, options)}
-      </p>
-    );
+  if (!item.credit) return null;
   return (
     <ValueExplanationEntry
       id={item.credit.holder}
       property={item.credit.statement.property.id}
       statement={item.credit.statement.id}
       context={contextId(value)}
+      {...(value.context?.population.kind === 'realm' ? { realm: value.context.population.id } : {})}
       title={value.subjectLabel ?? value.unlabelled}
       locale={value.locale}
       {...(returnTo ? { returnTo } : {})}
@@ -399,9 +396,7 @@ export function WorkCastWindow({
           creditVisit={creditVisit}
           {...(itemVisit ? { itemVisit } : {})}
         />
-        <div className="ps-1">
-          <OriginalCredit item={item} value={value} returnTo={returnTo} />
-        </div>
+        <OriginalCredit item={item} value={value} returnTo={returnTo} />
       </>
     );
     return item.gated ? (
@@ -445,9 +440,11 @@ export function WorkCastWindow({
           </button>
         </div>
       )}
-      {projected.groups.length > 0 && presentation === 'character' && navigation?.view && (
-        <p className="text-sm text-muted-foreground">{m.work_cast_window_scope({}, options)}</p>
-      )}
+      {projected.groups.length > 0 &&
+        presentation === 'character' &&
+        (navigation?.hasNext || navigation?.cursor || navigation?.hasPrevious) && (
+          <p className="text-sm text-muted-foreground">{m.work_cast_window_scope({}, options)}</p>
+        )}
       {previousWindowHref && (
         <a data-slot="previous-group" href={previousWindowHref} className={castLink}>
           {m.work_cast_previous_window({}, options)}

@@ -4,7 +4,7 @@ import { ButtonGroup } from '@rezics/ui/shadcn/button-group';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { cn } from '@rezics/ui/utils';
-import { Children, useId, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { defaultReader, type Reader } from '../../../subject/reader';
 import { ReadingDate } from '../../pages/reading-date';
@@ -79,11 +79,10 @@ export function SoftwareSecondaryActions({ children, locale }: { children: React
 
 export function SoftwareDeveloperLine({ subject, children }: { subject: string; children?: ReactNode }) {
   const demo = useSoftwareDemo(subject);
-  const names = Children.toArray(children);
-  if (!demo && !names.length) return null;
+  if (!demo && !children) return null;
   return (
     <p data-slot="subject-creators" className="text-sm leading-relaxed text-muted-foreground wrap-anywhere">
-      {names.length ? names : demo?.developer}
+      {children ?? demo?.developer}
     </p>
   );
 }

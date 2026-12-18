@@ -540,6 +540,7 @@ function StreamState({
         node,
         cursor: pageCursor,
         hasPrevious,
+        hasNext: !!cursor,
         ...(hasPrevious ? { previousCursor: previousCursor ?? null } : {}),
         ...(previousHref ? { previousHref } : {}),
         returnHistory: addressCursors.slice(0, addressIndex),
@@ -730,13 +731,15 @@ function StreamState({
     }
   }
 
-  // Only a complete, successful first window proves that a role has no entries.
+  // Missing summaries do not prove that the source role is empty.
+  const creditRows = view === 'credits' && visiblePage?.ok ? visiblePage.body[visiblePage.read.kind] : undefined;
   if (
     view === 'credits' &&
     visiblePage?.ok &&
     pageCursor === null &&
     !visibleError &&
-    !items.length &&
+    Array.isArray(creditRows) &&
+    creditRows.length === 0 &&
     visiblePage.body.next === null &&
     !visibleCompletion &&
     !stopped &&

@@ -393,7 +393,8 @@ function previewCount(
 /**
  * The tabs a subject page offers in the documented order. Overview and Details are offered whenever a template
  * defines them. Reviews and Discussion require an open read, including when that read is empty. A list view is omitted
- * when every preview that feeds it was read and every item in those lists fits in the overview.
+ * when every preview that feeds it was read and every item in those lists fits in the overview. Populated Credits
+ * stay reachable for role grouping, ordering and inspection.
  */
 export function subjectTabs(page: {
   subject: string | null;

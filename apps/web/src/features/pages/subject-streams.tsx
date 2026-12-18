@@ -1,14 +1,11 @@
-import { pickText } from '@rezics/composition';
+import { pickText, type SubjectStreams } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useLocation } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
 import type { PageDocument } from './render';
 
-export type SubjectStreams = {
-  entries: { node: string; property: string; direction: 'forward' | 'inverse' }[];
-  selected?: string;
-};
+export type { SubjectStreams } from '@rezics/composition';
 
 /** The only relation labels a stream entry reads; the Subject's relation definitions satisfy this shape. */
 type StreamRelation = { label: string; forwardLabel?: string };

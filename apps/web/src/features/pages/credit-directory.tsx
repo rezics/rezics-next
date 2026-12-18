@@ -60,7 +60,7 @@ export function contributorGroups(items: Item[]) {
       continue;
     }
     const key = JSON.stringify([role.subject?.id, role.language, role.value]);
-    const group = groups.get(key) ?? { role, items: [] };
+    const group: RoleGroup = groups.get(key) ?? { role, items: [] };
     group.items.push({ ...item, qualified: item.qualified!.filter((note) => note !== role) });
     groups.set(key, group);
   }
