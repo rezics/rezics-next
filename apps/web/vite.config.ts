@@ -171,8 +171,8 @@ const dependencyRoots = resolvedInstallRoots();
  * explicit React/TanStack/paraglide include. Every CommonJS package the Worker graph reaches must be listed here or
  * replaced at load, since a served CommonJS module fails Worker inspection with `require is not defined`. A graph walk
  * found `react-dom/server` (app source imports it; under the Worker conditions it resolves to `server.edge.js`),
- * `satori/standalone`, and Puck's `flat` and `object-hash`, which are nested under `@puckeditor/core` because they are
- * not resolvable from the app root. TipTap imports the `use-sync-external-store` shim files by path, so the selector
+ * `satori/standalone`, and the nested Puck imports shared with the browser optimizer in `vite-dep-cache.ts`.
+ * TipTap imports the `use-sync-external-store` shim files by path, so the selector
  * plugin replaces them at load. That plugin must run before the denied-dependency loader, which returns raw contents.
  * Calendar packages stay excluded.
  */
