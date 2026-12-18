@@ -7,7 +7,8 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
 - Use [maximum efficiency mode](docs/development/delivery.md#maximum-efficiency-mode) on `dev`. Assign each
   [complete journey](docs/development/delivery.md#parallel-ownership) to one owner. Managers merge manually.
   Skip tests before and after merging unless an actual blocker needs diagnosis or confirmation. Keep local
-  debugging and Storybook out of BrowserOS.
+  debugging and Storybook out of BrowserOS. For external sites, assume [BrowserOS](docs/development/README.md#interactive-browser)
+  is available. Use the agent’s BrowserOS tools if provided. Otherwise connect directly. If needed, start BrowserOS and reconnect.
 - Use English for code, comments, docs and commits. Rewrite adopted topics without machine translation, attribution
   or superseded material. Include task and ticket IDs in commits. Keep temporary files in `.temp/` and durable
   decisions in owner documents.
@@ -23,9 +24,8 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
   Infer the requirement from the assignment and relevant owner sections. Fix the owning module and affected uses
   in scope. Coordinate cross-owner findings with the responsible owner. [Direct ownership](docs/development/ownership.md)
 - Design for [each region’s purpose](docs/development/feature-design.md#information-placement) across pages. Use
-  [shared interface components](docs/development/feature-design.md#shared-interface-components) and the
-  [interactive browser setup](docs/development/README.md#interactive-browser). Before adding a test,
-  [find existing coverage and name the missed defect](docs/development/verification.md#test-value).
+  [shared interface components](docs/development/feature-design.md#shared-interface-components).
+  Before adding a test, [find existing coverage and name the missed defect](docs/development/verification.md#test-value).
 - Delegated workers send questions, decisions, approval requests and blockers to their dispatching manager.
   Never prompt the user directly from a worker chat. Only the top-level manager asks the user when needed.
   Include the [manager contact and return path](docs/development/delivery.md#worker-questions) in every brief.
