@@ -26,6 +26,10 @@ client. The MCP host reads guides from the public site sources and exposes the s
 The declarations in `src/kernel/` are generated through managed compiler placement by
 `bun run --cwd services/kernel typecheck --emit-client`.
 
+`client.follows.get` accepts `targetType: 'subject'` and an optional `accountKind` of `'actor'` or
+`'organization'`. Use the same selector on continuation. A filtered FULL page uses the point read's live
+account attribution or a null target. Keep `targetId` as the followed Subject for navigation and removal.
+
 Use `client.atlases` for publications and `client.accounts({ accountId })['application-data'].atlas.exploration`
 for the account's private journal. Both use the mounted Kernel declarations and shared document types.
 See [World atlases](../../docs/atlas.md).

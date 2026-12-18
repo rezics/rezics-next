@@ -1,6 +1,40 @@
 import type { Pool } from 'pg';
 import type { ContributionAttribution } from '../access/public-identity.ts';
-import { agentContributionAttribution } from './access-port.ts';
+import { AccessUnavailableError } from '../access/contract/errors.ts';
+import { currentCommandWorkAssociation } from '../command/work-context.ts';
+import { withBoundedReadConnection } from '../database/pool.ts';
+import { agentContributionAttribution, readFollowAgentAttributions } from './access-port.ts';
+import type { FollowAccountKind } from './follow-model.ts';
+
+function readFollowAccounts(pool: Pool, subjectIds: readonly string[], deadline: number) {
+  return withBoundedReadConnection(
+    pool,
+    deadline,
+    (client) => readFollowAgentAttributions(client, subjectIds, currentCommandWorkAssociation()?.access),
+    { deadlineError: () => new AccessUnavailableError('deadline') },
+  );
+}
+
+/** Observe the private index key during preparation, before opening the follower's transaction. */
+export async function followAccountKind(pool: Pool, subjectId: string, deadline: number) {
+  const accounts = await readFollowAccounts(pool, [subjectId], deadline);
+  return accounts.get(subjectId)?.kind ?? null;
+}
+
+/** FULL has already resolved original and terminal access. A withheld or changed target stays unavailable. */
+export async function withFollowAccountTargets<T extends { target?: { id: string } | null }>(
+  pool: Pool,
+  follows: readonly T[],
+  kind: FollowAccountKind,
+  deadline: number,
+) {
+  const ids = [...new Set(follows.flatMap(({ target }) => (target ? [target.id] : [])))];
+  const accounts = ids.length ? await readFollowAccounts(pool, ids, deadline) : null;
+  return follows.map(({ target, ...edge }) => {
+    const account = target && accounts?.get(target.id);
+    return { ...edge, target: account?.kind === kind ? account : null };
+  });
+}
 
 type FollowWithContribution<T extends object> = 'target' extends keyof T
   ? T extends { target: infer Target }

@@ -228,6 +228,13 @@ test('personal routes mount once and declare their gate in OpenAPI', () => {
       schema: expect.objectContaining({ enum: ['subject', 'collection', 'realm', 'zone', 'realm_category'] }),
     }),
   );
+  expect(followingParameters).toContainEqual(
+    expect.objectContaining({
+      name: 'accountKind',
+      in: 'query',
+      schema: expect.objectContaining({ enum: ['actor', 'organization'] }),
+    }),
+  );
 });
 
 test('entry states revisions deletion and signed pages use the frozen HTTP views', async () => {
@@ -594,12 +601,7 @@ test('FULL point keeps an inaccessible agent Follow target withheld while BASIC 
   expect(account).not.toBeNull();
   const agent = await ensureAccountAgent(db.pool, { account: account!, kind: 'person', name: 'Current contributor' });
   const targetId = agent.subject.id;
-  await db.admin.query(
-    `INSERT INTO library.follow
-       (route, account_id, target_id, target_type, state, reason, created_at, updated_at, transaction_id)
-     VALUES ($1, $2, $3, 'subject', 'following', 'explicit', $4, $4, $5)`,
-    [routeOf(targetId), accounts.owner, targetId, clock().toISOString(), randomUUID()],
-  );
+  await json(await request('PUT', `/v1/follows/${targetId}`));
   const list = await json(await request('GET', '/v1/follows?targetType=subject&view=FULL'));
   const selected = list.follows.filter((row: { targetId: string }) => row.targetId === targetId);
   expect(selected).toHaveLength(1);
@@ -621,6 +623,8 @@ test('FULL point keeps an inaccessible agent Follow target withheld while BASIC 
   });
   const full = await json(await request('GET', `/v1/follows/${targetId}?view=FULL`));
   expect(full.follow).toMatchObject({ targetId, state: 'following', target: null });
+  const people = await json(await request('GET', '/v1/follows?targetType=subject&accountKind=actor&view=FULL'));
+  expect(people.follows).toContainEqual(expect.objectContaining({ targetId, target: null }));
 });
 
 test('mounted FULL Follow reads recheck the owner after delayed contribution enrichment', async () => {
@@ -988,30 +992,72 @@ test('following kind pages seek the selected population and bind cursors to kind
   expect(await json(await request('GET', '/v1/follows?targetType=realm'))).toEqual({ follows: [], next: null });
 });
 
-test('a kind page of 100 probes one more row from that kind', async () => {
+test('account follows seek beyond newer Subjects and recheck live identity before showing an agent', async () => {
+  const follow = (id: string) => request('PUT', `/v1/follows/${id}`, undefined, 'other');
+  const read = (query: string) => request('GET', `/v1/follows?${query}`, undefined, 'other');
+  async function agent(kind: 'actor' | 'organization', name: string) {
+    const account = newId(0x4200);
+    await db.admin.query(
+      `INSERT INTO access.account(route, account_id, kind, display_name, state, transaction_id)
+       VALUES ($1, $2, $3, $4, 'active', $2)`,
+      [routeOf(account), account, kind, name],
+    );
+    const { subject } = await ensureAccountAgent(db.pool, {
+      account,
+      kind: kind === 'actor' ? 'person' : 'organization',
+      name,
+    });
+    await json(await follow(subject.id));
+    return { targetId: subject.id, target: { id: account, kind, displayName: name } };
+  }
+  const first = await agent('actor', 'First person');
+  const organization = await agent('organization', 'Book club');
+  const second = await agent('actor', 'Second person');
+  await json(await follow(await subject()));
+
+  const people = 'targetType=subject&accountKind=actor&view=FULL&limit=1';
+  const organizations = 'targetType=subject&accountKind=organization&view=FULL';
+  const page = await json(await read(people));
+  expect(page.follows).toMatchObject([second]);
+  expect(page.next).toEqual(expect.any(String));
+  const next = '&cursor=' + encodeURIComponent(page.next);
+  expect(await json(await read(people + next))).toMatchObject({ follows: [first], next: null });
+  await problem(await read(organizations + next), 400, 'invalid_cursor');
+  await problem(await read('targetType=subject' + next), 400, 'invalid_cursor');
+  await problem(await read('accountKind=actor'), 400, 'invalid_request');
+  await problem(await read('targetType=realm&accountKind=actor'), 400, 'invalid_request');
+  await problem(await read('targetType=subject&accountKind=person'), 400, 'invalid_request');
+
+  expect(await json(await read(organizations))).toMatchObject({ follows: [organization], next: null });
+  await suspendAccount(db.admin, second.target.id);
+  expect((await json(await read(people))).follows).toMatchObject([{ targetId: second.targetId, target: null }]);
+  await json(await request('DELETE', `/v1/follows/${second.targetId}`, undefined, 'other'));
+  expect(await json(await read(people))).toMatchObject({ follows: [first], next: null });
+});
+
+test('a page of 100 organization follows probes only that account kind', async () => {
   const route = routeOf(accounts.owner)!;
   const prefix = randomUUID().slice(0, 8);
+  const path = '/v1/follows?targetType=subject&accountKind=organization&limit=100';
   await db.admin.query(
     `INSERT INTO library.follow
-       (route, account_id, target_id, target_type, state, reason, created_at, updated_at, transaction_id)
+       (route, account_id, target_id, target_type, target_account_kind, state, reason, created_at, updated_at, transaction_id)
      SELECT $1, $2,
             ($3::text || '-0000-7000-8000-' || lpad(to_hex($1::int), 4, '0') || lpad(to_hex(n), 8, '0'))::uuid,
-            'collection', 'following', 'explicit', '2099-01-01T00:00:00Z', '2099-01-01T00:00:00Z',
+            'subject', 'organization', 'following', 'explicit', '2099-01-01T00:00:00Z', '2099-01-01T00:00:00Z',
             ($3::text || '-0000-7000-8000-' || lpad(to_hex($1::int), 4, '0') || lpad(to_hex(n), 8, '0'))::uuid
      FROM generate_series(1, 101) AS n`,
     [route, accounts.owner, prefix],
   );
   try {
-    const first = await json(await request('GET', '/v1/follows?targetType=collection&limit=100'));
+    const first = await json(await request('GET', path));
     expect(first.follows).toHaveLength(100);
     expect(first.follows.every((follow: { targetId: string }) => follow.targetId.startsWith(`${prefix}-`))).toBe(true);
     expect(first.next).toEqual(expect.any(String));
-    const last = await json(
-      await request('GET', `/v1/follows?targetType=collection&limit=100&cursor=${encodeURIComponent(first.next)}`),
-    );
-    expect(
-      last.follows.filter((follow: { targetId: string }) => follow.targetId.startsWith(`${prefix}-`)),
-    ).toHaveLength(1);
+    const continuation = `${path}&cursor=${encodeURIComponent(first.next)}`;
+    const last = await json(await request('GET', continuation));
+    expect(last.follows).toHaveLength(1);
+    expect(last.follows[0].targetId.startsWith(`${prefix}-`)).toBe(true);
     expect(last.next).toBeNull();
     // Remove the one remaining candidate after issuing the frontier. Reusing
     // that same sealed deep cursor yields an authentic empty terminal page.
@@ -1020,11 +1066,8 @@ test('a kind page of 100 probes one more row from that kind', async () => {
       accounts.owner,
       last.follows[0].targetId,
     ]);
-    const empty = await json(
-      await request('GET', `/v1/follows?targetType=collection&limit=100&cursor=${encodeURIComponent(first.next)}`),
-    );
-    expect(empty.follows).toEqual(last.follows.slice(1));
-    expect(empty.next).toBeNull();
+    expect(await json(await request('GET', continuation))).toEqual({ follows: [], next: null });
+    expect((await json(await request('GET', path))).next).toBeNull();
   } finally {
     await db.admin.query(
       'DELETE FROM library.follow WHERE route = $1 AND account_id = $2 AND target_id::text LIKE $3',

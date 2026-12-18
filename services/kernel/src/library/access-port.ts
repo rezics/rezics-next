@@ -54,6 +54,7 @@ import type {
 import type { isAccessWorkDispatch as NativeIsAccessWorkDispatch } from '../access/work.ts';
 import type {
   agentContributionAttribution as NativeAgentContributionAttribution,
+  readFollowAgentAttributions as NativeReadFollowAgentAttributions,
   contributionDeleted as NativeContributionDeleted,
   readContributionAttributions as NativeReadContributionAttributions,
 } from '../access/public-identity.ts';
@@ -116,6 +117,7 @@ export type LibraryAccessPorts = Readonly<{
   contributionDeleted: typeof NativeContributionDeleted;
   readContributionAttributions: typeof NativeReadContributionAttributions;
   agentContributionAttribution: typeof NativeAgentContributionAttribution;
+  readFollowAgentAttributions: typeof NativeReadFollowAgentAttributions;
   creationDeclares: typeof NativeCreationDeclares;
   specializeCollectionList: typeof NativeSpecializeCollectionList;
   collectionAuthorizationPreparationWork: typeof NativeCollectionAuthorizationPreparationWork;
@@ -239,6 +241,9 @@ export const contributionDeleted: LibraryAccessPorts['contributionDeleted'] = (
 
 export const readContributionAttributions: LibraryAccessPorts['readContributionAttributions'] = (...args) =>
   requireLibraryAccess().readContributionAttributions(...args);
+
+export const readFollowAgentAttributions: LibraryAccessPorts['readFollowAgentAttributions'] = (...args) =>
+  requireLibraryAccess().readFollowAgentAttributions(...args);
 
 export const agentContributionAttribution: LibraryAccessPorts['agentContributionAttribution'] = (...args) =>
   requireLibraryAccess().agentContributionAttribution(...args);

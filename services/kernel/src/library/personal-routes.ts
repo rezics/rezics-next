@@ -93,18 +93,10 @@ import { readViewerFactsPage } from './viewer-facts.ts';
 import { viewerFactsResponseSchema } from './viewer-facts-schema.ts';
 import { attachCollectionListFacts } from './collection-list-facts.ts';
 import { assertShelfPageCurrent } from './shelf-viewer-currentness.ts';
-import { followContributionTarget, withFollowContribution } from './follow-contribution.ts';
+import { followContributionTarget, withFollowAccountTargets, withFollowContribution } from './follow-contribution.ts';
 import { followResponse as serializeFollowResponse, withFollowWork } from './follow-operation-bounds.ts';
 import { admitPrivateFollowRead } from './follow-read-admission.ts';
-import {
-  basicQuery,
-  embedded,
-  fullView,
-  subjectFields,
-  summaryTargetFields,
-  targetFields,
-  viewQuery,
-} from './views.ts';
+import { basicQuery, embedded, fullView, subjectFields, targetFields, viewQuery } from './views.ts';
 
 type Dependencies = {
   routeKey: Uint8Array;
@@ -788,13 +780,6 @@ const followActionsSchema = t.Union([
 function fullFollowFields() {
   return memoizedValue(fullFollowFields, () => ({
     ...targetFields(),
-    destination: t.Optional(followDestinationSchema),
-    actions: t.Optional(followActionsSchema),
-  }));
-}
-function fullFollowListFields() {
-  return memoizedValue(fullFollowListFields, () => ({
-    ...summaryTargetFields(),
     destination: t.Optional(followDestinationSchema),
     actions: t.Optional(followActionsSchema),
   }));
@@ -2489,11 +2474,12 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
                 realm_category: 'realm_category',
               } as const),
             ),
+            accountKind: t.Optional(t.Enum({ actor: 'actor', organization: 'organization' } as const)),
           },
           closed,
         ),
         response: {
-          200: t.Object({ follows: t.Array(embedded(followSchema, fullFollowListFields())), next: nullable }, closed),
+          200: t.Object({ follows: t.Array(embedded(followSchema, fullFollowFields())), next: nullable }, closed),
           ...failures(),
         },
         detail: detail('follow.list', 'follow:list'),
@@ -2502,12 +2488,18 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         set.headers['Cache-Control'] = 'private, no-store';
         const owner = account(actor);
         if (!owner.scopes.includes('follow:list')) throw new ProblemError('forbidden');
+        const { targetType, accountKind } = query;
+        if (accountKind !== undefined && targetType !== 'subject') throw new ProblemError('invalid_request');
+        const selection = {
+          ...(targetType === undefined ? {} : { targetType }),
+          ...(accountKind === undefined ? {} : { accountKind }),
+        };
         return withFollowWork(job.deadline, () =>
           admission.run('normal', job, () =>
             command(async () => {
               const binding = {
                 operation: 'follow.list',
-                parameters: { accountId: owner.accountId, targetType: query.targetType ?? 'all', state: 'following' },
+                parameters: { accountId: owner.accountId, targetType: 'all', ...selection, state: 'following' },
               };
               let after: FollowPageCursor | null = null;
               let cursorEpoch: number | null = null;
@@ -2529,34 +2521,24 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
               if (query.cursor !== undefined && cursorEpoch !== selectedAt.epoch)
                 throw new ProblemError('stale_cursor');
               const size = query.limit ?? 20;
-              const targetType = query.targetType;
               const rows = await follows().listFollows(
                 actor,
-                {
-                  cursor: after,
-                  limit: Math.min(100, size + 1),
-                  ...(targetType === undefined ? {} : { targetType }),
-                },
+                { ...selection, cursor: after, limit: Math.min(100, size + 1) },
                 job.deadline,
                 selectedAt,
               );
               const shown = rows.slice(0, size),
                 last = shown.at(-1);
               let more = rows.length > size;
-              if (!more && size === 100 && last)
-                more =
-                  (
-                    await follows().listFollows(
-                      actor,
-                      {
-                        cursor: last,
-                        limit: 1,
-                        ...(targetType === undefined ? {} : { targetType }),
-                      },
-                      job.deadline,
-                      selectedAt,
-                    )
-                  ).length > 0;
+              if (!more && size === 100 && last) {
+                const probe = await follows().listFollows(
+                  actor,
+                  { ...selection, cursor: last, limit: 1 },
+                  job.deadline,
+                  selectedAt,
+                );
+                more = probe.length > 0;
+              }
               const response = await fullView(
                 config(),
                 actor,
@@ -2580,8 +2562,12 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
                     : {}),
                 },
               );
+              const items =
+                accountKind && query.view === 'FULL'
+                  ? await withFollowAccountTargets(dependencies.pool, response.follows, accountKind, job.deadline)
+                  : response.follows;
               await admitPrivateFollowRead(dependencies.pool, actor, job.deadline, selectedAt);
-              return serializeFollowResponse(response);
+              return serializeFollowResponse({ ...response, follows: items });
             }),
           ),
         );

@@ -18,6 +18,8 @@ import handleRead from './lifecycle-handle-read.sql';
 import publicRead from './account-public-read.sql';
 import agentPageRead from './agent-verification-page-read.sql';
 import publicPage from './public-identity-page.sql';
+import followAccounts from './follow-account-attributions.sql';
+import type { AccessWorkAccounting } from './work.ts';
 
 export type { AvatarSummary };
 export {
@@ -212,6 +214,70 @@ export async function readContributionAttributions(
       page.map(({ id }) => id),
     );
     for (const identity of identities) result.set(identity.id, contributionFromPublicIdentity(identity));
+  }
+  return result;
+}
+
+/** Current account identities for already admitted terminal Subject keys. An ordinary
+ * catalogue Person or Organization alone establishes no account binding. */
+export function readFollowAgentAttributions(
+  client: Queryable,
+  subjectIds: readonly string[],
+  work?: AccessWorkAccounting,
+): Promise<Map<string, LiveContributionAttribution>> {
+  const n = subjectIds.length;
+  if (n > 100) throw new RangeError('Following accepts at most 100 Subject keys');
+  const read = () => currentFollowAgents(client, subjectIds);
+  if (!work) return read();
+  // Per key, reserve the graph link, optional verification page and exact account,
+  // including each input, lateral seek, limit and output. The two variable fields
+  // are the 4096-character public name and 255-character verification receipt.
+  return work.run(
+    'access.follow-agent-attributions',
+    {
+      keys: 3 * n,
+      points: 6 * n,
+      rows: 12 * n,
+      witnesses: 0,
+      emptySeeks: 3 * n,
+      bytes: n * (6 * (4096 + 255) + 2048),
+    },
+    read,
+  );
+}
+
+async function currentFollowAgents(client: Queryable, subjectIds: readonly string[]) {
+  const result = new Map<string, LiveContributionAttribution>();
+  const semantic = identitySemantic();
+  if (!semantic || !subjectIds.length) return result;
+  const links = await semantic.accountAgentsForSubjects(client as AccessQueryClient, subjectIds);
+  const subjects = new Map<string, string>();
+  const routes = new Map<number, string[]>();
+  for (const id of new Set(subjectIds)) {
+    const link = links.get(id);
+    if (!link || link.subject !== id || link.agent_id !== semantic.accountAgentId(link.account)) continue;
+    if (link.verified) {
+      const page = await agentPageRead.run(client, { route: routeOf(id)!, subject_id: id });
+      if (page?.accountId !== link.account || page.verificationReceiptId !== link.receipt_id) continue;
+    } else if (link.agent_id !== id) continue;
+    subjects.set(link.account, id);
+    const group = routes.get(link.route) ?? [];
+    group.push(link.account);
+    routes.set(link.route, group);
+  }
+  for (const [route, ids] of routes) {
+    const accounts = await followAccounts.run(client, { route, account_ids: ids });
+    for (const account of accounts) {
+      const subject = subjects.get(account.id)!;
+      const link = links.get(subject)!;
+      if (
+        (account.kind !== 'actor' && account.kind !== 'organization') ||
+        account.verified !== link.verified ||
+        (account.verified && (account.subjectId !== subject || account.receiptId !== link.receipt_id))
+      )
+        continue;
+      result.set(subject, { id: account.id, kind: account.kind, displayName: account.displayName });
+    }
   }
   return result;
 }

@@ -4957,11 +4957,13 @@ CREATE TABLE library.follow (
     created_at timestamp with time zone NOT NULL,
     updated_at timestamp with time zone NOT NULL,
     transaction_id uuid NOT NULL,
+    target_account_kind text,
     CONSTRAINT follow_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT follow_check1 CHECK (((reason = 'explicit'::text) OR (state = 'following'::text))),
     CONSTRAINT follow_reason_check CHECK ((reason = ANY (ARRAY['explicit'::text, 'library'::text, 'membership'::text]))),
     CONSTRAINT follow_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT follow_state_check CHECK ((state = ANY (ARRAY['following'::text, 'unfollowed'::text]))),
+    CONSTRAINT follow_target_account_kind_check CHECK (((target_account_kind IS NULL) OR ((target_type = 'subject'::text) AND (target_account_kind = ANY (ARRAY['actor'::text, 'organization'::text]))))),
     CONSTRAINT follow_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'zone'::text, 'realm_category'::text])))
 );
 
@@ -10917,6 +10919,13 @@ CREATE INDEX entry_state_change_subject_retention ON library.entry_state_change 
 --
 
 CREATE INDEX entry_type_source ON library.entry USING btree (type_source_id, route, account_id, subject_id);
+
+
+--
+-- Name: follow_account_agent_page; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX follow_account_agent_page ON library.follow USING btree (route, account_id, target_account_kind, updated_at DESC, target_id) WHERE ((state = 'following'::text) AND (target_account_kind IS NOT NULL));
 
 
 --

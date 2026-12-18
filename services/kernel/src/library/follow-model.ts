@@ -1,3 +1,4 @@
+import type { LiveContributionAttribution } from '../access/contract/index.ts';
 import type { FollowTargetType } from './contract/index.ts';
 export type { FollowTargetType } from './contract/index.ts';
 export type FollowState = 'following' | 'unfollowed';
@@ -25,12 +26,15 @@ export type Follow = Omit<FollowRow, 'route' | 'targetType' | 'state' | 'reason'
 };
 
 export type FollowPageCursor = Pick<Follow, 'updatedAt' | 'targetId'>;
-export type FollowPage = { after: FollowPageCursor | null; limit: number; targetType?: FollowTargetType };
+export type FollowAccountKind = LiveContributionAttribution['kind'];
+export type FollowSelection = { targetType?: FollowTargetType; accountKind?: FollowAccountKind };
+export type FollowPage = FollowSelection & { after: FollowPageCursor | null; limit: number };
 
 export type ApplyFollowInput = {
   accountId: string;
   targetId: string;
   targetType: FollowTargetType;
+  accountKind?: FollowAccountKind | null;
   intent: FollowIntent;
   reason: FollowReason;
   transactionId: string;

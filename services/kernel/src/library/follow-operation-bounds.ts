@@ -236,7 +236,8 @@ export function followMutationPlan(input: Input<typeof apply>) {
     'apply',
     apply,
     input,
-    { keys: 1, rows: 9, points: 4, seeks: 1, output: 1, width: size({ changed: true }) },
+    // A live agent edge also maintains the account-kind page index.
+    { keys: 1, rows: 11, points: 5, seeks: 1, output: 1, width: size({ changed: true }) },
     followSourceHookWork(input),
     (row) => row?.changed === true,
   );

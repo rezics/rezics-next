@@ -3634,9 +3634,32 @@ identity/custody and cost proof is pending; source typing does not certify these
 
 ### Follow page
 
-- Decision: the optional `/v1/follows` selector is `targetType` with `subject`, `collection`, `realm`, `zone` and `realm_category`; omission selects all native kinds.
-- Touches: All-kind keysets use `follow_account_page` `(route, account_id, state, updated_at DESC, target_id)`. A selected kind uses `follow_account_kind_page` `(route, account_id, target_type, state, updated_at DESC, target_id)`. Both updated-time branches apply the same kind predicate before ordering and limit, so a selected population is sought in the index instead of filtered from an all-kind page. The command page is one statement. The HTTP page also reads the partition epoch. Its first fetch is `min(100, s + 1)`; when `s` is 100 and that fetch does not show another row, a second limit-1 call checks the same kind. A sealed cursor binds `follow.list`, the exact account, selected kind or all mode, `state = following`, and the native partition epoch.
-- Bound: The page statement is `R` `O(s+1)`, `B` `O(L(N)+s)`, `S` 1. HTTP at `s` = 100 adds the probe, so `S` is 1 or 2, plus the partition read. No command envelope. Both modes read current rows; follow or unfollow changes between pages follow the existing keyset consistency rule and add no snapshot authority.
+`GET /v1/follows` selects all kinds by default. `targetType` narrows the result to `subject`, `collection`,
+`realm`, `zone` or `realm_category`. With `targetType=subject`, `accountKind=actor` selects followed accounts
+under People and `accountKind=organization` selects followed Organizations. Supplying an account kind without
+the Subject selector is invalid. A catalogue Person or Organization alone does not establish an account.
+
+Explicit and Library-implied follows record only the [agent's account kind](../access/README.md#followed-account-attribution)
+during preparation of a new live edge. Existing agent edges enter the index from their native binding, including
+verified originals. The selector belongs to the private follow. The original Subject ID remains the key for removal,
+replay and cursor ordering. Following an ordinary catalogue Subject before an account links to it records an
+ordinary Subject follow. Unfollow and refollow start a new selection with the current binding.
+
+BASIC returns the private edge. Ordinary FULL pages keep the Subject summary. For account-filtered FULL pages,
+the current authorized terminal Subject supplies the key for a fresh account observation. A matching account
+supplies `target: {id, kind, displayName}`. A concealed Subject, lost binding, unavailable identity or changed
+kind yields `target: null`. The row remains removable and consumes its place on the page.
+
+- All-kind pages use `follow_account_page`, selected target types use `follow_account_kind_page`, and account
+  filters use `follow_account_agent_page` on live agent edges ordered by follower route, owner, account kind,
+  descending update time and target ID. Both cursor branches seek the same population before limiting results.
+- One page statement reads at most two bounded branches. Its row cost is `O(s+1)` and block cost is `O(L(N)+s)`.
+  HTTP requests `min(100, s+1)` rows and probes one more row with the same selection at size 100. The sealed
+  cursor binds operation, owner, both selectors, following state and partition epoch. Each page reads current
+  rows in the same keyset order. Account hydration is bounded by the displayed page.
+- `test/library/personal-http.test.ts` covers mixed Subjects, account-only continuation, mismatched cursors,
+  loss of visibility and removal. `test/library/following-kind-growth.test.ts` also exercises empty People
+  pages as the same owner's other Subject follows grow.
 - Growth evidence: Existing all-kind measurements remain in `test/library/follows.test.ts` and `test/library/follow-store.test.ts`. `test/library/following-kind-growth.test.ts` now captures the whole HTTP selected-kind path with a fixed 102-edge Subject neighborhood while unrelated owner follows grow at 64, 512 and 4096, then keeps that population fixed while receipt, outbox and write-basis history grow independently. It records the first and deep FULL pages, empty and denied results, native page SQL/derived binds/plans, rows, buffers, statements and bytes against `follow-operation-bounds.ts`; native measurement execution remains post-integration.
 
 ### Publish
