@@ -116,6 +116,9 @@ test('publication history links to its own field and Sources selects only the ca
   const params = new URL(href, 'https://site.test').searchParams;
   expect(params.get('property')).toBe('rezics:history');
   expect(JSON.parse(params.get('origin')!).returnHref).toBe(overviewHref + '/details#detail-history');
+  const add = page.querySelector('a[href*="property=rezics%3Abackground"]')!;
+  const addParams = new URL(add.getAttribute('href')!, 'https://site.test').searchParams;
+  expect(JSON.parse(addParams.get('origin')!).returnHref).toBe(overviewHref + '/details#detail-creation');
   const read = bookSubjectRead(book.id);
   const selected = read.subject.statements['rezics:history']![0]!;
   const other = { ...selected, id: bookId(999999) };

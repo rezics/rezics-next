@@ -189,9 +189,10 @@ export const editionSpecs = [
   ['Revised English digital edition', 'en', '2025-05-13', null, '9784991000140', bookId(43)],
 ] as const;
 export const bookEditions = editionSpecs.map(([name, language, published, pages, isbn, format], index) => {
+  const publisher = index === 4 || index === 5 ? { id: bookId(44), label: 'Tide Archive Press' } : bookPublisher;
   const edition = subject(bookId(100 + index), 'bf:Instance', `${book.label} — ${name}`, [
     bookStatement('schema:exampleOfWork', book.id),
-    bookStatement('schema:publisher', index === 4 || index === 5 ? bookId(44) : bookPublisher.id),
+    bookStatement('schema:publisher', publisher.id),
     bookStatement('wdt:P437', format),
     bookStatement('schema:datePublished', date(published)),
     bookStatement('schema:inLanguage', language),
@@ -202,7 +203,7 @@ export const bookEditions = editionSpecs.map(([name, language, published, pages,
       : []),
   ]);
   edition.descriptions = {
-    en: `${name}. ${pages ? `${pages} pages` : 'Reflowable digital publication'}. Published by Lantern Quay Press; a distinct edition of the same literary work.`,
+    en: `${name}. ${pages ? `${pages} pages` : 'Reflowable digital publication'}. Published by ${publisher.label}.`,
   };
   edition.aliases = { en: [name] };
   edition.sourceRecords = sources;

@@ -122,30 +122,33 @@ export function explainSubjectSources(
     );
   const fields: SourceField[] = [];
   for (const [property, statements] of Object.entries(subject.statements)) {
-    let selected = bestRank(statements as Stmt[]).filter(
-      (statement) => spoilerLevel(statement) <= defaultReader.spoilerLevel,
-    );
-    // Match the single public candidate in Details even for tied translations or a gated higher rank.
+    let selected: Stmt[];
     if (encyclopediaProperty(property)) {
-      const selectedId = pageDocumentReferences(subject, [property], locale)[0]?.candidate;
-      selected = (statements as Stmt[]).filter((row) => row.id === selectedId);
+      // Match Details even for tied translations or a gated higher rank.
+      const candidate = pageDocumentReferences(subject, [property], locale)[0]?.candidate;
+      if (!candidate) continue;
+      selected = (statements as Stmt[]).filter((row) => row.id === candidate);
+    } else {
+      selected = bestRank(statements as Stmt[]).filter(
+        (statement) => spoilerLevel(statement) <= defaultReader.spoilerLevel,
+      );
+      const languages = selected.flatMap(({ property, value }) =>
+        property.data_type === 'document' &&
+        value.type === 'value' &&
+        isRecord(value.content) &&
+        typeof value.content.language === 'string'
+          ? [value.content.language]
+          : [],
+      );
+      const language = exact?.kind === 'matched' ? undefined : pickLanguage(languages, locale, original);
+      selected = selected.filter(
+        ({ property, value }) =>
+          exact?.kind === 'matched' ||
+          property.data_type !== 'document' ||
+          !isRecord(value.content) ||
+          value.content.language === language,
+      );
     }
-    const languages = selected.flatMap(({ property, value }) =>
-      property.data_type === 'document' &&
-      value.type === 'value' &&
-      isRecord(value.content) &&
-      typeof value.content.language === 'string'
-        ? [value.content.language]
-        : [],
-    );
-    const language = exact?.kind === 'matched' ? undefined : pickLanguage(languages, locale, original);
-    selected = selected.filter(
-      ({ property, value }) =>
-        exact?.kind === 'matched' ||
-        property.data_type !== 'document' ||
-        !isRecord(value.content) ||
-        value.content.language === language,
-    );
     const facts = selected.flatMap((statement) => sourceFact(statement, related, labelFor));
     if (!facts.length) continue;
     const relation = definitions?.properties[property]?.relation;

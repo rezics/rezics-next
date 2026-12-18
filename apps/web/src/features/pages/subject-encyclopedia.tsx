@@ -183,6 +183,8 @@ export function SubjectEncyclopedia({
     id: `detail-${topic}`,
     title: detailTitle(topic, subject.type, locale),
   }));
+  const sectionOrigin = (fragment: string) =>
+    items.some(({ id }) => fragment === `#${id}`) ? { ...origin, returnHref: returnHref + fragment } : origin;
   const directory = sourcesId ? [...items, { id: sourcesId, title: m.subject_sources({}, o) }] : items;
   const showDirectory = sections.length > 1;
   const destinations = new Map<View, ReactNode>();
@@ -229,7 +231,7 @@ export function SubjectEncyclopedia({
           locale={locale}
           property={property}
           label={m.subject_detail_revise({}, o)}
-          origin={{ ...origin, returnHref: `${returnHref}#${id}` }}
+          origin={sectionOrigin(encyclopediaSections[property])}
         />,
       );
     }
@@ -268,14 +270,14 @@ export function SubjectEncyclopedia({
           {!!missing.length && (
             <NativeDisclosure label={m.subject_detail_add({}, o)}>
               <div className="flex min-w-0 flex-wrap gap-2">
-                {missing.map(([property]) => (
+                {missing.map(([property, fragment]) => (
                   <AuthoredFieldEntry
                     key={property}
                     id={subject.id}
                     title={title}
                     locale={locale}
                     property={property}
-                    origin={origin}
+                    origin={sectionOrigin(fragment)}
                     label={
                       fieldLabel(pageText(definitions?.properties[property]?.labels, locale), locale).text || undefined
                     }
