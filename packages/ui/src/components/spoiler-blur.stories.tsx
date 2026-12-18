@@ -67,6 +67,8 @@ export const Credit: Story = {
     const content = canvasElement.ownerDocument.getElementById(toggle.getAttribute('aria-controls')!)!;
     const link = canvas.getByRole('link', { hidden: true });
     const height = content.getBoundingClientRect().height;
+    await expect(toggle).toBeEmptyDOMElement();
+    await expect(toggle).not.toHaveAttribute('title');
     await expect(content).toHaveAttribute('inert');
     await expect(getComputedStyle(content).filter).toContain('blur(');
     await expect(canvas.queryByRole('link')).toBeNull();
@@ -80,6 +82,7 @@ export const Credit: Story = {
     await expect(target).toBe(toggle);
     await userEvent.click(toggle);
     await expect(toggle).toHaveAccessibleName(args.hideLabel);
+    await expect(toggle.querySelector('svg')).toBeVisible();
     await expect(toggle).toHaveFocus();
     await expect(content).not.toHaveAttribute('inert');
     await expect(content.getBoundingClientRect().height).toBe(height);
@@ -91,6 +94,8 @@ export const Credit: Story = {
     await userEvent.tab({ shift: true });
     await userEvent.keyboard(' ');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeEmptyDOMElement();
+    await expect(toggle).toHaveAccessibleName(args.label);
     await expect(toggle).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');

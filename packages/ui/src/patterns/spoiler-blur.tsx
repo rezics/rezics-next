@@ -1,4 +1,4 @@
-import { EyeIcon, EyeOffIcon } from 'lucide-react';
+import { EyeOffIcon } from 'lucide-react';
 import { useContext, useId, type ReactNode } from 'react';
 import { ReadingDisclosureScope, useIncarnationState } from '../components/cover.tsx';
 import { Button } from '../shadcn/button.tsx';
@@ -15,8 +15,6 @@ export function SpoilerBlur({ label, hideLabel, children }: SpoilerBlurProps) {
   const scope = useContext(ReadingDisclosureScope);
   const { value: revealed, setValue: reveal, generation } = useIncarnationState(scope, () => false);
   const id = useId();
-  const action = revealed ? hideLabel : label;
-  const Icon = revealed ? EyeOffIcon : EyeIcon;
   return (
     <div
       data-slot="spoiler-blur"
@@ -28,8 +26,8 @@ export function SpoilerBlur({ label, hideLabel, children }: SpoilerBlurProps) {
         type="button"
         size="icon-sm"
         variant="link"
-        aria-label={action}
-        title={action}
+        aria-label={revealed ? hideLabel : label}
+        title={revealed ? hideLabel : undefined}
         aria-expanded={revealed}
         aria-controls={id}
         className={cn(
@@ -45,15 +43,7 @@ export function SpoilerBlur({ label, hideLabel, children }: SpoilerBlurProps) {
           reveal(!revealed);
         }}
       >
-        <span
-          aria-hidden="true"
-          className={cn(
-            'pointer-events-none inline-flex size-8 items-center justify-center rounded-full',
-            !revealed && 'bg-background/85 text-foreground group-hover/button:bg-background',
-          )}
-        >
-          <Icon className="size-4" />
-        </span>
+        {revealed && <EyeOffIcon aria-hidden="true" className="pointer-events-none size-4" />}
       </Button>
       <div
         key={generation}
