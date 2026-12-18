@@ -14,6 +14,9 @@ export const animeComposer = { id: animeId(12), label: 'Mika Sen' };
 export const animeStudio = { id: animeId(13), label: 'Studio Blue Hour' };
 export const animeVoice = { id: animeId(14), label: 'Hana Mori' };
 export const animeCoDirector = { id: animeId(15), label: 'Yui Kagawa' };
+const dubbedVoice = { id: animeId(16), label: 'Mara Hart' };
+const actor = { id: animeId(17), label: 'Kota Fujii' };
+const driver = { id: animeId(18), label: 'The night bus driver' };
 export const animeCharacter = { id: animeId(20), label: 'Nagi' };
 export const animeFriend = { id: animeId(21), label: 'Toma' };
 export const animeSpecial = { id: animeId(30), label: 'A Letter to the Morning Star' };
@@ -77,7 +80,11 @@ const productionCredits = () => [
   animeStatement('wdt:P58', animeWriter.id, position('1')),
   animeStatement('schema:musicBy', animeComposer.id),
   animeStatement('schema:productionCompany', animeStudio.id),
-  animeStatement('wdt:P725', animeVoice.id, [...position('1'), snak('wdt:P453', animeCharacter.id)]),
+  animeStatement('wdt:P725', animeVoice.id, [
+    ...position('1'),
+    snak('wdt:P453', animeCharacter.id),
+    snak('schema:inLanguage', 'ja'),
+  ]),
 ];
 const appearances = () => [
   animeStatement('schema:character', animeCharacter.id),
@@ -230,7 +237,7 @@ const filmPeople = filmFamilyNames.flatMap((family, group) =>
     };
   }),
 );
-export const filmCastSize = 1 + filmPeople.length;
+export const filmCastSize = 3 + filmPeople.length;
 export const filmStills = [
   'First stop on the seawall',
   'Lights across the harbor',
@@ -255,9 +262,17 @@ const special = subject(animeSpecial.id, 'schema:Movie', animeSpecial.label, [
   animeStatement('schema:abstract', { language: 'en', document: animeId(94), digest: filmSynopsis.digest }),
   ...productionCredits(),
   animeStatement('schema:director', animeCoDirector.id, position('2')),
+  animeStatement('wdt:P161', actor.id, [...position('1'), snak('wdt:P453', driver.id), snak('wdt:P3831', animeId(25))]),
+  animeStatement('wdt:P725', dubbedVoice.id, [
+    ...position('2'),
+    snak('wdt:P453', animeCharacter.id),
+    snak('schema:inLanguage', 'en'),
+    snak('wdt:P1932', 'M. Hart'),
+  ]),
   ...filmPeople.map(({ person, role }, index) =>
-    animeStatement('wdt:P725', person.id, [...position(String(index + 2)), snak('wdt:P453', role.id)]),
+    animeStatement('wdt:P725', person.id, [...position(String(index + 3)), snak('wdt:P453', role.id)]),
   ),
+  animeStatement('schema:character', driver.id),
   animeStatement('schema:character', animeCharacter.id),
   ...filmStills.map(({ id, title }, index) =>
     animeStatement('rezics:galleryImage', id, [
@@ -279,7 +294,6 @@ special.descriptions = {
   en: 'During the observatory’s summer closure, the night bus driver finds an unstamped letter on the last seat and spends a single shift looking for its owner.',
 };
 special.aliases = { en: ['The Last Seat'] };
-special.relationCounts['wdt:P725'] = filmCastSize;
 special.sourceRecords = [
   { name: 'Blue Hour film programme', url: 'https://blue-hour.example/observatory/letter', licence: { id: 'CC0-1.0' } },
 ];
@@ -289,11 +303,14 @@ const people = [
   subject(animeWriter.id, 'schema:Person', animeWriter.label),
   subject(animeComposer.id, 'schema:Person', animeComposer.label),
   subject(animeVoice.id, 'schema:Person', animeVoice.label),
+  subject(dubbedVoice.id, 'schema:Person', dubbedVoice.label),
+  subject(actor.id, 'schema:Person', actor.label),
   subject(animeStudio.id, 'schema:Organization', animeStudio.label),
 ];
 const characters = [
   subject(animeCharacter.id, 'wd:Q95074', animeCharacter.label),
   subject(animeFriend.id, 'wd:Q95074', animeFriend.label),
+  subject(driver.id, 'wd:Q95074', driver.label),
 ];
 characters[0]!.descriptions = {
   en: 'An apprentice observer who knows every path up the hill and is learning to ask for help.',
@@ -303,6 +320,7 @@ const concepts = [
   subject(animeId(22), 'skos:Concept', 'Coming of age'),
   subject(animeId(23), 'skos:Concept', 'Astronomy'),
   subject(animeId(24), 'skos:Concept', 'Animated feature'),
+  subject(animeId(25), 'skos:Concept', 'Live-action prologue'),
 ];
 export const animeSubjects = [
   series,
@@ -314,6 +332,12 @@ export const animeSubjects = [
   ...characters,
   ...concepts,
 ];
+for (const item of animeSubjects)
+  item.relationCounts = Object.fromEntries(
+    Object.entries(item.statements)
+      .filter(([property]) => animeRelease.properties[property]!.datatype === 'wikibase-item')
+      .map(([property, rows]) => [property, rows.length]),
+  );
 export const animeSubjectMap = new Map(animeSubjects.map((item) => [item.id, item]));
 export const isAnimeShowcase = (id: string | undefined): id is string => id !== undefined && animeSubjectMap.has(id);
 

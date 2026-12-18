@@ -1,8 +1,6 @@
 import {
   PAGE_GLOBAL_CONTEXT,
   definedViews,
-  planReads,
-  platformRegistry,
   profileDigest,
   resolveView,
   type PageContinuation,
@@ -17,6 +15,7 @@ import { literaryReaderType } from '../../features/catalogue/literary-reader/mod
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { CommunityKind } from '../../features/pages/subject-community';
 import type { FakeRoute } from '../fake-modules';
+import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import { bookFollowRoutes } from './book-follows';
 import {
   classicBookDefinitions,
@@ -51,6 +50,7 @@ import { recordedBookState } from './library-entry-states';
 
 const profile = profileJson as PresentationProfile;
 const { digest, release } = classicBookDefinitions;
+const showcasePlan = createShowcaseSubjectPlan(release, digest);
 const freshness = { consistency: 'eventual', target_seconds: 10, caught_up: true };
 const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
 
@@ -468,10 +468,11 @@ type PageInput = {
   target: { subject?: string; view?: View; realm?: string; reviewQuery?: SubjectReviewQuery };
   languages?: string[];
   continuation?: PageContinuation;
+  stream?: string;
 };
 
 export async function classicBookPage(
-  { target, languages, continuation }: PageInput,
+  { target, languages, continuation, stream }: PageInput,
   locale = languages?.[0] ?? 'en',
   member = false,
 ) {
@@ -486,33 +487,25 @@ export async function classicBookPage(
   const context: NonNullable<SubjectPageData['context']> = target.realm
     ? { id: target.realm, population: { kind: 'realm', id: target.realm, title: 'World Literature' } }
     : { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' } };
-  const plan = planReads(platformRegistry, resolved.document, {
-    subject: id,
-    context,
-    ...(view === 'overview' && literaryReaderType(type, template.bases) ? { literaryReviewPreview: true } : {}),
-    ...(continuation ? { continuation } : {}),
-    ...(target.reviewQuery ? { reviewQuery: target.reviewQuery } : {}),
-  });
-  const selected = continuation ? plan.nodes[continuation.node] : undefined;
+  const { document, plan, directions, streams, selected } = showcasePlan(
+    read.subject,
+    view,
+    resolved.document,
+    {
+      subject: id,
+      context,
+      ...(view === 'overview' && literaryReaderType(type, template.bases) ? { literaryReviewPreview: true } : {}),
+      ...(continuation ? { continuation } : {}),
+      ...(target.reviewQuery ? { reviewQuery: target.reviewQuery } : {}),
+    },
+    stream,
+  );
   const reads: SubjectPageData['reads'] = {};
-  type Direction = NonNullable<NonNullable<SubjectPageData['catalogue']>['directions']>[number];
-  const directions = new Map<string, Direction>();
   for (const [key, descriptor] of Object.entries(plan.reads)) {
     if (descriptor.kind === 'subject') {
       reads[key] = { status: 200, body: read };
     } else if (descriptor.kind === 'links' || descriptor.kind === 'relations') {
       const inverse = descriptor.kind === 'links';
-      const direction = inverse ? 'inverse' : 'forward';
-      directions.set(`${descriptor.property}:${direction}`, {
-        state: 'admitted',
-        property: descriptor.property,
-        direction,
-        inverse: release.properties[descriptor.property]?.relation?.inverse ?? null,
-        sourceTypes: [],
-        targetTypes: [],
-        release: digest,
-        qualifiers: [],
-      });
       reads[key] =
         selected && selected !== key
           ? { status: 204, body: null }
@@ -544,9 +537,10 @@ export async function classicBookPage(
     context,
     profile: profileDigest(profile),
     template: { scope: resolved.scope, key: resolved.key },
-    document: resolved.document,
+    document,
+    streams,
     views: definedViews(profile, template),
-    catalogue: { state: 'released', type, digest, definitions: release, directions: [...directions.values()] },
+    catalogue: { state: 'released', type, digest, definitions: release, directions },
     reads,
     ...(continuation ? { continuation } : {}),
   } satisfies SubjectPageData;

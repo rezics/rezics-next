@@ -1,9 +1,14 @@
 import type { SoftwareDemoPresentation } from '../../../features/catalogue/software-overview/demo-presentation';
-import { fieldnotes, fieldnotesCurrent, fieldnotesWebsite } from '../../../kernel/fake/software-showcase';
+import {
+  fieldnotes,
+  fieldnotesCurrent,
+  fieldnotesDeveloper,
+  fieldnotesWebsite,
+} from '../../../kernel/fake/software-showcase';
 
 export const fieldnotesPresentation = {
   subject: fieldnotes.id,
-  developer: 'Tidemark Workshop',
+  developer: fieldnotesDeveloper.label,
   subtitle: 'Field notes worth keeping',
   installation: {
     href: '/media/software-fieldnotes-demo/fieldnotes-install.txt',

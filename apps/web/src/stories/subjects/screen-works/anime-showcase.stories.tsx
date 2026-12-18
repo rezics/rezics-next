@@ -376,7 +376,19 @@ export const FilmInteractions: Story = {
 
 export const FilmGallery: Story = { render: () => <AnimeStory entry="film" view="gallery" /> };
 export const FilmDetails: Story = { render: () => <AnimeStory entry="film" view="details" /> };
-export const FilmCredits: Story = { render: () => <AnimeStory entry="film" view="credits" /> };
+export const FilmCredits: Story = {
+  render: () => <AnimeStory entry="film" view="credits" />,
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const voice = await canvas.findByRole('region', { name: animeCharacter.label });
+    await expect(within(voice).getAllByRole('link', { name: animeCharacter.label })).toHaveLength(1);
+    await expect(within(voice).getByRole('link', { name: 'Hana Mori' })).toBeVisible();
+    await expect(within(voice).getByRole('link', { name: 'Mara Hart' })).toBeVisible();
+    await expect(voice).toHaveTextContent('M. Hart');
+    const actor = canvas.getByRole('region', { name: 'The night bus driver' });
+    await expect(within(actor).getByRole('link', { name: 'Kota Fujii' })).toBeVisible();
+  },
+};
 export const CoverWithheld: Story = {
   render: () => <AnimeStory entry="film" member={false} scenario="withheld-cover" />,
   async play({ canvasElement }) {

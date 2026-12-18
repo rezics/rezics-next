@@ -64,8 +64,8 @@ test('the application projects three screenshots, the exact current edition and 
       fieldnotesCurrent.label,
       'Fieldnotes Ridge Walk',
     ]);
-  expect(page.views).toEqual(expect.arrayContaining(['gallery', 'releases', 'details']));
-  expect(page.template.scope).toBe('generic');
+  expect(page.views).toEqual(expect.arrayContaining(['gallery', 'credits', 'releases', 'details']));
+  expect(page.template).toMatchObject({ scope: 'type', key: 'schema:SoftwareApplication' });
   expect(reading.title.text).toBe(fieldnotes.label);
   expect(reading.description.text).toContain(fieldnotesExcerpt);
   expect(reading.website).toBe(fieldnotesWebsite);

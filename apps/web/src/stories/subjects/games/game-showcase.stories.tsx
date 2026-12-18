@@ -345,6 +345,20 @@ export const LightingKit: Story = {
 };
 
 export const ArtworkConsent: Story = { args: { artwork: 'blur' } };
+export const Credits: Story = {
+  args: { view: 'credits' },
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('heading', { name: 'Dialogue adaptation' })).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: 'Level design' })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: /The Night Ferry/ })).toHaveAttribute(
+      'href',
+      expect.stringContaining(gameId(62)),
+    );
+    const voice = canvas.getByRole('region', { name: 'Iona, the lighthouse keeper' });
+    await expect(within(voice).getByRole('link', { name: 'Sam Rivera' })).toBeVisible();
+  },
+};
 export const Gallery: Story = { args: { view: 'gallery' } };
 export const GalleryFailure: Story = { args: { view: 'gallery', state: 'gallery-failure' } };
 export const Requirements: Story = { args: { view: 'requirements' } };
