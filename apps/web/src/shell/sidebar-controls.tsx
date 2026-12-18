@@ -1,7 +1,7 @@
 import { createContext, useContext, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
-import { PanelLeftPlus, Star } from 'lucide-react';
+import { ListPlus, Star } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { defaultSidebar, publicDirectory, sectionTitle, subscription, toggleKey } from './sidebar-model';
 import type { SidebarSettings } from './sidebar-settings';
@@ -65,7 +65,7 @@ export function SidebarItemActions({ kind, id }: { kind: string; id: string }) {
             <Button type="button" variant="ghost" size="icon-sm" title={m.sidebar_add()} aria-label={m.sidebar_add()} />
           }
         >
-          <PanelLeftPlus aria-hidden />
+          <ListPlus aria-hidden />
         </DialogTrigger>
         <DialogContent className="max-h-[85dvh] overflow-auto">
           <DialogTitle>{m.sidebar_add()}</DialogTitle>
