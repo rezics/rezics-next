@@ -43,7 +43,11 @@ import {
   CommandUnavailableError,
   requireAccessDeadline,
 } from '../access/unavailable.ts';
-import { createCataloguePageMetadataReader, type CataloguePageMetadata } from './catalogue-page-metadata/index.ts';
+import {
+  catalogueDetailsMetadata,
+  createCataloguePageMetadataReader,
+  type CataloguePageMetadata,
+} from './catalogue-page-metadata/index.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError, type FieldError } from '../http/problem-error.ts';
 import { SESSION_HEADER } from '../http/request.ts';
@@ -1451,7 +1455,10 @@ async function readConfiguredPage(
       : [];
   const plannedDocuments = documentRead(resolved.document, subject?.id ?? null, properties, selected?.context.id);
   const pageCatalogue = subject
-    ? application.cataloguePageMetadata(definitionRelease?.release, definitionRelease?.digest, subject.type)
+    ? (application.cataloguePageMetadata(definitionRelease?.release, definitionRelease?.digest, subject.type) ??
+      ('subject' in target && target.view === 'details'
+        ? catalogueDetailsMetadata(definitionRelease?.release, definitionRelease?.digest, subject.type)
+        : undefined))
     : undefined;
   const identityOverlay =
     subject && definitionRelease?.release

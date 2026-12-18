@@ -21,6 +21,9 @@ classes:
     exact_mappings:
       - wd:Q219239
     slots:
+      - background
+      - history
+      - culturalImpact
       - furtherReading
       - furtherReadingUrl
       - descriptiveLink

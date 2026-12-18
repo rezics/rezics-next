@@ -20,6 +20,9 @@ classes:
     class_uri: skos:Concept
     description: A classification concept, optionally standing for a subject through its focus.
     slots:
+      - background
+      - history
+      - culturalImpact
       - furtherReading
       - furtherReadingUrl
       - descriptiveLink
@@ -33,6 +36,9 @@ classes:
       schema_org_type: https://schema.org/DefinedTerm
   ConceptScheme:
     slots:
+      - background
+      - history
+      - culturalImpact
       - furtherReading
       - furtherReadingUrl
       - descriptiveLink

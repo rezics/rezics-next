@@ -43,6 +43,7 @@ import {
   initialAuthoredState,
   type AuthoredDraft,
 } from './authored-field-state';
+import { encyclopediaProperty } from './encyclopedia-sections';
 import { AuthoredFieldNavigation } from './authored-field-navigation';
 import {
   authoredProperties,
@@ -476,6 +477,9 @@ function AuthoredFieldLive({
     void refresh(requestedProperty.current, false, true);
   }, [visible]);
   const property = current?.property ?? requestedProperty.current;
+  const sectionHelp = encyclopediaProperty(property)
+    ? pageText(current?.release.properties[property]?.descriptions, locale)
+    : undefined;
   const draft = drafts[property];
   const currentDraft = useRef(draft);
   currentDraft.current = draft;
@@ -1153,6 +1157,7 @@ function AuthoredFieldLive({
                 </SelectGroup>
               </SelectContent>
             </Select>
+            {sectionHelp?.text && <FieldDescription lang={sectionHelp.lang}>{sectionHelp.text}</FieldDescription>}
           </Field>
           {draft && failure !== 'denied' && (
             <ProfileSections

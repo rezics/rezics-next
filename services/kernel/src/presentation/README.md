@@ -243,6 +243,12 @@ retained projection uses a detached copy. Neither the selected Subject nor its f
 visibility, language or viewer state enters these two slots. A changed or unverified release
 always computes its own projection. Repeated requests still pay to clone the returned closure.
 
+For a Subject without a specialist projection, Details supplies only its exact released Type and
+up to 96 directly admitted property definitions from the same release. Copy this bounded field list
+per request. It adds no inverse directory or Type scan. Other views keep their existing projection.
+The ordinary viewer check supplies proposal advice. MoreStatements selects the disclosed documents
+for each populated section under the [shared body limit](../../../../packages/composition/README.md#dependent-document-bodies).
+
 [Character pages](page-application.ts) share appearance age, identity and relationship admission
 by verified immutable release object. Verify the digest each time. Compute unverified definitions
 directly. Keep labels, unavailable lists, credits, citations, access and rendered pages per visit.

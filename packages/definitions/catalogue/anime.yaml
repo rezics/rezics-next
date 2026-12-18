@@ -28,6 +28,9 @@ classes:
       animeReleaseContains. Credits and publication facts describe this release only and are never
       copied from its work. Source-record version is not a cut or edition designation.
     slots:
+      - background
+      - history
+      - culturalImpact
       - furtherReading
       - furtherReadingUrl
       - descriptiveLink
@@ -69,6 +72,9 @@ classes:
       An independently identified catalogue file. Its hashes and technical facts describe the file record only;
       they do not establish possession, download permission, playback or watched progress.
     slots:
+      - background
+      - history
+      - culturalImpact
       - furtherReading
       - furtherReadingUrl
       - descriptiveLink
@@ -189,6 +195,8 @@ classes:
       - voiceActor
       - contributor
       - character
+      - narrativeLocation
+      - awardReceived
       - genre
       - keywords
       - partOfSeries

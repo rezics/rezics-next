@@ -108,6 +108,14 @@ Storybook includes one-result pages and an illustrative directory of 240 results
 
 ## Browser flow: original licensed catalogue text
 
+From Subject Details, open the authored field chooser or start from Background, History or Cultural
+impact. A section entry opens its own document field. The chooser keeps the synopsis first when one
+is supported. The public return preserves the originating Details page and any selected section.
+A Realm or non-Global reading offers an explicit fresh Global visit that keeps the return address
+and requested field. The editor checks the active Type before offering a proposal. The
+[section definitions](../packages/definitions/README.md#subject-reading-and-citations) distinguish
+these accounts from a synopsis or a personal review.
+
 The authenticated Subject authored visit reads the current public selected document independently from native
 proposal and editorial action observations. A person composes original text for an admitted document property and
 language, supplies its licence and citations, previews the safe document rendering, and reviews the exact intended

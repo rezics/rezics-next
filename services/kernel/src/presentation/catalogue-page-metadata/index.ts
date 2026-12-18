@@ -1,5 +1,6 @@
 export {
   cataloguePageMetadata,
+  catalogueDetailsMetadata,
   createCataloguePageMetadataReader,
   peopleProducerTypeAdmitted,
   type CataloguePageDefinitions,

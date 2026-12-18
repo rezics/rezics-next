@@ -1,6 +1,6 @@
 import type { CandidateWork } from '../../subject/candidate-lifetime';
 import type { KernelClient, SubjectRead } from '@rezics/client';
-import { pickLanguage, pickText } from '@rezics/composition';
+import { pageDocumentReferences, pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { checkStatementInput, type Violation } from '@rezics/definitions/validate';
 import {
@@ -18,8 +18,7 @@ import {
   type CandidateRead,
   type CandidateViewerActions,
 } from '../../subject/candidates';
-import { originalLanguage } from '../../subject/language';
-import { bestRank, isRecord } from '../pages/shared';
+import { isRecord } from '../pages/shared';
 import { readCorrectionActions, type ProposalResult, type StatementInput } from './statement-editor';
 import { authoredProperties } from './authored-properties';
 import {
@@ -205,22 +204,11 @@ export async function readAuthoredField(
     const fields = authoredProperties(release, current.data.subject.type);
     const property = address.property ?? fields[0] ?? '';
     if (property && !fields.includes(property)) return candidateFailure(400);
-    const selected = bestRank(current.data.subject.statements[property] ?? []) as Statement[];
-    const language = pickLanguage(
-      selected.flatMap((statement) => {
-        const content = statement.value.type === 'value' ? statement.value.content : null;
-        return isRecord(content) && typeof content.language === 'string' ? [content.language] : [];
-      }),
-      locale,
-      originalLanguage(current.data.subject),
-    );
-    let statement =
-      selected.find(
-        (statement) =>
-          statement.value.type === 'value' &&
-          isRecord(statement.value.content) &&
-          statement.value.content.language === language,
-      ) ?? null;
+    // Resolve the same rank, language and candidate tie as the public Details reader.
+    const reference = pageDocumentReferences(current.data.subject, [property], locale)[0];
+    let statement: Statement | null = reference
+      ? (current.data.subject.statements[property]?.find((row) => row.id === reference.candidate) ?? null)
+      : null;
     if (inspection) {
       const exact = inspectSelectedSynopsisRead(inspection, current.data.selectedSynopsis, current.data);
       const kind = authoredInspectionKind(exact);

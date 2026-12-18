@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.27"
+    "version": "1.0.28"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -36,10 +36,13 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:modelInFamily",
         "rezics:softwareLicense",
         "schema:abstract",
@@ -103,9 +106,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "schema:abstract",
         "schema:alternateName",
         "schema:image",
@@ -156,11 +162,14 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
         "rezics:hasFile",
+        "rezics:history",
         "rezics:releaseOfAIModel",
         "rezics:softwareLicense",
         "rezics:versionLabel",
@@ -231,16 +240,19 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
         "rezics:expansionCounterpart",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:sameCharacters",
         "rezics:sameSetting",
         "rezics:sideStoryOf",
@@ -347,10 +359,12 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
@@ -359,6 +373,7 @@
         "rezics:furtherReadingUrl",
         "rezics:galleryImage",
         "rezics:galleryVideo",
+        "rezics:history",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -464,17 +479,20 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:codec",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
         "rezics:expansionCounterpart",
         "rezics:fileQuality",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:releaseGroup",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -547,10 +565,12 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
@@ -559,6 +579,7 @@
         "rezics:furtherReadingUrl",
         "rezics:galleryImage",
         "rezics:galleryVideo",
+        "rezics:history",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -590,6 +611,7 @@
         "schema:url",
         "wdt:P155",
         "wdt:P161",
+        "wdt:P166",
         "wdt:P178",
         "wdt:P179",
         "wdt:P361",
@@ -598,6 +620,7 @@
         "wdt:P6942",
         "wdt:P725",
         "wdt:P7937",
+        "wdt:P840",
         "wdt:P973"
       ],
       "facets": [
@@ -666,10 +689,12 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
@@ -678,6 +703,7 @@
         "rezics:furtherReadingUrl",
         "rezics:galleryImage",
         "rezics:galleryVideo",
+        "rezics:history",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -786,10 +812,12 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
@@ -798,6 +826,7 @@
         "rezics:furtherReadingUrl",
         "rezics:galleryImage",
         "rezics:galleryVideo",
+        "rezics:history",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -1317,6 +1346,8 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:elementCharacter",
         "rezics:elementKind",
@@ -1326,6 +1357,7 @@
         "rezics:furtherReadingUrl",
         "rezics:galleryImage",
         "rezics:galleryVideo",
+        "rezics:history",
         "rezics:partOfElement",
         "rezics:usesElement",
         "schema:abstract",
@@ -1387,12 +1419,14 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:compatibleWith",
         "rezics:conflictsWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
@@ -1402,6 +1436,7 @@
         "rezics:galleryImage",
         "rezics:galleryVideo",
         "rezics:hasFile",
+        "rezics:history",
         "rezics:includesAsset",
         "rezics:includesPackage",
         "rezics:licenseName",
@@ -1511,12 +1546,14 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:compatibleWith",
         "rezics:conflictsWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
@@ -1526,6 +1563,7 @@
         "rezics:galleryImage",
         "rezics:galleryVideo",
         "rezics:hasFile",
+        "rezics:history",
         "rezics:includesAsset",
         "rezics:includesPackage",
         "rezics:licenseName",
@@ -1639,16 +1677,19 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
         "rezics:expansionCounterpart",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:sameCharacters",
         "rezics:sameSetting",
         "rezics:sideStoryOf",
@@ -1682,6 +1723,7 @@
         "wdt:P178",
         "wdt:P179",
         "wdt:P361",
+        "wdt:P437",
         "wdt:P58",
         "wdt:P648",
         "wdt:P725",
@@ -1754,16 +1796,19 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
         "rezics:expansionCounterpart",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -1790,11 +1835,13 @@
         "schema:url",
         "schema:wordCount",
         "wdt:P155",
+        "wdt:P166",
         "wdt:P179",
         "wdt:P361",
         "wdt:P5732",
         "wdt:P648",
         "wdt:P7937",
+        "wdt:P840",
         "wdt:P973"
       ],
       "facets": [
@@ -1856,12 +1903,15 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
         "rezics:characterAge",
         "rezics:characterBirthday",
         "rezics:characterRival",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:relatedCharacterIdentity",
         "schema:abstract",
         "schema:alternateName",
@@ -1927,9 +1977,12 @@
       ],
       "properties": [
         "foaf:focus",
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "schema:abstract",
         "schema:image",
         "schema:name",
@@ -1978,9 +2031,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "schema:image",
         "schema:name",
         "schema:sameAs",
@@ -2023,9 +2079,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "schema:containedInPlace",
         "schema:image",
         "schema:name",
@@ -2070,9 +2129,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "schema:containedInPlace",
         "schema:image",
         "schema:name",
@@ -2117,9 +2179,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "schema:containedInPlace",
         "schema:image",
         "schema:name",
@@ -2162,9 +2227,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "schema:image",
         "schema:name",
         "schema:sameAs",
@@ -2196,9 +2264,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "schema:endDate",
         "schema:image",
         "schema:location",
@@ -2243,9 +2314,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "schema:image",
         "schema:name",
         "schema:sameAs",
@@ -2289,9 +2363,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:penNameOf",
         "schema:abstract",
         "schema:image",
@@ -2341,9 +2418,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:penNameOf",
         "schema:abstract",
         "schema:birthDate",
@@ -2396,9 +2476,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "schema:containedInPlace",
         "schema:image",
         "schema:name",
@@ -2441,9 +2524,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:operatedBy",
         "schema:abstract",
         "schema:alternateName",
@@ -2491,9 +2577,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:penNameOf",
         "schema:abstract",
         "schema:image",
@@ -2545,15 +2634,18 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
         "rezics:expansionCounterpart",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:sameCharacters",
         "rezics:sameSetting",
         "rezics:sideStoryOf",
@@ -2619,10 +2711,12 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
@@ -2633,6 +2727,7 @@
         "rezics:galleryVideo",
         "rezics:gamePlayUrl",
         "rezics:gameStoreUrl",
+        "rezics:history",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -2739,10 +2834,12 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
@@ -2751,6 +2848,7 @@
         "rezics:furtherReadingUrl",
         "rezics:galleryImage",
         "rezics:galleryVideo",
+        "rezics:history",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -2845,6 +2943,8 @@
       "mappings": [],
       "bases": [],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editorialNote",
         "rezics:furtherReading",
@@ -2853,6 +2953,7 @@
         "rezics:gamePlayUrl",
         "rezics:gameRecommendedSystemRequirements",
         "rezics:gameStoreUrl",
+        "rezics:history",
         "rezics:releaseSupersedes",
         "schema:alternateName",
         "schema:author",
@@ -2948,16 +3049,19 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
         "rezics:expansionCounterpart",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:sameCharacters",
         "rezics:sameSetting",
         "rezics:sideStoryOf",
@@ -3050,16 +3154,19 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
         "rezics:expansionCounterpart",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -3148,9 +3255,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "schema:image",
         "schema:name",
         "schema:sameAs",
@@ -3192,9 +3302,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "schema:endDate",
         "schema:image",
         "schema:location",
@@ -3241,9 +3354,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "schema:containedInPlace",
         "schema:image",
         "schema:name",
@@ -3288,10 +3404,13 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "schema:abstract",
         "schema:author",
         "schema:cookTime",
@@ -3364,16 +3483,19 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
         "rezics:expansionCounterpart",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -3454,16 +3576,19 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
         "rezics:expansionCounterpart",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -3530,7 +3655,9 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
         "rezics:clientOf",
+        "rezics:culturalImpact",
         "rezics:currentSoftwareRelease",
         "rezics:distributedOn",
         "rezics:editorialNote",
@@ -3538,6 +3665,7 @@
         "rezics:furtherReadingUrl",
         "rezics:galleryImage",
         "rezics:galleryVideo",
+        "rezics:history",
         "rezics:softwareLicense",
         "schema:author",
         "schema:contributor",
@@ -3596,10 +3724,13 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:releaseOfSoftware",
         "rezics:softwareLicense",
         "schema:author",
@@ -3657,10 +3788,12 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
@@ -3671,6 +3804,7 @@
         "rezics:galleryVideo",
         "rezics:gamePlayUrl",
         "rezics:gameStoreUrl",
+        "rezics:history",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -3771,16 +3905,19 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
         "rezics:expansionCounterpart",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -3859,16 +3996,19 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
         "rezics:expansionCounterpart",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:sameCharacters",
         "rezics:sameSetting",
         "rezics:sideStoryOf",
@@ -3947,16 +4087,19 @@
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
+        "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
         "rezics:distributedOn",
         "rezics:editionCounterpart",
         "rezics:editorialNote",
         "rezics:expansionCounterpart",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "rezics:sameCharacters",
         "rezics:sameSetting",
         "rezics:sideStoryOf",
@@ -4037,9 +4180,12 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:background",
+        "rezics:culturalImpact",
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:history",
         "schema:about",
         "schema:abstract",
         "schema:actor",
@@ -9949,6 +10095,103 @@
         "zh-Hant": "被署名為這部作品或出版物作者的個人或組織。"
       }
     },
+    "wdt:P166": {
+      "iri": "http://www.wikidata.org/prop/direct/P166",
+      "labels": {
+        "de": "Auszeichnung",
+        "en": "Award received",
+        "es": "Premio recibido",
+        "fr": "Distinction reçue",
+        "ja": "受賞歴",
+        "ko": "수상 내역",
+        "zh-Hans": "所获奖项",
+        "zh-Hant": "所獲獎項"
+      },
+      "mappings": [
+        "wd:P166"
+      ],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "wdt:P585"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "rezics:awardedTo",
+        "inverseLabels": {
+          "de": "Preisträger",
+          "en": "Award recipients",
+          "es": "Galardonados",
+          "fr": "Lauréats",
+          "ja": "受賞対象",
+          "ko": "수상 대상",
+          "zh-Hans": "获奖对象",
+          "zh-Hant": "獲獎對象"
+        }
+      },
+      "targets": [
+        "skos:Concept"
+      ],
+      "descriptions": {
+        "de": "Eine Auszeichnung für diesen Eintrag. Ergänze das Datum, falls es bekannt ist.",
+        "en": "A distinction this subject received. Include the date when known.",
+        "es": "Distinción otorgada a este tema. Añade la fecha si se conoce.",
+        "fr": "Distinction décernée à ce sujet. Indiquez la date si elle est connue.",
+        "ja": "この項目の対象が受けた賞です。判明していれば受賞日も記載します。",
+        "ko": "이 항목의 대상이 받은 상입니다. 수상일을 알면 함께 기재합니다.",
+        "zh-Hans": "本条目所指对象获得的奖项。已知获奖日期时请一并填写。",
+        "zh-Hant": "本條目所指對象獲得的獎項。已知獲獎日期時請一併填寫。"
+      }
+    },
+    "rezics:background": {
+      "iri": "https://rezics.com/vocab/background",
+      "labels": {
+        "de": "Hintergrund",
+        "en": "Background",
+        "es": "Contexto",
+        "fr": "Contexte",
+        "ja": "背景",
+        "ko": "배경",
+        "zh-Hans": "背景",
+        "zh-Hant": "背景"
+      },
+      "mappings": [],
+      "datatype": "document",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "language",
+          "document"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$"
+          },
+          "document": {
+            "type": "object"
+          }
+        }
+      },
+      "descriptions": {
+        "de": "Beschreibe die Entstehung oder den Ursprung und nenne die Quellen.",
+        "en": "Explain how the subject originated or was created, citing sources.",
+        "es": "Explica el origen o la creación del tema y cita las fuentes.",
+        "fr": "Présentez les origines ou la création du sujet en citant vos sources.",
+        "ja": "成立の経緯や創作の背景を、出典を示して説明します。",
+        "ko": "기원이나 창작 배경을 출처와 함께 설명합니다.",
+        "zh-Hans": "介绍起源或创作背景，并注明出处。",
+        "zh-Hant": "介紹起源或創作背景，並註明出處。"
+      }
+    },
     "rezics:bangumiLegacyVersion": {
       "iri": "https://rezics.com/vocab/bangumiLegacyVersion",
       "labels": {
@@ -10817,6 +11060,50 @@
         "ko": "같은 프랜차이즈에 속한 다른 매체의 작품입니다. 어느 쪽이 원작인지는 이 연결만으로 정하지 않습니다.",
         "zh-Hans": "同一系列企划中不同媒介的作品；此关联本身不判定改编方向。",
         "zh-Hant": "同一系列企劃中採用其他媒介的作品；這項關聯本身不表示改編方向。"
+      }
+    },
+    "rezics:culturalImpact": {
+      "iri": "https://rezics.com/vocab/culturalImpact",
+      "labels": {
+        "de": "Kultureller Einfluss",
+        "en": "Cultural impact",
+        "es": "Impacto cultural",
+        "fr": "Impact culturel",
+        "ja": "文化的影響",
+        "ko": "문화적 영향",
+        "zh-Hans": "文化影响",
+        "zh-Hant": "文化影響"
+      },
+      "mappings": [],
+      "datatype": "document",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "language",
+          "document"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$"
+          },
+          "document": {
+            "type": "object"
+          }
+        }
+      },
+      "descriptions": {
+        "de": "Beschreibe die Rezeption und den Einfluss anhand von Quellen.",
+        "en": "Describe documented reception and influence with references.",
+        "es": "Describe su recepción e influencia con referencias.",
+        "fr": "Décrivez son accueil et son influence en citant vos sources.",
+        "ja": "どのように受け止められ、どんな影響を与えたかを、出典を示して説明します。",
+        "ko": "어떤 반응과 영향을 이끌어 냈는지 출처와 함께 설명합니다.",
+        "zh-Hans": "根据资料介绍各界反响及后续影响，并注明出处。",
+        "zh-Hant": "根據資料介紹各界反響及後續影響，並註明出處。"
       }
     },
     "schema:dateModified": {
@@ -11854,6 +12141,50 @@
         "zh-Hant": "原樣保存校驗演算法的來源代碼，未知代碼也保留以供審查。"
       }
     },
+    "rezics:history": {
+      "iri": "https://rezics.com/vocab/history",
+      "labels": {
+        "de": "Geschichte",
+        "en": "History",
+        "es": "Historia",
+        "fr": "Histoire",
+        "ja": "沿革",
+        "ko": "역사",
+        "zh-Hans": "历史",
+        "zh-Hant": "歷史"
+      },
+      "mappings": [],
+      "datatype": "document",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "language",
+          "document"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$"
+          },
+          "document": {
+            "type": "object"
+          }
+        }
+      },
+      "descriptions": {
+        "de": "Beschreibe die Entwicklung im Lauf der Zeit und nenne die Quellen.",
+        "en": "Trace the subject’s development over time, citing sources.",
+        "es": "Describe su evolución a lo largo del tiempo y cita las fuentes.",
+        "fr": "Retracez son évolution dans le temps en citant vos sources.",
+        "ja": "時代とともにどう変化したかを、出典を示して説明します。",
+        "ko": "시간에 따라 어떻게 변화했는지 출처와 함께 설명합니다.",
+        "zh-Hans": "梳理发展历程，并注明出处。",
+        "zh-Hant": "梳理發展歷程，並註明出處。"
+      }
+    },
     "schema:illustrator": {
       "iri": "http://schema.org/illustrator",
       "labels": {
@@ -12608,6 +12939,59 @@
         "zh-Hant": "將來源中的標題或名稱以帶語言文字提出的陳述，不會自動採用為顯示標籤。"
       }
     },
+    "wdt:P840": {
+      "iri": "http://www.wikidata.org/prop/direct/P840",
+      "labels": {
+        "de": "Handlungsort",
+        "en": "Narrative location",
+        "es": "Lugar de la acción",
+        "fr": "Lieu de l’action",
+        "ja": "物語の舞台",
+        "ko": "작품의 배경 장소",
+        "zh-Hans": "故事发生地",
+        "zh-Hant": "故事發生地"
+      },
+      "mappings": [
+        "wd:P840"
+      ],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:spoilerLevel"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "world",
+        "order": "name",
+        "inverse": "rezics:settingOf",
+        "inverseLabels": {
+          "de": "Werke mit diesem Handlungsort",
+          "en": "Works set here",
+          "es": "Obras ambientadas aquí",
+          "fr": "Œuvres situées ici",
+          "ja": "この場所を舞台にした作品",
+          "ko": "이곳을 배경으로 한 작품",
+          "zh-Hans": "以此地为背景的作品",
+          "zh-Hant": "以此地為背景的作品"
+        }
+      },
+      "targets": [
+        "schema:Place"
+      ],
+      "descriptions": {
+        "de": "Ein realer oder fiktiver Ort, an dem die Handlung spielt.",
+        "en": "A real or fictional place where the story takes place.",
+        "es": "Lugar real o ficticio donde transcurre la historia.",
+        "fr": "Lieu réel ou imaginaire où se déroule le récit.",
+        "ja": "物語の舞台となる実在または架空の場所です。",
+        "ko": "이야기의 배경이 되는 실제 또는 가상의 장소입니다.",
+        "zh-Hans": "故事发生的真实或虚构地点。",
+        "zh-Hant": "故事發生的真實或虛構地點。"
+      }
+    },
     "rezics:note": {
       "iri": "https://rezics.com/vocab/note",
       "labels": {
@@ -13002,6 +13386,79 @@
         "ko": "이 플랫폼에서 공개하는 상품 식별자입니다.",
         "zh-Hans": "平台为商品分配的公开标识符。",
         "zh-Hant": "此平台為商品編定的公開識別碼。"
+      }
+    },
+    "wdt:P585": {
+      "iri": "http://www.wikidata.org/prop/direct/P585",
+      "labels": {
+        "de": "Datum der Verleihung",
+        "en": "Date of award",
+        "es": "Fecha del premio",
+        "fr": "Date de remise",
+        "ja": "受賞日",
+        "ko": "수상일",
+        "zh-Hans": "获奖日期",
+        "zh-Hant": "獲獎日期"
+      },
+      "mappings": [
+        "wd:P585"
+      ],
+      "datatype": "time",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "time",
+          "precision",
+          "calendarmodel"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "time": {
+            "type": "string",
+            "maxLength": 33,
+            "pattern": "^[+-][0-9]{4,16}-[0-9]{2}-[0-9]{2}T00:00:00Z$"
+          },
+          "precision": {
+            "enum": [
+              9,
+              10,
+              11
+            ]
+          },
+          "calendarmodel": {
+            "enum": [
+              "http://www.wikidata.org/entity/Q1985727",
+              "http://www.wikidata.org/entity/Q1985786"
+            ]
+          },
+          "timezone": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "before": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "descriptions": {
+        "de": "Zeitpunkt der Verleihung mit der Genauigkeit der Quelle.",
+        "en": "When the award was received, to the precision given by the source.",
+        "es": "Fecha en que se recibió el premio, con la precisión de la fuente.",
+        "fr": "Date de remise de la distinction, avec la précision donnée par la source.",
+        "ja": "出典からわかる範囲で記載する受賞の時期です。",
+        "ko": "출처에서 확인할 수 있는 범위까지 기록한 수상 날짜입니다.",
+        "zh-Hans": "按来源记载的精度填写获奖日期。",
+        "zh-Hant": "按來源記載的精度填寫獲獎日期。"
       }
     },
     "schema:position": {

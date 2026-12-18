@@ -67,6 +67,9 @@ classes:
       facets: keywords genre datePublished author illustrator voiceActor publisher contributor character partOfSeries inLanguage distributedOn
       schema_org_type: https://schema.org/PublicationVolume
     slots:
+      - background
+      - history
+      - culturalImpact
       - furtherReading
       - furtherReadingUrl
       - descriptiveLink

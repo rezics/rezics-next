@@ -4,6 +4,7 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { facetProperties } from '@rezics/filter';
 import {
   cataloguePageMetadata,
+  catalogueDetailsMetadata,
   createCataloguePageMetadataReader,
 } from '../../src/presentation/catalogue-page-metadata/index.ts';
 
@@ -96,6 +97,11 @@ test('released inheritance admits descendants while an unrelated type remains ou
   expect(descendant).toMatchObject({ state: 'released', type: 'ex:GameDescendant', digest });
   expect(descendant?.definitions?.types['schema:VideoGame']).toBeDefined();
   expect(cataloguePageMetadata(release, bundledDigest, 'ex:Unrelated')).toBeUndefined();
+  const details = catalogueDetailsMetadata(release, digest, 'ex:Unrelated');
+  expect(Object.keys(details?.definitions?.types ?? {})).toEqual(['ex:Unrelated']);
+  expect(Object.keys(details?.definitions?.properties ?? {})).toEqual(release.types['ex:Unrelated'].properties);
+  expect(details?.definitions?.properties['rezics:history']?.datatype).toBe('document');
+  expect(details?.directions).toEqual([]);
 });
 
 test('ordinary Book metadata reuses only the verified release selected by the current page', () => {

@@ -124,6 +124,9 @@ classes:
     abstract: true
     is_a: ReusableWork
     slots:
+      - background
+      - history
+      - culturalImpact
       - furtherReading
       - furtherReadingUrl
       - descriptiveLink
@@ -167,6 +170,9 @@ classes:
     class_uri: rezics:GameElement
     description: A named in-game object, ability or feature that can have several visual and audio representations.
     slots:
+      - background
+      - history
+      - culturalImpact
       - furtherReading
       - furtherReadingUrl
       - descriptiveLink

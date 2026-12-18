@@ -144,7 +144,7 @@ function AuthoredRoute(): ReactElement {
           returnHref={publicVisit.kind === 'origin' ? publicVisit.origin.returnHref : fallbackReturnHref}
           freshHref={
             publicVisit.kind === 'origin'
-              ? authoredGlobalVisitHref(location.pathname, id, locale, publicVisit.origin.returnHref)
+              ? authoredGlobalVisitHref(location.pathname, id, locale, publicVisit.origin.returnHref, property)
               : undefined
           }
           locale={locale}

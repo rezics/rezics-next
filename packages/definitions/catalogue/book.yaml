@@ -21,6 +21,9 @@ classes:
     exact_mappings:
       - wd:Q47461344
     slots:
+      - background
+      - history
+      - culturalImpact
       - furtherReading
       - furtherReadingUrl
       - descriptiveLink
@@ -32,6 +35,8 @@ classes:
       - illustrator
       - editor
       - character
+      - narrativeLocation
+      - awardReceived
       - abstract
       - openLibraryId
       - bangumiSubjectId
@@ -82,6 +87,9 @@ classes:
     exact_mappings:
       - wd:Q3331189
     slots:
+      - background
+      - history
+      - culturalImpact
       - furtherReading
       - furtherReadingUrl
       - descriptiveLink
@@ -104,6 +112,7 @@ classes:
       - publisher
       - datePublished
       - numberOfPages
+      - distributionFormat
       - inLanguage
       - translator
       - creativeWorkStatus

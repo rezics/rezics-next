@@ -1,3 +1,4 @@
+import { encyclopediaFieldForFragment, encyclopediaProperty, encyclopediaSections } from './encyclopedia-sections';
 import { candidateContext } from '../pages/visit-host-port';
 import { subjectVisitReturn } from '../pages/subject-visit-navigation';
 
@@ -42,9 +43,13 @@ function publicReturn(value: unknown, subject: string, locale: string): { href: 
     path[1] !== locale ||
     path[2] !== 'subjects' ||
     path[3] !== subject ||
-    path.length !== 5 ||
     !path[4] ||
-    url.hash !== '#connections' ||
+    !(
+      (path.length === 5 && url.hash === '#connections') ||
+      (path.length === 6 &&
+        path[5] === 'details' &&
+        (!url.hash || encyclopediaFieldForFragment(url.hash) !== undefined))
+    ) ||
     new Set(keys).size !== keys.length ||
     keys.some((key) => key !== 'realm') ||
     realms.length > 1 ||
@@ -79,22 +84,43 @@ function normalizeOrigin(value: unknown, subject: string, locale: string): Autho
   };
 }
 
+function compatibleProperty(returnHref: string, property: string | null): boolean {
+  if (property === null) return true;
+  const url = new URL(returnHref, localOrigin);
+  return (
+    encyclopediaProperty(property) &&
+    url.pathname.endsWith('/details') &&
+    (!url.hash || url.hash === encyclopediaSections[property])
+  );
+}
+
 /** Build the same closed public descriptor for the direct entry and collected contribution menu. */
-export function authoredPublicCorrectionHref(base: string, origin: AuthoredPublicOrigin): string {
+export function authoredPublicCorrectionHref(base: string, origin: AuthoredPublicOrigin, property?: string): string {
   const path = new URL(base, localOrigin);
   const admitted = normalizeOrigin(origin, origin.subject, origin.locale);
   if (!admitted || path.origin !== localOrigin || path.pathname.split('/')[1] !== origin.locale)
     return `${base}?origin=!`;
-  const href = `${base}?${new URLSearchParams({ origin: JSON.stringify(admitted) })}`;
+  if (!compatibleProperty(admitted.returnHref, property ?? null)) return `${base}?origin=!`;
+  const params = new URLSearchParams({ origin: JSON.stringify(admitted) });
+  if (property) params.set('property', property);
+  const href = `${base}?${params}`;
   const full = new URL(href, localOrigin);
   return authoredPublicIntentFits(`${full.pathname}${full.search}${full.hash}`) ? href : `${base}?origin=!`;
 }
 
 /** A deliberate fresh Global authored visit carries only the already admitted public return. */
-export function authoredGlobalVisitHref(base: string, subject: string, locale: string, returnHref: string): string {
+export function authoredGlobalVisitHref(
+  base: string,
+  subject: string,
+  locale: string,
+  returnHref: string,
+  property?: string,
+): string {
   const returned = publicReturn(returnHref, subject, locale);
-  if (!returned) return `${base}?publicReturn=!`;
-  const href = `${base}?${new URLSearchParams({ publicReturn: returned.href })}`;
+  if (!returned || !compatibleProperty(returned.href, property ?? null)) return `${base}?publicReturn=!`;
+  const params = new URLSearchParams({ publicReturn: returned.href });
+  if (property) params.set('property', property);
+  const href = `${base}?${params}`;
   const full = new URL(href, localOrigin);
   return authoredPublicIntentFits(`${full.pathname}${full.search}${full.hash}`) ? href : `${base}?publicReturn=!`;
 }
@@ -129,17 +155,22 @@ export function parseAuthoredPublicVisit(
     /%(?![0-9a-f]{2})/i.test(search) ||
     search.includes('#') ||
     new Set(keys).size !== keys.length ||
-    keys.length !== 1
+    hasOrigin === hasFreshReturn ||
+    keys.some((key) => key !== 'origin' && key !== 'publicReturn' && key !== 'property')
   )
     return { kind: 'invalid' };
   if (hasOrigin) {
     const raw = params.get('origin');
     if (!raw) return { kind: 'invalid' };
     const origin = parseOrigin(raw, subject, locale);
-    return origin ? { kind: 'origin', origin } : { kind: 'invalid' };
+    return origin && compatibleProperty(origin.returnHref, params.get('property'))
+      ? { kind: 'origin', origin }
+      : { kind: 'invalid' };
   }
   const returned = publicReturn(params.get('publicReturn'), subject, locale);
-  return returned ? { kind: 'fresh', returnHref: returned.href } : { kind: 'invalid' };
+  return returned && compatibleProperty(returned.href, params.get('property'))
+    ? { kind: 'fresh', returnHref: returned.href }
+    : { kind: 'invalid' };
 }
 
 export function authoredPublicVisitUnsupported(visit: AuthoredPublicVisit): boolean {
