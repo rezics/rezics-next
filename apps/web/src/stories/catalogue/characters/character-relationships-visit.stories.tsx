@@ -335,10 +335,16 @@ export const ConcealedAssociation: Story = {
   args: { scenario: 'spoiler' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('button', { name: m.character_relationships_spoiler_show() });
-    expect(canvas.queryByRole('link', { name: 'Spring work' })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.character_relationships_spoiler_show() }));
+    const toggle = await canvas.findByRole('button', { name: m.character_relationships_spoiler_show() });
+    await expect(toggle).toHaveAttribute('title', m.character_relationships_spoiler_show());
+    await expect(toggle).toBeEmptyDOMElement();
+    await expect(canvas.queryByRole('link', { name: 'Spring work' })).toBeNull();
+    await userEvent.click(toggle);
     await canvas.findByRole('link', { name: 'Spring work' });
+    await expect(toggle).toHaveAccessibleName(m.character_relationships_spoiler_hide());
+    await userEvent.click(toggle);
+    await expect(toggle).toHaveFocus();
+    await expect(canvas.queryByRole('link', { name: 'Spring work' })).toBeNull();
   },
 };
 export const WithheldTarget: Story = { args: { scenario: 'withheld' } };

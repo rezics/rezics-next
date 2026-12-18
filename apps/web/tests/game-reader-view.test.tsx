@@ -469,6 +469,7 @@ test('unsupported fields keep generic reading/correction and spoiler-qualified e
     expect(mounted.host.querySelector('[data-slot="game-edition-inspection"]')).toBeNull();
     expect(mounted.host.textContent).not.toContain('Trial 0.8');
     await mounted.click(m.thread_reveal_spoiler());
+    expect(mounted.host.querySelector('[data-slot="game-edition-inspection"]')).toBeNull();
     await mounted.render({ ...props, spoiler: 2 });
     expect(mounted.host.textContent).toContain(m.game_reader_retired());
     expect(mounted.host.querySelector('[data-game-current-assertion]')).toBeNull();

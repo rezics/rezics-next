@@ -34,6 +34,7 @@ type Facts = {
   inspectable: boolean;
   expand: (field: string | undefined) => void;
   inspect: (visit: Visit) => void;
+  conceal: (statement: PersonStatement) => void;
   stale: ReadonlySet<string>;
 };
 const Context = createContext<Facts | null>(null);
@@ -145,6 +146,11 @@ function FactVisit({
             setVisit(next);
           }
         },
+        conceal(statement) {
+          if (!current() || activeVisit.current?.statement !== statement) return;
+          activeVisit.current = undefined;
+          setVisit(undefined);
+        },
         stale,
       }}
     >
@@ -202,7 +208,7 @@ function FactVisit({
   );
 }
 
-/** This entry is mounted inside the assertion's existing native spoiler gate. */
+/** Only a disclosed assertion can open an inspection. */
 export function FactInspectionEntry({ statement, reading }: { statement: PersonStatement; reading: ProfileReading }) {
   const visit = useFactVisit();
   const address = factAddress(reading, statement);

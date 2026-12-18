@@ -9,7 +9,7 @@ import {
   specialistRow,
 } from './specialist-profile';
 import { spoilerLevel } from '../pages/shared';
-import { SpoilerGate } from '../pages/values';
+import { SpoilerBlur } from '../pages/values';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { releaseDigest } from '@rezics/definitions';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from './editor-lifetime';
@@ -491,14 +491,13 @@ function AddonCurrentFacts({
                     </div>
                   );
                   return spoilerLevel(statement) > 0 ? (
-                    <SpoilerGate
+                    <SpoilerBlur
                       key={statement.id}
-                      unmountOnHide
                       label={m.subject_spoiler_show({}, o)}
                       hideLabel={m.subject_spoiler_hide({}, o)}
                     >
                       {value}
-                    </SpoilerGate>
+                    </SpoilerBlur>
                   ) : (
                     <div key={statement.id}>{value}</div>
                   );
@@ -591,14 +590,13 @@ function AddonBaseCurrent({
           </ContentItemFrame>
         );
         return spoilerLevel(statement) > 0 ? (
-          <SpoilerGate
+          <SpoilerBlur
             key={statement.id}
-            unmountOnHide
             label={m.subject_spoiler_show({}, options)}
             hideLabel={m.subject_spoiler_hide({}, options)}
           >
             {row}
-          </SpoilerGate>
+          </SpoilerBlur>
         ) : (
           row
         );

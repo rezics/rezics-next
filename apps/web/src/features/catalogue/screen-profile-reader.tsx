@@ -148,7 +148,7 @@ function ScreenOccurrence({
   targetId?: string | undefined;
   identity: string;
 }) {
-  const { SpoilerGate } = useScreenReadingApplication();
+  const { SpoilerBlur } = useScreenReadingApplication();
   const o = options(locale);
   const propertyLabel = pickText(release.properties[property]?.labels ?? {}, locale);
   const target = statement.value.type === 'value' ? statement.value.content : undefined;
@@ -261,14 +261,15 @@ function ScreenOccurrence({
     </div>
   );
   return spoilerLevel(statement) > readerSpoilerLevel ? (
-    <SpoilerGate
+    <SpoilerBlur
       key={`${identity}:${statement.id}`}
+      resetKey={readerSpoilerLevel}
       label={m.subject_spoiler_show({}, o)}
       hideLabel={m.subject_spoiler_hide({}, o)}
-      unmountOnHide
+      defer
     >
       {content}
-    </SpoilerGate>
+    </SpoilerBlur>
   ) : (
     content
   );

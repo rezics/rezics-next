@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { spoilerLevel } from '../../../pages/shared';
-import { SpoilerGate } from '../../../pages/values';
+import { SpoilerBlur } from '../../../pages/values';
 import type { SubjectRead, WorkReleaseCardField } from '@rezics/client';
 import type { ReleaseCardFields } from '../../work-release-cards';
 import { m } from '../../../../paraglide/messages.js';
@@ -130,14 +130,14 @@ export function WorkReleaseComparison({
                       />
                     );
                     return spoilerLevel(statement) > spoiler ? (
-                      <SpoilerGate
+                      <SpoilerBlur
                         key={statement.id}
-                        unmountOnHide
+                        resetKey={spoiler}
                         label={m.thread_reveal_spoiler({}, o)}
                         hideLabel={m.subject_spoiler_hide({}, o)}
                       >
                         {fact}
-                      </SpoilerGate>
+                      </SpoilerBlur>
                     ) : (
                       fact
                     );

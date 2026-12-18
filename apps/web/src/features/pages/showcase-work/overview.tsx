@@ -9,7 +9,7 @@ import { subjectHref } from '../../../subject/subject-href';
 import type { Related, Subject } from '../../../subject/types';
 import type { RelationDefinition } from '../../../subject/relations';
 import { PlainLink, spoilerLevel, type PageLink } from '../shared';
-import { SpoilerGate } from '../values';
+import { SpoilerBlur } from '../values';
 import { connectionReturnHref, withSubjectVisitReturn } from '../subject-visit-navigation';
 import { OverviewContext, holderItems, statementItems, type Section } from '../overview';
 import type { ProfileRelationWindow } from '../views';
@@ -244,13 +244,16 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
                     </Button>
                   );
                   return group.relations.some((relation) => spoilerLevel(relation.statement) > readerSpoiler) ? (
-                    <SpoilerGate
+                    <SpoilerBlur
+                      defer
                       key={journey.key}
+                      resetKey={readerSpoiler}
+                      canReveal={journey.current}
                       label={value?.spoilerShow ?? m.thread_reveal_spoiler({}, options)}
                       hideLabel={value?.labels.spoilerHide ?? m.subject_spoiler_hide({}, options)}
                     >
                       {next}
-                    </SpoilerGate>
+                    </SpoilerBlur>
                   ) : (
                     next
                   );
@@ -405,12 +408,14 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
           return (
             <li key={key} className="min-w-0 py-3 first:pt-0 last:pb-0">
               {spoilerLevel(statement) > readerSpoiler ? (
-                <SpoilerGate
+                <SpoilerBlur
+                  resetKey={readerSpoiler}
+                  canReveal={journey.current}
                   label={m.thread_reveal_spoiler({}, options)}
                   hideLabel={m.subject_spoiler_hide({}, options)}
                 >
                   {content}
-                </SpoilerGate>
+                </SpoilerBlur>
               ) : (
                 content
               )}

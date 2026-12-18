@@ -350,7 +350,11 @@ test('native withheld inspection and missing target disclosure do not expose an 
     await click(row.querySelector('a[href*="/value?"]')!);
     expect(host.textContent).toContain(m.value_withheld());
     expect(calls).toBe(1);
-    await click(page.button(m.people_facts_return()));
+    const hide = row.querySelector<HTMLButtonElement>('[data-slot="spoiler-blur-toggle"]')!;
+    await click(hide);
+    expect(host.querySelector('[data-slot="people-fact-visit"]')).toBeNull();
+    expect(host.ownerDocument.activeElement).toBe(hide);
+    expect(row.querySelector('a[href*="/value?"]')).toBeNull();
     first.qualifiers.pop();
     delete fixture.read.related[fixture.occupation];
     page.replace();

@@ -238,7 +238,7 @@ export type CharacterCandidateValueProps = {
   link?: PageLink;
 };
 
-export type CharacterSpoilerGateProps = {
+export type CharacterSpoilerBlurProps = {
   label: string;
   hideLabel?: string | undefined;
   children: ReactNode;
@@ -279,7 +279,7 @@ export type CharacterNavigationSlot = {
 export type CharacterPresentationSlot = {
   CoverList: ComponentType<CharacterCoverListProps>;
   CandidateValue: ComponentType<CharacterCandidateValueProps>;
-  SpoilerGate: ComponentType<CharacterSpoilerGateProps>;
+  SpoilerBlur: ComponentType<CharacterSpoilerBlurProps>;
 };
 
 export type CharacterReadingSlots = {

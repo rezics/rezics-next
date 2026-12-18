@@ -5,7 +5,7 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { m } from '../../../paraglide/messages.js';
 import { defaultReader } from '../../../subject/reader';
 import { spoilerLevel } from '../../pages/shared';
-import { SpoilerGate } from '../../pages/values';
+import { SpoilerBlur } from '../../pages/values';
 import { useCurrentReadingVisible } from '../editor-lifetime';
 import { PartValue } from '../statement-editor-view';
 import type { FactsCurrent } from '../subject-facts';
@@ -93,13 +93,9 @@ export function PeopleBiographyDocuments({
         return (
           <section key={fact.id} className="min-w-0">
             {spoilerLevel(fact.statement) > defaultReader.spoilerLevel ? (
-              <SpoilerGate
-                label={m.subject_spoiler_show({}, o)}
-                hideLabel={m.subject_spoiler_hide({}, o)}
-                unmountOnHide
-              >
+              <SpoilerBlur label={m.subject_spoiler_show({}, o)} hideLabel={m.subject_spoiler_hide({}, o)} defer>
                 {content}
-              </SpoilerGate>
+              </SpoilerBlur>
             ) : (
               content
             )}
@@ -108,9 +104,9 @@ export function PeopleBiographyDocuments({
       })}
       {field.editor === 'authored' ? (
         associationHidden ? (
-          <SpoilerGate label={m.subject_spoiler_show({}, o)} hideLabel={m.subject_spoiler_hide({}, o)} unmountOnHide>
+          <SpoilerBlur label={m.subject_spoiler_show({}, o)} hideLabel={m.subject_spoiler_hide({}, o)} defer>
             {authoredAction}
-          </SpoilerGate>
+          </SpoilerBlur>
         ) : (
           authoredAction
         )

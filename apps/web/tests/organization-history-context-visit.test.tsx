@@ -179,7 +179,9 @@ test('a selected Context and exact dated Organization assertion survive target, 
     expect(host.querySelector('[role="region"]')).toBeNull();
     expect(host.textContent).toContain(m.organization_reader_changed());
     const concealedRow = [...host.querySelectorAll('li')].find((row) =>
-      [...row.querySelectorAll('button')].some((button) => button.textContent?.trim() === m.subject_spoiler_show()),
+      [...row.querySelectorAll('button')].some(
+        (button) => button.getAttribute('aria-label') === m.subject_spoiler_show(),
+      ),
     )!;
     expect(concealedRow.querySelectorAll('a')).toHaveLength(0);
     expect(

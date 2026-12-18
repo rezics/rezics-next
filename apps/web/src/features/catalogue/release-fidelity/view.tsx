@@ -16,7 +16,7 @@ import { SourceRecordList } from '../source-record-list';
 import { RelatedCatalogueStreamPicker } from '../related-catalogue-stream-picker';
 import { releaseVisitFromHash, releaseReturnHref, type ReleaseVisit } from './navigation';
 import { subjectVisitReturn, withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
-import { SpoilerGate } from '../../pages/values';
+import { SpoilerBlur } from '../../pages/values';
 import { spoilerLevel } from '../../pages/shared';
 import { subjectHref } from '../../../subject/subject-href';
 import { candidateContext } from '../../../subject/candidates';
@@ -1311,9 +1311,14 @@ function ReleaseStatementGate({
   children: import('react').ReactNode;
 }) {
   return statement && spoilerLevel(statement) > 0 ? (
-    <SpoilerGate label={m.subject_spoiler_show({}, { locale: locale as never })} unmountOnHide>
+    <SpoilerBlur
+      key={statement.id}
+      label={m.subject_spoiler_show({}, { locale: locale as never })}
+      hideLabel={m.subject_spoiler_hide({}, { locale: locale as never })}
+      defer
+    >
       {children}
-    </SpoilerGate>
+    </SpoilerBlur>
   ) : (
     children
   );

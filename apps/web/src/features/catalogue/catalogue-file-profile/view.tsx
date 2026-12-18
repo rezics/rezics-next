@@ -2,7 +2,7 @@ import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ProfileTask, specialistHeading, specialistPage, specialistTitle, specialistLink } from '../specialist-profile';
 import { FileMetadata } from './metadata';
 import { spoilerLevel } from '../../pages/shared';
-import { SpoilerGate } from '../../pages/values';
+import { SpoilerBlur } from '../../pages/values';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from '../editor-lifetime';
 import { cn } from '@rezics/ui/utils';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
@@ -547,13 +547,13 @@ function CatalogueFileProfileLive({
                           return (
                             <li key={`${row.holder}:${row.statementId}`} className="min-w-0 py-3">
                               {row.statement && spoilerLevel(row.statement) > 0 ? (
-                                <SpoilerGate
-                                  unmountOnHide
+                                <SpoilerBlur
+                                  defer
                                   label={m.subject_spoiler_show({}, o)}
                                   hideLabel={m.subject_spoiler_hide({}, o)}
                                 >
                                   {content}
-                                </SpoilerGate>
+                                </SpoilerBlur>
                               ) : (
                                 content
                               )}

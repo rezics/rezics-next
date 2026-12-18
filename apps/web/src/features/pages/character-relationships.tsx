@@ -10,7 +10,7 @@ import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
 import { CandidateValue } from './data';
 import { spoilerLevel, type PageLink } from './shared';
-import { SpoilerGate } from './values';
+import { SpoilerBlur } from './values';
 import {
   admittedQualifiers,
   appearanceRoleProperty,
@@ -431,13 +431,13 @@ export function CharacterRelationshipsGroups({
                 >
                   <ContentItemFrame as="div" className="min-w-0 space-y-3 py-3 sm:py-4">
                     {level > 0 ? (
-                      <SpoilerGate
+                      <SpoilerBlur
                         label={m.character_relationships_spoiler_show({}, o)}
                         hideLabel={m.character_relationships_spoiler_hide({}, o)}
-                        unmountOnHide
+                        defer
                       >
                         {item}
-                      </SpoilerGate>
+                      </SpoilerBlur>
                     ) : (
                       item
                     )}

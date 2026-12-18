@@ -3,7 +3,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { spoilerLevel } from '../../pages/shared';
-import { SpoilerGate } from '../../pages/values';
+import { SpoilerBlur } from '../../pages/values';
 import { exactFileItem } from '../catalogue-file-reader/model';
 import { catalogueFileDestinationHref } from '../catalogue-file-reader/navigation';
 import { specialistLink, specialistRow } from '../specialist-profile';
@@ -81,9 +81,9 @@ function FileValue({ statement, read, locale }: { statement: Statement; read: Cu
     </div>
   );
   return spoilerLevel(statement) > 0 ? (
-    <SpoilerGate unmountOnHide label={m.subject_spoiler_show({}, o)} hideLabel={m.subject_spoiler_hide({}, o)}>
+    <SpoilerBlur label={m.subject_spoiler_show({}, o)} hideLabel={m.subject_spoiler_hide({}, o)}>
       {body}
-    </SpoilerGate>
+    </SpoilerBlur>
   ) : (
     body
   );

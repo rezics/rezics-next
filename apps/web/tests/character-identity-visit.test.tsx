@@ -310,20 +310,25 @@ test('spoiler gating hides the complete association and withheld targets disclos
         ]),
     });
     expect(host.textContent).toContain('Visible identity');
-    expect(host.textContent).toContain(m.character_identity_visit_spoiler_hidden({}, locale));
+    expect(host.textContent).not.toContain(m.character_identity_visit_reveal({}, locale));
     expect(host.textContent).toContain(m.character_identity_visit_withheld({}, locale));
     expect(host.textContent).not.toContain('Secret identity, must stay hidden');
     expect(host.innerHTML).not.toContain(id(8));
     expect(host.innerHTML).not.toContain(withheld);
     const reveal = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent === m.character_identity_visit_reveal({}, locale),
+      (button) => button.getAttribute('aria-label') === m.character_identity_visit_reveal({}, locale),
     )!;
+    expect(reveal.title).toBe(m.character_identity_visit_reveal({}, locale));
+    expect(reveal.querySelector('svg')).toBeNull();
+    expect(reveal.parentElement?.querySelector('[inert][aria-hidden="true"]')).not.toBeNull();
     reveal.focus();
     await act(async () => reveal.click());
     expect(host.textContent).toContain('Secret identity, must stay hidden');
     expect(host.textContent).toContain(m.character_identity_visit_withheld({}, locale));
     expect(host.innerHTML).not.toContain(withheld);
     expect(reveal.getAttribute('aria-expanded')).toBe('true');
+    expect(reveal.getAttribute('aria-label')).toBe(m.subject_spoiler_hide({}, locale));
+    expect(reveal.querySelector('svg')).not.toBeNull();
     await act(async () => reveal.click());
     expect(host.ownerDocument.activeElement).toBe(reveal);
     expect(reveal.getAttribute('aria-expanded')).toBe('false');

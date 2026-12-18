@@ -140,7 +140,7 @@ export function ScreenEpisodeList({
   visitKey?: string;
   link?: PageLink;
 }) {
-  const { SpoilerGate, subjectHref, visitReturn } = useScreenReadingApplication();
+  const { SpoilerBlur, subjectHref, visitReturn } = useScreenReadingApplication();
   const o = options(locale);
   const title =
     parentType === 'schema:TVSeason'
@@ -344,13 +344,17 @@ export function ScreenEpisodeList({
                 className="min-w-0 scroll-mt-20 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-current:border-s-2 aria-current:border-primary aria-current:ps-3"
               >
                 {spoilerLevel(statement as unknown as Stmt) > readerSpoilerLevel ? (
-                  <SpoilerGate
+                  <SpoilerBlur
                     label={m.subject_spoiler_show({}, o)}
                     hideLabel={m.subject_spoiler_hide({}, o)}
-                    unmountOnHide
+                    defer
+                    resetKey={readerSpoilerLevel}
+                    onOpenChange={(open) => {
+                      if (!open && expanded) setSelection({ ...initial, selected: undefined });
+                    }}
                   >
                     {content}
-                  </SpoilerGate>
+                  </SpoilerBlur>
                 ) : (
                   content
                 )}

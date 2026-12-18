@@ -1,10 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { defaultReader, type Reader } from '../../../subject/reader';
+import { SpoilerBlur } from '../../pages/values';
 import { CandidateValue } from '../../pages/data';
 import { contextHref } from '../../pages/context-navigation';
 import { addressLease, type AddressLease } from '../../../session';
@@ -474,6 +474,7 @@ function ArcWindow({
                     level={settings.spoilerLevel}
                     required={spoilerLevel(row.statement)}
                     locale={locale}
+                    current={isCurrent}
                     onConceal={() => conceal(key)}
                   >
                     {content}
@@ -535,31 +536,36 @@ function ArcDisclosure({
   level,
   required,
   locale,
+  current,
   onConceal,
   children,
 }: {
   level: Reader['spoilerLevel'];
   required: number;
   locale: string;
+  current: () => boolean;
   onConceal: () => void;
   children: ReactNode;
 }) {
-  const [reveal, setReveal] = useState({ level, open: false });
-  const concealed = required > level;
-  const visible = !concealed || (reveal.level === level && reveal.open);
+  const gated = required > level;
   useLayoutEffect(() => {
-    if (!visible) onConceal();
-  }, [visible]);
+    if (gated) onConceal();
+  }, [gated, level]);
   const o = { locale: locale as never };
   return (
-    <Collapsible open={visible} onOpenChange={(open) => setReveal({ level, open })} className="space-y-2">
-      {concealed && (
-        <CollapsibleTrigger render={<button type="button" className={button} />}>
-          {visible ? m.subject_spoiler_hide({}, o) : m.subject_spoiler_show({}, o)}
-        </CollapsibleTrigger>
-      )}
-      <CollapsibleContent className="space-y-2">{visible ? children : null}</CollapsibleContent>
-    </Collapsible>
+    <SpoilerBlur
+      gated={gated}
+      resetKey={level}
+      label={m.subject_spoiler_show({}, o)}
+      hideLabel={m.subject_spoiler_hide({}, o)}
+      defer
+      canReveal={current}
+      onOpenChange={(open) => {
+        if (!open) onConceal();
+      }}
+    >
+      <div className="space-y-2">{children}</div>
+    </SpoilerBlur>
   );
 }
 

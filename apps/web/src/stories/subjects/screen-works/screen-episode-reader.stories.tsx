@@ -114,6 +114,7 @@ const orderedSeriesPage: ScreenEpisodeRead = {
 export const SeriesWithSpecialAndPartialOrder: Story = { args: { read: orderedSeriesPage } };
 
 export const SpoilerChoice: Story = {
+  globals: { locale: 'en' },
   args: {
     read: {
       ok: true,
@@ -123,6 +124,26 @@ export const SpoilerChoice: Story = {
         { ...orderedEntries[1]!, statement: assertion(orderedEntries[1]!.membershipId, parentId, 'SP 1', true) },
       ],
     },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const toggle = canvas.getByRole('button', { name: m.subject_spoiler_show() });
+    const title = 'The Observatory Special';
+    await expect(canvas.queryByRole('link', { name: title })).toBeNull();
+    toggle.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('link', { name: title })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.screen_episode_reader_inspect() }));
+    await expect(canvas.getByRole('button', { name: m.screen_episode_reader_hide_evidence() })).toBeVisible();
+    await userEvent.click(toggle);
+    await expect(toggle).toHaveFocus();
+    await expect(canvas.queryByRole('link', { name: title })).toBeNull();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('button', { name: m.screen_episode_reader_inspect() })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await userEvent.click(toggle);
   },
 };
 
