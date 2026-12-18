@@ -20,11 +20,11 @@ const scalar = (content: string) => ({
   references: [],
   rezics: { release: 'sha256:0', revision: 1 },
 });
-const tag = (index: number, content: string) => ({
-  ...scalar(content),
-  id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
-  property: { id: 'schema:keywords', data_type: 'string' },
-  qualifiers: scalar(content).qualifiers,
+const tagId = (index: number) => `00000000-0000-4000-8000-${String(index + 100).padStart(12, '0')}`;
+const tag = (index: number) => ({
+  ...scalar(tagId(index)),
+  id: `00000000-0000-4000-8000-${String(index + 10).padStart(12, '0')}`,
+  property: { id: 'schema:keywords', data_type: 'wikibase-item' },
 });
 const body = (fact: string, tags: string[]) => ({
   subject: {
@@ -39,10 +39,11 @@ const body = (fact: string, tags: string[]) => ({
     aliases: {},
     statements: {
       'schema:spoiler': [scalar(fact)],
-      'schema:keywords': tags.map((content, index) => tag(index + 1, content)),
+      'schema:keywords': tags.map((_, index) => tag(index)),
     },
   },
   related: {
+    ...Object.fromEntries(tags.map((name, index) => [tagId(index), { labels: { en: name } }])),
     'schema:spoiler': { labels: { en: 'Spoiler fact' } },
     'schema:keywords': { labels: { en: 'Tags' } },
   },
@@ -76,10 +77,12 @@ test('replacing supplied spoiler facts and tags retires consent while unchanged 
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);
   const root = createRoot(host);
+  const concealed = () =>
+    [...host.querySelectorAll('[data-slot="spoiler-blur-content"][inert][aria-hidden="true"]')].map(
+      (element) => element.textContent,
+    );
   const revealAll = async () => {
-    while (true) {
-      const reveal = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Reveal spoilers');
-      if (!reveal) return;
+    for (const reveal of host.querySelectorAll<HTMLButtonElement>('button[aria-label="Reveal spoilers"]')) {
       await act(async () => reveal.click());
     }
   };
@@ -117,29 +120,21 @@ test('replacing supplied spoiler facts and tags retires consent while unchanged 
 
   try {
     await render(first);
-    expect(host.textContent).not.toContain('Fact first');
-    expect(host.textContent).not.toContain('Tag first');
-    expect(
-      [...host.querySelectorAll('button')].filter((button) => button.textContent === 'Reveal spoilers'),
-    ).toHaveLength(2);
-
+    expect(concealed().sort()).toEqual(['Fact first', 'Tag first']);
     await revealAll();
-    expect(host.textContent).toContain('Fact first');
-    expect(host.textContent).toContain('Tag first');
+    expect(concealed()).toEqual([]);
     await render(structuredClone(first));
-    expect(host.textContent).toContain('Fact first');
-    expect(host.textContent).toContain('Tag first');
+    expect(concealed()).toEqual([]);
 
     await render(next);
-    expect(host.textContent).not.toContain('Fact accepted next');
-    expect(host.textContent).not.toContain('Tag accepted next');
-    expect(host.textContent).not.toContain('New accepted tag');
-    expect(
-      [...host.querySelectorAll('button')].filter((button) => button.textContent === 'Reveal spoilers'),
-    ).toHaveLength(2);
-
-    await revealAll();
+    expect(concealed().sort()).toEqual(['Fact accepted next', 'New accepted tag', 'Tag accepted next']);
+    const firstTag = host.querySelector<HTMLButtonElement>('[data-slot="subject-spoiler-tags"] button')!;
+    await act(async () => firstTag.click());
+    expect(concealed().sort()).toEqual(['Fact accepted next', 'New accepted tag']);
     await render(structuredClone(next));
+    expect(concealed().sort()).toEqual(['Fact accepted next', 'New accepted tag']);
+    await revealAll();
+    expect(concealed()).toEqual([]);
     expect(host.textContent).toContain('Fact accepted next');
     expect(host.textContent).toContain('Tag accepted next');
     expect(host.textContent).toContain('New accepted tag');

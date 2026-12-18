@@ -9,6 +9,7 @@ import { SubjectPage as SubjectPageContent, type SubjectPageData } from '../src/
 import type { PageMessages } from '../src/features/pages/data.tsx';
 import { RatingsPreviewContext } from '../src/features/pages/subject-ratings-view';
 import { GLOBAL, QUESTION, type RatingSources } from '../src/features/pages/subject-ratings';
+import { m } from '../src/paraglide/messages.js';
 import { subjectTabs } from '../src/features/pages/views';
 import { SubjectCommunityRegion } from '../src/features/pages/subject-community-view';
 import { renderedDocument } from './support/rendered-document';
@@ -239,6 +240,38 @@ test('Details groups each selected document once with the facts of its own Subje
   expect(profile.querySelector('#detail-history')).toBeNull();
 });
 
+test('Details keeps role and alias wording localized, with order and duplicate names confined to inspection', () => {
+  const credit = statement('schema:contributor', 'wikibase-item', value(authorId), {
+    qualifiers: [
+      snak('schema:position', 'string', value('01')),
+      snak('wdt:P1545', 'string', value('I')),
+      snak('wdt:P1932', 'monolingualtext', value({ text: ' Antoine de Saint-Exupe\u0301ry ', language: 'fr' })),
+      snak('wdt:P3831', 'string', value('Illustrateur')),
+      snak('wdt:P1932', 'string', value('A. de Saint-Exupéry')),
+      snak('schema:inLanguage', 'string', value('fr')),
+    ],
+  });
+  const details = pageOf(
+    { subject: subject([credit]) },
+    {
+      root: { props: {} },
+      content: [{ type: 'MoreStatements', props: { id: 'all' } }],
+    },
+  );
+  const page = renderedDocument(render(details, 'fr', { view: 'details' }));
+  const row = page.querySelector('#detail-credits [data-slot="fact-row"]')!;
+  expect([...row.querySelectorAll('dt')].map((label) => label.textContent)).toEqual([
+    m.subject_credit_contributors({}, { locale: 'fr' }),
+    m.subject_credit_role({}, { locale: 'fr' }),
+    m.subject_credit_named({}, { locale: 'fr' }),
+    m.subject_credit_language({}, { locale: 'fr' }),
+  ]);
+  expect(row.querySelector('[data-property="wdt:P1932"] dd')?.textContent).toBe('A. de Saint-Exupéry');
+  expect(row.querySelector('[data-slot="fact-evidence"] a[href*="/value?"]')?.getAttribute('href')).toContain(
+    credit.id,
+  );
+});
+
 test('a Zone visit opens the public Atlas directory for the exact Subject without its return parameters', () => {
   const page = pageOf({ subject: subject([]) });
   const currentHref = `/en/zones/${otherMediaId}/subjects/${subjectId}?returnTo=private`;
@@ -417,22 +450,26 @@ test("a value or entry above the reader's spoiler level is hidden behind a revea
   const render0 = (reader?: { spoilerLevel: 0 | 1 | 2; suitability: 'blur' | 'show' }) =>
     render(pageOf(read), 'en', reader ? { reader } : {});
   const hidden = render0();
-  // The default reader sees level 0 only; the rest sits behind a control, absent from the page until opened.
+  const concealed = (html: string) => [
+    ...renderedDocument(html).querySelectorAll('[data-slot="spoiler-blur-content"][inert][aria-hidden="true"]'),
+  ];
   expect(hidden).toContain('open-ending');
-  expect(hidden).not.toContain('minor-twist');
-  expect(hidden).not.toContain('major-twist');
   expect(hidden).toContain('plain');
-  const spoilerControls = (html: string) =>
-    html.match(/data-slot="collapsible-trigger"[^>]*aria-expanded="false"/g) ?? [];
-  expect(spoilerControls(hidden)).toHaveLength(2);
+  const hiddenFacts = concealed(hidden);
+  expect(hiddenFacts).toHaveLength(2);
+  const [minorFact, majorFact] = hiddenFacts;
+  expect(minorFact?.textContent).toContain('minor-twist');
+  expect(minorFact?.textContent).toContain('plot');
+  expect(majorFact?.textContent).toContain('major-twist');
   const minor = render0({ spoilerLevel: 1, suitability: 'blur' });
   expect(minor).toContain('minor-twist');
-  expect(minor).not.toContain('major-twist');
-  expect(spoilerControls(minor)).toHaveLength(1);
+  const remaining = concealed(minor);
+  expect(remaining).toHaveLength(1);
+  expect(remaining[0]?.textContent).toContain('major-twist');
 
   const all = render0({ spoilerLevel: 2, suitability: 'show' });
   expect(all).toContain('major-twist');
-  expect(spoilerControls(all)).toHaveLength(0);
+  expect(concealed(all)).toHaveLength(0);
 
   // The level is a gate, not a fact: no qualifier row names it or prints its number. Other qualifiers stay.
   for (const html of [hidden, minor, all]) {

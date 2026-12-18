@@ -338,9 +338,48 @@ export const Details: Story = {
   play: async (context) => {
     await atView(context, 'details');
     const page = context.canvasElement;
-    await expect(
-      within(page.querySelector<HTMLElement>('#detail-creation')!).getByRole('link', { name: bookAuthor.label }),
-    ).toBeVisible();
+    const creation = page.querySelector<HTMLElement>('#detail-creation')!;
+    const author = within(creation).getByRole('link', { name: bookSummary(bookAuthor.id, getLocale()).label.value });
+    await expect(author).toBeVisible();
+    await expect(author.closest('dd')!.querySelector('dl')).toBeNull();
+    const credits = page.querySelector<HTMLElement>('#detail-credits')!;
+    const contributors = within(credits);
+    await expect(contributors.getByText(m.subject_credit_contributors(), { selector: 'dt' })).toBeVisible();
+    const names = [...credits.querySelectorAll('[data-slot="fact-value"]')].map(
+      (row) => row.querySelector('a')?.textContent,
+    );
+    await expect(names.slice(0, 5)).toEqual([
+      bookIllustrator.label,
+      'Ada Finch',
+      'Tomás Reyes',
+      'Hana Mori',
+      'Noor Saleh',
+    ]);
+    const ada = contributors.getByRole('link', { name: 'Ada Finch' }).closest('dd')!;
+    await expect(ada.querySelector('dt')).toHaveTextContent(m.subject_credit_role());
+    await expect(ada.querySelector('[data-property="wdt:P3831"] dd a')).toHaveTextContent('Cartographer');
+    await expect(ada.querySelector('[data-property="wdt:P1932"]')).toBeNull();
+    const alias = contributors
+      .getByRole('link', { name: 'Tomás Reyes' })
+      .closest('dd')!
+      .querySelector('[data-property="wdt:P1932"]')!;
+    await expect(alias.querySelector('dt')).toHaveTextContent(m.subject_credit_named());
+    await expect(alias.querySelector('dd')).toHaveTextContent('T. Reyes');
+    await expect(page.querySelector('[data-slot="subject-facts"] [data-property="schema:position"]')).toBeNull();
+    const spoiler = credits.querySelector<HTMLElement>('[data-slot="spoiler-blur"]')!;
+    const concealed = () => spoiler.querySelector('[data-slot="spoiler-blur-content"][inert][aria-hidden="true"]');
+    await expect(concealed()).toHaveTextContent('Hana Mori');
+    await expect(contributors.queryByRole('link', { name: 'Hana Mori' })).toBeNull();
+    await expect(spoiler.querySelector('summary, a[href*="/value?"]')).toBeNull();
+    await userEvent.click(within(spoiler).getByRole('button', { name: m.subject_spoiler_show() }));
+    await expect(contributors.getByRole('link', { name: 'Hana Mori' })).toBeVisible();
+    const inspector = spoiler.querySelector<HTMLElement>('[data-slot="fact-evidence"]')!;
+    await userEvent.click(inspector.querySelector('summary')!);
+    await expect(inspector.querySelector(`a[href="${bookSource}"]`)).toBeVisible();
+    await expect(inspector.querySelector('a[href*="/value?"]')).toBeVisible();
+    await userEvent.click(within(spoiler).getByRole('button', { name: m.subject_spoiler_hide() }));
+    await expect(concealed()).toHaveTextContent('Hana Mori');
+    await expect(spoiler.querySelector('summary, a[href*="/value?"]')).toBeNull();
     await expect(page.querySelector('#detail-setting')).toHaveTextContent('Lantern Harbour');
     await expect(page.querySelector('#detail-impact')).toHaveTextContent('North Pier Illustration Prize');
     const history = page.querySelector<HTMLElement>('#detail-history')!;

@@ -53,14 +53,26 @@ function summaryLabel(summary: Record<string, unknown> | undefined): { value: st
   return undefined;
 }
 
-/** Preserve one statement's qualifiers. Item labels come only from this response's disclosed related projection. */
-export function qualifiedNotes(
-  statement: { qualifiers: readonly Qualifier[] },
-  related: unknown,
-  locale: string,
-): QualifiedNote[] {
+/** Order and names repeated verbatim stay in the statement for inspection. */
+export function visibleCreditQualifier(
+  property: string | undefined,
+  value: string | undefined,
+  creditedSubject?: string,
+  roleHeading?: string,
+) {
+  if (property === 'schema:position' || property === 'wdt:P1545') return false;
+  if (!value) return true;
+  const text = value.normalize().trim();
+  if (property === 'wdt:P1932') return text !== creditedSubject?.normalize().trim();
+  if (property === 'wdt:P3831' && roleHeading)
+    return text.toLowerCase() !== roleHeading.normalize().trim().toLowerCase();
+  return true;
+}
+
+/** Shared reading labels for a full Subject statement and its relationship projection. */
+export function creditQualifierLabels(locale: string): Readonly<Record<string, string>> {
   const options = { locale: locale as never };
-  const labels: Record<string, string> = {
+  return {
     'wdt:P1932': m.subject_credit_named({}, options),
     'wdt:P1545': m.subject_credit_order({}, options),
     'schema:position': m.subject_credit_order({}, options),
@@ -73,6 +85,16 @@ export function qualifiedNotes(
     'schema:startDate': m.subject_credit_start({}, options),
     'schema:endDate': m.subject_credit_end({}, options),
   };
+}
+
+/** Preserve one statement's qualifiers. Item labels come only from this response's disclosed related projection. */
+export function qualifiedNotes(
+  statement: { qualifiers: readonly Qualifier[] },
+  related: unknown,
+  locale: string,
+): QualifiedNote[] {
+  const options = { locale: locale as never };
+  const labels = creditQualifierLabels(locale);
   const disclosed = isRecord(related) ? related : {};
   return statement.qualifiers.flatMap((snak): QualifiedNote[] => {
     if (!Object.hasOwn(labels, snak.property.id)) return [];

@@ -3,7 +3,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { subjectPurchaseChannels } from './subject-purchase-channels';
 import { ReadingDomainContext } from './reading-overview';
 import { FactRow, FactRows, FactValue } from './fact-rows';
-import { FactEvidence, SubjectEncyclopedia } from './subject-encyclopedia';
+import { detailFieldLabel, FactEvidence, FactEvidencePlaceholder, SubjectEncyclopedia } from './subject-encyclopedia';
 import { BookOverviewLead, BookPublication, bookCreditProperties } from './book-overview';
 import { cn } from '@rezics/ui/utils';
 import { SOURCE_TAG_WEIGHT_PROPERTIES } from '../catalogue/source-tag-weight';
@@ -35,6 +35,7 @@ import { coverOf, coverSource, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
 import { originalLanguage, originalTitle } from '../../subject/language';
 import { defaultReader, type Reader } from '../../subject/reader';
+import { creditQualifierLabels, visibleCreditQualifier } from '../../subject/qualified-relations';
 import type { RelationDefinition } from '../../subject/relations';
 import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
 import type { Related, Subject, Summary } from '../../subject/types';
@@ -98,7 +99,7 @@ import {
   type Stmt,
 } from './shared';
 import { DocumentValue } from './document-value';
-import { LanguageTag, SPOILER_PROPERTY, SpoilerGate, type ValueLabels } from './values';
+import { LanguageTag, SPOILER_PROPERTY, SpoilerBlur, type ValueLabels } from './values';
 import type { PublicationOverlayReading } from './subject-metadata';
 
 type CoreMessages = {
@@ -804,6 +805,63 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
         : undefined;
     return fieldLabel(label.text ? label : pageText(fallback, options.locale), options.locale);
   };
+  const qualifierLabels = creditQualifierLabels(options.locale);
+  function factQualifiers(statement: Stmt, link: PageLink) {
+    const target =
+      statement.property.data_type === 'wikibase-item' && statement.value?.type === 'value'
+        ? statement.value.content
+        : undefined;
+    const name = typeof target === 'string' ? relatedLabel(target).text : undefined;
+    const qualifiers = statement.qualifiers.flatMap((qualifier) => {
+      const id = qualifier.property.id;
+      if (id === SPOILER_PROPERTY || SOURCE_TAG_WEIGHT_PROPERTIES.has(id)) return [];
+      const content = qualifier.value.type === 'value' ? qualifier.value.content : undefined;
+      const text = isRecord(content) ? content.text : content;
+      if (!visibleCreditQualifier(id, typeof text === 'string' ? text : undefined, name)) return [];
+      const shownValue =
+        qualifier.property.data_type === 'wikibase-item' &&
+        typeof content === 'string' &&
+        !relatedLabel(content).text.trim() ? (
+          <span>{options.messages.unlabelled}</span>
+        ) : (
+          inlineValue(qualifier, read.related, { ...options, link })
+        );
+      if (shownValue === null) return [];
+      const label = Object.hasOwn(qualifierLabels, id) ? { text: qualifierLabels[id], lang: undefined } : labelFor(id);
+      return [{ id, label, shownValue }];
+    });
+    if (!qualifiers.length) return null;
+    return (
+      <dl className="ms-4 min-w-0 space-y-2 text-sm text-muted-foreground">
+        {qualifiers.map(({ id, label, shownValue }, index) => (
+          <div
+            className={
+              Object.hasOwn(qualifierLabels, id)
+                ? 'flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1'
+                : 'grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]'
+            }
+            data-property={id}
+            key={index}
+          >
+            <dt lang={label.lang} className="min-w-0 [overflow-wrap:anywhere]">
+              {label.text || options.messages.unlabelled}
+            </dt>
+            <dd className="min-w-0 [overflow-wrap:anywhere]">{shownValue}</dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
+  const disclosureKey = (statement: Stmt, text?: string) =>
+    JSON.stringify([
+      read.subject.id,
+      read.subject.context,
+      read.subject.revision,
+      options.locale,
+      reader.spoilerLevel,
+      statement,
+      text,
+    ]);
   const records = (() => {
     const value: unknown = Reflect.get(read.subject, 'sourceRecords');
     return Array.isArray(value) ? value : [];
@@ -877,7 +935,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
     const label = translator
       ? pageText(translator.definitions.properties[property]?.labels, options.locale)
       : options.encyclopedia
-        ? labelFor(property)
+        ? detailFieldLabel(property, labelFor(property), options.locale)
         : relatedLabel(property);
     const blocked = translator && translator.state !== 'admitted' ? translator.state : undefined;
     const preview = blocked
@@ -900,6 +958,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
           scope={translator}
           locale={options.locale}
           link={options.link}
+          detailQualifiers={options.encyclopedia ? (link) => factQualifiers(statement, link) : undefined}
         />
       ) : (
         presentable(statement)
@@ -949,36 +1008,12 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
             dates[property] = options.naturalDates ? <ReadingDate value={content} locale={options.locale} /> : date;
         }
       }
-      const qualifiers = (translator ? [] : statement.qualifiers).flatMap((qualifier) => {
-        if (qualifier.property.id === SPOILER_PROPERTY || SOURCE_TAG_WEIGHT_PROPERTIES.has(qualifier.property.id))
-          return [];
-        const shownValue = inlineValue(qualifier, read.related, options);
-        return shownValue === null ? [] : [{ qualifier, shownValue }];
-      });
+      const qualifiers = !translator && factQualifiers(statement, options.link);
       const body = (
         <>
           {value}
           {!TAG_PROPERTY_SET.has(property) && <SourceTagWeight statement={statement} locale={options.locale} />}
-          {qualifiers.length > 0 && (
-            <dl className="ms-4 min-w-0 space-y-2 text-sm text-muted-foreground">
-              {qualifiers.map(({ qualifier, shownValue }, index) => {
-                const name = options.encyclopedia
-                  ? labelFor(qualifier.property.id)
-                  : fieldLabel(relatedLabel(qualifier.property.id), options.locale);
-                return (
-                  <div
-                    className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
-                    key={index}
-                  >
-                    <dt lang={name.lang} className="min-w-0 [overflow-wrap:anywhere]">
-                      {name.text || options.messages.unlabelled}
-                    </dt>
-                    <dd className="min-w-0 [overflow-wrap:anywhere]">{shownValue}</dd>
-                  </div>
-                );
-              })}
-            </dl>
-          )}
+          {qualifiers}
         </>
       );
       const tools = (
@@ -1030,7 +1065,11 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       ) : (
         tools
       );
-      const wholeStatement = (!!options.encyclopedia || read.subject.type === 'schema:Recipe' || !!translator) && gated;
+      // Documents may mount media and the standalone translator owns its own source disclosure.
+      const delayBody =
+        SOURCE_PREVIEWS.has(property) ||
+        statement.property.data_type === 'document' ||
+        (translator && !options.encyclopedia);
       return [
         <FactValue
           key={statement.id}
@@ -1041,61 +1080,40 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
           className="space-y-2 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center"
         >
           {snakValue?.type === 'value' && statement.property.data_type === 'media' ? (
-            <>
-              <SubjectArtworkDisclosure
-                identity={JSON.stringify([read.subject.id, read.subject.context, options.locale, statement])}
-                spoilerLevel={reader.spoilerLevel}
-                gated={gated}
-                label={options.messages.spoilerShow}
-                hideLabel={options.labels.spoilerHide}
-              >
-                {body}
-                {wholeStatement ? actions : null}
-              </SubjectArtworkDisclosure>
-              {!wholeStatement ? actions : null}
-            </>
-          ) : wholeStatement ? (
-            <SpoilerGate
-              key={JSON.stringify([
-                read.subject.id,
-                read.subject.context,
-                options.locale,
-                reader.spoilerLevel,
-                statement.id,
-                statement.property,
-                statement.value,
-                statement.qualifiers,
-                ...(translator || options.encyclopedia ? [statement.references] : []),
-              ])}
+            <SubjectArtworkDisclosure
+              identity={JSON.stringify([read.subject.id, read.subject.context, options.locale, statement])}
+              spoilerLevel={reader.spoilerLevel}
+              gated={gated}
               label={options.messages.spoilerShow}
               hideLabel={options.labels.spoilerHide}
-              unmountOnHide={!!translator || !!options.encyclopedia}
             >
               {body}
               {actions}
-            </SpoilerGate>
+            </SubjectArtworkDisclosure>
+          ) : gated ? (
+            <SpoilerBlur
+              key={disclosureKey(statement)}
+              label={options.messages.spoilerShow}
+              hideLabel={options.labels.spoilerHide}
+              defer
+              placeholder={
+                delayBody ? undefined : (
+                  <div className="space-y-2">
+                    {value}
+                    {qualifiers}
+                    {options.encyclopedia && <FactEvidencePlaceholder locale={options.locale} />}
+                  </div>
+                )
+              }
+            >
+              <div className="space-y-2">
+                {body}
+                {actions}
+              </div>
+            </SpoilerBlur>
           ) : (
             <>
-              {gated ? (
-                <SpoilerGate
-                  key={JSON.stringify([
-                    read.subject.id,
-                    read.subject.context,
-                    options.locale,
-                    reader.spoilerLevel,
-                    statement.id,
-                    statement.property,
-                    statement.value,
-                    statement.qualifiers,
-                  ])}
-                  label={options.messages.spoilerShow}
-                  hideLabel={options.labels.spoilerHide}
-                >
-                  {body}
-                </SpoilerGate>
-              ) : (
-                body
-              )}
+              {body}
               {actions}
             </>
           )}
@@ -1141,50 +1159,47 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
   );
   const visibleKeywords = keywords.filter(({ statement }) => spoilerLevel(statement) <= reader.spoilerLevel);
   const spoilerKeywords = keywords.filter(({ statement }) => spoilerLevel(statement) > reader.spoilerLevel);
-  const spoilerKeywordPreview = options.overview ? spoilerKeywords.slice(0, 6) : spoilerKeywords;
-  const spoilerKeywordIdentity = spoilerKeywordPreview
-    .map(
-      ({ statement, text }) =>
-        [statement.id, text, spoilerLevel(statement), statement.qualifiers, statement.references] as const,
-    )
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
-  const spoilerKeywordKey = JSON.stringify([
-    read.subject.id,
-    read.subject.context,
-    options.locale,
-    reader.spoilerLevel,
-    spoilerKeywordIdentity,
-  ]);
-  const tagList = (items: typeof keywords, slot: string) => (
-    <ul
-      data-slot={slot}
-      aria-label={m.subject_tags({}, { locale: options.locale as never })}
-      className="flex flex-wrap gap-2"
-    >
-      {items.map(({ statement, node }) => (
-        <li key={statement.id}>
-          <span className="inline-flex flex-wrap items-center gap-x-2 rounded-full border border-border px-2.5 py-0.5 text-sm">
-            {node}
-            <SourceTagWeight statement={statement} locale={options.locale} />
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
+  const tagList = (items: typeof keywords, gated: boolean) => {
+    const preview = options.overview ? items.slice(0, 6) : items;
+    if (!preview.length) return null;
+    return (
+      <ul
+        data-slot={gated ? 'subject-spoiler-tags' : 'subject-tags'}
+        aria-label={m.subject_tags({}, { locale: options.locale as never })}
+        className="flex flex-wrap gap-2"
+      >
+        {preview.map(({ statement, node, text }) => {
+          const tag = (withEvidence: boolean) => (
+            <span className="inline-flex flex-wrap items-center gap-x-2 rounded-full border border-border px-2.5 py-0.5 text-sm">
+              {node}
+              {withEvidence && <SourceTagWeight statement={statement} locale={options.locale} />}
+            </span>
+          );
+          return (
+            <li key={statement.id}>
+              {gated ? (
+                <SpoilerBlur
+                  key={disclosureKey(statement, text)}
+                  label={options.messages.spoilerShow}
+                  hideLabel={options.labels.spoilerHide}
+                  defer={statement.qualifiers.some(({ property }) => SOURCE_TAG_WEIGHT_PROPERTIES.has(property.id))}
+                  placeholder={tag(false)}
+                >
+                  {tag(true)}
+                </SpoilerBlur>
+              ) : (
+                tag(true)
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
   const tags = keywords.length ? (
     <>
-      {visibleKeywords.length
-        ? tagList(options.overview ? visibleKeywords.slice(0, 6) : visibleKeywords, 'subject-tags')
-        : null}
-      {spoilerKeywords.length ? (
-        <SpoilerGate
-          key={spoilerKeywordKey}
-          label={options.messages.spoilerShow}
-          hideLabel={options.labels.spoilerHide}
-        >
-          {tagList(spoilerKeywordPreview, 'subject-spoiler-tags')}
-        </SpoilerGate>
-      ) : null}
+      {tagList(visibleKeywords, false)}
+      {tagList(spoilerKeywords, true)}
     </>
   ) : null;
   const creators =
