@@ -1042,6 +1042,11 @@ function ZoneSubjectPage({
           return (
             <SubjectViewPage
               page={zonePage}
+              detailNavigation={
+                view === 'details'
+                  ? { base, locale, tabs, labels: tabLabels, zoneListReturn: listReturn?.href }
+                  : undefined
+              }
               detailIdentity={view === 'contents' || view === 'editions' ? subjectBody(common.overview) : undefined}
               locale={locale}
               messages={subjectPageMessages()}

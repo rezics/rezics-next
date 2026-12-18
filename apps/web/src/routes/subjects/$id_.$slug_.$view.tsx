@@ -20,6 +20,7 @@ import { readSubjectDiscussionVisit } from '../../features/pages/subject-discuss
 import { SubjectDiscussionView } from '../../features/pages/subject-discussion-view';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
 import { SubjectLibraryLeaf } from '../../features/pages/subject-library-leaf';
+import { subjectHref } from '../../subject/subject-href';
 import { subjectBody } from '../../features/pages/subject-read';
 import { subjectTabs } from '../../features/pages/views';
 import {
@@ -597,6 +598,18 @@ function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { 
       communityQueryKey={communityQueryKey}
       page={page}
       detailIdentity={detailIdentity}
+      detailNavigation={
+        view === 'details'
+          ? {
+              base: subjectHref({ id: frame.id, label: frame.title.text }, locale).href,
+              locale,
+              tabs,
+              labels: viewTabLabels(),
+              realm,
+              returnTo: subjectVisitReturn(search.via, locale),
+            }
+          : undefined
+      }
       currentHref={currentHref}
       readingAdmission={JSON.stringify([browserSession.state, browserSession.subject, browserSession.csrfToken])}
       selectedNode={node}

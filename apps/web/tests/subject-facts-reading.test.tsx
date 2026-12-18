@@ -234,11 +234,11 @@ test('Configured Subject Overview and Details preserve exact quantity meaning, n
     for (const view of ['overview', 'details'] as const) {
       for (const locale of ['en', 'fr'] as const) {
         await show(view, locale);
-        const facts = host.querySelector('dl[data-slot="subject-facts"]')!;
-        expect(facts).not.toBeNull();
-        expect(!!facts.closest('[data-slot="subject-summary"]')).toBe(view === 'overview');
-        const groups = [...facts.children];
-        expect(groups.map((group) => group.querySelector(':scope > dt')?.textContent)).toEqual([
+        const facts = host.querySelectorAll('dl[data-slot="subject-facts"]');
+        expect(facts.length).toBeGreaterThan(0);
+        expect(!!facts[0]!.closest('[data-slot="subject-summary"]')).toBe(view === 'overview');
+        const rows = [...facts].flatMap((list) => [...list.children]);
+        const names = [
           locale === 'fr' ? 'Largeur' : 'Width',
           locale === 'fr' ? 'Poids' : 'Weight',
           locale === 'fr' ? 'Nombre' : 'Count',
@@ -246,7 +246,22 @@ test('Configured Subject Overview and Details preserve exact quantity meaning, n
           'Original wording',
           'Award',
           'Concealed measurement',
-        ]);
+        ];
+        const groups = names.map((name) => {
+          const matches = rows.filter((row) => row.querySelector(':scope > dt')?.textContent === name);
+          expect(matches).toHaveLength(1);
+          return matches[0]!;
+        });
+        if (view === 'details') {
+          expect(groups[0]!.closest('section')?.id).toBe('detail-technical');
+          expect(groups[5]!.closest('section')?.id).toBe('detail-impact');
+          expect(host.querySelector('nav a[href="#detail-impact"]')).not.toBeNull();
+          const inspect = groups[0]!.querySelector<HTMLDetailsElement>('details[data-slot="fact-evidence"]')!;
+          expect(inspect.open).toBe(false);
+          await act(async () => user.click(inspect.querySelector('summary')!));
+          expect(inspect.open).toBe(true);
+          expect(inspect.querySelector('a[href*="/value?"]')).not.toBeNull();
+        } else expect(rows).toEqual(groups);
         const values = (index: number) =>
           [...groups[index]!.querySelectorAll(':scope > dd > span:first-child')].map((node) => node.textContent);
         expect(values(0)).toEqual([
@@ -298,7 +313,7 @@ test('Configured Subject Overview and Details preserve exact quantity meaning, n
         expect(window.document.activeElement).toBe(links[1]);
         expect(host.textContent?.includes('Additional native fact')).toBe(view === 'details');
         expect(host.querySelectorAll(`a[href*="/edit?"]`)).toHaveLength(0);
-        const why = host.querySelector<HTMLAnchorElement>(`a[href*="/value?"]`)!;
+        const why = groups[0]!.querySelector<HTMLAnchorElement>(`a[href*="/value?"]`)!;
         expect(why.getAttribute('href')).toBe(
           valueExplanationHref(
             {
@@ -339,7 +354,7 @@ test('Configured Subject Overview and Details preserve exact quantity meaning, n
       }
     }
     await show('details', 'en', true);
-    const correction = host.querySelector<HTMLAnchorElement>('a[href*="/edit?"]')!;
+    const correction = host.querySelector<HTMLAnchorElement>('#detail-technical a[href*="/edit?"]')!;
     expect(correction.getAttribute('href')).toBe(
       `${subjectHref({ id: body.subject.id, label: body.subject.labels.en! }, 'en').href}/edit?${new URLSearchParams({ property: 'schema:width', statement: body.subject.statements['schema:width']![0]!.id })}`,
     );

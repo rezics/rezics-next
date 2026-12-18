@@ -148,10 +148,9 @@ test('named book views keep a linked identity without a second directory for the
     }
     const nav = tools.querySelector('nav[data-slot="view-tabs"]')!;
     expect(nav.getAttribute('aria-label')).toBe(labels.views);
-    const visible = tabs.filter((tab) => tab.view !== 'details' || view === 'details');
-    expect(nav.querySelectorAll('a')).toHaveLength(visible.length);
+    expect(nav.querySelectorAll('a')).toHaveLength(tabs.length);
     expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
-    for (const tab of visible) {
+    for (const tab of tabs) {
       const link = nav.querySelector(`a[href="${subjectViewHref(book, 'en', tab.view)}"]`)!;
       expect(link.textContent).toContain(labels.names[tab.view]);
       expect(link.getAttribute('aria-current')).toBe(view === tab.view ? 'page' : null);

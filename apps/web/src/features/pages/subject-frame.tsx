@@ -54,6 +54,8 @@ import { defaultReader, type Reader } from '../../subject/reader';
 import { subjectHref } from '../../subject/subject-href';
 import { linkClass, linkColor, isRecord, PlainLink, type PageLink } from './shared';
 import { SubjectPage } from './subject';
+import { DetailContext } from './subject-encyclopedia';
+import type { ViewNavigation } from './view-tabs';
 import { literaryGrain } from '../catalogue/literary-reader/model';
 import { catalogueDetailView, SubjectCatalogueDetail } from './catalogue-detail-view';
 import { SubjectViewDirectory, viewNavigationHref, withZoneListReturn, type ViewTabLabels } from './view-tabs';
@@ -160,7 +162,7 @@ export function SubjectFrame({
         context: observedContext,
         ...(realm ? { realm } : {}),
         locale,
-        returnHref: contextHref(base, realm),
+        returnHref: contextHref(view === 'details' ? `${base}/details` : base, realm),
       }
     : undefined;
   const book = literaryReaderType(frame.type, frame.summary?.types) || isMangaReaderType(frame.type);
@@ -183,7 +185,7 @@ export function SubjectFrame({
     returnTo,
     zoneListReturn,
     labels: tabLabels,
-    tabs: withCurrent(book ? tabs.filter(({ view }) => view !== 'details') : tabs, view),
+    tabs: withCurrent(tabs, view),
   };
   const questions = activeTab === 'questions';
   const toolsLabel = m.rw_subject_nav_tools({}, { locale: locale as never });
@@ -405,6 +407,7 @@ type SubjectViewPageProps = Omit<ComponentProps<typeof SubjectPage>, 'heading' |
   actions?: ReactNode;
   nextHref?: string;
   bookReviews?: boolean;
+  detailNavigation?: ViewNavigation | undefined;
 };
 
 export function SubjectViewPage({
@@ -413,6 +416,7 @@ export function SubjectViewPage({
   actions,
   nextHref,
   bookReviews = false,
+  detailNavigation,
   ...page
 }: SubjectViewPageProps) {
   // A focused section of Details reuses the same read, disclosure scope and Concept return address.
@@ -565,7 +569,9 @@ export function SubjectViewPage({
             </CreditsPage>
           ) : (
             <BookReviewsContext value={bookReviews}>
-              <SubjectPage {...page} framed />
+              <DetailContext value={{ navigation: detailNavigation, catalogue: page.page.catalogue }}>
+                <SubjectPage {...page} framed />
+              </DetailContext>
             </BookReviewsContext>
           )}
         </PageStreamHeadingContext>

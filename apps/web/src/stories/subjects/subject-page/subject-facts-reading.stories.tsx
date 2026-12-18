@@ -163,7 +163,7 @@ function FactsReading({
         data-facts-reading=""
         lang={locale}
         dir={dir}
-        className="mx-auto w-full max-w-3xl p-3"
+        className="mx-auto w-full max-w-5xl p-3"
         style={
           enlarged
             ? ({
@@ -228,7 +228,7 @@ type Story = StoryObj<typeof meta>;
 
 async function readableGeometry(canvasElement: HTMLElement) {
   const root = canvasElement.querySelector<HTMLElement>('[data-facts-reading]')!;
-  const facts = root.querySelector<HTMLElement>('dl[data-slot="subject-facts"]')!;
+  const facts = root.querySelector<HTMLElement>('[data-slot="subject-encyclopedia"], dl[data-slot="subject-facts"]')!;
   const bounds = root.getBoundingClientRect();
   await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth + 1);
   for (const element of facts.querySelectorAll<HTMLElement>('dl, dt, dd, a, button')) {
@@ -247,7 +247,9 @@ async function readableGeometry(canvasElement: HTMLElement) {
 
 async function readingJourney({ canvasElement }: { canvasElement: HTMLElement }) {
   const locale = getLocale();
-  const facts = canvasElement.querySelector<HTMLElement>('dl[data-slot="subject-facts"]')!;
+  const facts = canvasElement.querySelector<HTMLElement>(
+    '[data-slot="subject-encyclopedia"], dl[data-slot="subject-facts"]',
+  )!;
   const nested = facts.querySelector('dd > dl')!;
   const canvas = within(canvasElement);
   await expect(facts).toHaveTextContent(
@@ -259,8 +261,10 @@ async function readingJourney({ canvasElement }: { canvasElement: HTMLElement })
   await expect(nested).toHaveTextContent('+12.00 (≤ +12.50)');
   if (locale !== 'ja') await expect(nested.querySelector('[lang="ja"]')).toHaveTextContent('関連する原本');
   await expect(facts.querySelector('[lang="ar"]')).toHaveTextContent('الاسم الأصلي');
-  const rows = [...facts.children];
-  const unknowns = rows[4]!.querySelectorAll(':scope > dd > span');
+  const award = [...facts.querySelectorAll('[data-slot="fact-row"]')].find(
+    (row) => row.querySelector('dt')?.textContent === 'Award',
+  )!;
+  const unknowns = award.querySelectorAll(':scope > dd > span');
   await expect([...unknowns].map((element) => element.textContent)).toEqual([
     m.subject_value_unknown(),
     m.subject_value_none(),
