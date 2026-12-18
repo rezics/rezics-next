@@ -78,8 +78,8 @@ if [ "$#" -eq 5 ]; then
   done
 fi
 
-bun_version=1.4.5-canary.20261201.1
-bun_revision=eb0ed8adb7b21d3cdfc5a2953d229d78990519d2
+bun_version=1.4.5-canary.20261216.1
+bun_revision=20acd7811e188bf5ce7e920410a5e76b9d298722
 # The kernel check runs npm-packaged tools (dbmate) whose launcher scripts start with `env node`, and tooling that
 # needs node:sqlite; Debian's own Node is too old for it.
 node_version=26.14.0

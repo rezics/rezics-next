@@ -626,10 +626,10 @@ before declaring the Goal complete.
 
 # Verification toolchain
 
-Use the exact `bun@1.4.5-canary.20261201.1` npm distribution pinned in the root
+Use the exact `bun@1.4.5-canary.20261216.1` npm distribution pinned in the root
 `packageManager`, development dependencies and lockfile. Its Linux x64 binary reports
-`1.4.6-canary.1+eb0ed8adb` with `bun --revision` (full revision
-`eb0ed8adb7b21d3cdfc5a2953d229d78990519d2`).
+`1.5.0-canary.1+20acd7811` with `bun --revision` (full revision
+`20acd7811e188bf5ce7e920410a5e76b9d298722`).
 The canary supplies the built-in linter used by the repository.
 
 `bun install --frozen-lockfile` installs this runtime into `node_modules/.bin`.
@@ -651,7 +651,7 @@ Run `bun scripts/gate.ts` for the [root release gate](release.md#qualifying-and-
 the root typecheck. The [dev verifier](#continuous-development-checks) selects checks after source integration. The
 root gate also runs `scripts/toolchain.test.ts` and `scripts/toolchain-workspaces.test.ts`, which check formatter
 compatibility, all six configured lint rules and their options, TypeScript diagnostics,
-and the SQL mapper fallback, every workspace's checker selection and the declaration compiler.
+every workspace's checker selection and the declaration compiler.
 Declaration generation continues to use tsc.
 
 ## Switch decisions
@@ -694,14 +694,15 @@ checks that the corrected source passes both tools.
 | `packages/ui`            |       5.786 |       2.663 | Identical: zero errors |
 | `services/importer`      |       3.240 |       1.539 | Identical: zero errors |
 
-Keep tsc for Kernel, Auth and Web, which use Reylo `contentMappers` to type SQL
-imports against a migrated PostgreSQL database. The pinned Bun rejects
-`--runExternalCode` with `Unknown flag "--runExternalCode"`. Without that flag, the
-auth project reports 885 errors (655 unresolved SQL imports), and kernel reports
-1,266 errors (900 unresolved SQL imports), while tsc passes both against the compiler
-database. Bun is not applying the content mappers. Declaration emit, including
-the kernel client's declaration generation, stays on tsc. The generic root typecheck
-fallback also stays on tsc for workspaces that do not explicitly select a checker.
+Keep Kernel, Auth and Web on the shared tsc and Reylo SQL workflow. The pinned Bun accepts
+`--runExternalCode` and loads Reylo for a PostgreSQL query. With content mappers enabled,
+[Bun disables incremental checking](https://bun.com/docs/runtime/check). A minimal SQL project
+passed with both compilers, but only tsc wrote the requested `.tsbuildinfo` file. Kernel landing
+requires that file to publish compiler state. The minimal project does not establish diagnostic
+parity for the full SQL workspaces.
+
+Use tsc for declaration emit, including the Kernel client, and for the generic root fallback when
+a workspace does not explicitly select a checker.
 
 ### Lint
 

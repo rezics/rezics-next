@@ -6,7 +6,7 @@
     "build:ui": "vite build",
     "build": "bun run build:ui && bun tools/build-native.ts",
     "check": "bun run typecheck && cargo fmt --check && cargo test --locked",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script -p tsconfig.json"
   },
   "dependencies": {
     "@rezics/launcher-contract": "workspace:*",

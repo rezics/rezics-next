@@ -9,7 +9,7 @@
     "build:ui": "vite build",
     "check": "oxfmt --check . && bun run typecheck && bun test",
     "check:native": "cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo test --manifest-path src-tauri/Cargo.toml --locked",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script -p tsconfig.json"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",

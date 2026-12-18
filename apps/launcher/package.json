@@ -27,7 +27,7 @@
     "verify:live": "bun run build --debug --desktop-only && node scripts/verify-live.ts",
     "verify:package": "node scripts/verify-package.ts",
     "package:windows": "bun run build && bun scripts/package-windows.ts",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "bun check --no-script -p tsconfig.json",
     "test": "bun test",
     "check": "oxfmt --check . && bun run typecheck && bun run test"
   },

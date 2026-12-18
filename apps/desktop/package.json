@@ -13,7 +13,7 @@
     "package": "bun run build && bun scripts/package.ts",
     "package:dev": "bun run build --dev && bun scripts/package.ts --dev",
     "accept:linux": "bun scripts/accept-linux.ts",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "bun check --no-script -p tsconfig.json",
     "test": "bun test tests",
     "check": "oxfmt --check . && bun run typecheck && bun run test"
   },

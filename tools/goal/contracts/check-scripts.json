@@ -90,6 +90,23 @@
               "executableSha256": "0b66ebd027e279616556a7d0dcd3a9519e2d5123b0343a2f15f0ab0627ba0a77"
             }
           }
+        },
+        "bun@1.4.5-canary.20261216.1": {
+          "packageVersion": "1.4.5-canary.20261216.1+dbe2e57",
+          "runtimeVersion": "1.5.0",
+          "runtimeRevision": "20acd7811e188bf5ce7e920410a5e76b9d298722",
+          "packageIntegrity": "sha512-q0Kf/5ugw+GbEdtkpoau8Ple8ZBRtY3wBYjRdttMktCbGAp/qmSkFkGynzKMydRluN7j4CSJ+KcDOc1y/Latnw==",
+          "packageTarball": "https://registry.npmjs.org/bun/-/bun-1.4.5-canary.20261216.1.tgz",
+          "provenance": "npm tarballs verified by SHA-512 integrity; the Linux x64 executable was hashed and probed for --version and Bun.revision. The npm label differs from the embedded runtime version.",
+          "platforms": {
+            "linux-x64": {
+              "package": "@oven/bun-linux-x64",
+              "integrity": "sha512-u3GqEkai8X9vVmR9Y1iENQ7JFPN4xc33BjA7psylIbKeqt1LShhREurpr0J2uY6HXEyN4jWATzviQiIwnoUnow==",
+              "tarball": "https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-1.4.5-canary.20261216.1.tgz",
+              "executable": "bin/bun",
+              "executableSha256": "f0e451ced984035dbf81ecb368ca8f117083e7c69f1889c3f6ea3bd90737d1e7"
+            }
+          }
         }
       }
     },
