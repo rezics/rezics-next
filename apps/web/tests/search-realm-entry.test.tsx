@@ -18,7 +18,7 @@ const { useDiscoveryPersonalResults } = await import('../src/search/discovery-pe
 const id = '00000000-0000-4000-8000-000000000811',
   otherId = '00000000-0000-4000-8000-000000000812',
   reader = '00000000-0000-4000-8000-000000000813';
-const returnTo = '/en?cursor=home#search?q=reading&kinds=realm&cursor=next';
+const returnTo = '/en/search?q=reading&kinds=realm&cursor=next';
 function fixture(following = false): DiscoveryPage {
   return {
     hits: [

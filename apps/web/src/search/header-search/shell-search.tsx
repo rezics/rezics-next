@@ -1,7 +1,6 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { realmCatalogueOverlayHost } from '../../community/realm-community/views';
 import { getLocale } from '../../paraglide/runtime.js';
 import { searchFormFields, searchLoaderDeps } from '../search-params';
 import { searchResourceScopeAction, searchResourceScopeName } from '../advanced-scope';
@@ -14,18 +13,12 @@ import { HeaderSearch } from './header-search';
 import { headerSearchAction } from './authority';
 import { loadScopedHeaderSuggestions } from './suggestions';
 import type { SearchScope } from './types';
-import { currentHeaderSearchSession, headerSearchSessionKey, observeHeaderSearchSession } from './session-key';
+import { currentHeaderSearchSession, observeHeaderSearchSession } from './session-key';
 import { useHeaderSearchPreset } from './preset';
-import { isGeneralSearchPath, searchOverlayAt, searchOverlayHref } from '../search-overlay-address';
-import { loadSearchOverlay, prepareSubmittedSearch } from '../search-overlay-code';
+import { isGeneralSearchPath } from '../search-address';
+import { prepareSubmittedSearch } from '../search-visit-code';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from '../search-input/intake';
-import {
-  admitSearchReturnComposer,
-  isSearchResultReturning,
-  retireSearchResultReturn,
-} from '../search-window/result-return';
-
-const Overlay = lazy(loadSearchOverlay);
+import { retireSearchResultReturn } from '../search-window/result-return';
 
 /** One responsive owner in AppShell. Route filters register their real controls through the provider. */
 export function ShellSearch({
@@ -49,21 +42,13 @@ export function ShellSearch({
   useEffect(() => {
     if (pageScope) history.remember('', pageScope);
   }, [pageScope, bucket]);
-  const address = searchOverlayAt(location.publicHref);
-  const overlay = hydrated ? address : undefined;
-  const host = location.publicHref.split('#')[0]!;
-  const realmHost = pageScope?.kind === 'Realm';
-  const overlayHost = realmHost ? realmCatalogueOverlayHost(location.publicHref) : host;
-  const previousHost = useRef(host);
-  if (!address) previousHost.current = location.publicHref;
-  const committed = Boolean(overlay || preset?.committed);
-  const params = overlay
+  const standalone = isGeneralSearchPath(location.pathname);
+  const committed = standalone || Boolean(preset?.committed);
+  const params = committed
     ? location.publicHref.length <= SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT
-      ? parseSearch(overlay.search)
-      : {}
-    : preset?.committed
       ? parseSearch(location.searchStr)
-      : (preset?.params ?? {});
+      : {}
+    : (preset?.params ?? {});
   const searchState = searchLoaderDeps(params);
   const resource = searchState.resourceScope;
   const kind = resource?.kind === 'realm' ? 'Realm' : 'Collection';
@@ -83,11 +68,7 @@ export function ShellSearch({
     : committed && searchState.invalidInput?.key === 'filter'
       ? { kind: 'Realm', id: '', name: m.search_history_unavailable({}, { locale: getLocale() as never }) }
       : undefined;
-  const retainedZone =
-    overlay?.zone && pageScope?.kind === 'Zone' && overlay.zone === pageScope.id && pageScope.searchAction
-      ? { ...pageScope, searchAction: headerSearchAction(getLocale())! }
-      : undefined;
-  const activeScope = overlay ? (routeScope ?? retainedZone) : (pageScope ?? routeScope);
+  const activeScope = standalone ? routeScope : (pageScope ?? routeScope);
   const fields = searchFormFields(params);
   const query = Array.isArray(params.q) ? params.q[0] : params.q;
   const initialQuery = typeof query === 'string' ? query : '';
@@ -115,51 +96,13 @@ export function ShellSearch({
       initialQuery={initialQuery}
       draftKey={draftKey}
       committed={committed}
-      hostPath={host}
+      standalone={standalone}
       fields={fields}
       pages={preset?.pages}
-      isCurrentPreset={!overlay || retainedZone ? preset?.isCurrent : undefined}
-      overlay={
-        overlay
-          ? {
-              historyKey: JSON.stringify([location.state.__TSR_key ?? location.href, headerSearchSessionKey(session)]),
-              ...(isSearchResultReturning(router)
-                ? { admitReturnComposer: (composer: HTMLElement) => admitSearchReturnComposer(router, composer) }
-                : {}),
-              results: (
-                <Suspense
-                  fallback={
-                    <p role="status" className="text-sm text-muted-foreground">
-                      {m.header_search_loading()}
-                    </p>
-                  }
-                >
-                  <Overlay address={overlay} />
-                </Suspense>
-              ),
-              dismiss() {
-                const previous = realmHost ? realmCatalogueOverlayHost(previousHost.current) : previousHost.current;
-                const href = previous.split('#')[0] === host ? previousHost.current : host;
-                void navigate({ href, replace: true, resetScroll: false, hashScrollIntoView: false });
-              },
-            }
-          : undefined
-      }
-      onNavigate={(href, selectedScope) => {
-        const target = new URL(href, 'https://rezics.invalid');
-        if (isGeneralSearchPath(target.pathname)) {
-          const zone =
-            selectedScope?.kind === 'Zone' && pageScope?.kind === 'Zone' && selectedScope.id === pageScope.id
-              ? selectedScope.id
-              : null;
-          const destination = searchOverlayHref(overlayHost, target.search, target.hash === '#search-filters', zone);
-          prepareSubmittedSearch(destination);
-          void navigate({
-            href: destination,
-            resetScroll: false,
-            hashScrollIntoView: false,
-          });
-        } else void navigate({ href });
+      isCurrentPreset={preset?.isCurrent}
+      onNavigate={(href) => {
+        prepareSubmittedSearch(href);
+        void navigate({ href });
       }}
     />
   );

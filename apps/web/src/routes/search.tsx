@@ -1,17 +1,12 @@
-import { createFileRoute, redirect } from '@tanstack/react-router';
-import { getLocale } from '../paraglide/runtime.js';
-import { searchOverlayHref } from '../search/search-overlay-address';
+import { createFileRoute } from '@tanstack/react-router';
+import { m } from '../paraglide/messages.js';
 import { searchParams } from '../search/search-params';
+import { SearchVisit } from '../search/search-visit';
 
-/** The old result address hands retained queries to the header on Home. */
 export const Route = createFileRoute('/search')({
-  staticData: { publicCache: true },
+  staticData: { publicCache: false },
+  ssr: false,
+  head: () => ({ meta: [{ title: m.search_page_title() }, { name: 'robots', content: 'noindex, nofollow' }] }),
   validateSearch: searchParams,
-  beforeLoad: ({ location }) => {
-    const address = new URL(location.publicHref, 'https://rezics.invalid');
-    throw redirect({
-      href: searchOverlayHref(`/${getLocale()}`, address.search, address.hash === '#search-filters'),
-      statusCode: 307,
-    });
-  },
+  component: SearchVisit,
 });

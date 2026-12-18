@@ -273,8 +273,10 @@ test('Settings, Collection and Offer keep blocking reads while views and the Stu
           }
 
           const searchReference = await ssr('/src/routes/search.tsx');
-          assert.ok(searchReference.code.includes('/search/search-overlay-address.ts'), 'Search hands off to the overlay');
-          assert.ok(!searchReference.code.includes('lazyRouteComponent'), 'the Search redirect has no view');
+          assert.ok(searchReference.code.includes('lazyRouteComponent'), 'Search splits its result page');
+          assert.ok(!searchReference.code.includes('/search/search-visit.tsx'), 'Search remains off unrelated entries');
+          const searchVisit = await ssr('/src/routes/search.tsx?tsr-split=component');
+          assert.ok(searchVisit.code.includes('/search/search-visit.tsx'), 'Search visits mount the result reader');
 
           const studioLoader = await ssr('/src/routes/studio.tsx?tsr-split=loader');
           assert.ok(studioLoader.code.includes('/studio/hosted-actions.ts'), 'Studio retains the owned Book loader');

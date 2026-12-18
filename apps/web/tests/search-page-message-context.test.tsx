@@ -398,8 +398,8 @@ test('selected result kinds keep the released description and language in the he
   for (const locale of ['en', 'zh-Hant'] as const) {
     const expected = bundledTypeDescriptions('schema:Book')?.[locale];
     expect(expected).toBeTruthy();
-    for (const overlay of [false, true]) {
-      const markup = renderToStaticMarkup(createElement(SearchPage, { query: 'Mira', locale, data, overlay }));
+    for (const standalone of [false, true]) {
+      const markup = renderToStaticMarkup(createElement(SearchPage, { query: 'Mira', locale, data, standalone }));
       const panel = window.document.createElement('main');
       panel.innerHTML = markup;
       const content = panel.querySelector('[data-search-constraints]');

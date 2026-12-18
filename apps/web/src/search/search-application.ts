@@ -104,7 +104,7 @@ function selectedFacetValueLabels(
   );
 }
 
-/** The initial options have the same presentation whether Search awaited them or the overlay received them later. */
+/** The initial options have the same presentation whether Search awaited them or the page received them later. */
 export function applySearchFacetState(
   page: SearchPageData,
   result: FacetState | undefined,
@@ -161,8 +161,10 @@ async function readSearch(
     (queryState.sort === 'rating' && queryState.ratingPopulation !== undefined);
   let client: KernelClient | undefined;
   const kernel = () => (client ??= adapters.createClient(data.locale));
-  const sendSearch = async (request: Parameters<ReturnType<typeof kernel>['subjects']['$search']['post']>[0]) =>
-    kernel().subjects.$search.post(request, {
+  const sendSearch = async (
+    request: NonNullable<Parameters<ReturnType<typeof kernel>['subjects']['$search']['post']>[0]>,
+  ) =>
+    kernel().subjects.$search.post(data.panel ? { ...request, limit: data.panel === 'editor' ? 1 : 3 } : request, {
       ...(reader?.authorization ? { headers: { authorization: reader.authorization } } : {}),
       fetch: { signal, cache: 'no-store' },
     });
@@ -186,6 +188,20 @@ async function readSearch(
         ? { ...body, emptyRecovery: false as const }
         : body
       : undefined;
+  // Preview uses the same producer and predicate, with no facet batch, continuation or recovery expansion.
+  if (data.panel === 'preview') {
+    if (!hasSearch || queryState.cursor || (data.sort === 'rating' && data.ratingPopulation))
+      return searchUnavailablePage(queryState);
+    const request =
+      bookRequest ??
+      (data.resourceScope?.kind === 'realm' || data.geo ? realmSearchRequest(queryState, languages) : body);
+    if (!request) return searchUnavailablePage(queryState);
+    const outcome = await readSearchOutcome(request, sendSearch, signal);
+    const page = { ...searchUnavailablePage(queryState), recovery: outcome.recovery };
+    if (outcome.result) page.result = outcome.result;
+    if (outcome.discovery) page.discovery = outcome.discovery;
+    return searchPageForRecovery(panelPage(page, 3));
+  }
   const earlyRequest = bookRequest ?? (data.deferBookFacets === true ? filteredBookRequest : undefined);
   let definitionsSettled = false;
   const definitions = (async () => {
@@ -475,5 +491,36 @@ async function assemblePage(
     ...(data.ratingPopulation ? { ratingPopulation: data.ratingPopulation } : {}),
     ...(realmRatingUnavailable ? { ratingReadiness: { status: 'unavailable' as const } } : {}),
   };
-  return searchPageForRecovery(applySearchFacetState(page, facetResult, data.locale));
+  return searchPageForRecovery(
+    applySearchFacetState(data.panel === 'editor' ? panelPage(page, 0) : page, facetResult, data.locale),
+  );
+}
+
+/** Keep only the requested rows. A full window owns its viewer actions, recovery advice and continuation. */
+function panelPage(page: SearchPageData, limit: 0 | 3): SearchPageData {
+  if (page.result) {
+    const { subjects, as_of, freshness, kinds } = page.result;
+    page.result = {
+      subjects: subjects.slice(0, limit),
+      as_of,
+      next: null,
+      ...(freshness ? { freshness } : {}),
+      ...(kinds ? { kinds } : {}),
+    };
+  }
+  if (page.discovery?.status === 'ready') {
+    const { hits, as_of, freshness, kinds, applicability } = page.discovery.page;
+    page.discovery = {
+      status: 'ready',
+      page: {
+        hits: hits.slice(0, limit),
+        as_of,
+        next: null,
+        kinds,
+        ...(applicability ? { applicability } : {}),
+        ...(freshness ? { freshness } : {}),
+      },
+    };
+  }
+  return page;
 }

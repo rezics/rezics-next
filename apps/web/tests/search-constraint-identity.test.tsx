@@ -19,8 +19,7 @@ test('selected Search identities retain exact operands, local keyboard actions a
     import { createKernelClient } from ${JSON.stringify(Bun.resolveSync('@rezics/client', app))};
     import { SearchPage } from ${JSON.stringify(join(app, 'src/search/search.tsx'))};
     import { parseSearch, stringifySearch } from ${JSON.stringify(join(app, 'src/router-search.ts'))};
-    import { searchOverlayAt, searchOverlayHrefForState } from ${JSON.stringify(join(app, 'src/search/search-overlay-address.ts'))};
-    import { searchLoaderDeps } from ${JSON.stringify(join(app, 'src/search/search-params.ts'))};
+    import { discoverySearchHref, searchLoaderDeps } from ${JSON.stringify(join(app, 'src/search/search-params.ts'))};
     import { discoveryRequest } from ${JSON.stringify(join(app, 'src/search/search-request.ts'))};
     import { readSearchOutcome } from ${JSON.stringify(join(app, 'src/search/search-recovery.ts'))};
     import { conditionMetadata } from ${JSON.stringify(join(app, 'src/search/condition-editor-model.ts'))};
@@ -49,8 +48,8 @@ test('selected Search identities retain exact operands, local keyboard actions a
       return Response.json(page);
     } });
     const first = await readSearchOutcome(expected, body => sdk.subjects.$search.post(body));
-    const readVisit = href => searchLoaderDeps(parseSearch(searchOverlayAt(href).search));
-    const hrefForState = state => searchOverlayHrefForState('/en', state);
+    const readVisit = href => searchLoaderDeps(parseSearch(new URL(href,'https://site.test').search));
+    const hrefForState = state => discoverySearchHref('en', state);
     const api = { requests, expected, initial, long, mode: undefined, authority: undefined, retire: undefined, finish: undefined, retired: false };
     window.identity = api;
     const route = createRootRoute({ validateSearch: value => value, component: () => {
@@ -74,7 +73,7 @@ test('selected Search identities retain exact operands, local keyboard actions a
       metadata.properties['schema:datePublished'].labels = { en: 'Publication year' };
       metadata.properties['schema:genre'].labels = known || mixed ? { en: 'Current property label' } : {};
       const facets = mode === 'many' ? { ...state.facets, 'fixture:missing': Array.from({ length: 24 }, (_, index) => 'fixture:' + index + '-' + '長い値'.repeat(32)) } : state.facets;
-      return <SearchPage key={visit} overlay hrefForState={hrefForState} query={state.query} cursor={state.cursor} data={{
+      return <SearchPage key={visit} standalone hrefForState={hrefForState} query={state.query} cursor={state.cursor} data={{
         ...outcome, queryState: { ...state, facets }, type: state.type, typeLabels: known || mixed ? { en: 'Book' } : {},
         conditionMetadata: known || mixed ? metadata : undefined, condition: state.condition, ranges: state.ranges,
         selectedFacets: facets, selectedFacetLabels: known || mixed ? { 'schema:genre': {
@@ -167,9 +166,9 @@ test('selected Search identities retain exact operands, local keyboard actions a
       const values = (params: URLSearchParams) => keys.map((key) => params.getAll(key));
       const destinations = hrefs.map((href) => {
         const url = new URL(href, 'https://site.test');
-        expect(url.pathname).toBe('/en');
-        expect(url.hash).toStartWith('#search?');
-        const visit = new URLSearchParams(url.hash.slice('#search?'.length));
+        expect(url.pathname).toBe('/en/search');
+        expect(url.hash).toBe('');
+        const visit = url.searchParams;
         expect(visit.get('q')).toBe(initial.query);
         expect(visit.has('cursor')).toBe(false);
         return values(visit);

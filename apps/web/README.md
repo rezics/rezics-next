@@ -1284,18 +1284,19 @@ sessions, Kernel requests, sitemap exports and platform controls are independent
 - **Bound:** K/D/R/A = 0; no body buffered; header parsing/sorting depends on header length, not database size
 - **Growth check:** `tests/request-cost.test.ts`: `locale resolution stays within its bound as s grows`
 
-### Search in the page header
+### Search in the header and on the results page
 
-The header opens Search on the current page. A direct `/<locale>/search` visit returns a 307 to localized
-Home with the submitted query in `#search` or `#search-filters`. The fragment belongs to the browser.
-Opening a result or returning to the host preserves each page’s own position.
+The header offers suggestions, advanced filters and an explicit preview of up to three matches.
+Submit opens `/<locale>/search` with the complete query. Direct links, reload and browser history use
+the same page. Back from a result restores the selected row when the fresh window still contains it.
+[Search](src/search/README.md) owns the draft, request bounds, reader admission and return behavior.
 
 A public mixed search makes one anonymous `POST /v1/subjects:search` for a `discovery-v1` window. It asks
 for up to 10 hits, a kind window of 8, descriptions and the selected language chain. It needs no per-hit
 reads. A stale result or kind cursor permits one restart without either cursor. Top rated sends
 `sort: rating` with the same query and filters. A missing score stays absent.
 
-`tests/search.test.ts` covers the redirect. `tests/request-cost.test.ts`, `tests/request-languages.test.ts`
+`tests/search.test.ts` covers direct visits and input recovery. `tests/request-cost.test.ts`, `tests/request-languages.test.ts`
 and `tests/search-rating-sort.test.ts` cover request bounds, language selection and cursor recovery.
 `tests/header-search-composition.test.tsx` and `tests/search-results.test.ts` cover the header, result
 destinations and keyboard return.

@@ -15,11 +15,16 @@ import {
   type SearchLoaderDeps,
 } from './search-params';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from './search-input/intake';
-import { searchOverlayAt, searchOverlayHrefForState } from './search-overlay-address';
+import { isGeneralSearchPath } from './search-address';
 
 const operations = [] as const;
 
-type SearchQueryRouteOwner = Readonly<{ pathname: string; cursorParam?: string; realmId?: string; overlay?: boolean }>;
+type SearchQueryRouteOwner = Readonly<{
+  pathname: string;
+  cursorParam?: string;
+  realmId?: string;
+  standalone?: boolean;
+}>;
 type SearchLocation = Readonly<{ pathname: string; publicHref: string; search: Record<string, unknown> }>;
 
 function locationSearchDeps(search: Record<string, unknown>, routeOwner?: SearchQueryRouteOwner): SearchLoaderDeps {
@@ -31,19 +36,19 @@ function ownedSearchLocation(location: SearchLocation, routeOwner?: SearchQueryR
   const pathname = location.pathname.replace(/\/$/, '');
   if (!routeOwner) return pathname.endsWith('/search') ? searchLoaderDeps(location.search) : undefined;
   if (pathname !== routeOwner.pathname.replace(/\/$/, '')) return undefined;
-  if (!routeOwner.overlay) return locationSearchDeps(location.search, routeOwner);
-  const overlay = searchOverlayAt(location.publicHref);
-  if (!overlay || location.publicHref.length > SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT) return undefined;
-  const intake = searchUrlIntake(parseSearch(overlay.search), overlay.search, location.publicHref);
+  if (!routeOwner.standalone) return locationSearchDeps(location.search, routeOwner);
+  const address = new URL(location.publicHref, 'https://rezics.invalid');
+  if (!isGeneralSearchPath(address.pathname) || location.publicHref.length > SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT)
+    return undefined;
+  const intake = searchUrlIntake(parseSearch(address.search), address.search, location.publicHref);
   return intake.kind === 'ready' ? intake.request : undefined;
 }
 
-function hasBookFamilyRecovery(state: SearchLoaderDeps, owner?: SearchQueryRouteOwner, publicHref?: string) {
+function hasBookFamilyRecovery(state: SearchLoaderDeps, owner?: SearchQueryRouteOwner, locale = 'en') {
   return Boolean(
-    owner?.overlay &&
-    publicHref !== undefined &&
+    owner?.standalone &&
     isFilteredBookSearch(state) &&
-    bookZeroResultsHref(state, (next) => searchOverlayHrefForState(publicHref, next)),
+    bookZeroResultsHref(state, (next) => discoverySearchHref(locale, next)),
   );
 }
 
@@ -55,9 +60,9 @@ function observerKey(
   bookFamilyRecovery: boolean,
 ) {
   const requestKey = searchApplication.queryKey(locale, params, reader);
-  // The header can execute the same predicate as the catalogue behind it. Each observer retires its own request.
-  return routeOwner?.overlay
-    ? ([...requestKey, 'header', routeOwner.pathname, bookFamilyRecovery] as const)
+  // An embedded catalogue and a Search page can execute the same predicate. Each observer retires its own request.
+  return routeOwner?.standalone
+    ? ([...requestKey, 'page', routeOwner.pathname, bookFamilyRecovery] as const)
     : requestKey;
 }
 
@@ -74,17 +79,17 @@ export function useSearchQuery(
   const admission = useWorkspaceAdmission(operations);
   const address = useReaderAddress(null, undefined, locale);
   const actual = router?.state.location;
-  const bookFamilyRecovery = hasBookFamilyRecovery(params, routeOwner, actual?.publicHref);
+  const bookFamilyRecovery = hasBookFamilyRecovery(params, routeOwner, locale);
   const queryKey = observerKey(locale, params, reader, routeOwner, bookFamilyRecovery);
   const options = searchQueryOptions(locale, params, reader, queryKey, {
-    ...(routeOwner?.overlay && { deferBookFacets: true }),
+    ...(routeOwner?.standalone && { deferBookFacets: true }),
     ...(bookFamilyRecovery && { bookFamilyRecovery: true }),
   });
-  // Open the header with a fresh read, including when Back restores its earlier address.
+  // Open the result page with a fresh read, including when Back restores its earlier address.
   const query = useQuery({
     ...options,
-    staleTime: routeOwner?.overlay ? 0 : Infinity,
-    refetchOnMount: routeOwner?.overlay ? 'always' : false,
+    staleTime: routeOwner?.standalone ? 0 : Infinity,
+    refetchOnMount: routeOwner?.standalone ? 'always' : false,
     enabled,
   });
   const owner = JSON.stringify([
@@ -122,13 +127,7 @@ export function useSearchQuery(
       const target =
         next && !next.invalidInput
           ? JSON.stringify(
-              observerKey(
-                locale,
-                next,
-                reader,
-                routeOwner,
-                hasBookFamilyRecovery(next, routeOwner, toLocation.publicHref),
-              ),
+              observerKey(locale, next, reader, routeOwner, hasBookFamilyRecovery(next, routeOwner, locale)),
             )
           : null;
       if (target !== key) void client.cancelQueries({ queryKey, exact: true });
@@ -141,7 +140,7 @@ export function useSearchQuery(
     routeOwner?.pathname,
     routeOwner?.cursorParam,
     routeOwner?.realmId,
-    routeOwner?.overlay,
+    routeOwner?.standalone,
     key,
   ]);
   useEffect(() => {

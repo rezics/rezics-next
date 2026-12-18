@@ -112,7 +112,7 @@ const clientLoadRecovery = String.raw`(() => {
     if (document.documentElement.hasAttribute('data-hydrated')) return;
     document.documentElement.dataset.clientLoadFailed = '';
   };
-  // Reload the browser's current address. Its Search fragment is absent on the server.
+  // Reload the browser's current address.
   document.querySelector('[data-client-load-recovery] button')?.addEventListener('click', () => location.reload());
   const importFailed = (message) =>
     /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(message);

@@ -9,8 +9,32 @@ field in a full-screen search surface. A replacement Zone header keeps the same 
 After the local menu fits, the header measures the remaining space. A fitting field shows the actual scoped input
 at every viewport width. A narrower slot gets an icon that opens a right-aligned composer on desktop. Either
 entry opens the full-screen composer on phones. The header waits
-for active search and keyboard focus to leave before switching layouts. Submitting opens results in the same panel
-over the current host page. The query form, the existing filter form and result controls occupy sibling regions.
+for active search and keyboard focus to leave before switching layouts. Submitting a general search opens the localized results page in the same tab. Selecting a
+suggestion with its own destination opens that destination directly. The originating page keeps its own
+history entry, including its query, section and continuation.
+
+## Draft, preview and submitted search
+
+The header starts with suggestions and recent searches. Filters opens the full editor over the current page.
+The text and filter forms are siblings. Enter in the query field submits the active form, including its
+validation and composition guards. Close filters returns to suggestions. Dismissing the composer retains
+the draft for this page and reader. Revert restores the initial values. Opening or closing the editor and
+previewing a draft leave the URL and committed results alone.
+
+Away from Search, opening Filters loads the editor code and reads options for the initial draft. This
+request asks for at most one hit and discards its rows. Editing text does not repeat it. On Search the page
+owns the draft and supplies its existing controls to the header, avoiding another read for the same fields.
+**Preview** explicitly requests up to three matches for the current valid criteria. The server validates
+the native response, bounds the rows and removes continuation and viewer actions. A preview skips the
+definition release and facet batch. An edit, dismissal or reader change retires the preview. Distinct
+query keys keep option, preview and page reads independent. Protected predicates use the same admission
+at all three boundaries.
+
+The results page owns the executed query, active constraints, result types, ordering, windows and sharing.
+It starts with a left sidebar on desktop. On phones the Filters button opens a bottom sheet. Narrowing a
+window with the default sidebar leaves the mobile sheet closed. Changing filters updates the draft until
+Apply. **Edit search** opens the header with this same draft and returns focus to its button on dismissal.
+The header editor's Search action also commits the current text. New criteria start at the first window.
 
 The desktop form reserves one line in the header. The installed Maia InputGroup paints one border around
 the query and details. At the default font size the closed pill measures 36 px including the border,
@@ -18,35 +42,31 @@ centred in a 40 px slot. The open panel has 18 px corners. Suggestions, recent q
 use a 4 px inset, 14 px corners and a 36 px minimum row height. Frequent targets grow to at least 44 px
 on coarse pointers and below 768 px. The input centre and header height stay fixed during expansion. Closing makes
 the lower row inert, keeps it mounted for the exit transition and then releases it. Reduced-motion readers
-get immediate opening and closing. The phone and results surfaces contain the same query field.
+get immediate opening and closing. The phone and advanced composers share the query field.
 Query errors appear in the associated message, and buttons keep their own keyboard focus rings.
 The query input and compact entry have no style transitions on dismissal.
 Keyboard-activated suggestion Retry
 restores that input when loading removes the action; the intent retires on close,
 unmount, owner change, or a reader who has moved.
 
-The results panel and phone composer contain focus, return it on dismissal and lock background scrolling.
-Safe-area padding and the active visual viewport bound the surface while its discovery/results region scrolls.
-The background scroll lock preserves the page's scrollbar space and releases the viewport sizing before the
-collapsed field is painted. Query feedback lives inside the open panel so the collapsed header keeps its height.
-Viewport listeners exist only for the active search owner, with cleanup on dismissal; no result gains requests
-or listeners. Crossing the compact breakpoint while editing preserves the input and query. The mounted header
-keeps numeric result scroll offsets for the most recent twelve history entries, keyed by entry and reader.
-Returning from a result restores its offset when the panel content can scroll to it.
+The advanced panel and phone composer contain keyboard focus, return it on dismissal and lock background
+scrolling. Safe-area padding and the active visual viewport bound the surface while the fields or suggestions
+scroll. The lock preserves scrollbar space. Closing removes viewport listeners and restores the field layout.
+Query feedback stays inside the open panel. Crossing the compact breakpoint preserves the input and query.
 
-Mixed results show **All** and up to three exact type links in two columns on narrow panels and four on wider
-panels. Reserve places for committed selections, then Book, Account and Person when returned, then the remaining
+Mixed results show **All** and up to three exact type links in two columns in a narrow column and four in a wider
+column. Reserve places for committed selections, then Book, Account and Person when returned, then the remaining
 page order. **Other result types** reveals the remaining links in place, including before hydration. Labels
 wrap in their own column. A single current destination has a check and `aria-current`. Multiple selections
 stay visible together with no single current link.
 If the metadata page lacks a selected type, retain its exact ID. Omit the group when only **All** would remain.
 
-Each link replaces only the committed kinds and clears the hit cursor. Keep the host address, ordinary modified
-clicks and the existing Search history and focus handoffs. Opening the disclosure makes no request. Use **Filters**
+Each link replaces only the committed kinds and clears the hit cursor. Preserve all other Search fields, modified
+clicks and the existing history and focus handoffs. Opening the disclosure makes no request. Use **Filters**
 to combine types or request more metadata. The keyboard journey in `tests/search-constraint-identity.test.tsx`
 covers the disclosure and exact selection. `tests/search-route-session-owner.test.tsx` covers multiple selections,
 filter drafts and Back to the original cursor. Check Mixed Cards and More Kind Metadata under
-Discover/Search/Header Results at 390 and 1280 pixels.
+Discover/Search/Results at 390 and 1280 pixels.
 
 Result-kind traversal is keyed by the query, locale and initial discovery checkpoint (`as_of`); a changed checkpoint
 starts a fresh traversal. Mixed DiscoveryResults copy (unnamed-account fallback, verified-as text, empty and recovery
@@ -145,9 +165,8 @@ or withdrawal.
 A Zone can supply admitted navigation links as local page suggestions. The shared composer shows up to eight
 matches and uses the same keyboard navigation as subject suggestions. This reads the bounded route menu in
 memory and makes no new request. A page-only scope submits a selected page destination. A catalogue preset
-uses the existing Search action expressly supplied by its caller. A `;zone=<id>` fragment marker preserves its
-display scope through filter edits and history only while the current host registers that same Zone. Clearing the
-chip drops the marker and keeps compatible query fields. Realm catalogue entry uses the native Realm predicate
+uses the local Search action supplied by its caller. The submitted page carries the actual predicates, type
+and language fields. Zone labels and local menus stay on the originating page. Realm catalogue entry uses the native Realm predicate
 and current reader admission.
 
 ## Filters and condition authoring
@@ -177,8 +196,8 @@ filter parsing and construction live in the Search application entry `condition-
 that need the projection consume that application entry.
 
 Filters stays at the left of the composer's second row. `HeaderSearchFilterProvider` and
-`useRegisterHeaderSearchFilters` connect it to the current editor and active count. The same editor appears inline
-inside the results panel at all widths. Opening or closing Filters restores keyboard focus for the current surface
+`useRegisterHeaderSearchFilters` connect it to the current editor and active count. A standalone page
+renders the same form in the header while the advanced editor is open. Opening or closing Filters restores keyboard focus for the current surface
 transition to a still-connected captured owner. Reopen, a new committed search, unmount, and a reader who has
 moved retire the request. The header retains the scoped filter through Search submission. Scoped suggestions
 remain unavailable until a native scoped suggestion loader exists; the missing loader never changes the scoped Search
@@ -303,8 +322,8 @@ observer uses the application's query key and pending/unavailable page pair for 
 decisions. The results region consumes the shared page contract directly. UI, observer and query adapter depend on
 the application or its contract; the application has no dependency on the UI or query adapter.
 
-Native GET sort submission uses an empty `sort` value for Relevance, parsed as the default; `rating` is the only
-explicit sort value.
+Native GET sort submission uses an empty `sort` value for Relevance. Top rated uses `rating`. Geo searches
+can also order by `distance`.
 
 Search Realm discovery owns the rendered window, continuation callbacks and request lifetime by the actual reader,
 locale, sort and QueryClient; a replacement hides old rows during render, injected readers keep a private cache
@@ -318,9 +337,8 @@ The selected-kind chips and kind picker read released descriptions through the s
 language tags. Loading the complete definition release and calculating a digest for those chips would
 delay every first result, including queries without kind selections.
 
-General Search owns a `#search` or `#search-filters` fragment on the current host. Its query string uses the
-installed, bounded Search grammar and leaves the host's own query and continuation intact. Legacy
-`/{locale}/search` redirects to the same header panel on localized Home with its query preserved. Specialized
+General Search owns `/{locale}/search`. A direct visit, reload or browser traversal parses that page's
+bounded query string before starting a result read. Invalid addresses offer local repair. Specialized
 search routes retain their own addresses. Realm and Collection scope use the existing `filter` tree as one
 request-only native leaf, `{realm:{id:UUID}}` or `{collection:{id:UUID}}`.
 Search addresses use the existing filter grammar's
@@ -337,12 +355,10 @@ preparing. Retry keyboard focus binds to the executed request, reader, locale, c
 observation. Realm catalogue More replaces at most 20 rows; failed continuations keep the admitted window; a native
 409 restarts the first page. Decision: focused adapter tests pin this journey through installed Kernel clients;
 named stories stay unchanged; seeded browser cells wait for stack releases.
-Closing Search replaces the current history entry with the host path and its own query, including any shelf
-cursor. When the shell saw the same host at a section anchor immediately before Search, it restores that anchor.
-A direct or reloaded Search link closes to its host even on the first client render. The phone Close control and
-keyboard Escape use the same destination. [Book discovery return study](../../../../docs/research/book-discovery-return-astra.md)
+Escape dismisses the active composer or filter sheet without adding a history entry. Browser Back
+returns to the previous visit. A direct visit has no invented Home entry.
 
-The panel starts its current read from the committed fragment in the browser. Public Search uses anonymous admission.
+The page starts its read in the browser and opts out of shared page caching and indexing. Public Search uses anonymous admission.
 Resource membership and a selected `ratingPopulation` use a browser-owned personal query. The browser's
 reader string is only a cache identity hint. Each protected Search, kind and facet server function calls
 `readScopedSearchReader`, which prepares the current cookie session, compares the current subject with that hint,
@@ -404,13 +420,13 @@ or absolute window number. An ancestor token cannot become a forward continuatio
 re-read one native address with no-store; a restart/refusal never replays the chain or falls back to Global. Opening
 an existing native result route uses normal browser return, which restores the address and re-reads current data.
 Opening a primary result link in the same tab by keyboard or pointer remembers its identity in memory. This
-applies to mixed and filtered overlay results from the first window onward. Back requires the original history
-entry, search, reader, locale and cursor. The composer holds focus while results load. On a ready response,
-focus returns once to the unique matching primary link or to Results if the match is missing or ambiguous.
-Another interaction retires the handoff. The overlay retains its own scroll restoration.
+applies to mixed and filtered page results from the first window onward. Back requires the original history
+entry, search, reader, locale and cursor. After a fresh read, focus returns once to the unique matching
+primary link and restores its previous viewport position. A missing or ambiguous match falls back to
+Results. Another interaction retires the handoff.
 
 Search keeps refresh and any catch-up warning in view. About these results holds the executed criteria,
-other index status and, in the overlay, rating help. Window navigation appears for continuation, history
+other index status and rating help on the Search page. Window navigation appears for continuation, history
 or recovery. A failed refresh can keep admitted rows beside a single recovery action. It never presents
 a failed read as an empty result.
 

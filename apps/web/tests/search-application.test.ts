@@ -30,6 +30,48 @@ test('Search shares its query identity and pending/recovery page pair across the
   });
 });
 
+test('the editor and preview cannot reuse or disclose a full result window', async () => {
+  const bodies: unknown[] = [];
+  let releases = 0;
+  const app = createSearchApplication({
+    readRelease: async () => {
+      releases++;
+      return bundledRelease;
+    },
+    requestLanguages: () => ['en'],
+    createClient: () =>
+      ({
+        subjects: {
+          $search: {
+            async post(body: unknown) {
+              bodies.push(body);
+              // Deliberately ignore the requested limit to exercise the Web response boundary too.
+              return { status: 200, data: { ...discoveryExample, next: 'next-window' } };
+            },
+          },
+        },
+      }) as unknown as KernelClient,
+  });
+  const input = { query: 'Mira', locale: 'en', facetValues: {} };
+  const context = { signal: new AbortController().signal };
+  const preview = await app.read(validateSearchInput({ ...input, panel: 'preview' }), context);
+  expect(preview).toMatchObject({
+    recovery: { status: 'ready' },
+    discovery: { status: 'ready', page: { hits: discoveryExample.hits.slice(0, 3), next: null } },
+  });
+  expect(bodies[0]).toMatchObject({ text: 'Mira', limit: 3, representation: 'discovery-v1' });
+  expect(bodies[0]).not.toHaveProperty('facetPreview');
+  expect(releases).toBe(0);
+  const editor = await app.read(validateSearchInput({ ...input, panel: 'editor' }), context);
+  expect(bodies[1]).toMatchObject({ text: 'Mira', limit: 1 });
+  expect(editor).toMatchObject({ discovery: { status: 'ready', page: { hits: [], next: null } } });
+  expect(editor.typeChoices).toHaveLength(discoveryExample.kinds.values.length);
+  const full = await app.read(input, context);
+  expect(bodies[2]).toMatchObject({ text: 'Mira', limit: 10 });
+  expect(full.discovery).toMatchObject({ status: 'ready', page: { hits: discoveryExample.hits, next: 'next-window' } });
+  expect(bodies).toHaveLength(3);
+});
+
 test.each([false, true])('ordinary catalogue Search overlaps display definitions, cancelled = %s', async (cancel) => {
   const release = Promise.withResolvers<typeof bundledRelease>();
   const response = { status: 200, data: { subjects: [], next: null, as_of: discoveryExample.as_of } };

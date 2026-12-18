@@ -22,7 +22,6 @@ import { RecentPanel } from '../src/search/recent-panel';
 import { RecentHistoryView, type RecentItem, type Pending } from '../src/search/recent';
 import { recentReplayDestination } from '../src/search/recent-replay';
 import { renderedDocument } from './support/rendered-document';
-import { searchOverlayAt } from '../src/search/search-overlay-address';
 import { getLocale } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
 
@@ -59,7 +58,7 @@ function local(storage: RecentStorage, entries: RecentEntry[], removed: string[]
   writeRecentDocument(storage, bucket, { ...document, entries, removed, ...(clear ? { clear } : {}) });
 }
 
-test('History replays the original query and languages on localized Home with a separate removal action', () => {
+test('History replays the original query and languages on the localized Search page with a separate removal action', () => {
   const query = 'A book & its author + #2';
   const props: RecentHistory = {
     entries: rememberRecent([], query, undefined, Date.now(), ['ja', 'en']),
@@ -68,11 +67,13 @@ test('History replays the original query and languages on localized Home with a 
     remember() {},
     remove() {},
   };
-  const document = renderedDocument(renderToStaticMarkup(createElement(RecentHistoryView, { ...props, history: true })));
+  const document = renderedDocument(
+    renderToStaticMarkup(createElement(RecentHistoryView, { ...props, history: true })),
+  );
   const link = document.querySelector<HTMLAnchorElement>('li a[href]')!;
   const href = link.getAttribute('href')!;
-  expect(href).toStartWith(`/${getLocale()}#search?`);
-  const replay = new URLSearchParams(searchOverlayAt(href)!.search);
+  expect(href).toStartWith(`/${getLocale()}/search?`);
+  const replay = new URLSearchParams(new URL(href, 'https://site.test').search);
   expect([...replay]).toEqual([
     ['q', query],
     ['language', 'ja'],
@@ -263,7 +264,7 @@ test('ordered language selections stay distinct through local sync and resume wi
   };
   const markup = renderToStaticMarkup(createElement(RecentHistoryView, { ...history, history: true }));
   expect(markup).toContain(
-    `/en#search${recentReplayDestination({
+    `/en/search${recentReplayDestination({
       kind: 'query',
       text: 'same query',
       languages: ['fr', 'en'],
@@ -273,7 +274,7 @@ test('ordered language selections stay distinct through local sync and resume wi
       .replaceAll('&', '&amp;')}`,
   );
   expect(markup).toContain(
-    `/en#search${recentReplayDestination({
+    `/en/search${recentReplayDestination({
       kind: 'query',
       text: 'same query',
       languages: ['ja'],
@@ -282,7 +283,7 @@ test('ordered language selections stay distinct through local sync and resume wi
       .slice('/search'.length)
       .replaceAll('&', '&amp;')}`,
   );
-  expect(markup).toContain('/en#search?q=old%20query');
+  expect(markup).toContain('/en/search?q=old%20query');
   expect(markup).not.toContain('old%20query&amp;language=');
 
   const resumed = new URL(

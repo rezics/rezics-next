@@ -63,11 +63,14 @@ export type SearchResultsRegionProps = {
   windowNavigation?: SearchWindowNavigation | undefined;
   hrefForState?: ((state: SearchLoaderDeps) => string) | undefined;
   formAction?: string | undefined;
-  overlay?: boolean;
+  standalone?: boolean;
   onEditQuery?: (() => void) | undefined;
   personal?: Pick<ReturnType<typeof useDiscoveryPersonalResults>, 'regionRef' | 'renderPersonal' | 'recoveryView'>;
 };
-const linkClass = cn(buttonVariants({ variant: 'link', size: 'sm' }), 'ui-touch-target h-auto min-h-8 justify-start p-0');
+const linkClass = cn(
+  buttonVariants({ variant: 'link', size: 'sm' }),
+  'ui-touch-target h-auto min-h-8 justify-start p-0',
+);
 function messageOptions(locale: string) {
   return { locale: locales.find((value) => value === locale) ?? 'en' };
 }
@@ -93,7 +96,7 @@ export function SearchResultsRegion({
   windowNavigation,
   hrefForState,
   formAction,
-  overlay = false,
+  standalone = false,
   onEditQuery,
 }: SearchResultsRegionProps) {
   const { SaveQuery, selectionFromExecuted } = useSearchLibraryActionHost();
@@ -109,7 +112,7 @@ export function SearchResultsRegion({
     data?.queryState && observation && (!data.recovery || data.recovery.status === 'ready')
       ? { state: retryState ?? data.queryState, data, observation }
       : undefined;
-  const coverageHelpId = overlay && coverage && !coverage.state.geo ? helpId : undefined;
+  const coverageHelpId = standalone && coverage && !coverage.state.geo ? helpId : undefined;
   const terminalMiss = data?.discovery
     ? discoveryPage?.hits.length === 0 && discoveryPage.next === null
     : result?.subjects.length === 0 && result.next === null;
@@ -168,7 +171,7 @@ export function SearchResultsRegion({
               coverageHelpId={coverageHelpId}
               disabled={invalid}
               formAction={formAction}
-              {...(overlay ? { hrefForState: hrefFor, onNavigate } : {})}
+              {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
             />
           </div>
         </div>
@@ -181,7 +184,11 @@ export function SearchResultsRegion({
             onFocus={retryFocus?.captureRetryFocus}
             ratingHelp={
               coverageHelpId && (
-                <RatingOrderHelp id={coverageHelpId} locale={locale} ratingPopulation={coverage.state.ratingPopulation} />
+                <RatingOrderHelp
+                  id={coverageHelpId}
+                  locale={locale}
+                  ratingPopulation={coverage.state.ratingPopulation}
+                />
               )
             }
           />
@@ -192,7 +199,7 @@ export function SearchResultsRegion({
             state={data.queryState}
             locale={locale}
             disabled={invalid}
-            {...(overlay ? { hrefForState: hrefFor, onNavigate } : {})}
+            {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
           />
         )}
       </div>
@@ -232,7 +239,7 @@ export function SearchResultsRegion({
         />
       )}
       <section
-        id={overlay ? 'header-search-results' : 'search-results'}
+        id="search-results"
         ref={(element) => {
           if (retryFocus) retryFocus.regionRef.current = element;
           if (personal) personal.regionRef.current = element;
@@ -242,7 +249,11 @@ export function SearchResultsRegion({
         aria-label={m.search_results({}, options)}
         aria-busy={data?.recovery?.status === 'loading' || undefined}
         data-search-results
-        className={overlay ? '[&_[data-slot=list-row]:has([data-slot=list-row-link]:focus)]:before:opacity-100' : undefined}
+        className={
+          standalone
+            ? 'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] [&_[data-slot=list-row]:has([data-slot=list-row-link]:focus)]:before:opacity-100'
+            : undefined
+        }
         onClick={onResultLink}
       >
         {personal?.recoveryView}
@@ -315,7 +326,7 @@ export function SearchResultsRegion({
                   groups: data.groups,
                 }}
                 onNavigate={onNavigate}
-                {...(overlay ? { hrefForState: hrefFor, onEditQuery } : {})}
+                {...(standalone ? { hrefForState: hrefFor, onEditQuery } : {})}
                 onRetry={onRetry}
                 {...(retryFocus ? { retryRef: retryFocus.retryRef, onRetryFocus: retryFocus.captureRetryFocus } : {})}
               />

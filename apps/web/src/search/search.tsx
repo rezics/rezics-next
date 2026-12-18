@@ -94,13 +94,16 @@ import { validateSearchInput } from './search-query-input';
 import type { BookSearchPresentation, SearchPageData } from './search-query-contract';
 import { searchReadTimeout } from './search-read-timeout';
 export type { SearchFacetValueLabel, SearchPageData } from './search-query-contract';
-import { searchResourceScopeChanged } from './search-scope-restart';
+import { searchResourceScopeChanged, searchStateWithoutScope } from './search-scope-restart';
 import { DiscoveryKinds, RetainedKindSelections } from './discovery-kinds';
 
 import { useDiscoveryPersonalResults } from './discovery-personal-host';
 
-import { useRegisterHeaderSearchFilters } from './header-search/filter-region';
-import { searchOverlayAt } from './search-overlay-address';
+import { createPortal } from 'react-dom';
+import { useRegisterHeaderSearchFilters, useSearchComposer, type SearchEditor } from './header-search/filter-region';
+import { SearchPreview } from './search-preview';
+import { hasResultSearchIntent } from './search-intent';
+import { isGeneralSearchPath } from './search-address';
 import { ConditionEditor, conditionEditorHasRawEdits, type ConditionEditorDraftState } from './condition-editor';
 import { searchQuantityUnitText } from './condition-quantity';
 import type { ConditionEntityContext } from './condition-entity';
@@ -264,7 +267,10 @@ function languageDisplayName(tag: string, locale: string) {
   }
 }
 
-const linkClass = cn(buttonVariants({ variant: 'link', size: 'sm' }), 'ui-touch-target h-auto min-h-8 justify-start p-0');
+const linkClass = cn(
+  buttonVariants({ variant: 'link', size: 'sm' }),
+  'ui-touch-target h-auto min-h-8 justify-start p-0',
+);
 type MessageOptions = { locale: (typeof locales)[number] };
 
 function messageOptions(locale: string): MessageOptions {
@@ -341,7 +347,9 @@ function AdvancedScope({
           {m.header_search_remove_scope(
             {
               scope:
-                kind === 'realm' ? m.realm_resource_label({}, options) : m.library_following_kind_collection({}, options),
+                kind === 'realm'
+                  ? m.realm_resource_label({}, options)
+                  : m.library_following_kind_collection({}, options),
             },
             options,
           )}
@@ -400,7 +408,8 @@ export function SearchPage({
   formAction,
   heading,
   embedded = false,
-  overlay = false,
+  standalone = false,
+  editor: localEditor,
   onEditQuery,
   isCurrent = () => true,
 }: {
@@ -422,7 +431,8 @@ export function SearchPage({
   formAction?: string | undefined;
   heading?: ReactNode;
   embedded?: boolean;
-  overlay?: boolean;
+  standalone?: boolean;
+  editor?: SearchEditor;
   onEditQuery?: ((range?: { start: number; end: number }) => void) | undefined;
   isCurrent?: (() => boolean) | undefined;
 }) {
@@ -435,7 +445,7 @@ export function SearchPage({
   const [presentation, setPresentation] = useState<{ owner: SearchPageData; value?: BookSearchPresentation }>();
   useEffect(() => {
     const pending = sourceData?.bookPresentation;
-    if (!overlay || !sourceData || !pending || !currentView.current()) return;
+    if (!standalone || !sourceData || !pending || !currentView.current()) return;
     const controller = new AbortController();
     const receive = (value?: BookSearchPresentation) => {
       if (controller.signal.aborted || currentData.current !== sourceData || !currentView.current()) return;
@@ -444,7 +454,7 @@ export function SearchPage({
     // The first frame can arrive even if a later frame never reaches the client.
     void readWithin(() => pending, controller.signal, searchReadTimeout).then(receive, () => receive());
     return () => controller.abort();
-  }, [sourceData, overlay]);
+  }, [sourceData, standalone]);
   const currentPresentation = presentation?.owner === sourceData ? presentation : undefined;
   const presentationPending = Boolean(sourceData?.bookPresentation && !currentPresentation);
   const presentedData = useMemo(
@@ -455,7 +465,7 @@ export function SearchPage({
   const [invalidation, setInvalidation] = useState<{ owner: SearchPageData; state: SearchRecoveryState }>();
   useEffect(() => {
     const requested = presentedData?.refinement?.deferred;
-    if (!overlay || !requested || !sourceData?.queryState || !currentView.current()) return;
+    if (!standalone || !requested || !sourceData?.queryState || !currentView.current()) return;
     const controller = new AbortController();
     const receive = (state: FacetState) => {
       if (controller.signal.aborted || currentData.current !== sourceData || !currentView.current()) return;
@@ -469,7 +479,7 @@ export function SearchPage({
         receive({ status: 'unavailable', code: error instanceof Error ? error.name : 'transport_error' }),
     );
     return () => controller.abort();
-  }, [sourceData, presentedData, overlay, locale]);
+  }, [sourceData, presentedData, standalone, locale]);
   data = useMemo(
     () =>
       presentedData && initialOptions && initialOptions.owner === sourceData
@@ -489,7 +499,7 @@ export function SearchPage({
   const typeControlId = useId();
   const applyDescriptionId = useId();
   const filterCopy = filterApplicationCopy(locale);
-  const filterPanelId = overlay ? 'header-search-filters' : 'search-filters';
+  const filterPanelId = 'search-filters';
   const personal = useDiscoveryPersonalResults({
     source: data?.discovery,
     request: data?.queryState ? discoveryRequest(data.queryState, requestLanguages(locale)) : undefined,
@@ -508,18 +518,18 @@ export function SearchPage({
       !(data.discovery.status === 'restart' && searchRequiresCurrentReader(data.queryState)),
   });
   if (data?.discovery && personal.state) data = { ...data, discovery: personal.state };
-  // The overlay mount fixes the criteria. Retain only rows already revealed under the same reader.
+  // The standalone mount fixes the criteria. Retain only rows already revealed under the same reader.
   const previousWindow = useRef<{ reader: string | undefined; page: SearchPageData } | undefined>(undefined);
   const pendingWindow =
-    overlay && data?.recovery?.status === 'loading' && previousWindow.current?.reader === readerOwner
+    standalone && data?.recovery?.status === 'loading' && previousWindow.current?.reader === readerOwner
       ? previousWindow.current?.page
       : undefined;
   useLayoutEffect(() => {
-    if (overlay && data?.recovery?.status === 'ready' && (data.result || data.discovery?.status === 'ready'))
+    if (standalone && data?.recovery?.status === 'ready' && (data.result || data.discovery?.status === 'ready'))
       previousWindow.current = { reader: readerOwner, page: data };
     else if (data?.recovery?.status !== 'loading' || previousWindow.current?.reader !== readerOwner)
       previousWindow.current = undefined;
-  }, [overlay, data, readerOwner]);
+  }, [standalone, data, readerOwner]);
   const options = messageOptions(locale);
   const unitMessages = {
     missing: () => m.search_quantity_unit_missing({}, options),
@@ -570,9 +580,9 @@ export function SearchPage({
     recoverable: ['unavailable', 'index-not-ready', 'source-not-ready'].includes(data?.recovery?.status ?? ''),
     isCurrent,
     enabled: !filtersOnly && isCurrent(),
-    resultReturn: overlay,
+    resultReturn: standalone,
   });
-  const stateKey = JSON.stringify([committedState, locale]);
+  const stateKey = JSON.stringify([committedState, locale, session]);
   const composition = useConditionComposition(stateKey);
   const latestStateKey = useRef(stateKey);
   latestStateKey.current = stateKey;
@@ -835,6 +845,14 @@ export function SearchPage({
     });
   if (committedState.condition)
     add('condition', m.condition_heading({}, options), { ...committedState, condition: undefined });
+  if (standalone && !fixedResourceScope && currentScope)
+    add(
+      'scope',
+      currentScope.kind === 'realm'
+        ? m.search_context_scope_realm({ id: currentScope.id }, options)
+        : m.search_context_scope_collection({ id: currentScope.id }, options),
+      searchStateWithoutScope(committedState),
+    );
   const filterWithoutScope = committedState.resourceScope
     ? removeSearchResourceScope(committedState.filter)
     : committedState.filter;
@@ -843,17 +861,24 @@ export function SearchPage({
       ...committedState,
       filter: committedState.resourceScope ? searchFilterWithScope(undefined, committedState.resourceScope) : undefined,
     });
+  const showScope = !standalone || fixedResourceScope ? currentScope : undefined;
   const activeFilterCount = constraints.length;
   const filterTitle =
     activeFilterCount > 0
       ? `${m.search_filters({}, options)} (${number.format(activeFilterCount)})`
       : m.search_filters({}, options);
-  useEffect(() => setHydrated(true), []);
+  // Only explicit openings should turn into a mobile sheet when the viewport narrows.
+  const automaticSidebar = useRef(standalone && !filtersOnly);
+  useLayoutEffect(() => {
+    setHydrated(true);
+    if (standalone && !filtersOnly && window.matchMedia('(min-width: 1024px)').matches) setFilterSurface('desktop');
+  }, [standalone, filtersOnly]);
   const desktopPanel = useRef<HTMLDivElement>(null);
   const openFilters = useCallback(() => {
+    automaticSidebar.current = false;
     const owner = latestStateKey.current;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const desktop = overlay || window.matchMedia('(min-width: 1024px)').matches;
+    const desktop = window.matchMedia('(min-width: 1024px)').matches;
     const surface = desktop ? 'desktop' : 'mobile';
     const id = filterFocus.begin({
       owner,
@@ -865,8 +890,9 @@ export function SearchPage({
     });
     setFilterSurface(surface);
     if (desktop) filterFocus.schedule(id, owner);
-  }, [filterFocus, overlay]);
+  }, [filterFocus]);
   const closeFilters = useCallback(() => {
+    automaticSidebar.current = false;
     const owner = latestStateKey.current;
     const surfaceRoot = desktopPanel.current ?? document.querySelector<HTMLElement>('[role="dialog"]');
     const id = filterFocus.begin({
@@ -880,23 +906,23 @@ export function SearchPage({
   }, [filterFocus]);
   useEffect(() => {
     if (filterSurface === 'desktop') filterFocus.restoreOpen(latestStateKey.current, 'desktop');
-    if (!filterSurface || overlay) return;
+    if (!filterSurface && !automaticSidebar.current) return;
     const media = window.matchMedia('(min-width: 1024px)');
     const resize = () => {
-      const next = media.matches ? 'desktop' : 'mobile';
+      const next = media.matches ? 'desktop' : automaticSidebar.current ? undefined : 'mobile';
       if (next === filterSurface) return;
       filterFocus.retire();
       setFilterSurface(next);
     };
     media.addEventListener('change', resize);
     return () => media.removeEventListener('change', resize);
-  }, [filterFocus, filterSurface, overlay]);
+  }, [filterFocus, filterSurface]);
   useEffect(() => {
     if (initiallyOpen) openFilters();
   }, [initiallyOpen, openFilters]);
   useEffect(() => {
-    if (data?.problem?.errors?.some(({ pointer }) => pointer !== '/text')) openFilters();
-  }, [data?.problem, openFilters]);
+    if (!localEditor && data?.problem?.errors?.some(({ pointer }) => pointer !== '/text')) openFilters();
+  }, [data?.problem, openFilters, localEditor]);
 
   const hasFilterPanel = data !== undefined;
   const filterRegion = useMemo(
@@ -908,7 +934,28 @@ export function SearchPage({
     }),
     [activeFilterCount, openFilters, filterSurface, filterPanelId],
   );
-  useRegisterHeaderSearchFilters(hasFilterPanel, filterRegion, overlay);
+  const composer = useSearchComposer();
+  const outlet = useRegisterHeaderSearchFilters(hasFilterPanel && !localEditor, filterRegion);
+  const mountedPanel = standalone ? outlet : null;
+  const editor = localEditor ?? mountedPanel?.editor;
+  const pendingRequest = editor ? { ...editedState, query: editor.query } : editedState;
+  const previewKey = editor
+    ? JSON.stringify([locale, session, readerOwner, pendingRequest, data?.conditionMetadata?.digest])
+    : undefined;
+  const [preview, setPreview] = useState<string>();
+  // Do not revive an earlier preview after undoing an edit or dismissing the editor.
+  useLayoutEffect(() => {
+    setPreview(undefined);
+  }, [previewKey, rangeDraftState, draft]);
+  const canPreview =
+    !!editor &&
+    data?.recovery?.status !== 'loading' &&
+    hasResultSearchIntent(pendingRequest) &&
+    !invalidScope &&
+    !invalidRanges.length &&
+    !localIssues.length &&
+    !conditionEditorHasRawEdits(conditionDraftState.current);
+
   const revertStatus = useRef<HTMLParagraphElement>(null);
   const nativeObservation = discovery?.status === 'ready' ? discovery.page : result;
   const checkpoint = nativeObservation?.as_of;
@@ -939,21 +986,20 @@ export function SearchPage({
       retryState={committedState}
       recoveryOwnerKey={recoveryOwnerKey}
       onNavigate={navigate}
-      onResultLink={overlay ? followResult : undefined}
+      onResultLink={standalone ? followResult : undefined}
       retryFocus={retryFocus}
       currentSearchHref={searchHref}
       personal={personal}
       windowNavigation={windowNavigation}
       hrefForState={hrefFor}
       formAction={formAction}
-      overlay={overlay}
+      standalone={standalone}
       onEditQuery={onEditQuery}
     />
   );
   function navigate(href: string) {
     if (!isCurrent() || !router) return;
-    const host = router.state.location.publicHref.split('#')[0];
-    if (!overlay || !searchOverlayAt(href) || href.split('#')[0] !== host) {
+    if (!standalone || !isGeneralSearchPath(new URL(href, 'https://rezics.invalid').pathname)) {
       void router.navigate({ href });
       return;
     }
@@ -966,11 +1012,10 @@ export function SearchPage({
           document.activeElement !== document.body
         )
           return;
-        document
-          .querySelector<HTMLElement>(
-            '[data-search-overlay-results] [data-search-results], [data-search-overlay-panel] [data-search-composer] input',
-          )
-          ?.focus({ preventScroll: true });
+        const region = document.querySelector<HTMLElement>('[data-search-page] [data-search-results]');
+        region?.focus({ preventScroll: true });
+        const bounds = region?.getBoundingClientRect();
+        if (bounds && (bounds.top < 0 || bounds.top > window.innerHeight)) region?.scrollIntoView?.({ block: 'start' });
       });
     });
   }
@@ -1002,7 +1047,7 @@ export function SearchPage({
     const [, params, route] = router.getMatchedRoutes(deLocalizeUrl(url).pathname);
     if ((!route?.options.component && !route?.options.loader && !route?.options.beforeLoad) || params['**']) return;
     const destination = `${url.pathname}${url.search}${url.hash}`;
-    // Touch activation can leave focus on the composer. Keyboard activation must own the link.
+    // Touch activation can leave focus on the previous control. Keyboard activation must own the link.
     if (event.detail > 0 || anchor.ownerDocument.activeElement === anchor) windowNavigation.captureResult(anchor);
     event.preventDefault();
     navigate(destination);
@@ -1019,7 +1064,7 @@ export function SearchPage({
       event.preventDefault();
       return;
     }
-    if (composition.isComposing()) {
+    if (composition.isComposing() || (editor && !editor.validate())) {
       event.preventDefault();
       return;
     }
@@ -1047,6 +1092,11 @@ export function SearchPage({
       );
       return;
     }
+    if (editor) {
+      event.preventDefault();
+      editor.submit(pendingRequest);
+      return;
+    }
     if (router) {
       const nextHref = discoverySearchHref(locale, editedState);
       const params = new URL(nextHref, 'https://rezics.invalid').searchParams;
@@ -1059,7 +1109,7 @@ export function SearchPage({
         conditionDraftState.current = undefined;
         setRevertVersion((previous) => previous + 1);
       }
-      navigate(overlay ? hrefFor(editedState) : `${action.pathname}${action.search}`);
+      navigate(standalone ? hrefFor(editedState) : `${action.pathname}${action.search}`);
     }
   };
   const invalidInput = (event: React.FormEvent<HTMLFormElement>) => {
@@ -1079,6 +1129,7 @@ export function SearchPage({
     setRangeDraftState(createRangeDraftState(expectedKey));
     conditionDraftState.current = undefined;
     setRevertVersion((previous) => previous + 1);
+    editor?.revert();
     setRevertedKey(expectedKey);
     requestAnimationFrame(() => {
       if (latestStateKey.current === expectedKey) revertStatus.current?.focus();
@@ -1102,32 +1153,44 @@ export function SearchPage({
   };
   const filterEntrance = (
     <div className="min-w-0 space-y-4" onClick={follow}>
-      {!overlay && (
+      {(!editor || standalone) && (
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          {(query || currentScope) && (
+          {(query || showScope) && (
             <div className="min-w-0 space-y-1">
               {query && <bdi className="block font-medium wrap-anywhere">{query}</bdi>}
-              {currentScope && (
+              {showScope && (
                 <p className="text-sm text-muted-foreground wrap-anywhere">
-                  {currentScope.kind === 'realm'
-                    ? m.search_context_scope_realm({ id: currentScope.id }, options)
-                    : m.search_context_scope_collection({ id: currentScope.id }, options)}
+                  {showScope.kind === 'realm'
+                    ? m.search_context_scope_realm({ id: showScope.id }, options)
+                    : m.search_context_scope_collection({ id: showScope.id }, options)}
                 </p>
               )}
             </div>
           )}
-          <Button
-            id="search-filter-entry"
-            type="button"
-            variant="outline"
-            className="shrink-0 self-start"
-            aria-controls="search-filters"
-            aria-expanded={!hydrated || filterSurface !== undefined}
-            onClick={openFilters}
-          >
-            <SlidersHorizontalIcon aria-hidden="true" />
-            {filterTitle}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {standalone && composer && (
+              <Button
+                type="button"
+                variant="outline"
+                aria-haspopup="dialog"
+                onClick={() => composer.current?.editFilters()}
+              >
+                {m.search_edit_criteria({}, options)}
+              </Button>
+            )}
+            <Button
+              id="search-filter-entry"
+              type="button"
+              variant="outline"
+              className="shrink-0 self-start"
+              aria-controls="search-filters"
+              aria-expanded={!hydrated || filterSurface !== undefined}
+              onClick={filterSurface ? closeFilters : openFilters}
+            >
+              <SlidersHorizontalIcon aria-hidden="true" />
+              {filterTitle}
+            </Button>
+          </div>
         </div>
       )}
       {editing && (
@@ -1285,13 +1348,13 @@ export function SearchPage({
       <p id={`${applyDescriptionId}-${surface}`} className="text-sm text-muted-foreground">
         {filterCopy.help}
       </p>
-      <input type="hidden" name="q" value={query} />
+      <input type="hidden" name="q" value={editor?.query ?? query} />
       {committedState.sort && <input type="hidden" name="sort" value={committedState.sort} />}
       {committedState.geo && <input type="hidden" name="geo" value={JSON.stringify(committedState.geo)} />}
       {committedState.ratingPopulation && (
         <input type="hidden" name={RATING_POPULATION_FIELD} value={committedState.ratingPopulation} />
       )}
-      {query && <bdi className="block font-medium wrap-anywhere lg:hidden">{query}</bdi>}
+      {!editor && query && <bdi className="block font-medium wrap-anywhere lg:hidden">{query}</bdi>}
       {constraints.length > 0 && (
         <details className="min-w-0 border-t border-border pt-3 lg:hidden">
           <NativeDisclosureSummary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
@@ -1580,7 +1643,7 @@ export function SearchPage({
         <details
           ref={advancedDetails}
           open={
-            surface === 'desktop' ||
+            (surface === 'desktop' && !standalone && !editor) ||
             Boolean(draft.condition) ||
             Boolean(draft.languages?.length) ||
             issues.length > 0 ||
@@ -1621,7 +1684,7 @@ export function SearchPage({
       ) : draft.condition ? (
         <input type="hidden" name="condition" value={JSON.stringify(draft.condition)} />
       ) : null}
-      {!presentationPending && !data?.conditionMetadata && (
+      {!presentationPending && !data?.conditionMetadata && data?.recovery?.status !== 'loading' && !localEditor && (
         <a className={linkClass} href={hrefFor(committedState)}>
           {m.search_facet_retry({}, options)}
         </a>
@@ -1643,15 +1706,34 @@ export function SearchPage({
           </ul>
         </div>
       )}
+      {canPreview && preview === previewKey && (
+        <SearchPreview key={previewKey} request={pendingRequest} locale={locale} session={session} />
+      )}
       <div
         role="group"
-        aria-label={filterCopy.apply}
-        className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-t border-border/60 bg-background/95 px-4 py-3 backdrop-blur lg:static lg:mx-0 lg:px-0"
+        aria-label={editor ? m.search_submit({}, options) : filterCopy.apply}
+        className={cn(
+          'sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-border/60 bg-background/95 py-3 backdrop-blur',
+          !standalone && !editor && 'lg:static',
+        )}
       >
         <Button type="submit" className="ui-touch-target" aria-describedby={`${applyDescriptionId}-${surface}`}>
-          {filterCopy.apply}
+          {editor ? m.search_submit({}, options) : filterCopy.apply}
         </Button>
-        {(editing || draft.attempted) && (
+        {editor && (
+          <Button
+            type="button"
+            variant="outline"
+            data-search-preview
+            disabled={!canPreview || preview === previewKey}
+            onClick={() => {
+              if (editor.validate() && !composition.isComposing()) setPreview(previewKey);
+            }}
+          >
+            {m.search_preview({}, options)}
+          </Button>
+        )}
+        {(editing || draft.attempted || (editor && editor.query !== query)) && (
           <Button type="button" variant="outline" className="ui-touch-target" onClick={revertDraft}>
             {m.search_filter_revert_action({}, options)}
           </Button>
@@ -1669,7 +1751,29 @@ export function SearchPage({
     </div>
   );
 
-  const desktopOpen = (!hydrated && !overlay) || filterSurface === 'desktop';
+  const desktopOpen = !editor && ((!hydrated && !standalone) || filterSurface === 'desktop');
+  const panelForm = editor && (
+    <div
+      className="min-w-0 space-y-4"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented || composition.isComposing(event)) return;
+        event.preventDefault();
+        editor.dismiss();
+      }}
+    >
+      <form
+        key={stateKey}
+        {...composition.handlers}
+        id="header-search-filter-form"
+        method="get"
+        action={`/${locale}/search`}
+        onSubmit={submit}
+        onInvalidCapture={invalidInput}
+      >
+        {filterContents('desktop')}
+      </form>
+    </div>
+  );
   const filterControls = (
     <>
       {desktopOpen && (
@@ -1698,7 +1802,7 @@ export function SearchPage({
           <form
             key={stateKey}
             {...composition.handlers}
-            id={overlay ? 'header-search-filter-form' : 'desktop-filter-form'}
+            id="desktop-filter-form"
             method="get"
             onSubmit={submit}
             onInvalidCapture={invalidInput}
@@ -1708,7 +1812,7 @@ export function SearchPage({
           </form>
         </div>
       )}
-      {filterSurface === 'mobile' && (
+      {!editor && filterSurface === 'mobile' && (
         <BottomSheet
           open
           onOpenChange={(open) => {
@@ -1734,6 +1838,7 @@ export function SearchPage({
     </>
   );
 
+  if (localEditor) return panelForm;
   if (filtersOnly) {
     if (!hasFilterPanel) return null;
     return (
@@ -1748,7 +1853,7 @@ export function SearchPage({
   const textError = data?.recovery?.status === 'invalid' ? data.recovery.textError : undefined;
   const content =
     textError && textError.query === query && committedState.query === query ? (
-      overlay ? (
+      standalone ? (
         <div role="alert" className="space-y-2 rounded-md border border-border p-3">
           <p>
             {queryTextDiagnosis(textError.diagnostic, options)}{' '}
@@ -1787,22 +1892,25 @@ export function SearchPage({
   return (
     <section
       className="mx-auto max-w-7xl space-y-6"
-      data-search-overlay-settled={overlay && data?.recovery?.status !== 'loading' ? '' : undefined}
+      data-search-page-settled={standalone && data?.recovery?.status !== 'loading' ? '' : undefined}
     >
-      {heading ?? <PageHeading>{m.search_heading({}, options)}</PageHeading>}
+      {heading ?? (
+        <PageHeading>{standalone ? m.search_page_title({}, options) : m.search_heading({}, options)}</PageHeading>
+      )}
       {committedState.syntax && usesQueryTextOperators(committedState.query) && (
         <SearchTextMeaning query={committedState.query} locale={locale} />
       )}
       {hasFilterPanel ? (
         <>
-          {(!overlay || constraints.length > 0 || editing) && filterEntrance}
+          {filterEntrance}
+          {mountedPanel && createPortal(panelForm, mountedPanel.target)}
           <div
             className={cn(
               'grid min-w-0 items-start gap-6',
-              desktopOpen && 'lg:grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)]',
+              filterSurface === 'desktop' && 'lg:grid-cols-[minmax(17rem,31%)_minmax(0,1fr)]',
             )}
           >
-            {filterControls}
+            {mountedPanel && filterSurface === 'desktop' ? <div aria-hidden /> : filterControls}
             <div className="min-w-0 space-y-4">
               {!embedded && data?.recovery?.status === 'ready' && data.queryState && !data.queryState.geo && (
                 <QuerySharePreview
@@ -1834,7 +1942,7 @@ export function SearchPage({
                   }}
                 />
               )}
-              {overlay && data?.recovery?.status === 'ready' && data.queryState?.geo && result && (
+              {standalone && data?.recovery?.status === 'ready' && data.queryState?.geo && result && (
                 <SearchMapHandoff
                   state={data.queryState}
                   locale={locale}

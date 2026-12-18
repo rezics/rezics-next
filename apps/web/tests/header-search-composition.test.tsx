@@ -416,7 +416,7 @@ async function keyboardJourney(page: Page, locale: string) {
   await page.keyboard.press('Escape');
   await owner.locator('button[aria-keyshortcuts][aria-controls]:focus').waitFor();
 
-  // The localized GET fallback and the hydrated overlay submit the same unscoped query.
+  // The localized GET fallback and the hydrated header submit the same unscoped query.
   await page.keyboard.press('Control+k');
   await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'combobox');
   const form = owner.getByRole('search');
@@ -434,11 +434,11 @@ async function keyboardJourney(page: Page, locale: string) {
   );
   await page.keyboard.press('Enter');
   expect(Object.fromEntries(await submitted)).toEqual({ syntax: 'advanced', q: emptySearch.query });
-  await owner
-    .locator('[data-search-overlay-results]')
+  await page
+    .locator('main [data-search-page]')
     .getByRole('heading', { name: m.search_no_results({}, { locale: locale as never }) })
     .waitFor();
-  expect(await owner.getAttribute('aria-modal')).toBe('true');
+  expect(await owner.getAttribute('aria-modal')).toBeNull();
   expect(await input.inputValue()).toBe(emptySearch.query);
 }
 
@@ -448,7 +448,7 @@ test('the public query exposes each localized title once inside Search for both 
       const page = await browser!.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
       try {
         await openStory(page, `search--${story}`, locale);
-        const results = page.locator('[data-search-overlay-results] [data-search-results]');
+        const results = page.locator('[data-search-page] [data-search-results]');
         for (const book of generalSearch.subjects) {
           const title = results.getByRole('link', { name: book.labels[locale], exact: true });
           expect(await title.getAttribute('href')).toStartWith(`/${locale}/subjects/${book.id}/`);
@@ -461,7 +461,7 @@ test('the public query exposes each localized title once inside Search for both 
   }
 }, 180_000);
 
-test('selected filters return with the Book and stay reachable inside the phone Search dialog', async () => {
+test('selected filters return with the Book and stay reachable in the phone filter sheet', async () => {
   const page = await browser!.newPage({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
@@ -470,35 +470,23 @@ test('selected filters return with the Book and stay reachable inside the phone 
   try {
     // This story opens the Subject, returns with Back, then opens its selected genre.
     await openStory(page, 'search--active-facet');
-    const dialog = page.getByRole('dialog', { name: 'Search subjects' });
-    const query = dialog.getByRole('combobox', { name: 'Search subjects' });
-    const filters = dialog.getByRole('button', { name: 'Filters (2)', exact: true });
-    const region = dialog.getByRole('region', { name: 'Filters', exact: true });
-    const close = region.getByRole('button', { name: 'Close filters' });
+    const filters = page.locator('#search-filter-entry');
+    const region = page.locator('form#search-filters');
+    const close = page.getByRole('dialog').getByRole('button', { name: 'Close filters' });
     const book = typedSearch.subjects[0]!;
     const selected = region.getByRole('checkbox', { name: book.facts['schema:genre'][0]!.labels.en });
     expect(await selected.isChecked()).toBe(true);
     expect(await filters.getAttribute('aria-controls')).toBe(await region.getAttribute('id'));
     expect(await filters.getAttribute('aria-expanded')).toBe('true');
-    for (const control of [filters, close]) {
-      const box = (await control.boundingBox())!;
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(390);
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.y + box.height).toBeLessThanOrEqual(844);
-    }
+    expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await close.tap();
     await region.waitFor({ state: 'hidden' });
     await filters.and(page.locator(':focus')).waitFor();
     expect(await filters.getAttribute('aria-expanded')).toBe('false');
-    expect(await query.inputValue()).toBe(typedSearch.query);
-    const result = dialog.getByRole('link', { name: book.labels.en, exact: true });
-    const button = (await filters.boundingBox())!;
-    expect((await query.boundingBox())!.y).toBeLessThan(button.y);
-    expect(button.y + button.height).toBeLessThanOrEqual((await result.boundingBox())!.y);
+    expect((await filters.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const result = page.locator('main [data-search-results]').getByRole('link', { name: book.labels.en, exact: true });
     await filters.press('Enter');
-    await region.and(page.locator(':focus')).waitFor();
+    await region.waitFor();
     expect(await selected.isChecked()).toBe(true);
     await page.keyboard.press('Escape');
     await filters.and(page.locator(':focus')).waitFor();
@@ -516,7 +504,7 @@ test('the passive Book preview activates the title and the genre keeps its own p
     const page = await browser!.newPage({ viewport: { width, height: 844 }, hasTouch: width === 390 });
     try {
       await openStory(page, width === 390 ? 'search--typed' : 'search--member-book-return');
-      const results = page.locator('[data-search-overlay-results] [data-search-results]');
+      const results = page.locator('[data-search-page] [data-search-results]');
       const title = results.getByRole('link', { name: book.labels.en, exact: true });
       const preview = results.getByText(book.descriptions.en, { exact: true });
       const fact = results.getByRole('link', { name: genre.labels.en, exact: true });

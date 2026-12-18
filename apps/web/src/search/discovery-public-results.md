@@ -22,7 +22,7 @@ The current public row shapes are intentionally small:
 
 Template rows identify a ranking board or document and show use tags. They open the current public selection in
 Templates. Editing, participation, attribution and definitions stay on the destination. The same identity restores
-focus after returning to the overlay.
+focus after returning to the Search page.
 
 The adapter uses the admitted key and owner summary for each destination. It makes no reads or
 changes to ranking. Reviews show the target, author and permitted excerpt. Respect spoiler controls

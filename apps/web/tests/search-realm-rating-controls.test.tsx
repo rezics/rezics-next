@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'bun:test';
 import type { SearchLoaderDeps } from '../src/search/search-params';
 import { m } from '../src/paraglide/messages.js';
-import { searchOverlayAt, searchOverlayHrefForState } from '../src/search/search-overlay-address';
+import { discoverySearchHref } from '../src/search/search-params';
 import { renderedDocument } from './support/rendered-document';
 import { searchSortHref, SearchSort } from '../src/search/sort';
 
@@ -46,7 +46,7 @@ describe('Realm rating controls', () => {
     state,
     ratingPopulation: realmId,
     ratingPopulations: [{ id: realmId, label: 'Atlas Realm' }],
-    hrefForState: (next: SearchLoaderDeps) => searchOverlayHrefForState('/en?cursor=host', next),
+    hrefForState: (next: SearchLoaderDeps) => discoverySearchHref('en', next),
   };
 
   test('the selected ranking population has its own help, separate from membership', () => {
@@ -90,8 +90,8 @@ describe('Realm rating controls', () => {
       }
       expect(link!.textContent).toBe(action({}, options));
       const href = link!.getAttribute('href')!;
-      expect(href).toStartWith('/en?cursor=host#search?');
-      const params = new URLSearchParams(searchOverlayAt(href)!.search);
+      expect(href).toStartWith('/en/search?');
+      const params = new URLSearchParams(new URL(href, 'https://site.test').search);
       expect(params.get('ratingPopulation')).toBe(realmId);
       expect(params.get('filter')).toBe(filter);
       expect(params.get('q')).toBe(state.query);

@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../../paraglide/messages.js';
 import { getLocale } from '../../../../paraglide/runtime.js';
-import { filterApplicationCopy } from '../../../../search/filter-application-copy';
 import type { PageStoryContext } from '../../../page';
 import { archiveSearchCondition, archiveSearchLanguages, SiltglassEncyclopedia } from './siltglass-encyclopedia';
 import archiveIcon from './north-sill.webp';
@@ -426,7 +425,7 @@ export const ArchiveCatalogueQueryJourney: Story = {
     await expect(JSON.parse(String(expected.get('condition')))).toEqual(archiveSearchCondition);
     await expect(expected.getAll('language')).toEqual(archiveSearchLanguages);
     await userEvent.click(removeLanguage);
-    const apply = within(form).getByRole('button', { name: filterApplicationCopy(getLocale()).apply });
+    const apply = within(form).getByRole('button', { name: m.search_submit() });
     await userEvent.click(apply);
     await waitFor(() => {
       const committed = new FormData(header.querySelector('form[role="search"]') as HTMLFormElement);

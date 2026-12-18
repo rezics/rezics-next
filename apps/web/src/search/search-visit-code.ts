@@ -1,20 +1,19 @@
 import { parseSearch } from '../router-search';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT, searchUrlIntake } from './search-input/intake';
-import { searchOverlayAt } from './search-overlay-address';
+import { isGeneralSearchPath } from './search-address';
 
 export const loadSearchResultsView = () => import('./search').then(({ SearchPage }) => ({ default: SearchPage }));
-export const loadSearchOverlay = () =>
-  import('./search-overlay').then(({ SearchOverlay }) => ({ default: SearchOverlay }));
+export const loadSearchVisit = () => import('./search-visit').then(({ SearchVisit }) => ({ default: SearchVisit }));
 
-/** Only the code for a submitted visit can start together. The mounted overlay
+/** Only the code for a submitted visit can start together. The mounted visit
  * still admits the actual address and session before starting any read. */
-export function prepareSubmittedSearch(href: string, overlay = loadSearchOverlay, results = loadSearchResultsView) {
+export function prepareSubmittedSearch(href: string, visit = loadSearchVisit, results = loadSearchResultsView) {
   if (href.length > SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT) return;
-  const address = searchOverlayAt(href);
-  if (!address) return;
+  const address = new URL(href, 'https://rezics.invalid');
+  if (!isGeneralSearchPath(address.pathname)) return;
   const intake = searchUrlIntake(parseSearch(address.search), address.search, href);
   if (intake.kind !== 'ready') return;
   // Leave error recovery to each mounted lazy boundary. A cancelled visit must
   // neither retain a rejected promise nor raise an unhandled rejection.
-  void Promise.allSettled([overlay(), results()]);
+  void Promise.allSettled([visit(), results()]);
 }

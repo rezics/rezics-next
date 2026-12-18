@@ -18,7 +18,7 @@ a:not([data-slot$='button'], .ui-button-states, .ui-menu-row):is(:hover, :focus-
 
 /* Inputs remain readable without iOS zoom. Use real hit areas so adjacent actions cannot overlap. */
 @media (pointer: coarse) {
-  :is(main, [data-search-overlay-panel])
+  :is(main, [data-search-advanced-panel])
     :is(
       input:not([type]),
       input:is([type='text'], [type='search'], [type='email'], [type='url'], [type='number'], [type='password']),
@@ -27,8 +27,8 @@ a:not([data-slot$='button'], .ui-button-states, .ui-menu-row):is(:hover, :focus-
     font-size: max(1rem, 16px);
   }
 
-  :is(main, [data-search-overlay-panel]) [data-slot='button'],
-  [data-search-overlay-panel] [data-property] a,
+  :is(main, [data-search-advanced-panel]) [data-slot='button'],
+  [data-search-advanced-panel] [data-property] a,
   [data-phone-navigation] :is(a, button) {
     min-block-size: 2.75rem;
   }

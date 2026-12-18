@@ -13,7 +13,6 @@ import {
 } from '../src/search/recent-history';
 import { searchLoaderDeps, type SearchLoaderDeps } from '../src/search/search-params';
 import { parseSearch } from '../src/router-search';
-import { searchOverlayAt } from '../src/search/search-overlay-address';
 import { discoveryRequest } from '../src/search/search-request';
 import { searchRequiresCurrentReader } from '../src/search/scoped-search-lifetime';
 import { RecentHistoryView, type RecentItem } from '../src/search/recent';
@@ -35,7 +34,7 @@ function row(kind: 'realm' | 'collection' | 'library', languages?: string[]): Re
 const page = (item: RecentItem) => ({ recentSearches: [item], next: null, revision: 4 });
 function replayState(href: string) {
   const url = new URL(href, 'https://site.test');
-  return searchLoaderDeps(parseSearch(searchOverlayAt(url.href)?.search ?? url.search));
+  return searchLoaderDeps(parseSearch(url.search));
 }
 function request(href: string) {
   const state = replayState(href);

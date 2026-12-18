@@ -125,7 +125,7 @@ function deferred<T>() {
   return { resolve, promise };
 }
 test('mounted mixed Search retries original uncertain operands and permanently retires hydration, advice and pending Follow on replacement', async () => {
-  const returnTo = '/en?cursor=home#search?q=Homonym';
+  const returnTo = '/en/search?q=Homonym';
   const { window, host, root, client, close } = await mountDiscovery(returnTo);
   const session = (credential = 'credential') => {
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: reader, csrfToken: credential });

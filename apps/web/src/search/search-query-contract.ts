@@ -27,6 +27,7 @@ export type SearchRequestParams = {
   ratingPopulation?: string | undefined;
   representation?: 'subjects-v1';
   kindCursor?: string;
+  panel?: 'editor' | 'preview';
   deferBookFacets?: true;
   bookFamilyRecovery?: true;
   reader?: string | undefined;

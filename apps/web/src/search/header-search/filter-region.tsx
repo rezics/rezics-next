@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import type { SearchLoaderDeps } from '../search-params';
 
 export type HeaderSearchFilterRegion = {
   activeCount: number;
@@ -7,69 +8,61 @@ export type HeaderSearchFilterRegion = {
   open(): void;
 };
 
-type Registration = {
-  owner: object;
-  region: HeaderSearchFilterRegion;
+export type SearchEditor = {
+  query: string;
+  validate(): boolean;
+  submit(state: SearchLoaderDeps): void;
+  revert(): void;
+  dismiss(): void;
 };
-
-type HeaderSearchFilterContextValue = {
+type Panel = { target: HTMLDivElement; editor: SearchEditor };
+type Composer = {
+  editQuery(range?: { start: number; end: number }): void;
+  editFilters(): void;
+};
+type FilterContext = {
+  composer: RefObject<Composer | null>;
   region: HeaderSearchFilterRegion | null;
-  overlayRegion: HeaderSearchFilterRegion | null;
-  register(owner: object, region: HeaderSearchFilterRegion | null, overlay: boolean): () => void;
+  register(region: HeaderSearchFilterRegion | null): void;
+  panel: Panel | null;
+  setPanel(panel: Panel | null): void;
 };
+const Filters = createContext<FilterContext | null>(null);
 
-const HeaderSearchFilterContext = createContext<HeaderSearchFilterContextValue | null>(null);
-
-/** Connect the single header Filters action to the route's existing filter controls. */
 export function HeaderSearchFilterProvider({ children }: { children: ReactNode }) {
-  const [registrations, setRegistrations] = useState<{ page?: Registration; overlay?: Registration }>({});
-  const current = useRef(registrations);
-  const register = useCallback((owner: object, region: HeaderSearchFilterRegion | null, overlay: boolean) => {
-    const slot = overlay ? 'overlay' : 'page';
-    const retire = (registration: Registration) => {
-      if (current.current[slot] !== registration) return;
-      const next = { ...current.current };
-      delete next[slot];
-      current.current = next;
-      setRegistrations(next);
-    };
-    if (!region) {
-      const bound = current.current[slot];
-      if (bound?.owner === owner) retire(bound);
-      return () => undefined;
-    }
-
-    const next = { owner, region };
-    current.current = { ...current.current, [slot]: next };
-    setRegistrations(current.current);
-    return () => retire(next);
-  }, []);
-
-  return (
-    <HeaderSearchFilterContext.Provider
-      value={{
-        region: registrations.page?.region ?? null,
-        overlayRegion: registrations.overlay?.region ?? null,
-        register,
-      }}
-    >
-      {children}
-    </HeaderSearchFilterContext.Provider>
-  );
+  const composer = useRef<Composer>(null);
+  const [region, register] = useState<HeaderSearchFilterRegion | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  return <Filters.Provider value={{ composer, region, register, panel, setPanel }}>{children}</Filters.Provider>;
 }
 
-/** Register the route's actual current filter surface with the shared header owner. */
-export function useRegisterHeaderSearchFilters(available: boolean, region: HeaderSearchFilterRegion, overlay = false) {
-  const context = useContext(HeaderSearchFilterContext);
+/** The result page keeps one filter draft while its form moves between sidebar, sheet and header. */
+export function useRegisterHeaderSearchFilters(available: boolean, region: HeaderSearchFilterRegion) {
+  const context = useContext(Filters);
   const register = context?.register;
-  const owner = useRef<object>({});
-  useEffect(() => {
-    if (!register) return;
-    return register(owner.current, available ? region : null, overlay);
-  }, [available, register, region, overlay]);
+  useLayoutEffect(() => {
+    if (!available || !register) return;
+    register(region);
+    return () => register(null);
+  }, [available, register, region]);
+  return context?.panel;
 }
 
-export function useHeaderSearchFilterRegion(overlay = false): HeaderSearchFilterRegion | null {
-  const context = useContext(HeaderSearchFilterContext);
-  return (overlay ? context?.overlayRegion : context?.region) ?? null;
+export function useSearchComposer() {
+  return useContext(Filters)?.composer;
+}
+
+export function useHeaderSearchFilterRegion() {
+  return useContext(Filters)?.region;
+}
+
+export function PageFilterOutlet({ editor }: { editor: SearchEditor }) {
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  const setPanel = useContext(Filters)?.setPanel;
+  useLayoutEffect(() => {
+    if (!target || !setPanel) return;
+    setPanel({ target, editor });
+    return () => setPanel(null);
+  }, [target, editor, setPanel]);
+  return <div ref={setTarget} />;
 }

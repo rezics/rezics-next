@@ -84,7 +84,7 @@ async function show(
             onRetry: extra?.onRetry ?? (() => {}),
             session: extra?.session ?? null,
             readerOwner: extra?.readerOwner,
-            ...(extra?.kindControls ? { filtersOnly: true, initiallyOpen: true, overlay: true } : {}),
+            ...(extra?.kindControls ? { filtersOnly: true, initiallyOpen: true, standalone: true } : {}),
           }),
         ),
       ),

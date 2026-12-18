@@ -513,7 +513,7 @@ test('identity and byte limits refuse whole observations, including duplicate ro
   expect(make({ ...base, targets: [] }).current()).toBe(true);
 });
 
-const returnTo = '/en?cursor=home#search?q=title';
+const returnTo = '/en/search?q=title';
 
 test('a rejected Library edit preserves the draft, focus and Search URL', async () => {
   const { window, host, root, close } = await mountDiscovery(returnTo);

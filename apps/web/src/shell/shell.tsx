@@ -721,7 +721,9 @@ function ShellContent({
                     'mx-auto w-full min-w-0',
                     navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/studio', 'prefix')
                       ? 'max-w-[92rem]'
-                      : 'max-w-5xl',
+                      : navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/search', 'exact')
+                        ? 'max-w-7xl'
+                        : 'max-w-5xl',
                   )}
                 >
                   {children}

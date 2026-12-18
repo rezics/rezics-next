@@ -7,10 +7,12 @@ import { Kbd } from '@rezics/ui/shadcn/kbd';
 import { cn } from '@rezics/ui/utils';
 import { ArrowLeft, ArrowUp, FileText, Search, SlidersHorizontal } from 'lucide-react';
 import {
+  Activity,
   lazy,
   Suspense,
   useEffect,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useReducer,
@@ -35,7 +37,13 @@ import {
   type SearchResourceScope,
 } from '../advanced-scope';
 import { withoutRetiredScopeFacets } from '../search-scope-restart';
-import { useHeaderSearchFilterRegion, type HeaderSearchFilterRegion } from './filter-region';
+import {
+  PageFilterOutlet,
+  useHeaderSearchFilterRegion,
+  useSearchComposer,
+  type HeaderSearchFilterRegion,
+  type SearchEditor,
+} from './filter-region';
 import { ScopeChip } from './scope-chip';
 import {
   headerSearchScopeKey,
@@ -64,10 +72,11 @@ import { isWithinGlobalSearchQueryLimit } from '../query-text-limit';
 import type { BrowserSession } from '../../session/browser-state';
 import { headerSearchSessionKey } from './session-key';
 import { useRetryWait } from '../../kernel/use-retry-wait';
-import { searchFormFields } from '../search-params';
+import { discoverySearchHref, searchFormFields } from '../search-params';
 import { parseSearch } from '../../router-search';
-import { isGeneralSearchPath } from '../search-overlay-address';
-import { useSearchOverlayPosition } from './overlay-position';
+import { isGeneralSearchPath } from '../search-address';
+
+const DraftFilters = lazy(() => import('./draft-filters'));
 
 const compactSearch = '(max-width: 1023px)';
 const retryableSuggestions = ['error', 'unavailable', 'preparing', 'restart'];
@@ -189,15 +198,7 @@ export type HeaderSearchProps = {
   /** Only supply this for an existing suggestion operation that enforces the current scope. */
   loadScopedSuggestions?: HeaderSuggestionLoader;
   onNavigate?(href: string, scope?: SearchScope): void;
-  hostPath?: string;
-  overlay?:
-    | {
-        results: ReactNode;
-        historyKey: string;
-        admitReturnComposer?: (composer: HTMLElement) => boolean;
-        dismiss(): void;
-      }
-    | undefined;
+  standalone?: boolean;
   /** Resolve a member's list presentation only when supplied by the read. Otherwise use its own type. */
   suggestionRatio?: ((suggestion: SuggestionResult['subjects'][number]) => CoverRatio | undefined) | undefined;
   /** Reserved named empty action slot. No action is rendered. */
@@ -255,9 +256,9 @@ type ViewProps = Pick<
   inputProps?: ComponentProps<'input'>;
   formProps?: ComponentProps<'form'>;
   panelRef?: RefObject<HTMLDivElement | null>;
-  resultsRef?: RefObject<HTMLDivElement | null>;
+  editing?: boolean;
   onPanelKeyDown?: ComponentProps<'div'>['onKeyDown'];
-  results?: ReactNode;
+  filters?: ReactNode;
   showSuggestions?: boolean;
   onOpen?(): void;
   onClose?(): void;
@@ -294,9 +295,9 @@ export function HeaderSearchView({
   inputProps,
   formProps,
   panelRef,
-  resultsRef,
+  editing = false,
   onPanelKeyDown,
-  results,
+  filters,
   showSuggestions = true,
   onOpen,
   onClose,
@@ -327,9 +328,9 @@ export function HeaderSearchView({
   keyboardShortcut = false,
 }: ViewProps) {
   const { phoneSheet, scope, query, suggestions, result, activeIndex } = state;
-  const resultsOpen = results !== undefined && results !== null;
-  const expanded = state.expanded || resultsOpen;
-  const modal = phoneSheet || resultsOpen;
+  const editorOpen = editing && !!filters;
+  const expanded = state.expanded || editorOpen;
+  const modal = phoneSheet || editorOpen;
   const anchored = !modal && !iconTrigger;
   const motion = useRef<HTMLDivElement>(null);
   const [retainDetails, setRetainDetails] = useState(false);
@@ -484,11 +485,11 @@ export function HeaderSearchView({
       </button>
       <div
         className={
-          resultsOpen ? 'fixed inset-0 z-50 flex h-dvh justify-center bg-black/25 lg:items-start lg:p-5' : 'contents'
+          editorOpen ? 'fixed inset-0 z-50 flex h-dvh justify-center bg-black/25 lg:items-start lg:p-5' : 'contents'
         }
-        data-search-overlay-panel={resultsOpen || undefined}
+        data-search-advanced-panel={editorOpen || undefined}
         onPointerDown={
-          resultsOpen
+          editorOpen
             ? (event) => {
                 if (event.target === event.currentTarget) onClose?.();
               }
@@ -498,8 +499,8 @@ export function HeaderSearchView({
       >
         <div
           className={
-            resultsOpen
-              ? 'flex min-h-0 w-full min-w-0 flex-col overflow-x-hidden overflow-y-auto overscroll-contain bg-background text-foreground lg:max-h-[calc(100dvh-2.5rem)] lg:max-w-6xl lg:overflow-hidden lg:rounded-xl lg:shadow-xl lg:ring-1 lg:ring-foreground/10'
+            editorOpen
+              ? 'flex min-h-0 w-full min-w-0 flex-col overflow-x-hidden overflow-y-auto overscroll-contain bg-background text-foreground lg:max-h-[calc(100dvh-2.5rem)] lg:max-w-3xl lg:overflow-hidden lg:rounded-xl lg:shadow-xl lg:ring-1 lg:ring-foreground/10'
               : 'contents'
           }
         >
@@ -514,7 +515,7 @@ export function HeaderSearchView({
             data-phone-sheet={phoneSheet}
             className={cn(
               'header-search-surface min-w-0 text-foreground',
-              resultsOpen
+              editorOpen
                 ? 'shrink-0 px-2 pt-[max(.5rem,env(safe-area-inset-top))] lg:px-4'
                 : expanded && !anchored
                   ? cn(
@@ -539,18 +540,11 @@ export function HeaderSearchView({
               className={cn(
                 modal ? 'contents' : 'h-auto flex-col items-stretch',
                 anchored && 'absolute inset-x-0 top-0',
-                detailsPresent
-                  ? 'rounded-2xl bg-popover text-popover-foreground shadow-md'
-                  : 'rounded-full',
+                detailsPresent ? 'rounded-2xl bg-popover text-popover-foreground shadow-md' : 'rounded-full',
               )}
             >
               {/* Count the frame's two border pixels inside the control height, even on touch. */}
-              <div
-                className={cn(
-                  'ui-touch-target flex h-9 min-w-0 shrink-0 items-center',
-                  !modal && '-my-px',
-                )}
-              >
+              <div className={cn('ui-touch-target flex h-9 min-w-0 shrink-0 items-center', !modal && '-my-px')}>
                 {modal && (
                   <Button
                     type="button"
@@ -563,7 +557,7 @@ export function HeaderSearchView({
                     <ArrowLeft aria-hidden="true" />
                   </Button>
                 )}
-                {(!modal || scope) && (
+                {!editorOpen && (!modal || scope) && (
                   <InputGroupAddon className="order-none min-w-0 py-0">
                     {!modal && <Search aria-hidden="true" className="size-4 shrink-0" />}
                     {scope && <ScopeChip scope={scope} locale={locale} onRemove={onRemoveScope} />}
@@ -615,10 +609,7 @@ export function HeaderSearchView({
                   <InputGroupAddon
                     align="inline-end"
                     aria-hidden="true"
-                    className={cn(
-                      'hidden shrink-0 py-0',
-                      !phoneSheet && (!inlineField || modal) && 'lg:flex',
-                    )}
+                    className={cn('hidden shrink-0 py-0', !phoneSheet && (!inlineField || modal) && 'lg:flex')}
                   >
                     <Kbd className="text-foreground">{shortcutLabel}</Kbd>
                   </InputGroupAddon>
@@ -648,25 +639,31 @@ export function HeaderSearchView({
                             variant="outline"
                             size="default"
                             className="ui-touch-target h-auto min-h-9 max-w-full shrink whitespace-normal wrap-anywhere"
-                            disabled={!region}
+                            disabled={!region && !editorOpen}
                             onClick={onFilters}
-                            aria-expanded={region?.expanded}
-                            aria-controls={region?.expanded ? region.controls : undefined}
+                            aria-expanded={editorOpen || region?.expanded}
+                            aria-controls={
+                              editorOpen ? 'header-search-filter-form' : region?.expanded ? region.controls : undefined
+                            }
                             title={!region ? m.header_search_filters_unavailable({}, messageOptions) : undefined}
                           >
                             <SlidersHorizontal aria-hidden="true" />
-                            {m.search_filters({}, messageOptions)}
-                            {region && region.activeCount > 0 ? ` (${count})` : ''}
+                            {editorOpen
+                              ? m.search_close_filters({}, messageOptions)
+                              : m.search_filters({}, messageOptions)}
+                            {!editorOpen && region && region.activeCount > 0 ? ` (${count})` : ''}
                           </Button>
-                          <Button
-                            type="submit"
-                            size="icon"
-                            className="ui-touch-target"
-                            disabled={!action || !hasSearchDraft(query, scope, retained)}
-                            aria-label={m.search_submit({}, messageOptions)}
-                          >
-                            <ArrowUp aria-hidden="true" />
-                          </Button>
+                          {!editorOpen && (
+                            <Button
+                              type="submit"
+                              size="icon"
+                              className="ui-touch-target"
+                              disabled={!action || !hasSearchDraft(query, scope, retained)}
+                              aria-label={m.search_submit({}, messageOptions)}
+                            >
+                              <ArrowUp aria-hidden="true" />
+                            </Button>
+                          )}
                         </div>
                       </div>
                       {byteLimit && queryLimitError && (
@@ -680,9 +677,7 @@ export function HeaderSearchView({
                         </p>
                       )}
                       {suggestionsPresented && (
-                        <div
-                          className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', resultsOpen && 'max-h-48')}
-                        >
+                        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                           {!query.trim() && (
                             <Suspense
                               fallback={
@@ -855,20 +850,21 @@ export function HeaderSearchView({
               </div>
             </InputGroup>
             {/* Keep a default submit control for plain GET submission before the composer is expanded. */}
-            {!expanded && (
-              <button type="submit" className="sr-only" tabIndex={-1} disabled={!action}>
+            {(!expanded || editorOpen) && (
+              <button type="submit" hidden tabIndex={-1} disabled={!action}>
                 {m.search_submit({}, messageOptions)}
               </button>
             )}
           </form>
-          {resultsOpen && (
-            <div
-              ref={resultsRef}
-              data-search-overlay-results
-              className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] lg:p-5"
-            >
-              <div className="flow-root">{results}</div>
-            </div>
+          {filters && (
+            <Activity mode={editorOpen ? 'visible' : 'hidden'}>
+              <div
+                data-search-advanced-fields
+                className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] lg:p-5"
+              >
+                <div className="flow-root">{filters}</div>
+              </div>
+            </Activity>
           )}
         </div>
       </div>
@@ -894,8 +890,7 @@ function HeaderSearchController({
   loadSuggestions = loadGlobalHeaderSuggestions,
   loadScopedSuggestions = loadScopedHeaderSuggestions,
   onNavigate,
-  hostPath,
-  overlay,
+  standalone = false,
   suggestionRatio,
   presentation = 'responsive',
   nativeEntry = false,
@@ -922,12 +917,20 @@ function HeaderSearchController({
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const resultsArea = useSearchOverlayPosition(overlay?.historyKey);
-  const overlayOpen = overlay !== undefined;
-  const previousOverlay = useRef<{ path: string | undefined } | undefined>(undefined);
+  const [editorSeed, setEditorSeed] = useState<{ owner: string; href: string; query: string; active: boolean }>();
+  const editorOwner = JSON.stringify([
+    draftKey,
+    locale,
+    headerSearchSessionKey(session),
+    suppliedScopeKey,
+    requestScopeKey,
+  ]);
+  const seed = editorSeed?.owner === editorOwner ? editorSeed : undefined;
+  const editorOpen = !!seed?.active && state.expanded;
   const trigger = useRef<HTMLButtonElement>(null);
   const returningFocus = useRef(false);
   const pendingFocus = useRef<'input' | 'return' | null>(null);
+  const pendingSelection = useRef<{ start: number; end: number } | undefined>(undefined);
   const pendingRetryEntry = useRef(false);
   const priorFocus = useRef<HTMLElement | null>(null);
   const request = useRef<(() => void) | null>(null);
@@ -971,7 +974,7 @@ function HeaderSearchController({
     ? !requestScope && admittedBookSuggestionType(suggestionFields) !== undefined
     : draftKey === undefined ||
       suggestionFields.every(([key]) => key === 'syntax' || key === 'language' || (scopedPrefix && key === 'filter'));
-  const showSuggestions = !overlayOpen || requestState.query !== initialQuery || requestScopeKey !== suppliedScopeKey;
+  const showSuggestions = !editorOpen;
   const currentPages = requestScope && requestScopeKey === suppliedScopeKey ? pages : undefined;
   const matches = useMemo(
     () =>
@@ -1046,7 +1049,7 @@ function HeaderSearchController({
     advanced && syntaxRejection?.key === draftKey && syntaxRejection?.query === requestState.query
       ? syntaxRejection.error
       : undefined;
-  const region = useHeaderSearchFilterRegion(overlayOpen);
+  const region = useHeaderSearchFilterRegion();
   const retireRetryEntry = () => {
     pendingRetryEntry.current = false;
   };
@@ -1057,6 +1060,7 @@ function HeaderSearchController({
   useLayoutEffect(
     () =>
       subscribeSession?.(() => {
+        setEditorSeed(undefined);
         requestGeneration.current += 1;
         retireRetryEntry();
         resultsRetired.current = true;
@@ -1188,6 +1192,7 @@ function HeaderSearchController({
     dispatch({ type: reason });
     // A new opening reads current native data; no result survives dismissal or account navigation.
     dispatch({ type: 'invalidate' });
+    pendingSelection.current = undefined;
     pendingFocus.current = restore ? 'return' : null;
     pendingRetryEntry.current = false;
     if (!restore) priorFocus.current = null;
@@ -1196,7 +1201,7 @@ function HeaderSearchController({
     if (isCurrentPreset?.() === false) return;
     if (!state.expanded) {
       const active = input.current?.ownerDocument.activeElement;
-      if (!overlayOpen) priorFocus.current = active instanceof HTMLElement ? active : null;
+      if (!editorOpen) priorFocus.current = active instanceof HTMLElement ? active : null;
       pendingFocus.current = 'input';
     } else input.current?.focus();
     dispatch({
@@ -1224,34 +1229,23 @@ function HeaderSearchController({
     dispatch({ type: 'query', query: field.value });
   }, []);
   useLayoutEffect(() => {
-    const previous = previousOverlay.current;
-    if (overlayOpen && !previous) {
-      previousOverlay.current = { path: hostPath };
-      const active = input.current?.ownerDocument.activeElement;
-      if (!panel.current?.contains(active ?? null)) {
-        if (!priorFocus.current && active instanceof HTMLElement) priorFocus.current = active;
-        pendingFocus.current = 'input';
-      }
-    } else if (!overlayOpen && previous) {
-      previousOverlay.current = undefined;
-      if (previous.path === hostPath) {
-        pendingFocus.current = 'return';
-        dispatch({ type: 'outside' });
-      } else {
-        priorFocus.current = null;
-        pendingFocus.current = null;
-      }
+    if (editorSeed && !seed) {
+      setEditorSeed(undefined);
+      close('outside');
     }
-  }, [overlayOpen, hostPath]);
+  }, [editorSeed, seed]);
   // Focus only after the responsive input/trigger visibility has committed, including Escape restoration.
   useLayoutEffect(() => {
     const pending = pendingFocus.current;
-    if (!pending || (pending === 'return' && (overlayOpen || state.expanded))) return;
+    if (!pending || (pending === 'return' && (editorOpen || state.expanded))) return;
     pendingFocus.current = null;
     returningFocus.current = true;
     if (pending === 'input') {
       const field = input.current;
-      if (field && overlay?.admitReturnComposer?.(field) !== false) field.focus({ preventScroll: true });
+      field?.focus({ preventScroll: true });
+      const range = pendingSelection.current;
+      pendingSelection.current = undefined;
+      if (range) field?.setSelectionRange(range.start, range.end);
     } else {
       const prior = priorFocus.current;
       const fallback =
@@ -1270,7 +1264,7 @@ function HeaderSearchController({
       priorFocus.current = null;
     }
     returningFocus.current = false;
-  }, [state.expanded, state.phoneSheet, presentation, overlayOpen]);
+  }, [state.expanded, state.phoneSheet, presentation, editorOpen]);
   useLayoutEffect(() => {
     if (!pendingRetryEntry.current) return;
     if (!visibleState.expanded) {
@@ -1296,7 +1290,7 @@ function HeaderSearchController({
     const shortcut = (event: KeyboardEvent) => {
       const field = input.current;
       const entry =
-        overlayOpen ||
+        editorOpen ||
         state.expanded ||
         presentation === 'field' ||
         (presentation !== 'icon' && !window.matchMedia(compactSearch).matches)
@@ -1316,16 +1310,16 @@ function HeaderSearchController({
     state.suggestions,
     presentation,
     isCurrentPreset,
-    overlayOpen,
+    editorOpen,
   ]);
   useEffect(() => {
-    if (!state.expanded || overlayOpen) return;
+    if (!state.expanded || editorOpen) return;
     const outside = (event: PointerEvent) => {
       if (!form.current?.contains(event.target as Node)) close('outside');
     };
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
-  }, [state.expanded, overlayOpen]);
+  }, [state.expanded, editorOpen]);
   useEffect(() => {
     if (!state.expanded || presentation === 'sheet') return;
     const compact = window.matchMedia(compactSearch);
@@ -1334,11 +1328,36 @@ function HeaderSearchController({
     return () => compact.removeEventListener('change', sync);
   }, [state.expanded, presentation]);
   useLayoutEffect(() => {
-    if (!state.phoneSheet && !overlayOpen) return;
-    const surface = overlayOpen ? panel.current : form.current;
+    if (!state.phoneSheet && !editorOpen) return;
+    const surface = editorOpen ? panel.current : form.current;
     if (!surface) return;
     const { body, defaultView: view, documentElement: root } = surface.ownerDocument;
     if (!view) return;
+    // The result page portals its form here. The DOM listener also sees Tab from that React subtree.
+    const trapTab = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || event.defaultPrevented || event.isComposing) return;
+      const controls = [
+        ...surface.querySelectorAll<HTMLElement>(
+          'a[href],button,input:not([type="hidden"]),textarea,select,summary,[tabindex]',
+        ),
+      ].filter(
+        (control) =>
+          control.tabIndex >= 0 &&
+          !control.matches(':disabled') &&
+          !control.closest('[inert],[aria-hidden="true"]') &&
+          control.getClientRects().length > 0,
+      );
+      const first = controls[0];
+      const last = controls.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+    surface.addEventListener('keydown', trapTab);
     const previousOverflow = body.style.overflow;
     const previousGutter = root.style.scrollbarGutter;
     const reserveGutter = view.innerWidth > root.clientWidth && view.getComputedStyle(root).scrollbarGutter === 'auto';
@@ -1355,6 +1374,7 @@ function HeaderSearchController({
     viewport?.addEventListener('resize', fit);
     viewport?.addEventListener('scroll', fit);
     return () => {
+      surface.removeEventListener('keydown', trapTab);
       viewport?.removeEventListener('resize', fit);
       viewport?.removeEventListener('scroll', fit);
       surface.style.removeProperty('height');
@@ -1362,7 +1382,7 @@ function HeaderSearchController({
       body.style.overflow = previousOverflow;
       if (reserveGutter) root.style.scrollbarGutter = previousGutter;
     };
-  }, [state.phoneSheet, overlayOpen]);
+  }, [state.phoneSheet, editorOpen]);
   useEffect(() => {
     const discard = () => close('outside');
     const hidden = () => {
@@ -1376,11 +1396,8 @@ function HeaderSearchController({
     };
   }, []);
   const visit = (href: string, scope?: SearchScope) => {
-    if (hostPath && isGeneralSearchPath(new URL(href, 'https://rezics.invalid').pathname)) {
-      request.current?.();
-      dispatch({ type: 'outside' });
-      dispatch({ type: 'invalidate' });
-    } else close('outside');
+    close('outside');
+    setEditorSeed(undefined);
     if (onNavigate) onNavigate(href, scope);
     else window.location.assign(href);
   };
@@ -1428,10 +1445,7 @@ function HeaderSearchController({
     if (!presetIsCurrent()) return;
     const current = requestState.scope ?? state.scope;
     request.current?.();
-    if (
-      committed &&
-      (current?.kind === 'Realm' || current?.kind === 'Collection' || (overlayOpen && current?.kind === 'Zone'))
-    ) {
+    if (committed && (current?.kind === 'Realm' || current?.kind === 'Collection')) {
       const target = headerSearchAction(locale)!;
       visit(headerDraftHref(target, requestState.query, headerSearchFields(suggestionFields, undefined, target)));
       return;
@@ -1445,22 +1459,83 @@ function HeaderSearchController({
     requestState.query === initialQuery &&
     advanced === routeSyntax &&
     requestScopeKey === suppliedScopeKey;
-  const filterRegion = (draftKey === undefined ? !requestScope : matchesCommittedDraft) ? region : null;
+  const filterRegion = !standalone && (draftKey === undefined ? !requestScope : matchesCommittedDraft) ? region : null;
   const effectiveFilters =
     filterRegion ??
-    (draftKey !== undefined && action && onNavigate
+    (draftKey !== undefined &&
+    action &&
+    onNavigate &&
+    (!standalone || region) &&
+    isGeneralSearchPath(new URL(action, 'https://rezics.invalid').pathname)
       ? {
-          activeCount: suggestionFields.filter(([name]) => name !== 'syntax' && name !== 'sort').length,
+          activeCount:
+            region?.activeCount ?? suggestionFields.filter(([key]) => key !== 'syntax' && key !== 'sort').length,
           open() {
             if (!validateDraft(requestState.query)) return;
-            visit(`${headerDraftHref(action, requestState.query, suggestionFields)}#search-filters`, requestScope);
+            request.current?.();
+            dispatch({ type: 'invalidate' });
+            setEditorSeed(
+              seed
+                ? { ...seed, active: true }
+                : {
+                    owner: editorOwner,
+                    query: requestState.query,
+                    active: true,
+                    href: headerDraftHref(action, requestState.query, suggestionFields),
+                  },
+            );
+            if (state.expanded) input.current?.focus();
           },
         }
       : null);
-  const dismiss = () => {
-    close('escape', true);
-    overlay?.dismiss();
+  const composer = useSearchComposer();
+  useImperativeHandle(composer ?? null, () => ({
+    editQuery(range?: { start: number; end: number }) {
+      if (!presetIsCurrent()) return;
+      open();
+      if (!state.expanded) pendingSelection.current = range;
+      else if (range) input.current?.setSelectionRange(range.start, range.end);
+    },
+    editFilters() {
+      if (!standalone || !effectiveFilters || !presetIsCurrent()) return;
+      open();
+      effectiveFilters.open();
+    },
+  }));
+  const dismiss = () => close('escape', true);
+  const commands = useRef<SearchEditor>(null);
+  commands.current = {
+    query: requestState.query,
+    validate: () =>
+      !composing &&
+      presetIsCurrent() &&
+      (sessionKey === null || sessionIsCurrent()) &&
+      validateDraft(requestState.query),
+    submit(next) {
+      visit(discoverySearchHref(locale, next));
+    },
+    revert: () => dispatch({ type: 'sync-query', query: standalone ? initialQuery : (seed?.query ?? initialQuery) }),
+    dismiss,
   };
+  const editor = useMemo<SearchEditor>(
+    () => ({
+      query: requestState.query,
+      validate: () => commands.current?.validate() ?? false,
+      submit: (next) => commands.current?.submit(next),
+      revert: () => commands.current?.revert(),
+      dismiss: () => commands.current?.dismiss(),
+    }),
+    [requestState.query],
+  );
+  const filters = seed ? (
+    standalone ? (
+      <PageFilterOutlet editor={editor} />
+    ) : (
+      <Suspense fallback={<p role="status">{m.header_search_loading({}, { locale: locale as never })}</p>}>
+        <DraftFilters key={seed.href} href={seed.href} editor={editor} locale={locale} />
+      </Suspense>
+    )
+  ) : null;
   return (
     <HeaderSearchView
       id={id}
@@ -1495,8 +1570,8 @@ function HeaderSearchController({
       inputRef={input}
       formRef={form}
       panelRef={panel}
-      resultsRef={resultsArea}
-      results={overlay?.results}
+      editing={editorOpen}
+      filters={filters}
       showSuggestions={showSuggestions}
       triggerRef={trigger}
       suggestionRatio={suggestionRatio}
@@ -1520,7 +1595,12 @@ function HeaderSearchController({
       onRetry={requestRetry}
       onFilters={() => {
         if (!presetIsCurrent()) return;
-        if (filterRegion && !overlayOpen) close('outside');
+        if (editorOpen && seed) {
+          input.current?.focus();
+          setEditorSeed({ ...seed, active: false });
+          return;
+        }
+        if (filterRegion) close('outside');
         effectiveFilters?.open();
       }}
       inputProps={{
@@ -1574,6 +1654,7 @@ function HeaderSearchController({
             open();
             return;
           }
+          if (editorOpen) return;
           if (removesHeaderScope(event.key, requestState.query, requestState.scope)) {
             event.preventDefault();
             removeSearchScope();
@@ -1620,36 +1701,23 @@ function HeaderSearchController({
       onPanelKeyDown={(event) => {
         if (event.defaultPrevented || composing || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)
           return;
-        if (event.key === 'Escape' && (state.expanded || overlayOpen)) {
+        if (event.key === 'Escape' && (state.expanded || editorOpen)) {
           event.preventDefault();
           event.stopPropagation();
           dismiss();
         }
-        if (event.key !== 'Tab' || (!state.phoneSheet && !overlayOpen)) return;
-        const surface = overlayOpen ? panel.current : form.current;
-        const controls = [
-          ...(surface?.querySelectorAll<HTMLElement>(
-            'a[href],button,input:not([type="hidden"]),textarea,select,summary,[tabindex]',
-          ) ?? []),
-        ].filter(
-          (control) =>
-            control.tabIndex >= 0 &&
-            !control.matches(':disabled') &&
-            !control.closest('[inert],[aria-hidden="true"]') &&
-            control.getClientRects().length > 0,
-        );
-        const first = controls[0];
-        const last = controls.at(-1);
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last?.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first?.focus();
-        }
       }}
       formProps={{
         onSubmit: (event) => {
+          if (editorOpen) {
+            const advancedForm = panel.current?.querySelector<HTMLFormElement>('#header-search-filter-form');
+            if (advancedForm) {
+              event.preventDefault();
+              if (!composing) advancedForm.requestSubmit();
+              return;
+            }
+            // Until the lazy form mounts there are no additional edits. Submit the original GET fields.
+          }
           const action = headerSearchAction(locale, requestState.scope);
           const query = input.current?.value ?? requestState.query;
           if (
@@ -1673,14 +1741,10 @@ function HeaderSearchController({
           );
           if (!onNavigate) return;
           event.preventDefault();
-          const url = new URL(action, window.location.origin);
-          url.search = new URLSearchParams(new FormData(event.currentTarget) as never).toString();
-          if (query.trim()) url.searchParams.set('q', query);
-          else url.searchParams.delete('q');
-          visit(`${url.pathname}${url.search}`, requestState.scope);
+          visit(headerDraftHref(action, query, suggestionFields), requestState.scope);
         },
         onBlur: (event) => {
-          if (!overlayOpen && !state.phoneSheet && !event.currentTarget.contains(event.relatedTarget as Node | null))
+          if (!editorOpen && !state.phoneSheet && !event.currentTarget.contains(event.relatedTarget as Node | null))
             close('outside');
         },
       }}

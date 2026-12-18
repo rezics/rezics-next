@@ -193,7 +193,7 @@ const selectCurrent = async (app: Awaited<ReturnType<typeof mountSearch>>) => {
   app.visits.length = 0;
 };
 
-test('a compound Realm draft survives a presentation change and can open the same query in Filters', async () => {
+test('a compound Realm draft survives a presentation change and submits the same query to Search', async () => {
   const app = await mountSearch();
   const id = '5a522c45-d94f-4d36-8b2a-3af80d988cff';
   const filter = JSON.stringify({ and: [{ realm: { id } }, { type: 'schema:Book' }] });
@@ -238,12 +238,11 @@ test('a compound Realm draft survives a presentation change and can open the sam
     expect(app.input().value).toBe('handwritten atlas');
     expect(document.activeElement).toBe(original);
 
-    const filters = [...app.host.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
-      button.textContent?.startsWith('Filters'),
-    )!;
-    await act(async () => filters.click());
+    const form = app.host.querySelector<HTMLFormElement>('form[role="search"]')!;
+    await act(async () => form.requestSubmit());
     const url = new URL(app.visits.pop()!, 'https://site.test');
-    expect(url.hash).toBe('#search-filters');
+    expect(url.pathname).toBe('/en/search');
+    expect(url.hash).toBe('');
     expect(url.searchParams.get('q')).toBe('handwritten atlas');
     expect(url.searchParams.get('filter')).toBe(filter);
     expect(url.searchParams.get('condition')).toBe(condition);

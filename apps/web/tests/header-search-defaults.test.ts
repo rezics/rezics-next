@@ -5,12 +5,7 @@ import { headerSearchFields } from '../src/search/header-search/header-search';
 import { HeaderSearchView } from '../src/search/header-search/header-search';
 import { initialHeaderSearchState } from '../src/search/header-search/state';
 import type { SearchScope } from '../src/search/header-search/types';
-import {
-  isGeneralSearchPath,
-  readSearchOverlay,
-  searchOverlayAt,
-  searchOverlayHref,
-} from '../src/search/search-overlay-address';
+import { isGeneralSearchPath, searchPageHref } from '../src/search/search-address';
 
 const id = '5a522c45-d94f-4d36-8b2a-3af80d988cff';
 const predicate = { and: [{ type: 'schema:Book' }, { realm: { id } }] };
@@ -57,8 +52,7 @@ test('fresh Realm facets can accompany the scope before the native filter leaf i
   expect(headerSearchFields(fields, undefined, action)).toEqual([]);
 });
 
-test('overlay addresses preserve the host query, repeated Search operands and encoded text across filter edits', () => {
-  const host = '/en/zones/archive?cursor=host%2Btoken&node=boards#chapter';
+test('page addresses preserve repeated operands and encoded text independently of the host', () => {
   const query = 'A + B & C # %23';
   const fields = new URLSearchParams([
     ['q', query],
@@ -66,39 +60,28 @@ test('overlay addresses preserve the host query, repeated Search operands and en
     ['language', 'zh-Hant'],
     ['condition', JSON.stringify(predicate)],
   ]);
-  const href = searchOverlayHref(host, fields, true, 'archive');
-  expect(href).toStartWith('/en/zones/archive?cursor=host%2Btoken&node=boards#search-filters;zone=archive?');
-  const view = searchOverlayAt(href)!;
-  expect(view).toMatchObject({ filters: true, zone: 'archive' });
-  expect([...new URLSearchParams(view.search)]).toEqual([...fields]);
-  expect(searchOverlayAt(searchOverlayHref(href, fields))).toEqual({
-    search: `?${fields}`,
-    filters: false,
-    zone: 'archive',
-  });
-  expect(searchOverlayAt(searchOverlayHref(href, fields, false, null))).toEqual({
-    search: `?${fields}`,
-    filters: false,
-  });
-  expect(readSearchOverlay('#search-results')).toBeUndefined();
+  const href = searchPageHref('en', fields);
+  expect(href).toBe('/en/search?' + fields);
+  expect([...new URL(href, 'https://site.test').searchParams]).toEqual([...fields]);
   expect(isGeneralSearchPath('/zh-Hant/search')).toBe(true);
-  for (const path of ['/en/search/list', '/en/search/releases', '/en/search/characters'])
+  for (const path of ['/en/search/list', '/en/search/releases', '/en/search/characters', '/my/search'])
     expect(isGeneralSearchPath(path)).toBe(false);
 });
 
-test('the result panel and existing Filters form follow a single header query form as siblings', () => {
+test('the advanced editor and query use sibling forms and a single text input', () => {
   const markup = renderToStaticMarkup(
     createElement(HeaderSearchView, {
       id: 'only',
       state: initialHeaderSearchState(undefined, 'maps'),
       locale: 'en',
       region: { activeCount: 2, open() {} },
-      results: createElement('form', { id: 'only-filters' }, 'Filters'),
+      editing: true,
+      filters: createElement('form', { id: 'only-filters' }, 'Filters'),
       showSuggestions: false,
     }),
   );
   expect(markup.match(/name="q"/gu)).toHaveLength(1);
   expect(markup.match(/role="search"/gu)).toHaveLength(1);
   expect(markup.match(/role="dialog"/gu)).toHaveLength(1);
-  expect(markup).toMatch(/<\/form><div data-search-overlay-results[\s\S]*<form id="only-filters"/u);
+  expect(markup).toMatch(/<\/form>[\s\S]*<div data-search-advanced-fields[\s\S]*<form id="only-filters"/u);
 });
