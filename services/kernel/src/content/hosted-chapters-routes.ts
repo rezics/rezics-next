@@ -52,6 +52,7 @@ import {
 import { listHostedCatalogueHistory } from './hosted-chapters-history.ts';
 import { listOwnHostedCatalogues, readOwnHostedCatalogue } from './hosted-chapters-owner.ts';
 import { listHostedCataloguesForSubject } from './hosted-catalogue-subject.ts';
+import { latestHostedChapter } from './hosted-chapter-releases.ts';
 import {
   hostedSubjectCataloguePageSchema,
   hostedSubjectCatalogueQuerySchema,
@@ -608,7 +609,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         detail: { ...readDetail, operationId: 'hosted_catalogue.for_subject' },
       },
       async ({ actor, params: { id }, query, admission, job, session, set }) => {
-        const { limit, ...rest } = query;
+        const { limit, includeLatestChapter, ...rest } = query;
         const result = await operation(() =>
           admission.run('normal', job, () =>
             listHostedCataloguesForSubject(
@@ -616,6 +617,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
               id,
               { ...rest, ...(limit === undefined ? {} : { limit: Number(limit) }) },
               { actor, deadline: job.deadline },
+              includeLatestChapter === '1' ? latestHostedChapter : undefined,
             ),
           ),
         );

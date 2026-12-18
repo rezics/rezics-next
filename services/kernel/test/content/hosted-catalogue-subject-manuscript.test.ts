@@ -61,13 +61,10 @@ test('original Subject discovery and Library resume recheck the released Book ac
     const book = `/v1/hostedCatalogues/${catalogueId}`;
     const deadline = () => Date.now() + 30_000;
     const associated = (id = subjectId) => hasHostedReadingSubjectAssociation(deps, actor, id, catalogueId, deadline());
-    const page = async (id = subjectId, title = true) => {
-      const result = await native.call(
-        'GET',
-        `/v1/subjects/${id}/hostedCatalogues${title ? '?includeTitle=1' : ''}`,
-        undefined,
-        { anonymous: true },
-      );
+    const page = async (id = subjectId, query = '?includeTitle=1') => {
+      const result = await native.call('GET', `/v1/subjects/${id}/hostedCatalogues${query}`, undefined, {
+        anonymous: true,
+      });
       expect(result.status, JSON.stringify(result.value)).toBe(200);
       return result.value.items;
     };
@@ -137,7 +134,19 @@ test('original Subject discovery and Library resume recheck the released Book ac
     };
     const start = observer.records.length;
     expect(await page()).toEqual([{ ...item, title: 'Night Train' }]);
-    expect(await page(subjectId, false)).toEqual([item]);
+    expect(await page(subjectId, '')).toEqual([item]);
+    const updates = () => page(subjectId, '?includeLatestChapter=1');
+    const [update] = await updates();
+    expect(update).toEqual({
+      ...item,
+      latestChapter: {
+        title: 'Station',
+        occurrenceId,
+        language: null,
+        releasedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$/),
+        body: { documentId: target.documentId, revisionId: target.revisionId, sha256: target.sha256 },
+      },
+    });
     expect(await page(otherSubject)).toEqual([]);
     expect(await associated()).toBe(true);
     expect(await associated(otherSubject)).toBe(false);
@@ -219,9 +228,10 @@ test('original Subject discovery and Library resume recheck the released Book ac
       200,
     );
     expect(await page()).toHaveLength(1);
+    expect((await updates())[0].latestChapter).toEqual(update.latestChapter);
     const withdrawal = await visibility('draft', published.head);
     // The catalogue still has a nonempty release and a stale, active Subject locator.
-    expect(await page()).toEqual([]);
+    expect(await updates()).toEqual([]);
     expect(await associated()).toBe(false);
 
     expect(await resume()).toEqual({ availability: 'unavailable', occurrenceId, kind: expect.any(String) });

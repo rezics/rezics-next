@@ -17,6 +17,7 @@ export function hostedSubjectCursorBinding(
   context: ReadContext,
   limit: number,
   includeTitle = false,
+  includeLatestChapter = false,
 ): ListCursorBinding {
   return {
     route: 'content.hosted-catalogue.for-subject',
@@ -26,6 +27,7 @@ export function hostedSubjectCursorBinding(
       limit,
       viewer: hostedViewerKey(context),
       ...(includeTitle ? { includeTitle: true } : {}),
+      ...(includeLatestChapter ? { includeLatestChapter: true } : {}),
     },
   };
 }

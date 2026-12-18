@@ -9,6 +9,14 @@ The [Subject catalogue endpoint](./hosted-chapters.md#reading) returns `threadId
 A Post catalogue returns its actual Thread ID. Only `includeTitle=1` requests a title. The title comes from
 the final retained observation of the public opening. A reply has no opening title.
 
+Use `includeLatestChapter=1` to request the newest readable chapter of each selected catalogue.
+This option defaults to two catalogues and accepts a limit of one or two. It is part of the cursor binding.
+Content checks [chapter release eligibility](hosted-chapters.md#chapter-release-discovery) for the canonical
+language in each exact publication. An eligible row carries `latestChapter` with the placement title,
+first release time, occurrence, selected language and exact Post or manuscript revision and digest.
+If the publication changes or the bounded chapter window has no eligible row, the chapter is omitted.
+No chapter bytes or private working titles accompany discovery.
+
 ## Finding candidates
 
 A visibility decision creates a new opening revision containing the same Subject references.

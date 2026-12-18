@@ -1,4 +1,5 @@
 import { routeOf } from '../route/route.ts';
+import type { latestHostedChapter } from './hosted-chapter-releases.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import { ContentNotFoundError, snapshot } from './reads.ts';
@@ -137,13 +138,14 @@ export async function listHostedCataloguesForSubject(
   subjectId: string,
   query: HostedSubjectCatalogueQuery,
   context: ReadContext,
+  readChapter?: typeof latestHostedChapter,
 ): Promise<{ value: HostedSubjectCataloguePage; anchors: AnchoredPosition[] }> {
   const route = routeOf(subjectId);
   if (route === null) throw new InvalidHostedStructureError('Invalid subject selector');
-  const limit = hostedSubjectPageLimit(query.limit);
-  if (limit < 0) throw new InvalidHostedStructureError();
+  const limit = hostedSubjectPageLimit(query.limit ?? (readChapter ? 2 : undefined));
+  if (limit < 0 || (readChapter && limit > 2)) throw new InvalidHostedStructureError();
   const includeTitle = query.includeTitle === '1';
-  const binding = hostedSubjectCursorBinding(subjectId, context, limit, includeTitle);
+  const binding = hostedSubjectCursorBinding(subjectId, context, limit, includeTitle, !!readChapter);
   const cursor = await readSubjectCursor(deps, binding, query.cursor);
   // Anonymous list tokens omit a timestamp. Carry the first issue time through every page.
   const issuedAt = cursor?.issuedAt ?? deps.clock().getTime();
@@ -161,9 +163,12 @@ export async function listHostedCataloguesForSubject(
   const { candidates, next } = await selectCandidates(deps, subjectId, context, selected.value, cursor, limit);
   const items: HostedSubjectCatalogueItem[] = [];
   for (const row of candidates) {
+    // Close the opening and its Subject association after the chapter read.
+    const chapter = await readChapter?.(deps, subjectId, row, context);
     const disclosed = await discloseCatalogue(deps, subjectId, row, context, includeTitle);
     if (!disclosed) continue;
-    items.push(disclosed.item);
+    if (chapter) anchors.push(...chapter.anchors);
+    items.push(chapter ? { ...disclosed.item, latestChapter: chapter.value } : disclosed.item);
     anchors.push(disclosed.anchor);
   }
   const nextCursor = next

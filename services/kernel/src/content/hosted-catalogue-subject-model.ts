@@ -1,4 +1,4 @@
-import { HOSTED_PAGE_LIMIT } from './hosted-chapters-model.ts';
+import { HOSTED_PAGE_LIMIT, type HostedDocumentTarget, type HostedPostTarget } from './hosted-chapters-model.ts';
 
 export { HOSTED_PAGE_LIMIT };
 
@@ -9,6 +9,13 @@ export type HostedSubjectCatalogueItem = Readonly<{
   sourceRevisionId: string | null;
   threadId: string | null;
   title?: string;
+  latestChapter?: {
+    title: string;
+    releasedAt: string;
+    occurrenceId: string;
+    language: string | null;
+    body: Omit<HostedDocumentTarget, 'catalogueId'> | Omit<HostedPostTarget, 'threadId'>;
+  };
 }>;
 
 export type HostedSubjectCataloguePage = Readonly<{

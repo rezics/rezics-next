@@ -6,7 +6,11 @@ import type { AccessClient } from '../request/access.ts';
 import type { CursorBinding } from '../tokens/cursor.ts';
 import { readHostedReleaseCursor, writeHostedReleaseCursor } from './hosted-release-cursor.ts';
 import { hostedViewerKey } from './hosted-catalogue-subject-cursor.ts';
-import { listHostedCataloguesForSubject, hostedSubjectPageLimit } from './hosted-catalogue-subject.ts';
+import {
+  listHostedCataloguesForSubject,
+  hostedSubjectPageLimit,
+  type HostedSubjectCatalogueRow,
+} from './hosted-catalogue-subject.ts';
 import {
   hostedChapterReleasePage,
   hostedSerialStart,
@@ -404,4 +408,33 @@ export async function listHostedChapterReleases(
         })
       : null;
   return { value: { items, nextCursor }, anchors };
+}
+
+/** Use the discovered association as the stream key, including for an exact Edition.
+ * A different current release cannot supply a chapter for this discovery row. */
+export async function latestHostedChapter(
+  deps: HostedDependencies,
+  subjectId: string,
+  publication: HostedSubjectCatalogueRow,
+  context: ReadContext,
+) {
+  const { value, anchors } = await listHostedChapterReleases(
+    deps,
+    {
+      source: 'subject-catalogue',
+      works: [{ workId: subjectId, editionId: null, catalogueId: publication.catalogue_id, language: null }],
+      order: 'updated',
+      limit: 1,
+    },
+    context,
+  );
+  const chapter = value.items[0];
+  if (!chapter || chapter.releaseRevisionId !== publication.publication_id) return null;
+  const { title, releasedAt, occurrenceId, language, targetRevisionId, targetSha256 } = chapter;
+  const revision = { revisionId: targetRevisionId, sha256: targetSha256 };
+  const body =
+    'targetPostId' in chapter
+      ? { postId: chapter.targetPostId, ...revision }
+      : { documentId: chapter.targetDocumentId, ...revision };
+  return { value: { title, releasedAt, occurrenceId, language, body }, anchors };
 }

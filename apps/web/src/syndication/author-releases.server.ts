@@ -7,7 +7,6 @@ import type { Locale } from '../paraglide/runtime.js';
 import { validatePublicOrigin } from '../shell/origin';
 import { escapeXml, xmlDeclaration } from '../sitemap/xml';
 
-const PAGE_LIMIT = 5;
 const EMPTY_UPDATED = '1970-01-01T00:00:00Z';
 const RELEASE_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 const authorReleaseAtomRoute = /^\/feeds\/authors\/([^/]+)\/releases\.atom$/;
@@ -26,15 +25,15 @@ function atomText(text: string): string {
   return escapeXml(text.replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, ''));
 }
 
-async function readAuthorWindow(client: AuthorClient, accountId: string, fetch: ReadOptions) {
+async function readAuthorWindow(client: AuthorClient, accountId: string, fetch: ReadOptions, limit: number) {
   // The anonymous author window owns profile visibility and candidate admission.
   const page = await client
     .accounts({ accountId })
-    .threads.get({ query: { kind: 'discussion', limit: String(PAGE_LIMIT) }, fetch });
+    .threads.get({ query: { kind: 'discussion', limit: String(limit) }, fetch });
   if (concealed(page.status)) return null;
   if (page.status !== 200 || !page.data) throw new Error('Author release source is unavailable');
   const catalogues = new Set<string>();
-  for (const { authorId, kind, visibility, availability, firstPost } of page.data.threads.slice(0, PAGE_LIMIT)) {
+  for (const { authorId, kind, visibility, availability, firstPost } of page.data.threads.slice(0, limit)) {
     if (
       authorId === accountId &&
       kind === 'discussion' &&
@@ -51,13 +50,15 @@ async function readAuthorWindow(client: AuthorClient, accountId: string, fetch: 
   return catalogues;
 }
 
-async function readAuthorReleases(
+/** Both the public Atom route and Feeds must supply an anonymous client. */
+export async function readAuthorReleases(
   client: AuthorClient,
   accountId: string,
   signal: AbortSignal,
+  limit: 2 | 5 = 5,
 ): Promise<Release[] | null> {
   const fetch = { cache: 'no-store', credentials: 'omit', redirect: 'manual', signal } as const;
-  const catalogues = await readAuthorWindow(client, accountId, fetch);
+  const catalogues = await readAuthorWindow(client, accountId, fetch, limit);
   if (!catalogues) return null;
   const releases = await Promise.all(
     [...catalogues].map(async (id): Promise<Release | null> => {
@@ -85,7 +86,7 @@ async function readAuthorReleases(
   if (!admitted.length) return [];
   // Recheck the same anonymous author window after Hosted reads. A changed audience
   // or opening may withhold a candidate, and this pass supplies no replacement rows.
-  const current = await readAuthorWindow(client, accountId, fetch);
+  const current = await readAuthorWindow(client, accountId, fetch, limit);
   if (!current) return null;
   return admitted
     .filter(({ catalogueId }) => current.has(catalogueId))
