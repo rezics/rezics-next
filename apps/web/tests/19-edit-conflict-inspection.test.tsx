@@ -324,7 +324,7 @@ test('concealed current text cannot be revealed by an obsolete click and cancel 
       ),
     );
     await click(m.thread_edit_review_current());
-    const reveal = popup()!.querySelector<HTMLButtonElement>('.document-spoiler')!;
+    const reveal = popup()!.querySelector<HTMLElement>('.document-spoiler[role="button"]')!;
     expect(reveal).not.toBeNull();
     expect(popup()!.querySelector('[data-conflict-section]')!.textContent).not.toContain('Private current');
     local.retire();

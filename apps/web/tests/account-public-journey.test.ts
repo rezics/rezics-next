@@ -568,10 +568,11 @@ test('production contribution excerpts keep passive prose below the primary link
         m.profile_contribution_open_thread({ title: contributionLongTitle }),
       );
     } else expect(link.getAttribute('aria-labelledby')).toBe(heading.id);
-    expect(link.querySelector('button, a')).toBeNull();
+    expect(link.querySelector('button, [role="button"], a')).toBeNull();
     expect(link.contains(citation)).toBe(false);
-    expect(rows[1]).toContain('aria-expanded="false"');
-    expect(rows[1]).toContain('document-spoiler');
+    const spoiler = fragment(rows[1]!).querySelector('[data-content-item-slot="preview"] .document-spoiler');
+    expect(spoiler).not.toBeNull();
+    expect(spoiler?.closest('a[data-slot="list-row-link"]')).toBeNull();
   }
   // Rendering changes no supplied document, summary, or account publication authority.
   expect(page).toEqual(clippedContributionPage());

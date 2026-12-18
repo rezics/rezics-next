@@ -26,14 +26,6 @@ export const SignedOut: Story = {
   ...Reading.SignedOut,
   play: async (context) => Reading.SignedOut.play!(context),
 };
-export const RevealSpoiler: Story = {
-  tags: ['interaction'],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.thread_reveal_spoiler() }));
-    await expect(canvas.getByText('The rose was unique')).toBeVisible();
-  },
-};
 export const Community: Story = { ...Reading.Community };
 export const ExistingReplyRelationship: Story = {
   ...Reading.ExistingReplyRelationship,

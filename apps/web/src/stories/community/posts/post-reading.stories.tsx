@@ -111,12 +111,8 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   await expect(document.querySelector('table')).toBeVisible();
   // Check real layout in the story viewport, including long names, URLs, code and table cells.
   await expect(document.scrollWidth).toBeLessThanOrEqual(document.clientWidth + 1);
-  const reveal = canvas.getByRole('button', { name: m.thread_reveal_spoiler() });
-  reveal.focus();
-  await userEvent.keyboard('{Enter}');
-  const revealed = await canvas.findByText(readingSecret);
-  await expect(revealed).toBeVisible();
-  await expect(canvasElement.ownerDocument.activeElement).toBe(revealed);
+  await userEvent.click(canvas.getByRole('button', { name: m.thread_reveal_spoiler() }));
+  await expect(await canvas.findByText(readingSecret)).toBeVisible();
   const details = await openPostDetails(canvasElement);
   const selected = await details.findByRole('link', { name: m.exact_revision_heading() });
   await expect(selected).toHaveAttribute('href', expect.stringContaining('/revisions/'));

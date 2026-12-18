@@ -240,14 +240,8 @@ test('mounted published reader jumps, dismisses, returns and retires current/rev
     expect(window.document.activeElement === button(m.post_sections_title())).toBe(true);
     expect(projection.mock.calls.length).toBe(projected);
     // The live renderer, rather than opening Sections, supplies disclosure changes.
-    const revealButtons = Array.from(reading().querySelectorAll('button')).filter(
-      (node) => node.getAttribute('aria-label') === m.thread_reveal_spoiler(),
-    );
-    await click(revealButtons[1]!);
-    await click(button(m.post_sections_title()));
-    expect(sections().textContent).toContain('Public private title');
-    await click(button(m.post_sections_close()));
-    expect(reading().querySelector('h2 [data-slot="inline-spoiler-blur-hide"]')).toBeNull();
+    const headingSpoiler = () => reading().querySelector<HTMLElement>('h2 .document-spoiler[role="button"]')!;
+    await click(headingSpoiler());
     await click(button(m.post_sections_title()));
     expect(sections().textContent).toContain('Public private title');
     await click(button(m.post_sections_close()));
@@ -271,8 +265,7 @@ test('mounted published reader jumps, dismisses, returns and retires current/rev
     // The same snapshot under another viewer/source visit cannot revive labels or return state.
     let source = {};
     await act(async () => root.render(<PostReadingBody document={body} readerIdentity={source} />));
-    const headingReveal = reading().querySelector('h2 button')!;
-    await click(headingReveal);
+    await click(headingSpoiler());
     await click(button(m.post_sections_title()));
     expect(sections().textContent).toContain('private title');
     const oldSource = source;

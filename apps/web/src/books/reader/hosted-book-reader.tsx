@@ -467,9 +467,10 @@ function BookReaderView({
         !(event.target instanceof Element) ||
         !root.current?.contains(event.target) ||
         event.target.closest(
-          'input, textarea, select, button, a, summary, audio[controls], video[controls], [data-slot="subject-map"], ' +
-            '[contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="slider"], [role="combobox"], ' +
-            '[role="menu"], [role="listbox"], [role="tree"], [role="tablist"], [role="radiogroup"], [role="toolbar"], [role="grid"]',
+          'input, textarea, select, button, [role="button"], a, summary, audio[controls], video[controls], ' +
+            '[data-slot="subject-map"], [contenteditable]:not([contenteditable="false"]), [role="textbox"], ' +
+            '[role="slider"], [role="combobox"], [role="menu"], [role="listbox"], [role="tree"], ' +
+            '[role="tablist"], [role="radiogroup"], [role="toolbar"], [role="grid"]',
         )
       )
         return;
