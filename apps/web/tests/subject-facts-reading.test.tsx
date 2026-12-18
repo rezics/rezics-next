@@ -102,6 +102,9 @@ function suppliedFacts() {
     ],
     'schema:note': [statement(12, snak('schema:note', 'string', 'Additional native fact'))],
   };
+  body.subject.statements['schema:spoiler']![0]!.references = [
+    { hash: 'concealed-source', parts: [snak('schema:url', 'url', 'https://secret.example.test/source')] },
+  ];
   body.related = {
     'schema:width': { labels: { en: 'Width', fr: 'Largeur' } },
     'schema:weight': { labels: { en: 'Weight', fr: 'Poids' } },
@@ -184,7 +187,12 @@ test('Configured Subject Overview and Details preserve exact quantity meaning, n
       content: [
         ...(view === 'overview' ? [{ type: 'Summary', props: { id: 'about' } }] : []),
         { type: 'Statements', props: { id: 'facts', properties } },
-        ...(view === 'details' ? [{ type: 'MoreStatements', props: { id: 'additional' } }] : []),
+        ...(view === 'details'
+          ? [
+              { type: 'MoreStatements', props: { id: 'additional' } },
+              { type: 'Sources', props: { id: 'sources' } },
+            ]
+          : []),
       ],
     } satisfies CompositionDocument;
     const plan = planReads(platformRegistry, document, { subject: body.subject.id });
@@ -332,25 +340,35 @@ test('Configured Subject Overview and Details preserve exact quantity meaning, n
           'http://www.wikidata.org/entity/Q11573',
           'urn:catalogue:undisclosed-subject',
           'Undisclosed identity',
-          secretId,
-          'Concealed original',
-          'https://secret.example.test/original',
-          '+777.001',
+          'https://secret.example.test/source',
           'rezics:spoilerLevel',
         ])
           expect(host.innerHTML).not.toContain(withheld);
-        const reveal = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
-          (button) => button.textContent === 'Reveal facts',
-        )!;
+        const spoiler = groups[6]!;
+        const concealed = () => spoiler.querySelector('[data-slot="spoiler-blur-content"][inert][aria-hidden="true"]');
+        expect(concealed()?.textContent).toContain('+777.001');
+        expect(concealed()?.querySelector(`a[href*="${secretId}"]`)?.textContent).toBe('Concealed original');
+        expect(concealed()?.querySelector('a[href="https://secret.example.test/original"]')).not.toBeNull();
+        expect(spoiler.querySelector('summary, a[href*="/value?"], a[href*="/edit?"]')).toBeNull();
+        const reveal = spoiler.querySelector<HTMLButtonElement>('button[aria-label="Reveal facts"]')!;
         reveal.focus();
         await act(async () => user.keyboard('{Enter}'));
-        expect(host.textContent).toContain(`+777.001 ${m.quantity_unit_unavailable({}, { locale })}`);
-        expect(host.querySelector(`a[href*="${secretId}"]`)?.textContent).toBe('Concealed original');
-        expect(host.querySelector('a[href="https://secret.example.test/original"]')).not.toBeNull();
+        expect(concealed()).toBeNull();
+        expect(spoiler.textContent).toContain(`+777.001 ${m.quantity_unit_unavailable({}, { locale })}`);
+        expect(spoiler.querySelector(`a[href*="${secretId}"]`)?.textContent).toBe('Concealed original');
+        expect(spoiler.querySelector('a[href="https://secret.example.test/original"]')).not.toBeNull();
+        expect(spoiler.querySelector('a[href*="/value?"]')).not.toBeNull();
+        if (view === 'details') {
+          const inspection = spoiler.querySelector('[data-slot="fact-evidence"]')!;
+          const sources = host.querySelectorAll('a[href="https://secret.example.test/source"]');
+          expect(sources).toHaveLength(1);
+          expect(inspection.contains(sources[0]!)).toBe(true);
+        }
         expect(host.innerHTML).not.toContain(missingUnit);
         await act(async () => user.keyboard('{Enter}'));
-        expect(host.textContent).not.toContain('+777.001');
-        expect(host.innerHTML).not.toContain(secretId);
+        expect(concealed()?.textContent).toContain('+777.001');
+        expect(spoiler.querySelector('summary, a[href*="/value?"]')).toBeNull();
+        expect(host.innerHTML).not.toContain('https://secret.example.test/source');
       }
     }
     await show('details', 'en', true);

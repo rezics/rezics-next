@@ -273,13 +273,15 @@ async function readingJourney({ canvasElement }: { canvasElement: HTMLElement })
     labelledUnit,
     unavailableUnit,
     'http://www.wikidata.org/entity/Q11573',
-    secretId,
-    'Concealed original',
-    'https://secret.example.test/original',
     'urn:catalogue:withheld-subject',
     'Undisclosed identity',
   ])
     await expect(canvasElement.innerHTML).not.toContain(identity);
+  const concealed = () => facts.querySelector('[data-slot="spoiler-blur-content"][inert][aria-hidden="true"]');
+  await expect(concealed()).toHaveTextContent('Concealed original');
+  await expect(concealed()).toHaveTextContent('+777.001');
+  await expect(canvas.queryByRole('link', { name: 'Concealed original' })).toBeNull();
+  await expect(canvas.queryByRole('link', { name: 'https://secret.example.test/original' })).toBeNull();
   const item = within(nested as HTMLElement).getByRole('link', { name: '原本の資料' });
   const evidence = within(nested as HTMLElement).getByRole('link', { name: external });
   await expect(item).toHaveAttribute('href', subjectHref({ id: relatedId, label: '原本の資料' }, locale).href);
@@ -309,6 +311,7 @@ async function readingJourney({ canvasElement }: { canvasElement: HTMLElement })
     const reveal = canvas.getByRole('button', { name: m.subject_spoiler_show() });
     reveal.focus();
     await userEvent.keyboard('{Enter}');
+    await expect(concealed()).toBeNull();
     await expect(canvas.getByRole('link', { name: 'Concealed original' })).toHaveAttribute(
       'href',
       subjectHref({ id: secretId, label: 'Concealed original' }, locale).href,
@@ -321,6 +324,7 @@ async function readingJourney({ canvasElement }: { canvasElement: HTMLElement })
     await readableGeometry(canvasElement);
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(canvas.queryByRole('link', { name: 'Concealed original' })).toBeNull());
+    await expect(concealed()).toHaveTextContent('Concealed original');
     await expect(canvasElement.innerHTML).not.toContain(unavailableUnit);
   } finally {
     canvasElement.removeEventListener('click', stopNavigation);

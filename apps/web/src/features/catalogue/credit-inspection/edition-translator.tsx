@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { SelectedContext } from '@rezics/composition';
 import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
 import type { Related, Subject } from '../../../subject/read-contract';
@@ -57,6 +58,7 @@ export function EditionTranslatorCredit({
   scope,
   locale,
   link: Link,
+  detailQualifiers,
 }: {
   edition: Subject;
   statement: Stmt;
@@ -64,6 +66,8 @@ export function EditionTranslatorCredit({
   scope: EditionTranslatorScope;
   locale: string;
   link: PageLink;
+  /** Details owns the qualifier presentation and the statement's single source inspector. */
+  detailQualifiers?: ((link: PageLink) => ReactNode) | undefined;
 }) {
   const credit = creditAssertion({
     subject: edition.id,
@@ -90,12 +94,15 @@ export function EditionTranslatorCredit({
     <Link href={selected ? withSubjectVisitReturn(href, selected.address, locale) : href} {...props} />
   );
   return (
-    <div data-slot="edition-translator-credit">
+    <div data-slot="edition-translator-credit" className="space-y-2">
       <LiteraryAssertionView
         assertion={{
           statement: {
             ...statement,
-            qualifiers: statement.qualifiers.filter((part) => part.property.id !== SPOILER_PROPERTY),
+            qualifiers: detailQualifiers
+              ? []
+              : statement.qualifiers.filter((part) => part.property.id !== SPOILER_PROPERTY),
+            references: detailQualifiers ? [] : statement.references,
           },
           related,
         }}
@@ -104,6 +111,7 @@ export function EditionTranslatorCredit({
         link={CreditLink}
         focusId={selected?.focus}
       />
+      {detailQualifiers?.(CreditLink)}
     </div>
   );
 }

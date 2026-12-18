@@ -27,6 +27,22 @@ export const DetailContext = createContext<{
 const linkStyle =
   'ui-touch-target inline-flex min-w-0 items-center gap-1 text-sm font-medium text-primary wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
 
+export function detailFieldLabel(property: string, label: ReturnType<typeof pageText>, locale: string) {
+  return property === 'schema:contributor'
+    ? { text: m.subject_credit_contributors({}, { locale: locale as never }), lang: undefined }
+    : fieldLabel(label, locale);
+}
+
+/** Match the closed inspector's footprint without mounting sources, links or controls. */
+export function FactEvidencePlaceholder({ locale }: { locale: string }) {
+  return (
+    <div className="ui-touch-target inline-flex items-center gap-1 text-sm text-muted-foreground">
+      {m.subject_detail_inspect({}, { locale: locale as never })}
+      <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+    </div>
+  );
+}
+
 /** Only the current statement's disclosed references belong to its inspector. */
 export function FactEvidence({
   field,
@@ -149,7 +165,7 @@ export function SubjectEncyclopedia({
   for (const [property, resolution] of Object.entries(subject.resolution ?? {})) {
     if (resolution !== 'unresolved') continue;
     const definition = definitions?.properties[property];
-    const label = fieldLabel(pageText(definition?.labels, locale), locale);
+    const label = detailFieldLabel(property, pageText(definition?.labels, locale), locale);
     if (!label.text || !properties.includes(property)) continue;
     // A relationship can have an unresolved slot next to selected ones. Never invent a winning target.
     const compare = !realm && subject.context === candidateContext && !definition?.relation;

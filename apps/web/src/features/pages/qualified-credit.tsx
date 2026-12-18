@@ -4,22 +4,9 @@ import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { relationTargetHref } from './edition-work';
 import type { RowValue } from './overview';
-import type { QualifiedNote } from '../../subject/qualified-relations';
+import { visibleCreditQualifier, type QualifiedNote } from '../../subject/qualified-relations';
 import { LanguageTag } from './values';
 import type { LinkProps } from './shared';
-
-/** Keep order available to the reader model and to source inspection only. */
-function visibleNote(note: QualifiedNote, creditedSubject?: string, role?: string) {
-  const field = note.property;
-  if (field === 'schema:position' || field === 'wdt:P1545') return false;
-  if (!note.value) return true;
-  const text = note.value.normalize().trim();
-  if (field === 'wdt:P1932') return text !== creditedSubject?.normalize().trim();
-  // A linked qualifier is an independent destination unless its link moved to the heading.
-  if (field === 'wdt:P3831' && role && !note.subject)
-    return text.toLowerCase() !== role.normalize().trim().toLowerCase();
-  return true;
-}
 
 /** Give screen readers the full qualifier name while keeping the visible credit compact. */
 function noteLabel(note: QualifiedNote) {
@@ -71,7 +58,10 @@ export function QualifiedCredit({
   openInNewTab?: boolean;
   inspection?: ReactNode;
 }) {
-  const visible = qualified.filter((note) => visibleNote(note, creditedSubject, creditRole));
+  // A linked role is an independent destination unless its link moved to the heading.
+  const visible = qualified.filter((note) =>
+    visibleCreditQualifier(note.property, note.value, creditedSubject, note.subject ? undefined : creditRole),
+  );
   const types = cover.subject.types;
   const avatar = types.includes('schema:Organization')
     ? 'organization'
