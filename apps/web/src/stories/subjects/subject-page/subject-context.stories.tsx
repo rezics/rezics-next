@@ -163,8 +163,9 @@ export const GlobalFallback: Story = {
   render: () => <ContextPage fallback />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText(m.subject_context_global())).toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.subject_context_retry() })).toHaveAttribute(
+    const context = within(await canvas.findByRole('navigation', { name: m.subject_context_navigation() }));
+    await expect(context.getByText(m.subject_context_global())).toBeVisible();
+    await expect(context.getByRole('link', { name: m.subject_context_retry() })).toHaveAttribute(
       'href',
       expect.stringContaining(`realm=${realmRecording.realm.realmId}`),
     );
