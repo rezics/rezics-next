@@ -18,6 +18,9 @@ classes:
     class_uri: rezics:AIModelFamily
     description: A named line of related AI models.
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
       - alternateName
       - abstract
       - developer

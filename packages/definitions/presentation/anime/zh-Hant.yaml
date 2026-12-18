@@ -14,7 +14,6 @@ properties:
   schema:isPartOf: 所屬實體
   schema:numberOfEpisodes: 集數
   wdt:P449: 首播平台
-  wdt:P973: 詳細描述網址
   schema:associatedMedia: '相關媒體'
   schema:encodesCreativeWork: '編碼的單集'
 inverseProperties:
@@ -129,7 +128,6 @@ propertyDescriptions:
   schema:isPartOf: '此單集所屬的電視系列或季。'
   schema:numberOfEpisodes: '此作品或季的集數，以無單位的非負整數數量記錄。'
   wdt:P449: '來源明確指出的首播機構，不泛指後續所有發行者。'
-  wdt:P973: '介紹這部動畫作品的頁面 URL，描述性連結不等於身分精確對應。'
 
   schema:associatedMedia: '與此已識別動畫出版發行版關聯的目錄檔案；此關聯不會使檔案等同於發行版。'
   schema:encodesCreativeWork: '此精確目錄檔案所編碼的單集；此關係不證明擁有檔案或已觀看。'

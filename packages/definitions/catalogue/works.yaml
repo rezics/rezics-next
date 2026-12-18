@@ -17,6 +17,10 @@ classes:
     abstract: true
     is_a: DistributableWork
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
+      - citation
       - representativeEdition
       - datePublished
       - inLanguage
@@ -46,6 +50,10 @@ classes:
     exact_mappings:
       - wd:Q108041547
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
+      - citation
       - alternateName
       - abstract
       - datePublished
@@ -74,6 +82,10 @@ classes:
     exact_mappings:
       - wd:Q5057302
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
+      - citation
       - alternateName
       - datePublished
       - duration
@@ -96,6 +108,9 @@ classes:
     exact_mappings:
       - wd:Q815341
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
       - abstract
       - inLanguage
       - quotationText

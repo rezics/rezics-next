@@ -20,6 +20,9 @@ classes:
     class_uri: skos:Concept
     description: A classification concept, optionally standing for a subject through its focus.
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
       - abstract
       - inScheme
       - broader
@@ -29,6 +32,10 @@ classes:
       facets: inScheme broader
       schema_org_type: https://schema.org/DefinedTerm
   ConceptScheme:
+    slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
     is_a: Thing
     class_uri: skos:ConceptScheme
     description: A scheme of concepts, created and adopted like any other subject.

@@ -16,7 +16,7 @@ test('the committed bundled release is the compilation of the bundled catalogue'
 
 test('book work, edition and recipe are profiles of the catalogue', () => {
   const { types, properties } = bundledRelease;
-  expect(bundledRelease.catalogue).toEqual({ id: 'https://rezics.com/catalogue/rezics', version: '1.0.25' });
+  expect(bundledRelease.catalogue).toEqual({ id: 'https://rezics.com/catalogue/rezics', version: '1.0.26' });
   expect(Object.keys(types)).toEqual(expect.arrayContaining(['bf:Instance', 'schema:Book', 'schema:Recipe']));
   expect(types['schema:Book']).toMatchObject({
     mappings: ['wd:Q47461344'],
@@ -30,7 +30,10 @@ test('book work, edition and recipe are profiles of the catalogue', () => {
       'rezics:crossMediaCounterpart',
       'rezics:distributedOn',
       'rezics:editionCounterpart',
+      'rezics:editorialNote',
       'rezics:expansionCounterpart',
+      'rezics:furtherReading',
+      'rezics:furtherReadingUrl',
       'rezics:representativeEdition',
       'rezics:sameCharacters',
       'rezics:sameSetting',
@@ -42,6 +45,7 @@ test('book work, edition and recipe are profiles of the catalogue', () => {
       'schema:abstract',
       'schema:author',
       'schema:character',
+      'schema:citation',
       'schema:contributor',
       'schema:creativeWorkStatus',
       'schema:datePublished',
@@ -59,6 +63,7 @@ test('book work, edition and recipe are profiles of the catalogue', () => {
       'wdt:P5732',
       'wdt:P648',
       'wdt:P7937',
+      'wdt:P973',
     ],
   });
   expect(types['bf:Instance']).toMatchObject({
@@ -74,7 +79,10 @@ test('book work, edition and recipe are profiles of the catalogue', () => {
       'rezics:crossMediaCounterpart',
       'rezics:distributedOn',
       'rezics:editionCounterpart',
+      'rezics:editorialNote',
       'rezics:expansionCounterpart',
+      'rezics:furtherReading',
+      'rezics:furtherReadingUrl',
       'rezics:sameCharacters',
       'rezics:sameSetting',
       'rezics:sideStoryOf',
@@ -82,6 +90,7 @@ test('book work, edition and recipe are profiles of the catalogue', () => {
       'rezics:storyArc',
       'rezics:summaryOf',
       'schema:author',
+      'schema:citation',
       'schema:contributor',
       'schema:creativeWorkStatus',
       'schema:datePublished',
@@ -109,10 +118,14 @@ test('book work, edition and recipe are profiles of the catalogue', () => {
       'wdt:P58',
       'wdt:P648',
       'wdt:P725',
+      'wdt:P973',
     ],
   });
   expect(types['schema:Recipe']!.properties).toEqual([
     'rezics:distributedOn',
+    'rezics:editorialNote',
+    'rezics:furtherReading',
+    'rezics:furtherReadingUrl',
     'schema:abstract',
     'schema:author',
     'schema:cookTime',
@@ -127,7 +140,17 @@ test('book work, edition and recipe are profiles of the catalogue', () => {
     'schema:suitableForDiet',
     'schema:url',
     'wdt:P186',
+    'wdt:P973',
   ]);
+  expect(properties['schema:citation']).toMatchObject({
+    targets: ['schema:CreativeWork'],
+    relation: { group: 'association', inverse: 'rezics:citedBy' },
+    qualifiers: ['rezics:chapterLocator', 'rezics:spoilerLevel', 'rezics:timecode', 'schema:pagination'],
+  });
+  expect(properties['rezics:furtherReading']).toMatchObject({
+    targets: ['schema:CreativeWork'],
+    relation: { group: 'association', inverse: 'none' },
+  });
   expect(properties['schema:author']).toMatchObject({
     datatype: 'wikibase-item',
     multivalued: true,

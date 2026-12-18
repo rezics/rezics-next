@@ -12,6 +12,16 @@ types:
   schema:Country: '国家'
   schema:Event: '活动'
 properties:
+  rezics:editorialNote: '编者注'
+  schema:citation: '引用作品'
+  schema:pagination: '引用页码'
+  rezics:chapterLocator: '章节'
+  rezics:timecode: '时间码'
+  wdt:P813: '查阅日期'
+  wdt:P1065: '存档网址'
+  rezics:furtherReading: '延伸阅读'
+  rezics:furtherReadingUrl: '延伸阅读网址'
+  wdt:P973: '介绍链接'
   schema:sha256: "SHA-256"
   schema:contentUrl: "内容网址"
   schema:encodingFormat: "文件格式"
@@ -102,6 +112,7 @@ properties:
   schema:startDate: '开始日期'
   schema:endDate: '结束日期'
 inverseProperties:
+  schema:citation: '被引用'
   rezics:operatedBy: '运营的平台'
   rezics:clientOf: '客户端应用'
   rezics:distributedOn: '上架项目'
@@ -145,6 +156,16 @@ typeDescriptions:
   schema:Country: '以行政区表示的具名国家。'
   schema:Event: '具有自身身份和时间范围的事件，与地点及参与者分别识别。'
 propertyDescriptions:
+  rezics:editorialNote: '用一种语言补充说明条目的细节，并附上支持这段说明的资料。'
+  schema:citation: '所引用的作品或版本。个别事实的依据请放在该事实的参考资料中。'
+  schema:pagination: '指定版本中的单页或页码范围，例如 38–39。'
+  rezics:chapterLocator: '引用作品中的章、节或其他有名称的段落。'
+  rezics:timecode: '录音或视频中的播放位置或时段，例如 01:24–01:48。'
+  wdt:P813: '查阅这份资料的日期。'
+  wdt:P1065: '这份资料的网页存档链接。'
+  rezics:furtherReading: '帮助读者深入了解这个条目的作品。'
+  rezics:furtherReadingUrl: '推荐阅读的文章或其他网络资源。若已知标题与语言，请一并填写。'
+  wdt:P973: '介绍这个条目的网页。若已知标题与语言，请一并填写。'
   schema:contentUrl: "公开发布的内容地址。链接本身不授予使用权。"
   schema:encodingFormat: "发布的格式名称或媒体类型，如 glTF 或 image/png。"
   rezics:operatedBy: '负责运营此平台的组织。'

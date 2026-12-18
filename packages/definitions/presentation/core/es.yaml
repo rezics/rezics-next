@@ -12,6 +12,16 @@ types:
   schema:Country: 'país'
   schema:Event: 'evento'
 properties:
+  rezics:editorialNote: 'Nota editorial'
+  schema:citation: 'Obra citada'
+  schema:pagination: 'Páginas'
+  rezics:chapterLocator: 'Capítulo o sección'
+  rezics:timecode: 'Código de tiempo'
+  wdt:P813: 'Fecha de consulta'
+  wdt:P1065: 'URL de archivo'
+  rezics:furtherReading: 'Lecturas complementarias'
+  rezics:furtherReadingUrl: 'URL de lectura complementaria'
+  wdt:P973: 'Enlace descriptivo'
   schema:sha256: "SHA-256"
   schema:contentUrl: "URL del contenido"
   schema:encodingFormat: "Formato de archivo"
@@ -102,6 +112,7 @@ properties:
   schema:startDate: 'fecha de inicio'
   schema:endDate: 'fecha de finalización'
 inverseProperties:
+  schema:citation: 'Citado por'
   rezics:operatedBy: 'Plataformas gestionadas'
   rezics:clientOf: 'Aplicaciones cliente'
   rezics:distributedOn: 'Títulos disponibles'
@@ -145,6 +156,16 @@ typeDescriptions:
   schema:Country: 'Un país con nombre representado como área administrativa.'
   schema:Event: 'Un acontecimiento delimitado con identidad propia, distinto de su lugar y sus participantes.'
 propertyDescriptions:
+  rezics:editorialNote: 'Aclara un detalle sobre este tema en un solo idioma y cita las fuentes.'
+  schema:citation: 'Obra o edición citada. Para respaldar un dato concreto, añade una referencia a ese dato.'
+  schema:pagination: 'Página o intervalo de páginas de la edición citada, por ejemplo 38–39.'
+  rezics:chapterLocator: 'Capítulo, sección u otra parte con nombre de la obra citada.'
+  rezics:timecode: 'Posición o intervalo de la grabación, por ejemplo 01:24–01:48.'
+  wdt:P813: 'Fecha en que consultaste la fuente.'
+  wdt:P1065: 'Dirección web de una copia archivada de la fuente.'
+  rezics:furtherReading: 'Obra recomendada para profundizar en este tema.'
+  rezics:furtherReadingUrl: 'Artículo u otro recurso en línea recomendado. Añade el título y el idioma si los conoces.'
+  wdt:P973: 'Página que describe este tema. Añade el título y el idioma si los conoces.'
   schema:contentUrl: "Ubicación publicada del contenido. El enlace por sí solo no concede derechos de uso."
   schema:encodingFormat: "Formato publicado o tipo de medio, como glTF o image/png."
   rezics:operatedBy: 'Organización que gestiona esta plataforma.'

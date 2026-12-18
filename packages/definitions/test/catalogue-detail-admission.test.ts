@@ -49,6 +49,29 @@ test('each file URL binds one SHA-256 and an exact positive number of bytes', ()
   expect(check(value('schema:sha256', 'g'.repeat(64))).length).toBeGreaterThan(0);
 });
 
+test('a recommended article and its archived source must both be navigable web addresses', () => {
+  const property = 'rezics:furtherReadingUrl';
+  const article = 'https://journal.example/essay';
+  const unsafe = 'https://reader:key@journal.example/essay';
+  const submit = (url: string, archive: string) =>
+    checkStatementInput(
+      {
+        ...value(property, url),
+        qualifiers: [
+          { property: { id: 'schema:name' }, value: { type: 'value', content: { language: 'en', text: 'Essay' } } },
+          value('schema:inLanguage', 'en'),
+        ],
+        references: [{ parts: [value('wdt:P1065', archive), value('schema:pagination', '35–38')] }],
+      },
+      bundledRelease,
+    ).violations;
+  expect(submit(article, 'https://archive.example/essay')).toEqual([]);
+  expect(submit(unsafe, unsafe)).toEqual([
+    { pointer: '/statement/value/content', code: 'invalid_format' },
+    { pointer: '/statement/references/0/parts/0/value/content', code: 'invalid_format' },
+  ]);
+});
+
 test('the catalogue admits external Gallery videos on the supported Subject types', () => {
   for (const type of ['schema:VideoGame', 'schema:Movie', 'schema:SoftwareApplication']) {
     expect(checkSubjectInput(input(type, video, 'https://youtu.be/M7lc1UVf-VE'), bundledRelease).violations).toEqual(

@@ -12,6 +12,16 @@ types:
   schema:Country: '국가'
   schema:Event: '행사'
 properties:
+  rezics:editorialNote: '편집자 주'
+  schema:citation: '인용 작품'
+  schema:pagination: '인용 쪽수'
+  rezics:chapterLocator: '장 또는 절'
+  rezics:timecode: '타임코드'
+  wdt:P813: '열람일'
+  wdt:P1065: '보관 URL'
+  rezics:furtherReading: '더 읽을거리'
+  rezics:furtherReadingUrl: '더 읽을거리 URL'
+  wdt:P973: '소개 링크'
   schema:sha256: "SHA-256"
   schema:contentUrl: "콘텐츠 URL"
   schema:encodingFormat: "파일 형식"
@@ -102,6 +112,7 @@ properties:
   schema:startDate: '시작일'
   schema:endDate: '종료일'
 inverseProperties:
+  schema:citation: '이 작품을 인용한 작품'
   rezics:operatedBy: '운영하는 플랫폼'
   rezics:clientOf: '클라이언트 앱'
   rezics:distributedOn: '유통 항목'
@@ -134,6 +145,16 @@ inverseProperties:
   rezics:releaseGroup: '이 릴리스 그룹의 파일'
   schema:containedInPlace: '포함하는 장소'
 propertyDescriptions:
+  rezics:editorialNote: '이 항목의 세부 사항을 한 언어로 설명하고 출처를 첨부합니다.'
+  schema:citation: '인용한 작품이나 판본입니다. 개별 사실의 근거는 해당 사실의 출처에 추가합니다.'
+  schema:pagination: '인용한 판본의 쪽수 또는 범위입니다. 예시 38–39.'
+  rezics:chapterLocator: '인용한 작품의 장, 절 또는 이름이 있는 부분입니다.'
+  rezics:timecode: '녹음이나 영상의 재생 위치 또는 구간입니다. 예시 01:24–01:48.'
+  wdt:P813: '자료를 열람한 날짜입니다.'
+  wdt:P1065: '보관된 자료 사본의 웹 주소입니다.'
+  rezics:furtherReading: '이 항목을 더 깊이 이해하는 데 도움이 되는 추천 작품입니다.'
+  rezics:furtherReadingUrl: '추천 기사나 웹 자료입니다. 제목과 언어를 알면 함께 입력합니다.'
+  wdt:P973: '이 항목을 소개하는 웹페이지입니다. 제목과 언어를 알면 함께 입력합니다.'
   schema:contentUrl: "공개된 콘텐츠 위치입니다. 링크 자체로 사용이 허가되지는 않습니다."
   schema:encodingFormat: "공개된 파일 형식이나 미디어 유형입니다. 예를 들어 glTF 또는 image/png를 씁니다."
   rezics:operatedBy: '이 플랫폼을 운영하는 조직입니다.'

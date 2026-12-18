@@ -12,6 +12,16 @@ types:
   schema:Country: '国'
   schema:Event: 'イベント'
 properties:
+  rezics:editorialNote: '編集者注'
+  schema:citation: '引用作品'
+  schema:pagination: '引用ページ'
+  rezics:chapterLocator: '章・節'
+  rezics:timecode: 'タイムコード'
+  wdt:P813: '閲覧日'
+  wdt:P1065: 'アーカイブ URL'
+  rezics:furtherReading: '関連文献'
+  rezics:furtherReadingUrl: '関連文献 URL'
+  wdt:P973: '解説ページ'
   schema:sha256: "SHA-256"
   schema:contentUrl: "コンテンツのURL"
   schema:encodingFormat: "ファイル形式"
@@ -102,6 +112,7 @@ properties:
   schema:startDate: '開始日'
   schema:endDate: '終了日'
 inverseProperties:
+  schema:citation: 'この作品を引用した作品'
   rezics:operatedBy: '運営するプラットフォーム'
   rezics:clientOf: 'クライアントアプリ'
   rezics:distributedOn: '取扱作品'
@@ -134,6 +145,16 @@ inverseProperties:
   rezics:releaseGroup: 'このリリースグループのファイル'
   schema:containedInPlace: '含まれる場所'
 propertyDescriptions:
+  rezics:editorialNote: 'この項目に関する補足説明を一つの言語で記し、出典を添えます。'
+  schema:citation: '引用した作品または版です。個別の事実の根拠は、その事実の出典に追加します。'
+  schema:pagination: '引用した版のページ番号または範囲です。例 38–39。'
+  rezics:chapterLocator: '引用した作品の章や節などの名称です。'
+  rezics:timecode: '録音や映像の再生位置または区間です。例 01:24–01:48。'
+  wdt:P813: '資料を閲覧した日付です。'
+  wdt:P1065: '保存された資料のコピーを開く URL です。'
+  rezics:furtherReading: 'この項目について理解を深めるためのおすすめの作品です。'
+  rezics:furtherReadingUrl: 'おすすめの記事やウェブ資料です。分かればタイトルと言語も入力します。'
+  wdt:P973: 'この項目を解説するページです。分かればタイトルと言語も入力します。'
   schema:contentUrl: "公開されたコンテンツの場所です。リンクだけでは利用許諾を得られません。"
   schema:encodingFormat: "公開されているファイル形式やメディアタイプ。例は glTF、image/png です。"
   rezics:operatedBy: 'このプラットフォームを運営する組織。'

@@ -2,7 +2,7 @@ import type { PropertyDefinition, Release } from './portable.ts';
 import { Compile } from 'typebox/schema';
 import { checkDocument, serializeDocument } from '@rezics/document';
 import spdxLicenseIds from 'spdx-license-ids';
-import { catalogueDestinationUrl, isGameDestinationProperty } from './game-destinations.ts';
+import { catalogueDestinationUrl, catalogueWebUrl, isGameDestinationProperty } from './game-destinations.ts';
 import { checkGameRequirement } from './game-requirements-admission.ts';
 
 export type Violation = {
@@ -419,6 +419,10 @@ export function checkSubjectRelease(
         isGameDestinationProperty(id)) &&
       !catalogueDestinationUrl(content)
     ) {
+      add(pointer, 'invalid_format');
+      return;
+    }
+    if ((id === 'rezics:furtherReadingUrl' || id === 'wdt:P1065' || id === 'wdt:P973') && !catalogueWebUrl(content)) {
       add(pointer, 'invalid_format');
       return;
     }

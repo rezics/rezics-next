@@ -14,7 +14,6 @@ properties:
   schema:isPartOf: ist Teil von
   schema:numberOfEpisodes: Episodenanzahl
   wdt:P449: Sender der Erstausstrahlung
-  wdt:P973: beschrieben in URL
   schema:associatedMedia: 'zugehörige Medien'
   schema:encodesCreativeWork: 'kodiert diese Episode'
 inverseProperties:
@@ -133,7 +132,6 @@ propertyDescriptions:
   schema:isPartOf: 'Die Fernsehserie oder Staffel, zu der diese Folge gehört.'
   schema:numberOfEpisodes: 'Die Folgenzahl dieses Werks oder dieser Staffel als nichtnegative, einheitenlose ganzzahlige Menge.'
   wdt:P449: 'Die von der Quelle als ursprünglicher Sender bezeichnete Organisation, nicht jeder spätere Vertrieb.'
-  wdt:P973: 'Eine URL zu einer beschreibenden Seite über dieses Anime-Werk; kein automatischer Identitätsnachweis.'
 
   schema:associatedMedia: 'Eine Katalogdatei, die dieser identifizierten Anime-Veröffentlichung zugeordnet ist; die Verknüpfung macht die Datei nicht zur Veröffentlichung.'
   schema:encodesCreativeWork: 'Die Episode, die diese genaue Katalogdatei enthält; die Beziehung belegt weder Besitz noch einen Gesehen-Status.'

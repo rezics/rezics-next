@@ -41,7 +41,6 @@ classes:
       - startDate
       - endDate
       - numberOfParts
-      - descriptiveLink
       - bangumiSubjectId
       - datePublished
       - abstract

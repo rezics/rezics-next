@@ -14,7 +14,6 @@ properties:
   schema:isPartOf: partie de
   schema:numberOfEpisodes: nombre d’épisodes
   wdt:P449: diffuseur original
-  wdt:P973: décrit à l’URL
   schema:associatedMedia: 'média associé'
   schema:encodesCreativeWork: 'encode cet épisode'
 inverseProperties:
@@ -137,7 +136,6 @@ propertyDescriptions:
   schema:isPartOf: 'La série télévisée ou saison contenant cet épisode.'
   schema:numberOfEpisodes: 'Nombre d’épisodes de cette œuvre ou saison, en quantité entière non négative sans unité.'
   wdt:P449: 'L’organisation identifiée par la source comme diffuseur original, pas tout distributeur ultérieur.'
-  wdt:P973: 'L’URL d’une page décrivant cette œuvre d’anime ; ce lien descriptif n’est pas une identité exacte.'
 
   schema:associatedMedia: 'Un fichier de catalogue associé à cette publication d’anime identifiée ; ce lien ne transforme pas le fichier en publication.'
   schema:encodesCreativeWork: 'L’épisode encodé par ce fichier précis ; cette relation ne prouve ni possession ni visionnage.'

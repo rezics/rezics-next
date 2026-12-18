@@ -95,6 +95,9 @@ classes:
       - isBasedOn
       - variantOf
   CreativeAsset:
+    slots:
+      - furtherReadingUrl
+      - citation
     is_a: AssetRecord
     class_uri: rezics:CreativeAsset
     description: A reusable creation with its own identity, independent of the works using it, its files and distribution.
@@ -121,6 +124,10 @@ classes:
     abstract: true
     is_a: ReusableWork
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
+      - citation
       - packageKind
       - replacesAsset
       - packagesWork
@@ -160,6 +167,9 @@ classes:
     class_uri: rezics:GameElement
     description: A named in-game object, ability or feature that can have several visual and audio representations.
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
       - elementKind
       - elementOf
       - elementCharacter

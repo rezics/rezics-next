@@ -12,6 +12,16 @@ types:
   schema:Country: 'pays'
   schema:Event: 'événement'
 properties:
+  rezics:editorialNote: 'Note de la rédaction'
+  schema:citation: 'Œuvre citée'
+  schema:pagination: 'Pages'
+  rezics:chapterLocator: 'Chapitre ou section'
+  rezics:timecode: 'Repère temporel'
+  wdt:P813: 'Date de consultation'
+  wdt:P1065: 'URL de l’archive'
+  rezics:furtherReading: 'Pour aller plus loin'
+  rezics:furtherReadingUrl: 'Lien pour aller plus loin'
+  wdt:P973: 'Page descriptive'
   schema:sha256: "SHA-256"
   schema:contentUrl: "URL du contenu"
   schema:encodingFormat: "Format de fichier"
@@ -102,6 +112,7 @@ properties:
   schema:startDate: 'date de début'
   schema:endDate: 'date de fin'
 inverseProperties:
+  schema:citation: 'Cité par'
   rezics:operatedBy: 'Plateformes gérées'
   rezics:clientOf: 'Applications clientes'
   rezics:distributedOn: 'Titres disponibles'
@@ -145,6 +156,16 @@ typeDescriptions:
   schema:Country: 'Un pays nommé représenté comme une zone administrative.'
   schema:Event: 'Un événement délimité doté de sa propre identité, distinct de son lieu et de ses participants.'
 propertyDescriptions:
+  rezics:editorialNote: 'Apportez une précision dans une seule langue et indiquez vos sources.'
+  schema:citation: 'Œuvre ou édition citée. Pour justifier un fait précis, ajoutez une référence à ce fait.'
+  schema:pagination: 'Page ou plage de pages de l’édition citée, par exemple 38–39.'
+  rezics:chapterLocator: 'Chapitre, section ou autre partie nommée de l’œuvre citée.'
+  rezics:timecode: 'Position ou intervalle dans l’enregistrement, par exemple 01:24–01:48.'
+  wdt:P813: 'Date à laquelle vous avez consulté la source.'
+  wdt:P1065: 'Adresse de la copie archivée de la source.'
+  rezics:furtherReading: 'Œuvre recommandée pour approfondir le sujet.'
+  rezics:furtherReadingUrl: 'Article ou ressource en ligne recommandée. Précisez le titre et la langue si possible.'
+  wdt:P973: 'Page qui présente le sujet. Précisez le titre et la langue si possible.'
   schema:contentUrl: "Adresse publiée du contenu. Le lien seul ne confère aucun droit d’utilisation."
   schema:encodingFormat: "Format publié ou type de média, par exemple glTF ou image/png."
   rezics:operatedBy: 'Organisme qui gère cette plateforme.'

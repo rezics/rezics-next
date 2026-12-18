@@ -28,6 +28,10 @@ classes:
     annotations:
       schema_org_type: https://schema.org/MusicEvent
   Instrument:
+    slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
     is_a: Thing
     class_uri: wd:Q34379
     description: A musical instrument identity, separate from the person who uses it and any particular event.

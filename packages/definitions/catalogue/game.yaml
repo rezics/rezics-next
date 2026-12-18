@@ -73,6 +73,10 @@ classes:
       Platform and language distinguish releases when the source identifies them; a work's lists of
       platforms and languages do not imply a Cartesian product of releases.
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
+      - editorialNote
       - distributedOn
       - translator
       - contributor
@@ -168,7 +172,6 @@ classes:
       - publisher
       - voiceActor
       - character
-      - descriptiveLink
       - softwareEngine
       - numberOfPlayers
     annotations:
@@ -203,7 +206,6 @@ classes:
       - publisher
       - voiceActor
       - character
-      - descriptiveLink
       - softwareEngine
       - numberOfPlayers
       - expansionOf

@@ -12,6 +12,16 @@ types:
   schema:Country: '國家'
   schema:Event: '活動'
 properties:
+  rezics:editorialNote: '編者註'
+  schema:citation: '引用作品'
+  schema:pagination: '引用頁碼'
+  rezics:chapterLocator: '章節'
+  rezics:timecode: '時間碼'
+  wdt:P813: '查閱日期'
+  wdt:P1065: '存檔網址'
+  rezics:furtherReading: '延伸閱讀'
+  rezics:furtherReadingUrl: '延伸閱讀網址'
+  wdt:P973: '介紹連結'
   schema:sha256: "SHA-256"
   schema:contentUrl: "內容網址"
   schema:encodingFormat: "檔案格式"
@@ -102,6 +112,7 @@ properties:
   schema:startDate: '開始日期'
   schema:endDate: '結束日期'
 inverseProperties:
+  schema:citation: '被引用'
   rezics:operatedBy: '營運的平台'
   rezics:clientOf: '用戶端應用程式'
   rezics:distributedOn: '上架項目'
@@ -134,6 +145,16 @@ inverseProperties:
   rezics:releaseGroup: '此發佈組的檔案'
   schema:containedInPlace: '包含地點'
 propertyDescriptions:
+  rezics:editorialNote: '用一種語言補充說明條目的細節，並附上支持這段說明的資料。'
+  schema:citation: '所引用的作品或版本。個別事實的依據請放在該事實的參考資料中。'
+  schema:pagination: '指定版本中的單頁或頁碼範圍，例如 38–39。'
+  rezics:chapterLocator: '引用作品中的章、節或其他有名稱的段落。'
+  rezics:timecode: '錄音或影片中的播放位置或時段，例如 01:24–01:48。'
+  wdt:P813: '查閱這份資料的日期。'
+  wdt:P1065: '這份資料的網頁存檔連結。'
+  rezics:furtherReading: '幫助讀者深入瞭解這個條目的作品。'
+  rezics:furtherReadingUrl: '推薦閱讀的文章或其他網路資源。若已知標題與語言，請一併填寫。'
+  wdt:P973: '介紹這個條目的網頁。若已知標題與語言，請一併填寫。'
   schema:contentUrl: "公開發布的內容位址。連結本身不授予使用權。"
   schema:encodingFormat: "發布的格式名稱或媒體類型，例如 glTF 或 image/png。"
   rezics:operatedBy: '負責營運此平台的組織。'

@@ -14,7 +14,6 @@ properties:
   schema:isPartOf: 以下の一部分
   schema:numberOfEpisodes: 話数
   wdt:P449: 放送当初のネットワーク
-  wdt:P973: 詳細情報URL
   schema:associatedMedia: '関連メディア'
   schema:encodesCreativeWork: 'このエピソードを収録'
 inverseProperties:
@@ -129,7 +128,6 @@ propertyDescriptions:
   schema:isPartOf: 'このエピソードが属するテレビシリーズまたはシーズン。'
   schema:numberOfEpisodes: 'この作品やシーズンのエピソード数。単位なしの0以上の整数の数量です。'
   wdt:P449: '出典が初回放送局として示す組織。後の配給者すべてを指すものではありません。'
-  wdt:P973: 'このアニメ作品を説明するページのURL。同一実体の完全一致とは区別します。'
 
   schema:associatedMedia: '識別されたアニメ刊行リリースに関連付けられたカタログファイルです。この関係はファイルを刊行物と同一にしません。'
   schema:encodesCreativeWork: 'このカタログファイルが収録するエピソードです。この関係は所持や視聴状態を証明しません。'

@@ -12,6 +12,16 @@ types:
   schema:Country: 'country'
   schema:Event: 'event'
 properties:
+  rezics:editorialNote: 'Editorial note'
+  schema:citation: 'Cites'
+  schema:pagination: 'Pages'
+  rezics:chapterLocator: 'Chapter or section'
+  rezics:timecode: 'Timecode'
+  wdt:P813: 'Accessed'
+  wdt:P1065: 'Archive URL'
+  rezics:furtherReading: 'Further reading'
+  rezics:furtherReadingUrl: 'Further reading URL'
+  wdt:P973: 'Descriptive link'
   schema:sha256: "SHA-256"
   schema:contentUrl: "Content URL"
   schema:encodingFormat: "File format"
@@ -102,6 +112,7 @@ properties:
   schema:startDate: 'start date'
   schema:endDate: 'end date'
 inverseProperties:
+  schema:citation: 'Cited by'
   rezics:operatedBy: 'Platforms operated'
   rezics:clientOf: 'Client applications'
   rezics:distributedOn: 'Items available'
@@ -134,6 +145,16 @@ inverseProperties:
   rezics:releaseGroup: 'files from this release group'
   schema:containedInPlace: 'Contains places'
 propertyDescriptions:
+  rezics:editorialNote: 'Explain a detail about this subject in one language. Cite the material that supports the explanation.'
+  schema:citation: 'The work or edition cited. Use a statement reference for evidence about a single fact.'
+  schema:pagination: 'The page or range of pages in the cited edition, such as 38–39.'
+  rezics:chapterLocator: 'The chapter, section or other named part of the cited work.'
+  rezics:timecode: 'The playback position or interval in the recording, such as 01:24–01:48.'
+  wdt:P813: 'The date you consulted the source.'
+  wdt:P1065: 'The web address of a preserved copy of the source.'
+  rezics:furtherReading: 'A work selected to help readers explore this subject in more depth.'
+  rezics:furtherReadingUrl: 'A recommended article or other resource on the web. Include its title and language when known.'
+  wdt:P973: 'A page describing this subject. Include its title and language when known.'
   schema:sha256: "SHA-256 checksum for this file location, expressed as 64 hexadecimal digits."
   schema:contentUrl: "An explicitly published location of the actual content. This claim grants no access or permission."
   schema:encodingFormat: "The published file format or media type, such as glTF or image/png."

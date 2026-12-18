@@ -56,6 +56,28 @@ still use the structural IRI check. Every stored schema still visits every patte
 sources use the current checker with the existing per-validation deduplication. Reader initialization
 retains no release, caller data or published authority. Publication and injected hosts are unchanged.
 
+## Subject reading and citations
+
+Record a short explanation as `rezics:editorialNote` in its original language. It can carry a spoiler
+level and its own references. A note on a particular relationship stays on that relationship.
+
+Record a source for one fact in its reference group. Use `schema:citation` for an identified work or
+edition, `schema:url` for the web address, `wdt:P1065` for an archive and `wdt:P813` for the date
+consulted. Keep `schema:pagination`, `rezics:chapterLocator` and `rezics:timecode` with the specific use.
+For example, two facts can cite the same edition at different pages. An explicit main `schema:citation`
+statement says that a work itself cites a second work. This association exposes the inverse
+`rezics:citedBy`. Citations in reference groups never create that association.
+
+For curated recommendations use `rezics:furtherReading` for a work or `rezics:furtherReadingUrl` for a
+web article. A descriptive page uses `wdt:P973`. Either page can include `schema:name` and
+`schema:inLanguage` qualifiers. The Subject URL and equivalent identities retain `schema:url` and
+`schema:sameAs`. These destinations are independent of a store listing or a reference URL.
+
+Release 1.0.26 adds the note to every bundled Type. The 96-property cap leaves CreativeAsset room
+for work citations and web reading, and AssetVersion room for the note alone. Both retain ordinary
+statement references. All other profiles accept descriptive pages and both forms of further reading.
+CreativeWork profiles except AssetVersion accept work citations as main statements.
+
 ## Platforms and distribution
 
 A `rezics:Platform` is a service with its own Subject page. Operators, client applications and works

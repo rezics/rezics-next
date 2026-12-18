@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:a8a028b7db0ca800e624a835ae005a9e54c39dce828bb00be3ffbb638bade148",
+  "digest": "sha256:5401a715dcf29f4dfcdaed54b902b7e6c39b4b21f5c3ae88f9b7655538db2734",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -18,7 +18,16 @@
         },
         "mappings": [],
         "coverRatio": "5:7",
-        "properties": ["schema:image", "schema:name", "schema:sameAs", "schema:url"],
+        "properties": [
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
+          "schema:image",
+          "schema:name",
+          "schema:sameAs",
+          "schema:url",
+          "wdt:P973"
+        ],
         "schemaOrgType": "https://schema.org/Thing",
         "listPresentation": { "keyFacts": [], "imageAspect": "portrait" },
         "descriptions": {
@@ -59,6 +68,9 @@
           "rezics:characterAge",
           "rezics:characterBirthday",
           "rezics:characterRival",
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:relatedCharacterIdentity",
           "schema:abstract",
           "schema:alternateName",
@@ -78,7 +90,8 @@
           "wdt:P3180",
           "wdt:P3373",
           "wdt:P451",
-          "wdt:P6296"
+          "wdt:P6296",
+          "wdt:P973"
         ],
         "descriptions": {
           "de": "Eine eigenständig identifizierbare fiktive Figur, auch Maschine, Schiff oder Organisation; Auftritte und Sprechrollen werden am Werk erfasst.",
@@ -138,7 +151,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:galleryImage",
           "rezics:galleryVideo",
           "rezics:representativeEdition",
@@ -152,6 +168,7 @@
           "schema:alternateName",
           "schema:author",
           "schema:character",
+          "schema:citation",
           "schema:contributor",
           "schema:datePublished",
           "schema:director",
@@ -235,7 +252,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:galleryImage",
           "rezics:galleryVideo",
           "rezics:gamePlayUrl",
@@ -252,6 +272,7 @@
           "schema:alternateName",
           "schema:author",
           "schema:character",
+          "schema:citation",
           "schema:contributor",
           "schema:creativeWorkStatus",
           "schema:datePublished",
@@ -273,7 +294,8 @@
           "wdt:P1889",
           "wdt:P3180",
           "wdt:P361",
-          "wdt:P725"
+          "wdt:P725",
+          "wdt:P973"
         ],
         "schemaOrgType": "https://schema.org/VideoGame",
         "listPresentation": {
@@ -336,7 +358,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -344,6 +369,7 @@
           "rezics:storyArc",
           "rezics:summaryOf",
           "schema:author",
+          "schema:citation",
           "schema:contributor",
           "schema:creativeWorkStatus",
           "schema:datePublished",
@@ -370,7 +396,8 @@
           "wdt:P361",
           "wdt:P58",
           "wdt:P648",
-          "wdt:P725"
+          "wdt:P725",
+          "wdt:P973"
         ],
         "descriptions": {
           "de": "Eine identifizierte veröffentlichte Buchausgabe, etwa eine bestimmte Übersetzung; getrennt vom persönlichen Exemplar.",
@@ -428,7 +455,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:representativeEdition",
           "rezics:sameCharacters",
           "rezics:sameSetting",
@@ -440,6 +470,7 @@
           "schema:abstract",
           "schema:author",
           "schema:character",
+          "schema:citation",
           "schema:contributor",
           "schema:creativeWorkStatus",
           "schema:datePublished",
@@ -456,7 +487,8 @@
           "wdt:P361",
           "wdt:P5732",
           "wdt:P648",
-          "wdt:P7937"
+          "wdt:P7937",
+          "wdt:P973"
         ],
         "descriptions": {
           "de": "Ein Buch als Werk, unabhängig von einer bestimmten Ausgabe, Übersetzung oder einem persönlichen Exemplar.",
@@ -499,13 +531,17 @@
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
           "rezics:spinOffOf",
           "rezics:storyArc",
           "rezics:summaryOf",
+          "schema:citation",
           "schema:contributor",
           "schema:genre",
           "schema:image",
@@ -515,7 +551,8 @@
           "schema:url",
           "wdt:P155",
           "wdt:P179",
-          "wdt:P361"
+          "wdt:P361",
+          "wdt:P973"
         ],
         "schemaOrgType": "https://schema.org/CreativeWork",
         "listPresentation": { "keyFacts": [], "imageAspect": "portrait" },
@@ -556,7 +593,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:representativeEdition",
           "rezics:sameCharacters",
           "rezics:sameSetting",
@@ -564,6 +604,7 @@
           "rezics:spinOffOf",
           "rezics:storyArc",
           "rezics:summaryOf",
+          "schema:citation",
           "schema:contributor",
           "schema:genre",
           "schema:image",
@@ -573,7 +614,8 @@
           "schema:url",
           "wdt:P155",
           "wdt:P179",
-          "wdt:P361"
+          "wdt:P361",
+          "wdt:P973"
         ],
         "descriptions": {
           "de": "Eine benannte Werkreihe, auch mit Sachwerken oder verschiedenen Medien; eine persönlich kuratierte Liste ist dagegen eine Collection.",
@@ -634,7 +676,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:galleryImage",
           "rezics:galleryVideo",
           "rezics:representativeEdition",
@@ -648,6 +693,7 @@
           "schema:alternateName",
           "schema:author",
           "schema:character",
+          "schema:citation",
           "schema:contributor",
           "schema:copyrightNotice",
           "schema:datePublished",
@@ -708,6 +754,9 @@
         "coverRatio": "5:7",
         "properties": [
           "foaf:focus",
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "schema:abstract",
           "schema:image",
           "schema:name",
@@ -715,7 +764,8 @@
           "schema:url",
           "skos:broader",
           "skos:closeMatch",
-          "skos:inScheme"
+          "skos:inScheme",
+          "wdt:P973"
         ],
         "schemaOrgType": "https://schema.org/DefinedTerm",
         "listPresentation": { "keyFacts": [], "imageAspect": "portrait" },
@@ -767,6 +817,9 @@
         "coverRatio": "5:7",
         "properties": [
           "rezics:distributedOn",
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:gameMinimumSystemRequirements",
           "rezics:gamePlayUrl",
           "rezics:gameRecommendedSystemRequirements",
@@ -801,7 +854,8 @@
           "wdt:P3180",
           "wdt:P437",
           "wdt:P58",
-          "wdt:P725"
+          "wdt:P725",
+          "wdt:P973"
         ],
         "descriptions": {
           "de": "Eine eigenständig identifizierte Softwareveröffentlichung für ein oder mehrere Werke; Plattform- und Sprachlisten allein erzeugen keine weiteren Veröffentlichungen.",
@@ -833,6 +887,9 @@
         "mappings": ["wd:Q5"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:penNameOf",
           "schema:abstract",
           "schema:birthDate",
@@ -845,7 +902,8 @@
           "wdt:P106",
           "wdt:P3180",
           "wdt:P6298",
-          "wdt:P648"
+          "wdt:P648",
+          "wdt:P973"
         ],
         "descriptions": {
           "de": "Eine reale Person im Katalog, etwa ein Autor; fiktive Figuren haben einen eigenen Typ.",
@@ -887,6 +945,9 @@
         "coverRatio": "5:7",
         "properties": [
           "rezics:distributedOn",
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "schema:abstract",
           "schema:author",
           "schema:cookTime",
@@ -900,7 +961,8 @@
           "schema:sameAs",
           "schema:suitableForDiet",
           "schema:url",
-          "wdt:P186"
+          "wdt:P186",
+          "wdt:P973"
         ],
         "schemaOrgType": "https://schema.org/Recipe",
         "listPresentation": { "keyFacts": ["schema:cookTime", "schema:suitableForDiet"], "imageAspect": "portrait" },
@@ -960,7 +1022,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:galleryImage",
           "rezics:galleryVideo",
           "rezics:representativeEdition",
@@ -973,6 +1038,7 @@
           "schema:abstract",
           "schema:author",
           "schema:character",
+          "schema:citation",
           "schema:contributor",
           "schema:datePublished",
           "schema:director",
@@ -997,7 +1063,8 @@
           "wdt:P179",
           "wdt:P361",
           "wdt:P58",
-          "wdt:P725"
+          "wdt:P725",
+          "wdt:P973"
         ],
         "schemaOrgType": "https://schema.org/Episode",
         "listPresentation": {
@@ -1060,7 +1127,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:galleryImage",
           "rezics:galleryVideo",
           "rezics:representativeEdition",
@@ -1073,6 +1143,7 @@
           "schema:abstract",
           "schema:author",
           "schema:character",
+          "schema:citation",
           "schema:contributor",
           "schema:datePublished",
           "schema:director",
@@ -1161,7 +1232,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:galleryImage",
           "rezics:galleryVideo",
           "rezics:representativeEdition",
@@ -1175,6 +1249,7 @@
           "schema:alternateName",
           "schema:author",
           "schema:character",
+          "schema:citation",
           "schema:contributor",
           "schema:copyrightNotice",
           "schema:datePublished",
@@ -1269,7 +1344,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:galleryImage",
           "rezics:galleryVideo",
           "rezics:gamePlayUrl",
@@ -1286,6 +1364,7 @@
           "schema:alternateName",
           "schema:author",
           "schema:character",
+          "schema:citation",
           "schema:contributor",
           "schema:creativeWorkStatus",
           "schema:datePublished",
@@ -1363,7 +1442,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:representativeEdition",
           "rezics:sameCharacters",
           "rezics:sameSetting",
@@ -1373,6 +1455,7 @@
           "rezics:summaryOf",
           "schema:abstract",
           "schema:alternateName",
+          "schema:citation",
           "schema:contributor",
           "schema:datePublished",
           "schema:endDate",
@@ -1439,7 +1522,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:representativeEdition",
           "rezics:sameCharacters",
           "rezics:sameSetting",
@@ -1448,6 +1534,7 @@
           "rezics:storyArc",
           "rezics:summaryOf",
           "schema:abstract",
+          "schema:citation",
           "schema:contributor",
           "schema:datePublished",
           "schema:genre",
@@ -1460,7 +1547,8 @@
           "wdt:P155",
           "wdt:P179",
           "wdt:P361",
-          "wdt:P5732"
+          "wdt:P5732",
+          "wdt:P973"
         ],
         "schemaOrgType": "https://schema.org/MusicAlbum",
         "listPresentation": { "keyFacts": ["schema:datePublished", "schema:genre"], "imageAspect": "portrait" },
@@ -1515,7 +1603,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:representativeEdition",
           "rezics:sameCharacters",
           "rezics:sameSetting",
@@ -1526,6 +1617,7 @@
           "schema:abstract",
           "schema:author",
           "schema:character",
+          "schema:citation",
           "schema:contributor",
           "schema:datePublished",
           "schema:genre",
@@ -1543,7 +1635,8 @@
           "wdt:P2635",
           "wdt:P361",
           "wdt:P5732",
-          "wdt:P725"
+          "wdt:P725",
+          "wdt:P973"
         ],
         "descriptions": {
           "ja": "刊行された各巻から独立した漫画の作品シリーズ。日本で制作された作品に限定しません。",
@@ -1578,7 +1671,16 @@
         },
         "mappings": [],
         "coverRatio": "5:7",
-        "properties": ["schema:image", "schema:name", "schema:sameAs", "schema:url"],
+        "properties": [
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
+          "schema:image",
+          "schema:name",
+          "schema:sameAs",
+          "schema:url",
+          "wdt:P973"
+        ],
         "schemaOrgType": "https://schema.org/DefinedTermSet",
         "listPresentation": { "keyFacts": [], "imageAspect": "portrait" },
         "descriptions": {
@@ -1638,7 +1740,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -1649,6 +1754,7 @@
           "schema:alternateName",
           "schema:associatedMedia",
           "schema:author",
+          "schema:citation",
           "schema:contributor",
           "schema:copyrightNotice",
           "schema:creativeWorkStatus",
@@ -1673,7 +1779,8 @@
           "wdt:P361",
           "wdt:P437",
           "wdt:P58",
-          "wdt:P725"
+          "wdt:P725",
+          "wdt:P973"
         ],
         "descriptions": {
           "de": "Eine eigenständig identifizierte Veröffentlichung oder Vertriebsversion von Anime-Inhalten. Getrennt von Werk, Folge, Wiedergabedatei und persönlichem Exemplar; Sprachen und Formate allein erzeugen keine weiteren Veröffentlichungen.",
@@ -1706,6 +1813,9 @@
         "mappings": ["wd:Q43229"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:penNameOf",
           "schema:abstract",
           "schema:image",
@@ -1715,7 +1825,8 @@
           "wdt:P1365",
           "wdt:P1366",
           "wdt:P3180",
-          "wdt:P749"
+          "wdt:P749",
+          "wdt:P973"
         ],
         "listPresentation": { "keyFacts": [], "imageAspect": "portrait" },
         "descriptions": {
@@ -1769,7 +1880,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -1779,6 +1893,7 @@
           "schema:abstract",
           "schema:author",
           "schema:character",
+          "schema:citation",
           "schema:contributor",
           "schema:datePublished",
           "schema:genre",
@@ -1796,7 +1911,8 @@
           "wdt:P179",
           "wdt:P361",
           "wdt:P5732",
-          "wdt:P725"
+          "wdt:P725",
+          "wdt:P973"
         ],
         "schemaOrgType": "https://schema.org/PublicationVolume",
         "listPresentation": {
@@ -1835,13 +1951,17 @@
           "rezics:clientOf",
           "rezics:currentSoftwareRelease",
           "rezics:distributedOn",
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:galleryImage",
           "rezics:galleryVideo",
           "rezics:softwareLicense",
           "schema:image",
           "schema:name",
           "schema:sameAs",
-          "schema:url"
+          "schema:url",
+          "wdt:P973"
         ],
         "schemaOrgType": "https://schema.org/SoftwareApplication",
         "listPresentation": { "keyFacts": [], "imageAspect": "portrait" },
@@ -1881,8 +2001,11 @@
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
           "rezics:fileQuality",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:releaseGroup",
           "rezics:sameCharacters",
           "rezics:sameSetting",
@@ -1891,6 +2014,7 @@
           "rezics:storyArc",
           "rezics:summaryOf",
           "schema:author",
+          "schema:citation",
           "schema:contentUrl",
           "schema:contributor",
           "schema:encodesCreativeWork",
@@ -1906,7 +2030,8 @@
           "wdt:P179",
           "wdt:P3575",
           "wdt:P361",
-          "wdt:P4092"
+          "wdt:P4092",
+          "wdt:P973"
         ],
         "facets": ["schema:encodingFormat", "wdt:P3575", "wdt:P4092"],
         "coverRatio": "5:7",
@@ -1938,6 +2063,9 @@
         "mappings": [],
         "bases": ["schema:Organization", "schema:Thing"],
         "properties": [
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:penNameOf",
           "schema:abstract",
           "schema:image",
@@ -1947,7 +2075,8 @@
           "wdt:P1365",
           "wdt:P1366",
           "wdt:P3180",
-          "wdt:P749"
+          "wdt:P749",
+          "wdt:P973"
         ],
         "facets": [],
         "coverRatio": "5:7",
@@ -1988,7 +2117,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -1997,6 +2129,7 @@
           "rezics:summaryOf",
           "schema:alternateName",
           "schema:byArtist",
+          "schema:citation",
           "schema:contributor",
           "schema:datePublished",
           "schema:duration",
@@ -2010,7 +2143,8 @@
           "schema:url",
           "wdt:P155",
           "wdt:P179",
-          "wdt:P361"
+          "wdt:P361",
+          "wdt:P973"
         ],
         "facets": [
           "schema:byArtist",
@@ -2058,7 +2192,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -2068,6 +2205,7 @@
           "schema:abstract",
           "schema:alternateName",
           "schema:catalogNumber",
+          "schema:citation",
           "schema:contributor",
           "schema:datePublished",
           "schema:duration",
@@ -2085,7 +2223,8 @@
           "wdt:P155",
           "wdt:P179",
           "wdt:P361",
-          "wdt:P437"
+          "wdt:P437",
+          "wdt:P973"
         ],
         "facets": [
           "schema:releaseOf",
@@ -2125,6 +2264,9 @@
         "mappings": ["wd:Q815341"],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "schema:about",
           "schema:abstract",
           "schema:actor",
@@ -2135,7 +2277,8 @@
           "schema:sameAs",
           "schema:spokenByCharacter",
           "schema:text",
-          "schema:url"
+          "schema:url",
+          "wdt:P973"
         ],
         "facets": ["schema:inLanguage"],
         "coverRatio": "5:7",
@@ -2166,7 +2309,17 @@
         },
         "mappings": [],
         "bases": ["schema:Place", "schema:Thing"],
-        "properties": ["schema:containedInPlace", "schema:image", "schema:name", "schema:sameAs", "schema:url"],
+        "properties": [
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
+          "schema:containedInPlace",
+          "schema:image",
+          "schema:name",
+          "schema:sameAs",
+          "schema:url",
+          "wdt:P973"
+        ],
         "facets": [],
         "coverRatio": "5:7",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
@@ -2197,13 +2350,17 @@
         "mappings": [],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "schema:endDate",
           "schema:image",
           "schema:location",
           "schema:name",
           "schema:sameAs",
           "schema:startDate",
-          "schema:url"
+          "schema:url",
+          "wdt:P973"
         ],
         "facets": [],
         "coverRatio": "5:7",
@@ -2234,7 +2391,17 @@
         },
         "mappings": [],
         "bases": ["schema:Thing"],
-        "properties": ["schema:containedInPlace", "schema:image", "schema:name", "schema:sameAs", "schema:url"],
+        "properties": [
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
+          "schema:containedInPlace",
+          "schema:image",
+          "schema:name",
+          "schema:sameAs",
+          "schema:url",
+          "wdt:P973"
+        ],
         "facets": [],
         "coverRatio": "5:7",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
@@ -2264,7 +2431,16 @@
         },
         "mappings": ["wd:Q34379"],
         "bases": ["schema:Thing"],
-        "properties": ["schema:image", "schema:name", "schema:sameAs", "schema:url"],
+        "properties": [
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
+          "schema:image",
+          "schema:name",
+          "schema:sameAs",
+          "schema:url",
+          "wdt:P973"
+        ],
         "facets": [],
         "coverRatio": "5:7",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
@@ -2294,6 +2470,9 @@
         "mappings": [],
         "bases": ["schema:Event", "schema:Thing"],
         "properties": [
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "schema:endDate",
           "schema:image",
           "schema:location",
@@ -2301,7 +2480,8 @@
           "schema:performer",
           "schema:sameAs",
           "schema:startDate",
-          "schema:url"
+          "schema:url",
+          "wdt:P973"
         ],
         "facets": [],
         "coverRatio": "5:7",
@@ -2332,7 +2512,17 @@
         },
         "mappings": [],
         "bases": ["schema:Place", "schema:Thing"],
-        "properties": ["schema:containedInPlace", "schema:image", "schema:name", "schema:sameAs", "schema:url"],
+        "properties": [
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
+          "schema:containedInPlace",
+          "schema:image",
+          "schema:name",
+          "schema:sameAs",
+          "schema:url",
+          "wdt:P973"
+        ],
         "facets": [],
         "coverRatio": "5:7",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
@@ -2362,7 +2552,16 @@
         },
         "mappings": [],
         "bases": ["schema:Thing"],
-        "properties": ["schema:image", "schema:name", "schema:sameAs", "schema:url"],
+        "properties": [
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
+          "schema:image",
+          "schema:name",
+          "schema:sameAs",
+          "schema:url",
+          "wdt:P973"
+        ],
         "facets": [],
         "coverRatio": "5:7",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
@@ -2384,6 +2583,9 @@
         "bases": ["schema:Thing"],
         "properties": [
           "rezics:distributedOn",
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:releaseOfSoftware",
           "rezics:softwareLicense",
           "schema:datePublished",
@@ -2391,7 +2593,8 @@
           "schema:name",
           "schema:sameAs",
           "schema:softwareVersion",
-          "schema:url"
+          "schema:url",
+          "wdt:P973"
         ],
         "facets": ["rezics:distributedOn"],
         "coverRatio": "5:7",
@@ -2413,7 +2616,17 @@
         },
         "mappings": [],
         "bases": ["schema:AdministrativeArea", "schema:Place", "schema:Thing"],
-        "properties": ["schema:containedInPlace", "schema:image", "schema:name", "schema:sameAs", "schema:url"],
+        "properties": [
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
+          "schema:containedInPlace",
+          "schema:image",
+          "schema:name",
+          "schema:sameAs",
+          "schema:url",
+          "wdt:P973"
+        ],
         "facets": [],
         "coverRatio": "5:7",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
@@ -2443,7 +2656,17 @@
         },
         "mappings": [],
         "bases": ["schema:AdministrativeArea", "schema:Place", "schema:Thing"],
-        "properties": ["schema:containedInPlace", "schema:image", "schema:name", "schema:sameAs", "schema:url"],
+        "properties": [
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
+          "schema:containedInPlace",
+          "schema:image",
+          "schema:name",
+          "schema:sameAs",
+          "schema:url",
+          "wdt:P973"
+        ],
         "facets": [],
         "coverRatio": "5:7",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
@@ -2474,13 +2697,17 @@
         "mappings": [],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:operatedBy",
           "schema:abstract",
           "schema:alternateName",
           "schema:image",
           "schema:name",
           "schema:sameAs",
-          "schema:url"
+          "schema:url",
+          "wdt:P973"
         ],
         "facets": ["rezics:operatedBy"],
         "coverRatio": "5:7",
@@ -2536,6 +2763,7 @@
           "rezics:depicts",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:emissionRate",
           "rezics:expansionCounterpart",
           "rezics:fontFamily",
@@ -2732,12 +2960,14 @@
           "rezics:depicts",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:emissionRate",
           "rezics:expansionCounterpart",
           "rezics:fontFamily",
           "rezics:fontWeight",
           "rezics:frameCount",
           "rezics:frameRate",
+          "rezics:furtherReadingUrl",
           "rezics:galleryImage",
           "rezics:galleryVideo",
           "rezics:hasFile",
@@ -2785,6 +3015,7 @@
           "schema:acquireLicensePage",
           "schema:alternateName",
           "schema:author",
+          "schema:citation",
           "schema:contentUrl",
           "schema:contributor",
           "schema:datePublished",
@@ -2902,10 +3133,13 @@
         "mappings": [],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:editorialNote",
           "rezics:elementCharacter",
           "rezics:elementKind",
           "rezics:elementOf",
           "rezics:elementVariantOf",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:galleryImage",
           "rezics:galleryVideo",
           "rezics:partOfElement",
@@ -2916,7 +3150,8 @@
           "schema:keywords",
           "schema:name",
           "schema:sameAs",
-          "schema:url"
+          "schema:url",
+          "wdt:P973"
         ],
         "facets": [
           "rezics:elementKind",
@@ -2967,7 +3202,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:galleryImage",
           "rezics:galleryVideo",
           "rezics:hasFile",
@@ -2992,6 +3230,7 @@
           "schema:acquireLicensePage",
           "schema:alternateName",
           "schema:author",
+          "schema:citation",
           "schema:contentUrl",
           "schema:contributor",
           "schema:datePublished",
@@ -3006,7 +3245,8 @@
           "schema:url",
           "wdt:P155",
           "wdt:P179",
-          "wdt:P361"
+          "wdt:P361",
+          "wdt:P973"
         ],
         "facets": [
           "rezics:packageKind",
@@ -3077,7 +3317,10 @@
           "rezics:crossMediaCounterpart",
           "rezics:distributedOn",
           "rezics:editionCounterpart",
+          "rezics:editorialNote",
           "rezics:expansionCounterpart",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:galleryImage",
           "rezics:galleryVideo",
           "rezics:hasFile",
@@ -3104,6 +3347,7 @@
           "schema:acquireLicensePage",
           "schema:alternateName",
           "schema:author",
+          "schema:citation",
           "schema:contentUrl",
           "schema:contributor",
           "schema:datePublished",
@@ -3118,7 +3362,8 @@
           "schema:url",
           "wdt:P155",
           "wdt:P179",
-          "wdt:P361"
+          "wdt:P361",
+          "wdt:P973"
         ],
         "facets": [
           "rezics:versionLabel",
@@ -3179,6 +3424,9 @@
         "bases": ["schema:Thing"],
         "properties": [
           "rezics:distributedOn",
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:modelInFamily",
           "rezics:softwareLicense",
           "schema:abstract",
@@ -3190,7 +3438,8 @@
           "schema:name",
           "schema:sameAs",
           "schema:url",
-          "wdt:P178"
+          "wdt:P178",
+          "wdt:P973"
         ],
         "facets": [
           "rezics:modelInFamily",
@@ -3233,6 +3482,9 @@
         "mappings": [],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "schema:abstract",
           "schema:alternateName",
           "schema:image",
@@ -3240,7 +3492,8 @@
           "schema:name",
           "schema:sameAs",
           "schema:url",
-          "wdt:P178"
+          "wdt:P178",
+          "wdt:P973"
         ],
         "facets": ["wdt:P178", "schema:keywords"],
         "coverRatio": "5:7",
@@ -3273,6 +3526,9 @@
         "bases": ["schema:Thing"],
         "properties": [
           "rezics:distributedOn",
+          "rezics:editorialNote",
+          "rezics:furtherReading",
+          "rezics:furtherReadingUrl",
           "rezics:hasFile",
           "rezics:releaseOfAIModel",
           "rezics:softwareLicense",
@@ -3285,7 +3541,8 @@
           "schema:name",
           "schema:sameAs",
           "schema:url",
-          "wdt:P178"
+          "wdt:P178",
+          "wdt:P973"
         ],
         "facets": [
           "rezics:releaseOfAIModel",
@@ -4004,7 +4261,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.25" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.26" },
     "generator": { "name": "@neverblink/linkml", "version": "0.17.2" },
     "properties": {
       "wdt:P31": {
@@ -4642,28 +4899,28 @@
         "iri": "http://www.wikidata.org/prop/direct/P973",
         "value": { "type": "string", "pattern": "^https?://[^\\s]+$", "maxLength": 1500 },
         "labels": {
-          "de": "beschrieben in URL",
-          "en": "described at URL",
-          "es": "descrito en la URL",
-          "fr": "décrit à l’URL",
-          "ja": "詳細情報URL",
-          "ko": "기술되어 있는 URL",
-          "zh-Hans": "详情描述网址",
-          "zh-Hant": "詳細描述網址"
+          "de": "Beschreibende Seite",
+          "en": "Descriptive link",
+          "es": "Enlace descriptivo",
+          "fr": "Page descriptive",
+          "ja": "解説ページ",
+          "ko": "소개 링크",
+          "zh-Hans": "介绍链接",
+          "zh-Hant": "介紹連結"
         },
         "datatype": "url",
         "mappings": ["wd:P973"],
-        "qualifiers": [],
+        "qualifiers": ["rezics:spoilerLevel", "schema:inLanguage", "schema:name"],
         "multivalued": true,
         "descriptions": {
-          "de": "Eine URL zu einer beschreibenden Seite über dieses Anime-Werk; kein automatischer Identitätsnachweis.",
-          "en": "A URL for a page describing this anime work; a descriptive link is not an exact identity match.",
-          "es": "Una URL de una página que describe esta obra de anime; no equivale a una coincidencia exacta de identidad.",
-          "fr": "L’URL d’une page décrivant cette œuvre d’anime ; ce lien descriptif n’est pas une identité exacte.",
-          "ja": "このアニメ作品を説明するページのURL。同一実体の完全一致とは区別します。",
-          "ko": "이 애니메이션 작품을 설명하는 페이지의 URL입니다. 동일 실체의 정확한 일치와 구별합니다.",
-          "zh-Hans": "介绍此动画作品的页面 URL，描述性链接不等于身份精确匹配。",
-          "zh-Hant": "介紹這部動畫作品的頁面 URL，描述性連結不等於身分精確對應。"
+          "de": "Eine Seite, die das Thema erläutert. Ergänze nach Möglichkeit Titel und Sprache.",
+          "en": "A page describing this subject. Include its title and language when known.",
+          "es": "Página que describe este tema. Añade el título y el idioma si los conoces.",
+          "fr": "Page qui présente le sujet. Précisez le titre et la langue si possible.",
+          "ja": "この項目を解説するページです。分かればタイトルと言語も入力します。",
+          "ko": "이 항목을 소개하는 웹페이지입니다. 제목과 언어를 알면 함께 입력합니다.",
+          "zh-Hans": "介绍这个条目的网页。若已知标题与语言，请一并填写。",
+          "zh-Hant": "介紹這個條目的網頁。若已知標題與語言，請一併填寫。"
         }
       },
       "wdt:P1114": {
@@ -13599,6 +13856,298 @@
           "ko": "이 스냅샷에 해당하는 모델입니다. 제공자의 릴리스 기록에서 확인하세요.",
           "zh-Hans": "此快照所属的模型，请根据提供商的发行记录确认。",
           "zh-Hant": "此快照所屬的模型，請依供應者的發行紀錄確認。"
+        }
+      },
+      "wdt:P1065": {
+        "iri": "http://www.wikidata.org/prop/direct/P1065",
+        "labels": {
+          "de": "Archiv-URL",
+          "en": "Archive URL",
+          "es": "URL de archivo",
+          "fr": "URL de l’archive",
+          "ja": "アーカイブ URL",
+          "ko": "보관 URL",
+          "zh-Hans": "存档网址",
+          "zh-Hant": "存檔網址"
+        },
+        "mappings": ["wd:P1065"],
+        "datatype": "url",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": { "type": "string", "maxLength": 1500, "pattern": "^https?://[^\\s]+$" },
+        "descriptions": {
+          "de": "Webadresse einer archivierten Kopie der Quelle.",
+          "en": "The web address of a preserved copy of the source.",
+          "es": "Dirección web de una copia archivada de la fuente.",
+          "fr": "Adresse de la copie archivée de la source.",
+          "ja": "保存された資料のコピーを開く URL です。",
+          "ko": "보관된 자료 사본의 웹 주소입니다.",
+          "zh-Hans": "这份资料的网页存档链接。",
+          "zh-Hant": "這份資料的網頁存檔連結。"
+        }
+      },
+      "rezics:chapterLocator": {
+        "iri": "https://rezics.com/vocab/chapterLocator",
+        "labels": {
+          "de": "Kapitel oder Abschnitt",
+          "en": "Chapter or section",
+          "es": "Capítulo o sección",
+          "fr": "Chapitre ou section",
+          "ja": "章・節",
+          "ko": "장 또는 절",
+          "zh-Hans": "章节",
+          "zh-Hant": "章節"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "descriptions": {
+          "de": "Kapitel, Abschnitt oder ein anderer benannter Teil des zitierten Werks.",
+          "en": "The chapter, section or other named part of the cited work.",
+          "es": "Capítulo, sección u otra parte con nombre de la obra citada.",
+          "fr": "Chapitre, section ou autre partie nommée de l’œuvre citée.",
+          "ja": "引用した作品の章や節などの名称です。",
+          "ko": "인용한 작품의 장, 절 또는 이름이 있는 부분입니다.",
+          "zh-Hans": "引用作品中的章、节或其他有名称的段落。",
+          "zh-Hant": "引用作品中的章、節或其他有名稱的段落。"
+        }
+      },
+      "schema:citation": {
+        "iri": "http://schema.org/citation",
+        "labels": {
+          "de": "Zitiertes Werk",
+          "en": "Cites",
+          "es": "Obra citada",
+          "fr": "Œuvre citée",
+          "ja": "引用作品",
+          "ko": "인용 작품",
+          "zh-Hans": "引用作品",
+          "zh-Hant": "引用作品"
+        },
+        "mappings": [],
+        "datatype": "wikibase-item",
+        "multivalued": true,
+        "qualifiers": ["rezics:chapterLocator", "rezics:spoilerLevel", "rezics:timecode", "schema:pagination"],
+        "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "relation": {
+          "group": "association",
+          "order": "name",
+          "inverse": "rezics:citedBy",
+          "inverseLabels": {
+            "de": "Zitiert von",
+            "en": "Cited by",
+            "es": "Citado por",
+            "fr": "Cité par",
+            "ja": "この作品を引用した作品",
+            "ko": "이 작품을 인용한 작품",
+            "zh-Hans": "被引用",
+            "zh-Hant": "被引用"
+          }
+        },
+        "targets": ["schema:CreativeWork"],
+        "descriptions": {
+          "de": "Zitiertes Werk oder zitierte Ausgabe. Belege einzelne Angaben direkt an der jeweiligen Aussage.",
+          "en": "The work or edition cited. Use a statement reference for evidence about a single fact.",
+          "es": "Obra o edición citada. Para respaldar un dato concreto, añade una referencia a ese dato.",
+          "fr": "Œuvre ou édition citée. Pour justifier un fait précis, ajoutez une référence à ce fait.",
+          "ja": "引用した作品または版です。個別の事実の根拠は、その事実の出典に追加します。",
+          "ko": "인용한 작품이나 판본입니다. 개별 사실의 근거는 해당 사실의 출처에 추가합니다.",
+          "zh-Hans": "所引用的作品或版本。个别事实的依据请放在该事实的参考资料中。",
+          "zh-Hant": "所引用的作品或版本。個別事實的依據請放在該事實的參考資料中。"
+        }
+      },
+      "rezics:editorialNote": {
+        "iri": "https://rezics.com/vocab/editorialNote",
+        "labels": {
+          "de": "Redaktionelle Anmerkung",
+          "en": "Editorial note",
+          "es": "Nota editorial",
+          "fr": "Note de la rédaction",
+          "ja": "編集者注",
+          "ko": "편집자 주",
+          "zh-Hans": "编者注",
+          "zh-Hant": "編者註"
+        },
+        "mappings": [],
+        "datatype": "monolingualtext",
+        "multivalued": true,
+        "qualifiers": ["rezics:spoilerLevel"],
+        "value": {
+          "type": "object",
+          "required": ["text", "language"],
+          "additionalProperties": false,
+          "properties": {
+            "text": { "type": "string", "minLength": 1, "maxLength": 1500 },
+            "language": { "type": "string", "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$" }
+          }
+        },
+        "descriptions": {
+          "de": "Erläutere ein Detail in einer Sprache und gib die zugehörigen Quellen an.",
+          "en": "Explain a detail about this subject in one language. Cite the material that supports the explanation.",
+          "es": "Aclara un detalle sobre este tema en un solo idioma y cita las fuentes.",
+          "fr": "Apportez une précision dans une seule langue et indiquez vos sources.",
+          "ja": "この項目に関する補足説明を一つの言語で記し、出典を添えます。",
+          "ko": "이 항목의 세부 사항을 한 언어로 설명하고 출처를 첨부합니다.",
+          "zh-Hans": "用一种语言补充说明条目的细节，并附上支持这段说明的资料。",
+          "zh-Hant": "用一種語言補充說明條目的細節，並附上支持這段說明的資料。"
+        }
+      },
+      "rezics:furtherReading": {
+        "iri": "https://rezics.com/vocab/furtherReading",
+        "labels": {
+          "de": "Weiterführende Literatur",
+          "en": "Further reading",
+          "es": "Lecturas complementarias",
+          "fr": "Pour aller plus loin",
+          "ja": "関連文献",
+          "ko": "더 읽을거리",
+          "zh-Hans": "延伸阅读",
+          "zh-Hant": "延伸閱讀"
+        },
+        "mappings": [],
+        "datatype": "wikibase-item",
+        "multivalued": true,
+        "qualifiers": ["rezics:spoilerLevel"],
+        "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "relation": { "group": "association", "order": "name", "inverse": "none" },
+        "targets": ["schema:CreativeWork"],
+        "descriptions": {
+          "de": "Empfohlenes Werk zur Vertiefung des Themas.",
+          "en": "A work selected to help readers explore this subject in more depth.",
+          "es": "Obra recomendada para profundizar en este tema.",
+          "fr": "Œuvre recommandée pour approfondir le sujet.",
+          "ja": "この項目について理解を深めるためのおすすめの作品です。",
+          "ko": "이 항목을 더 깊이 이해하는 데 도움이 되는 추천 작품입니다.",
+          "zh-Hans": "帮助读者深入了解这个条目的作品。",
+          "zh-Hant": "幫助讀者深入瞭解這個條目的作品。"
+        }
+      },
+      "rezics:furtherReadingUrl": {
+        "iri": "https://rezics.com/vocab/furtherReadingUrl",
+        "labels": {
+          "de": "Weiterführender Link",
+          "en": "Further reading URL",
+          "es": "URL de lectura complementaria",
+          "fr": "Lien pour aller plus loin",
+          "ja": "関連文献 URL",
+          "ko": "더 읽을거리 URL",
+          "zh-Hans": "延伸阅读网址",
+          "zh-Hant": "延伸閱讀網址"
+        },
+        "mappings": [],
+        "datatype": "url",
+        "multivalued": true,
+        "qualifiers": ["rezics:spoilerLevel", "schema:inLanguage", "schema:name"],
+        "value": { "type": "string", "maxLength": 1500, "pattern": "^https?://[^\\s]+$" },
+        "descriptions": {
+          "de": "Empfohlener Artikel oder andere Onlinequelle. Ergänze nach Möglichkeit Titel und Sprache.",
+          "en": "A recommended article or other resource on the web. Include its title and language when known.",
+          "es": "Artículo u otro recurso en línea recomendado. Añade el título y el idioma si los conoces.",
+          "fr": "Article ou ressource en ligne recommandée. Précisez le titre et la langue si possible.",
+          "ja": "おすすめの記事やウェブ資料です。分かればタイトルと言語も入力します。",
+          "ko": "추천 기사나 웹 자료입니다. 제목과 언어를 알면 함께 입력합니다.",
+          "zh-Hans": "推荐阅读的文章或其他网络资源。若已知标题与语言，请一并填写。",
+          "zh-Hant": "推薦閱讀的文章或其他網路資源。若已知標題與語言，請一併填寫。"
+        }
+      },
+      "schema:pagination": {
+        "iri": "http://schema.org/pagination",
+        "labels": {
+          "de": "Seiten",
+          "en": "Pages",
+          "es": "Páginas",
+          "fr": "Pages",
+          "ja": "引用ページ",
+          "ko": "인용 쪽수",
+          "zh-Hans": "引用页码",
+          "zh-Hant": "引用頁碼"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "descriptions": {
+          "de": "Seite oder Seitenbereich in der zitierten Ausgabe, z. B. 38–39.",
+          "en": "The page or range of pages in the cited edition, such as 38–39.",
+          "es": "Página o intervalo de páginas de la edición citada, por ejemplo 38–39.",
+          "fr": "Page ou plage de pages de l’édition citée, par exemple 38–39.",
+          "ja": "引用した版のページ番号または範囲です。例 38–39。",
+          "ko": "인용한 판본의 쪽수 또는 범위입니다. 예시 38–39.",
+          "zh-Hans": "指定版本中的单页或页码范围，例如 38–39。",
+          "zh-Hant": "指定版本中的單頁或頁碼範圍，例如 38–39。"
+        }
+      },
+      "wdt:P813": {
+        "iri": "http://www.wikidata.org/prop/direct/P813",
+        "labels": {
+          "de": "Abrufdatum",
+          "en": "Accessed",
+          "es": "Fecha de consulta",
+          "fr": "Date de consultation",
+          "ja": "閲覧日",
+          "ko": "열람일",
+          "zh-Hans": "查阅日期",
+          "zh-Hant": "查閱日期"
+        },
+        "mappings": ["wd:P813"],
+        "datatype": "time",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "object",
+          "required": ["time", "precision", "calendarmodel"],
+          "additionalProperties": false,
+          "properties": {
+            "time": { "type": "string", "maxLength": 33, "pattern": "^[+-][0-9]{4,16}-[0-9]{2}-[0-9]{2}T00:00:00Z$" },
+            "precision": { "enum": [9, 10, 11] },
+            "calendarmodel": {
+              "enum": ["http://www.wikidata.org/entity/Q1985727", "http://www.wikidata.org/entity/Q1985786"]
+            },
+            "timezone": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+            "before": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+            "after": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+          }
+        },
+        "descriptions": {
+          "de": "Datum, an dem du die Quelle aufgerufen hast.",
+          "en": "The date you consulted the source.",
+          "es": "Fecha en que consultaste la fuente.",
+          "fr": "Date à laquelle vous avez consulté la source.",
+          "ja": "資料を閲覧した日付です。",
+          "ko": "자료를 열람한 날짜입니다.",
+          "zh-Hans": "查阅这份资料的日期。",
+          "zh-Hant": "查閱這份資料的日期。"
+        }
+      },
+      "rezics:timecode": {
+        "iri": "https://rezics.com/vocab/timecode",
+        "labels": {
+          "de": "Zeitmarke",
+          "en": "Timecode",
+          "es": "Código de tiempo",
+          "fr": "Repère temporel",
+          "ja": "タイムコード",
+          "ko": "타임코드",
+          "zh-Hans": "时间码",
+          "zh-Hant": "時間碼"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "descriptions": {
+          "de": "Position oder Zeitspanne in der Aufnahme, z. B. 01:24–01:48.",
+          "en": "The playback position or interval in the recording, such as 01:24–01:48.",
+          "es": "Posición o intervalo de la grabación, por ejemplo 01:24–01:48.",
+          "fr": "Position ou intervalle dans l’enregistrement, par exemple 01:24–01:48.",
+          "ja": "録音や映像の再生位置または区間です。例 01:24–01:48。",
+          "ko": "녹음이나 영상의 재생 위치 또는 구간입니다. 예시 01:24–01:48.",
+          "zh-Hans": "录音或视频中的播放位置或时段，例如 01:24–01:48。",
+          "zh-Hant": "錄音或影片中的播放位置或時段，例如 01:24–01:48。"
         }
       }
     },

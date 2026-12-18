@@ -21,6 +21,10 @@ classes:
     exact_mappings:
       - wd:Q47461344
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
+      - citation
       - distributedOn
       - stylisticallyComparableTo
       - representativeEdition
@@ -76,6 +80,10 @@ classes:
     exact_mappings:
       - wd:Q3331189
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
+      - citation
       - distributedOn
       - contributor
       - voiceActor

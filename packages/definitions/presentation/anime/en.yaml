@@ -14,7 +14,6 @@ properties:
   schema:isPartOf: part of
   schema:numberOfEpisodes: number of episodes
   wdt:P449: original broadcaster
-  wdt:P973: described at URL
   schema:associatedMedia: 'associated media'
   schema:encodesCreativeWork: 'encodes episode'
 inverseProperties:
@@ -133,7 +132,6 @@ propertyDescriptions:
   schema:isPartOf: 'The television series or season containing this episode.'
   schema:numberOfEpisodes: 'Number of episodes in this work or season as a nonnegative unitless whole-number quantity.'
   wdt:P449: 'The organization identified by the source as the original broadcaster; not every later distributor.'
-  wdt:P973: 'A URL for a page describing this anime work; a descriptive link is not an exact identity match.'
 
   schema:associatedMedia: 'A catalogue file associated with this identified anime publication release; the link does not make the file the release.'
   schema:encodesCreativeWork: 'The episode encoded by this exact catalogue file; the relation does not establish possession or watched state.'

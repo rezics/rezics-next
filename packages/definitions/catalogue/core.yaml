@@ -22,6 +22,7 @@ classes:
       - image
       - name
       - sameAs
+      - editorialNote
     annotations:
       list_presentation:
         imageAspect: portrait
@@ -74,6 +75,9 @@ classes:
     abstract: true
     is_a: Thing
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
       - distributedOn
     annotations:
       library:
@@ -85,6 +89,11 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
   StoryArc:
+    slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
+      - citation
     is_a: CreativeWork
     class_uri: wd:Q2620972
     description: >-
@@ -94,6 +103,10 @@ classes:
       facets: contributor genre keywords partOfSeries
       schema_org_type: https://schema.org/CreativeWork
   Character:
+    slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
     abstract: true
     is_a: Thing
     description: A character represented in a creative work.
@@ -108,6 +121,10 @@ classes:
     class_uri: schema:CreativeWorkSeries
     description: A series of creative works.
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
+      - citation
       - representativeEdition
   Person:
     is_a: Thing
@@ -116,6 +133,9 @@ classes:
     exact_mappings:
       - wd:Q5
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
       - penNameOf
       - birthDate
       - deathDate
@@ -134,6 +154,9 @@ classes:
   Organization:
     is_a: Thing
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
       - penNameOf
       - abstract
       - parentOrganization
@@ -151,6 +174,9 @@ classes:
     class_uri: schema:Place
     description: A specific geographic or constructed place, identified independently from events held there.
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
       - containedInPlace
     annotations:
       schema_org_type: https://schema.org/Place
@@ -177,6 +203,9 @@ classes:
     class_uri: schema:Event
     description: A bounded occurrence with its own identity, distinct from its venue and participating people.
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
       - location
       - startDate
       - endDate
@@ -189,6 +218,10 @@ classes:
     annotations:
       schema_org_type: https://schema.org/Organization
   Food:
+    slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
     is_a: Thing
     class_uri: wd:Q2095
     description: A substance consumed to provide nutritional support for the body.
@@ -199,6 +232,9 @@ classes:
     class_uri: rezics:Platform
     description: A service through which people obtain works, editions or software.
     slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
       - alternateName
       - abstract
       - operatedBy
@@ -206,6 +242,10 @@ classes:
       facets: operatedBy
       schema_org_type: https://schema.org/Service
   DeviceModel:
+    slots:
+      - furtherReading
+      - furtherReadingUrl
+      - descriptiveLink
     is_a: Thing
     class_uri: schema:ProductModel
     description: A model of equipment or hardware.
@@ -592,6 +632,84 @@ slots:
     annotations:
       datatype: monolingualtext
       qualifiers: spoilerLevel
+  editorialNote:
+    slot_uri: rezics:editorialNote
+    description: A short explanation of this Subject in one language, with its own citations.
+    multivalued: true
+    annotations:
+      datatype: monolingualtext
+      qualifiers: spoilerLevel
+  citation:
+    slot_uri: schema:citation
+    description: An identified work or edition cited by this work. In a reference group it identifies the source for that statement.
+    range: CreativeWork
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: pagination chapterLocator timecode spoilerLevel
+      relation_group: association
+      inverse: rezics:citedBy
+      relation_order: name
+  pagination:
+    slot_uri: schema:pagination
+    description: The cited page or range of pages in the specified edition.
+    annotations:
+      datatype: string
+  chapterLocator:
+    slot_uri: rezics:chapterLocator
+    description: A chapter, section or other named division in the cited source.
+    annotations:
+      datatype: string
+  timecode:
+    slot_uri: rezics:timecode
+    description: A playback position or interval in the cited recording.
+    annotations:
+      datatype: string
+  retrieved:
+    slot_uri: wdt:P813
+    description: The date the source was consulted.
+    range: date
+    exact_mappings:
+      - wd:P813
+    annotations:
+      datatype: time
+  archiveUrl:
+    slot_uri: wdt:P1065
+    description: The URL of an archived copy of the cited source.
+    range: uri
+    exact_mappings:
+      - wd:P1065
+    annotations:
+      datatype: url
+  furtherReading:
+    slot_uri: rezics:furtherReading
+    description: A work selected by editors for additional reading about this Subject.
+    range: CreativeWork
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: spoilerLevel
+      relation_group: association
+      inverse: none
+      relation_order: name
+  furtherReadingUrl:
+    slot_uri: rezics:furtherReadingUrl
+    description: A web page selected by editors for additional reading about this Subject.
+    range: uri
+    multivalued: true
+    annotations:
+      datatype: url
+      qualifiers: name inLanguage spoilerLevel
+  descriptiveLink:
+    slot_uri: wdt:P973
+    description: A page describing this Subject.
+    range: uri
+    multivalued: true
+    exact_mappings:
+      - wd:P973
+    annotations:
+      datatype: url
+      qualifiers: name inLanguage spoilerLevel
   url:
     slot_uri: schema:url
     description: The URL identifying this thing.
