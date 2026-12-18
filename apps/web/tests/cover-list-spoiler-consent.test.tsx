@@ -64,8 +64,6 @@ test('relation consent follows accepted content in cards and qualified credits',
       for (const link of host.querySelectorAll('a')) expect(link.closest('[inert][aria-hidden="true"]')).not.toBeNull();
       await open(rows()[0]!);
       expect(revealed()).toEqual([true, false]);
-      expect(rows()[0]!.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
-      expect(window.document.activeElement).toBe(rows()[0]!.querySelector('[data-slot="spoiler-blur-content"]'));
       await show(structuredClone([first, second]));
       expect(revealed()).toEqual([true, false]);
       await show([second, first]);

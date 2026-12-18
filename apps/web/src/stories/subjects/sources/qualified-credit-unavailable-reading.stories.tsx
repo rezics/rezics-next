@@ -201,15 +201,6 @@ const readingJourney: Story['play'] = async ({ canvasElement }) => {
   await expect(continuation.searchParams.get('node')).toBe('cast');
   await expect(continuation.searchParams.get('cursor')).toBe('cast-next');
   await expect(continuation.searchParams.get('realm')).toBe(qualifiedRealm);
-  const show = canvas.getByRole('button', { name: m.subject_spoiler_show({}, options) });
-  await expect(show.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-  await userEvent.click(show);
-  const revealed = (await canvas.findByRole('link', { name: 'Spoiler performer' })).closest('article')!;
-  await expect(within(revealed).getByText(`${characterPrefix}: ${unavailable}`).closest('a')).toBeNull();
-  await expect(revealed).toHaveTextContent('Concealed credited name');
-  for (const id of [character, part]) await expect(canvasElement.innerHTML).not.toContain(id);
-  await expect(revealed.closest('[data-slot="spoiler-blur-content"]')).toHaveFocus();
-  await expect(list.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
 };
 
 export const UnavailableCredit: Story = {

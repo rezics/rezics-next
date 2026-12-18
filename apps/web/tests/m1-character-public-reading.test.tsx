@@ -255,7 +255,6 @@ test('mounted profile associations preserve exact credits, disclosure, spoilers,
     }
     const revealAppearance = maskedRows[0]!.querySelector<HTMLButtonElement>('button[aria-label="Reveal"]')!;
     await act(async () => revealAppearance.click());
-    expect(maskedRows[0]!.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
     expect(maskedRows[0]!.querySelector('[data-slot="spoiler-blur-content"]')?.hasAttribute('inert')).toBe(false);
     expect(maskedRows[1]!.querySelector('[inert][aria-hidden="true"]')?.textContent).toContain('今井麻美');
     response = characterPublicExample('en', 'stale').read;

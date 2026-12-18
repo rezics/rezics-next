@@ -61,7 +61,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Credit: Story = {
+export const Credit: Story = {};
+export const CreditInteraction: Story = {
+  ...Credit,
+  tags: ['!dev', '!autodocs', 'interaction'],
   async play({ canvasElement, args }) {
     const canvas = within(canvasElement);
     const toggle = canvas.getByRole('button', { name: args.label });
@@ -111,6 +114,10 @@ export const WithRehide: Story = {
       </SpoilerBlur>
     </div>
   ),
+};
+export const WithRehideInteraction: Story = {
+  ...WithRehide,
+  tags: ['!dev', '!autodocs', 'interaction'],
   async play({ canvasElement, args }) {
     const canvas = within(canvasElement);
     const toggle = canvas.getByRole('button', { name: args.label });
@@ -132,31 +139,38 @@ export const WithRehide: Story = {
     await expect(toggle).toBeEmptyDOMElement();
     await expect(toggle).toHaveAccessibleName(args.label);
     await expect(toggle).toHaveFocus();
-    await userEvent.click(toggle);
   },
 };
 
+const garden = 'the ferryman’s garden beyond the old harbour wall';
+
 export const Inline: Story = {
-  render: ({ label, hideLabel }) => (
-    <p className="max-w-prose">
+  render: ({ label, hideLabel, allowRehide }) => (
+    <p className="max-w-[32ch]">
       The map points to{' '}
-      <InlineSpoilerBlur label={label} hideLabel={hideLabel} preview="the ferryman’s garden">
+      <InlineSpoilerBlur allowRehide={allowRehide ?? false} label={label} hideLabel={hideLabel} preview={garden}>
         <a className="underline" href="#garden">
-          the ferryman’s garden
+          {garden}
         </a>
       </InlineSpoilerBlur>{' '}
       on the other side of the river.
     </p>
   ),
+};
+export const InlineInteraction: Story = {
+  ...Inline,
+  tags: ['!dev', '!autodocs', 'interaction'],
   async play({ canvasElement, args }) {
     const canvas = within(canvasElement);
     const toggle = canvas.getByRole('button', { name: args.label });
     await expect(toggle).toHaveAttribute('title', args.label);
+    await expect(toggle.getClientRects().length).toBeGreaterThan(1);
+    await expect(getComputedStyle(toggle.querySelector('[inert]')!).filter).toContain('blur(');
     await expect(toggle.querySelector('svg, a')).toBeNull();
     await expect(canvasElement.querySelector('a')).toBeNull();
     toggle.focus();
     await userEvent.keyboard(' ');
-    const link = canvas.getByRole('link', { name: 'the ferryman’s garden' });
+    const link = canvas.getByRole('link', { name: garden });
     await expect(link.parentElement).toHaveFocus();
     await userEvent.tab();
     await expect(link).toHaveFocus();
@@ -182,6 +196,10 @@ function DeferredExample({ label, hideLabel }: SpoilerBlurProps) {
 
 export const Deferred: Story = {
   render: (args) => <DeferredExample {...args} />,
+};
+export const DeferredInteraction: Story = {
+  ...Deferred,
+  tags: ['!dev', '!autodocs', 'interaction'],
   async play({ canvasElement, args }) {
     const canvas = within(canvasElement);
     const reveal = () => canvas.getByRole('button', { name: args.label });
@@ -236,6 +254,10 @@ export const NestedMedia: Story = {
       </SpoilerBlur>
     </div>
   ),
+};
+export const NestedMediaInteraction: Story = {
+  ...NestedMedia,
+  tags: ['!dev', '!autodocs', 'interaction'],
   async play({ canvasElement, args }) {
     const canvas = within(canvasElement);
     const cover = canvasElement.querySelector('[data-slot="cover"]');

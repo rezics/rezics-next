@@ -4,6 +4,9 @@ import { ReadingDisclosureScope, useIncarnationState } from '../components/cover
 import { Button } from '../shadcn/button.tsx';
 import { cn } from '../utils.ts';
 
+/** Only the visual mask is shared with the editable mark. The editor owns text selection. */
+export const inlineSpoilerMaskClass = 'opacity-70 blur-[0.38em]';
+
 export type InlineSpoilerBlurProps = {
   label: string;
   hideLabel: string;
@@ -37,7 +40,7 @@ export function InlineSpoilerBlur({
   const { value: revealed, setValue } = useIncarnationState(scope, () => initialRevealed);
   const id = useId();
   const passage = useRef<HTMLSpanElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLElement>(null);
   const moveFocus = useRef(restoreFocus);
   useLayoutEffect(() => {
     if (!moveFocus.current) return;
@@ -48,7 +51,7 @@ export function InlineSpoilerBlur({
     if (!active?.isConnected || active === destination.ownerDocument.body) destination.focus({ preventScroll: true });
   }, [revealed]);
 
-  const toggle = (event: MouseEvent<HTMLButtonElement>) => {
+  const toggle = (event: MouseEvent<HTMLElement>) => {
     event.preventDefault();
     event.stopPropagation();
     if (!event.currentTarget.isConnected) return;
@@ -58,13 +61,15 @@ export function InlineSpoilerBlur({
     onRevealedChange?.(!revealed);
   };
 
+  // A native button forms a single line box even when styled inline. A span can wrap with the sentence.
   if (!revealed) {
     return (
       <Button
         ref={trigger}
         data-slot="inline-spoiler-blur"
         data-state="concealed"
-        type="button"
+        nativeButton={false}
+        render={<span />}
         variant={null}
         size={null}
         title={label}
@@ -72,15 +77,11 @@ export function InlineSpoilerBlur({
         aria-expanded={false}
         onClick={toggle}
         className={cn(
-          'inline max-w-full min-w-[1.25em] cursor-pointer rounded-sm border-0 bg-muted/50 p-0 align-baseline [font:inherit] tracking-[inherit] whitespace-normal wrap-anywhere text-inherit transition-none hover:bg-muted active:not-aria-[haspopup]:translate-y-0',
+          'inline cursor-pointer rounded-sm border-0 bg-muted/50 p-0 align-baseline [font:inherit] tracking-[inherit] whitespace-normal wrap-anywhere text-inherit box-decoration-clone transition-none hover:bg-muted active:not-aria-[haspopup]:translate-y-0',
           concealedClassName,
         )}
       >
-        <span
-          aria-hidden="true"
-          inert
-          className="pointer-events-none block opacity-70 blur-[0.38em] select-none [clip-path:inset(0)]"
-        >
+        <span aria-hidden="true" inert className={cn('pointer-events-none select-none', inlineSpoilerMaskClass)}>
           {preview || (typeof children === 'string' && children) || '••••'}
         </span>
       </Button>

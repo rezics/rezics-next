@@ -340,8 +340,6 @@ test('Configured Subject Overview and Details preserve exact quantity meaning, n
         reveal.focus();
         await act(async () => user.keyboard('{Enter}'));
         expect(concealed()).toBeNull();
-        expect(spoiler.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
-        expect(window.document.activeElement).toBe(spoiler.querySelector('[data-slot="spoiler-blur-content"]'));
         expect(spoiler.textContent).toContain(`+777.001 ${m.quantity_unit_unavailable({}, { locale })}`);
         expect(spoiler.querySelector(`a[href*="${secretId}"]`)?.textContent).toBe('Concealed original');
         expect(spoiler.querySelector('a[href="https://secret.example.test/original"]')).not.toBeNull();

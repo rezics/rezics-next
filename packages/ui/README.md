@@ -138,7 +138,9 @@ and can change height on reveal. Re-hiding unmounts deferred children. `canRevea
 at activation time. Use `onOpenChange` to retire any related panel mounted outside the wrapper.
 
 Use `InlineSpoilerBlur` from `@rezics/ui/inline-spoiler-blur` inside a paragraph. Provide a plain `preview`
-for rich phrases. The concealed button contains only blurred, inert text. Revealing mounts rich content,
+for rich phrases. The inline trigger wraps with the sentence and contains only blurred, inert text.
+Editable documents can apply the same `inlineSpoilerMaskClass` to a text decoration so their editor
+retains control of selection, input and undo. Revealing a passage in the reader mounts rich content,
 moves focus to the passage and leaves the rest of the sentence in flow. With `allowRehide`, the trailing
 button hides the passage and restores focus to the reveal button.
 

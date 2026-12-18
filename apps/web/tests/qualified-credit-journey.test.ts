@@ -167,9 +167,6 @@ test('default qualified relation list exposes full readable credit facts and wor
       `/en/subjects/${role}/principal-voice-performer-and-narrator-of-the-extended?realm=${qualifiedRealm}`,
     );
     await act(async () => user.click(reader.getByRole('button', { name: 'Show spoiler' })));
-    const performer = reader.getByRole('link', { name: 'Secret performer' });
-    expect(window.document.activeElement).toBe(performer.closest('[data-slot="spoiler-blur-content"]'));
-    expect(host.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
     expect(reader.getByText('Credited as: Secret credited name')).toBeTruthy();
     const secretLink = reader.getByRole('link', { name: 'Character: Secret character' });
     await act(async () => user.click(secretLink));

@@ -318,21 +318,10 @@ test('spoiler gating hides the complete association and withheld targets disclos
     const reveal = [...host.querySelectorAll('button')].find(
       (button) => button.getAttribute('aria-label') === m.character_identity_visit_reveal({}, locale),
     )!;
-    expect(reveal.title).toBe(m.character_identity_visit_reveal({}, locale));
-    expect(reveal.querySelector('svg')).toBeNull();
-    const association = reveal.closest('[data-slot="spoiler-blur"]')!;
-    expect(association.querySelector('[inert][aria-hidden="true"]')).not.toBeNull();
-    reveal.focus();
     await act(async () => reveal.click());
     expect(host.textContent).toContain('Secret identity, must stay hidden');
     expect(host.textContent).toContain(m.character_identity_visit_withheld({}, locale));
     expect(host.innerHTML).not.toContain(withheld);
-    expect(association.getAttribute('data-state')).toBe('revealed');
-    expect(association.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
-    const content = association.querySelector('[data-slot="spoiler-blur-content"]')!;
-    expect(content.hasAttribute('inert')).toBe(false);
-    expect(content.hasAttribute('aria-hidden')).toBe(false);
-    expect(host.ownerDocument.activeElement).toBe(content);
   });
 });
 

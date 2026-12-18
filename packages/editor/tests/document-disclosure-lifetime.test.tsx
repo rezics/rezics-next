@@ -36,7 +36,7 @@ test('independently serialized document snapshots keep SSR semantics and standal
   expect(first).toContain('Server rendered secret');
 
   const standalone = renderToStaticMarkup(createElement(DocumentSpoiler, { children: 'Standalone secret' }));
-  expect(standalone).toContain('<button');
+  expect(standalone).toContain('role="button"');
   expect(standalone).toContain('aria-label="Reveal spoiler"');
   expect(standalone).toContain('Standalone secret');
   expect(standalone).toContain('aria-hidden="true"');
@@ -104,14 +104,15 @@ test('concealed links and extensions stay unmounted without shifting later ident
           </ReadingDisclosureScope.Provider>,
         ),
       );
-    const toggle = (index: number) => act(async () => host.querySelectorAll('button')[index]!.click());
+    const toggle = (index: number) =>
+      act(async () => host.querySelectorAll<HTMLElement>('[role="button"], button')[index]!.click());
     await render('first');
     expect(host.querySelector('#link-1')?.textContent).toBe('Public');
-    expect(host.querySelector('#link-0, img, button a, a button')).toBeNull();
+    expect(host.querySelector('#link-0, img, [role="button"] a, a [role="button"], button a, a button')).toBeNull();
     expect(loads).toBe(0);
     await toggle(0);
     expect(host.querySelector('#link-0')?.textContent).toBe('Secret');
-    expect(host.querySelector('button a, a button')).toBeNull();
+    expect(host.querySelector('[role="button"] a, a [role="button"], button a, a button')).toBeNull();
     expect(host.querySelector('[data-slot="inline-spoiler-blur-hide"]')).toBeNull();
     await render('first', true);
     expect(host.querySelector('#link-0')?.textContent).toBe('Secret');
@@ -167,7 +168,7 @@ test('inline and detached notes close when their last visible reference is hidde
     const detached = host.ownerDocument.body.appendChild(host.ownerDocument.createElement('div'));
     const navigation = { container: detached, follow: () => true, returnToReference() {}, returnLabel: 'Back' };
     const toggle = (index: number) =>
-      act(async () => host.querySelectorAll<HTMLButtonElement>('p button')[index]!.click());
+      act(async () => host.querySelectorAll<HTMLElement>('p [role="button"], p button')[index]!.click());
     try {
       for (const list of [host, detached]) {
         await act(async () =>
@@ -187,7 +188,7 @@ test('inline and detached notes close when their last visible reference is hidde
           details.open = true;
           details.dispatchEvent(new window.Event('toggle'));
         });
-        await act(async () => details.querySelector<HTMLButtonElement>('.document-spoiler')!.click());
+        await act(async () => details.querySelector<HTMLElement>('.document-spoiler')!.click());
         expect(details.querySelector('[data-slot="inline-spoiler-blur-hide"]')).not.toBeNull();
         await toggle(1);
         await toggle(0);

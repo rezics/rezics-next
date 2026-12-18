@@ -345,13 +345,6 @@ img.ProseMirror-separator {
     content: '[' attr(aria-label) ']';
   }
 }
-.rezics-document .document-spoiler-revealed {
-  background: color-mix(in oklab, var(--primary) 16%, transparent);
-  border-radius: 0.2em;
-  color: inherit;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
 .rezics-document .tiptap .is-empty[data-placeholder]::before {
   content: attr(data-placeholder);
   float: inline-start;

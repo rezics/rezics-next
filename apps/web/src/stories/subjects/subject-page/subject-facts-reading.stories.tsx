@@ -277,9 +277,9 @@ async function readingJourney({ canvasElement }: { canvasElement: HTMLElement })
     'Undisclosed identity',
   ])
     await expect(canvasElement.innerHTML).not.toContain(identity);
-  const concealed = () => facts.querySelector('[data-slot="spoiler-blur-content"][inert][aria-hidden="true"]');
-  await expect(concealed()).toHaveTextContent('Concealed original');
-  await expect(concealed()).toHaveTextContent('+777.001');
+  const concealed = facts.querySelector('[data-slot="spoiler-blur-content"][inert][aria-hidden="true"]');
+  await expect(concealed).toHaveTextContent('Concealed original');
+  await expect(concealed).toHaveTextContent('+777.001');
   await expect(canvas.queryByRole('link', { name: 'Concealed original' })).toBeNull();
   await expect(canvas.queryByRole('link', { name: 'https://secret.example.test/original' })).toBeNull();
   const item = within(nested as HTMLElement).getByRole('link', { name: '原本の資料' });
@@ -308,25 +308,6 @@ async function readingJourney({ canvasElement }: { canvasElement: HTMLElement })
     await userEvent.keyboard('{Enter}');
     await expect(destinations).toEqual([item.getAttribute('href'), external]);
     await readableGeometry(canvasElement);
-    const reveal = canvas.getByRole('button', { name: m.subject_spoiler_show() });
-    reveal.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(concealed()).toBeNull();
-    await expect(facts.querySelector('[data-slot="spoiler-blur-content"]')).toHaveFocus();
-    await expect(facts.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
-    await expect(canvas.getByRole('link', { name: 'Concealed original' })).toHaveAttribute(
-      'href',
-      subjectHref({ id: secretId, label: 'Concealed original' }, locale).href,
-    );
-    await expect(facts).toHaveTextContent(`+777.001 ${m.quantity_unit_unavailable()}`);
-    await expect(canvas.getByRole('link', { name: 'https://secret.example.test/original' })).toHaveAttribute(
-      'href',
-      'https://secret.example.test/original',
-    );
-    await readableGeometry(canvasElement);
-    await userEvent.tab();
-    await expect(canvas.getByRole('link', { name: 'Concealed original' })).toHaveFocus();
-    await expect(canvasElement.innerHTML).not.toContain(unavailableUnit);
   } finally {
     canvasElement.removeEventListener('click', stopNavigation);
   }

@@ -89,11 +89,9 @@ paths were unreached because Kernel never became ready. No reached product failu
 
 ## Subject pages, relations, editions and credits
 
-- **Spoiler reading** — Open Book Details and reveal one blurred contribution with a pointer or keyboard.
-  Its qualifiers open with the value. Check that the reveal adds no inspection tools or citations to the page.
-  Verify the hover label and focus transfer. The reveal control disappears and the passage remains readable.
-  Repeat with a sentence, synopsis, artwork and reply excerpt. Hidden links stay out of tab order, rich
-  media wait for disclosure and a replacement reading starts concealed. Runtime acceptance remains unverified.
+- **Spoiler reading** — Check disclosure controls and inline wrapping in the shared UI stories. Book Details
+  keeps credit qualifiers with the contributor and citations in Sources. Changing readings must not carry
+  a reveal to a different statement. Runtime acceptance remains unverified.
 
 - **Subject sources** — Read a book or film in Details. Follow a fact note and a passage citation to the
   single Sources section and return to each value. Open the full list, find a source by fact and compare

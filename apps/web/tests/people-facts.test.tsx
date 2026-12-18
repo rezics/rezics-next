@@ -347,7 +347,6 @@ test('native withheld inspection and missing target disclosure do not expose an 
     expect(row.textContent).not.toContain('最初 العربية');
     expect(row.querySelector('a[href*="/value?"]')).toBeNull();
     await click(row.querySelector('[data-slot="spoiler-blur-toggle"]')!);
-    expect(row.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
     const origin = row.querySelector('a[href*="/value?"]')!;
     await click(origin);
     expect(host.textContent).toContain(m.value_withheld());

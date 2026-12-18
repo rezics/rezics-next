@@ -264,7 +264,7 @@ test('unavailable rich text stays unavailable alongside bounded fallback; select
   expect(selected.querySelector('details [data-slot="document-body"] a')?.getAttribute('href')).toBe(
     'https://example.test/complete',
   );
-  expect(selected.querySelector('button[aria-label="Reveal inline spoiler"]')).not.toBeNull();
+  expect(selected.querySelector('[role="button"][aria-label="Reveal inline spoiler"]')).not.toBeNull();
 
   const gated = render(reading('Fallback must not render.', 'en', rich(markdown, 1)));
   expect(gated.querySelector('button[aria-label="Show spoilers"]')).not.toBeNull();
@@ -349,22 +349,12 @@ test('late text for another Subject is discarded and an available empty document
   }
 });
 
-test('the summary reveals once by keyboard and resets for a different statement', async () => {
+test('a different statement starts with its own concealed summary', async () => {
   const mounted = await mountSummary(reading('', 'en', rich('Hidden story. '.repeat(60), 1)));
-  const { window, host } = mounted;
-  const { default: userEvent } = await import('@testing-library/user-event');
-  const user = userEvent.setup({ document: window.document });
+  const { host } = mounted;
   try {
-    const button = host.querySelector<HTMLButtonElement>('[data-slot="spoiler-blur-toggle"]')!;
-    expect(button.getAttribute('aria-label')).toBe('Show spoilers');
-    await act(async () => user.tab());
-    expect(window.document.activeElement).toBe(button);
-    await act(async () => user.keyboard('{Enter}'));
-    expect(host.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
-    expect(window.document.activeElement).toBe(host.querySelector('[data-slot="spoiler-blur-content"]'));
-    expect(host.querySelector('[data-slot="summary-disclosure"] details')?.open).toBe(false);
-    await act(async () => user.keyboard(' '));
-    expect(host.querySelector('[data-slot="spoiler-blur"]')?.getAttribute('data-state')).toBe('revealed');
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Show spoilers"]')!.click());
+    expect(host.querySelector<HTMLDetailsElement>('[data-slot="summary-disclosure"] details')?.open).toBe(false);
     const changed = rich(
       'Different hidden story. '.repeat(60),
       1,

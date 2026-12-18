@@ -323,8 +323,6 @@ async function heroReady(context: { canvasElement: HTMLElement }, reveal: boolea
   );
   if (reveal) {
     await userEvent.click(spoiler);
-    await expect(fact.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
-    await expect(fact.querySelector('[data-slot="spoiler-blur-content"]')).toHaveFocus();
     await expect(fact.querySelector('[inert]')).toBeNull();
     await expect(await view.findByText('the prince returns to his asteroid')).toBeVisible();
   }

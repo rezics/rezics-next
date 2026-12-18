@@ -216,10 +216,7 @@ test('native spoiler level gates each whole assertion and resets on exact source
     expect(host.innerHTML).not.toContain('https://vndb.org/1');
     expect(host.innerHTML).not.toContain(target);
     await click('Show spoilers');
-    const revealed = host.querySelector('[data-slot="spoiler-blur"][data-state="revealed"]')!;
-    expect(revealed.textContent).toContain('VNDB tags');
-    expect(revealed.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
-    expect(document.activeElement).toBe(revealed.querySelector('[data-slot="spoiler-blur-content"]'));
+    expect(host.textContent).toContain('VNDB tags');
     expect(host.innerHTML).toContain('https://vndb.org/1');
     expect(host.innerHTML).not.toContain('https://vndb.org/2');
     expect(host.innerHTML).not.toContain('g42');

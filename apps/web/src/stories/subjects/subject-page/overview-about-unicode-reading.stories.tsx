@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
 import { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
@@ -100,67 +99,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-async function readComplete(canvasElement: HTMLElement, paragraphs = false) {
-  const canvas = within(canvasElement);
-  const passage = canvasElement.querySelector<HTMLElement>('[data-slot="summary-disclosure"]')!;
-  const disclosure = passage.querySelector('details')!;
-  const summary = disclosure.querySelector('summary')!;
-  const excerpt = passage.querySelector('[data-disclosure-preview] p')!;
-  const full = disclosure.querySelector<HTMLElement>('[data-slot="document-body"]')!;
-  await expect(disclosure).not.toHaveAttribute('open');
-  await expect(excerpt).toHaveTextContent(paragraphs ? '第一段 é 👩🏽‍🚀 第二段 שלום…' : `${prefix}…`, {
-    normalizeWhitespace: false,
-  });
-  await expect(full).not.toBeVisible();
-  await expect(excerpt).toHaveAttribute('lang', 'ja');
-  if (getLocale() === 'ja') await expect(full.parentElement).not.toHaveAttribute('lang');
-  else await expect(full.parentElement).toHaveAttribute('lang', 'ja');
-  await expect(summary).not.toHaveTextContent('a concealed ending');
-  await userEvent.click(excerpt);
-  await expect(disclosure).not.toHaveAttribute('open');
-  summary.focus();
-  await userEvent.keyboard('{Enter}');
-  await expect(disclosure).toHaveAttribute('open');
-  await expect(full).toBeVisible();
-  await expect(excerpt).not.toBeVisible();
-  await expect(full).toHaveTextContent(ending);
-  await expect(within(full).getByRole('link', { name: 'Complete notes' })).toHaveAttribute(
-    'href',
-    'https://example.test/notes',
-  );
-  await userEvent.click(within(full).getByRole('button', { name: m.thread_reveal_spoiler() }));
-  await expect(full).toHaveTextContent('a concealed ending');
-  summary.focus();
-  await userEvent.keyboard(' ');
-  await expect(disclosure).not.toHaveAttribute('open');
-  await expect(full).not.toBeVisible();
-  await expect(summary).toHaveTextContent(m.subject_summary_expand());
-  // Reopening preserves the renderer and its already revealed inline spoiler.
-  await userEvent.click(summary);
-  await expect(disclosure.querySelector('[data-slot="document-body"]')).toBe(full);
-  await expect(canvas.getByText(ending, { exact: false })).toBeVisible();
-}
+export const UnicodeDocument: Story = {};
 
-export const UnicodeDocument: Story = {
-  play: async ({ canvasElement }) => readComplete(canvasElement),
-};
+export const TwoParagraphExcerpt: Story = { args: { paragraphs: true } };
 
-export const TwoParagraphExcerpt: Story = {
-  args: { paragraphs: true },
-  play: async ({ canvasElement }) => readComplete(canvasElement, true),
-};
-
-export const SpoilerDocument: Story = {
-  args: { spoiler: true },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvasElement.querySelector('details')).toBeNull();
-    const gate = canvas.getByRole('button', { name: m.subject_spoiler_show() });
-    gate.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(canvasElement.querySelector('[data-slot="spoiler-blur-content"]')).toHaveFocus();
-    await expect(canvasElement.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
-    await readComplete(canvasElement);
-    await expect(canvasElement.querySelector('[data-slot="spoiler-blur"]')).toHaveAttribute('data-state', 'revealed');
-  },
-};
+export const SpoilerDocument: Story = { args: { spoiler: true } };

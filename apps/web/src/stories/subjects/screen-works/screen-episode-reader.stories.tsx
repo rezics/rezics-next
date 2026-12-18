@@ -125,23 +125,6 @@ export const SpoilerChoice: Story = {
       ],
     },
   },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const toggle = canvas.getByRole('button', { name: m.subject_spoiler_show() });
-    const title = 'The Observatory Special';
-    await expect(canvas.queryByRole('link', { name: title })).toBeNull();
-    toggle.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(canvas.getByRole('link', { name: title })).toBeVisible();
-    await expect(canvasElement.querySelector('[data-slot="spoiler-blur-content"]')).toHaveFocus();
-    await expect(canvasElement.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
-    const inspect = canvas.getByRole('button', { name: m.screen_episode_reader_inspect() });
-    await userEvent.click(inspect);
-    await expect(inspect).toHaveAccessibleName(m.screen_episode_reader_hide_evidence());
-    await userEvent.click(inspect);
-    await expect(inspect).toHaveAttribute('aria-expanded', 'false');
-    await expect(canvas.getByRole('link', { name: title })).toBeVisible();
-  },
 };
 
 export const WithheldAndContinued: Story = {

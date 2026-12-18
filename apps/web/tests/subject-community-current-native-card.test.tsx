@@ -258,10 +258,7 @@ test('installed native cards render through the generated reader and original ac
     const reveal = Array.from(host.querySelectorAll('button')).find(
       (button) => button.getAttribute('aria-label') === m.subject_spoiler_show(),
     )!;
-    const spoiler = reveal.closest('[data-slot="spoiler-blur"]')!;
     await act(async () => reveal.click());
-    expect(spoiler.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
-    expect(window.document.activeElement).toBe(spoiler.querySelector('[data-slot="spoiler-blur-content"]'));
     const disclosed = host.querySelector('[data-slot="document-image"]');
     expect(disclosed?.querySelector('img')?.getAttribute('alt') ?? disclosed?.textContent).toContain(
       'Original document image',

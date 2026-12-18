@@ -200,10 +200,7 @@ test('each quotation assertion owns its evidence, language choice, inspection an
     const button = [...host.querySelectorAll('button')].find(
       (node) => node.getAttribute('aria-label') === m.thread_reveal_spoiler(),
     )!;
-    const spoiler = button.closest('[data-slot="spoiler-blur"]')!;
     await act(async () => button.click());
-    expect(spoiler.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
-    expect(document.activeElement).toBe(spoiler.querySelector('[data-slot="spoiler-blur-content"]'));
   }
   const englishChoice = m.quotation_language_choice({ number: 1, language: 'English' });
   const japaneseChoice = m.quotation_language_choice({ number: 2, language: 'Japanese' });

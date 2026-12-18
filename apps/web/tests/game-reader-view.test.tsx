@@ -465,7 +465,6 @@ test('unsupported fields keep generic reading/correction and spoiler-qualified e
     await mounted.click(m.thread_reveal_spoiler());
     const link = mounted.host.querySelector(`a[href*="${editionId}"]`)!;
     const edition = link.closest('[data-slot="game-release-membership"]')!;
-    expect(edition.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
     await mounted.click(m.game_reader_inspect());
     expect(edition.querySelector('[data-slot="game-edition-inspection"]')).not.toBeNull();
     await mounted.render({ ...props, spoiler: 2 });

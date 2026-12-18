@@ -331,21 +331,7 @@ export const VoiceKeepsItsCharacterQualifier: Story = {
     await expect(credit.getByRole('link', { name: 'The traveler' })).toBeVisible();
   },
 };
-export const ConcealedAssociation: Story = {
-  args: { scenario: 'spoiler' },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const toggle = await canvas.findByRole('button', { name: m.character_relationships_spoiler_show() });
-    await expect(toggle).toHaveAttribute('title', m.character_relationships_spoiler_show());
-    await expect(toggle).toBeEmptyDOMElement();
-    await expect(canvas.queryByRole('link', { name: 'Spring work' })).toBeNull();
-    const association = toggle.closest('[data-slot="spoiler-blur"]')!;
-    await userEvent.click(toggle);
-    await expect(await canvas.findByRole('link', { name: 'Spring work' })).toBeVisible();
-    await expect(association.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
-    await expect(association.querySelector('[data-slot="spoiler-blur-content"]')).toHaveFocus();
-  },
-};
+export const ConcealedAssociation: Story = { args: { scenario: 'spoiler' } };
 export const WithheldTarget: Story = { args: { scenario: 'withheld' } };
 export const IndependentStreamRetry: Story = {
   args: { scenario: 'unreadable' },

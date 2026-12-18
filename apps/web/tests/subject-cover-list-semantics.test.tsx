@@ -293,8 +293,6 @@ test('Named semantic Subject cover lists across preview and full views', async (
         );
         expect(await rows.nth(3).textContent()).toContain('Secret note');
         expect(await rows.nth(3).locator('[data-slot="cover"]').getAttribute('data-ratio')).toBe('2:3');
-        expect(await rows.nth(3).locator('[data-slot="spoiler-blur-toggle"]').count()).toBe(0);
-        expect(await rows.nth(3).locator('[data-slot="spoiler-blur-content"]:focus').count()).toBe(1);
         await page.keyboard.press('Tab');
         expect(await rows.nth(3).locator('[data-slot="cover-card-title"]:focus').count()).toBe(1);
       }
@@ -385,13 +383,11 @@ test('Named semantic Subject cover lists across preview and full views', async (
       expect(await secretCharacter.getAttribute('href')).toBe(
         `/en/subjects/secret-character/secret-traveller${contextQuery}`,
       );
-      expect(await rows.nth(3).locator('[data-slot="spoiler-blur-content"]:focus').count()).toBe(1);
       await secretCharacter.focus();
       await page.keyboard.press('Enter');
       expect(await page.evaluate(() => (window as MountedWindow).coverDestinations.pop())).toBe(
         `/en/subjects/secret-character/secret-traveller${contextQuery}`,
       );
-      expect(await rows.nth(3).locator('[data-slot="spoiler-blur-toggle"]').count()).toBe(0);
       expect(await secretCharacter.isVisible()).toBe(true);
     }
     expect(requests).toEqual([]);

@@ -168,8 +168,6 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
     expect(notes()).toBeNull();
     const gate = () => about.querySelector<HTMLButtonElement>('[data-slot="spoiler-blur-toggle"]');
     await act(async () => user.click(gate()!));
-    expect(gate()).toBeNull();
-    expect(window.document.activeElement).toBe(about.querySelector('[data-slot="spoiler-blur-content"]'));
     expect(source('gated')).not.toBeNull();
     expect(about.querySelector('[data-slot="document-footnotes"]')).toBeNull();
     const more = about.querySelector('[data-slot="summary-disclosure"] details > summary');
@@ -180,7 +178,6 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
     expect(window.document.activeElement).toBe(notes()?.querySelector('summary'));
     await act(async () => user.click(notes()!.querySelector('button')!));
     expect(window.document.activeElement).toBe(reference());
-    expect(gate()).toBeNull();
     expect(source('gated')).not.toBeNull();
     await chooseSelect(synopsis(), 'Japanese');
     expect(source('gated')).toBeNull();

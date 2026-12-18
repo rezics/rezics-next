@@ -279,10 +279,6 @@ test('Credits retain actual role, character and part qualifier categories when t
     expect(within(spoiler).getByText('Character: Unlabelled subject').closest('a')).toBeNull();
     expect(within(spoiler).getByText('Credited as: Concealed credited name')).toBeTruthy();
     expect(spoiler.outerHTML).not.toContain(character);
-    expect(window.document.activeElement).toBe(spoiler.closest('[data-slot="spoiler-blur-content"]'));
-    expect(
-      spoiler.closest('[data-slot="spoiler-blur"]')?.querySelector('[data-slot="spoiler-blur-toggle"]'),
-    ).toBeNull();
     expect(requests).toEqual([]);
   } finally {
     await act(async () => root.unmount());

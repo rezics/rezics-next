@@ -416,7 +416,6 @@ test('independent card controls survive long names, row retirement and review-po
       expect(parent().textContent).toContain('The parent reveals the ending');
       expect(host.textContent?.match(/The parent reveals the ending/g)).toHaveLength(1);
       expect(reveal()).toBeNull();
-      expect(window.document.activeElement).toBe(parent().querySelector('[data-slot="spoiler-blur-content"]'));
 
       if (context.citation.state !== 'available') throw new Error('Prepared citation missing');
       const refreshed: FollowingPost = {

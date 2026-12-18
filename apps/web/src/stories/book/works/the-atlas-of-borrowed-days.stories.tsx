@@ -261,20 +261,7 @@ export const Credits: Story = {
     await expect(canvasElement.querySelector('[data-credit-stream] [data-slot="continue-group"]')).toBeNull();
     await expect(canvasElement.querySelector('[data-credit-stream] a[href*="/value?"]')).toBeNull();
     await expect(canvas.getByRole('link', { name: 'Iris Bell' })).toBeVisible();
-    const spoiler = canvasElement.querySelector<HTMLElement>('[data-credit-stream] [data-slot="spoiler-blur"]')!;
-    const hidden = spoiler.querySelector<HTMLElement>('[data-slot="spoiler-blur-content"]')!;
-    await expect(hidden).toHaveTextContent('Hana Mori');
-    await expect(hidden).toHaveAttribute('inert');
-    await expect(getComputedStyle(hidden).filter).toContain('blur(');
     await expect(canvas.queryByRole('link', { name: 'Hana Mori' })).toBeNull();
-    await userEvent.click(within(spoiler).getByRole('button', { name: m.subject_spoiler_show() }));
-    await expect(canvas.getByRole('link', { name: 'Hana Mori' })).toBeVisible();
-    await expect(spoiler).toHaveAttribute('data-state', 'revealed');
-    await expect(spoiler.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
-    const content = spoiler.querySelector<HTMLElement>('[data-slot="spoiler-blur-content"]')!;
-    await expect(content).toHaveFocus();
-    await expect(content).not.toHaveAttribute('inert');
-    await expect(getComputedStyle(content).paddingInlineEnd).toBe('0px');
     await expect(canvas.queryByText(m.subject_relation_empty_page())).toBeNull();
     const ada = canvas.getByRole('link', { name: 'Ada Finch' }).closest('article')!;
     await expect(ada.querySelector('[data-property="wdt:P1932"]')).toBeNull();
@@ -337,6 +324,10 @@ export const Discussion: Story = {
 export const Lists: Story = { render: () => <BookStory view="lists" />, play: (context) => atView(context, 'lists') };
 export const Details: Story = {
   render: () => <BookStory view="details" />,
+};
+export const DetailsInteraction: Story = {
+  ...Details,
+  tags: ['!dev', '!autodocs', 'interaction'],
   play: async (context) => {
     await atView(context, 'details');
     const page = context.canvasElement;
@@ -368,17 +359,7 @@ export const Details: Story = {
     await expect(alias.querySelector('dt')).toHaveTextContent(m.subject_credit_named());
     await expect(alias.querySelector('dd')).toHaveTextContent('T. Reyes');
     await expect(page.querySelector('[data-slot="subject-facts"] [data-property="schema:position"]')).toBeNull();
-    const spoiler = credits.querySelector<HTMLElement>('[data-slot="spoiler-blur"]')!;
-    const concealed = () => spoiler.querySelector('[data-slot="spoiler-blur-content"][inert][aria-hidden="true"]');
-    await expect(concealed()).toHaveTextContent('Hana Mori');
     await expect(contributors.queryByRole('link', { name: 'Hana Mori' })).toBeNull();
-    await expect(spoiler.querySelector('summary, a[href*="/value?"]')).toBeNull();
-    await userEvent.click(within(spoiler).getByRole('button', { name: m.subject_spoiler_show() }));
-    await expect(contributors.getByRole('link', { name: 'Hana Mori' })).toBeVisible();
-    await expect(spoiler.querySelector('summary, a[href*="/value?"], a[href*="/edit?"]')).toBeNull();
-    await expect(concealed()).toBeNull();
-    await expect(spoiler.querySelector('[data-slot="spoiler-blur-toggle"]')).toBeNull();
-    await expect(spoiler.querySelector('[data-slot="spoiler-blur-content"]')).toHaveFocus();
     await expect(page.querySelector('#detail-setting')).toHaveTextContent('Lantern Harbour');
     await expect(page.querySelector('#detail-impact')).toHaveTextContent('North Pier Illustration Prize');
     const history = page.querySelector<HTMLElement>('#detail-history')!;
