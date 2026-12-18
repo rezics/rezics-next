@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { createElement } from 'react';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createKernelClient } from '@rezics/client';
@@ -108,17 +108,12 @@ function viewDocument(overview: SubjectPageData, view: Parameters<typeof Subject
   return renderSubject(content, currentHref).then(renderedDocument);
 }
 
-test('publication history links to its own field and Sources selects only the candidate read in Details', async () => {
+test('publication history keeps editing out of the text and only its selected candidate in Sources', async () => {
   const page = await viewDocument(bookShowcasePage(), 'details');
   const history = page.querySelector('#detail-history')!;
   expect(history.textContent).toContain('new foldout map of the harbour');
-  const href = history.querySelector('a[href*="/authored?"]')!.getAttribute('href')!;
-  const params = new URL(href, 'https://site.test').searchParams;
-  expect(params.get('property')).toBe('rezics:history');
-  expect(JSON.parse(params.get('origin')!).returnHref).toBe(overviewHref + '/details#detail-history');
-  const add = page.querySelector('a[href*="property=rezics%3Abackground"]')!;
-  const addParams = new URL(add.getAttribute('href')!, 'https://site.test').searchParams;
-  expect(JSON.parse(addParams.get('origin')!).returnHref).toBe(overviewHref + '/details#detail-creation');
+  expect(page.querySelectorAll('[data-slot="subject-contribute"]')).toHaveLength(1);
+  expect(page.querySelector('[data-slot="subject-encyclopedia"] a[href*="/authored"]')).toBeNull();
   const read = bookSubjectRead(book.id);
   const selected = read.subject.statements['rezics:history']![0]!;
   const other = { ...selected, id: bookId(999999) };
@@ -127,6 +122,44 @@ test('publication history links to its own field and Sources selects only the ca
   expect(
     sources.fields.find(({ property }) => property === 'rezics:history')?.facts.map((fact) => fact.statement),
   ).toEqual([selected.id]);
+});
+
+test('Details offers one authored chooser and preserves the reading section through a Realm visit', async () => {
+  const menu = spyOn(await import('@rezics/ui/menu'), 'Menu');
+  try {
+    for (const realm of [undefined, bookRealm]) {
+      const overview = bookShowcasePage(book.id, 'overview', realm ? { realm } : {});
+      const returnHref = `${overviewHref}/details${realm ? `?realm=${realm}` : ''}#detail-history`;
+      menu.mockClear();
+      await renderSubject(frameFor(overview, 'details'), returnHref);
+      const contributions = menu.mock.calls.filter(([props]) => props.title === m.contribute_title());
+      expect(contributions).toHaveLength(1);
+      const entries = contributions[0]![0].entries!;
+      const edits = entries.flatMap((item) =>
+        item.type === 'submenu' && item.label === m.contribute_edit() ? item.entries : [],
+      );
+      const links = edits.flatMap((item) =>
+        item.type === 'link' && item.label === m.authored_title() ? [item.href] : [],
+      );
+      expect(links).toHaveLength(1);
+      const target = new URL(links[0]!, 'https://site.test');
+      expect(target.pathname).toBe(`${overviewHref}/authored`);
+      expect([...target.searchParams.keys()]).toEqual(['origin']);
+      expect(JSON.parse(target.searchParams.get('origin')!)).toEqual({
+        subject: book.id,
+        context: overview.context!.id,
+        ...(realm ? { realm } : {}),
+        locale: 'en',
+        returnHref,
+      });
+      if (realm) {
+        expect(entries).toHaveLength(1);
+        expect(edits).toHaveLength(1);
+      }
+    }
+  } finally {
+    menu.mockRestore();
+  }
 });
 
 test('named book views keep a linked identity without a second directory for the overview tabs', async () => {

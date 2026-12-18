@@ -108,11 +108,12 @@ Storybook includes one-result pages and an illustrative directory of 240 results
 
 ## Browser flow: original licensed catalogue text
 
-From Subject Details, open the authored field chooser or start from Background, History or Cultural
-impact. A section entry opens its own document field. The chooser keeps the synopsis first when one
-is supported. The public return preserves the originating Details page and any selected section.
-A Realm or non-Global reading offers an explicit fresh Global visit that keeps the return address
-and requested field. The editor checks the active Type before offering a proposal. The
+In Details, open **Subject views and actions → Contribute → Edit this subject → Write original text**.
+Choose a field in the editor to add text or propose a revision. The chooser offers every document field
+admitted by the active Type, including empty fields, and keeps the synopsis first when supported.
+Returning restores Details and the selected Background, History or Cultural impact section, even if the
+contributor chose another field. A Realm or non-Global reading offers an explicit fresh Global visit
+that keeps the return address. The
 [section definitions](../packages/definitions/README.md#subject-reading-and-citations) distinguish
 these accounts from a synopsis or a personal review.
 
@@ -209,7 +210,7 @@ a successful local preview or a substitute catalogue mutation.
 
 ## Browser flow: why this value
 
-Each displayed scalar statement offers **Why this value** at the subject’s `/value` route, addressed by the exact
+In Sources, **Why this value** opens the Subject’s `/value` route for a scalar statement, addressed by the exact
 property and statement ID. A fresh, authorized current Subject read establishes its value, selected rank, qualifiers,
 references, actual Context and statement release/revision. The latest subject revision and acceptance alone never
 establish selection. A changed selection, unresolved reading, suppressed field, concealed read, denial and failed read

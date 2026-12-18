@@ -117,6 +117,7 @@ export function EditorialEntry({
   locale,
   context,
   realm,
+  includeDefaultEntries = true,
 }: {
   children: ReactNode;
   id: string;
@@ -124,22 +125,22 @@ export function EditorialEntry({
   locale: string;
   context?: string | undefined;
   realm?: string | undefined;
+  /** Restricted views can offer just the supplied destinations in the shared menu. */
+  includeDefaultEntries?: boolean;
 }) {
   const { state } = useSession();
   const collected = collectEditorialEntries(children);
   const address = { id, label, locale, context, realm };
   const history = catalogueEntries.changes({ id, title: label, locale });
   const showHistory = collected.entries.some((entry) => entry.href === history.href);
-  const entries = [
-    ...collected.entries.filter((entry) => entry.href !== history.href),
-    ...subjectContributionEntries(address),
-  ];
-  entries.push(storyArcEntry({ locale, realm }));
-  entries.push({
-    group: 'edit',
-    label: m.identifiers_title({}, { locale: locale as never }),
-    href: identifierVisitHref({ id, label }, locale, { context, realm }),
-  });
+  const entries = collected.entries.filter((entry) => entry.href !== history.href);
+  if (includeDefaultEntries) {
+    entries.push(...subjectContributionEntries(address), storyArcEntry({ locale, realm }), {
+      group: 'edit',
+      label: m.identifiers_title({}, { locale: locale as never }),
+      href: identifierVisitHref({ id, label }, locale, { context, realm }),
+    });
+  }
   const o = { locale: locale as never };
   return (
     <>

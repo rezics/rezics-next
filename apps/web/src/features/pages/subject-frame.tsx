@@ -14,6 +14,7 @@ import { SubjectFactsEntry } from '../catalogue/subject-facts-entry';
 import { SubjectChangesLink } from '../catalogue/subject-changes-link';
 import { CreateSubjectEntry } from '../catalogue/create-subject-entry';
 import { AuthoredFieldEntry } from '../catalogue/authored-field-entry';
+import { encyclopediaFieldForFragment } from '../catalogue/encyclopedia-sections';
 import { SubjectTermsEntry } from '../catalogue/subject-terms-entry';
 import { WorkPartsEntry } from '../catalogue/work-parts-entry';
 import { PublicationEditorEntry } from '../catalogue/publication-editor-entry';
@@ -51,7 +52,7 @@ import { m } from '../../paraglide/messages.js';
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
 import { defaultReader, type Reader } from '../../subject/reader';
-import { subjectHref } from '../../subject/subject-href';
+import { keepSearch, subjectHref } from '../../subject/subject-href';
 import { linkClass, linkColor, isRecord, PlainLink, type PageLink } from './shared';
 import { SubjectPage } from './subject';
 import { DetailContext } from './subject-encyclopedia';
@@ -156,15 +157,18 @@ export function SubjectFrame({
         returnHref: `${termsReturn.pathname}${termsReturn.search}${termsReturn.hash}`,
       }
     : undefined;
+  const detailFragment = view === 'details' ? keepSearch('', '', location.hash) : '';
+  const authoredReturn = contextHref(view === 'details' ? `${base}/details` : base, realm);
   const authoredOrigin: AuthoredPublicOrigin | undefined = observedContext
     ? {
         subject: frame.id,
         context: observedContext,
         ...(realm ? { realm } : {}),
         locale,
-        returnHref: contextHref(view === 'details' ? `${base}/details` : base, realm),
+        returnHref: encyclopediaFieldForFragment(detailFragment) ? authoredReturn + detailFragment : authoredReturn,
       }
     : undefined;
+  const authoredEntry = <AuthoredFieldEntry id={frame.id} title={title} locale={locale} origin={authoredOrigin} />;
   const book = literaryReaderType(frame.type, frame.summary?.types) || isMangaReaderType(frame.type);
   const facts = [typeLabel, frame.date].filter((fact): fact is string => !!fact);
   const libraryActions = library ? (
@@ -310,7 +314,7 @@ export function SubjectFrame({
               {(view === 'characters' || view === 'credits') && frame.type !== 'wd:Q95074' && (
                 <CharacterProfileEntry work={frame.id} locale={locale} />
               )}
-              <AuthoredFieldEntry id={frame.id} title={title} locale={locale} origin={authoredOrigin} />
+              {authoredEntry}
               <SubjectFactsEntry id={frame.id} label={title} locale={locale} origin={factsOrigin} />
               {frame.type === 'schema:Recipe' && <RecipeEditorEntry id={frame.id} label={title} locale={locale} />}
               {isScreenType(frame.type) && <ScreenProfileEntry id={frame.id} label={title} locale={locale} />}
@@ -349,6 +353,20 @@ export function SubjectFrame({
                 <WorkPartsEntry id={frame.id} label={title} locale={locale} context={observedContext} realm={realm} />
               )}
               <SubjectChangesLink id={frame.id} title={title} locale={locale} />
+            </EditorialEntry>
+          </div>
+        )}
+        {realm && view === 'details' && authoredOrigin && (
+          <div data-slot="actions">
+            <EditorialEntry
+              id={frame.id}
+              label={title}
+              locale={locale}
+              context={observedContext}
+              realm={realm}
+              includeDefaultEntries={false}
+            >
+              {authoredEntry}
             </EditorialEntry>
           </div>
         )}
