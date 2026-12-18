@@ -56,6 +56,8 @@ export type ProfileRelationWindow = ProfileRelationPage & {
   /** The exact native composition read bound, before any reader projection. */
   limit?: number;
   caughtUp?: boolean;
+  /** Optional native fields for this exact inverse work membership window. */
+  workReleaseCards?: unknown;
   status?: number;
   valid: boolean;
   count?: Count;
@@ -150,6 +152,9 @@ export function profileRelationWindows(
       property,
       direction,
       rows: admittedRows,
+      ...(direction === 'inverse' && property === 'schema:exampleOfWork' && body?.workReleaseCards
+        ? { workReleaseCards: body.workReleaseCards }
+        : {}),
       ...(borrowedContinuation ? { status: 409 } : result?.status !== undefined ? { status: result.status } : {}),
       valid,
       ...(next ? { next } : {}),

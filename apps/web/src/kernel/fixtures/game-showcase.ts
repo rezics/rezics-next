@@ -744,6 +744,7 @@ export function gameReleaseCard(id: string, locale: string): WorkReleaseCard {
   const read = gameSubjectRead(id, locale);
   const properties = [
     'schema:gamePlatform',
+    'wdt:P437',
     'schema:inLanguage',
     'schema:datePublished',
     'schema:creativeWorkStatus',

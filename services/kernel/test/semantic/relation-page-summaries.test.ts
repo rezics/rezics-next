@@ -381,6 +381,7 @@ test('visitors open a work, compare its editions and keep the same evidence on a
               expect(card.membership).toEqual(page.links[index].assertion);
               expect(card.summary).toEqual(page.links[index].summary);
               expect(card.fields['schema:inLanguage']).toEqual({ state: 'missing' });
+              expect(card.fields['wdt:P437']).toEqual({ state: 'missing' });
             }
           } else expect(page.workReleaseCards).toEqual({ state: 'unavailable' });
           samples.push([opened - start, first - offset, end - opened, observer.records.length - first]);

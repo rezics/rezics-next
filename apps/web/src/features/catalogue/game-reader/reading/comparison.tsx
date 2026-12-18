@@ -1,7 +1,8 @@
 import { ChevronDown } from 'lucide-react';
 import { spoilerLevel } from '../../../pages/shared';
 import { SpoilerGate } from '../../../pages/values';
-import type { SubjectRead } from '@rezics/client';
+import type { SubjectRead, WorkReleaseCardField } from '@rezics/client';
+import type { ReleaseCardFields } from '../../work-release-cards';
 import { m } from '../../../../paraglide/messages.js';
 import type { WorkReadingLink } from '../../work-reading-port';
 import type { GameReaderReady } from '../model';
@@ -14,7 +15,7 @@ type WorkReleaseCardView = Extract<
   NonNullable<GameReaderReady['workReleaseCards']>,
   { state: 'available' }
 >['cards'][number];
-type WorkReleaseCardProperty = keyof WorkReleaseCardView['fields'];
+type WorkReleaseCardProperty = keyof ReleaseCardFields;
 
 /** Comparison cards keep the native inverse-link order of the current bounded release page. */
 export function WorkReleaseComparison({
@@ -39,10 +40,12 @@ export function WorkReleaseComparison({
       { type: item.type, labels: item.label ? { [item.label.language]: item.label.value } : {} },
     ]),
   );
+  const attributes: Record<string, WorkReleaseCardField> = card.fields;
   const groups: { id: string; label: string; properties: WorkReleaseCardProperty[] }[] = [
     { id: 'platform', label: m.game_reader_compare_platform_label({}, o), properties: ['schema:gamePlatform'] },
     { id: 'language', label: m.game_reader_compare_language_label({}, o), properties: ['schema:inLanguage'] },
     { id: 'date', label: m.game_reader_compare_date_label({}, o), properties: ['schema:datePublished'] },
+    { id: 'format', label: m.literary_edition_compare_format({}, o), properties: ['wdt:P437'] },
     {
       id: 'status',
       label: m.game_reader_compare_status_label({}, o),
@@ -54,7 +57,7 @@ export function WorkReleaseComparison({
     { id: 'developer', label: m.game_reader_compare_developer_label({}, o), properties: ['wdt:P178'] },
   ];
   const preview = groups.slice(0, 3).flatMap(({ id, label, properties }) => {
-    const field = card.fields[properties[0]!];
+    const field = attributes[properties[0]!]!;
     if (field.state !== 'available') return [];
     const statements = field.statements.filter((statement) => spoilerLevel(statement) <= spoiler);
     return statements.length ? [{ id, label, statements }] : [];
@@ -96,7 +99,7 @@ export function WorkReleaseComparison({
         </NativeDisclosureSummary>
         <FactRows className="border-y border-border [&_a]:px-0">
           {groups.map((group) => {
-            const fields = group.properties.map((property) => card.fields[property]);
+            const fields = group.properties.map((property) => attributes[property]!);
             const available = fields.filter((field) => field.state === 'available');
             const states = [
               ...new Set(

@@ -6,14 +6,14 @@ page ceiling remains `20 × 128 KiB + 64 KiB`. Cold or dirty link projections al
 the read path does not trigger repair.
 
 Let `M` be the supplied membership rows (`M ≤ 20`), `D` the distinct disclosed release Subjects, `H` their distinct
-home partitions, `A` the admitted fields from the 12-property allowlist, `S` the scalar field slots, `Q` the admitted
+home partitions, `A` the admitted fields from the 13-property allowlist, `S` the scalar field slots, `Q` the admitted
 relation slots, `R` the selected relation candidate keys returned for those slots, and `T` the distinct item-valued
 targets in the admitted statements. From actual disclosed keys, `S ≤ D × A`, each relation slot reads at most 33
 rows to detect overflow, and `R ≤ 32 × Q`; the relation key batch count is `ceil(R / 500)`. Summary batches and
 transactions are `ceil(T / 256)`. The producer reads only those page and field keys. It does not issue a full Subject
 read per release, search the catalogue, or walk statement history.
 
-The fixed allowlist covers platform, language, release date/status, age, publisher, producer and developer. The
+The fixed allowlist covers platform, distribution format, language, release date/status, age, publisher, producer and developer. The
 producer opens one local read transaction and routes its keyed field reads to `H` release homes; transaction controls
 remain constant per producer invocation, with no transaction per field or release. Each scalar
 `(release, property)` slot uses the native effective-selection resolver: compact access examines at most 33 fact-log
@@ -49,7 +49,7 @@ assertion; defer execution under the source-only attempt policy.
 
 ### Scalar source-fence addition
 
-For `S` selected scalar statement rows, where `S ≤ 20 × 12 × 32 = 7,680`, exact provenance is read with
+For `S` selected scalar statement rows, where `S ≤ 20 × 13 × 32 = 8,320`, exact provenance is read with
 `candidateSources` in batches of at most 256 per edition-home partition. The query count is
 `Σ ceil(Sₕ / 256)` across addressed edition homes, with at most 20 homes; existing partition bindings are reused.
 Valid imported Source tuples are deduplicated

@@ -1,0 +1,198 @@
+import { useId, useMemo, useState } from 'react';
+import type { WorkReleaseCardField } from '@rezics/client';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Input } from '@rezics/ui/shadcn/input';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import { m } from '../../paraglide/messages.js';
+import { languageName } from '../../subject/language';
+import { timePresentation } from '../../subject/time-presentation';
+import { spoilerLevel } from '../pages/shared';
+import { admitWorkReleaseCards } from './work-release-cards';
+
+const properties = [
+  'schema:inLanguage',
+  'wdt:P437',
+  'schema:gamePlatform',
+  'schema:datePublished',
+  'schema:publisher',
+] as const;
+type Property = (typeof properties)[number];
+type Attribute = { value: string; label: string; lang?: string };
+type Attributes = Partial<Record<Property, Attribute[]>>;
+type Filters = Partial<Record<Property, string>>;
+
+type Edition = {
+  id: string;
+  statement?: string | { id: string } | undefined;
+  label: { text: string };
+  gated?: boolean;
+};
+
+function key(row: Edition) {
+  return `${row.id}:${typeof row.statement === 'string' ? row.statement : row.statement?.id}`;
+}
+
+/** Every option comes from a selected field of this membership, never the title's language or the work date. */
+function attributes(fields: Record<string, WorkReleaseCardField>, locale: string, level: number): Attributes {
+  const result: Attributes = {};
+  for (const property of properties) {
+    const field = fields[property];
+    if (field?.state !== 'available') continue;
+    const values = new Map<string, Attribute>();
+    for (const statement of field.statements) {
+      if (statement.rank === 'deprecated' || statement.value.type !== 'value' || spoilerLevel(statement) > level)
+        continue;
+      const type = statement.property.data_type;
+      const content = statement.value.content;
+      if (property === 'schema:datePublished') {
+        if (type !== 'time') continue;
+        const date = timePresentation(content, locale);
+        const year = date.state === 'supported' && date.structuredDate?.split('-')[0];
+        if (year) values.set(year, { value: year, label: year });
+      } else if (typeof content === 'string') {
+        if (property === 'schema:inLanguage') {
+          const label = type === 'string' && languageName(content, locale);
+          if (label) values.set(content, { value: content, label });
+        } else if (type === 'wikibase-item' && Object.hasOwn(field.related, content)) {
+          const target = field.related[content];
+          if (target?.id === content && target.label?.value.trim())
+            values.set(content, { value: content, label: target.label.value, lang: target.label.language });
+        }
+      }
+    }
+    if (values.size) result[property] = [...values.values()];
+  }
+  return result;
+}
+
+function EditionFilter({
+  label,
+  options,
+  value,
+  change,
+}: {
+  label: string;
+  options: Attribute[];
+  value: string;
+  change: (value: string) => void;
+}) {
+  const id = useId();
+  return (
+    <Field className="min-w-0 gap-1">
+      <FieldLabel htmlFor={id} className="text-xs text-muted-foreground">
+        {label}
+      </FieldLabel>
+      <Select value={value} items={options} onValueChange={(next) => change(next ?? '')}>
+        <SelectTrigger id={id} aria-label={label} className="w-full min-w-0">
+          <SelectValue className="min-w-0 truncate" />
+        </SelectTrigger>
+        <SelectContent align="start" alignItemWithTrigger={false}>
+          <SelectGroup>
+            {options.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                <bdi lang={option.lang} className="wrap-anywhere">
+                  {option.label}
+                </bdi>
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+}
+
+type Source = { work: string; rows: readonly unknown[]; cards: unknown; items: readonly Edition[] };
+
+/** Mounted within one authorized stream window. Filtering never advances a cursor or requests another page. */
+export function useEditionFilters(source: Source | undefined, locale: string, level: number) {
+  const [filters, setFilters] = useState<Filters>({});
+  const [title, setTitle] = useState('');
+  const o = { locale: locale as never };
+  const cards = useMemo(() => {
+    const byMembership = new Map<string, Attributes>();
+    if (!source?.cards) return byMembership;
+    const read = admitWorkReleaseCards(source.cards, source.rows, source.work);
+    if (read.state === 'available') {
+      for (const card of read.cards) {
+        if (spoilerLevel(card.membership) <= level)
+          byMembership.set(`${card.subject}:${card.membership.id}`, attributes(card.fields, locale, level));
+      }
+    }
+    return byMembership;
+  }, [source?.cards, source?.rows, source?.work, locale, level]);
+  const values = (item: Edition, property: Property) => (item.gated ? undefined : cards.get(key(item))?.[property]);
+  const notes = (item: Edition) =>
+    properties.flatMap((property) => values(item, property)?.map(({ label }) => label) ?? []);
+  const query = title.trim().toLocaleLowerCase(locale);
+  const active = properties.filter((property) => !!filters[property]);
+  const filtered = !!query || active.length > 0;
+  const matches = (item: Edition) =>
+    !filtered ||
+    (!item.gated &&
+      (!query || item.label.text.toLocaleLowerCase(locale).includes(query)) &&
+      active.every((property) => values(item, property)?.some(({ value }) => value === filters[property])));
+  const items = source?.items ?? [];
+  if (items.length < 2) return { controls: null, matches: () => true, notes, selectionKey: '' };
+
+  const labels: Record<Property, string> = {
+    'schema:inLanguage': m.catalogue_file_language({}, o),
+    'schema:datePublished': m.correction_year({}, o),
+    'schema:publisher': m.release_search_publisher({}, o),
+    'wdt:P437': m.literary_edition_compare_format({}, o),
+    'schema:gamePlatform': m.game_reader_compare_platform_label({}, o),
+  };
+  const controls = (
+    <fieldset className="min-w-0 space-y-3" data-slot="edition-page-filters">
+      <legend className="sr-only">{m.favorites_filter_page({}, o)}</legend>
+      <Input
+        aria-label={m.thread_saved_discussions_search({}, o)}
+        placeholder={m.thread_saved_discussions_search({}, o)}
+        type="search"
+        value={title}
+        onChange={(event) => setTitle(event.currentTarget.value)}
+      />
+      <div className="grid min-w-0 grid-cols-2 gap-3 empty:hidden sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
+        {properties.map((property) => {
+          const distinct = new Map<string, Attribute>();
+          for (const item of items)
+            for (const option of values(item, property) ?? []) distinct.set(option.value, option);
+          if (!distinct.size || (distinct.size === 1 && items.every((item) => values(item, property)?.length)))
+            return null;
+          const options = [...distinct.values()].sort((left, right) =>
+            property === 'schema:datePublished'
+              ? Number(right.value) - Number(left.value)
+              : left.label.localeCompare(right.label, locale),
+          );
+          return (
+            <EditionFilter
+              key={property}
+              label={labels[property]}
+              options={[{ value: '', label: m.library_state_all({}, o) }, ...options]}
+              value={filters[property] ?? ''}
+              change={(value) => setFilters((previous) => ({ ...previous, [property]: value }))}
+            />
+          );
+        })}
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+        <p role="status">{m.favorites_filter_count({ shown: items.filter(matches).length, total: items.length }, o)}</p>
+        <Button
+          className="ui-control-sm"
+          size="sm"
+          variant="ghost"
+          type="button"
+          disabled={!filtered}
+          onClick={() => {
+            setTitle('');
+            setFilters({});
+          }}
+        >
+          {m.favorites_filter_clear({}, o)}
+        </Button>
+      </div>
+    </fieldset>
+  );
+  return { controls, matches, notes, selectionKey: JSON.stringify([query, filters]) };
+}

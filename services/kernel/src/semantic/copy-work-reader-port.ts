@@ -227,6 +227,7 @@ export const workReleaseCardLimit = 20;
 export const workReleaseCardFieldLimit = 32;
 export const workReleaseCardProperties = [
   'schema:gamePlatform',
+  'wdt:P437',
   'schema:inLanguage',
   'schema:datePublished',
   'schema:creativeWorkStatus',
