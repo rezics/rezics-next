@@ -152,6 +152,7 @@ test('FULL kind pages keep a fixed whole-request cost as matching and nonmatchin
     let previous = 0;
     const samples: GrowthSample[] = [];
     const maximumSamples: GrowthSample[] = [];
+    const emptyAccountSamples: GrowthSample[] = [];
     for (const scale of [64, 512, 4096]) {
       await database!.admin.query(
         `INSERT INTO library.follow
@@ -184,6 +185,14 @@ test('FULL kind pages keep a fixed whole-request cost as matching and nonmatchin
         return body;
       });
       maximumSamples.push({ scale, cost: maximum.cost });
+      if (kind === 'subject') {
+        const empty = await measure(database!, async () => {
+          const response = await request('GET', '/v1/follows?targetType=subject&accountKind=actor');
+          expect(response.status).toBe(200);
+          expect(await response.json()).toEqual({ follows: [], next: null });
+        });
+        emptyAccountSamples.push({ scale, cost: empty.cost });
+      }
       const deep = await request(
         'GET',
         `/v1/follows?targetType=subject&limit=100&cursor=${encodeURIComponent(maximum.value.next)}`,
@@ -200,6 +209,8 @@ test('FULL kind pages keep a fixed whole-request cost as matching and nonmatchin
     }
     assertGrowth(samples, { rows: 'constant', blocks: 'logarithmic', statements: 'constant' });
     assertGrowth(maximumSamples, { rows: 'constant', blocks: 'logarithmic', statements: 'constant' });
+    if (kind === 'subject')
+      assertGrowth(emptyAccountSamples, { rows: 'constant', blocks: 'logarithmic', statements: 'constant' });
     await database!.admin.query(
       'DELETE FROM library.follow WHERE route = $1 AND account_id = $2 AND target_id::text LIKE $3',
       [route, accountId, `${prefix}-%`],
@@ -341,6 +352,7 @@ test('FULL kind pages keep a fixed whole-request cost as matching and nonmatchin
             route,
             account_id: accountId,
             target_type: kind === 'empty' ? 'realm' : 'subject',
+            account_kind: '',
             has_target_type: true,
             after_updated_at: kind === 'deep' ? '2099-01-01T00:00:00.000Z' : '2026-01-01T00:00:00.000Z',
             after_target_id:
@@ -445,6 +457,7 @@ test('FULL kind pages keep a fixed whole-request cost as matching and nonmatchin
     route,
     account_id: accountId,
     target_type: 'subject',
+    account_kind: '',
     has_target_type: true,
     after_updated_at: '2026-01-01T00:00:00.000Z',
     after_target_id: '00000000-0000-0000-0000-000000000000',
@@ -455,6 +468,7 @@ test('FULL kind pages keep a fixed whole-request cost as matching and nonmatchin
     route,
     account_id: accountId,
     target_type: 'subject',
+    account_kind: '',
     has_target_type: true,
     after_updated_at: '2099-01-01T00:00:00.000Z',
     after_target_id: fixtureId('40000000', route, 100),

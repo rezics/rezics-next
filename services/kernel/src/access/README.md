@@ -2774,6 +2774,17 @@ label, and the native account fence suppresses the association immediately.
   the 100 requested ids fixed (seed thousands of accounts before scale 1 and analyze); constant rows and statements,
   logarithmic buffers.
 
+### Followed account attribution
+
+`readFollowAgentAttributions` accepts at most 100 terminal Subject IDs admitted by Library. It checks the
+Semantic backlink and deterministic account agent ID. A verified catalogue Subject also requires the exact
+verification receipt on both the agent page and the account. Only an active, unfenced account supplies the
+current ID, kind and display name. Missing, suspended, fenced or deleted bindings supply no live attribution.
+
+The read groups graph probes by partition and account probes by route. Each input needs at most one link,
+one verification page and one keyed account read under the caller's deadline. Library owns the
+[private follow selector and FULL disclosure](../library/README.md#follow-page).
+
 ### Bounded public identity/avatar observation
 
 Decision: the internal observation reader preserves request order and emits one result per admitted duplicate while

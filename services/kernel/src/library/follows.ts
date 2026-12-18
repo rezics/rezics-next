@@ -21,7 +21,8 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { readCollection } from './collection-store.ts';
 import { createLibraryCommandRunner } from './command-support.ts';
 import { LibraryNotFoundError, workStepDeadline } from './collection-command-work.ts';
-import type { Follow, FollowPageCursor, FollowTargetType } from './follow-model.ts';
+import type { Follow, FollowAccountKind, FollowPageCursor, FollowSelection, FollowTargetType } from './follow-model.ts';
+import { followAccountKind } from './follow-contribution.ts';
 import { applyFollow, pageFollows, readFollow as readStoredFollow } from './follow-store.ts';
 import { resolveSubject } from './subject-anchor.ts';
 import {
@@ -36,6 +37,7 @@ import { admitPrivateFollowRead, type FollowReadAdmission } from './follow-read-
 const FOLLOW_EVENT = 'com.rezics.library.follow.updated.v1';
 
 export type FollowTarget = { targetId: string; targetType: FollowTargetType };
+type PreparedFollowTarget = FollowTarget & { accountKind?: FollowAccountKind | null };
 
 /** Frozen original command identity. Replay and disclosure keep this frame, never a mutated live actor. */
 export type FollowCommandFrame = Readonly<{
@@ -76,6 +78,7 @@ export type FollowWrite = {
 
 export type LibraryFollow = {
   accountId: string;
+  accountKind: FollowAccountKind | null;
   subjectId: string;
   transactionId: string;
   time: string;
@@ -175,7 +178,7 @@ export function createFollowCommands(config: FollowDeps) {
     target: FollowTarget,
     deadline: number,
     attempt?: CommandAttempt,
-  ): Promise<FollowTarget | null> {
+  ): Promise<PreparedFollowTarget | null> {
     if (target.targetType === 'zone' || target.targetType === 'realm_category') {
       const adapter = config.followTargets?.find((entry) => entry.targetType === target.targetType);
       if (!adapter) return null;
@@ -210,7 +213,9 @@ export function createFollowCommands(config: FollowDeps) {
     }
     if (target.targetType === 'subject') {
       const resolved = await resolveSubject({ pool, access }, actor, target.targetId, time, context);
-      return resolved ? target : null;
+      if (!resolved) return null;
+      if (!attempt) return target;
+      return { ...target, accountKind: await followAccountKind(pool, resolved.subjectId, deadline) };
     }
     const collection = await withConnection(pool, (client) =>
       readCollection(deadlineClient(client, deadline), route, target.targetId),
@@ -228,7 +233,7 @@ export function createFollowCommands(config: FollowDeps) {
     input: FollowTarget | string,
     deadline: number,
     attempt?: CommandAttempt,
-  ): Promise<FollowTarget> {
+  ): Promise<PreparedFollowTarget> {
     const candidates: FollowTarget[] =
       typeof input === 'string'
         ? (['collection', 'subject', 'realm', 'zone', 'realm_category'] as const).map((targetType) => ({
@@ -283,7 +288,7 @@ export function createFollowCommands(config: FollowDeps) {
     // Production Access binds identity by reference. The frozen frame is command
     // identity only; Access admission and target reads keep the verified actor.
     const existing = await load(frame.accountId, frame.targetId, frame.deadline);
-    const target = Object.freeze(
+    const target: Readonly<PreparedFollowTarget> = Object.freeze(
       existing
         ? { targetId: existing.targetId, targetType: existing.targetType }
         : typeof input === 'string'
@@ -325,6 +330,7 @@ export function createFollowCommands(config: FollowDeps) {
               accountId: frame.accountId,
               targetId: frame.targetId,
               targetType: stored?.targetType ?? prepared.target.targetType,
+              accountKind: intent === 'follow' ? (prepared.target.accountKind ?? null) : null,
               intent,
               reason: 'explicit',
               transactionId: command.transactionId,
@@ -439,6 +445,7 @@ export function createFollowCommands(config: FollowDeps) {
     const changed = await applyFollow(tx, route, {
       accountId: input.accountId,
       targetId: input.subjectId,
+      accountKind: input.accountKind,
       targetType: 'subject',
       intent: 'implied',
       reason: 'library',
@@ -463,7 +470,7 @@ export function createFollowCommands(config: FollowDeps) {
 
   async function listFollows(
     actor: Actor,
-    page: { cursor: FollowPageCursor | null; limit: number; targetType?: FollowTargetType },
+    { cursor, ...page }: FollowSelection & { cursor: FollowPageCursor | null; limit: number },
     deadline = workStepDeadline(),
     admission?: FollowReadAdmission,
   ): Promise<Follow[]> {
@@ -471,11 +478,7 @@ export function createFollowCommands(config: FollowDeps) {
     const selectedAt = admission ?? (await admitPrivateFollowRead(pool, account, deadline));
     const route = selectedAt.route;
     const rows = await withConnection(pool, (client) =>
-      pageFollows(deadlineClient(client, deadline), route, account.accountId, {
-        after: page.cursor,
-        limit: page.limit,
-        ...(page.targetType === undefined ? {} : { targetType: page.targetType }),
-      }),
+      pageFollows(deadlineClient(client, deadline), route, account.accountId, { ...page, after: cursor }),
     );
     await admitPrivateFollowRead(pool, account, deadline, selectedAt);
     return rows;

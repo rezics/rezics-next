@@ -50,6 +50,7 @@ import type { Entry, EntryState, EntryDeletion } from './entry-model.ts';
 import * as store from './entry-store.ts';
 import entryPage from './entry-store-entry-page.sql';
 import { createFollowCommands } from './follows.ts';
+import { followAccountKind } from './follow-contribution.ts';
 import { resolveSubject } from './subject-anchor.ts';
 import { assertPreProfileLibraryRead, readLibraryProfileSourceObservation } from './profile-source.ts';
 import { hasEntryState } from './profile.ts';
@@ -519,6 +520,8 @@ export function createEntryCommands(config: Dependencies) {
               return {
                 preparedType,
                 source,
+                accountKind:
+                  parsed.state === 'in_progress' ? await followAccountKind(pool, source.subjectId, deadline) : null,
               };
             } catch (error) {
               return { error };
@@ -694,6 +697,7 @@ export function createEntryCommands(config: Dependencies) {
           if (entry.state === 'in_progress') {
             const followed = await follows.followFromLibrary(tx, route, {
               accountId: owner.accountId,
+              accountKind: prepared.accountKind,
               subjectId: entry.subjectId,
               transactionId: command.transactionId,
               time: context.time,

@@ -19,6 +19,8 @@ import { createShelfHeads } from './shelf-heads.ts';
 import { createShelfCounters } from './shelf-counters.ts';
 import { allocateOwnerWriteSeq } from './owner-write-sequence.ts';
 import { createFollowCommands } from './follows.ts';
+import { followAccountKind } from './follow-contribution.ts';
+import type { FollowAccountKind } from './follow-model.ts';
 import placement from './shelf-counter-placement.sql';
 import mutation from './entry-mutation-state.sql';
 import stamp from './entry-owner-write-sequence.sql';
@@ -93,7 +95,11 @@ export async function executeCollectionBulkStatus(
   const requestedState = operation.request.state,
     target = command.target;
   let prepared:
-    | { native: CommandAuthorization; source: Awaited<ReturnType<typeof readLibraryProfileSource>> }
+    | {
+        native: CommandAuthorization;
+        source: Awaited<ReturnType<typeof readLibraryProfileSource>>;
+        accountKind: FollowAccountKind | null;
+      }
     | undefined;
   try {
     const result = await runCommand<AttemptResult>(
@@ -143,7 +149,11 @@ export async function executeCollectionBulkStatus(
               { ...deps, actor, at: attempt.time, deadline: command.deadline },
               target.subjectId,
             );
-            prepared = { native, source };
+            const accountKind =
+              requestedState === 'in_progress' && source?.kind === 'supported'
+                ? await followAccountKind(deps.pool, source.subjectId, command.deadline)
+                : null;
+            prepared = { native, source, accountKind };
             return evidence;
           },
           async authorize(tx, attempt, evidence) {
@@ -225,6 +235,7 @@ export async function executeCollectionBulkStatus(
             if (changed.state === 'in_progress') {
               const followed = await createFollowCommands({ ...deps }).followFromLibrary(client, key.route, {
                 accountId: key.accountId,
+                accountKind: prepared!.accountKind,
                 subjectId: target.subjectId,
                 ...context,
               });

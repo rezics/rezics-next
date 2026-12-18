@@ -238,7 +238,7 @@ the ordinary resolver. Unchanged mutation rolls back, emits no receipt/event and
 Membership preserves trusted original account/space/step and implied intent. Explicit negatives survive implied calls.
 
 Private reads retain mounted Authentication admission. First fetch is `min(100,size+1)` with a separate one-row probe
-at size 100. Both indexed cursor arms charge discarded occurrences. Seals retain operation, owner, kind/all, following
+at size 100. Both indexed cursor arms charge discarded occurrences. Seals retain operation, owner, target and account selectors, following
 state and native epoch; frontiers retain raw updatedAt/targetId. BASIC adds no disclosure. FULL composes native
 summaries, indexed active-label fallback and Community actions; repeated original/current disclosure withholds a
 changed source. Serialization never refunds hidden work.
@@ -254,8 +254,12 @@ Decision: complete the served native Follow journey and independently scaled who
 increment; retain native/browser execution and capability promotion for the post-integration controller check.
 Point FULL response composition also preserves this gate: agent contribution attribution is added only when the
 FULL target survived the current-Source disclosure. If the embedded target is withheld, the point route skips the
-attribution lookup and cannot replace `target: null` with the contributor identity. The list response declares only
-the native target-summary shape; callable point recovery retains its separate contribution-attribution shape.
+attribution lookup and cannot replace `target: null` with the contributor identity. Ordinary lists keep the
+native target summary. The account selector seeks a partial index of live Subject edges by account kind before
+either cursor branch applies its limit. Account-filtered FULL pages read at most 100 distinct admitted terminal
+IDs through [Access](../access/README.md#followed-account-attribution) before final owner admission. Preparation
+of a live Subject follow uses the same bounded observation for one terminal key. No profile fields enter the
+private index. A missing current account attribution leaves the selected row unavailable.
 
 `test/library/following-kind-growth.test.ts` keeps the selected 102 Subject follows fixed. It measures first FULL
 pages, the FULL continuation after the first 100, empty Space exhaustion, and denied list admission while unrelated

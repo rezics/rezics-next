@@ -23,7 +23,12 @@ import { installResourceRoleCatalogue, resourceRoleCatalogue } from '../resource
 import { readPublicViews } from '../public-views.ts';
 import { readMembershipRouteKey, readMembershipWorkConfig } from '../membership-work-config.ts';
 import { isAccessWorkDispatch } from '../work.ts';
-import { agentContributionAttribution, contributionDeleted, readContributionAttributions } from '../public-identity.ts';
+import {
+  agentContributionAttribution,
+  contributionDeleted,
+  readContributionAttributions,
+  readFollowAgentAttributions,
+} from '../public-identity.ts';
 import {
   collectionAuthorizationPreparationWork,
   collectionMutationIsConcealed,
@@ -81,6 +86,7 @@ export function createLibraryAccessPorts(): LibraryAccessPorts {
     contributionDeleted,
     readContributionAttributions,
     agentContributionAttribution,
+    readFollowAgentAttributions,
     creationDeclares,
     specializeCollectionList,
     collectionAuthorizationPreparationWork,

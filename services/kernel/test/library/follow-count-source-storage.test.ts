@@ -101,7 +101,7 @@ test('actual native follow writers atomically retain per-original source replace
   const response = await fixture.send('owner', 'PUT', `/v1/follows/${first}`, undefined, key);
   expect(response.status).toBe(200);
   const body = await response.json();
-  expect(Object.keys(body.follow).sort()).toEqual(['reason', 'state', 'targetId', 'targetType', 'updatedAt']);
+  expect(Object.keys(body.follow).sort()).toEqual(['ownerId', 'reason', 'state', 'targetId', 'targetType', 'updatedAt']);
   const initial = await inspect();
   live(initial, 1);
   expect(source(initial, first)).toMatchObject({ revision: '1', source_following: true, desired_eligible: true });
@@ -208,6 +208,7 @@ async function primitive<T>(body: (client: PoolClient, schema: string) => Promis
       new URL('../../db/library/migrations/20261025164145_library_follows.sql', import.meta.url),
     ).text();
     await client.query(original.replaceAll('library', schema));
+    await client.query(`ALTER TABLE ${schema}.follow ADD COLUMN target_account_kind text`);
     return await body(client, schema);
   } finally {
     await client.query('ROLLBACK');
@@ -233,6 +234,7 @@ test('primitive-only old prepared source SQL cutover retains incomplete legacy c
         account_id: account,
         target_id: target,
         target_type: 'subject',
+        account_kind: '',
         state: intent === 'follow' ? 'following' : 'unfollowed',
         reason: 'explicit',
         time: '2026-10-01T00:00:00Z',

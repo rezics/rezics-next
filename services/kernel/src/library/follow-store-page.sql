@@ -1,6 +1,7 @@
-WITH args AS (
+WITH args AS NOT MATERIALIZED (
   SELECT :account_id::uuid AS account_id,
          :target_type::text AS target_type,
+         :account_kind::text AS account_kind,
          :has_target_type::boolean AS has_target_type,
          :after_updated_at::timestamptz AS after_updated_at,
          :after_target_id::uuid AS after_target_id,
@@ -21,6 +22,7 @@ scoped AS NOT MATERIALIZED (
   CROSS JOIN args
   WHERE follow.route = :route::integer
     AND (NOT args.has_target_type OR follow.target_type = args.target_type)
+    AND (args.account_kind = '' OR follow.target_account_kind = args.account_kind)
 ),
 candidates AS (
 (

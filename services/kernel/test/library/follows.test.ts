@@ -211,6 +211,7 @@ async function libraryFollow(subjectId: string) {
   try {
     await client.query('BEGIN');
     const event = await followCommands.followFromLibrary(client, ownerRoute, {
+      accountKind: null,
       accountId: owner.accountId,
       subjectId,
       transactionId: newId(ownerRoute),

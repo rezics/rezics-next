@@ -32,6 +32,10 @@ version and `sidebar` together. A null layout selects the site's defaults. The s
 validator runs on both sides. Replace the layout through the preference PATCH with `expectedVersion`, a
 `sidebar` value and an idempotency key. Other preferences stay unchanged.
 
+`client.follows.get` accepts `targetType: 'subject'` and an optional `accountKind` of `'actor'` or
+`'organization'`. Use the same selector on continuation. A filtered FULL page uses the point read's live
+account attribution or a null target. Keep `targetId` as the followed Subject for navigation and removal.
+
 Use `client.atlases` for publications and `client.accounts({ accountId })['application-data'].atlas.exploration`
 for the account's private journal. Both use the mounted Kernel declarations and shared document types.
 See [World atlases](../../docs/atlas.md).

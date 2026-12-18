@@ -402,6 +402,19 @@ type DefinitionImportRoutes = {
 };
 type InstalledDefinitionRoutes = SharedRoutes<Routes['definitions'] & DefinitionImportRoutes, Routes['definitions']>;
 
+/** The two Follow reads share their FULL edge schema. Account filters use the live attribution kind. */
+type FollowList = Routes['follows']['get'];
+type FollowEdge = Routes['follows'][':targetId']['get']['response'][200]['follow'];
+type FollowAccountKind = Extract<FollowEdge['target'], { kind: string }>['kind'];
+type FollowRoutes = Omit<Routes['follows'], 'get'> & {
+  get: Omit<FollowList, 'query' | 'response'> & {
+    query: FollowList['query'] & { accountKind?: FollowAccountKind };
+    response: Omit<FollowList['response'], 200> & {
+      200: Omit<FollowList['response'][200], 'follows'> & { follows: FollowEdge[] };
+    };
+  };
+};
+
 // Eden derives the wire client from `~Routes`; the remaining Elysia generics
 // describe server composition and are not part of the client's type surface.
 type ClientApp = Elysia<
@@ -415,6 +428,7 @@ type ClientApp = Elysia<
       ? Omit<
           Routes,
           | 'copies'
+          | 'follows'
           | 'conversations'
           | 'launcher'
           | 'subjects'
@@ -428,6 +442,7 @@ type ClientApp = Elysia<
           | 'realms'
         > & {
           copies: import('./copy-contracts.ts').CopyRoutes<Routes['copies']>;
+          follows: FollowRoutes;
           launcher: LauncherRegistryRoutes<Routes['launcher']>;
           subjects: SubjectRoutes;
           conversations: ConversationRoutes;
