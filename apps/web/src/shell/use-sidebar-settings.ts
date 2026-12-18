@@ -38,7 +38,7 @@ export function useSidebarSettings(origin: ReturnType<typeof useReaderCurrentOri
   const settings = sidebarSettings(snapshot?.settings ?? null);
   const csrfToken = session.csrfToken;
   const save =
-    snapshot && csrfToken && subject
+    snapshot?.editable && csrfToken && subject
       ? async (next: SidebarSettings) => {
           if (inFlight.current === lifetime || !origin.current(0) || origin.credential(0) !== csrfToken) return false;
           const references = new Set(
@@ -82,6 +82,7 @@ export function useSidebarSettings(origin: ReturnType<typeof useReaderCurrentOri
     settings,
     busy,
     ...(save ? { save } : {}),
+    pending: enabled && prefs.isPending,
     failed: enabled && prefs.isError,
     retry: () => void prefs.refetch(),
   };

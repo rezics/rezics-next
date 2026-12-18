@@ -64,22 +64,21 @@ function BrowseSection({
   context: NavigationVisit;
   personal: boolean;
 }) {
-  const { settings, save, busy } = useContext(SidebarContext);
+  const { settings } = useContext(SidebarContext);
+  const [more, setMore] = useState(false);
+  const compact = section.limit > 0 && items.length > section.limit;
+  const rows = compact && !more ? items.slice(0, section.limit) : items;
   const { open, toggle } = useContext(DisclosureContext);
   const kind = subscription(section.id);
   const inventory = section.id === 'owned' ? '/my/zones' : section.id === 'joined' ? '/realms' : undefined;
-  const all =
+  const filter = personal ? kind : undefined;
+  const allPath =
     inventory ??
-    (kind &&
-      (personal
-        ? `/library/following?kind=${kind}`
-        : kind === 'zone' || kind === 'realm'
-          ? publicDirectory(kind, settings)
-          : undefined));
+    (filter ? '/library/following' : kind === 'zone' || kind === 'realm' ? publicDirectory(kind, settings) : undefined);
   const active =
-    all &&
-    navigationPathMatches(context, all, 'exact') &&
-    (inventory || !personal || new URLSearchParams(context.searchStr).get('kind') === kind);
+    allPath &&
+    navigationPathMatches(context, allPath, 'exact') &&
+    (!filter || new URLSearchParams(context.searchStr).get('kind') === filter);
   const expanded = open[section.id] ?? !section.collapsed;
   return (
     <details
@@ -90,11 +89,6 @@ function BrowseSection({
         const next = event.currentTarget.open;
         if (next === expanded) return;
         toggle?.(section.id, next);
-        if (save && !busy)
-          void save({
-            ...settings,
-            sections: settings.sections.map((s) => (s.id === section.id ? { ...s, collapsed: !next } : s)),
-          });
       }}
     >
       <summary
@@ -104,10 +98,12 @@ function BrowseSection({
         <ChevronDown aria-hidden className="size-4 shrink-0 -rotate-90 group-open/browse:rotate-0" />
       </summary>
       <ul className="grid min-w-0 gap-0.5 ps-2">
-        {all && (
+        {allPath && (
           <li>
             <ShellPathLink
-              href={`/${context.locale}${all}`}
+              path={allPath}
+              search={filter ? { kind: filter } : undefined}
+              href={`/${context.locale}${allPath}${filter ? '?kind=' + filter : ''}`}
               className={shellNavigationLinkClass}
               aria-current={active ? 'page' : undefined}
             >
@@ -118,7 +114,7 @@ function BrowseSection({
             </ShellPathLink>
           </li>
         )}
-        {items.map((item) => (
+        {rows.map((item) => (
           <li key={itemKey(item)} className="group/item flex min-w-0 items-center">
             <ShellPathLink
               path={/[?#]/.test(item.path) ? undefined : item.path}
@@ -152,6 +148,18 @@ function BrowseSection({
             )}
           </li>
         ))}
+        {compact && (
+          <li>
+            <button
+              type="button"
+              aria-expanded={more}
+              onClick={() => setMore(!more)}
+              className={`${shellNavigationLinkClass} w-full text-muted-foreground`}
+            >
+              {more ? m.disclosure_show_less() : m.disclosure_show_more()}
+            </button>
+          </li>
+        )}
       </ul>
     </details>
   );
@@ -188,7 +196,7 @@ export function SideNav({
           const selected =
             section.limit === 0
               ? rows.filter((row) => section.items.includes(itemKey(row)) || settings.favorites.includes(itemKey(row)))
-              : rows.slice(0, section.limit);
+              : rows;
           return (
             <BrowseSection
               key={section.id}
@@ -209,7 +217,7 @@ export function SideNav({
   );
 }
 
-const operations = ['follow.list', 'follow.get'] as const;
+const operations = ['follow.list', 'follow.get', 'collection.get'] as const;
 function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
   const locale = getLocale();
   const { pathname, searchStr } = useLocation();
@@ -226,13 +234,13 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
   const { settings } = controller;
   const types = settings.sections.flatMap((s) => {
     const kind = subscription(s.id);
-    return s.visible && kind ? [kind] : [];
+    return s.visible && kind && (kind !== 'collection' || origin.allowed[2]) ? [kind] : [];
   });
-  const base = [...shellFollowingQueryKey(origin.subject), locale, origin.lifetime(0)];
+  const base = [...shellFollowingQueryKey(origin.subject), locale, origin.lifetime(0), origin.lifetime(2)];
   const read = useQuery(
     {
       queryKey: [...base, types],
-      enabled: enabled && types.length > 0,
+      enabled: enabled && !controller.pending && types.length > 0,
       queryFn: async ({ signal }) => {
         const { readShellCommunities } = await import('./community-navigation-actions');
         signal.throwIfAborted();
@@ -272,7 +280,11 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
   const selected = [
     ...new Set(
       [...settings.favorites, ...settings.sections.filter((s) => s.visible).flatMap((s) => s.items)].flatMap((key) => {
-        const match = /^(?:zone|realm|actor|organization|subject|collection):([0-9a-f-]{36})$/i.exec(key);
+        if (key.startsWith('collection:') && !origin.allowed[2]) return [];
+        const match =
+          /^(?:zone|realm|actor|organization|subject|collection):([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.exec(
+            key,
+          );
         return match?.[1] && !first.some((item) => itemKey(item) === key) ? [match[1]] : [];
       }),
     ),
@@ -309,11 +321,14 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
         item,
       ]),
     ).values(),
-  ];
+  ].filter((item) => item.kind !== 'collection' || origin.current(2));
+  const links = settings.sections
+    .filter((s) => s.visible && s.id.startsWith('custom:'))
+    .flatMap((section) => sectionItems(section, settings, items, []).filter((item) => item.kind === 'link'));
   const recent = useRecentItems(
     visible && settings.sections.some((s) => s.visible && s.id === 'recent') ? origin.lifetime(0) : '',
     pathname,
-    items,
+    [...items, ...links],
   );
   const sources = (['owned', 'joined', 'updates'] as const).filter((id) =>
     settings.sections.some((s) => s.id === id && s.visible),
@@ -330,7 +345,7 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
           const result = await readDynamicSection({ data: source, signal });
           if (!origin.current(0) || !result || result.subject !== origin.subject || result.locale !== locale)
             throw new Error('Sidebar unavailable');
-          return result.items;
+          return result.items.filter((item) => !item.path.startsWith('/collections/') || origin.current(2));
         },
         staleTime: 60_000,
         gcTime: 0,
@@ -339,8 +354,10 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
     },
     origin.client,
   );
-  const dynamic = visible
-    ? Object.fromEntries(sources.map((source, index) => [source, windows[index]?.data ?? []]))
+  const dynamic: Record<string, ShellCommunity[]> = visible
+    ? Object.fromEntries(
+        sources.map((source, index) => [source, windows[index]?.isSuccess ? (windows[index]?.data ?? []) : []]),
+      )
     : {};
   const communities = (
     <>
@@ -367,7 +384,17 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
   );
   return (
     <SidebarContext value={controller}>
-      <SharedDisclosure scope={origin.lifetime(0) + JSON.stringify(settings.sections.map((s) => [s.id, s.collapsed]))}>
+      <SharedDisclosure
+        scope={
+          origin.lifetime(0) +
+          JSON.stringify(
+            settings.sections
+              .filter((s) => s.collapsed)
+              .map((s) => s.id)
+              .sort(),
+          )
+        }
+      >
         <CommunitiesContext value={communities}>{children}</CommunitiesContext>
       </SharedDisclosure>
     </SidebarContext>
@@ -377,7 +404,9 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
 /** Keep only session-local references. A withdrawn shortcut immediately loses its label and destination. */
 function useRecentItems(reader: string, pathname: string, items: ShellCommunity[]) {
   const [history, setHistory] = useState({ reader, keys: [] as string[] });
-  const current = items.find((item) => navigationPathMatches({ locale: getLocale(), pathname }, item.path, 'prefix'));
+  const current = items.find((item) =>
+    navigationPathMatches({ locale: getLocale(), pathname }, item.path, item.kind === 'link' ? 'exact' : 'prefix'),
+  );
   const key = current && itemKey(current);
   useEffect(() => {
     setHistory((previous) => {

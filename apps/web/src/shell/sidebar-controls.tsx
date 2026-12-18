@@ -34,7 +34,13 @@ export function StarAction({ item }: { item: string }) {
       className={starred ? 'shrink-0 text-amber-600 dark:text-amber-400' : 'shrink-0 text-muted-foreground'}
       disabled={busy}
       aria-pressed={starred}
-      onClick={() => void save({ ...settings, favorites: toggleKey(settings.favorites, item) })}
+      onClick={() =>
+        void save({
+          ...settings,
+          favorites: toggleKey(settings.favorites, item),
+          hidden: starred ? settings.hidden : settings.hidden.filter((key) => key !== item),
+        })
+      }
     >
       <Star aria-hidden className={starred ? 'fill-current' : ''} />
     </Button>

@@ -10,7 +10,7 @@ import { prepareSession, sessionSubject, viewerCredential } from '../session/req
 import { settingsCommandKeyHeader } from '../settings/command-headers';
 
 export type { SidebarSettings };
-type SidebarSnapshot = { subject: string; settings: SidebarSettings | null; version: string };
+type SidebarSnapshot = { subject: string; settings: SidebarSettings | null; editable: boolean; version: string };
 
 export function confirmSidebarPreferenceVersion(
   client: QueryClient,
@@ -55,7 +55,12 @@ async function snapshot(subject: string, value: unknown): Promise<SidebarSnapsho
   const page = decodePreferencePage(value);
   if (!page?.allowedActions.read.allowed || page.sidebar === undefined) throw new Error('Sidebar settings unavailable');
   const settings = page.sidebar;
-  return { subject, settings, version: `${page.version}.${await fingerprint(settings)}` };
+  return {
+    subject,
+    settings,
+    editable: page.allowedActions.update.allowed,
+    version: `${page.version}.${await fingerprint(settings)}`,
+  };
 }
 
 async function readCurrent({ subject, preferences, signal }: Awaited<ReturnType<typeof sidebarOwner>>) {

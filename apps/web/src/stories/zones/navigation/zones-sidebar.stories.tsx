@@ -185,3 +185,34 @@ export const FollowedDirectory: Story = {
     );
   },
 };
+
+export const PersonalSections: Story = {
+  name: 'Customize sections and keep a direct shortcut',
+  render: () => <PageStory visitor="Signed In" path={zonePath} prepareFixture={prepareSidebarFixture} />,
+  play: async ({ canvasElement }) => {
+    const sidebar = await openSidebar(canvasElement);
+    const rail = within(sidebar);
+    await userEvent.click(await rail.findByRole('button', { name: m.sidebar_customize() }));
+    const panel = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.sidebar_customize() }),
+    );
+    await userEvent.click(panel.getByRole('checkbox', { name: m.character_person_people() }));
+    await userEvent.type(panel.getByRole('textbox', { name: m.sidebar_section_name() }), 'Weekend');
+    await userEvent.click(panel.getByRole('button', { name: m.sidebar_new() }));
+    const section = panel.getByRole('group', { name: 'Weekend' });
+    const details = section.querySelector('details')!;
+    if (!details.open) await userEvent.click(details.querySelector('summary')!);
+    const editor = within(section);
+    await userEvent.type(editor.getByRole('textbox', { name: m.sidebar_link_name() }), 'Browse this weekend');
+    await userEvent.click(editor.getByRole('button', { name: m.sidebar_add_link() }));
+    await userEvent.click(panel.getByRole('button', { name: m.favorites_save() }));
+    await expect(await rail.findByRole('link', { name: 'Browse this weekend' })).toHaveAttribute(
+      'href',
+      `/${getLocale()}${zonePath}`,
+    );
+    await expect(rail.getByRole('link', { name: m.discover_all_people() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/following?kind=actor`,
+    );
+  },
+};

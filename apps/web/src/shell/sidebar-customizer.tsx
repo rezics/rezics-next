@@ -84,6 +84,7 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(settings);
   const [name, setName] = useState('');
+  const [expanded, setExpanded] = useState<string>();
   const [error, setError] = useState(false);
   const [original, setOriginal] = useState('');
   const changed = open && original !== JSON.stringify(settings);
@@ -102,6 +103,7 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
         if (next) {
           setOriginal(JSON.stringify(settings));
           setDraft(settings);
+          setExpanded(undefined);
           setError(false);
           setName('');
         }
@@ -174,7 +176,14 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
                       </Button>
                     )}
                   </div>
-                  <details className="ms-7 pb-1 text-sm">
+                  <details
+                    className="ms-7 pb-1 text-sm"
+                    open={expanded === section.id}
+                    onToggle={(e) => {
+                      const next = e.currentTarget.open;
+                      if (next !== (expanded === section.id)) setExpanded(next ? section.id : undefined);
+                    }}
+                  >
                     <summary className="cursor-pointer py-1 text-muted-foreground">{m.sidebar_options()}</summary>
                     <div className="grid min-w-0 gap-3 py-3">
                       {custom && (
@@ -308,12 +317,14 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
               variant="outline"
               disabled={!name.trim() || draft.sections.length >= 32}
               onClick={() => {
+                const id = 'custom:' + crypto.randomUUID();
+                setExpanded(id);
                 setDraft({
                   ...draft,
                   sections: [
                     ...draft.sections,
                     {
-                      id: 'custom:' + crypto.randomUUID(),
+                      id,
                       title: name.trim(),
                       visible: true,
                       collapsed: false,
