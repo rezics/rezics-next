@@ -12,6 +12,7 @@ import {
 import profileJson from '@rezics/composition/profiles/platform.json';
 import { fromPlainText } from '@rezics/document';
 import { literaryReaderType } from '../../features/catalogue/literary-reader/model';
+import { comparisonProperties, editionProperty } from '../../features/catalogue/work-release-cards';
 import type { SubjectPageData } from '../../features/pages/subject';
 import {
   atlasBiographyDocument,
@@ -257,6 +258,36 @@ function relationRows(id: string, property: string, inverse: boolean, locale: st
   );
 }
 
+function editionCards(rows: ReturnType<typeof relationRows>, locale: string) {
+  return {
+    workReleaseCards: {
+      state: 'available',
+      cards: rows.map(({ subject, type, summary, assertion }) => {
+        const edition = bookSubjectMap.get(subject)!;
+        const related: Record<string, ReturnType<typeof bookSummary>> = {};
+        const fields = Object.fromEntries(
+          Object.keys(comparisonProperties).map((property) => {
+            const statements = edition.statements[property];
+            if (!statements?.length) {
+              const admitted = release.types[type]?.properties.includes(property);
+              return [property, { state: admitted ? 'missing' : 'unsupported' }];
+            }
+            const targets: typeof related = {};
+            for (const statement of statements) {
+              if (statement.property.data_type !== 'wikibase-item' || statement.value.type !== 'value') continue;
+              const id = statement.value.content;
+              if (typeof id === 'string' && bookSubjectMap.has(id)) targets[id] = bookSummary(id, locale);
+            }
+            Object.assign(related, targets);
+            return [property, { state: 'available', statements, related: targets }];
+          }),
+        );
+        return { subject, type, summary, membership: assertion, related, fields };
+      }),
+    },
+  };
+}
+
 function windowOf<T>(rows: T[], limit: number, node: string, cursor?: string, scope = node) {
   const address = cursor ? addressByCursor.get(cursor) : undefined;
   const offset = cursor
@@ -363,6 +394,7 @@ export function bookShowcasePage(
           [read.kind === 'links' ? 'links' : 'relations']: page.rows.map((row) =>
             read.kind === 'links' ? { ...row, statement: row.statement.id } : row,
           ),
+          ...(read.kind === 'links' && read.property === editionProperty ? editionCards(page.rows, locale) : {}),
           count: page.count,
           next: page.next,
           freshness,
@@ -693,6 +725,7 @@ export const routes: FakeRoute[] = [
         [inverse ? 'links' : 'relations']: page.rows.map((row) =>
           inverse ? { ...row, statement: row.statement.id } : row,
         ),
+        ...(inverse && property === editionProperty ? editionCards(page.rows, language(request)) : {}),
         count: page.count,
         next: page.next,
         freshness,

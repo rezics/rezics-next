@@ -1644,8 +1644,8 @@ work and summary. A pending merge in any selected edition or an uncovered caller
 comparison from claiming freshness. The [poll](work-release-cards-coverage.sql) checks the common session
 cut once and probes each exact holder under the original request deadline.
 
-After binding the distinct holder homes on one native snapshot, Global comparisons address up to 20 × 12
-approved fields. Scalar slots use the selected Global batch, including compact and adopted facts. The
+After binding the distinct holder homes on one native snapshot, Global comparisons address up to 20 × 13
+approved fields, including distribution format. Scalar slots use the selected Global batch, including compact and adopted facts. The
 [ordered relation lookup](work-release-card-relations.sql) keeps a separate 32-statement window and one
 lookahead per field. In a local Context the pending-range check, per-slot inheritance, suppression, rejection
 and replacement rules still apply. The projection is a locator only. Exact current relations are verified in

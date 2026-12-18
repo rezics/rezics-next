@@ -466,6 +466,7 @@ function WorkReleaseCardSchema() {
         fields: t.Object(
           {
             'schema:gamePlatform': WorkReleaseCardFieldSchema(),
+            'wdt:P437': WorkReleaseCardFieldSchema(),
             'schema:inLanguage': WorkReleaseCardFieldSchema(),
             'schema:datePublished': WorkReleaseCardFieldSchema(),
             'schema:creativeWorkStatus': WorkReleaseCardFieldSchema(),

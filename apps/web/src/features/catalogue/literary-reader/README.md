@@ -27,6 +27,29 @@ stream's cursor. An unavailable or unsupported descriptor remains explicit. Cano
 native assertion, never a guessed lookup. Missing mapping differs from withholding and currentness failure. Public
 facts and shared value/source rendering are independent of correction admission.
 
+## Finding and comparing editions
+
+The Editions page shows a cover and the exact edition title with disclosed languages, distribution formats,
+publication years and publishers. Generic inverse work edition lists also show platform when supplied. Search by
+title and combine the dimensions available on **this page**. Omit an option group that cannot narrow the list.
+Filtering retains the native order and exact membership, clears any comparison and never advances the cursor.
+Zero matches leaves the filters, reset, Previous and Next available. Changing the source page starts unfiltered.
+
+[Release cards](../work-release-cards.ts) verify every optional comparison against its ordered membership,
+Subject, Type, work and field evidence. The [filter](../edition-filters.tsx) only offers disclosed non-deprecated
+statements within the reader's spoiler preference. Publisher, format and platform use the supplied field's
+own target summaries. Language comes from the edition statement. Only supported positive Gregorian dates
+supply comparison years. Missing, malformed, stale or withheld cards leave title search and exact visits usable.
+The [same native response](../../../../../../services/kernel/src/semantic/work-release-cards-cost.md) covers
+at most 20 memberships, 13 properties per membership and 2 MiB of card data. The browser groups at most
+five dimensions from the active page and neither reads adjacent pages nor requests edition details to filter.
+
+Choose two or three distinct displayed editions to compare. Only that action requests the selected editions'
+ordinary pages. The comparison reconfirms the exact inverse membership and uses each current Edition's own
+language, format, publisher, publication date, page count, ISBN and translation credit. If an edition no longer
+matches the work, its column withholds the facts and offers an independent retry. Returning to the work keeps
+the original node, cursor and assertion focus.
+
 ## Edition citation language
 
 Copy and download serialize the same CSL-JSON item for the exact admitted Edition. Citation titles and credits

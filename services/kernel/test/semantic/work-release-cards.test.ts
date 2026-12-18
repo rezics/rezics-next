@@ -38,6 +38,7 @@ test('native comparison composes exact public work membership, current release e
   const release = await fixture.createSubject('wd:Q20631656', 'Japanese Windows release');
   const sparse = await fixture.createSubject('wd:Q20631656', 'Sparse actual release');
   const platform = await fixture.createSubject('skos:Concept', 'Windows');
+  const format = await fixture.createSubject('skos:Concept', 'Optical disc');
   const status = await fixture.createSubject('skos:Concept', 'Early access');
   const creator = await fixture.createSubject('schema:Person', 'Work creator');
   const publisher = await fixture.createSubject('schema:Organization', 'Release publisher');
@@ -48,6 +49,7 @@ test('native comparison composes exact public work membership, current release e
   const membership = await selected(release, membershipInput);
   const sparseMembership = await selected(sparse, named('schema:exampleOfWork', work.id));
   await selected(release, named('schema:gamePlatform', platform.id));
+  await selected(release, named('wdt:P437', format.id));
   await selected(release, named('schema:inLanguage', 'ja'));
   const dateInput = named('schema:datePublished', {
     time: '+2004-10-00T00:00:00Z',
@@ -64,7 +66,7 @@ test('native comparison composes exact public work membership, current release e
   await selected(release, named('schema:publisher', publisher.id));
   await selected(release, named('wdt:P178', developer.id));
   await selected(release, named('wdt:P2899', { amount: '+17', unit: 'http://www.wikidata.org/entity/Q577' }));
-  await fixture.catchUp([work, release, sparse, platform, status, creator, publisher, producer, developer]);
+  await fixture.catchUp([work, release, sparse, platform, format, status, creator, publisher, producer, developer]);
 
   const raw = body(
     await fixture.request(
@@ -98,6 +100,11 @@ test('native comparison composes exact public work membership, current release e
     state: 'available',
     statements: [{ value: { content: platform.id } }],
     related: { [platform.id]: { id: platform.id, label: { value: expect.stringContaining('Windows') } } },
+  });
+  expect(card.fields['wdt:P437']).toMatchObject({
+    state: 'available',
+    statements: [{ value: { content: format.id } }],
+    related: { [format.id]: { id: format.id, label: { value: expect.stringContaining('Optical disc') } } },
   });
   expect(card.fields['schema:inLanguage'].statements[0].value.content).toBe('ja');
   expect(card.fields['schema:datePublished'].statements[0]).toMatchObject({

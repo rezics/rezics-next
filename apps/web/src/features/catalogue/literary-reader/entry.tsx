@@ -24,6 +24,7 @@ import {
   literaryWindows,
   literaryWorkIdentity,
   type LiteraryDefinitions,
+  type LiteraryRow,
   type LiteraryWindow,
 } from './model';
 import { LiteraryReader } from './view';
@@ -488,20 +489,23 @@ export function LiteraryReaderEntry({
                     native.property === 'schema:exampleOfWork' &&
                     native.direction === 'inverse' &&
                     state === 'ready' &&
-                    digest ? (
-                      <EditionChoice
-                        work={work.id}
-                        rows={projected.rows.filter((row) => literaryGrain(row.type, definitions) === 'edition')}
-                        locale={locale}
-                        context={context}
-                        realm={realm}
-                        viewer={viewer}
-                        digest={digest}
-                        reader={reader}
-                        returnToFor={rowReturnTo}
-                        node={native.node}
-                      />
-                    ) : undefined;
+                    digest
+                      ? (rows: LiteraryRow[], notes: (row: LiteraryRow) => string[]) => (
+                          <EditionChoice
+                            work={work.id}
+                            notes={notes}
+                            rows={rows.filter((row) => literaryGrain(row.type, definitions) === 'edition')}
+                            locale={locale}
+                            context={context}
+                            realm={realm}
+                            viewer={viewer}
+                            digest={digest}
+                            reader={reader}
+                            returnToFor={rowReturnTo}
+                            node={native.node}
+                          />
+                        )
+                      : undefined;
                   return (
                     <LiteraryNativeWindow
                       key={`${native.node}:${native.property}:${native.direction}`}

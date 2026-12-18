@@ -425,6 +425,14 @@ export const EditionsComparisonInteraction: Story = {
 
     const editions = [bookEditions[12]!, bookEditions[13]!, staleComparisonEdition];
     await canvas.findByRole('link', { name: editions[0]!.labels.en! });
+    const filters = within(context.canvasElement.querySelector<HTMLElement>('[data-slot="edition-page-filters"]')!);
+    await selectSharedOption(filters.getByRole('combobox', { name: m.correction_year() }), '2024');
+    await expect(canvas.queryByRole('link', { name: staleComparisonEdition.labels.en! })).toBeNull();
+    await selectSharedOption(filters.getByRole('combobox', { name: m.literary_edition_compare_format() }), 'E-book');
+    await expect(canvas.getByRole('link', { name: editions[0]!.labels.en! })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: editions[1]!.labels.en! })).toBeNull();
+    await expect(filters.getByRole('status')).toHaveTextContent(m.favorites_filter_count({ shown: 1, total: 3 }));
+    await userEvent.click(filters.getByRole('button', { name: m.favorites_filter_clear() }));
     const disclosure = context.canvasElement.querySelector<HTMLElement>('[data-slot="literary-edition-comparison"]')!;
     await userEvent.click(disclosure.querySelector('summary')!);
     const picker = within(disclosure);

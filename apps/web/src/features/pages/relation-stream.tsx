@@ -1,7 +1,7 @@
 import { nativePageMessage, PageReadState } from './page-read-state';
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ComponentProps } from 'react';
 import { PAGE_GLOBAL_CONTEXT, isView } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -12,6 +12,8 @@ import { subjectVisitReturn, workCastVisitReturn } from './subject-visit-navigat
 import { sessionQuery } from '../../session/query';
 import { isRecord } from './shared';
 import { CoverList } from './cover-list';
+import { useEditionFilters } from '../catalogue/edition-filters';
+import { editionProperty } from '../catalogue/work-release-cards';
 import { ValueExplanationEntry } from '../catalogue/value-explanation-entry';
 import { creditVisit } from '../catalogue/credit-inspection/model';
 import {
@@ -115,6 +117,7 @@ function privateReadingObjects(section: Section): object[] {
   const objects: object[] = [section];
   if (!section.ok) return objects;
   objects.push(section.body);
+  if (isRecord(section.body.workReleaseCards)) objects.push(section.body.workReleaseCards);
   for (const key of ['links', 'relations']) {
     const rows = section.body[key];
     if (!Array.isArray(rows)) continue;
@@ -216,6 +219,30 @@ function windowItems(section: Section | undefined, value: OverviewValue): Item[]
     if (!unique.has(identity)) unique.set(identity, item);
   }
   return [...unique.values()];
+}
+
+function EditionList({
+  body,
+  work,
+  items,
+  ...props
+}: ComponentProps<typeof CoverList> & { body: Record<string, unknown>; work: string }) {
+  const current = isRecord(body.freshness) && body.freshness.caught_up === true;
+  const filters = useEditionFilters(
+    { work, rows: Array.isArray(body.links) ? body.links : [], cards: current && body.workReleaseCards, items },
+    props.value.locale,
+    props.value.reader.spoilerLevel,
+  );
+  const visible = items.filter(filters.matches).map((item) => ({
+    ...item,
+    notes: [...filters.notes(item), ...item.notes],
+  }));
+  return (
+    <>
+      {filters.controls}
+      {visible.length > 0 && <CoverList {...props} items={visible} />}
+    </>
+  );
 }
 
 /** Independent state per current subject, Context and node; a More click requests just that stream. */
@@ -810,6 +837,24 @@ function StreamState({
           creditVisit={currentCreditVisit}
           returnTo={returnTo}
           itemVisit={evidenceVisit ?? creditSource}
+        />
+      ) : items.length &&
+        view === 'editions' &&
+        value.readingView === 'editions' &&
+        value.subject &&
+        visiblePage?.ok &&
+        visiblePage.read.kind === 'links' &&
+        visiblePage.read.property === editionProperty ? (
+        <EditionList
+          key={sectionIncarnation(visiblePage)}
+          work={value.subject}
+          body={visiblePage.body}
+          items={items}
+          value={value}
+          label={title}
+          creditVisit={currentCreditVisit}
+          returnTo={returnTo}
+          {...(evidenceVisit ? { itemVisit: evidenceVisit } : {})}
         />
       ) : items.length ? (
         <CoverList

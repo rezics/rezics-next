@@ -21,6 +21,7 @@ export const literaryEssentialFields = [
   'schema:startDate',
   'schema:endDate',
   'wdt:P7937',
+  'wdt:P437',
   'schema:keywords',
   'schema:wordCount',
   'wdt:P2635',

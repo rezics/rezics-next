@@ -1,5 +1,9 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Cover } from '@rezics/ui/cover';
+import { MetaLine } from '@rezics/ui/meta-line';
+import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
+import { useEditionFilters } from '../edition-filters';
 import { Fragment, type ReactNode } from 'react';
 import type { SelectedContext } from '@rezics/composition';
 import type { Reader } from '../../../subject/reader';
@@ -15,6 +19,7 @@ import {
   literaryWindow,
   type LiteraryAssertion,
   type LiteraryDefinitions,
+  type LiteraryRow,
   type LiteraryState,
   type LiteraryWindow,
 } from './model';
@@ -159,7 +164,7 @@ export function LiteraryNativeWindow({
   showVolumeGaps = false,
   compact = false,
 }: {
-  comparison?: ReactNode;
+  comparison?: ((rows: LiteraryRow[], notes: (row: LiteraryRow) => string[]) => ReactNode) | undefined;
   window: LiteraryWindow;
   rootId: string;
   reader: Reader;
@@ -198,6 +203,14 @@ export function LiteraryNativeWindow({
       return page.state === 'unavailable' ? undefined : rowsFor(page, true);
     },
   });
+  const filter = useEditionFilters(
+    comparison
+      ? { work: rootId, rows: native.rows, cards: native.caughtUp && native.workReleaseCards, items: window.rows }
+      : undefined,
+    locale,
+    reader.spoilerLevel,
+  );
+  const visible = comparison ? rows.filter(({ row }) => filter.matches(row)) : rows;
   const Link: PageLink = ({ href, ...props }) => <ExactEditionLink href={href} {...props} />;
   return (
     <section
@@ -209,7 +222,15 @@ export function LiteraryNativeWindow({
       <h3 lang={title.lang} className={compact ? 'sr-only' : 'font-medium [overflow-wrap:anywhere]'}>
         {title.text || m.subject_relations({}, o)}
       </h3>
-      {comparison}
+      {filter.controls}
+      {comparison && (
+        <Fragment key={filter.selectionKey}>
+          {comparison(
+            visible.map(({ row }) => row),
+            filter.notes,
+          )}
+        </Fragment>
+      )}
       {((state !== 'ready' && (!rows.length || state === 'preparing')) || (!inline && (continued || native.next))) && (
         <div className="min-w-0 space-y-1 border-l border-border pl-3">
           {state !== 'ready' && <LiteraryStatus state={state} locale={locale} />}
@@ -225,9 +246,9 @@ export function LiteraryNativeWindow({
           )}
         </div>
       )}
-      {rows.length > 0 && (
+      {visible.length > 0 && (
         <ul id={listId} className="min-w-0 divide-y divide-border">
-          {rows.map(({ row, cursor }) => {
+          {visible.map(({ row, cursor }) => {
             const type = pageText(definitions.types[row.type]?.labels, locale);
             const rowFocus = `${native.node}:${row.statement.id}`;
             const rowReturn = returnToFor(rowFocus, cursor);
@@ -240,9 +261,11 @@ export function LiteraryNativeWindow({
             const candidate = native.direction === 'inverse' ? rootLabel : row.label.text;
             const gap = row.gap;
             const volume = compact && volumes && literaryGrain(row.type, definitions) === 'work';
+            const edition = comparison && literaryGrain(row.type, definitions) === 'edition';
+            const notes = edition ? filter.notes(row) : [];
             const evidence = !compact && (
               <>
-                {(type.text || row.label.lang) && (
+                {!edition && (type.text || row.label.lang) && (
                   <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                     {type.text && <span lang={type.lang}>{type.text}</span>}
                     {row.label.lang && <LanguageTag lang={row.label.lang} locale={locale} />}
@@ -275,7 +298,34 @@ export function LiteraryNativeWindow({
                   data-statement-id={row.statement.id}
                   className={compact ? 'min-w-0 space-y-1 py-2' : 'min-w-0 space-y-3 py-4 sm:py-5'}
                 >
-                  {volume ? (
+                  {edition ? (
+                    <div className="flex min-w-0 items-start gap-4">
+                      <Cover
+                        subject={{ id: row.id, title: label, types: [row.type] }}
+                        cover={row.cover?.withheld && reader.suitability !== 'show' ? null : (row.cover ?? null)}
+                        suitability={reader.suitability}
+                        size="xs"
+                        decorative
+                        src={coverSrc}
+                      />
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <a
+                          id={literaryFocusId(rowFocus)}
+                          href={href}
+                          lang={row.label.lang}
+                          className="block font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {label}
+                        </a>
+                        {notes.length > 0 && (
+                          <MetaLine className="block text-sm text-muted-foreground wrap-anywhere" items={notes} />
+                        )}
+                        {evidence}
+                      </div>
+                    </div>
+                  ) : volume ? (
                     <VolumeContents
                       subjectId={row.id}
                       type={row.type}
@@ -301,7 +351,7 @@ export function LiteraryNativeWindow({
                       {label}
                     </a>
                   )}
-                  {evidence}
+                  {!edition && evidence}
                 </li>
               </Fragment>
             );

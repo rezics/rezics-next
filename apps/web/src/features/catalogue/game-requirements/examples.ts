@@ -2,6 +2,7 @@ import type { SubjectRead, WorkReleaseCard } from '@rezics/client';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { gameExample } from '../game-reader/examples';
 import type { GameStatement } from '../game-reader/model';
+import type { ReleaseCardFields } from '../work-release-cards';
 import type { GameRequirementsCopy } from './section';
 
 export const requirementExampleCopy: GameRequirementsCopy = {
@@ -80,39 +81,41 @@ export function gameRequirementsExample(locale = 'en') {
     { row: linuxRow, platform: linux, label: 'Linux' },
   ].map(({ row, platform, label }): WorkReleaseCard => {
     const missing = { state: 'missing' as const };
+    const fields: ReleaseCardFields = {
+      'schema:gamePlatform': {
+        state: 'available',
+        statements: [statement(7, 'schema:gamePlatform', 'wikibase-item', platform)],
+        related: {
+          [platform]: {
+            id: platform,
+            type: 'skos:Concept',
+            label: { language: 'en', value: label },
+            types: ['skos:Concept'],
+            creativeWork: false,
+            cover: null,
+          },
+        },
+      },
+      'wdt:P437': missing,
+      'schema:inLanguage': missing,
+      'schema:datePublished': missing,
+      'schema:creativeWorkStatus': missing,
+      'wdt:P5804': missing,
+      'rezics:releaseStatus': missing,
+      'schema:contentRating': missing,
+      'schema:publisher': missing,
+      'schema:producer': missing,
+      'wdt:P178': missing,
+      'wdt:P162': missing,
+      'wdt:P2899': missing,
+    };
     return {
       subject: row.subject,
       type: 'wd:Q20631656',
       summary: row.summary!,
       membership: row.assertion!,
       related: {},
-      fields: {
-        'schema:gamePlatform': {
-          state: 'available',
-          statements: [statement(7, 'schema:gamePlatform', 'wikibase-item', platform)],
-          related: {
-            [platform]: {
-              id: platform,
-              type: 'skos:Concept',
-              label: { language: 'en', value: label },
-              types: ['skos:Concept'],
-              creativeWork: false,
-              cover: null,
-            },
-          },
-        },
-        'schema:inLanguage': missing,
-        'schema:datePublished': missing,
-        'schema:creativeWorkStatus': missing,
-        'wdt:P5804': missing,
-        'rezics:releaseStatus': missing,
-        'schema:contentRating': missing,
-        'schema:publisher': missing,
-        'schema:producer': missing,
-        'wdt:P178': missing,
-        'wdt:P162': missing,
-        'wdt:P2899': missing,
-      },
+      fields,
     };
   });
   const recommendedWindows = tier(3, recommended, windows, '+17179869184');

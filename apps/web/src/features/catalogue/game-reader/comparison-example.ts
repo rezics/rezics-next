@@ -1,6 +1,7 @@
 import type { WorkReleaseCard } from '@rezics/client';
 import { gameExample, type GameExample } from './examples';
 import type { GameStatement } from './model';
+import type { ReleaseCardFields } from '../work-release-cards';
 
 export type ComparisonExample =
   | 'partial'
@@ -105,7 +106,8 @@ export function workReleaseComparisonExample(scenario: ComparisonExample = 'part
     id: '00000000-0000-4000-8000-00000000c410',
     rezics: { release: fixture.release.digest, revision: 1 },
   };
-  const fields: WorkReleaseCard['fields'] = {
+  const fields: ReleaseCardFields = {
+    'wdt:P437': { state: 'missing' },
     'schema:gamePlatform': available(statement(401, 'schema:gamePlatform', 'wikibase-item', platformId), {
       [platformId]: platform,
     }),
