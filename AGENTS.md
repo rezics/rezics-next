@@ -26,6 +26,9 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
 - Design for [each region’s purpose](docs/development/feature-design.md#information-placement) across pages. Use
   [shared interface components](docs/development/feature-design.md#shared-interface-components).
   Before adding a test, [find existing coverage and name the missed defect](docs/development/verification.md#test-value).
+- Keep small, self-contained tasks with the parent. For independent subagent work, prefer `fork_turns="none"`
+  with a short brief, relevant file paths and a clear deliverable. Use `fork_turns="all"` when the work depends
+  on prior discussion that would be costly to reconstruct.
 - Delegated workers send questions, decisions, approval requests and blockers to their dispatching manager.
   Never prompt the user directly from a worker chat. Only the top-level manager asks the user when needed.
   Include the [manager contact and return path](docs/development/delivery.md#worker-questions) in every brief.
