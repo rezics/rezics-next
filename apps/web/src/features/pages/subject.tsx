@@ -110,7 +110,7 @@ import { dataComponents, PageData, PublicationOverlayView, SubjectSources, type 
 import { layoutComponents, PageHost, PageRoot, pageDefinitions } from './layout';
 import { CompositionRender, type PageDocument } from './render';
 import { linkClass, linkColor, pageText, PlainLink, spoilerLevel, type PageLink } from './shared';
-import { ViewTabs, viewNavigationHref, type ViewTabLabels } from './view-tabs';
+import { OverviewFactLinks, ViewTabs, viewNavigationHref, type ViewTabLabels } from './view-tabs';
 import { ReadingCommunity } from './reading-community';
 import { SubjectConceptTags, SubjectPurchaseSlot } from './subject-slots';
 import { SubjectGeographyEntry } from '../geography/subject-entry';
@@ -183,14 +183,14 @@ import type {
 function FramedIdentity() {
   return null;
 }
-const SoftwareSummaryContext = createContext<{ id: string; facts: ReactNode } | undefined>(undefined);
+const OverviewSummaryContext = createContext<{ id: string; facts: ReactNode } | undefined>(undefined);
 
-function SummaryWithSoftwareFacts(props: Record<string, unknown>) {
-  const software = useContext(SoftwareSummaryContext);
+function SummaryWithOverviewFacts(props: Record<string, unknown>) {
+  const summary = useContext(OverviewSummaryContext);
   return (
     <>
       <dataComponents.Summary {...props} />
-      {software?.id === props.id ? software?.facts : null}
+      {summary?.id === props.id ? summary?.facts : null}
     </>
   );
 }
@@ -198,7 +198,7 @@ function SummaryWithSoftwareFacts(props: Record<string, unknown>) {
 function createPageComponents() {
   // Candidate value readers can enter through data -> overview -> community -> subject.
   // Resolve the registries on first render, after that import cycle has initialized.
-  const page = { ...layoutComponents, ...dataComponents, Summary: SummaryWithSoftwareFacts };
+  const page = { ...layoutComponents, ...dataComponents, Summary: SummaryWithOverviewFacts };
   return { page, framed: { ...page, SubjectHeader: FramedIdentity, AccountIdentity: FramedIdentity } };
 }
 let componentSets: ReturnType<typeof createPageComponents> | undefined;
@@ -910,7 +910,7 @@ export function SubjectPage({
       ? projectSoftwareFacts(composedSubjectRead(read), releasedDefinitions, locale)
       : undefined;
   const softwareHistoryHref =
-    softwareFacts?.kind === 'application' && read && page.views?.includes('releases')
+    softwareFacts?.kind === 'application' && read && !tabs && page.views?.includes('releases')
       ? contextHref(
           subjectUrlForView(
             subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale),
@@ -1280,10 +1280,6 @@ export function SubjectPage({
           node.type !== 'Summary' && !platformRegistry.components.find(({ type }) => type === node.type)?.slots?.length,
       )
     : undefined;
-  const softwareSummary =
-    !software && softwareOverviewFacts
-      ? composition.remaining.content.find(({ type }) => type === 'Summary')?.props.id
-      : undefined;
   const readingParts = useMemo(() => readingOverviewParts(composition.remaining), [composition.remaining]);
   const peopleParts = useMemo(() => peopleOverviewParts(composition.remaining), [composition.remaining]);
   const overviewHeader = composition.header ? (
@@ -1306,6 +1302,30 @@ export function SubjectPage({
     viewNavigation?.tabs.some(({ view: offered }) => offered === destination)
       ? viewNavigationHref(viewNavigation, destination)
       : undefined;
+  // Game and Recording readers own their destinations and their visit-specific recovery.
+  const factLinks =
+    overview &&
+    !framed &&
+    !page.account &&
+    read &&
+    !read.account &&
+    viewNavigation &&
+    readingDomain !== 'game' &&
+    read.subject.type !== recordingType ? (
+      <OverviewFactLinks {...viewNavigation} />
+    ) : null;
+  const summaryFacts =
+    !readingLayout && !software && (softwareOverviewFacts || factLinks) ? (
+      <>
+        {softwareOverviewFacts}
+        {factLinks}
+      </>
+    ) : null;
+  const summaryNode = summaryFacts
+    ? Array.from(walkStructuralContent(platformRegistry, composition.remaining.content)).find(
+        (node) => node.type === 'Summary',
+      )?.props.id
+    : undefined;
   const bookReviewNode =
     readingDomain === 'book'
       ? Array.from(walkStructuralContent(platformRegistry, readingParts.reviews.content)).find(
@@ -1463,6 +1483,7 @@ export function SubjectPage({
             locale={locale}
           />
         ),
+        destinations: factLinks,
         audience: read && <BookReadingStatus subjectId={read.subject.id} locale={locale} />,
         edition: bookEdition,
         showRatings: () => select('overview'),
@@ -1604,7 +1625,6 @@ export function SubjectPage({
         contentsHref={viewHref('contents')}
         creditsHref={viewHref('credits')}
         charactersHref={viewHref('characters')}
-        detailsHref={viewHref('details')}
         sourcesHref={workAddress ? contextHref(`${workAddress.href}/sources`, realm) : undefined}
         afterEpisodes={readingCommunity}
         compact
@@ -1792,6 +1812,7 @@ export function SubjectPage({
                 reviewsHref={viewHref('reviews')}
                 software={software}
                 softwareAfterAbout={software ? softwareOverviewFacts : undefined}
+                softwareDestinations={software ? factLinks : undefined}
                 detailsHref={bookOverview ? undefined : viewHref('details')}
                 gameLead={
                   gameDescription && gameLeadText && gameLeadText.length <= 320
@@ -2007,7 +2028,6 @@ export function SubjectPage({
                         reader={publicationReader}
                         link={ContextLink}
                         returnTo={workReturn}
-                        detailsHref={viewHref('details')}
                         galleryHref={viewHref('gallery')}
                         community={
                           isAssetShelf(read.subject.type) &&
@@ -2247,7 +2267,7 @@ export function SubjectPage({
                               locale={locale}
                               related={read.related}
                               reader={reader}
-                              detailsHref={viewHref('details')}
+                              destinations={factLinks}
                               afterAbout={softwareOverviewFacts}
                             />
                           )}
@@ -2258,6 +2278,7 @@ export function SubjectPage({
                               className="min-w-0 space-y-8 sm:space-y-10"
                             >
                               <PeopleProfileContext descriptions={read!.subject.descriptions} locale={locale} />
+                              {factLinks}
                               <CharacterAssociationBridge source={page}>
                                 {peopleProfiles}
                                 <CompositionRender
@@ -2285,16 +2306,15 @@ export function SubjectPage({
                               ) : (
                                 !gameOverview && readingLead
                               )}
+                              {!bookParts && factLinks}
                               {screenOverview ?? (gameOverview ? null : readingCommunity)}
                               {!bookParts && literaryFocus}
                             </BookOverviewSections>
                           ) : (
-                            <SoftwareSummaryContext.Provider
-                              value={
-                                softwareSummary ? { id: softwareSummary, facts: softwareOverviewFacts } : undefined
-                              }
+                            <OverviewSummaryContext.Provider
+                              value={summaryNode ? { id: summaryNode, facts: summaryFacts } : undefined}
                             >
-                              {!software && !softwareSummary && softwareOverviewFacts}
+                              {!summaryNode && summaryFacts}
                               {view === 'relations' && detailIdentity && !composition.remaining.content.length && (
                                 <p role="status">{m.subject_relation_empty_page({}, { locale: locale as never })}</p>
                               )}
@@ -2304,7 +2324,7 @@ export function SubjectPage({
                                 components={pageComponents(framed)}
                                 root={CompositionRoot}
                               />
-                            </SoftwareSummaryContext.Provider>
+                            </OverviewSummaryContext.Provider>
                           )}
                         </SubjectCommunityVerificationContext.Provider>
                       </SubjectCommunityContext.Provider>

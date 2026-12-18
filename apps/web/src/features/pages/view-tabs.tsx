@@ -3,7 +3,7 @@ import { cn } from '@rezics/ui/utils';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { View } from '@rezics/composition';
 import { useEffect, useRef, type Ref } from 'react';
-import { Check, ChevronDown, Ellipsis, Languages } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Ellipsis, Languages } from 'lucide-react';
 import { BookShelfLink } from '../../books/catalogue/shelf-link';
 import { languageName } from '../../subject/language';
 import { m } from '../../paraglide/messages.js';
@@ -57,6 +57,10 @@ const destinations = {
     item: 'min-w-0 flex-auto @lg:flex-initial',
     link: `${triggerClass} flex-col justify-center gap-y-0.5 px-1 text-center wrap-anywhere @lg:flex-row @lg:gap-x-1.5 @lg:px-3`,
   },
+  facts: {
+    item: 'min-w-0',
+    link: 'flex min-h-11 min-w-0 items-center gap-3 rounded-sm py-2 text-sm font-semibold wrap-anywhere hover:bg-muted/40 hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+  },
   list: {
     item: 'min-w-0',
     link: 'ui-menu-row flex items-center justify-between gap-3 text-muted-foreground data-active:bg-muted data-active:font-semibold data-active:text-foreground',
@@ -80,15 +84,31 @@ function destination(
         aria-current={view === active ? 'page' : undefined}
         href={viewNavigationHref(navigation, view)}
       >
-        {labels.names[view]}
+        {placement === 'facts' ? <span className="min-w-0 grow">{labels.names[view]}</span> : labels.names[view]}
         {count && (
           <span data-slot="count" className="text-xs leading-none text-muted-foreground tabular-nums">
             {formatCount(count, locale)}
           </span>
         )}
+        {placement === 'facts' && (
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+        )}
       </a>
     </li>
   );
+}
+
+// The overview and directory share one admission decision, including unknown and lower-bound counts.
+export function OverviewFactLinks(navigation: ViewNavigation) {
+  const links = (['details', 'editions', 'releases'] as const).flatMap((view) => {
+    const tab = navigation.tabs.find((entry) => entry.view === view);
+    return tab ? [destination(navigation, 'overview', tab, 'facts')] : [];
+  });
+  return links.length ? (
+    <ul data-slot="overview-fact-links" className="min-w-0 divide-y divide-border/70 border-y border-border/70">
+      {links}
+    </ul>
+  ) : null;
 }
 
 /** A named task has a heading of its own. Keep its complete directory inside the frame disclosure. */

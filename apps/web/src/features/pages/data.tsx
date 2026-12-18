@@ -156,6 +156,7 @@ type Options = {
   bookLead?:
     | {
         audience: ReactNode;
+        destinations: ReactNode;
         body: ReactNode;
         creditsHref: string | undefined;
         reviewCount: ReactNode;
@@ -203,7 +204,7 @@ const PageContext = createContext<{
   link: PageLink;
   gameLead?: { summaryId: string; text: string };
   software?: {
-    detailsHref?: string | undefined;
+    destinations?: ReactNode;
     afterAbout?: ReactNode;
     reading: SoftwareOverviewReading;
     summaryId: string;
@@ -606,6 +607,7 @@ function subjectHeader(
       >
         {options.bookLead.body}
         {publication}
+        {options.bookLead.destinations}
         {options.bookLead.audience}
         <CharacterRelationshipsSlot
           context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale, label: title }}
@@ -1263,6 +1265,7 @@ export function PageData({
   reviewsHref,
   software,
   softwareAfterAbout,
+  softwareDestinations,
   detailsHref,
   gameLead,
   contentLanguage,
@@ -1322,6 +1325,7 @@ export function PageData({
   reviewsHref?: string | undefined;
   software?: SoftwareOverviewReading | undefined;
   softwareAfterAbout?: ReactNode;
+  softwareDestinations?: ReactNode;
   gameLead?: ReturnType<typeof pageText> | undefined;
   detailsHref?: string | undefined;
   /** The caller page owns its artwork and its public link sections. Equal replacements start a new visit. */
@@ -1650,7 +1654,7 @@ export function PageData({
                           summaryId: firstSummary.id,
                           related: overviewRelated,
                           reader,
-                          detailsHref,
+                          destinations: softwareDestinations,
                           afterAbout: softwareAfterAbout,
                         },
                       }
@@ -1699,14 +1703,14 @@ function SubjectSummary(props: Record<string, unknown>) {
   if (gameLead && gameLead.summaryId === props.id)
     return <overview.Summary {...props} descriptionLead={gameLead.text} />;
   if (!software || software.summaryId !== props.id) return <overview.Summary {...props} />;
-  const { reading, related, reader, detailsHref, afterAbout } = software;
+  const { reading, related, reader, destinations, afterAbout } = software;
   return (
     <SoftwareOverview
       reading={reading}
       locale={locale}
       related={related}
       reader={reader}
-      detailsHref={detailsHref}
+      destinations={destinations}
       afterAbout={afterAbout}
     >
       <overview.Summary {...props} />

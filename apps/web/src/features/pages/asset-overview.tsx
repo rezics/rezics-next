@@ -222,14 +222,12 @@ export function AssetOverview({
   related,
   link: Link,
   returnTo,
-  detailsHref,
   galleryHref,
   community,
   realm,
   viewer,
 }: Reading & {
   returnTo: string;
-  detailsHref: string | undefined;
   galleryHref: string | undefined;
   community?: ReactNode;
   viewer: string | null | undefined;
@@ -298,18 +296,11 @@ export function AssetOverview({
           }
           headingId="asset-overview-title"
           action={
-            <div className="flex flex-wrap gap-2">
-              {galleryHref && preview.length > 0 && (
-                <a className={action} href={galleryHref}>
-                  {m.subject_gallery({}, options)}
-                </a>
-              )}
-              {detailsHref && (
-                <a className={action} href={detailsHref}>
-                  {m.subject_view_all({ label: m.subject_details({}, options) }, options)}
-                </a>
-              )}
-            </div>
+            galleryHref && preview.length > 0 && (
+              <a className={action} href={galleryHref}>
+                {m.subject_gallery({}, options)}
+              </a>
+            )
           }
         >
           {compact.length > 0 && <AssetRows {...props} fields={compact} />}

@@ -60,7 +60,6 @@ const creditRoleProperties = new Set(['wdt:P1932', 'wdt:P3831', 'wdt:P453', 'wdt
 type ScreenOverviewDestinations = {
   creditsHref?: string | undefined;
   charactersHref?: string | undefined;
-  detailsHref?: string | undefined;
   sourcesHref?: string | undefined;
   afterEpisodes?: ReactNode;
 };
@@ -457,7 +456,6 @@ export function ScreenProfileReader({
   contentsHref,
   creditsHref,
   charactersHref,
-  detailsHref,
   sourcesHref,
   afterEpisodes,
   release,
@@ -781,16 +779,6 @@ export function ScreenProfileReader({
           data-slot="screen-metadata"
           headingId="screen-metadata-title"
           title={m.subject_details({}, o)}
-          action={
-            detailsHref ? (
-              <ScreenDetailDestination
-                href={detailsHref}
-                label={m.subject_details({}, o)}
-                locale={locale}
-                link={link}
-              />
-            ) : null
-          }
         >
           <ScreenFactRows fields={factRows(metadata)} locale={locale} slot="screen-metadata-facts" />
         </OverviewSection>
@@ -857,7 +845,6 @@ export function ScreenProfileOverview({
   contentsHref,
   creditsHref,
   charactersHref,
-  detailsHref,
   sourcesHref,
   afterEpisodes,
   public: publicRead,
@@ -1138,7 +1125,6 @@ export function ScreenProfileOverview({
       contentsHref={contentsHref}
       creditsHref={creditsHref}
       charactersHref={charactersHref}
-      detailsHref={detailsHref}
       sourcesHref={sourcesHref}
       afterEpisodes={afterEpisodes}
       locale={locale}

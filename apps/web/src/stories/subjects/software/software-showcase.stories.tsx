@@ -255,7 +255,10 @@ export const ReleaseHistory: Story = {
     await pageReady(context);
     const canvas = scope(context);
     await subjectTabs(context);
-    await userEvent.click(await revealSubjectView(secondaryLink(context, 'releases')));
+    const links = within(slot(context, 'overview-fact-links'));
+    const history = links.getByRole('link', { name: m.subject_releases() });
+    await expect(history).toHaveAttribute('href', subjectViewHref(fieldnotes, getLocale(), 'releases'));
+    await userEvent.click(history);
     await waitFor(() => expect(secondaryLink(context, 'releases')).toHaveAttribute('aria-current', 'page'));
     const current = await canvas.findByRole('link', { name: fieldnotesCurrent.label });
     await expect(current).toHaveAttribute('href', subjectHref(fieldnotesCurrent, getLocale()).href);
