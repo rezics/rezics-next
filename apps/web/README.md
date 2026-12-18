@@ -50,11 +50,11 @@ The authored cold `/en` gate asserts hydration, Home mount and shell interaction
 until the deferred owner run.
 
 The selector ESM adapter serves both browser and Worker graphs. Storybook development, the interactive Web client
-and Worker SSR share the Puck CommonJS includes in `tests/support/vite-dep-cache.ts`. Puck imports `flat`,
-`object-hash` and `xss` from ESM. With discovery disabled, a missing include exposed raw CommonJS to the browser
-and the renderer could not import `FilterXSS`. Resolve these packages through `@puckeditor/core` so the installed
-versions receive Vite's interop transform. Keep startup entries empty. When updating Puck, check the editor and
-renderer imports against the installed optimizer case in `tests/client-startup-config.test.ts`.
+and Worker SSR share the nested CommonJS includes in `tests/support/vite-dep-cache.ts`. With discovery disabled,
+Vite must prebundle these packages to support named imports such as Puck's `FilterXSS` and the distribution
+solver's `Range`. Resolve `flat`, `object-hash` and `xss` through `@puckeditor/core`, and `semver` through
+`@rezics/distribution`. When adding a nested CommonJS dependency to this graph, extend the shared list and the
+installed optimizer case in `tests/client-startup-config.test.ts`. Keep startup entries empty.
 
 Causal record: retained boot `1794067367118-boot.log` reached Vite SSR dependency re-optimization and logged
 `bundling dependencies...` without completion. Later boot `1794074596302-boot.log` recorded the second message-readiness
@@ -289,7 +289,7 @@ fixed for that server. A running server is shared only with a request whose bind
 reuses the shared run server's Vite cache directory when one is advertised. The production entry reads no fixture
 header and imports no test runtime, so no request header can inject origin, API or Auth bindings. The Worker SSR
 pre-bundle lists every CommonJS package a graph walk of the Worker entry reaches (`react-dom/server`, `satori/standalone`,
-and the shared Puck dependencies), or the selector plugin replaces it at load (TipTap's `use-sync-external-store`
+and the shared nested dependencies), or the selector plugin replaces it at load (TipTap's `use-sync-external-store`
 shims). Decision: Worker Vite aliases Elysia's installed `typebox/*` imports to TypeBox package exports and loads the
 live ESM TypeBox stubs, so workerd never resolves `typebox/type` as `elysia/dist/type/typebox/type`. The Worker runner cannot evaluate CommonJS unbundled.
 

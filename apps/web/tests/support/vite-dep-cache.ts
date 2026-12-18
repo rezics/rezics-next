@@ -236,12 +236,13 @@ export const webViteTestClientOptimizeDeps = {
   exclude: [...webViteCalendarOptimizeDeps],
 } as const;
 
-// Puck's editor and renderer import these CommonJS packages from ESM, including the named FilterXSS import.
-// Resolve through Puck's own dependency tree in every environment with discovery disabled.
-const puckCommonJsIncludes = [
+// With discovery off, Vite must prebundle nested CommonJS dependencies before ESM consumers
+// can import named exports such as Puck's FilterXSS and the distribution solver's Range.
+const nestedCommonJsIncludes = [
   '@puckeditor/core > flat',
   '@puckeditor/core > object-hash',
   '@puckeditor/core > xss',
+  '@rezics/distribution > semver',
 ] as const;
 
 /**
@@ -256,7 +257,7 @@ export const webViteWalkClientOptimizeDeps = {
   include: [
     '@base-ui/react/*',
     '@inlang/paraglide-js/urlpattern-polyfill',
-    ...puckCommonJsIncludes,
+    ...nestedCommonJsIncludes,
     '@tanstack/react-query',
     '@tanstack/react-router > @tanstack/react-store',
     '@tanstack/react-router-ssr-query',
@@ -300,7 +301,7 @@ export const webViteWorkerSsrOptimizeDeps = {
     '@inlang/paraglide-js/urlpattern-polyfill',
     // CommonJS packages a Worker graph walk reached raw. Nested parents are not resolvable from the app root.
     'satori/standalone',
-    ...puckCommonJsIncludes,
+    ...nestedCommonJsIncludes,
     '@xyflow/react',
     // TypeBox subpaths Elysia imports. Worker conditions omit `import`, so the optimizer and workerd otherwise
     // treat `typebox/type` as `elysia/dist/type/typebox/type`.

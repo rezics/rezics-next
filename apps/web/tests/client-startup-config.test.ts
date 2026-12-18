@@ -59,8 +59,13 @@ test('installed serve composition bounds client dependency optimization without 
         assert.ok(worker.include.includes('typebox/type'));
         assert.ok(worker.include.includes('lucide-react'));
         assert.ok(worker.include.includes('@base-ui/react/*'));
-        const puckIncludes = ['@puckeditor/core > flat', '@puckeditor/core > object-hash', '@puckeditor/core > xss'];
-        for (const dependency of puckIncludes) {
+        const nestedIncludes = [
+          '@puckeditor/core > flat',
+          '@puckeditor/core > object-hash',
+          '@puckeditor/core > xss',
+          '@rezics/distribution > semver',
+        ];
+        for (const dependency of nestedIncludes) {
           assert.ok(config.environments.client.optimizeDeps.include.includes(dependency), 'client prebundles ' + dependency);
           assert.ok(worker.include.includes(dependency), 'Worker prebundles ' + dependency);
         }
@@ -80,7 +85,7 @@ test('installed serve composition bounds client dependency optimization without 
         let clientServer;
         try {
           const mediaQueryImport = '@base-ui/react/unstable-use-media-query';
-          const clientIncludes = [mediaQueryImport, ...puckIncludes, 'react'];
+          const clientIncludes = [mediaQueryImport, ...nestedIncludes, 'react'];
           clientServer = await createServer({
             configFile: false,
             root: process.cwd(),
@@ -110,20 +115,27 @@ test('installed serve composition bounds client dependency optimization without 
           const flat = optimizer.metadata.optimized['@puckeditor/core > flat'];
           const objectHash = optimizer.metadata.optimized['@puckeditor/core > object-hash'];
           const xss = optimizer.metadata.optimized['@puckeditor/core > xss'];
+          const semver = optimizer.metadata.optimized['@rezics/distribution > semver'];
           const mediaQuery = optimizer.metadata.optimized[mediaQueryImport];
           assert.ok(flat, 'installed Puck flat dependency is optimized in the client environment');
           assert.ok(objectHash, 'installed Puck object-hash dependency is optimized in the client environment');
           assert.ok(xss, 'Puck must not send the raw CommonJS sanitizer to an ESM consumer');
+          assert.ok(semver, 'the distribution solver needs the optimized CommonJS version parser');
           assert.ok(mediaQuery, 'installed Base UI media query is optimized in the client environment');
           const { default: flatten } = await import(pathToFileURL(flat.file).href);
           const { default: hash } = await import(pathToFileURL(objectHash.file).href);
           assert.deepEqual(flatten({ nested: { value: 1 } }), { 'nested.value': 1 });
           assert.deepEqual(flatten.unflatten({ 'nested.value': 1 }), { nested: { value: 1 } });
           assert.match(hash({ value: 1 }), /^[a-f0-9]{40}$/);
-          // Puck imports a named constructor. Vite rewrites that access through the default for CommonJS.
-          const sanitizer = await import(pathToFileURL(xss.file).href);
-          const { FilterXSS } = xss.needsInterop ? sanitizer.default : sanitizer;
+          // Vite rewrites named imports through the default export when CommonJS interop is required.
+          async function namedExports(dependency) {
+            const module = await import(pathToFileURL(dependency.file).href);
+            return dependency.needsInterop ? module.default : module;
+          }
+          const { FilterXSS } = await namedExports(xss);
           assert.equal(new FilterXSS().process('<strong>Title</strong>'), '<strong>Title</strong>');
+          const { Range } = await namedExports(semver);
+          assert.ok(new Range('^1.0.0').test('1.2.3'));
           const { useMediaQuery } = await import(pathToFileURL(mediaQuery.file).href);
           assert.equal(typeof useMediaQuery, 'function');
 
