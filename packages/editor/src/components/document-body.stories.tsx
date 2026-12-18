@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { act, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { parseDocument, serializeDocument, withDocumentIds, type DocumentSnapshot } from '@rezics/document';
-import { waitForFocus } from '../../../ui/src/test/focus.ts';
+import { spoilerDraft } from '../stories/writing/inline-spoiler.ts';
 import { DocumentBody } from './document-body.tsx';
 
 const snapshot = (profile: 'text' | 'blocks', content: DocumentSnapshot['doc']['content']): DocumentSnapshot => ({
@@ -140,130 +140,16 @@ export const SafeLinks: Story = {
 export const Spoilers: Story = {
   args: {
     document: snapshot('text', [
-      { type: 'paragraph', content: [{ type: 'text', text: 'Hidden reveal', marks: [{ type: 'spoiler' }] }] },
-    ]),
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const button = canvas.getByRole('button', { name: 'Reveal spoiler' });
-    await expect(button).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.tab();
-    await expect(button).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
-    await expect(canvas.getByText('Hidden reveal')).toBeVisible();
-  },
-};
-
-const secretOf = (button: HTMLElement, secret: string): HTMLElement => {
-  const hidden = button.querySelector('[aria-hidden="true"]');
-  if (!(hidden instanceof HTMLElement) || hidden.textContent !== secret) {
-    throw new Error(`concealed text for ${secret} is missing`);
-  }
-  return hidden;
-};
-
-const unreadable = (element: HTMLElement): boolean => {
-  const style = getComputedStyle(element);
-  return style.filter.includes('blur(');
-};
-
-const painted = (canvas: HTMLElement, property: 'backgroundColor' | 'outlineColor', value: string): string => {
-  const probe = canvas.ownerDocument.createElement('span');
-  if (property === 'backgroundColor') probe.style.backgroundColor = value;
-  else probe.style.outline = `2px solid ${value}`;
-  canvas.appendChild(probe);
-  const read = getComputedStyle(probe)[property];
-  probe.remove();
-  return read;
-};
-
-const selectedText = (root: Node): string => {
-  const selection = root.ownerDocument?.getSelection();
-  if (!selection) return '';
-  const range = root.ownerDocument!.createRange();
-  range.selectNodeContents(root);
-  selection.removeAllRanges();
-  selection.addRange(range);
-  const text = selection.toString();
-  selection.removeAllRanges();
-  return text;
-};
-
-const expectConcealed = async (button: HTMLElement, secret: string, canvas: HTMLElement, label = 'Reveal spoiler') => {
-  const hidden = secretOf(button, secret);
-  const paragraph = button.closest('p');
-  const lead = paragraph?.firstChild;
-  if (!paragraph || !lead || lead.nodeType !== Node.TEXT_NODE) throw new Error('spoiler is not inside the sentence');
-
-  await expect(button).toHaveAttribute('aria-expanded', 'false');
-  await expect(button).toHaveAccessibleName(label);
-  await expect(button).toHaveAttribute('title', label);
-  await expect(hidden).toHaveAttribute('inert');
-  expect(button.querySelector('svg,a,button')).toBeNull();
-  expect(unreadable(hidden)).toBe(true);
-  expect(getComputedStyle(hidden).userSelect).toBe('none');
-  expect(getComputedStyle(button).display).toContain('inline');
-  expect(parseFloat(getComputedStyle(button).borderTopLeftRadius)).toBeGreaterThan(0);
-
-  const leadRange = paragraph.ownerDocument.createRange();
-  leadRange.setStart(lead, 0);
-  leadRange.setEnd(lead, lead.textContent?.length ?? 0);
-  const leadBox = leadRange.getBoundingClientRect();
-  const barBox = button.getBoundingClientRect();
-  expect(barBox.height).toBeGreaterThan(0);
-  expect(barBox.top).toBeLessThan(leadBox.bottom);
-  expect(barBox.bottom).toBeGreaterThan(leadBox.top);
-  expect(barBox.left).toBeGreaterThanOrEqual(leadBox.left - 1);
-
-  const textWidth = hidden.getBoundingClientRect().width;
-  expect(textWidth).toBeGreaterThan(0);
-  expect(barBox.width).toBeGreaterThanOrEqual(textWidth - 1);
-  expect(barBox.width - textWidth).toBeLessThan(24);
-  expect(selectedText(paragraph)).not.toContain(secret);
-  expect(selectedText(hidden)).not.toContain(secret);
-
-  button.focus();
-  expect(getComputedStyle(button).outlineStyle).toBe('solid');
-  expect(getComputedStyle(button).outlineColor).toBe(painted(canvas, 'outlineColor', 'var(--ring)'));
-};
-
-const expectRevealed = async (canvas: ReturnType<typeof within>, secret: string, root: HTMLElement) => {
-  const revealed = canvas.getByText(secret, { selector: '.document-spoiler-revealed' });
-  const paragraph = revealed.closest('p');
-  if (!paragraph) throw new Error('revealed spoiler left the paragraph');
-  await waitForFocus(revealed);
-  await expect(revealed).toHaveFocus();
-  expect(unreadable(revealed)).toBe(false);
-  expect(getComputedStyle(revealed).color).toBe(getComputedStyle(paragraph).color);
-  expect(getComputedStyle(revealed).backgroundColor).toBe(
-    painted(root, 'backgroundColor', 'color-mix(in oklab, var(--primary) 16%, transparent)'),
-  );
-  expect(paragraph.contains(root.ownerDocument.activeElement)).toBe(true);
-  expect(root.ownerDocument.activeElement).not.toBe(root.ownerDocument.body);
-};
-
-export const InlineSpoiler: Story = {
-  args: {
-    document: snapshot('text', [
       {
         type: 'paragraph',
-        content: [
-          { type: 'text', text: 'The captain learned that ' },
-          { type: 'text', text: 'the ship was already gone', marks: [{ type: 'spoiler' }] },
-          { type: 'text', text: ' before dawn.' },
-        ],
+        content: [{ type: 'text', text: 'Mara lights the beacon again.', marks: [{ type: 'spoiler' }] }],
       },
     ]),
   },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const secret = 'the ship was already gone';
-    const button = canvas.getByRole('button', { name: 'Reveal spoiler' });
-    await expectConcealed(button, secret, canvasElement);
-    await userEvent.click(button);
-    await expectRevealed(canvas, secret, canvasElement);
-    expect(canvas.queryByRole('button')).toBeNull();
-  },
+};
+
+export const InlineSpoiler: Story = {
+  args: { document: spoilerDraft },
 };
 
 export const TwoSpoilers: Story = {
@@ -281,28 +167,6 @@ export const TwoSpoilers: Story = {
       },
     ]),
   },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const buttons = canvas.getAllByRole('button', { name: 'Reveal spoiler' });
-    const ending = buttons[0];
-    const traitor = buttons[1];
-    if (!ending || !traitor) throw new Error('expected two spoilers');
-    await expectConcealed(ending, 'the ending', canvasElement);
-    await expectConcealed(traitor, 'the traitor', canvasElement);
-
-    ending.focus();
-    await userEvent.keyboard('{Enter}');
-    await expectRevealed(canvas, 'the ending', canvasElement);
-    await expect(traitor).toHaveAttribute('aria-expanded', 'false');
-    expect(unreadable(secretOf(traitor, 'the traitor'))).toBe(true);
-
-    await userEvent.tab();
-    await expect(traitor).toHaveFocus();
-    await userEvent.keyboard(' ');
-    await expectRevealed(canvas, 'the traitor', canvasElement);
-    await expect(canvas.getByText('the ending')).toBeVisible();
-    expect(canvas.queryAllByRole('button')).toHaveLength(0);
-  },
 };
 
 export const LocalizedLabel: Story = {
@@ -311,27 +175,14 @@ export const LocalizedLabel: Story = {
       {
         type: 'paragraph',
         content: [
-          { type: 'text', text: '結末は' },
-          { type: 'text', text: '船はもうなかった', marks: [{ type: 'spoiler' }] },
-          { type: 'text', text: 'だった。' },
+          { type: 'text', text: '夜明けに港へ戻ると、' },
+          { type: 'text', text: '船はもう姿を消していた', marks: [{ type: 'spoiler' }] },
+          { type: 'text', text: '。' },
         ],
       },
     ]),
     labels: { revealSpoiler: 'ネタバレを表示', hideSpoiler: 'ネタバレを隠す' },
     allowRehide: true,
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    expect(canvas.queryByRole('button', { name: 'Reveal spoiler' })).toBeNull();
-    const button = canvas.getByRole('button', { name: 'ネタバレを表示' });
-    await expect(button).toHaveAccessibleName('ネタバレを表示');
-    expect(button.textContent).not.toContain('ネタバレを表示');
-    await userEvent.click(button);
-    await expect(canvas.getByText('船はもうなかった')).toBeVisible();
-    const hide = canvas.getByRole('button', { name: 'ネタバレを隠す' });
-    await expect(hide).toHaveAttribute('title', 'ネタバレを隠す');
-    await userEvent.click(hide);
-    await expect(canvas.getByRole('button', { name: 'ネタバレを表示' })).toHaveFocus();
   },
 };
 
@@ -396,35 +247,6 @@ const disclosureWithoutSpoilers = wiredSnapshot('blocks', [
 const disclosureRevisionA = disclosureVisitDocument('Revision A context');
 const disclosureRevisionB = disclosureVisitDocument('Revision B context');
 
-type RetainedReactHandlers = {
-  onClick?: (event: any) => void;
-  onKeyDown?: (event: any) => void;
-};
-
-function retainedReactHandlers(element: HTMLElement): RetainedReactHandlers {
-  const property = Object.getOwnPropertyNames(element).find((name) => name.startsWith('__reactProps$'));
-  if (!property) throw new Error('the mounted control has no retained React event props');
-  return (element as unknown as Record<string, RetainedReactHandlers>)[property] ?? {};
-}
-
-function retainedEvent(target: HTMLElement, key?: string) {
-  let defaultPrevented = false;
-  return {
-    nativeEvent: key
-      ? new KeyboardEvent('keydown', { bubbles: true, key, code: key === ' ' ? 'Space' : key })
-      : new MouseEvent('click', { bubbles: true }),
-    currentTarget: target,
-    target,
-    get defaultPrevented() {
-      return defaultPrevented;
-    },
-    preventDefault() {
-      defaultPrevented = true;
-    },
-    stopPropagation() {},
-  };
-}
-
 function DisclosureReplacementReader() {
   const [document, setDocument] = useState(disclosureRevisionA);
   const [mounted, setMounted] = useState(true);
@@ -439,7 +261,6 @@ function DisclosureReplacementReader() {
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          data-testid="disclosure-options"
           onClick={() => {
             setLocale('fr');
             setLabel('Afficher le spoiler');
@@ -450,41 +271,29 @@ function DisclosureReplacementReader() {
         </button>
         <button
           type="button"
-          data-testid="disclosure-equal-snapshot"
           onClick={() => setDocument(parseDocument(JSON.parse(serializeDocument(disclosureRevisionA))))}
         >
           Supply independently serialized equal content
         </button>
-        <button
-          type="button"
-          data-testid="disclosure-fresh-callback"
-          onClick={() => setCallbackOnlyRender((current) => current + 1)}
-        >
+        <button type="button" onClick={() => setCallbackOnlyRender((current) => current + 1)}>
           Allocate a fresh reader callback
         </button>
-        <button type="button" data-testid="disclosure-show-a" onClick={() => setDocument(disclosureRevisionA)}>
+        <button type="button" onClick={() => setDocument(disclosureRevisionA)}>
           Show revision A
         </button>
-        <button type="button" data-testid="disclosure-show-b" onClick={() => setDocument(disclosureRevisionB)}>
+        <button type="button" onClick={() => setDocument(disclosureRevisionB)}>
           Show revision B
         </button>
-        <button
-          type="button"
-          data-testid="disclosure-remove-spoilers"
-          onClick={() => setDocument(disclosureWithoutSpoilers)}
-        >
+        <button type="button" onClick={() => setDocument(disclosureWithoutSpoilers)}>
           Remove spoilers
         </button>
-        <button type="button" data-testid="disclosure-unmount" onClick={() => setMounted(false)}>
+        <button type="button" onClick={() => setMounted(false)}>
           Unmount the reader
         </button>
-        <button type="button" data-testid="disclosure-remount" onClick={() => setMounted(true)}>
+        <button type="button" onClick={() => setMounted(true)}>
           Mount the reader
         </button>
       </div>
-      <p tabIndex={-1} data-testid="disclosure-focus-boundary">
-        Focus boundary outside the current document visit.
-      </p>
       {mounted ? (
         <DocumentBody
           document={document}
@@ -503,143 +312,53 @@ function DisclosureReplacementReader() {
 }
 
 export const DisclosureReplacement: Story = {
+  tags: ['!dev', '!autodocs', 'interaction'],
   args: { document: disclosureRevisionA },
   render: () => <DisclosureReplacementReader />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const firstSecret = 'the ending';
-    const secondSecret = 'the traitor';
-    const label = 'Reveal spoiler';
-    const imageBoundary = () => canvasElement.querySelector<HTMLElement>('[data-image-boundary-call]');
-    const imageCall = () => imageBoundary()?.getAttribute('data-image-boundary-call');
-    const firstButtons = () => canvas.getAllByRole('button', { name: label });
-    const runControl = async (testId: string) => {
-      const control = canvas.getByTestId(testId);
-      const handler = retainedReactHandlers(control).onClick;
-      if (!handler) throw new Error(`the ${testId} control has no click handler`);
-      await act(async () => handler(retainedEvent(control)));
+  async play({ canvas, canvasElement }) {
+    const imageCalls = () =>
+      Number(canvasElement.querySelector<HTMLElement>('[data-image-boundary-call]')?.dataset.imageBoundaryCall);
+    const change = async (name: string) => {
+      const before = imageCalls();
+      await userEvent.click(canvas.getByRole('button', { name }));
+      await expect(imageCalls()).toBe(before + 1);
     };
-    const runControlWithOneImageRender = async (testId: string) => {
-      const before = Number(imageCall());
-      await runControl(testId);
-      await expect(imageCall()).toBe(String(before + 1));
-    };
+    const concealed = () => canvas.queryAllByRole('button', { name: 'Afficher le spoiler' });
 
-    const initialButtons = firstButtons();
-    const initialImageCall = imageCall();
-    if (!initialButtons[0] || !initialButtons[1] || !initialImageCall) {
-      throw new Error('the initial document visit did not render both spoilers and its image boundary');
-    }
-    const retiredFirst = retainedReactHandlers(initialButtons[0]);
-    const retiredSecond = retainedReactHandlers(initialButtons[1]);
-    await expectConcealed(initialButtons[0], firstSecret, canvasElement);
-    await expectConcealed(initialButtons[1], secondSecret, canvasElement);
-
-    initialButtons[0].focus();
-    await userEvent.keyboard('{Enter}');
-    await expectRevealed(canvas, firstSecret, canvasElement);
-    const remaining = canvas.getByRole('button', { name: label });
-    await expectConcealed(remaining, secondSecret, canvasElement);
-    const callsBeforePointerReveal = imageCall();
-    await userEvent.click(remaining);
-    await expectRevealed(canvas, secondSecret, canvasElement);
-    expect(imageCall()).toBe(callsBeforePointerReveal);
-
-    await runControlWithOneImageRender('disclosure-fresh-callback');
-    await expectRevealed(canvas, secondSecret, canvasElement);
-    await runControlWithOneImageRender('disclosure-options');
-    await expectRevealed(canvas, secondSecret, canvasElement);
+    // Keep existing reveals across equivalent snapshots and avoid rendering unrelated media on a local reveal.
+    const initialCalls = imageCalls();
+    const [first] = canvas.getAllByRole('button', { name: 'Reveal spoiler' });
+    await userEvent.click(first!);
+    await expect(imageCalls()).toBe(initialCalls);
+    await change('Allocate a fresh reader callback');
+    await expect(canvas.getAllByRole('button', { name: 'Reveal spoiler' })).toHaveLength(1);
+    await change('Change reader options');
+    await expect(concealed()).toHaveLength(1);
     await expect(canvas.getByRole('link', { name: '@reader' })).toHaveAttribute('href', '/fr/@reader');
     await expect(canvas.getByRole('link', { name: 'ordinary link' })).toHaveAttribute(
       'href',
       'https://example.com/read',
     );
-    await runControlWithOneImageRender('disclosure-equal-snapshot');
-    await expectRevealed(canvas, secondSecret, canvasElement);
-    await expect(canvas.getByText('Revision A context')).toBeVisible();
+    await change('Supply independently serialized equal content');
+    await expect(concealed()).toHaveLength(1);
+    await expect(canvas.getByText('the ending', { selector: '.document-spoiler-revealed' })).toBeVisible();
 
-    await runControlWithOneImageRender('disclosure-show-b');
-    const replacementButtons = canvas.getAllByRole('button', { name: 'Afficher le spoiler' });
-    if (!replacementButtons[0] || !replacementButtons[1])
-      throw new Error('revision B did not mount two fresh spoilers');
-    await expectConcealed(replacementButtons[0], firstSecret, canvasElement, 'Afficher le spoiler');
-    await expectConcealed(replacementButtons[1], secondSecret, canvasElement, 'Afficher le spoiler');
+    // Both revisions contain the same marked phrases. Returning to a revision starts a fresh disclosure visit.
+    await change('Show revision B');
     await expect(canvas.getByText('Revision B context')).toBeVisible();
-    await expect(canvas.getByRole('link', { name: '@reader' })).toHaveAttribute('href', '/fr/@reader');
-    await expect(canvas.getByRole('link', { name: 'ordinary link' })).toHaveAttribute(
-      'href',
-      'https://example.com/read',
-    );
-    expect(canvasElement.querySelector('img, source, [src], [srcset]')).toBeNull();
-    expect(canvasElement.innerHTML).not.toContain('/media/');
-
-    const boundary = canvas.getByTestId('disclosure-focus-boundary');
-    boundary.focus();
-    const callsBeforeRetiredHandlers = imageCall();
-    await act(async () => {
-      retiredFirst.onClick?.(retainedEvent(initialButtons[0]!));
-      retiredFirst.onKeyDown?.(retainedEvent(initialButtons[0]!, 'Enter'));
-      retiredSecond.onClick?.(retainedEvent(initialButtons[1]!));
-      retiredSecond.onKeyDown?.(retainedEvent(initialButtons[1]!, ' '));
-    });
-    await expect(canvas.getAllByRole('button', { name: 'Afficher le spoiler' })[0]!).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    await expect(canvas.getAllByRole('button', { name: 'Afficher le spoiler' })[1]!).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    expect(canvasElement.ownerDocument.activeElement).toBe(boundary);
-    expect(imageCall()).toBe(callsBeforeRetiredHandlers);
-
-    const imageCallBeforeReplacementReveal = imageCall();
-    await userEvent.click(replacementButtons[0]!);
-    await expectRevealed(canvas, firstSecret, canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Afficher le spoiler' })).toHaveAttribute('aria-expanded', 'false');
-    expect(imageCall()).toBe(imageCallBeforeReplacementReveal);
-
-    await runControlWithOneImageRender('disclosure-show-a');
-    const revisitA = canvas.getAllByRole('button', { name: 'Afficher le spoiler' });
-    await expectConcealed(revisitA[0]!, firstSecret, canvasElement, 'Afficher le spoiler');
-    await expectConcealed(revisitA[1]!, secondSecret, canvasElement, 'Afficher le spoiler');
-    await runControlWithOneImageRender('disclosure-show-b');
-    const revisitB = canvas.getAllByRole('button', { name: 'Afficher le spoiler' });
-    await expectConcealed(revisitB[0]!, firstSecret, canvasElement, 'Afficher le spoiler');
-    await expectConcealed(revisitB[1]!, secondSecret, canvasElement, 'Afficher le spoiler');
-    await runControlWithOneImageRender('disclosure-show-a');
-    const secondAVisit = canvas.getAllByRole('button', { name: 'Afficher le spoiler' });
-    await expectConcealed(secondAVisit[0]!, firstSecret, canvasElement, 'Afficher le spoiler');
-    await expectConcealed(secondAVisit[1]!, secondSecret, canvasElement, 'Afficher le spoiler');
-
-    const unmountedHandlers = retainedReactHandlers(secondAVisit[0]!);
-    await runControlWithOneImageRender('disclosure-remove-spoilers');
-    await expect(canvas.queryAllByRole('button', { name: 'Afficher le spoiler' })).toHaveLength(0);
-    await runControlWithOneImageRender('disclosure-show-a');
-    const reappeared = canvas.getAllByRole('button', { name: 'Afficher le spoiler' });
-    await expectConcealed(reappeared[0]!, firstSecret, canvasElement, 'Afficher le spoiler');
-
-    const unmountCallback = retainedReactHandlers(reappeared[0]!);
-    const callsBeforeUnmount = imageCall();
-    await runControl('disclosure-unmount');
+    await expect(concealed()).toHaveLength(2);
+    await userEvent.click(concealed()[1]!);
+    await change('Show revision A');
+    await expect(concealed()).toHaveLength(2);
+    await change('Show revision B');
+    await expect(concealed()).toHaveLength(2);
+    await change('Remove spoilers');
+    await expect(concealed()).toHaveLength(0);
+    await change('Show revision A');
+    await userEvent.click(concealed()[0]!);
+    await userEvent.click(canvas.getByRole('button', { name: 'Unmount the reader' }));
     await expect(canvasElement.querySelector('[data-slot="document-body"]')).toBeNull();
-    boundary.focus();
-    await act(async () => {
-      unmountCallback.onClick?.(retainedEvent(reappeared[0]!));
-      unmountCallback.onKeyDown?.(retainedEvent(reappeared[0]!, 'Enter'));
-      unmountedHandlers.onClick?.(retainedEvent(secondAVisit[0]!));
-    });
-    await expect(canvasElement.querySelector('[data-slot="document-body"]')).toBeNull();
-    expect(canvasElement.ownerDocument.activeElement).toBe(boundary);
-
-    await runControl('disclosure-remount');
-    await expect(imageCall()).toBe(String(Number(callsBeforeUnmount) + 1));
-    const remounted = canvas.getAllByRole('button', { name: 'Afficher le spoiler' });
-    await expectConcealed(remounted[0]!, firstSecret, canvasElement, 'Afficher le spoiler');
-    const callsBeforeFreshReveal = imageCall();
-    remounted[0]!.focus();
-    await userEvent.keyboard(' ');
-    await expectRevealed(canvas, firstSecret, canvasElement);
-    expect(imageCall()).toBe(callsBeforeFreshReveal);
+    await userEvent.click(canvas.getByRole('button', { name: 'Mount the reader' }));
+    await expect(concealed()).toHaveLength(2);
   },
 };

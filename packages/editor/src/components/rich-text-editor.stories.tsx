@@ -1,15 +1,24 @@
 import { useEditorStoryCopy } from '../stories/writing/editor-copy.ts';
+import { hiddenPhrase, spoilerDraft } from '../stories/writing/inline-spoiler.ts';
+import { selectEditorText } from '../test/editor-selection.ts';
 import type { DocumentSnapshot } from '@rezics/document';
 import { checkDocument, fromPlainText } from '@rezics/document';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, fn, mocked, userEvent, waitFor, within } from 'storybook/test';
 import { RichTextEditor, type RichTextEditorProps } from './rich-text-editor.tsx';
+import { DocumentBody } from './document-body.tsx';
 
-function SnapshotEditor({ value: initial, onChange, placeholder, ...args }: RichTextEditorProps) {
+function SnapshotEditor({
+  value: initial,
+  onChange,
+  placeholder,
+  showPreview,
+  ...args
+}: RichTextEditorProps & { showPreview?: boolean }) {
   const copy = useEditorStoryCopy();
   const [value, setValue] = useState(initial);
-  return (
+  const editor = (
     <RichTextEditor
       {...copy}
       {...args}
@@ -20,6 +29,19 @@ function SnapshotEditor({ value: initial, onChange, placeholder, ...args }: Rich
         onChange(next);
       }}
     />
+  );
+  if (!showPreview) return editor;
+  return (
+    <div className="space-y-6">
+      <section aria-label="Reading preview" className="space-y-2">
+        <h2 className="font-semibold">Reading preview</h2>
+        <DocumentBody document={value} className="mx-0" />
+      </section>
+      <section className="space-y-2 border-t pt-5">
+        <h2 className="font-semibold">{args.label}</h2>
+        {editor}
+      </section>
+    </div>
   );
 }
 
@@ -104,6 +126,36 @@ type Story = StoryObj<typeof meta>;
 
 export const TextProfile: Story = {
   args: { label: 'Text profile post' },
+};
+
+export const InlineSpoiler: Story = {
+  args: { value: spoilerDraft, label: 'Book review draft', toolbar: 'always' },
+  render: (args) => <SnapshotEditor {...args} showPreview />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Click the blurred phrase in the draft or the reading preview. Each reveals independently. ' +
+          'Select words in the draft and choose Spoiler from Commands to change what readers see.',
+      },
+    },
+  },
+};
+
+export const EditInlineSpoiler: Story = {
+  ...InlineSpoiler,
+  tags: ['!dev', '!autodocs', 'interaction'],
+  async play({ canvas, args }) {
+    const editor = await canvas.findByRole('textbox', { name: args.label });
+    const preview = within(canvas.getByRole('region', { name: 'Reading preview' }));
+    await userEvent.click(preview.getByRole('button', { name: 'Reveal spoiler' }));
+    await expect(preview.getByText(hiddenPhrase, { selector: '.document-spoiler-revealed' })).toBeVisible();
+    await expect(editor.querySelector('[data-slot="editor-spoiler-mask"]')).toHaveTextContent(hiddenPhrase);
+    await selectEditorText(editor, 'Mara');
+    await userEvent.keyboard('Nora');
+    await waitFor(() => expect(preview.getByText(/Nora finally learns/)).toBeInTheDocument());
+    await expect(preview.getByRole('button', { name: 'Reveal spoiler' })).toHaveTextContent(hiddenPhrase);
+  },
 };
 
 export const ConvertTextProfileShortcuts: Story = {

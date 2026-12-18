@@ -17,6 +17,13 @@ editor dependency or re-exports. Preference consumers may import the pure leaf w
 
 ## Inline spoilers
 
+Open [Inline Spoiler in Rich Text Editor](https://storybook.rezics.com/ui/?path=/story/editor-writing-rich-text-editor--inline-spoiler)
+to edit a book review and see the reading preview update. The draft and preview each start with the same phrase
+blurred. Click the phrase in either view to reveal it independently. Select text in the draft and choose
+**Spoiler** from **Commands** to change the mark. A
+[reading example](https://storybook.rezics.com/ui/?path=/story/editor-reading-document-body--inline-spoiler)
+shows the same passage on its own. Focus the phrase and press Enter or Space to reveal it.
+
 `DocumentSpoiler` uses `InlineSpoilerBlur` from `@rezics/ui/inline-spoiler-blur`. Concealed text is present as a
 blurred, inert preview. Links, mentions and extension renderers mount only after activation. The reader focuses
 the revealed passage, which stays visible for the current visit with no extra button in the text.
