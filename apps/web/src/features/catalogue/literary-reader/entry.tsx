@@ -4,6 +4,7 @@ import { cn } from '@rezics/ui/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import type { PageContinuation, SelectedContext } from '@rezics/composition';
 import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
+import { usePanelAnchor } from '../../pages/overview-context';
 import { browserObservation } from '../../../session';
 import type { Subject, Related } from '../../../subject/types';
 import type { Reader } from '../../../subject/reader';
@@ -79,6 +80,7 @@ export function LiteraryReaderEntry({
   compactContents?: boolean;
   pageOwnsTitle?: boolean;
 }) {
+  const anchor = usePanelAnchor('literary-reader');
   const overview = useOverview('');
   const value = overview?.value;
   const client = useQueryClient();
@@ -161,8 +163,8 @@ export function LiteraryReaderEntry({
     !!document.activeElement.closest('[data-slot="literary-reader"]') &&
     !!document.activeElement.closest('[data-stream-node], [data-slot="literary-window"]');
   useEffect(() => {
-    if (focusedRetiredStream) document.getElementById('literary-reader-title')?.focus();
-  }, [source, focusedRetiredStream]);
+    if (focusedRetiredStream) document.getElementById(anchor + '-title')?.focus();
+  }, [anchor, source, focusedRetiredStream]);
   const readingRetired = retired || contextMismatch;
   const activeFor = (kind: 'members' | 'editions') => {
     if (selectionLost) return undefined;
@@ -234,8 +236,8 @@ export function LiteraryReaderEntry({
   const focusedDisclosureLost =
     !!focusedAssertion?.closest('[data-slot="literary-reader"]') && !admittedFocus.has(focusedAssertion.id);
   useEffect(() => {
-    if (focusedDisclosureLost) document.getElementById('literary-reader-title')?.focus();
-  }, [focusedDisclosureLost, source]);
+    if (focusedDisclosureLost) document.getElementById(anchor + '-title')?.focus();
+  }, [anchor, focusedDisclosureLost, source]);
   const routeFor = (native: ProfileRelationWindow) => {
     const kind = definitions ? literaryWindowKind(native, definitions) : undefined;
     return view === 'overview' ? 'overview' : kind === 'editions' ? 'editions' : 'contents';
@@ -351,6 +353,7 @@ export function LiteraryReaderEntry({
   return (
     <LiteraryReader
       key={captured.current.generation}
+      anchor={anchor}
       identity={workIdentity}
       locale={locale}
       view={presentationView}

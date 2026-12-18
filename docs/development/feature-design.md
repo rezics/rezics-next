@@ -82,9 +82,17 @@ current authorization decision in effect. When a response confirms denial or wit
 content, metadata and actions together. An observed account change, sign-out or change of resource, locale or
 disclosure scope takes effect as soon as it is known. [Web page states](../goals/web.capabilities.md#page-states)
 
+In TanStack Query, render an accepted result through a same-key refetch. Reserve the initial loading
+surface for an empty read. Choose freshness by resource and limit retention to the reader's disclosure
+scope. Pass the query signal to the transport. For compatible page keys use
+`placeholderData: keepPreviousData` and gate actions on `isPlaceholderData` and current admission.
+A click on an already selected tab with no change of selection does no work.
+
 Exercise the pending state with an intentionally delayed response. Check that already visible content and focus
 survive, the bar is visible without a covering loading surface, and the latest request owns the final result.
-Verify the initial load and a change of reading scope separately.
+Verify the initial load and a change of reading scope separately. Capture the transition as well as the
+settled view. Switch to another browser tab and back, then revisit a local panel. Check scroll, visible
+controls and the positions of adjacent sections in the intervening frames.
 
 [React Suspense and already revealed content](https://react.dev/reference/react/Suspense#preventing-already-revealed-content-from-hiding) ·
 [TanStack Query on retaining the previous result](https://tanstack.com/query/latest/docs/framework/react/guides/paginated-queries) ·

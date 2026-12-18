@@ -1,5 +1,6 @@
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { EllipsisIcon } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { locales } from '../paraglide/runtime.js';
@@ -10,7 +11,7 @@ import { createFollowIntent, type FollowIntentOwner } from './mine-following-int
 
 /** Removal is independent of create and of the ability to read the target or the own edge. */
 export function followAction(state: FollowState, canFollow: boolean, canRemove: boolean): 'follow' | 'remove' | null {
-  if (state.state === 'signed-out') return null;
+  if (state.state === 'signed-out' || (state.state === 'pending' && canFollow)) return null;
   if (state.state !== 'ready') return canRemove ? 'remove' : null;
   return state.following ? (canRemove ? 'remove' : null) : canFollow ? 'follow' : null;
 }
@@ -344,7 +345,7 @@ function FollowControlState({
     <div
       data-slot="follow-control"
       className="flex min-w-0 flex-wrap items-center gap-2"
-      aria-busy={pending || reviewing}
+      aria-busy={pending || reviewing || current.state === 'pending'}
     >
       {current.state === 'ready' && current.following && !menuTitle && !renderAction ? (
         <span className="text-sm text-muted-foreground">{m.library_following({}, options)}</span>
@@ -359,7 +360,13 @@ function FollowControlState({
           <Menu
             title={menuTitle}
             trigger={
-              <Button className="ui-touch-target" variant="ghost" size="icon-sm" aria-label={menuTitle} disabled={disabled}>
+              <Button
+                className="ui-touch-target"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={menuTitle}
+                disabled={disabled}
+              >
                 <EllipsisIcon aria-hidden="true" />
               </Button>
             }
@@ -383,9 +390,12 @@ function FollowControlState({
           {m.library_follow_pending({}, options)}
         </p>
       ) : current.state === 'pending' ? (
-        <p role="status" className="text-sm">
-          {m.library_follow_loading({}, options)}
-        </p>
+        <>
+          {!action && !renderAction && <Skeleton aria-hidden className={menuTitle ? 'size-11' : 'h-11 w-22'} />}
+          <span role="status" className="sr-only">
+            {m.library_follow_loading({}, options)}
+          </span>
+        </>
       ) : null}
       {current.state !== 'ready' && current.state !== 'pending' && current.state !== 'signed-out' ? (
         <p role="status" className="text-sm text-muted-foreground">

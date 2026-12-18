@@ -854,11 +854,12 @@ export const subjectViewPagesQuery = (
   board?: string,
   reviewQuery?: SubjectReviewQuery,
   visitSlug?: string,
+  panelId?: string,
 ) =>
   queryOptions({
     ...publicRead,
     structuralSharing: false,
-    staleTime: 0,
+    staleTime: panelId && !realm && !board && !reader ? publicRead.staleTime : 0,
     queryKey: [
       'subject-view-pages',
       id,
@@ -871,26 +872,32 @@ export const subjectViewPagesQuery = (
       board ?? null,
       ...(reviewQuery ? ([reviewQuery] as const) : []),
       ...(visitSlug !== undefined ? (['visit', visitSlug] as const) : []),
+      ...(panelId ? (['panel', panelId] as const) : []),
     ] as const,
     retry: false,
-    queryFn: async ({ signal }) =>
-      admitPageRead(
-        await readSubjectViewPages({
-          data: {
-            id,
-            locale,
-            view,
-            realm,
-            node,
-            reader,
-            ...(board ? { board } : {}),
-            ...(reviewQuery ? { reviewQuery } : {}),
-            ...(cursor !== undefined ? { cursor } : {}),
-            ...(visitSlug !== undefined ? { visitSlug } : {}),
-          },
-          signal,
-        }),
-      ),
+    queryFn: async ({ signal }) => {
+      const result = await readSubjectViewPages({
+        data: {
+          id,
+          locale,
+          view,
+          realm,
+          node,
+          reader,
+          ...(board ? { board } : {}),
+          ...(reviewQuery ? { reviewQuery } : {}),
+          ...(cursor !== undefined ? { cursor } : {}),
+          ...(visitSlug !== undefined ? { visitSlug } : {}),
+        },
+        signal,
+      });
+      // A refused local panel replaces its cached page. A transport error can retain it.
+      if (panelId && result.kind === 'read-failed') {
+        const { code, status } = result.failure;
+        if (!new PageReadError(code, status).retryable) return { kind: 'missing' as const, visit: undefined };
+      }
+      return admitPageRead(result);
+    },
   });
 
 export const subjectCanonicalQuery = (id: string, locale: string, realm?: string, reader: string | null = null) =>

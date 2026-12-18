@@ -393,7 +393,7 @@
 }
 
 .zone-discovery-shelf,
-.zone-discovery-tabs [data-slot='tabs-content']:not([hidden]) {
+.zone-discovery-tabs [data-slot='tabs-content']:not([hidden], [inert]) {
   display: grid;
   gap: 0.85rem;
   min-width: 0;

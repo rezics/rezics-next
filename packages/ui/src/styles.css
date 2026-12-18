@@ -6,6 +6,12 @@
 @import 'shadcn/tailwind.css';
 @import './hitbox.css';
 
+/* Base UI marks a departing panel inert before completing its exit. Only the selected
+   panel should occupy space, including when a caller supplies a display utility. */
+[data-slot='tabs-content'][inert][tabindex='-1'] {
+  display: none;
+}
+
 @layer components {
   [data-slot='loading-feedback'] {
     position: fixed;

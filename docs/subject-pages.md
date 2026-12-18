@@ -339,6 +339,10 @@ Book tabs show Overview, Contents, Categories and Relations in that order withou
 Categories visible, including when the book has no tags or reviews. Group the current book’s disclosed
 concepts by classification property and respect the same spoiler threshold as the preview.
 Switching tabs keeps the URL, title, cover and personal controls in place. Read each panel on demand.
+Keep visited panels and Contents formats mounted for that book visit. When the tab bar is pinned,
+restore the reading position within each panel. Going back restores disclosures and the selected carousel page. A fresh read can run in the background while the current result stays
+visible. Clear the panel state on a change of book, reader, context or locale. Local panel IDs leave
+the overview's public fragment targets unique.
 The standalone Contents, Reviews and Relations pages support direct visits, specific windows and return links.
 They omit the overview tab bar. The secondary views menu links to Reviews, Editions and the Library when available.
 A chapter opened from Web carries the public Contents address for that book. A chapter opened inside a

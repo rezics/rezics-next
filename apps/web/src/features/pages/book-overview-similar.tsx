@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { publicRead } from '../../kernel/query';
 import { formatBookRating } from './book-rating-stars';
 import { ChevronRight, Star } from 'lucide-react';
 import { CoverCard } from '@rezics/ui/cover-card';
@@ -66,7 +67,7 @@ export function BookOverviewSimilar({ node }: { node: string }) {
 function SimilarBook({ item, value, visible }: { item: Item; value: OverviewValue; visible: boolean }) {
   const realm = value.realm ?? (value.context?.population.kind === 'realm' ? value.context.population.id : undefined);
   const enabled = visible && realm === undefined;
-  const profile = useQuery({ ...subjectCanonicalQuery(item.id, value.locale), enabled }).data;
+  const profile = useQuery({ ...subjectCanonicalQuery(item.id, value.locale), ...publicRead, enabled }).data;
   const rating = useQuery({ ...subjectRatingQuery(item.id, value.locale, 'figure'), enabled }).data?.figure;
   const read =
     profile?.kind === 'subject' && profile.value.id === item.id && 'read' in profile.value

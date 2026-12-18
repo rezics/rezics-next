@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { bookAuthor, bookCoauthor } from '../../../kernel/fixtures/book-showcase';
 import { atlasSimilarBooks } from '../../../kernel/fixtures/book-overview-atlas';
 import { m } from '../../../paraglide/messages.js';
-import { atView, BookStory, tabs } from '../../support/book-showcase-story';
+import { atView, BookStory, tabs, visit } from '../../support/book-showcase-story';
 
 const meta = {
   title: 'Book/Works/Author and Similar Books',
@@ -92,6 +92,13 @@ export const FollowAndBrowse: Story = {
     const next = await within(rail).findByRole('button', { name: 'Next similar books' });
     await userEvent.click(next);
     await waitFor(() => expect(fullyVisible()).not.toContain(cards[0]));
+    await userEvent.click(more);
+    await visit({ canvasElement }, 'classification');
+    await expect(author).not.toBeVisible();
+    await visit({ canvasElement }, 'overview');
+    await expect(less).toBeVisible();
+    await expect(author).toBeVisible();
+    await expect(fullyVisible()).not.toContain(cards[0]);
     const previous = await within(rail).findByRole('button', { name: 'Previous similar books' });
     await userEvent.click(previous);
     await waitFor(() => expect(fullyVisible()[0]).toBe(cards[0]));

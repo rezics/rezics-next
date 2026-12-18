@@ -11,7 +11,12 @@ import {
   type CarouselApi,
 } from '../shadcn/carousel.tsx';
 
-const options = { align: 'start', slidesToScroll: 'auto' } as const;
+const options = {
+  align: 'start',
+  slidesToScroll: 'auto',
+  // A retained tab has no layout box while hidden. Reinitializing at zero width loses the selected snap.
+  watchResize: (api: NonNullable<CarouselApi>) => api.rootNode().offsetWidth > 0,
+} as const;
 
 /** A finite shelf of portrait CoverCards. The track sizes the covers and centers navigation on the artwork. */
 export function CoverCarousel<T>({

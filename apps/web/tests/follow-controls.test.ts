@@ -68,6 +68,7 @@ test('the complete assigned visible journey uses actual current native data and 
       return Response.json({ follow: follow(following) });
     },
   });
+  expect(followAction({ state: 'pending' }, true, true)).toBeNull();
   const absent = await readFollowRecord(client, targetId, authorization);
   expect(followAction(absent, true, true)).toBe('follow');
   expect(
@@ -109,6 +110,7 @@ test('delete-only removal of a known unavailable edge never reads or replaces it
       return Response.json({ follow: follow(false, 'space') });
     },
   });
+  expect(followAction({ state: 'pending' }, false, true)).toBe('remove');
   expect(followAction({ state: 'forbidden' }, false, true)).toBe('remove');
   expect(followAction({ state: 'unavailable' }, false, true)).toBe('remove');
   const input = { targetId, following: false, idempotencyKey };

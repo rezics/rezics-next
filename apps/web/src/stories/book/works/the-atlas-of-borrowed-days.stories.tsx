@@ -453,8 +453,15 @@ export const TabNavigationInteraction: Story = {
       'href',
       expect.stringContaining('/reviews'),
     );
-    for (const view of ['contents', 'classification', 'relations', 'overview'] as const) {
+    let contents: Element | null = null;
+    for (const view of ['contents', 'classification', 'relations', 'contents', 'overview'] as const) {
       await visit(context, view);
+      if (view === 'contents') {
+        const formats = context.canvasElement.querySelector('[data-slot="book-contents-formats"]');
+        if (contents) await expect(formats).toBe(contents);
+        else contents = formats;
+        await expect(contents).toBeVisible();
+      }
       if (view === 'classification') {
         const panel = context.canvasElement.querySelector('[data-slot="subject-concept-tags"]')!;
         await expect(panel.querySelector('[data-tag-action="browse"]')).toBeVisible();
@@ -470,6 +477,9 @@ export const TabNavigationInteraction: Story = {
       await expect(context.canvasElement.querySelector('[data-book-lead]')).toBe(lead);
       await expect(bar.querySelector(`[data-view="${view}"]`)).toHaveAttribute('aria-selected', 'true');
       await expect(window.location.href).toBe(frameUrl);
+    }
+    for (const id of ['literary-reader', 'out-related', 'side-stories']) {
+      await expect(context.canvasElement.querySelectorAll('#' + id)).toHaveLength(1);
     }
     const destination = (view: 'details' | 'editions') =>
       context.canvasElement.querySelector<HTMLElement>(

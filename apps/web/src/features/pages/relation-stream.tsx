@@ -1,3 +1,4 @@
+import { usePanelAnchor } from './overview-context';
 import { nativePageMessage, PageReadState } from './page-read-state';
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
@@ -324,6 +325,7 @@ function StreamState({
 }) {
   const queryClient = useQueryClient();
   const router = useRouter({ warn: false });
+  const anchor = usePanelAnchor(node);
   const evidenceHref = useContext(RelationEvidenceLink);
   const relationHistory = useContext(RelationHistorySlot);
   type State = {
@@ -772,7 +774,7 @@ function StreamState({
     <StreamHeading
       level={headingLevel}
       node={node}
-      id={`${node}-title`}
+      id={`${anchor}-title`}
       lang={titleLang}
       className={
         directory ? undefined : view === 'credits' ? 'text-base font-semibold' : 'text-2xl font-semibold tracking-tight'
@@ -784,11 +786,11 @@ function StreamState({
   const previousCreditPage = view === 'credits' && !castWindowReady ? previousHref : undefined;
   return (
     <section
-      id={node}
+      id={anchor}
       data-slot="relation-stream"
       data-node={node}
       data-credit-stream={view === 'credits' ? '' : undefined}
-      {...(contributors ? { 'aria-label': title } : { 'aria-labelledby': `${node}-title` })}
+      {...(contributors ? { 'aria-label': title } : { 'aria-labelledby': `${anchor}-title` })}
       aria-busy={visiblePending}
       className={cn(
         'min-w-0 scroll-mt-32',

@@ -86,6 +86,12 @@ installed ToggleGroup (`variant="outline"`, `spacing={0}`, `choiceGroupClass`) a
 Use `choiceToggleClass` on an independent outline Toggle. For a required choice, pass the applied value as a
 one-element array and ignore an empty change. Use tabs for peer panels and links for destinations.
 
+For a small set of stateful local panels, pass the active value to `useVisitedTabs` from
+`@rezics/ui/hooks/use-visited-tabs` and set `keepMounted={visited.includes(value)}` on each
+`TabsContent`. Reset the owning tree when its reading scope changes. Use unique IDs across retained
+panels. Base UI marks an outgoing panel inert immediately, so let the shared styles take it out of
+layout and avoid measuring a hidden panel as a zero-width resize.
+
 When four choices need two rows on a phone, use `choiceGridGroupClass` and `choiceGridItemClass` together.
 When the final choice is hidden below `sm`, add `choiceMobileEndClass` to the last visible item. Keep longer
 sets of independently framed chips in a scrollable row with room for keyboard focus.

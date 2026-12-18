@@ -83,6 +83,7 @@ export function LiteraryReader({
   recoveryHref,
   view = 'overview',
   composed = false,
+  anchor = 'literary-reader',
   compactContents = false,
   pageOwnsTitle = false,
   children,
@@ -99,6 +100,7 @@ export function LiteraryReader({
   recoveryHref?: string;
   view?: LiteraryView;
   composed?: boolean;
+  anchor?: string;
   compactContents?: boolean;
   pageOwnsTitle?: boolean;
   children?: ReactNode;
@@ -143,10 +145,10 @@ export function LiteraryReader({
       : title;
   return (
     <section
-      id="literary-reader"
+      id={anchor}
       ref={section}
       data-slot="literary-reader"
-      aria-labelledby="literary-reader-title"
+      aria-labelledby={anchor + '-title'}
       className={style.section}
       onClickCapture={(event) => {
         const link = (event.target as Element).closest('a[target="_blank"]');
@@ -156,7 +158,7 @@ export function LiteraryReader({
       <header className="min-w-0 space-y-3" data-view={view}>
         <h2
           ref={heading}
-          id="literary-reader-title"
+          id={anchor + '-title'}
           tabIndex={-1}
           lang={(!composed || compactContents) && !retired ? identity.title.lang : undefined}
           className={(pageOwnsTitle || compactContents) && !retired ? 'sr-only focus:not-sr-only' : style.heading}

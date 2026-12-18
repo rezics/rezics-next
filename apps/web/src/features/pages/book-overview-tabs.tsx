@@ -1,9 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
+import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent } from '@rezics/ui/shadcn/tabs';
-import type { ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { RelationDefinition } from '../../subject/relations';
+import { LocalPanelPrefix } from './overview-context';
 import type { SubjectPageData } from './page-model';
 import { RelationEvidenceLink, relationEvidenceHref } from './relation-evidence';
 import { pageRelationProperties, subjectPageRealm } from './subject-page-summary';
@@ -28,7 +32,16 @@ type PanelProps = {
   }): ReactNode;
 };
 
-function BookPanel({ overview, navigation, render, view, chapters }: PanelProps & { view: Panel; chapters: boolean }) {
+function BookPanel({
+  overview,
+  navigation,
+  render,
+  view,
+  active,
+  chapters,
+}: PanelProps & { view: Panel; active: boolean; chapters: boolean }) {
+  const panelId = useId();
+  const [retrying, setRetrying] = useState(false);
   const { locale } = navigation;
   const request = subjectViewPagesQuery(
     overview.subject!,
@@ -39,8 +52,13 @@ function BookPanel({ overview, navigation, render, view, chapters }: PanelProps 
     undefined,
     overview.requestedReader ?? null,
     overview.requestedBoard,
+    undefined,
+    undefined,
+    panelId,
   );
-  const read = useQuery({ ...request, gcTime: 0, refetchOnWindowFocus: false, throwOnError: false });
+  // Keep the read only for this mounted visit. A hidden panel can finish but won't start a refresh.
+  const read = useQuery({ ...request, gcTime: 0, enabled: active, throwOnError: false });
+  useLoadingFeedback(active && retrying);
   const result = read.data;
   const page =
     result?.kind === 'page' &&
@@ -48,34 +66,49 @@ function BookPanel({ overview, navigation, render, view, chapters }: PanelProps 
     result.overview.subject === overview.subject &&
     result.page.context?.id === overview.context?.id &&
     result.overview.context?.id === overview.context?.id &&
+    (result.page.requestedReader ?? null) === (overview.requestedReader ?? null) &&
+    result.page.requestedBoard === overview.requestedBoard &&
     (!result.overview.views || result.overview.views.includes(view))
       ? result.page
       : undefined;
   const properties = view === 'relations' && page ? pageRelationProperties(page) : [];
   const definitions = useQuery({
     ...subjectRelationsQuery(properties, locale),
-    enabled: properties.length > 0,
+    enabled: active && properties.length > 0,
     throwOnError: false,
   });
   const options = { locale: locale as never };
-  if (read.isPending || (read.isFetching && !read.isFetchedAfterMount))
-    return <p role="status">{m.route_loading_page({}, options)}</p>;
-  if (read.isError || !page || result?.kind !== 'page') {
+  if (read.isPending)
     return (
-      <div role="status" className="space-y-2">
-        <p>{m.subject_section_failed({}, options)}</p>
-        <Button
-          type="button"
-          variant="outline"
-          className="ui-control"
-          disabled={read.isFetching}
-          onClick={() => void read.refetch()}
-        >
-          {m.subject_section_retry({}, options)}
-        </Button>
+      <div role="status" className="space-y-4">
+        <span className="sr-only">{m.route_loading_page({}, options)}</span>
+        <Skeleton className="h-10 w-48 max-w-full" />
+        <Skeleton className="h-5 w-full" />
+        <Skeleton className="h-5 w-3/4" />
       </div>
     );
-  }
+  const failure = (
+    <div role="status" className="space-y-2">
+      <p>{m.subject_section_failed({}, options)}</p>
+      <Button
+        type="button"
+        variant="outline"
+        className="ui-control"
+        disabled={read.isFetching}
+        onClick={async () => {
+          setRetrying(true);
+          try {
+            await read.refetch();
+          } finally {
+            setRetrying(false);
+          }
+        }}
+      >
+        {m.subject_section_retry({}, options)}
+      </Button>
+    </div>
+  );
+  if (!page || result?.kind !== 'page') return failure;
   const content = render({
     view,
     page,
@@ -87,12 +120,17 @@ function BookPanel({ overview, navigation, render, view, chapters }: PanelProps 
       await read.refetch();
     },
   });
-  return view === 'relations' ? (
-    <RelationEvidenceLink value={subjectPageRealm(page) ? undefined : relationEvidenceHref}>
-      {content}
-    </RelationEvidenceLink>
-  ) : (
-    content
+  return (
+    <LocalPanelPrefix value={'book-' + view + '-'}>
+      {view === 'relations' ? (
+        <RelationEvidenceLink value={subjectPageRealm(page) ? undefined : relationEvidenceHref}>
+          {content}
+        </RelationEvidenceLink>
+      ) : (
+        content
+      )}
+      {read.isRefetchError && failure}
+    </LocalPanelPrefix>
   );
 }
 
@@ -100,6 +138,7 @@ function BookPanel({ overview, navigation, render, view, chapters }: PanelProps 
 export function BookOverviewTabs({
   navigation,
   selection,
+  chaptersRequested,
   select,
   bar,
   classification,
@@ -108,33 +147,64 @@ export function BookOverviewTabs({
 }: Omit<PanelProps, 'navigation'> & {
   navigation: ViewNavigation | undefined;
   selection: BookSelection;
+  chaptersRequested: boolean;
   select(value: BookSelection): void;
   bar: ReactNode;
   classification: ReactNode;
   children: ReactNode;
 }) {
+  const active = selection === 'chapters' ? 'contents' : selection;
+  const visited = useVisitedTabs(active);
+  const root = useRef<HTMLDivElement>(null);
+  const offsets = useRef(new Map<BookSelection, number>());
+  const restore = useRef<number | null>(null);
+  // Local panels share one URL and the document scroll. Restore before paint, after the old
+  // panel has left layout, even if a shorter destination clamped the document's scroll range.
+  useLayoutEffect(() => {
+    const top = restore.current;
+    restore.current = null;
+    if (root.current && top !== null) {
+      const delta = root.current.getBoundingClientRect().top - top;
+      if (Math.abs(delta) >= 1) window.scrollBy({ top: delta, behavior: 'instant' });
+    }
+  }, [active]);
   if (!navigation) return <>{children}</>;
   const views = bookTabViews(navigation.tabs);
-  const active = selection === 'chapters' ? 'contents' : selection;
   return (
     <Tabs
+      ref={root}
       className="min-h-[calc(100svh-var(--shell-header-height,4rem))] min-w-0 gap-8"
       value={active}
       onValueChange={(value) => {
         const next = views.find((view) => view === value);
-        if (next) select(next);
+        if (!next || next === active) return;
+        const tabs = root.current;
+        const bar = tabs?.querySelector<HTMLElement>('[data-slot="view-tabs"]');
+        if (tabs && bar) {
+          const top = tabs.getBoundingClientRect().top;
+          const pinned = Number.parseFloat(getComputedStyle(bar).top);
+          offsets.current.set(active, Math.max(0, pinned - top));
+          if (top <= pinned + 1) restore.current = pinned - (offsets.current.get(next) ?? 0);
+        }
+        select(next);
       }}
     >
       {bar}
       {views.map((view) => (
-        <TabsContent key={view} className="min-w-0 text-base" value={view}>
+        <TabsContent key={view} keepMounted={visited.includes(view)} className="min-w-0 text-base" value={view}>
           {view === 'overview' ? (
             <div className="flex min-w-0 flex-col gap-8">{children}</div>
           ) : view === 'classification' ? (
             classification
-          ) : active === view ? (
-            <BookPanel {...panel} navigation={navigation} view={view} chapters={selection === 'chapters'} />
-          ) : null}
+          ) : (
+            <BookPanel
+              {...panel}
+              navigation={navigation}
+              view={view}
+              active={active === view}
+              chapters={view === 'contents' && chaptersRequested}
+            />
+          )}
         </TabsContent>
       ))}
     </Tabs>

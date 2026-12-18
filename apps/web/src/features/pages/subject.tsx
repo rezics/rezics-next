@@ -1391,10 +1391,13 @@ export function SubjectPage({
         page.requestedReader,
         page.requestedBoard,
         geographyZone,
+        reader?.spoilerLevel ?? defaultReader.spoilerLevel,
+        reader?.suitability ?? defaultReader.suitability,
         readingAdmission,
       ])
     : '';
   const [selection, setSelection] = useState<{ scope: string; value: BookSelection; request: number }>();
+  if (selection && selection.scope !== bookScope) setSelection(undefined);
   const selected =
     selection?.scope === bookScope &&
     (selection.value === 'classification' ||
@@ -1402,7 +1405,11 @@ export function SubjectPage({
       ? selection.value
       : 'overview';
   const select = (value: BookSelection) =>
-    setSelection((previous) => ({ scope: bookScope, value, request: (previous?.request ?? 0) + 1 }));
+    setSelection((previous) => ({
+      scope: bookScope,
+      value,
+      request: (previous?.request ?? 0) + (value === 'chapters' ? 1 : 0),
+    }));
   const contentsTab = useRef<HTMLButtonElement>(null);
   const bar = viewNavigation ? (
     <ViewTabs
@@ -1921,15 +1928,17 @@ export function SubjectPage({
                     overviewHeader
                   )}
                   <BookOverviewTabs
+                    key={bookScope}
                     overview={page}
                     navigation={bookTop ? viewNavigation : undefined}
                     bar={bar}
                     classification={classification}
                     selection={selected}
+                    chaptersRequested={!!selection?.request}
                     select={select}
                     render={(panel) => (
                       <SubjectPage
-                        key={selected === 'chapters' ? selection?.request : panel.view}
+                        key={panel.view === 'contents' ? (selection?.request ?? 0) : panel.view}
                         {...panel}
                         framed
                         locale={locale}

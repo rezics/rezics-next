@@ -39,7 +39,8 @@ export function WorkRatingHeadline({
         if (reviews || !showRatings || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
           return;
         const document = event.currentTarget.ownerDocument;
-        if (document.getElementById('work-ratings')) return;
+        const ratings = document.getElementById('work-ratings');
+        if (ratings && !ratings.closest('[hidden], [inert]')) return;
         event.preventDefault();
         showRatings();
         requestAnimationFrame(() => document.getElementById('work-ratings')?.scrollIntoView());

@@ -204,7 +204,7 @@ export function ViewTabs({
                   ref={view === 'contents' ? contentsTab : undefined}
                   data-view={view}
                   value={view}
-                  className="min-h-11 flex-auto scroll-mt-[var(--shell-header-height,4rem)] rounded-none px-0.5 text-center text-xs whitespace-nowrap text-muted-foreground group-data-horizontal/tabs:after:bottom-0 @min-[21rem]:px-1 @min-[21rem]:text-[13px] @sm:px-2 @sm:text-sm @lg:flex-none @lg:px-3"
+                  className="min-h-11 flex-auto transition-none after:transition-none scroll-mt-[var(--shell-header-height,4rem)] rounded-none px-0.5 text-center text-xs whitespace-nowrap text-muted-foreground group-data-horizontal/tabs:after:bottom-0 @min-[21rem]:px-1 @min-[21rem]:text-[13px] @sm:px-2 @sm:text-sm @lg:flex-none @lg:px-3"
                 >
                   {view === 'classification'
                     ? m.subject_classification({}, { locale: locale as never })

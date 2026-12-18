@@ -1,4 +1,5 @@
-import { useContext, type ReactNode } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
+import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
 import type { SubjectPageData } from './page-model';
 import { NativeContentsContext } from '../../books/reader/native-contents';
 import { BookReadActionContext } from '../../books/reader/book-read-action-context';
@@ -29,6 +30,8 @@ export function BookContentsFormats({
 }) {
   const reading = useContext(BookReadActionContext);
   const showChapters = onlineFirst || onlineOnly || (kind === 'book' && !!reading);
+  const [format, setFormat] = useState(showChapters ? 'chapters' : 'volumes');
+  const visited = useVisitedTabs(format);
   const chapters = <HostedSubjectContents subjectId={subjectId} locale={locale} workReturn={workReturn} />;
   if (onlineOnly && kind === 'book') return chapters;
   const options = { locale: locale as never };
@@ -42,7 +45,13 @@ export function BookContentsFormats({
 
   return (
     <section data-slot="book-contents-formats" className="min-w-0 space-y-5">
-      <Tabs defaultValue={showChapters ? 'chapters' : 'volumes'} className="min-w-0 gap-5">
+      <Tabs
+        value={format}
+        onValueChange={(value) => {
+          if (value === 'chapters' || value === 'volumes') setFormat(value);
+        }}
+        className="min-w-0 gap-5"
+      >
         <TabsList
           aria-label={m.subject_contents({}, options)}
           className="group-data-horizontal/tabs:h-auto max-w-full flex-wrap justify-start p-1"
@@ -54,10 +63,10 @@ export function BookContentsFormats({
             {online}
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="volumes" className="min-w-0">
+        <TabsContent keepMounted={visited.includes('volumes')} value="volumes" className="min-w-0">
           <NativeContentsContext value={page}>{children}</NativeContentsContext>
         </TabsContent>
-        <TabsContent value="chapters" className="min-w-0">
+        <TabsContent keepMounted={visited.includes('chapters')} value="chapters" className="min-w-0">
           {chapters}
         </TabsContent>
       </Tabs>

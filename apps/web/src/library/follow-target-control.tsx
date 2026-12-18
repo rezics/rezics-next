@@ -150,7 +150,7 @@ export function FollowTargetControl({
         : { state: 'ready', following }
       : !canRead || !origin.allowed[0]
         ? { state: 'forbidden' }
-        : read.isPending || (!renderAction && read.isFetching)
+        : read.isPending
           ? { state: 'pending' }
           : read.isError
             ? { state: 'unavailable' }

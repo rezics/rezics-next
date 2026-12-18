@@ -75,11 +75,12 @@ export const UnavailableTarget: Story = {
 };
 
 export const Loading: Story = {
-  args: { initial: { state: 'pending' }, canFollow: false },
+  args: { initial: { state: 'pending' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(m.library_follow_loading())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.library_follow_unfollow() })).toBeEnabled();
+    await expect(canvas.getByRole('status')).toHaveTextContent(m.library_follow_loading());
+    await expect(canvasElement.querySelector('[data-slot="skeleton"]')).toBeVisible();
+    await expect(canvas.queryByRole('button')).toBeNull();
   },
 };
 

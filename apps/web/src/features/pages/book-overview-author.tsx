@@ -35,6 +35,7 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
   const global = realm === undefined;
   const profile = useQuery({
     ...subjectCanonicalQuery(author.id, value.locale),
+    ...publicRead,
     enabled: global,
   }).data;
   const summary =
@@ -122,7 +123,7 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
           data-slot="book-author-follow"
           className={cn(
             'max-w-28 shrink-0 empty:hidden has-[>span[hidden]]:hidden sm:max-w-32 [&_[data-slot=follow-control]]:justify-end',
-            '[&_button]:min-h-11 [&_button]:min-w-22 sm:[&_button]:min-w-28',
+            '[&_button]:min-h-11 [&_button]:min-w-22 sm:[&_button]:min-w-28 sm:[&_[data-slot=skeleton]]:w-28',
           )}
         >
           <FollowTargetControl targetId={author.id} />
