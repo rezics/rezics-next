@@ -1,25 +1,10 @@
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { catalogueEntries } from './catalogue-entry';
-import type { AuthoredPublicOrigin } from './authored-public-visit';
 import { m } from '../../paraglide/messages.js';
 
-export function AuthoredFieldEntry({
-  id,
-  title,
-  locale,
-  origin,
-  property,
-  label,
-}: {
-  id: string;
-  title: string;
-  locale: string;
-  origin?: AuthoredPublicOrigin | undefined;
-  property?: string | undefined;
-  label?: string | undefined;
-}) {
-  const entry = catalogueEntries.authored({ id, title, locale, origin, property });
+export function AuthoredFieldEntry(props: Parameters<typeof catalogueEntries.authored>[0]) {
+  const entry = catalogueEntries.authored(props);
   return (
     <a
       href={entry.href}
@@ -28,7 +13,7 @@ export function AuthoredFieldEntry({
         'ui-control-sm h-auto max-w-full shrink text-center whitespace-normal wrap-anywhere',
       )}
     >
-      {label ?? entry.label}
+      {entry.label}
     </a>
   );
 }
