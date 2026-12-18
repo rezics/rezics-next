@@ -79,14 +79,8 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
   const thumbnail = portrait && variant ? coverSrc(portrait.media, variant.format, variant.width) : undefined;
   const Link = value.link;
   return (
-    <OverviewSection
-      id={node}
-      data-slot="book-about-author"
-      headingId={`${node}-title`}
-      title={title}
-      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-y-4 space-y-0"
-    >
-      <div className="col-start-1 row-start-2 flex min-w-0 items-center gap-x-3">
+    <OverviewSection id={node} data-slot="book-about-author" headingId={`${node}-title`} title={title}>
+      <div className="flex min-w-0 items-center gap-3">
         <Avatar className="size-14 sm:size-18">
           {thumbnail && <AvatarImage src={thumbnail} alt="" />}
           <AvatarFallback aria-hidden="true">{Array.from(author.label.text)[0]}</AvatarFallback>
@@ -100,7 +94,7 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
             {author.label.text}
           </Link>
           {(counts?.books || counts?.followers !== undefined) && (
-            <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground max-[360px]:flex-col max-[360px]:items-start">
               {counts.books && (
                 <span>
                   {(counts.books.value === 1 && counts.books.relation === 'exact'
@@ -108,7 +102,11 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
                     : m.book_overview_author_books)({ count: formatCount(counts.books, value.locale) }, o)}
                 </span>
               )}
-              {counts.books && counts.followers !== undefined && <span aria-hidden="true">·</span>}
+              {counts.books && counts.followers !== undefined && (
+                <span aria-hidden="true" className="max-[360px]:hidden">
+                  ·
+                </span>
+              )}
               {counts.followers !== undefined && (
                 <span>
                   {(counts.followers === 1 ? m.book_overview_author_follower : m.book_overview_author_followers)(
@@ -120,19 +118,18 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
             </p>
           )}
         </div>
-      </div>
-      <div
-        data-slot="book-author-follow"
-        className={cn(
-          'col-start-2 row-start-1 ms-3 max-w-28 self-center empty:hidden has-[>span[hidden]]:hidden sm:ms-6 sm:max-w-32 [&_[data-slot=follow-control]]:justify-end',
-          '[&_button]:min-h-11 [&_button]:min-w-22 sm:[&_button]:min-w-28',
-          biography ? 'row-span-3' : 'row-span-2',
-        )}
-      >
-        <FollowTargetControl targetId={author.id} />
+        <div
+          data-slot="book-author-follow"
+          className={cn(
+            'max-w-28 shrink-0 empty:hidden has-[>span[hidden]]:hidden sm:max-w-32 [&_[data-slot=follow-control]]:justify-end',
+            '[&_button]:min-h-11 [&_button]:min-w-22 sm:[&_button]:min-w-28',
+          )}
+        >
+          <FollowTargetControl targetId={author.id} />
+        </div>
       </div>
       {biography && choice && (
-        <div data-slot="book-author-biography" className="col-start-1 text-base leading-7">
+        <div data-slot="book-author-biography" className="text-base leading-7">
           <SubjectPassage
             book
             biography

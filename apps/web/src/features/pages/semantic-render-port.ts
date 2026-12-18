@@ -10,6 +10,7 @@ export type SemanticPageComponent<Props extends object> = (props: Props) => Reac
 
 export type WorkTagReadingProps = {
   previewHref?: string | undefined;
+  classification?: boolean | undefined;
   standalone?: boolean | undefined;
   subject: Subject;
   related: Related;

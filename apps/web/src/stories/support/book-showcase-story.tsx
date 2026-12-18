@@ -82,7 +82,7 @@ export function BookStory({
 export function tabs(element: HTMLElement) {
   return element.querySelector<HTMLElement>('[data-slot="view-tabs"]')!;
 }
-export async function atView(context: Context, view: View) {
+export async function atView(context: Context, view: View | 'classification') {
   await pageReady(context);
   await waitFor(() => {
     const frame = context.canvasElement.querySelector('[data-slot="subject-frame"]');
@@ -95,8 +95,8 @@ export async function atView(context: Context, view: View) {
     if (bar.querySelector('[role="tab"]') && view !== 'overview') {
       expect(
         context.canvasElement.querySelector(
-          view === 'reviews'
-            ? '[data-slot="review-list"]'
+          view === 'classification'
+            ? '[data-slot="subject-concept-tags"]'
             : view === 'relations'
               ? '[data-slot="relation-stream"]'
               : '[data-slot="book-contents-formats"], [data-slot="hosted-subject-contents"]',
@@ -139,7 +139,7 @@ export async function openBookDetails({ canvasElement }: Context) {
   return within(canvasElement.ownerDocument.body).getByRole('dialog', { name: m.subject_details() });
 }
 
-export async function visit(context: Context, view: View) {
+export async function visit(context: Context, view: View | 'classification') {
   const link =
     view === 'overview' && context.canvasElement.querySelector('[data-slot="subject-frame"]')
       ? context.canvasElement.querySelector<HTMLElement>('#subject-heading a')!

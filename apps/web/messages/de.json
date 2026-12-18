@@ -14735,6 +14735,7 @@
   "subject_choice_unknown_editions": "Bei mindestens einem Angebot ist die historische Zuordnung unbekannt. Fehlende Bedingungen zu Edition oder Version können nicht aus dem anderen Angebot ergänzt werden.",
   "subject_choice_version_difference": "Eine übereinstimmende Inhaltsrevision gilt nur zusammen mit ihrer Edition. Der SHA-256 wird getrennt verglichen.",
   "subject_choice_version_label": "Angebotene Inhaltsrevision",
+  "subject_classification": "Kategorien",
   "subject_classification_assessment": "Klassifikation bewerten",
   "subject_classification_assessment_absent": "Du hast diese Zuordnung noch nicht bewertet.",
   "subject_classification_assessment_as_of": "Stand {date}",

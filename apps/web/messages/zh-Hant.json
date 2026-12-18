@@ -14735,6 +14735,7 @@
   "subject_choice_unknown_editions": "至少有一個報價的歷史對應未知。缺少的版本集或版本條款，不能用另一個報價補上。",
   "subject_choice_version_difference": "相符的內容修訂只會連同其版本集一起適用。SHA-256 會分開比較。",
   "subject_choice_version_label": "提供的內容修訂",
+  "subject_classification": "分類",
   "subject_classification_assessment": "評估分類",
   "subject_classification_assessment_absent": "你尚未評估這項關聯。",
   "subject_classification_assessment_as_of": "截至 {date}",

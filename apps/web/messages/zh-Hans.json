@@ -14735,6 +14735,7 @@
   "subject_choice_unknown_editions": "至少有一个报价的历史对应关系未知。缺失的版本集或版本条款不能用另一个报价填补。",
   "subject_choice_version_difference": "内容修订相符只在与其版本集一起看时才成立。SHA-256 单独比较。",
   "subject_choice_version_label": "提供的内容修订",
+  "subject_classification": "分类",
   "subject_classification_assessment": "评估分类",
   "subject_classification_assessment_absent": "你尚未评估这项关联。",
   "subject_classification_assessment_as_of": "截至 {date}",

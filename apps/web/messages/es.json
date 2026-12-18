@@ -14735,6 +14735,7 @@
   "subject_choice_unknown_editions": "La correspondencia histórica de al menos una oferta es desconocida. Los datos de edición o de versión que faltan no se pueden completar con la otra oferta.",
   "subject_choice_version_difference": "Una revisión de contenido coincidente solo se aplica junto con su edición. El SHA-256 se compara por separado.",
   "subject_choice_version_label": "Revisión de contenido ofrecida",
+  "subject_classification": "Categorías",
   "subject_classification_assessment": "Valorar la clasificación",
   "subject_classification_assessment_absent": "No has valorado esta asociación.",
   "subject_classification_assessment_as_of": "A fecha de {date}",

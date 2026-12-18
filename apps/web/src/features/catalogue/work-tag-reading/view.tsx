@@ -18,7 +18,7 @@ function queryHref(path: string, params: URLSearchParams): string {
 
 function TagDetails({
   row,
-  compact,
+  variant,
   related,
   definitions,
   locale,
@@ -26,7 +26,7 @@ function TagDetails({
   returnToFor,
 }: {
   row: WorkTagAssertion;
-  compact?: boolean;
+  variant?: 'preview' | 'classification' | undefined;
   related: Related;
   definitions?: Pick<Release, 'types' | 'properties'> | undefined;
   locale: string;
@@ -67,7 +67,7 @@ function TagDetails({
       lang={label.lang ?? undefined}
       dir="auto"
       className={
-        compact
+        variant
           ? 'inline-block max-w-full border-b-2 border-brand/45 font-semibold leading-5 wrap-anywhere hover:border-brand'
           : 'inline-block min-h-7 max-w-full rounded-sm py-1 font-medium wrap-anywhere text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
       }
@@ -75,7 +75,7 @@ function TagDetails({
       {label.text}
     </a>
   );
-  if (compact) return link;
+  if (variant === 'preview') return link;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-1">
       {link}
@@ -92,6 +92,7 @@ function TagDetails({
 export function WorkTagReadingView({
   model,
   previewHref,
+  classification,
   standalone,
   related,
   definitions,
@@ -102,6 +103,7 @@ export function WorkTagReadingView({
 }: {
   model: WorkTagProjection;
   previewHref?: string | undefined;
+  classification?: boolean | undefined;
   standalone?: boolean | undefined;
   related: Related;
   definitions?: Pick<Release, 'types' | 'properties'> | undefined;
@@ -156,7 +158,7 @@ export function WorkTagReadingView({
       tags.push(
         <li key={row.key} data-tag-index={index} className="min-w-0">
           <TagDetails
-            compact
+            variant="preview"
             row={row}
             related={related}
             definitions={definitions}
@@ -196,19 +198,21 @@ export function WorkTagReadingView({
       </section>
     );
   }
-  if (model.state === 'unsupported' && !standalone) return null;
+  if (model.state === 'unsupported' && !standalone && !classification) return null;
+  const id = classification ? 'book-classification' : 'work-tags';
+  const title = classification ? m.subject_classification({}, o) : m.subject_tags({}, o);
   if (model.state !== 'available') {
     const message = model.state === 'empty' ? m.subject_work_tags_empty({}, o) : m.subject_work_tags_unavailable({}, o);
     return (
       <section
         ref={root}
-        id="work-tags"
+        id={id}
         aria-labelledby={heading}
         data-slot="subject-concept-tags"
         className="min-w-0 space-y-2"
       >
         <Heading id={heading} tabIndex={-1} className={headingStyle}>
-          {m.subject_tags({}, o)}
+          {title}
         </Heading>
         <p role="status" className="text-sm text-muted-foreground">
           {message}
@@ -231,35 +235,52 @@ export function WorkTagReadingView({
   return (
     <section
       ref={root}
-      id="work-tags"
+      id={id}
       aria-labelledby={heading}
       data-slot="subject-concept-tags"
       className="min-w-0 scroll-mt-36 space-y-3"
     >
-      <Heading id={heading} tabIndex={-1} className={headingStyle}>
-        {lastPage > 0 && model.disclosedCount > 1
+      <Heading id={heading} tabIndex={-1} className={classification ? 'sr-only' : headingStyle}>
+        {!classification && lastPage > 0 && model.disclosedCount > 1
           ? m.subject_work_tags_available({ count: model.disclosedCount }, o)
-          : m.subject_tags({}, o)}
+          : title}
       </Heading>
-      <dl className="grid min-w-0 gap-4">
+      <dl className={classification ? 'grid min-w-0 gap-6' : 'grid min-w-0 gap-4'}>
         {[...facets.entries()].map(([property, facet]) => (
-          <div key={property} className="grid min-w-0 gap-1">
+          <div
+            key={property}
+            className={
+              classification
+                ? 'grid min-w-0 items-baseline gap-x-6 gap-y-1 sm:grid-cols-[11rem_minmax(0,1fr)]'
+                : 'grid min-w-0 gap-1'
+            }
+          >
             <dt
               lang={facet.label.lang ?? undefined}
               dir="auto"
               className={
                 standalone && facets.size === 1 && facet.label.text === m.subject_tags({}, o)
                   ? 'sr-only'
-                  : 'min-w-0 text-sm font-semibold'
+                  : classification
+                    ? 'min-w-0 font-semibold wrap-anywhere first-letter:uppercase'
+                    : 'min-w-0 text-sm font-semibold'
               }
             >
               {facet.label.text}
             </dt>
             <dd>
-              <ul aria-label={facet.label.text} className="min-w-0 divide-y divide-border/60 text-sm">
+              <ul
+                aria-label={facet.label.text}
+                className={
+                  classification
+                    ? 'flex min-w-0 flex-wrap gap-x-5 gap-y-1'
+                    : 'min-w-0 divide-y divide-border/60 text-sm'
+                }
+              >
                 {facet.rows.map(([index, row]) => (
                   <li key={row.key} data-tag-index={index} className="min-w-0">
                     <TagDetails
+                      variant={classification ? 'classification' : undefined}
                       row={row}
                       related={related}
                       definitions={definitions}

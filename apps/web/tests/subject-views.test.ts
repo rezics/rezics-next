@@ -106,13 +106,18 @@ test('the book leads with its reading, keeps secondary views and counts in More,
   expect(more.open).toBe(false);
   expect(more.querySelector('summary')?.textContent?.trim()).toBeTruthy();
   const primary = [...nav.querySelectorAll('[role="tab"]')];
-  expect(primary.map((tab) => tab.getAttribute('data-view'))).toEqual(['overview', 'contents', 'reviews', 'relations']);
+  expect(primary.map((tab) => tab.getAttribute('data-view'))).toEqual([
+    'overview',
+    'contents',
+    'classification',
+    'relations',
+  ]);
   expect(primary.every((tab) => !tab.hasAttribute('href'))).toBe(true);
   expect(nav.querySelectorAll('[aria-selected="true"]')).toHaveLength(1);
   expect(primary[0]?.getAttribute('aria-selected')).toBe('true');
   expect(nav.querySelector('[role="tab"] [data-slot="count"]')).toBeNull();
   expect(more.querySelector('[data-view="relations"], [data-view="details"]')).toBeNull();
-  for (const view of ['editions', 'discussion', 'lists'] as const) {
+  for (const view of ['editions', 'reviews', 'discussion', 'lists'] as const) {
     const destination = more.querySelector(`a[href="${subjectViewHref(book, 'en', view)}"]`)!;
     expect(destination.textContent).toContain(labels.names[view]);
   }
@@ -162,6 +167,7 @@ test('incomplete edition counts, concealed community reads and a restricted temp
   const nav = document.querySelector('nav[data-slot="view-tabs"]')!;
   expect(nav.querySelector('[data-view="editions"] [data-slot="count"]')?.textContent).toBe('12+');
   expect(nav.querySelector('[data-view="reviews"], [data-view="discussion"]')).toBeNull();
+  expect(nav.querySelector('[role="tab"][data-view="classification"]')?.textContent).toBe(m.subject_classification());
   expect(document.querySelector('a[href*="/questions"], a[href*="#write-review"]')).toBeNull();
   const closed = new Set(['RatingSummary', 'ReviewList', 'ThreadList']);
   const restricted = await renderPage({
