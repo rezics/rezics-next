@@ -14,7 +14,6 @@ import {
 } from './history';
 import { searchWindowFocus } from './focus';
 import { captureSearchResultReturn, settleSearchResultReturn } from './result-return';
-import { searchOverlayAt } from '../search-overlay-address';
 import {
   rememberSearchDestination,
   restoreSearchDestination,
@@ -89,15 +88,17 @@ export function useSearchWindow({
   if (!visit.current || changedOwner) {
     if (visit.current) {
       focus.current.retire();
-      retireSearchDestination();
+      if (enabled) retireSearchDestination();
     }
     pending.current = undefined;
-    const destination = restoreSearchDestination({
-      href: href(requestedCursor),
-      locale,
-      reader: session,
-      ...(requestedCursor === undefined ? {} : { cursor: requestedCursor }),
-    });
+    const destination = enabled
+      ? restoreSearchDestination({
+          href: href(requestedCursor),
+          locale,
+          reader: session,
+          ...(requestedCursor === undefined ? {} : { cursor: requestedCursor }),
+        })
+      : null;
     visit.current = {
       request,
       cursor,
@@ -194,15 +195,13 @@ export function useSearchWindow({
     [],
   );
   useEffect(() => {
-    if (!router) return;
+    if (!router || !enabled) return;
     return router.subscribe('onBeforeNavigate', ({ toLocation }) => {
       const locationHref = toLocation.publicHref;
       const target = pending.current;
       const expected = target ? href(target.to ?? undefined) : undefined;
       // Every unactivated navigation, including opening a result, retires focus immediately.
-      const sameVisit =
-        expected &&
-        (searchOverlayAt(expected) ? locationHref === expected : locationHref.split('#')[0] === expected.split('#')[0]);
+      const sameVisit = expected && locationHref.split('#')[0] === expected.split('#')[0];
       if (!sameVisit) {
         rememberSearchDestination({
           href: href(cursor ?? undefined),
@@ -215,7 +214,7 @@ export function useSearchWindow({
         setBusy(false);
       }
     });
-  }, [router, request, cursor, locale, session]);
+  }, [router, enabled, request, cursor, locale, session]);
 
   function activate(event: React.MouseEvent<HTMLAnchorElement>, target: string | undefined, action: string) {
     if (
@@ -238,28 +237,22 @@ export function useSearchWindow({
     pending.current = transition;
     current.attemptedFrom = from;
     setBusy(true);
-    const targetHref = href(target);
-    void router
-      .navigate({
-        href: targetHref,
-        ...(searchOverlayAt(targetHref) ? { resetScroll: false, hashScrollIntoView: false } : {}),
-      })
-      .then(
-        () => {
-          // Successful results settle in the layout effect. Route errors may resolve without that render.
-          if (pending.current !== transition) return;
-          if (readerCurrent() && !router.state.matches.some((match) => match.status === 'error')) return;
-          pending.current = undefined;
-          setBusy(false);
-          focus.current?.retire();
-        },
-        () => {
-          if (pending.current !== transition) return;
-          pending.current = undefined;
-          setBusy(false);
-          focus.current?.retire();
-        },
-      );
+    void router.navigate({ href: href(target) }).then(
+      () => {
+        // Successful results settle in the layout effect. Route errors may resolve without that render.
+        if (pending.current !== transition) return;
+        if (readerCurrent() && !router.state.matches.some((match) => match.status === 'error')) return;
+        pending.current = undefined;
+        setBusy(false);
+        focus.current?.retire();
+      },
+      () => {
+        if (pending.current !== transition) return;
+        pending.current = undefined;
+        setBusy(false);
+        focus.current?.retire();
+      },
+    );
   }
   return {
     firstHref,

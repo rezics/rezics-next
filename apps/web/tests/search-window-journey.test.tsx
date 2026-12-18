@@ -8,7 +8,7 @@ import type { MatchEvidence } from '../src/search/match-evidence';
 import type { SearchLoaderDeps } from '../src/search/search-params';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from '../src/search/search-input/intake';
 import { parseSearch, stringifySearch } from '../src/router-search';
-import { searchOverlayAt, searchOverlayHref, searchOverlayHrefForState } from '../src/search/search-overlay-address';
+import { searchPageHref } from '../src/search/search-address';
 import { searchSessionLifetime } from '../src/search/scoped-search-lifetime';
 import { SEARCH_WINDOW_STATE } from '../src/search/search-window/history';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
@@ -148,7 +148,7 @@ mock.module('../src/search/search-query-options', () => ({
 }));
 
 const { Window } = await import('happy-dom');
-const window = new Window({ url: 'https://search.test/en#search?q=Mira' });
+const window = new Window({ url: 'https://search.test/en/search?q=Mira', width: 1280 });
 window.scrollTo = () => undefined;
 const restoreDomGlobals = installDomGlobals({
   window,
@@ -163,16 +163,9 @@ const restoreDomGlobals = installDomGlobals({
 });
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanstack/react-query');
-const {
-  createBrowserHistory,
-  createRootRouteWithContext,
-  createRoute,
-  createRouter,
-  Outlet,
-  RouterProvider,
-  useLocation,
-} = await import('@tanstack/react-router');
-const { searchLoaderDeps } = await import('../src/search/search-params');
+const { createBrowserHistory, createRootRouteWithContext, createRoute, createRouter, Outlet, RouterProvider } =
+  await import('@tanstack/react-router');
+const { discoverySearchHref, searchLoaderDeps } = await import('../src/search/search-params');
 const presenters = await import('../src/search/search');
 const { SearchPage } = presenters;
 let resultViewGate: ReturnType<typeof Promise.withResolvers<void>> | undefined;
@@ -183,11 +176,13 @@ mock.module('../src/search/search', () => ({
     return <SearchPage {...props} />;
   },
 }));
-const { SearchOverlay } = await import('../src/search/search-overlay');
+const { SearchVisit } = await import('../src/search/search-visit');
 const { sessionQuery } = await import('../src/session/query');
 const { deLocalizeUrl, localizeUrl, setLocale } = await import('../src/paraglide/runtime.js');
 notifyManager.setScheduler((callback) => callback());
 const host = document.createElement('main');
+host.id = 'main-content';
+host.tabIndex = -1;
 document.body.append(host);
 let root: ReturnType<typeof createRoot> | undefined;
 let client: InstanceType<typeof QueryClient>;
@@ -210,7 +205,7 @@ async function click(action: string) {
   await act(async () => anchor.click());
 }
 async function show(
-  search = '/en#search?q=Mira',
+  search = '/en/search?q=Mira',
   onWindowReplace?: () => void,
   overview?: { pendingMinMs: number | undefined; read: (id: string) => Promise<string> },
 ) {
@@ -223,18 +218,20 @@ async function show(
   const home = createRoute({
     getParentRoute: () => parent,
     path: '/en',
-    component: () => {
-      const address = searchOverlayAt(useLocation().publicHref);
-      return address ? (
-        <Suspense fallback={<p role="status">Loading search results</p>}>
-          <SearchOverlay address={address} />
-        </Suspense>
-      ) : null;
-    },
+    component: () => null,
+  });
+  const results = createRoute({
+    getParentRoute: () => parent,
+    path: '/en/search',
+    component: () => (
+      <Suspense fallback={<p role="status">Loading search results</p>}>
+        <SearchVisit />
+      </Suspense>
+    ),
   });
   const destination = createRoute({
     getParentRoute: () => parent,
-    path: overview ? '/subjects/$id/$slug' : '/en/subjects/$id/$slug',
+    path: '/subjects/$id/$slug',
     ...(overview?.pendingMinMs === undefined ? {} : { pendingMinMs: overview.pendingMinMs }),
     ...(overview ? { pendingComponent: () => <p role="status">Loading the Book overview</p> } : {}),
     loader: ({ params }) => overview?.read(params.id),
@@ -245,17 +242,15 @@ async function show(
     },
   });
   router = createRouter({
-    routeTree: parent.addChildren([home, destination]),
+    routeTree: parent.addChildren([home, results, destination]),
     context: { queryClient: client },
     history: createBrowserHistory({ window: window as unknown as globalThis.Window }),
     parseSearch,
     stringifySearch,
-    ...(overview && {
-      rewrite: {
-        input: ({ url }) => (url.pathname.startsWith('/en/subjects/') ? deLocalizeUrl(url) : url),
-        output: ({ url }) => (url.pathname.startsWith('/subjects/') ? localizeUrl(url) : url),
-      },
-    }),
+    rewrite: {
+      input: ({ url }) => (url.pathname.startsWith('/en/subjects/') ? deLocalizeUrl(url) : url),
+      output: ({ url }) => (url.pathname.startsWith('/subjects/') ? localizeUrl(url) : url),
+    },
     defaultPendingMs: 0,
     defaultPendingMinMs: overview ? 500 : 0,
     defaultViewTransition: false,
@@ -269,7 +264,6 @@ async function show(
     navigation = navigate(options);
     return navigation;
   };
-  const overlay = searchOverlayAt(search) !== undefined;
   await router.load();
   root = createRoot(host);
   await act(async () =>
@@ -279,7 +273,7 @@ async function show(
       </QueryClientProvider>,
     ),
   );
-  if (overlay) await finish();
+  if (search !== '/en') await finish();
 }
 afterEach(async () => {
   if (root) await act(async () => root!.unmount());
@@ -308,7 +302,7 @@ test('Home starts one current filtered Book search while the results view is loa
   });
   const submit = () =>
     act(async () => {
-      await router.navigate({ href: searchOverlayHref('/en', params, true) });
+      await router.navigate({ href: searchPageHref('en', params) });
     });
   try {
     await submit();
@@ -384,7 +378,7 @@ test('a ready Book overview replaces its loading state as soon as a ranked resul
     'r.schema:wordCount': JSON.stringify({ unit: '1', gte: 90_000 }),
   });
   checkedBook = true;
-  await show(searchOverlayHref('/en', params, true), undefined, { pendingMinMs: overview.options.pendingMinMs, read });
+  await show(searchPageHref('en', params), undefined, { pendingMinMs: overview.options.pendingMinMs, read });
   const detail = host.querySelector<HTMLAnchorElement>(`a[data-slot="list-row-link"][href*="${book.key.id}"]`);
   expect(detail).not.toBeNull();
   expect(read).not.toHaveBeenCalled();
@@ -410,7 +404,7 @@ test('a ready Book overview replaces its loading state as soon as a ranked resul
   expect(read.mock.calls).toEqual([[book.key.id]]);
 });
 
-test('the checked Book overlay links the exact hit and pages before Definitions settles', async () => {
+test('the checked Book search page links the exact hit and pages before Definitions settles', async () => {
   checkedBook = true;
   delayBookPresentation = true;
   const params = new URLSearchParams({
@@ -419,7 +413,7 @@ test('the checked Book overlay links the exact hit and pages before Definitions 
     'f.schema:keywords': bookTag,
     'r.schema:wordCount': JSON.stringify({ unit: '1', gte: 90_000 }),
   });
-  await show(searchOverlayHref('/en', params, true));
+  await show(searchPageHref('en', params));
   const result = host.querySelector('[data-search-results]')!;
   const book = discoveryExample.hits.find(({ key }) => key.kind === 'schema:Book')!;
   expect(result.querySelector(`a[data-slot="list-row-link"][href*="${book.key.id}"]`)).not.toBeNull();
@@ -449,7 +443,7 @@ afterAll(() => {
 
 test('persisting a ready Search window keeps the browser entry without notifying the router', async () => {
   let replacements = 0;
-  await show('/en#search?q=Mira&type=schema%3ABook', () => replacements++);
+  await show('/en/search?q=Mira&type=schema%3ABook', () => replacements++);
   expect(window.history.state?.[SEARCH_WINDOW_STATE]).toMatchObject({
     history: { windows: [{ cursor: null, number: 1 }] },
   });
@@ -457,7 +451,7 @@ test('persisting a ready Search window keeps the browser entry without notifying
   expect(reads).toHaveLength(1);
 });
 
-test('a new publication timestamp preserves the previous page of a filtered Book search', async () => {
+test('Back to a refreshed filtered Book page restores the row, its viewport position and the previous window', async () => {
   const tag = '01a1a000-0000-7000-8000-000000000821';
   const range = { unit: '1', gte: 90_000, lte: 110_000 };
   const address = new URLSearchParams({
@@ -466,7 +460,7 @@ test('a new publication timestamp preserves the previous page of a filtered Book
     'f.schema:keywords': tag,
     'r.schema:wordCount': JSON.stringify(range),
   });
-  await show(searchOverlayHref('/en', address));
+  await show(searchPageHref('en', address));
   const search = {
     query: 'Mira',
     type: 'schema:Book',
@@ -480,17 +474,28 @@ test('a new publication timestamp preserves the previous page of a filtered Book
   expect(host.querySelector('[data-search-window-current]')?.textContent).toContain('Window 2');
   expect(document.activeElement).toBe(host.querySelector('[data-search-results]'));
   const book = discoveryExample.hits.find(({ key }) => key.kind === 'schema:Book')!;
-  const detail = host.querySelector<HTMLAnchorElement>(`a[data-slot="list-row-link"][href*="${book.key.id}"]`)!;
-  await act(async () => {
-    await router.navigate({ href: detail.getAttribute('href')! });
-  });
+  const primary = () => host.querySelector<HTMLAnchorElement>(`a[data-slot="list-row-link"][href*="${book.key.id}"]`)!;
+  const detail = primary();
+  detail.focus();
+  detail.getBoundingClientRect = () => ({ top: 160 }) as DOMRect;
+  await act(async () => detail.click());
   expect(host.textContent).toContain(`Native subject ${book.key.id}`);
   await act(async () => {
     router.history.back();
     await window.happyDOM.whenAsyncComplete();
   });
   expect(reads[2]!.params).toMatchObject({ ...search, cursor: 'native-next' });
-  await finish(200, '2026-11-07T00:00:01Z');
+  host.focus();
+  const scroll = mock((_options?: ScrollToOptions | number) => undefined);
+  const previous = window.scrollBy;
+  window.scrollBy = scroll;
+  try {
+    await finish(200, '2026-11-07T00:00:01Z');
+    expect(document.activeElement).toBe(primary());
+    expect(scroll).toHaveBeenCalledWith({ top: -160, behavior: 'instant' });
+  } finally {
+    window.scrollBy = previous;
+  }
   expect(host.querySelector('[data-search-window-current]')?.textContent).toContain('Window 2');
   await click('previous');
   expect(reads[3]!.params).toMatchObject(search);
@@ -507,7 +512,7 @@ test.each([undefined, crypto.randomUUID()])(
     address.append('language', 'ja');
     address.append('language', 'en');
     if (ratingPopulation) address.set('ratingPopulation', ratingPopulation);
-    await show(searchOverlayHref('/en', address));
+    await show(searchPageHref('en', address));
     const expectedCriteria = {
       query: 'Mira',
       type: 'schema:Book',
@@ -532,10 +537,9 @@ test.each([undefined, crypto.randomUUID()])(
     expect(reads.at(-1)!.params).toMatchObject(expectedCriteria);
     expect(host.textContent).toContain('Window 1');
     expect(host.querySelector('[data-search-window-current]')!.textContent).toContain('Mira');
-    const subject = host.querySelector<HTMLAnchorElement>('a[href*="/subjects/"]')!;
-    await act(async () => {
-      await router.navigate({ href: subject.getAttribute('href')! });
-    });
+    const subject = host.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"][href*="/subjects/"]')!;
+    subject.focus();
+    await act(async () => subject.click());
     expect(host.textContent).toContain('Native subject');
     await act(async () => {
       router.history.back();
@@ -544,7 +548,10 @@ test.each([undefined, crypto.randomUUID()])(
     expect(reads).toHaveLength(4);
     expect(reads.at(-1)!.params).toMatchObject(expectedCriteria);
     expect(host.textContent).not.toContain('Mira Reading Room');
+    host.focus();
+    document.dispatchEvent(new window.Event('wheel'));
     await finish();
+    expect(document.activeElement).toBe(host);
     expect(host.textContent).toContain('Mira Reading Room');
     expect(host.textContent).toContain('Window 1');
   },
@@ -577,21 +584,21 @@ test('restart is explicit, duplicate activation is bounded and reader replacemen
   expect(document.activeElement).not.toBe(host.querySelector('[data-search-results]'));
 });
 
-test('the Book overlay cancels replaced and closed searches and respects moved focus', async () => {
+test('the Book search page cancels replaced and abandoned searches and respects moved focus', async () => {
   const params = new URLSearchParams({
     q: 'Mira',
     type: 'schema:Book',
     'f.schema:keywords': '01a1a000-0000-7000-8000-000000000821',
     'r.schema:wordCount': JSON.stringify({ unit: '1', gte: 90_000 }),
   });
-  await show(searchOverlayHref('/en', params));
+  await show(searchPageHref('en', params));
   await click('next');
   const abandoned = reads.at(-1)!;
   expect(abandoned.params.cursor).toBe('native-next');
   expect(abandoned.bookFamilyRecovery).toBeUndefined();
   params.set('q', 'Atlas');
   await act(async () => {
-    await router.navigate({ href: searchOverlayHref('/en', params) });
+    await router.navigate({ href: searchPageHref('en', params) });
   });
   const replacement = reads.at(-1)!;
   expect(replacement.params.query).toBe('Atlas');
@@ -624,7 +631,7 @@ test('the Book overlay cancels replaced and closed searches and respects moved f
   expect(host.querySelector('[data-search-results]')).toBeNull();
 });
 
-test('the mounted empty Book overlay only delegates recovery when its encoded family link fits', async () => {
+test('the empty Book search page only delegates recovery when its encoded family link fits', async () => {
   emptyBook = true;
   const params = new URLSearchParams({
     q: '海風航誌',
@@ -634,31 +641,38 @@ test('the mounted empty Book overlay only delegates recovery when its encoded fa
     'r.schema:wordCount': JSON.stringify({ unit: '1', gte: 90_000 }),
   });
   const original = searchLoaderDeps(parseSearch('?' + params));
-  const broader = { ...original, type: undefined, facets: { ...original.facets, type: [...BOOK_CATALOGUE_TYPES] } };
-  const address = (length: number) => searchOverlayHref(`/en?host=${'a'.repeat(length)}`, params, false, 'shelf');
-  const padding = SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT - searchOverlayHrefForState(address(0), broader).length;
-  const exact = address(padding);
-  const linkAtLimit = searchOverlayHrefForState(exact, broader);
+  // Exercise the encoded Web address ceiling with a synthetic facet value, independent of native admission.
+  const page = (padding: number) => ({
+    ...original,
+    facets: { 'schema:keywords': [bookTag + 'a'.repeat(padding)] },
+  });
+  const family = (state: SearchLoaderDeps) => ({
+    ...state,
+    type: undefined,
+    facets: { ...state.facets, type: [...BOOK_CATALOGUE_TYPES] },
+  });
+  const padding = SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT - discoverySearchHref('en', family(original)).length;
+  const exact = page(padding);
+  const linkAtLimit = discoverySearchHref('en', family(exact));
   expect(linkAtLimit.length).toBe(SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT);
-  const tooLong = address(padding + 1);
-  expect(tooLong.length).toBeLessThanOrEqual(SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT);
-  expect(searchOverlayHrefForState(tooLong, broader).length).toBe(SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT + 1);
+  const tooLong = page(padding + 1);
+  const over = discoverySearchHref('en', tooLong);
+  expect(over.length).toBeLessThanOrEqual(SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT);
+  expect(discoverySearchHref('en', family(tooLong)).length).toBe(SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT + 1);
 
-  await show(exact);
+  await show(discoverySearchHref('en', exact));
   expect(reads).toHaveLength(1);
-  expect(reads[0]).toMatchObject({ params: original, bookFamilyRecovery: true });
-  const family = [...host.querySelectorAll('a')].find((anchor) => anchor.getAttribute('href') === linkAtLimit);
-  expect(family).toBeDefined();
-  const overlay = searchOverlayAt(family!.href)!;
-  expect(overlay.zone).toBe('shelf');
-  expect(searchLoaderDeps(parseSearch(overlay.search))).toEqual(broader);
+  expect(reads[0]).toMatchObject({ params: exact, bookFamilyRecovery: true });
+  const link = [...host.querySelectorAll('a')].find((anchor) => anchor.getAttribute('href') === linkAtLimit);
+  expect(link).toBeDefined();
+  expect(searchLoaderDeps(parseSearch(new URL(link!.href).search))).toEqual(family(exact));
   expect(host.textContent).not.toContain('Suggested title');
 
   await act(async () => {
-    await router.navigate({ href: tooLong });
+    await router.navigate({ href: over });
   });
   expect(reads).toHaveLength(2);
-  expect(reads[1]!.params).toEqual(original);
+  expect(reads[1]!.params).toEqual(tooLong);
   expect(reads[1]!.bookFamilyRecovery).toBeUndefined();
   await finish();
   expect(host.textContent).toContain('Suggested title');
@@ -672,7 +686,7 @@ test('checked Book results can page while options load and only current authorit
     'f.schema:keywords': bookTag,
     'r.schema:wordCount': JSON.stringify({ unit: '1', gte: 90_000 }),
   });
-  await show(searchOverlayHref('/en', params, true));
+  await show(searchPageHref('en', params));
   expect(Boolean(link('next'))).toBe(true);
   expect(facetReads).toHaveLength(1);
   expect(facetReads[0]!.data).toMatchObject({
@@ -699,7 +713,7 @@ test('checked Book results can page while options load and only current authorit
   await act(async () => facetReads[1]!.finish({ status: 'restart', httpStatus: 409, code: 'search_restart_required' }));
   expect(link('previous')).not.toBeNull();
   expect(host.querySelector('[data-search-results]')?.textContent).toContain('Mira Reading Room');
-  const retry = Array.from(host.querySelectorAll<HTMLButtonElement>('#header-search-filter-form button')).find(
+  const retry = Array.from(host.querySelectorAll<HTMLButtonElement>('#desktop-filter-form button')).find(
     (button) => button.textContent?.trim() === 'Try again',
   );
   const requests = reads.length;

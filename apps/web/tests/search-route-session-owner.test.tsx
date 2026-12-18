@@ -4,7 +4,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { act, Suspense } from 'react';
 import { selectValue } from './support/select';
 import { parseSearch, stringifySearch } from '../src/router-search';
-import { searchOverlayAt, searchOverlayHref } from '../src/search/search-overlay-address';
+import { searchPageHref } from '../src/search/search-address';
 import * as start from '../.storybook/react-start';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
 import release from '../src/kernel/recorded/definitions-release.json';
@@ -53,7 +53,7 @@ mock.module('../src/search/search-query-options', () => ({
 }));
 
 const { Window } = await import('happy-dom');
-const window = new Window({ url: 'https://search.test/en#search?q=Mira' });
+const window = new Window({ url: 'https://search.test/en/search?q=Mira', width: 1280 });
 window.scrollTo = () => undefined;
 const restoreDomGlobals = installDomGlobals({
   window,
@@ -80,9 +80,9 @@ const restoreDomGlobals = installDomGlobals({
 
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanstack/react-query');
-const { createMemoryHistory, createRootRouteWithContext, createRouter, RouterProvider, useLocation } =
+const { createMemoryHistory, createRootRouteWithContext, createRoute, createRouter, RouterProvider, Outlet } =
   await import('@tanstack/react-router');
-const { SearchOverlay } = await import('../src/search/search-overlay');
+const { SearchVisit } = await import('../src/search/search-visit');
 type TestRouter = ReturnType<typeof createRouter>;
 const { sessionQuery } = await import('../src/session/query');
 const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -108,7 +108,6 @@ const viewer = (subject = 'one', csrfToken: string | null = 'csrf'): BrowserSess
 });
 
 const host = document.createElement('div');
-host.setAttribute('data-search-overlay-results', '');
 document.body.append(host);
 let root: ReturnType<typeof createRoot>;
 
@@ -126,18 +125,18 @@ async function mount(path: string, session: BrowserSession = viewer()) {
   reads.length = 0;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, session);
-  const home = createRootRouteWithContext<{ queryClient: InstanceType<typeof QueryClient> }>()({
-    component: () => {
-      const address = searchOverlayAt(useLocation().publicHref);
-      return address ? (
-        <Suspense fallback={null}>
-          <SearchOverlay address={address} />
-        </Suspense>
-      ) : null;
-    },
+  const parent = createRootRouteWithContext<{ queryClient: InstanceType<typeof QueryClient> }>()({ component: Outlet });
+  const results = createRoute({
+    getParentRoute: () => parent,
+    path: '/en/search',
+    component: () => (
+      <Suspense fallback={null}>
+        <SearchVisit />
+      </Suspense>
+    ),
   });
   const router = createRouter({
-    routeTree: home,
+    routeTree: parent.addChildren([results]),
     context: { queryClient: client },
     history: createMemoryHistory({ initialEntries: [path] }),
     parseSearch,
@@ -158,7 +157,7 @@ async function mount(path: string, session: BrowserSession = viewer()) {
   return { client, router };
 }
 
-async function show(session: BrowserSession, path = '/#search?q=Mira', initialPage = unavailable) {
+async function show(session: BrowserSession, path = '/en/search?q=Mira', initialPage = unavailable) {
   const { client } = await mount(path, session);
   expect(reads).toHaveLength(1);
   await settle(initialPage);
@@ -185,7 +184,7 @@ afterAll(() => {
   restoreDomGlobals();
 });
 
-test('the Search overlay retires pending Retry focus when the observed session changes', async () => {
+test('the Search page retires pending Retry focus when the observed session changes', async () => {
   setLocale('en', { reload: false });
   const client = await show(viewer());
   await retryCurrent();
@@ -202,7 +201,7 @@ test('the exact public Book link survives signed-in reader enrollment', async ()
   const id = '5a522c45-d94f-4d36-8b2a-3ac80d988cff';
   const client = await show(
     { state: 'signed-out', subject: null, csrfToken: null },
-    '/#search?q=Mira&type=schema%3ABook',
+    '/en/search?q=Mira&type=schema%3ABook',
     {
       ...unavailable,
       type,
@@ -242,7 +241,7 @@ test('a stable session restores keyboard focus to results after retry', async ()
 test('sign-out retires a retained scoped request and quarantines its late response', async () => {
   setLocale('en', { reload: false });
   const filter = JSON.stringify({ realm: { id: '5a522c45-d94f-4d36-8b2a-3af80d988cff' } });
-  const { client } = await mount(searchOverlayHref('/', new URLSearchParams({ q: 'Mira', filter })));
+  const { client } = await mount(searchPageHref('en', new URLSearchParams({ q: 'Mira', filter })));
   expect(reads).toHaveLength(1);
   const original = reads[0]!;
   expect(original.params.resourceScope).toEqual({ kind: 'realm', id: '5a522c45-d94f-4d36-8b2a-3af80d988cff' });
@@ -348,7 +347,7 @@ async function removeIssue(router: TestRouter, key: string) {
   });
 }
 
-test('the Search overlay retains multiple errors and a protected filter through correction, Back and reload', async () => {
+test('the Search page retains multiple errors and a protected filter through correction, Back and reload', async () => {
   setLocale('en', { reload: false });
   const params = new URLSearchParams();
   params.append('language', 'ja');
@@ -370,8 +369,8 @@ test('the Search overlay retains multiple errors and a protected filter through 
       ],
     }),
   );
-  const { router } = await mount(searchOverlayHref('/?cursor=host', params));
-  const current = () => parseSearch(searchOverlayAt(router.state.location.publicHref)!.search);
+  const { router } = await mount(searchPageHref('en', params));
+  const current = () => parseSearch(router.state.location.searchStr);
   expect(reads).toHaveLength(0);
   for (const key of ['language', 'sort', 'condition', 'cursor'])
     expect(host.querySelector(`[data-search-input-key="${key}"]`)).not.toBeNull();
@@ -390,7 +389,7 @@ test('the Search overlay retains multiple errors and a protected filter through 
   expect(firstRemainingInput).not.toBeNull();
   expect(document.activeElement === firstRemainingInput).toBe(true);
   expect(current().cursor).toBeUndefined();
-  expect(router.state.location.search.cursor).toBe('host');
+  expect(router.state.location.pathname).toBe('/en/search');
 
   router.history.back();
   await act(async () => {
@@ -439,7 +438,7 @@ test('the Search overlay retains multiple errors and a protected filter through 
 test('over-budget visits hide the submitted payload and offer only an explicit request restart', async () => {
   setLocale('en', { reload: false });
   const payload = 'payload-secret-'.repeat(9000);
-  const { router } = await mount(searchOverlayHref('/', new URLSearchParams({ q: payload })));
+  const { router } = await mount(searchPageHref('en', new URLSearchParams({ q: payload })));
   expect(reads).toHaveLength(0);
   expect(host.textContent).toContain(m.search_input_recovery_over_budget());
   expect(host.textContent).not.toContain('payload-secret');
@@ -477,7 +476,7 @@ function kindLink(label: string) {
   )!;
 }
 
-test('an exact kind replaces a mixed selection without losing repeated inputs or moving the host cursor', async () => {
+test('an exact kind preserves repeated inputs and drops the result cursor until Back', async () => {
   setLocale('en', { reload: false });
   const params = new URLSearchParams({
     q: '  Mira | 星 + / =  ',
@@ -491,7 +490,7 @@ test('an exact kind replaces a mixed selection without losing repeated inputs or
   for (const tag of ['ja', 'en']) params.append('language', tag);
   for (const genre of ['fiction', 'science + / =']) params.append('f.schema:genre', genre);
   for (const kind of ['schema:Book', 'catalogue:Atlas']) params.append('kinds', kind);
-  const path = searchOverlayHref('/?cursor=host', params);
+  const path = searchPageHref('en', params);
   const { router } = await mount(path);
   expect(reads).toHaveLength(1);
   await showKinds();
@@ -509,8 +508,9 @@ test('an exact kind replaces a mixed selection without losing repeated inputs or
 
   const account = kindLink('Account');
   const target = new URL(account.href);
-  expect(target.searchParams.get('cursor')).toBe('host');
-  const destination = new URLSearchParams(searchOverlayAt(target.href)!.search);
+  expect(target.pathname).toBe('/en/search');
+  expect(target.hash).toBe('');
+  const destination = target.searchParams;
   expect(destination.has('cursor')).toBe(false);
   expect(destination.getAll('kinds')).toEqual(['account']);
   for (const key of new Set(params.keys())) {
@@ -546,17 +546,19 @@ test('an exact kind replaces a mixed selection without losing repeated inputs or
   await act(async () => {
     await router.load();
   });
-  expect(parseSearch(searchOverlayAt(router.state.location.publicHref)!.search)).toEqual(parseSearch('?' + params));
-  expect(router.state.location.search.cursor).toBe('host');
+  expect(parseSearch(router.state.location.searchStr)).toEqual(parseSearch('?' + params));
+  expect(router.state.location.search.cursor).toBe('signed-result+/=');
 });
 
 test('result kinds stay in the filter draft until Apply and retain the independent Book type through continuation', async () => {
   setLocale('en', { reload: false });
   const params = new URLSearchParams({ q: 'reading', type: 'schema:Book', language: 'ja', cursor: 'signed+/=' });
-  const { router } = await mount(searchOverlayHref('/', params, true));
+  const { router } = await mount(searchPageHref('en', params));
   await showKinds();
-  const panel = host.querySelector<HTMLElement>('[role="region"][aria-label="Filters"]')!;
-  const typeLabel = [...panel.querySelectorAll('label')].find((label) => label.textContent === m.search_subject_type())!;
+  const panel = host.querySelector<HTMLFormElement>('#desktop-filter-form')!;
+  const typeLabel = [...panel.querySelectorAll('label')].find(
+    (label) => label.textContent === m.search_subject_type(),
+  )!;
   const subjectType = document.getElementById(typeLabel.htmlFor);
   expect(selectValue(subjectType)).toBe('schema:Book');
   const disclosure = [...panel.querySelectorAll('summary')].find(
@@ -582,7 +584,7 @@ test('result kinds stay in the filter draft until Apply and retain the independe
   expect(reads[1]!.params.cursor).toBeUndefined();
   await showKinds();
   const next = host.querySelector<HTMLAnchorElement>('[data-window-action="next"]')!;
-  const continuation = new URLSearchParams(searchOverlayAt(next.href)!.search);
+  const continuation = new URL(next.href).searchParams;
   expect(continuation.getAll('kinds')).toEqual(['account']);
   expect(continuation.get('type')).toBe('schema:Book');
   expect(continuation.get('cursor')).toBe('signed-next+/=');

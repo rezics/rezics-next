@@ -1,5 +1,5 @@
 import type { AnyRouter } from '@tanstack/react-router';
-import { searchOverlayAt } from '../search-overlay-address';
+import { isGeneralSearchPath } from '../search-address';
 
 const resultLink = 'a[data-slot="list-row-link"][href]';
 type Location = AnyRouter['state']['location'];
@@ -9,8 +9,7 @@ type ResultReturn = {
   cursor: string | null;
   identity: string;
   returning: boolean;
-  detailMain?: Element;
-  composer?: HTMLElement;
+  viewportTop: number;
   stop(): void;
 };
 
@@ -53,7 +52,7 @@ export function captureSearchResultReturn(
 ) {
   const origin = router.state.location;
   const document = anchor.ownerDocument;
-  if (!origin.state.__TSR_key || !searchOverlayAt(origin.publicHref) || !anchor.matches(resultLink)) return;
+  if (!origin.state.__TSR_key || !isGeneralSearchPath(origin.pathname) || !anchor.matches(resultLink)) return;
   const identity = resultIdentity(anchor, locale);
   if (!identity) return;
   const destination = anchor.href;
@@ -61,20 +60,18 @@ export function captureSearchResultReturn(
   retireSearchResultReturn(router);
   const retire = () => retireSearchResultReturn(router);
   const focusMoved = (event: FocusEvent) => {
-    if (event.target !== pending.composer && event.target !== document.body && event.target !== document.documentElement)
-      retire();
+    if (!restingFocus(document, event.target)) retire();
   };
   let opened: Location | undefined;
   const stopNavigation = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
     if (sameEntry(origin, toLocation)) {
       if (opened && !pending.returning) {
         pending.returning = true;
-        // Detail navigation focuses the persistent shell main. It can still hold focus on Back.
-        const active = document.activeElement;
-        if (active?.matches('main#main-content')) pending.detailMain = active;
         document.addEventListener('focusin', focusMoved, true);
         document.addEventListener('pointerdown', retire, true);
         document.addEventListener('keydown', retire, true);
+        document.addEventListener('wheel', retire, { capture: true, passive: true });
+        document.addEventListener('touchstart', retire, { capture: true, passive: true });
       }
       return;
     }
@@ -88,11 +85,14 @@ export function captureSearchResultReturn(
     cursor,
     identity,
     returning: false,
+    viewportTop: anchor.getBoundingClientRect().top,
     stop() {
       stopNavigation();
       document.removeEventListener('focusin', focusMoved, true);
       document.removeEventListener('pointerdown', retire, true);
       document.removeEventListener('keydown', retire, true);
+      document.removeEventListener('wheel', retire, true);
+      document.removeEventListener('touchstart', retire, true);
     },
   };
   returns.set(router, pending);
@@ -103,26 +103,13 @@ function currentReturn(router: AnyRouter) {
   return pending?.returning && sameEntry(pending.origin, router.state.location) ? pending : undefined;
 }
 
-export function isSearchResultReturning(router: AnyRouter) {
-  return currentReturn(router) !== undefined;
-}
-
-function ownsFocus(pending: ResultReturn, document: Document) {
-  const active = document.activeElement;
+// Shell focus can move to main before the fresh results arrive.
+function restingFocus(document: Document, target: EventTarget | null) {
   return (
-    active === document.body ||
-    active === document.documentElement ||
-    active === pending.detailMain ||
-    active === pending.composer
+    target === document.body ||
+    target === document.documentElement ||
+    target === document.getElementById('main-content')
   );
-}
-
-/** Keep focus inside the reopened dialog while its fresh page loads. */
-export function admitSearchReturnComposer(router: AnyRouter, composer: HTMLElement) {
-  const pending = currentReturn(router);
-  if (!pending || !ownsFocus(pending, composer.ownerDocument)) return false;
-  pending.composer = composer;
-  return true;
 }
 
 export function settleSearchResultReturn(
@@ -141,9 +128,18 @@ export function settleSearchResultReturn(
   }
   if (!settled) return;
   retireSearchResultReturn(router);
-  if (!region || !ownsFocus(pending, region.ownerDocument)) return;
+  if (!region || !restingFocus(region.ownerDocument, region.ownerDocument.activeElement)) return;
   const matches = Array.from(region.querySelectorAll<HTMLAnchorElement>(resultLink)).filter(
     (anchor) => resultIdentity(anchor, locale) === pending.identity,
   );
-  (matches.length === 1 ? matches[0] : region)?.focus({ preventScroll: true });
+  const target = matches.length === 1 ? matches[0] : undefined;
+  if (!target) {
+    region.focus();
+    return;
+  }
+  target.focus({ preventScroll: true });
+  if (target !== region.ownerDocument.activeElement) return;
+  // A fresh ranking can move the same result. Keep that row at its original place in the viewport.
+  const top = target.getBoundingClientRect().top - pending.viewportTop;
+  if (top) region.ownerDocument.defaultView?.scrollBy({ top, behavior: 'instant' });
 }

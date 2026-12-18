@@ -23,10 +23,10 @@ afterAll(() => {
   else Reflect.deleteProperty(globalThis, 'sessionStorage');
 });
 
-test('only the exact overlay visit can restore the result cursor on its host', () => {
+test('only the exact Search address can restore its cursor across section anchors', () => {
   memory.clear();
   const visit = rememberSearchDestination({
-    href: '/en?cursor=host#search?q=lantern&cursor=opaque',
+    href: '/en/search?q=lantern&cursor=opaque',
     locale: 'en',
     reader: 'account:reader',
     cursor: 'opaque',
@@ -34,26 +34,27 @@ test('only the exact overlay visit can restore the result cursor on its host', (
   const owner = { locale: 'en', reader: 'account:reader' };
   for (const href of [
     '/en?cursor=host',
-    '/en?cursor=other#search?q=lantern&cursor=opaque',
-    '/en?cursor=host#search?q=lantern&cursor=other',
-    '/en?cursor=host#search?q=other&cursor=opaque',
+    '/en/search/releases?q=lantern&cursor=opaque',
+    '/en/search?q=lantern&cursor=other',
+    '/en/search?q=other&cursor=opaque',
   ]) {
     expect(restoreSearchDestination({ ...owner, href })).toBeNull();
   }
   expect(restoreSearchDestination({ ...owner, href: visit.href })).toEqual(visit);
+  expect(restoreSearchDestination({ ...owner, href: visit.href + '#search-results' })).toEqual(visit);
 });
 
 test('reader or locale replacement retires the remembered destination and late restore', () => {
   memory.clear();
-  rememberSearchDestination({ href: '/en#search', locale: 'en', reader: 'account:a' });
-  expect(restoreSearchDestination({ href: '/en#search', locale: 'ja', reader: 'account:a' })).toBeNull();
-  expect(restoreSearchDestination({ href: '/en#search', locale: 'en', reader: 'account:a' })).toBeNull();
-  rememberSearchDestination({ href: '/en#search', locale: 'en', reader: null });
-  expect(restoreSearchDestination({ href: '/en#search', locale: 'en', reader: 'account:a' })).toBeNull();
-  expect(restoreSearchDestination({ href: '/en#search', locale: 'en', reader: null })).toBeNull();
-  rememberSearchDestination({ href: '/en#search', locale: 'en', reader: null });
+  rememberSearchDestination({ href: '/en/search', locale: 'en', reader: 'account:a' });
+  expect(restoreSearchDestination({ href: '/en/search', locale: 'ja', reader: 'account:a' })).toBeNull();
+  expect(restoreSearchDestination({ href: '/en/search', locale: 'en', reader: 'account:a' })).toBeNull();
+  rememberSearchDestination({ href: '/en/search', locale: 'en', reader: null });
+  expect(restoreSearchDestination({ href: '/en/search', locale: 'en', reader: 'account:a' })).toBeNull();
+  expect(restoreSearchDestination({ href: '/en/search', locale: 'en', reader: null })).toBeNull();
+  rememberSearchDestination({ href: '/en/search', locale: 'en', reader: null });
   retireSearchDestination();
-  expect(restoreSearchDestination({ href: '/en#search', locale: 'en', reader: null })).toBeNull();
+  expect(restoreSearchDestination({ href: '/en/search', locale: 'en', reader: null })).toBeNull();
 });
 
 test('overlapping retry delays respect the later deadline', () => {

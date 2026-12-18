@@ -1,6 +1,4 @@
 /** Remember the executed Search page when a result opens, and restore it on return. */
-import { searchOverlayAt } from './search-overlay-address';
-
 export type SearchDestinationOwner = Readonly<{
   href: string;
   locale: string;
@@ -26,14 +24,6 @@ function owner(value: unknown): SearchDestinationOwner | null {
   };
 }
 
-function store(): Storage | undefined {
-  try {
-    return typeof sessionStorage === 'undefined' ? undefined : sessionStorage;
-  } catch {
-    return undefined;
-  }
-}
-
 export function rememberSearchDestination(visit: SearchDestinationOwner): SearchDestinationOwner {
   const retained = {
     href: visit.href,
@@ -41,15 +31,18 @@ export function rememberSearchDestination(visit: SearchDestinationOwner): Search
     reader: visit.reader,
     ...(visit.cursor === undefined ? {} : { cursor: visit.cursor }),
   };
-  store()?.setItem(STORAGE_KEY, JSON.stringify(retained));
+  try {
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(STORAGE_KEY, JSON.stringify(retained));
+  } catch {
+    // A storage quota or privacy setting must not interrupt navigation.
+  }
   return retained;
 }
 
 export function readSearchDestination(): SearchDestinationOwner | null {
-  const raw = store()?.getItem(STORAGE_KEY);
-  if (!raw) return null;
   try {
-    return owner(JSON.parse(raw));
+    const raw = typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem(STORAGE_KEY);
+    return raw ? owner(JSON.parse(raw)) : null;
   } catch {
     return null;
   }
@@ -63,16 +56,15 @@ export function restoreSearchDestination(current: SearchDestinationOwner): Searc
     retireSearchDestination();
     return null;
   }
-  if (
-    retained.href !== current.href &&
-    (searchOverlayAt(retained.href) ||
-      searchOverlayAt(current.href) ||
-      current.href.split('#')[0] !== retained.href.split('#')[0])
-  )
-    return null;
+  // A section anchor may change on the return link. The query and cursor must be identical.
+  if (current.href.split('#')[0] !== retained.href.split('#')[0]) return null;
   return retained;
 }
 
 export function retireSearchDestination(): void {
-  store()?.removeItem(STORAGE_KEY);
+  try {
+    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // A retained address must still match the current reader and visit before use.
+  }
 }
