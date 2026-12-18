@@ -1,0 +1,102 @@
+import { useState } from 'react';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, within } from 'storybook/test';
+import { SpoilerBlur, type SpoilerBlurProps } from '@rezics/ui/spoiler-blur';
+import { Button } from '../shadcn/button.tsx';
+import { withSurface } from '../stories/support.tsx';
+import { ReadingDisclosureScope } from './cover.tsx';
+import { CoverCard } from './cover-card.tsx';
+
+const subject = { id: 'performer', title: 'Ada Finch', types: ['schema:Person'] };
+
+function CreditExample(props: SpoilerBlurProps) {
+  const [reading, setReading] = useState('first');
+  const [opened, setOpened] = useState(false);
+  return (
+    <div className="max-w-md space-y-4">
+      <ReadingDisclosureScope.Provider value={reading}>
+        <SpoilerBlur {...props}>
+          <CoverCard
+            title={subject.title}
+            href="#performer"
+            density="small"
+            cover={{ subject, cover: null, src: () => '' }}
+            essentialCredit={props.children}
+            onClick={(event) => {
+              event.preventDefault();
+              setOpened(true);
+            }}
+          />
+        </SpoilerBlur>
+      </ReadingDisclosureScope.Provider>
+      <Button
+        variant="outline"
+        className="ui-control"
+        onClick={() => {
+          setOpened(false);
+          setReading((previous) => (previous === 'first' ? 'second' : 'first'));
+        }}
+      >
+        Switch reader
+      </Button>
+      {opened && <p role="status">Performer opened</p>}
+    </div>
+  );
+}
+
+const meta = {
+  title: 'Layout/Spoiler blur',
+  component: SpoilerBlur,
+  decorators: [withSurface],
+  args: {
+    label: 'Show spoiler',
+    hideLabel: 'Hide spoiler',
+    children: <span>The ferryman · English</span>,
+  },
+  render: (args) => <CreditExample {...args} />,
+} satisfies Meta<typeof SpoilerBlur>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Credit: Story = {
+  async play({ canvasElement, args }) {
+    const canvas = within(canvasElement);
+    const toggle = canvas.getByRole('button', { name: args.label });
+    const switchReader = canvas.getByRole('button', { name: 'Switch reader' });
+    const content = canvasElement.ownerDocument.getElementById(toggle.getAttribute('aria-controls')!)!;
+    const link = canvas.getByRole('link', { hidden: true });
+    const height = content.getBoundingClientRect().height;
+    await expect(content).toHaveAttribute('inert');
+    await expect(getComputedStyle(content).filter).toContain('blur(');
+    await expect(canvas.queryByRole('link')).toBeNull();
+    toggle.focus();
+    link.focus();
+    await expect(toggle).toHaveFocus();
+
+    // A press over the normal link must reveal the row without following the link.
+    const point = link.getBoundingClientRect();
+    const target = canvasElement.ownerDocument.elementFromPoint(point.left + 2, point.top + 2);
+    await expect(target).toBe(toggle);
+    await userEvent.click(toggle);
+    await expect(toggle).toHaveAccessibleName(args.hideLabel);
+    await expect(toggle).toHaveFocus();
+    await expect(content).not.toHaveAttribute('inert');
+    await expect(content.getBoundingClientRect().height).toBe(height);
+    await expect(canvas.queryByRole('status')).toBeNull();
+    await userEvent.tab();
+    await expect(canvas.getByRole('link', { name: subject.title })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('status')).toHaveTextContent('Performer opened');
+    await userEvent.tab({ shift: true });
+    await userEvent.keyboard(' ');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(switchReader);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(switchReader);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(canvas.queryByRole('link')).toBeNull();
+  },
+};

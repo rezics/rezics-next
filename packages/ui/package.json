@@ -21,6 +21,7 @@
     "./choice-controls": "./src/patterns/choice-controls.tsx",
     "./form-layout": "./src/patterns/form-layout.tsx",
     "./native-disclosure": "./src/patterns/native-disclosure.tsx",
+    "./spoiler-blur": "./src/patterns/spoiler-blur.tsx",
     "./*": "./src/components/*.tsx",
     ".": "./src/index.ts"
   },
