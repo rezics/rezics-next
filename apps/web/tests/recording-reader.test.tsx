@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { albumFixture, albumId, artistId, roleId, seriesId } from '../src/kernel/fake/catalogue-album-profile';
+import { OverviewContext, type OverviewValue } from '../src/features/pages/overview';
 import { RecordingReader } from '../src/features/catalogue/recording-reader/view';
 import { recordingReaderVisit, recordingType } from '../src/features/catalogue/recording-reader/model';
 import { recordingStatementReturnHref } from '../src/features/catalogue/recording-reader/review/navigation';
@@ -57,15 +58,25 @@ test('admitted credits retain exact targets, qualifiers, partial dates and retur
     releaseDigest: value.publicRead.subject.release,
     bounds: [{ property: 'schema:contributor', loaded: 1, next: 'private-cursor', complete: false }],
   });
-  const html = renderToStaticMarkup(
-    createElement(RecordingReader, {
-      visit,
-      read: value.publicRead,
-      release: value.release,
-      locale: 'en',
-      returnTo,
-    }),
+  const reader = createElement(RecordingReader, {
+    visit,
+    read: value.publicRead,
+    release: value.release,
+    locale: 'en',
+    returnTo,
+  });
+  const embedded = renderToStaticMarkup(
+    createElement(
+      OverviewContext.Provider,
+      { value: { subject: value.publicRead.subject.id } as OverviewValue },
+      reader,
+    ),
   );
+  expect(embedded).toContain('The Harbour Ensemble');
+  expect(embedded).toContain('Performer');
+  expect(embedded).not.toContain(m.recording_reader_inspect({}, { locale: 'en' }));
+  const html = renderToStaticMarkup(reader);
+  expect(html).toContain(m.recording_reader_inspect({}, { locale: 'en' }));
   const links = [...html.matchAll(/href="([^"]+)"/g)].map(
     (match) => new URL(match[1]!.replaceAll('&amp;', '&'), 'https://rezics.test'),
   );

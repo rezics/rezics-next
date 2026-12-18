@@ -4,11 +4,12 @@ import { cn } from '@rezics/ui/utils';
 import { pickText, type SelectedContext } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { X } from 'lucide-react';
-import { useCallback, useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { useCallback, useContext, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { subjectVisitReturn, withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { CandidateValue } from '../../pages/data';
+import { OverviewContext } from '../../pages/overview-context';
 import { ReadingOverviewContext } from '../../pages/reading-overview';
 import { relationTargetHref } from '../../pages/edition-work';
 import { PlainLink, type PageLink } from '../../pages/shared';
@@ -17,11 +18,7 @@ import type { RecordingFact, RecordingField, RecordingGroup, RecordingVisit } fr
 import { recordingStatementDomId, recordingStatementReturnHref } from './review/navigation';
 import { useRecordingFactSelection } from './review/selection';
 
-const actionClass = cn(
-  buttonVariants({ variant: 'link' }),
-  'ui-control justify-start text-start',
-  'underline',
-);
+const actionClass = cn(buttonVariants({ variant: 'link' }), 'ui-control justify-start text-start', 'underline');
 const buttonActionClass = cn(
   buttonVariants({ variant: 'outline' }),
   'ui-control justify-start text-start',
@@ -55,6 +52,7 @@ function returnLink(link: PageLink, returnTo: string | undefined, locale: string
 }
 
 function qualifierList({
+  inSubject,
   field,
   fact,
   read,
@@ -62,6 +60,7 @@ function qualifierList({
   locale,
   link,
 }: {
+  inSubject: boolean;
   field: RecordingField;
   fact: RecordingFact;
   read: SubjectRead;
@@ -71,7 +70,7 @@ function qualifierList({
 }) {
   const admitted = new Set(field.definition.qualifiers);
   const notes = fact.qualifiers.flatMap((qualifier, index) => {
-    if (!admitted.has(qualifier.property.id)) return [];
+    if (!admitted.has(qualifier.property.id) || (inSubject && qualifier.property.id === 'rezics:note')) return [];
     const definition = release.properties[qualifier.property.id];
     if (!definition || definition.datatype !== qualifier.property.data_type) return [];
     const label = pickText(definition.labels, locale);
@@ -93,6 +92,7 @@ function qualifierList({
 }
 
 function valueContent({
+  inSubject = false,
   field,
   fact,
   read,
@@ -101,6 +101,7 @@ function valueContent({
   context,
   link,
 }: {
+  inSubject?: boolean;
   field: RecordingField;
   fact: RecordingFact;
   read: SubjectRead;
@@ -124,7 +125,7 @@ function valueContent({
   } else {
     value = <CandidateValue snak={fact} related={read.related} locale={locale} link={link} subject={read.subject.id} />;
   }
-  const qualifiers = qualifierList({ field, fact, read, release, locale, link });
+  const qualifiers = qualifierList({ inSubject, field, fact, read, release, locale, link });
   return (
     <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
       <div className="min-w-0 text-base leading-relaxed [overflow-wrap:anywhere]">{value}</div>
@@ -178,6 +179,8 @@ function FieldGroup({
   onInspect: (statement: string, button: HTMLButtonElement) => void;
   onClose: () => void;
 }) {
+  // A composed Subject has one Sources destination. Standalone recording inspection owns its own controls.
+  const inSubject = useContext(OverviewContext)?.subject === read.subject.id;
   if (!fields.length) return null;
   return (
     <section className="min-w-0 space-y-2">
@@ -215,6 +218,7 @@ function FieldGroup({
                         {valueContent({
                           field,
                           fact,
+                          inSubject,
                           read,
                           release,
                           locale,
@@ -222,25 +226,27 @@ function FieldGroup({
                           link: VisitLink,
                         })}
                       </ReadingOverviewContext.Provider>
-                      <button
-                        type="button"
-                        className={cn(buttonActionClass, 'justify-self-start')}
-                        aria-expanded={selected}
-                        aria-controls={selected ? 'recording-fact-inspection' : undefined}
-                        onClick={(event) => onInspect(fact.id, event.currentTarget)}
-                        onKeyDown={(event) => {
-                          if (selected && event.key === 'Escape') {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            onClose();
-                          }
-                        }}
-                      >
-                        {selected
-                          ? m.recording_reader_close_inspection({}, options(locale))
-                          : m.recording_reader_inspect({}, options(locale))}
-                      </button>
-                      {selected ? inspection : null}
+                      {!inSubject && (
+                        <button
+                          type="button"
+                          className={cn(buttonActionClass, 'justify-self-start')}
+                          aria-expanded={selected}
+                          aria-controls={selected ? 'recording-fact-inspection' : undefined}
+                          onClick={(event) => onInspect(fact.id, event.currentTarget)}
+                          onKeyDown={(event) => {
+                            if (selected && event.key === 'Escape') {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              onClose();
+                            }
+                          }}
+                        >
+                          {selected
+                            ? m.recording_reader_close_inspection({}, options(locale))
+                            : m.recording_reader_inspect({}, options(locale))}
+                        </button>
+                      )}
+                      {!inSubject && selected ? inspection : null}
                     </li>
                   );
                 })}
