@@ -93,7 +93,9 @@ including during recovery. Each reader owns its data, destinations, retry and fo
 ## Details and editions
 
 Overview gives a reader enough information to identify the Subject. Place direct links to Details and the
-admitted Editions or Releases destination by the facts they expand. Use the same destination admission, locale,
+admitted Editions or Releases destination by the facts they expand. Group the links in one row with each count
+beside its label and chevron. Let long labels wrap when needed. Leave the lower divider to the next section.
+Use the same destination admission, locale,
 Context, return address and count as the view directory. Preserve the family’s existing inline destinations
 when they already cover this journey. A work, an individual edition and an adaptation retain separate identities.
 

@@ -59,7 +59,7 @@ const destinations = {
   },
   facts: {
     item: 'min-w-0',
-    link: 'flex min-h-11 min-w-0 items-center gap-3 rounded-sm py-2 text-sm font-semibold wrap-anywhere hover:bg-muted/40 hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+    link: 'flex min-h-11 min-w-0 items-center gap-1 rounded-sm py-2 text-sm font-semibold wrap-anywhere hover:bg-muted/40 hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
   },
   list: {
     item: 'min-w-0',
@@ -84,7 +84,7 @@ function destination(
         aria-current={view === active ? 'page' : undefined}
         href={viewNavigationHref(navigation, view)}
       >
-        {placement === 'facts' ? <span className="min-w-0 grow">{labels.names[view]}</span> : labels.names[view]}
+        {placement === 'facts' ? <span className="min-w-0">{labels.names[view]}</span> : labels.names[view]}
         {count && (
           <span data-slot="count" className="text-xs leading-none text-muted-foreground tabular-nums">
             {formatCount(count, locale)}
@@ -105,7 +105,7 @@ export function OverviewFactLinks(navigation: ViewNavigation) {
     return tab ? [destination(navigation, 'overview', tab, 'facts')] : [];
   });
   return links.length ? (
-    <ul data-slot="overview-fact-links" className="min-w-0 divide-y divide-border/70 border-y border-border/70">
+    <ul data-slot="overview-fact-links" className="flex min-w-0 flex-wrap gap-x-5 border-t border-border/70">
       {links}
     </ul>
   ) : null;
