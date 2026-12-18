@@ -4,9 +4,38 @@ import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { relationTargetHref } from './edition-work';
 import type { RowValue } from './overview';
-import type { QualifiedNote } from './qualified-relations';
+import type { QualifiedNote } from '../../subject/qualified-relations';
 import { LanguageTag } from './values';
 import type { LinkProps } from './shared';
+
+/** Keep order available to the reader model and to source inspection only. */
+function visibleNote(note: QualifiedNote, creditedSubject?: string, role?: string) {
+  const field = note.property;
+  if (field === 'schema:position' || field === 'wdt:P1545') return false;
+  if (!note.value) return true;
+  const text = note.value.normalize().trim();
+  if (field === 'wdt:P1932') return text !== creditedSubject?.normalize().trim();
+  // A linked qualifier is an independent destination unless its link moved to the heading.
+  if (field === 'wdt:P3831' && role && !note.subject)
+    return text.toLowerCase() !== role.normalize().trim().toLowerCase();
+  return true;
+}
+
+/** Give screen readers the full qualifier name while keeping the visible credit compact. */
+function noteLabel(note: QualifiedNote) {
+  const { property, value, text } = note;
+  if (
+    !value ||
+    !['wdt:P3831', 'wdt:P453', 'schema:character', 'wdt:P518', 'schema:inLanguage'].includes(property ?? '')
+  )
+    return text;
+  return (
+    <>
+      <span className="sr-only">{text.slice(0, -value.length)}</span>
+      {value}
+    </>
+  );
+}
 
 function ExactEditionLink({ href, lang, className, children }: LinkProps) {
   return (
@@ -24,6 +53,8 @@ export function QualifiedCredit({
   cover,
   notes,
   qualified,
+  creditedSubject,
+  creditRole,
   value,
   openInNewTab = false,
   inspection,
@@ -34,13 +65,17 @@ export function QualifiedCredit({
   cover: Omit<CoverProps, 'size'>;
   notes: readonly ReactNode[];
   qualified: readonly QualifiedNote[];
+  creditedSubject?: string | undefined;
+  creditRole?: string | undefined;
   value: RowValue;
   openInNewTab?: boolean;
   inspection?: ReactNode;
 }) {
+  const visible = qualified.filter((note) => visibleNote(note, creditedSubject, creditRole));
   return (
     <div className="min-w-0 [&_h3_a]:inline-block [&_h3_a]:max-w-full [&_h3_a]:whitespace-pre-wrap">
       <CoverCard
+        density="small"
         title={title}
         {...(titleLang ? { titleLang } : {})}
         href={href}
@@ -48,12 +83,12 @@ export function QualifiedCredit({
         cover={{ ...cover, ...(value.ratio ? { ratio: value.ratio } : {}) }}
         essentialCredit={
           <>
-            {(notes.length > 0 || qualified.length > 0) && (
-              <ul className="flex min-w-0 flex-col gap-1 whitespace-pre-wrap text-sm leading-6 wrap-anywhere">
+            {(notes.length > 0 || visible.length > 0) && (
+              <ul className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm leading-6 whitespace-pre-wrap text-muted-foreground wrap-anywhere [&>li]:min-w-0 [&>li]:max-w-full">
                 {notes.map((note, index) => (
                   <li key={`note-${index}`}>{note}</li>
                 ))}
-                {qualified.map((note, index) => {
+                {visible.map((note, index) => {
                   const quantity = note.quantity?.presentation;
                   const unit = quantity
                     ? (quantity.unitLabel ?? m.quantity_unit_unavailable({}, { locale: value.locale as never }))
@@ -81,10 +116,10 @@ export function QualifiedCredit({
                           lang={note.language}
                           className="inline-block max-w-full text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
-                          {note.text}
+                          {noteLabel(note)}
                         </value.link>
                       ) : (
-                        <span lang={note.language}>{note.text}</span>
+                        <span lang={note.language}>{noteLabel(note)}</span>
                       )}
                       {note.language && (
                         <>

@@ -1,5 +1,5 @@
 import { useContext, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { QueryClientContext } from '@tanstack/react-query';
 import { browserObservation } from '../../../session';
@@ -9,6 +9,7 @@ import { useSubjectCommunityReading } from '../../pages/subject-community-lifeti
 import { CharacterWorkRows } from '../character-work-visit/view';
 import {
   characterWorkStream,
+  isRecord,
   useCharacterPage,
   useCharacterReadingSlots,
   type CharacterConnectionRead,
@@ -20,10 +21,7 @@ import { CharacterAssociationContext } from './bridge';
 const groups = ['characters', 'credits'] as const;
 const noSubscribe = () => () => {};
 const noBinding = () => undefined;
-const action = cn(
-  buttonVariants({ variant: 'outline' }),
-  'ui-control justify-start text-start',
-);
+const action = cn(buttonVariants({ variant: 'outline' }), 'ui-control justify-start text-start');
 
 export type CharacterAssociations = { source: object; viewer: string | null; read?: CharacterConnectionRead };
 
@@ -190,14 +188,44 @@ function AssociationWindows({
           const busy = snapshot.pending.has('initial') || snapshot.pending.has(group);
           const section = current?.section;
           const page = snapshot.pages?.[group];
+          const choices = (snapshot.visit?.streams ?? []).filter(
+            (stream) => stream.group === group && characterWorkStream(stream, value.subject!),
+          );
+          const title =
+            group === 'characters' ? m.character_work_appearances({}, o) : m.character_work_performances({}, o);
+          const exhausted =
+            section?.ok &&
+            Array.isArray(section.body.links) &&
+            !section.body.links.length &&
+            !section.body.next &&
+            !section.body.partial &&
+            !(isRecord(section.body.freshness) && section.body.freshness.caught_up === false) &&
+            !('cursor' in section.read && section.read.cursor) &&
+            !page?.index;
+          // A different cast stream may still have entries. Its selector must remain reachable.
+          if (!busy && !choices.length && !current) return null;
+          if (!busy && exhausted && choices.length <= 1) return null;
           return (
             <section key={group} className="min-w-0 space-y-3" aria-busy={busy}>
-              <h3 className="text-xl font-semibold">
-                {group === 'characters' ? m.character_work_appearances({}, o) : m.character_work_performances({}, o)}
-              </h3>
+              <h3 className="text-xl font-semibold">{title}</h3>
+              {choices.length > 1 && (
+                <div className="flex flex-wrap gap-2" role="group" aria-label={title}>
+                  {choices.map((stream) => (
+                    <Button
+                      key={stream.key}
+                      variant={current?.stream.key === stream.key ? 'secondary' : 'outline'}
+                      disabled={busy}
+                      aria-pressed={current?.stream.key === stream.key}
+                      onClick={() => void window.load(group, { stream: stream.key })}
+                    >
+                      {stream.forwardLabel || stream.label}
+                    </Button>
+                  ))}
+                </div>
+              )}
               {busy ? (
                 <p role="status">{m.subject_relation_loading({}, o)}</p>
-              ) : current && kind && section?.ok ? (
+              ) : exhausted ? null : current && kind && section?.ok ? (
                 <>
                   <CharacterWorkRows
                     current={current}

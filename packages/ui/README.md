@@ -399,6 +399,10 @@ mode, relation, edition and character tiles) follows one pattern:
 - Grid columns follow the container width (two on a phone, more on wider screens), with the same gap between
   cards in both directions.
 
+Use `essentialCredit` for a credit row with a subject link and independently linked qualifiers. At small
+density, the image uses a 48 px track beside the wrapping name and details. Even a name with no additional
+details keeps this row layout. Preserve the supplied cover ratio and suitability handling.
+
 A tile with progress takes `progress={{ value, label }}` and renders `ProgressRow` in its state line. A known fraction
 shows the bar and percentage on one line; unknown progress shows its position label without a bar. Pages do not build
 their own progress row inside a cover tile.

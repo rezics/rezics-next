@@ -20,7 +20,7 @@ const { SubjectPage: SubjectPageContent, pageContext } = await import('../src/fe
 const { withPageVisitHost } = await import('./helpers/subject-render');
 const SubjectPage = withPageVisitHost(SubjectPageContent);
 const { holderItems } = await import('../src/features/pages/overview');
-const { qualifiedNotes } = await import('../src/features/pages/qualified-relations');
+const { qualifiedNotes } = await import('../src/subject/qualified-relations');
 const { readRelationGroup, relationGroupKey } = await import('../src/features/pages/relation-stream-query');
 const { relationPreviewCount } = await import('../src/features/pages/subject-relations-preview');
 
@@ -50,9 +50,9 @@ test('Qualified credits characters spoilers and complete group continuation are 
   const html = render();
   expect(html).toContain('Ada Player');
   expect(html).toContain('Credited as: A. Player');
-  expect(html).toContain('Order: 1');
-  expect(html).toContain('Role: Voice');
-  expect(html).toContain('Character: The Traveller');
+  expect(html).not.toContain('Order:');
+  expect(html).toContain('Voice');
+  expect(html).toContain('The Traveller');
   expect(html).toMatch(/href="\/en\/subjects\/[^\"]+\/voice"/);
   expect(html).toMatch(/href="\/en\/subjects\/[^\"]+\/the-traveller"/);
   expect(html).toContain('First editions 12');
@@ -146,7 +146,7 @@ test('qualified rows preserve unknown values and quantity bounds, retain unavail
   expect(render(page)).not.toContain('A. Player');
   expect(render(page)).toContain('Show spoiler');
   expect(render(page, 2)).toContain('Secret performer');
-  expect(render(page, 2)).toContain('Order: +2 (≥ +1; ≤ +3) min');
+  expect(render(page, 2)).not.toContain('Order:');
 });
 
 test('More resolves one current group with separate Context keys and retains a retryable owner error', async () => {

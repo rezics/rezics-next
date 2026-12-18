@@ -1,7 +1,5 @@
 export {
   appearanceProperty,
-  voiceProperty,
-  voiceCharacterSlot,
   spoilerProperty,
   appearanceRoleProperty,
   identityProperty,
@@ -22,7 +20,7 @@ export {
   type CharacterRelationshipsAddress,
   type UnavailableConfiguration,
 } from './reading';
-export { associationCorrection, associationSlot, appearanceFactsStayOnSlot, voiceStaysIndependent } from './correction';
+export { associationCorrection, associationSlot, appearanceFactsStayOnSlot } from './correction';
 export {
   characterRelationshipsHref,
   parseCharacterRelationshipsAddress,

@@ -51,6 +51,7 @@ test('default qualified relation list exposes full readable credit facts and wor
   ]);
   const second = qualifiedStatement('second', 'wdt:P725', person, [
     snak('schema:position', 'string', '1'),
+    snak('wdt:P1932', 'monolingualtext', { text: 'Alexandra Player', language: 'en' }),
     snak('wdt:P1932', 'string', 'Alex Player — additional voices in the restored international edition'),
   ]);
   const hidden = qualifiedStatement('hidden', 'wdt:P725', secret, [
@@ -125,7 +126,6 @@ test('default qualified relation list exposes full readable credit facts and wor
       expect(reader.getAllByRole('link', { name: 'Alexandra Player' })).toHaveLength(2);
       const facts = within(rows[0]!).getAllByRole('listitem');
       expect(facts.map((fact: HTMLElement) => fact.textContent)).toEqual([
-        'Order: 2',
         `Role: ${roleTitle}`,
         `Credited as: ${creditedAs} Japanese`,
         'Character: The Traveller',
@@ -133,7 +133,8 @@ test('default qualified relation list exposes full readable credit facts and wor
       ]);
       expect(within(rows[0]!).getByText('Character: Unlabelled subject').closest('a')).toBeNull();
       expect(within(rows[0]!).getByText(`Credited as: ${creditedAs}`).getAttribute('lang')).toBe('ja');
-      expect(rows[1]!.textContent).toContain('Order: 1');
+      expect(rows[1]!.textContent).not.toContain('Order:');
+      expect(rows[1]!.textContent).not.toContain('Credited as: Alexandra Player');
       expect(rows[1]!.textContent).toContain(
         'Credited as: Alex Player — additional voices in the restored international edition',
       );

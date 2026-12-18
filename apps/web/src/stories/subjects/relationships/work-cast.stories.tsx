@@ -26,6 +26,7 @@ function performance(statement: string, character: string, name: string, gated =
       {
         property: 'wdt:P453',
         text: `Character: ${label}`,
+        value: label,
         subject: {
           id: target,
           label,
@@ -38,8 +39,8 @@ function performance(statement: string, character: string, name: string, gated =
           },
         },
       },
-      { property: 'wdt:P3831', text: 'Role: Voice performer' },
-      { property: 'wdt:P1932', text: `Credited as: ${name}` },
+      { property: 'wdt:P3831', text: 'Role: Voice performer', value: 'Voice performer' },
+      { property: 'wdt:P1932', text: `Credited as: ${name}`, value: name },
     ],
     statement,
     gated,

@@ -2,6 +2,7 @@ import type { KernelClient, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
 import { candidateContext, candidateFailure, type CandidateFailure } from '../../../subject/candidates';
+import { CAST_PROPERTIES, CHARACTER_QUALIFIER } from '../../../subject/cast';
 import type { CurrentTypeDescriptor, CurrentTypeRead } from '../type-directory-client';
 import { characterType, characterUuid } from '../character-profile';
 
@@ -11,8 +12,6 @@ type ForwardPage = NonNullable<Awaited<ReturnType<Endpoint['relations']['get']>>
 type InversePage = NonNullable<Awaited<ReturnType<Endpoint['links']['get']>>['data']>;
 
 export const appearanceProperty = 'schema:character';
-export const voiceProperty = 'wdt:P725';
-export const voiceCharacterSlot = 'wdt:P453';
 export const spoilerProperty = 'rezics:spoilerLevel';
 export const appearanceRoleProperty = 'wdt:P3831';
 export const identityProperty = 'rezics:relatedCharacterIdentity';
@@ -20,7 +19,7 @@ export const appearanceAgeProperty = 'wdt:P3629';
 const pageLimit = 20;
 const descriptorConcurrency = 4;
 
-export type CharacterAssociationKind = 'appearance' | 'voice' | 'relationship';
+export type CharacterAssociationKind = 'appearance' | 'performance' | 'relationship';
 export type UnavailableConfigurationId = 'age-at-appearance' | 'main-character-linkage' | 'character-relationship';
 export type CharacterAssociationStream = {
   key: string;
@@ -141,19 +140,23 @@ export function characterAssociationStreams(
       label: pickText(appearance.relation.inverseLabels ?? appearance.labels, locale),
     });
   }
-  const voice = release.properties[voiceProperty];
-  if (
-    voice?.datatype === 'wikibase-item' &&
-    voice.relation?.group === 'credit' &&
-    (voice.relation.slotKey === voiceCharacterSlot || voice.qualifiers.includes(voiceCharacterSlot))
-  ) {
+  for (const property of CAST_PROPERTIES) {
+    const cast = release.properties[property];
+    if (
+      cast?.datatype !== 'wikibase-item' ||
+      cast.relation?.group !== 'credit' ||
+      cast.relation.slotKey !== CHARACTER_QUALIFIER ||
+      !cast.qualifiers.includes(CHARACTER_QUALIFIER) ||
+      !release.properties[CHARACTER_QUALIFIER]?.targets?.includes(characterType)
+    )
+      continue;
     streams.push({
-      key: `inverse:${voiceProperty}`,
-      kind: 'voice',
-      property: voiceProperty,
+      key: `inverse:${property}`,
+      kind: 'performance',
+      property,
       direction: 'inverse',
-      label: pickText(voice.relation.inverseLabels ?? voice.labels, locale),
-      ...(voice.relation.slotKey ? { slotKey: voice.relation.slotKey } : {}),
+      label: pickText(cast.relation.inverseLabels ?? cast.labels, locale),
+      slotKey: CHARACTER_QUALIFIER,
       filter: characterId,
     });
   }
@@ -213,9 +216,9 @@ export function associationLabels(
   return labels;
 }
 
-export function streamKindGroup(kind: CharacterAssociationKind): 'appearances' | 'relationships' | 'voice' {
+export function streamKindGroup(kind: CharacterAssociationKind): 'appearances' | 'relationships' | 'performances' {
   if (kind === 'appearance') return 'appearances';
-  if (kind === 'voice') return 'voice';
+  if (kind === 'performance') return 'performances';
   return 'relationships';
 }
 
@@ -340,7 +343,7 @@ export async function readCharacterRelationships(
       context: candidateContext,
       language: locale,
       limit: pageLimit,
-      ...(stream.filter ? { filter: stream.filter } : {}),
+      ...(stream.filter ? { filter: stream.filter, qualifier: CHARACTER_QUALIFIER } : {}),
       ...(cursor ? { cursor } : {}),
     };
     let independentlyUnreadable: IndependentlyUnreadable | undefined;

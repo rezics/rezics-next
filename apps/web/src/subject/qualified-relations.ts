@@ -1,8 +1,18 @@
-import { m } from '../../paraglide/messages.js';
-import { quantityPresentation } from '../../subject/quantity-presentation';
-import type { Related } from '../../subject/types';
-import type { SubjectSummary } from '../../media/summary';
-import { isRecord, type Stmt } from './shared';
+import { m } from '../paraglide/messages.js';
+import type { SubjectSummary } from '../media/summary';
+import { languageName, LANGUAGE_PROPERTY } from './language';
+import { quantityPresentation } from './quantity-presentation';
+import { timePresentation } from './time-presentation';
+import type { Related } from './types';
+
+type Qualifier = {
+  property: { id: string; data_type: string };
+  value: { type: string; content?: unknown };
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
 
 type QuantityContent = { amount: string; unit: string; lowerBound?: string; upperBound?: string };
 type QualifiedQuantity = {
@@ -12,6 +22,8 @@ type QualifiedQuantity = {
 
 export type QualifiedNote = {
   text: string;
+  /** A disclosed, readable value for grouping or comparing labels. Unresolved targets have none. */
+  value?: string;
   property?: string;
   subject?: { id: string; label: string; summary?: SubjectSummary };
   language?: string;
@@ -42,7 +54,11 @@ function summaryLabel(summary: Record<string, unknown> | undefined): { value: st
 }
 
 /** Preserve one statement's qualifiers. Item labels come only from this response's disclosed related projection. */
-export function qualifiedNotes(statement: Stmt, related: unknown, locale: string): QualifiedNote[] {
+export function qualifiedNotes(
+  statement: { qualifiers: readonly Qualifier[] },
+  related: unknown,
+  locale: string,
+): QualifiedNote[] {
   const options = { locale: locale as never };
   const labels: Record<string, string> = {
     'wdt:P1932': m.subject_credit_named({}, options),
@@ -52,6 +68,10 @@ export function qualifiedNotes(statement: Stmt, related: unknown, locale: string
     'wdt:P453': m.subject_credit_character({}, options),
     'schema:character': m.subject_credit_character({}, options),
     'wdt:P518': m.subject_credit_part({}, options),
+    [LANGUAGE_PROPERTY]: m.subject_credit_language({}, options),
+    'schema:affiliation': m.subject_credit_team({}, options),
+    'schema:startDate': m.subject_credit_start({}, options),
+    'schema:endDate': m.subject_credit_end({}, options),
   };
   const disclosed = isRecord(related) ? related : {};
   return statement.qualifiers.flatMap((snak): QualifiedNote[] => {
@@ -80,6 +100,7 @@ export function qualifiedNotes(statement: Stmt, related: unknown, locale: string
           text: `${prefix}: ${label ?? m.subject_value_unlabelled({}, options)}`,
           ...(label
             ? {
+                value: label,
                 subject: {
                   id: content,
                   label,
@@ -93,15 +114,23 @@ export function qualifiedNotes(statement: Stmt, related: unknown, locale: string
     if (
       (snak.property.data_type === 'string' || snak.property.data_type === 'external-id') &&
       typeof content === 'string'
-    )
-      return [{ property, text: `${prefix}: ${content}` }];
+    ) {
+      const value = property === LANGUAGE_PROPERTY ? (languageName(content, locale) ?? content) : content;
+      return value.trim() ? [{ property, text: `${prefix}: ${value}`, value }] : [];
+    }
     if (
       snak.property.data_type === 'monolingualtext' &&
       isRecord(content) &&
       typeof content.text === 'string' &&
+      content.text.trim() &&
       typeof content.language === 'string'
     )
-      return [{ property, text: `${prefix}: ${content.text}`, language: content.language }];
+      return [{ property, text: `${prefix}: ${content.text}`, value: content.text, language: content.language }];
+    if (snak.property.data_type === 'time') {
+      const date = timePresentation(content, locale);
+      const value = date.state === 'supported' ? (date.structuredDate ?? date.text) : date.text;
+      return [{ property, text: `${prefix}: ${value}`, value }];
+    }
     if (snak.property.data_type === 'quantity') {
       // Relation reads disclose summaries, while the shared presenter reads localized label maps.
       const units: Related = {};

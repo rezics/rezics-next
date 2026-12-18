@@ -1,6 +1,7 @@
 import { questionListReturn } from '../../threads/publication-return';
 import { realmReadingReturn } from '../../community/realm-reading-return';
 import { subjectHref } from '../../subject/subject-href';
+import { CAST_PROPERTIES } from '../../subject/cast';
 import { sharedCollectionMemberReturn } from '../../subject/collection-return';
 import { savedQueryReturnTo as savedQueryDirectoryReturn } from '../../library/saved-query-management/return-to';
 import { realmCatalogueReturnHref } from '../../search/realm-catalogue-handoff';
@@ -410,7 +411,7 @@ export function workCastVisitReturnFragment(value: WorkCastVisitReturn, maxEncod
 /** The released Character streams keep their existing native section owner on return. */
 export function connectionReturnGroup(window: ConnectionReturnWindow): 'relations' | 'characters' | 'credits' {
   if (window.stream === 'in:schema:character') return 'characters';
-  if (window.stream === 'in:wdt:P725:qualified') return 'credits';
+  if (CAST_PROPERTIES.some((property) => window.stream === `in:${property}:qualified`)) return 'credits';
   return 'relations';
 }
 

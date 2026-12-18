@@ -181,12 +181,19 @@ export function CoverCard({
       as="article"
       onPointerDown={onPointerDown}
       data-slot="cover-card"
-      className={`flex min-w-0 text-foreground focus-within:ring-2 focus-within:ring-ring ${credit ? 'items-start gap-4' : 'h-full flex-col'}`}
+      className={cn(
+        'flex min-w-0 text-foreground focus-within:ring-2 focus-within:ring-ring',
+        credit ? (small ? 'items-center gap-3' : 'items-start gap-4') : 'h-full flex-col',
+      )}
     >
       {credit ? (
         <div
           className={
-            listPresentation?.imageAspect === 'landscape' ? 'w-24 shrink-0 sm:w-32' : 'w-[72px] shrink-0 sm:w-24'
+            small
+              ? 'w-12 shrink-0'
+              : listPresentation?.imageAspect === 'landscape'
+                ? 'w-24 shrink-0 sm:w-32'
+                : 'w-[72px] shrink-0 sm:w-24'
           }
         >
           {image}
@@ -225,7 +232,10 @@ export function CoverCard({
         </>
       )}
       {badge != null && <div className="pointer-events-none absolute top-2 right-2 z-10">{badge}</div>}
-      <div data-slot="cover-card-text" className={`flex min-w-0 flex-1 flex-col ${credit ? 'gap-2' : 'gap-1 p-2'}`}>
+      <div
+        data-slot="cover-card-text"
+        className={`flex min-w-0 flex-1 flex-col ${credit ? (small ? 'gap-0.5' : 'gap-2') : 'gap-1 p-2'}`}
+      >
         <ContentItemHeading
           level={headingLevel}
           lang={titleLang}

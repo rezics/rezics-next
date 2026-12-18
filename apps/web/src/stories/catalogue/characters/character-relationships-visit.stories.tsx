@@ -45,7 +45,7 @@ function makeVoiceRead(read: CharacterRelationshipsRead): CharacterRelationships
   const row = read.rows[0];
   const statement = row?.statement;
   if (!row || !statement) return read;
-  const voice = read.streams.find((stream) => stream.kind === 'voice');
+  const voice = read.streams.find((stream) => stream.property === 'wdt:P725');
   if (!voice) return read;
   return {
     ...read,

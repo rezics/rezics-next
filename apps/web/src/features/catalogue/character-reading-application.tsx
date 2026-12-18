@@ -11,7 +11,6 @@ export {
   characterWorkStream,
   characterWorkRows,
   characterRelationRelated,
-  characterWorkNotes,
   useCharacterReadingSlots,
   useCharacterPage,
   type CharacterReadingSlots,

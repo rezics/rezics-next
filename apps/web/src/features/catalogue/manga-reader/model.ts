@@ -3,7 +3,7 @@ import { nativeSummary } from '../../pages/type-list-page-admission';
 import type { RelationDefinition } from '../../../subject/relations';
 import { WORK_PARTS_PAGE_CAP } from '../work-parts';
 import { listView, type ProfileRelationWindow } from '../../pages/views';
-import { qualifiedNotes } from '../../pages/qualified-relations';
+import { qualifiedNotes } from '../../../subject/qualified-relations';
 import { isRecord, pageText, spoilerLevel, type Stmt } from '../../pages/shared';
 import { relationItemRows } from '../../pages/relation-item-identity';
 import { defaultReader, type Reader } from '../../../subject/reader';

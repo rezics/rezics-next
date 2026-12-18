@@ -54,6 +54,7 @@ function ItemCard({
   listPresentationFor,
   facts,
   credit = false,
+  creditRole,
   openExactEdition = false,
   catalogue,
   inspect,
@@ -64,11 +65,12 @@ function ItemCard({
   returnTo,
 }: {
   item: Item;
-  value: RowValue;
+  value: RowValue & { subjectLabel?: string | undefined };
   link?: RowValue['link'];
   listPresentationFor?: (types: readonly string[]) => ListPresentation | undefined;
   facts?: Readonly<Record<string, readonly Fact[]>>;
   credit?: boolean;
+  creditRole?: string | undefined;
   openExactEdition?: boolean;
   catalogue?: CatalogueRowContext;
   inspect?: (trigger: HTMLButtonElement) => void;
@@ -133,6 +135,10 @@ function ItemCard({
       cover={cover}
       notes={notes}
       qualified={item.qualified ?? []}
+      creditedSubject={
+        creditVisit?.stream.kind === 'links' || item.credit?.holder === item.id ? value.subjectLabel : item.label.text
+      }
+      creditRole={creditRole}
       value={creditValue}
       openInNewTab={exactEdition || (!!inspect && item.label.text.trim().length > 0)}
       inspection={
@@ -211,11 +217,12 @@ export function CoverList({
   memberFacts,
   openExactEditions = false,
   memberCatalogue,
+  creditRole,
   creditVisit,
   returnTo,
 }: {
   items: Item[];
-  value: RowValue & { subject?: string | null };
+  value: RowValue & { subject?: string | null; subjectLabel?: string | undefined };
   label: string;
   /** Optional per-row destination and disclosed assertion focus for bounded visit adapters. */
   itemVisit?: (
@@ -230,6 +237,8 @@ export function CoverList({
   openExactEditions?: boolean;
   /** Current native TypeList rows only; this public seam never carries personal state or actions. */
   memberCatalogue?: Readonly<Record<string, CatalogueRowContext>>;
+  /** The current role heading. An unqualified credit still uses the same compact list. */
+  creditRole?: string | undefined;
   creditVisit?: CreditVisit | undefined;
   /** The current full relation view for rows without a more specific return. */
   returnTo?: string | undefined;
@@ -286,7 +295,7 @@ export function CoverList({
       }
     />
   ) : null;
-  const credits = !!creditVisit || items.some((item) => (item.qualified?.length ?? 0) > 0);
+  const credits = creditRole !== undefined || !!creditVisit || items.some((item) => (item.qualified?.length ?? 0) > 0);
   const occurrences = new Map<string, number>();
   const cards = items.map((item) => {
     // Item has no revision field: compare its delivered content even when a statement ID is reused.
@@ -307,6 +316,7 @@ export function CoverList({
         {...(visit?.href ? { destinationHref: visit.href } : {})}
         returnTo={returnTo}
         credit={credits}
+        creditRole={creditRole}
         {...(item.credit && creditVisit
           ? {
               creditVisit,
@@ -375,7 +385,7 @@ export function CoverList({
             }}
           />
         )}
-        <ul aria-label={label} className="grid min-w-0 gap-6 @2xl:grid-cols-2">
+        <ul aria-label={label} className="grid min-w-0 gap-x-6 gap-y-3 @2xl:grid-cols-2">
           {cards}
         </ul>
       </div>

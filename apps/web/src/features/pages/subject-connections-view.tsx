@@ -578,6 +578,7 @@ function ConnectionsReading({
                           )}
                           value={rowValue}
                           label={titles[group]}
+                          creditRole={group === 'credits' ? current?.stream.forwardLabel : undefined}
                           creditVisit={currentCreditVisit}
                         />
                       )}

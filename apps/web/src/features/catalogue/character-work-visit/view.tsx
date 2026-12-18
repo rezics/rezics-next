@@ -15,11 +15,7 @@ import {
   type Snak,
 } from '../character-reading-port';
 
-const action = cn(
-  buttonVariants({ variant: 'link' }),
-  'ui-control justify-start text-start',
-  'underline',
-);
+const action = cn(buttonVariants({ variant: 'link' }), 'ui-control justify-start text-start', 'underline');
 
 /** Adapter over the selected section owned by the installed association window, including its existing More/Retry controls. */
 export function CharacterWorkRows({
@@ -102,7 +98,6 @@ function CharacterWorkAppearance({
   );
   sources.pathname += '/sources';
   const notes = row.item.qualified ?? [];
-  const role = notes.some((note) => note.property === 'wdt:P3831');
   const performer = row.performer;
   const CoverList = presentation.CoverList;
   const CandidateValue = presentation.CandidateValue;
@@ -113,16 +108,14 @@ function CharacterWorkAppearance({
       data-work-statement={row.statement}
       data-work-holder={row.statement ? row.holder : undefined}
     >
-      <p className="text-sm text-muted-foreground">
-        {current.stream.forwardLabel} · {current.stream.label}
-      </p>
+      <p className="text-sm text-muted-foreground">{current.stream.forwardLabel || current.stream.label}</p>
       <CoverList
         items={[
           {
             ...row.item,
             gated: false,
             qualified: [
-              ...notes,
+              ...notes.filter((note) => note.property !== 'wdt:P1932' || !performer || note.value !== performer.label),
               ...(performer
                 ? [{ text: `${m.character_work_performer({}, o)}: ${performer.label}`, subject: performer }]
                 : []),
@@ -132,7 +125,7 @@ function CharacterWorkAppearance({
         value={{ ...value, link: WorkLink }}
         label={kind === 'appearance' ? m.character_work_appearances({}, o) : m.character_work_performances({}, o)}
       />
-      {(!role || (kind === 'performance' && !performer)) && (
+      {kind === 'performance' && !performer && (
         <p className="text-sm text-muted-foreground">{m.character_work_qualification_unavailable({}, o)}</p>
       )}
       <nav className="flex min-w-0 flex-wrap gap-3" aria-label={m.character_work_original({}, o)}>

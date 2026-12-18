@@ -347,7 +347,6 @@ test('Named semantic Subject cover lists across preview and full views', async (
       expect(await rows.first().locator('[data-property]').allTextContents()).toEqual(['川端康成', '1948']);
       expect(await rows.nth(1).getByRole('listitem').allTextContents()).toEqual([
         'Original cast',
-        'Order: 2',
         'Role: Narrator',
         'Credited as: 語り手 Japanese',
         'Character: The Traveller',

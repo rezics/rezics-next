@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, isLocale } from '../../paraglide/runtime.js';
 import { browserObservation } from '../../session/observation';
-import { qualifiedNotes } from './qualified-relations';
+import { qualifiedNotes } from '../../subject/qualified-relations';
 import { loadRelationEvidence } from './relation-evidence-actions';
 import type { RelationEvidenceAddress, RelationEvidenceRead } from './relation-evidence';
 

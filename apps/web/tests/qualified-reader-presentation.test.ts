@@ -40,13 +40,25 @@ test('qualified reader journey keeps complete statement fields and presentation-
     value: { type: 'value', content },
   });
   const creditedAs = '旅人の声と回想場面の語りを担当したアレクサンドラ・プレイヤー';
+  const team = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e41';
+  const year = (value: number) => ({
+    time: `+${value}-00-00T00:00:00Z`,
+    precision: 9,
+    calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+  });
   first.statement.qualifiers = [
     snak('schema:position', 'string', '2'),
+    snak('wdt:P1932', 'string', 'Ada Player'),
     ...original.statement.qualifiers.filter((q: any) => ['wdt:P3831', 'wdt:P453'].includes(q.property.id)),
+    snak('schema:inLanguage', 'string', 'ja'),
+    snak('schema:affiliation', 'wikibase-item', team),
+    snak('schema:startDate', 'time', year(2018)),
+    snak('schema:endDate', 'time', year(2021)),
     snak('wdt:P1932', 'monolingualtext', { text: creditedAs, language: 'ja' }),
     snak('wdt:P518', 'wikibase-item', '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e99'),
     snak('wdt:P3831', 'wikibase-item', 'withheld-role'),
   ];
+  first.related[team] = { id: team, type: 'schema:Organization', label: { value: 'Studio Cove', language: 'en' } };
   first.related['0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e99'] = {
     id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e99',
     type: 'wd:Q2620972',
@@ -103,9 +115,12 @@ test('qualified reader journey keeps complete statement fields and presentation-
     expect(firstItem.querySelector('[data-slot="list-row"]')).toBeNull();
     expect(firstRow.textContent).toContain('Ada Player');
     expect(Array.from(firstRow.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
-      'Order: 2',
       'Role: Voice',
       'Character: The Traveller',
+      'Language: Japanese',
+      'Team: Studio Cove',
+      'Start date: 2018',
+      'End date: 2021',
       `Credited as: ${creditedAs} Japanese`,
       'Applies to part: The return',
       'Role: Unlabelled subject',
@@ -119,7 +134,8 @@ test('qualified reader journey keeps complete statement fields and presentation-
     expect(firstRow.querySelector('[data-slot="cover-card-essential-credit"]')).not.toBeNull();
     expect(firstRow.querySelector('[data-slot="cover-card-secondary"]')).toBeNull();
     expect(firstRow.querySelector('a a')).toBeNull();
-    expect(secondRow.textContent).toContain('Order: 1');
+    expect(firstRow.querySelector('[data-property="schema:affiliation"] a')!.getAttribute('href')).toContain(team);
+    expect(secondRow.textContent).not.toContain('Order:');
     expect(secondRow.textContent).not.toContain('Role:');
     expect(secondRow.textContent).not.toContain('Character:');
     expect(secondRow.textContent).not.toContain(creditedAs);

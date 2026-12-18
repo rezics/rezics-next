@@ -11,7 +11,7 @@ import { m } from '../src/paraglide/messages.js';
 import { relationDefinitions } from '../src/subject/relations';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
-const { qualifiedNotes } = await import('../src/features/pages/qualified-relations');
+const { qualifiedNotes } = await import('../src/subject/qualified-relations');
 const { SubjectPage, pageContext, pageRelationProperties } = await import('../src/features/pages/subject');
 
 type CreditRow = {
@@ -121,6 +121,7 @@ test('unavailable item labels retain their localized categories without inventin
     {
       property: 'wdt:P3831',
       text: 'Role:   Disclosed label  ',
+      value: '  Disclosed label  ',
       subject: { id: role, label: '  Disclosed label  ' },
     },
   ]);
@@ -128,6 +129,7 @@ test('unavailable item labels retain their localized categories without inventin
     {
       property: 'wdt:P3831',
       text: 'Role: Readable string label',
+      value: 'Readable string label',
       subject: { id: role, label: 'Readable string label' },
     },
   ]);
@@ -145,7 +147,10 @@ test('unavailable item labels retain their localized categories without inventin
       {},
       'en',
     ),
-  ).toEqual([]);
+  ).toEqual([
+    { property: 'wdt:P453', text: 'Character: Unknown value' },
+    { property: 'wdt:P518', text: 'Applies to part: No value' },
+  ]);
 });
 
 test('Credits retain actual role, character and part qualifier categories when their supplied human labels are unavailable, while known qualifiers keep independent native links and full readable meaning.', async () => {
@@ -230,18 +235,16 @@ test('Credits retain actual role, character and part qualifier categories when t
       expect(rows.map((row) => row.tagName)).toEqual(['LI', 'LI', 'LI']);
       const facts = within(rows[0]!).getAllByRole('listitem') as HTMLElement[];
       expect(facts.map((fact) => fact.textContent)).toEqual([
-        'Order: +0002.50',
         `Role: ${roleLabel}`,
         'Character: Unlabelled subject',
         `Credited as: ${creditedAs} Japanese`,
         'Applies to part: Unlabelled subject',
         'Character: Unlabelled subject',
-        'Order: II',
         `Credited as: ${longNote}`,
         `Role: ${roleLabel}`,
         `Credited as: ${arabicName} Arabic`,
       ]);
-      for (const index of [2, 4, 5]) expect(facts[index]!.querySelector('a')).toBeNull();
+      for (const index of [1, 3, 4]) expect(facts[index]!.querySelector('a')).toBeNull();
       expect(rows[1]!.querySelector('ul')).toBeNull();
       expect(within(rows[1]!).getAllByRole('link')).toHaveLength(1);
       expect(reader.queryByText('Spoiler performer')).toBeNull();

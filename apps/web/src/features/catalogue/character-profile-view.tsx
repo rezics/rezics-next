@@ -700,15 +700,6 @@ function CharacterProfileLive({
                 >
                   <h2 className="text-xl font-semibold">{m.character_credits({}, o)}</h2>
                   <p>{m.character_work_help({}, o)}</p>
-                  {current.workDescriptor &&
-                    !characterWorkFields(
-                      characterWorkDefinitions(current.workDescriptor),
-                      current.workDescriptor.typeId,
-                    ).some((id) => id !== 'schema:character' && id !== 'wdt:P725') && (
-                      <p role="status" className="text-sm text-muted-foreground">
-                        {m.character_actor_gap({}, o)}
-                      </p>
-                    )}
                   {current.work ? (
                     <>
                       {currentRead && (

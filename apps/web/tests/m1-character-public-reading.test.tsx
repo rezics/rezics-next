@@ -18,7 +18,8 @@ import { defaultReader, type Reader } from '../src/subject/reader';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 const { characterPublicExample } = await import('../src/features/catalogue/character-public-reading/examples');
-const { connectionReturnWindow } = await import('../src/features/pages/subject-visit-navigation');
+const { connectionReturnGroup, connectionReturnWindow } =
+  await import('../src/features/pages/subject-visit-navigation');
 const { CharacterReader } = await import('../src/features/pages/showcase-people/character');
 const { m } = await import('../src/paraglide/messages.js');
 const { OverviewContext } = await import('../src/features/pages/overview');
@@ -26,18 +27,10 @@ const { CharacterAssociationBridge, CharacterAssociationBinding } =
   await import('../src/features/catalogue/character-public-reading/bridge');
 const { createConnectionWindow } = await import('../src/features/pages/subject-connections-window');
 
-test('the Character voice stream uses the released P453 slot key and keeps P725 target as performer', async () => {
+test('Character cast streams query and return to their own released P453 credits', async () => {
   const { connectionStreams, readConnectionStream } = await import('../src/features/pages/subject-connections');
   const id = '01a1a7f2-b438-779d-be96-aa19ca250569';
   const release = definitions as unknown as GuideRelease;
-  const stream = connectionStreams(release, 'wd:Q95074', id, 'en').find((item) => item.property === 'wdt:P725');
-  expect(stream).toMatchObject({
-    key: 'in:wdt:P725:qualified',
-    direction: 'in',
-    group: 'credits',
-    filter: id,
-    qualifier: 'wdt:P453',
-  });
   const requests: unknown[] = [];
   const client = {
     subjects: () => ({
@@ -57,16 +50,27 @@ test('the Character voice stream uses the released P453 slot key and keeps P725 
       },
     }),
   } as unknown as KernelClient;
-  const result = await readConnectionStream(client, { id, locale: 'en' }, stream!, undefined, undefined, undefined, {
-    calls: 0,
-    values: 0,
-    bytes: 0,
-  });
-  expect(result.ok).toBe(true);
-  expect(result.ok && result.body.partial).toBe(true);
-  expect(requests[0]).toMatchObject({
-    query: { property: 'wdt:P725', filter: id, qualifier: 'wdt:P453', limit: 12 },
-  });
+  for (const property of ['wdt:P725', 'wdt:P161']) {
+    const stream = connectionStreams(release, 'wd:Q95074', id, 'en').find((item) => item.property === property);
+    expect(stream).toMatchObject({
+      key: `in:${property}:qualified`,
+      direction: 'in',
+      group: 'credits',
+      filter: id,
+      qualifier: 'wdt:P453',
+    });
+    expect(connectionReturnGroup({ stream: stream!.key })).toBe('credits');
+    const result = await readConnectionStream(client, { id, locale: 'en' }, stream!, undefined, undefined, undefined, {
+      calls: 0,
+      values: 0,
+      bytes: 0,
+    });
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.body.partial).toBe(true);
+    expect(requests.at(-1)).toMatchObject({
+      query: { property, filter: id, qualifier: 'wdt:P453', limit: 12 },
+    });
+  }
 });
 
 test('mounted profile associations preserve exact credits, disclosure, spoilers, current retry and retired visits', async () => {
@@ -212,6 +216,32 @@ test('mounted profile associations preserve exact credits, disclosure, spoilers,
     response = async () => concealed;
     await render({});
     expect(host.textContent).not.toContain('今井麻美');
+    // An empty voice window must not strand readers when the role has a live-action performer.
+    response = async (address) => {
+      const result = structuredClone(fixture.visit());
+      const current = result.sections.credits!;
+      const cast = { ...current.stream, key: 'in:wdt:P161:qualified', property: 'wdt:P161', forwardLabel: 'Actor' };
+      result.streams.push(cast);
+      if (!current.section.ok) throw Error('fixture');
+      if (address.selection?.credits?.stream === cast.key) {
+        current.stream = cast;
+        current.section.read = { kind: 'links', id: result.id, property: cast.property, limit: 12 };
+        const [row] = current.section.body.links as any[];
+        row.property = cast.property;
+        row.assertion.property.id = cast.property;
+        row.related[row.assertion.value.content].label.value = 'Actor in the film';
+      } else {
+        current.section.body.links = [];
+        current.section.body.next = null;
+      }
+      return result;
+    };
+    await render({});
+    expect(host.textContent).not.toContain('Actor in the film');
+    await click('Actor');
+    expect(calls.at(-1)?.only).toBe('credits');
+    expect(calls.at(-1)?.selection?.credits?.stream).toBe('in:wdt:P161:qualified');
+    expect(host.textContent).toContain('Actor in the film');
     const spoiler = characterPublicExample('en', 'spoiler');
     preferences = defaultReader;
     response = spoiler.read;

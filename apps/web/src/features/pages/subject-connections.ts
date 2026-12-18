@@ -9,6 +9,7 @@ import { isRecord } from './shared';
 import type { OverviewValue, Section } from './overview';
 import { creditVisit, type CreditVisit } from '../catalogue/credit-inspection/model';
 import { characterWorkStream } from '../catalogue/character-reading-port';
+import { isCastProperty, CHARACTER_QUALIFIER, VOICE_PROPERTY } from '../../subject/cast';
 import { CONNECTION_BYTES, CONNECTION_LIMIT } from './subject-connections-contract';
 
 export const connectionGroups = ['relations', 'characters', 'credits'] as const;
@@ -97,13 +98,13 @@ export function connectionStreams(release: GuideRelease, type: string, id: strin
     // A character's cast is qualified on its work, independent of that character's biography and appearances.
     if (
       !incoming &&
-      property === 'wdt:P725' &&
+      isCastProperty(property) &&
       relation.group === 'credit' &&
-      relation.slotKey === 'wdt:P453' &&
-      field.qualifiers.includes('wdt:P453') &&
-      release.properties['wdt:P453']?.targets?.some((target) => types.has(target))
+      relation.slotKey === CHARACTER_QUALIFIER &&
+      field.qualifiers.includes(CHARACTER_QUALIFIER) &&
+      release.properties[CHARACTER_QUALIFIER]?.targets?.some((target) => types.has(target))
     )
-      add('in', id, 'wdt:P453');
+      add('in', id, CHARACTER_QUALIFIER);
   }
   return result;
 }
@@ -253,7 +254,9 @@ export async function readConnectionVisit(
           const stream = selected
             ? choices.find((stream) => stream.key === selected.stream)
             : ((reading.subject.type === 'wd:Q95074'
-                ? choices.find((stream) => characterWorkStream(stream, address.id))
+                ? (choices.find(
+                    (stream) => stream.property === VOICE_PROPERTY && characterWorkStream(stream, address.id),
+                  ) ?? choices.find((stream) => characterWorkStream(stream, address.id)))
                 : undefined) ??
               choices.find((stream) => stream.direction === 'out' && (counts?.[stream.property] ?? 0) > 0) ??
               choices[0]);

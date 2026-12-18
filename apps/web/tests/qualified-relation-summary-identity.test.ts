@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { qualifiedStatement } from '../src/kernel/fake/qualified-relations';
-import { qualifiedNotes } from '../src/features/pages/qualified-relations';
+import { qualifiedNotes } from '../src/subject/qualified-relations';
 
 test('qualified labels and unit labels require the supplied summary identity to match their target', () => {
   const role = 'role';

@@ -1,7 +1,7 @@
 import { creditAssertion } from '../catalogue/credit-inspection/model';
 import { countFromLinks, hasMore, type Count } from '../count';
 import type { SubjectSummary } from '../../media/summary';
-import { qualifiedNotes } from './qualified-relations';
+import { qualifiedNotes } from '../../subject/qualified-relations';
 import { relationItemRows } from './relation-item-identity';
 import { isRecord, spoilerLevel, type Stmt } from './shared';
 import type { Item } from './overview';

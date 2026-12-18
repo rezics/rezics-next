@@ -12,7 +12,7 @@ import { creditReturn, creditWindowHref } from '../src/features/catalogue/credit
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-test('Character work streams keep appearance and P453-qualified voice credits distinct', () => {
+test('Character work streams keep appearance, voice and actor credits distinct', () => {
   expect(
     characterWorkStream(
       {
@@ -27,22 +27,22 @@ test('Character work streams keep appearance and P453-qualified voice credits di
       id(1),
     ),
   ).toBe('appearance');
-  expect(
-    characterWorkStream(
-      {
-        key: 'in:wdt:P725:qualified',
-        property: 'wdt:P725',
-        direction: 'in',
-        group: 'credits',
-        label: 'Voice',
-        forwardLabel: 'Voice actor',
-        language: 'en',
-        filter: id(1),
-        qualifier: 'wdt:P453',
-      },
-      id(1),
-    ),
-  ).toBe('performance');
+  for (const property of ['wdt:P725', 'wdt:P161']) {
+    const stream = {
+      key: `in:${property}:qualified`,
+      property,
+      direction: 'in' as const,
+      group: 'credits' as const,
+      label: 'Cast',
+      forwardLabel: 'Performer',
+      language: 'en',
+      filter: id(1),
+      qualifier: 'wdt:P453',
+    };
+    expect(characterWorkStream(stream, id(1))).toBe('performance');
+    expect(characterWorkStream(stream, id(2))).toBeUndefined();
+    expect(characterWorkStream({ ...stream, qualifier: 'wdt:P3831' }, id(1))).toBeUndefined();
+  }
   expect(
     characterWorkStream(
       {

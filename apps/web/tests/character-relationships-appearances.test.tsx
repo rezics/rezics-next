@@ -82,7 +82,12 @@ test('bundled Character Type admits identity, appearance age and character relat
   expect(unavailableConfigurations(bundledRelease)).toEqual([]);
   const streams = characterAssociationStreams(bundledRelease, characterType, 'en', characterRelationshipsId);
   expect(streams.some((stream) => stream.kind === 'appearance' && stream.property === appearanceProperty)).toBe(true);
-  expect(streams.some((stream) => stream.kind === 'voice')).toBe(true);
+  for (const property of ['wdt:P725', 'wdt:P161']) {
+    expect(streams.find((stream) => stream.property === property)).toMatchObject({
+      kind: 'performance',
+      slotKey: 'wdt:P453',
+    });
+  }
   const identity = streams.find((stream) => stream.property === identityProperty);
   expect(identity).toMatchObject({ kind: 'relationship', direction: 'forward' });
   expect(streams.some((stream) => stream.kind === 'relationship' && stream.property === 'wdt:P26')).toBe(true);

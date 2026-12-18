@@ -30,7 +30,7 @@ const characterRelationshipsLinkClass = 'block w-fit max-w-full font-sans font-s
 const kindMessage = (kind: CharacterAssociationStream['kind'], locale: string) => {
   const o = { locale: locale as never };
   if (kind === 'appearance') return m.character_relationships_kind_appearance({}, o);
-  if (kind === 'voice') return m.character_relationships_kind_voice({}, o);
+  if (kind === 'performance') return m.character_relationships_kind_performance({}, o);
   return m.character_relationships_kind_relationship({}, o);
 };
 
@@ -95,7 +95,7 @@ function AssociationStatement({
   const admitted = descriptor?.ok ? admittedQualifiers(descriptor.descriptor, stream.property) : undefined;
   const descriptorFailed = row.holderType && descriptor && !descriptor.ok;
   if (!row.statement) return <p>{m.character_relationships_assertion_unavailable({}, o)}</p>;
-  // A voice credit names the performer. Ordinary appearances point back to the character above.
+  // Cast credits name performers. Ordinary appearances point back to the character above.
   const target = stream.direction === 'forward' ? row.summary?.id : read.public.subject.id;
   const showValue = row.statement.value.type !== 'value' || row.statement.value.content !== target;
   return (
@@ -217,7 +217,7 @@ export function CharacterRelationshipsGroups({
     `${item.label.text || kindMessage(item.kind, locale)} · ${direction(item)}`;
   const canChoose = onSelectStream && read.streams.length > 1;
   const issue = read.independentlyUnreadable;
-  const groups = (['appearances', 'relationships', 'voice'] as const).map((group) => ({
+  const groups = (['appearances', 'relationships', 'performances'] as const).map((group) => ({
     group,
     streams: read.streams.filter((item) => streamKindGroup(item.kind) === group),
   }));
@@ -272,8 +272,8 @@ export function CharacterRelationshipsGroups({
                           <SharedSelect.SelectLabel>
                             {group === 'appearances'
                               ? m.character_relationships_appearances({}, o)
-                              : group === 'voice'
-                                ? m.character_relationships_voice({}, o)
+                              : group === 'performances'
+                                ? m.character_relationships_performances({}, o)
                                 : m.character_relationships_relations({}, o)}
                           </SharedSelect.SelectLabel>
                           {streams.map((item) => (

@@ -4,7 +4,6 @@ import {
   type RelationDraft,
   type RelationSlot,
 } from '../../../subject/relation-candidates';
-import { voiceCharacterSlot } from './reading';
 import type { CharacterAssociationRow, CharacterAssociationStream } from './reading';
 
 export type CharacterAssociationCorrection = {
@@ -52,6 +51,7 @@ export function associationCorrection(
   const statement = relationDraft(row.statement);
   const slot = associationSlot(stream, statement);
   if (!slot) return;
+  if (stream.kind === 'performance' && (!stream.filter || slot.key !== stream.filter)) return;
   return {
     id: row.holder,
     statement,
@@ -60,12 +60,6 @@ export function associationCorrection(
     kind: stream.kind,
     ...(stream.kind === 'appearance' ? { returnWork: row.holder } : {}),
   };
-}
-
-export function voiceStaysIndependent(stream: CharacterAssociationStream, statement: RelationDraft): boolean {
-  if (stream.kind !== 'voice') return true;
-  const portrayed = statement.qualifiers.find((part) => part.property.id === voiceCharacterSlot);
-  return portrayed?.property.id === voiceCharacterSlot;
 }
 
 export function appearanceFactsStayOnSlot(

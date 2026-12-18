@@ -4,7 +4,8 @@ import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
 import type { SubjectRead } from '@rezics/client';
 import type { Reader } from '../../subject/reader';
 import { relationSummaryId } from '../../subject/relation-summary';
-import { m } from '../../paraglide/messages.js';
+import { CHARACTER_QUALIFIER, isCastProperty } from '../../subject/cast';
+import { qualifiedNotes, type QualifiedNote } from '../../subject/qualified-relations';
 
 export type LinkProps = {
   href: string;
@@ -90,13 +91,6 @@ export type CharacterPage = {
   relationNodes?: { id: string; props: Record<string, unknown> }[];
 };
 
-export type CharacterQualifiedNote = {
-  text: string;
-  property?: string;
-  subject?: { id: string; label: string; summary?: unknown };
-  language?: string;
-};
-
 export type CharacterCreditSlot = {
   property: string;
   target?: string;
@@ -132,7 +126,7 @@ export type CharacterPageItem = {
   summary?: unknown;
   type?: string;
   notes: string[];
-  qualified?: CharacterQualifiedNote[];
+  qualified?: QualifiedNote[];
   statement?: string | undefined;
   credit?: CharacterCreditAssertion | undefined;
   gated: boolean;
@@ -321,8 +315,8 @@ export function characterWorkStream(
   if (stream.group === 'characters' && stream.property === 'schema:character' && !stream.filter) return 'appearance';
   if (
     stream.group === 'credits' &&
-    stream.property === 'wdt:P725' &&
-    stream.qualifier === 'wdt:P453' &&
+    isCastProperty(stream.property) &&
+    stream.qualifier === CHARACTER_QUALIFIER &&
     stream.filter === character
   )
     return 'performance';
@@ -346,70 +340,6 @@ export function characterRelationRelated(value: unknown): CharacterRelated {
     related[id] = { labels, ...(canonical !== id ? { redirect: canonical } : {}) };
   }
   return related;
-}
-
-const noteLabels: Record<string, (options: { locale: never }) => string> = {
-  'wdt:P1932': (options) => m.subject_credit_named({}, options),
-  'wdt:P1545': (options) => m.subject_credit_order({}, options),
-  'schema:position': (options) => m.subject_credit_order({}, options),
-  'wdt:P3831': (options) => m.subject_credit_role({}, options),
-  'wdt:P453': (options) => m.subject_credit_character({}, options),
-  'schema:character': (options) => m.subject_credit_character({}, options),
-  'wdt:P518': (options) => m.subject_credit_part({}, options),
-};
-
-function disclosedLabel(related: Record<string, unknown>, target: string): string | undefined {
-  if (!Object.hasOwn(related, target) || !isRecord(related[target])) return;
-  const summary = related[target]!;
-  if (summary.id !== target) return;
-  const label = summary.label;
-  if (typeof label === 'string' && label.trim()) return label;
-  if (isRecord(label) && typeof label.value === 'string' && label.value.trim()) return label.value;
-}
-
-/** Qualifiers this Character window discloses; missing item labels never become raw identifiers. */
-export function characterWorkNotes(statement: Stmt, related: unknown, locale: string): CharacterQualifiedNote[] {
-  const options = { locale: locale as never };
-  const disclosed = isRecord(related) ? related : {};
-  return statement.qualifiers.flatMap((snak): CharacterQualifiedNote[] => {
-    const prefix = Object.hasOwn(noteLabels, snak.property.id) ? noteLabels[snak.property.id]!(options) : undefined;
-    if (!prefix) return [];
-    const property = snak.property.id;
-    if (snak.value.type === 'somevalue' || snak.value.type === 'novalue')
-      return [
-        {
-          property,
-          text: `${prefix}: ${
-            snak.value.type === 'somevalue' ? m.subject_value_unknown({}, options) : m.subject_value_none({}, options)
-          }`,
-        },
-      ];
-    if (snak.value.type !== 'value') return [];
-    const content = snak.value.content;
-    if (snak.property.data_type === 'wikibase-item' && typeof content === 'string') {
-      const label = disclosedLabel(disclosed, content);
-      return [
-        {
-          property,
-          text: `${prefix}: ${label ?? m.subject_value_unlabelled({}, options)}`,
-          ...(label ? { subject: { id: content, label } } : {}),
-        },
-      ];
-    }
-    if (
-      (snak.property.data_type === 'string' || snak.property.data_type === 'external-id') &&
-      typeof content === 'string'
-    )
-      return [{ property, text: `${prefix}: ${content}` }];
-    if (
-      snak.property.data_type === 'monolingualtext' &&
-      isRecord(content) &&
-      typeof content.text === 'string' &&
-      typeof content.language === 'string'
-    )
-      return [{ property, text: `${prefix}: ${content.text}`, language: content.language }];
-    return [];
-  });
 }
 
 export type CharacterWorkRow = {
@@ -436,7 +366,7 @@ function performanceMatches(statement: Stmt, character: string): boolean {
     (part) =>
       isRecord(part) &&
       isRecord(part.property) &&
-      part.property.id === 'wdt:P453' &&
+      part.property.id === CHARACTER_QUALIFIER &&
       isRecord(part.value) &&
       part.value.type === 'value' &&
       part.value.content === character,
@@ -491,9 +421,7 @@ export function characterWorkRows(
       ...(typeof row.property === 'string' ? { property: row.property } : {}),
       ...(statement ? { statement } : {}),
       notes: [],
-      ...(original
-        ? { qualified: characterWorkNotes(original, isRecord(row.related) ? row.related : {}, locale) }
-        : {}),
+      qualified: original ? qualifiedNotes(original, row.related, locale) : [],
       gated: original ? spoilerLevel(original) > level : false,
     };
     if (!item.id) return [];
@@ -506,12 +434,13 @@ export function characterWorkRows(
       isRecord(performer) &&
       performer.id === performerId &&
       isRecord(performer.label) &&
-      typeof performer.label.value === 'string'
+      typeof performer.label.value === 'string' &&
+      performer.label.value.trim()
         ? performer.label.value
         : undefined;
     return [
       {
-        item: { ...item, ...(original ? {} : { qualified: [] }) },
+        item,
         holder: row.subject,
         ...(statement ? { statement } : {}),
         ...(original ? { original } : {}),
