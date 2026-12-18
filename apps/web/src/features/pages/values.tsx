@@ -1,16 +1,6 @@
-import {
-  Cover,
-  ReadingDisclosureScope,
-  useIncarnationState,
-  type CoverRatio,
-  type CoverSubject,
-  type CoverSummary,
-} from '@rezics/ui/cover';
+import { Cover, type CoverRatio, type CoverSubject, type CoverSummary } from '@rezics/ui/cover';
+import { SpoilerBlur as SharedSpoilerBlur, type SpoilerBlurProps } from '@rezics/ui/spoiler-blur';
 import { Badge } from '@rezics/ui/shadcn/badge';
-import { Button } from '@rezics/ui/shadcn/button';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
-import { Eye } from 'lucide-react';
-import { useContext, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { coverSrc } from '../../media/cover-src';
 import { foreignLanguageName } from '../../subject/language';
@@ -36,37 +26,12 @@ export function LanguageTag({ lang, locale }: { lang: string | null | undefined;
   );
 }
 
-/** Content above the reader's spoiler level; the panel is not rendered until it is opened. */
-export function SpoilerGate({
-  label,
+/** Use the reader's localized action when a page supplies only its reveal label. */
+export function SpoilerBlur({
   hideLabel,
-  unmountOnHide = false,
-  children,
-}: {
-  label: string;
-  hideLabel?: string | undefined;
-  unmountOnHide?: boolean | undefined;
-  children: ReactNode;
-}) {
-  const disclosure = useContext(ReadingDisclosureScope);
-  const { value: open, setValue: setOpen } = useIncarnationState(disclosure, () => false);
-  return (
-    <Collapsible open={open} onOpenChange={setOpen} className="space-y-2">
-      <CollapsibleTrigger
-        render={
-          <Button
-            variant="outline"
-            size="sm"
-            className="ui-control-sm text-left focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4"
-          />
-        }
-      >
-        <Eye aria-hidden="true" className="size-4" />
-        {open ? (hideLabel ?? m.subject_spoiler_hide()) : label}
-      </CollapsibleTrigger>
-      <CollapsibleContent className="space-y-2">{!unmountOnHide || open ? children : null}</CollapsibleContent>
-    </Collapsible>
-  );
+  ...props
+}: Omit<SpoilerBlurProps, 'hideLabel'> & { hideLabel?: string | undefined }) {
+  return <SharedSpoilerBlur {...props} hideLabel={hideLabel ?? m.subject_spoiler_hide()} />;
 }
 
 /** A media value is an image, drawn through `Cover`; without a summary for it the frame shows its placeholder. */

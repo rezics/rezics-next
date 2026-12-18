@@ -8,56 +8,97 @@ export type SpoilerBlurProps = {
   label: string;
   hideLabel: string;
   children: ReactNode;
+  /** Keep an already visible child mounted when reader settings lift its restriction. */
+  gated?: boolean | undefined;
+  /** A change invalidates consent even when both thresholds conceal this occurrence. */
+  resetKey?: string | number | undefined;
+  /** Delay effects, protected references and media until the reader deliberately reveals them. */
+  defer?: boolean | undefined;
+  /** Safe, inert approximation of the admitted layout while deferred. */
+  placeholder?: ReactNode;
+  disabled?: boolean | undefined;
+  /** Check a retained interaction against the current reading only at activation. */
+  canReveal?: (() => boolean) | undefined;
+  onOpenChange?: ((open: boolean) => void) | undefined;
 };
 
+function DeferredPreview() {
+  return (
+    <div data-slot="spoiler-blur-placeholder" className="flex min-h-11 max-w-prose flex-col justify-center gap-2">
+      <div className="h-3 w-3/4 max-w-80 rounded-full bg-foreground/60" />
+      <div className="h-3 w-1/2 max-w-56 rounded-full bg-foreground/50" />
+    </div>
+  );
+}
+
 /** Shadcn has no in-place spoiler treatment. Keep admitted content in flow and gate the whole interaction. */
-export function SpoilerBlur({ label, hideLabel, children }: SpoilerBlurProps) {
+export function SpoilerBlur({
+  label,
+  hideLabel,
+  children,
+  gated = true,
+  resetKey,
+  defer = false,
+  placeholder,
+  disabled = false,
+  canReveal,
+  onOpenChange,
+}: SpoilerBlurProps) {
   const scope = useContext(ReadingDisclosureScope);
-  const { value: revealed, setValue: reveal, generation } = useIncarnationState(scope, () => false);
+  const identity = JSON.stringify([scope, gated, resetKey, disabled]);
+  const { value: revealed, setValue: reveal } = useIncarnationState(identity, () => false);
   const id = useId();
   const action = revealed ? hideLabel : label;
+  const concealed = gated && !revealed;
+  const deferred = concealed && defer;
   return (
     <div
-      data-slot="spoiler-blur"
-      data-state={revealed ? 'revealed' : 'concealed'}
-      className={cn('relative isolate min-h-8 min-w-0', !revealed && 'overflow-clip')}
+      data-slot={gated ? 'spoiler-blur' : undefined}
+      data-state={gated ? (revealed ? 'revealed' : 'concealed') : undefined}
+      className={cn('min-w-0', gated && 'relative isolate min-h-8', concealed && 'overflow-clip')}
     >
-      <Button
-        data-slot="spoiler-blur-toggle"
-        type="button"
-        size="icon-sm"
-        variant="link"
-        aria-label={action}
-        title={action}
-        aria-expanded={revealed}
-        aria-controls={id}
-        className={cn(
-          'absolute z-10 cursor-pointer transition-none active:translate-y-0',
-          revealed
-            ? 'ui-touch-target end-0 top-0 text-muted-foreground hover:bg-muted hover:text-foreground'
-            : 'inset-0 size-full rounded-md focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-        )}
-        onClick={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          event.currentTarget.focus({ preventScroll: true });
-          reveal(!revealed);
-        }}
-      >
-        {revealed && <EyeOffIcon aria-hidden="true" className="pointer-events-none size-4" />}
-      </Button>
+      {gated && (
+        <Button
+          data-slot="spoiler-blur-toggle"
+          type="button"
+          size="icon-sm"
+          variant="link"
+          disabled={disabled}
+          aria-label={action}
+          title={action}
+          aria-expanded={revealed}
+          aria-controls={id}
+          className={cn(
+            'absolute z-10 cursor-pointer transition-none active:translate-y-0',
+            revealed
+              ? 'ui-touch-target end-0 top-0 text-muted-foreground hover:bg-muted hover:text-foreground'
+              : 'inset-0 size-full rounded-md focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+          )}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (canReveal?.() === false) return;
+            event.currentTarget.focus({ preventScroll: true });
+            reveal(!revealed);
+            onOpenChange?.(!revealed);
+          }}
+        >
+          {revealed && <EyeOffIcon aria-hidden="true" className="pointer-events-none size-4" />}
+        </Button>
+      )}
       <div
-        key={generation}
+        key={JSON.stringify([scope, deferred])}
         id={id}
-        data-slot="spoiler-blur-content"
-        aria-hidden={revealed ? undefined : true}
-        inert={!revealed}
+        data-slot={gated ? 'spoiler-blur-content' : undefined}
+        aria-hidden={concealed || undefined}
+        inert={concealed}
         className={cn(
-          'relative z-0 min-w-0 pe-10 max-md:pe-12 pointer-coarse:pe-12',
-          !revealed && 'pointer-events-none opacity-70 blur-md select-none',
+          'min-w-0',
+          gated && 'relative z-0 pe-10 max-md:pe-12 pointer-coarse:pe-12',
+          concealed && 'pointer-events-none opacity-70 blur-md select-none',
         )}
       >
-        {children}
+        {deferred ? (placeholder ?? <DeferredPreview />) : children}
       </div>
     </div>
   );

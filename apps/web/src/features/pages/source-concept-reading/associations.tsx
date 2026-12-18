@@ -12,7 +12,7 @@ import type { ProfileReading } from '../../catalogue/person-reader/contract';
 import { conceptRequested, type ConceptStatement, type ConceptRead } from '../../catalogue/source-concept-explorer';
 import { CandidateValue } from '../data';
 import { spoilerLevel } from '../shared';
-import { SpoilerGate } from '../values';
+import { SpoilerBlur } from '../values';
 import { linkClass } from './hierarchy';
 import type { ConceptFocus } from './navigation';
 
@@ -213,9 +213,14 @@ function Association({
     </div>
   );
   return spoilerLevel(statement) > (reading.reader ?? defaultReader).spoilerLevel ? (
-    <SpoilerGate label={m.subject_spoiler_show({}, o)} hideLabel={m.subject_spoiler_hide({}, o)}>
+    <SpoilerBlur
+      defer
+      resetKey={reading.reader?.spoilerLevel}
+      label={m.subject_spoiler_show({}, o)}
+      hideLabel={m.subject_spoiler_hide({}, o)}
+    >
       {content}
-    </SpoilerGate>
+    </SpoilerBlur>
   ) : (
     content
   );
@@ -363,9 +368,15 @@ export function ConceptWorksDisclosure({
   for (const statement of [...(read.public.subject.statements[conceptRequested.inScheme] ?? [])].reverse()) {
     if (spoilerLevel(statement) <= reader.spoilerLevel) continue;
     works = (
-      <SpoilerGate key={statement.id} label={m.subject_spoiler_show({}, o)} hideLabel={m.subject_spoiler_hide({}, o)}>
+      <SpoilerBlur
+        defer
+        resetKey={reader.spoilerLevel}
+        key={statement.id}
+        label={m.subject_spoiler_show({}, o)}
+        hideLabel={m.subject_spoiler_hide({}, o)}
+      >
         {works}
-      </SpoilerGate>
+      </SpoilerBlur>
     );
   }
   return works;

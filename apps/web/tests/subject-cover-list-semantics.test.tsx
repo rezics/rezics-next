@@ -227,12 +227,14 @@ test('Named semantic Subject cover lists across preview and full views', async (
           await list
             .locator('[data-slot="cover"]')
             .evaluateAll((covers) => covers.map((cover) => cover.getAttribute('data-ratio'))),
-        ).toEqual(['3:4', '3:4', '16:9']);
+        ).toEqual(['3:4', '3:4', '16:9', '2:3']);
         expect(await list.getByRole('button', { name: 'Show cover' }).count()).toBe(2);
         expect(await list.locator('img, source').count()).toBe(0);
         expect(await list.textContent()).not.toContain('Unselected fact');
         expect(await page.getByRole('link', { name: 'Hidden performer' }).count()).toBe(0);
-        expect(await page.getByText('Secret note', { exact: true }).count()).toBe(0);
+        const previewContent = rows.nth(3).locator('[data-slot="spoiler-blur-content"][inert][aria-hidden="true"]');
+        expect(await previewContent.textContent()).toContain('Secret note');
+        expect(await previewContent.locator('img, source, a').count()).toBe(0);
 
         const layout = preview ? 'cover-preview' : 'cover-grid';
         expect(await list.getAttribute(preview ? 'data-slot' : 'data-layout')).toBe(layout);

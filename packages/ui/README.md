@@ -117,10 +117,19 @@ Click anywhere on the row or use Enter or Space to reveal it. The same button re
 crossed-out eye at the trailing edge to hide the row again. Tab reaches the revealed links and actions.
 Reserve the same space in both states.
 
-Key each wrapper by its delivered content and occurrence. A new `ReadingDisclosureScope` also resets the reveal
-state. Keep headings and interactive elements that disclose the spoiler inside the wrapper. The mounted
-children remain in the document and may load resources while blurred. Apply access checks and any required
-media withholding before rendering. Keep automatic focus, navigation and portals outside concealed content.
+Keep headings and controls that disclose the spoiler inside the wrapper. Key the wrapper by content and
+occurrence. Changing `ReadingDisclosureScope` or `resetKey` clears a previous reveal. Keep the same wrapper
+with `gated={false}` when a settings change admits a visible child whose state should survive.
+
+Only supply content the reader is allowed to receive. The normal blurred children remain in the DOM. For
+media, portals, focus effects or evidence that should mount only on request, use `defer`. Supply a passive
+`placeholder` matching the row with an admitted excerpt or a cover frame. The fallback has two blurred lines
+and can change height on reveal. Re-hiding unmounts deferred children. `canReveal` checks a retained interaction
+at activation time. Use `onOpenChange` to retire any related panel mounted outside the wrapper.
+
+Use `InlineSpoilerBlur` from `@rezics/ui/inline-spoiler-blur` inside a paragraph. Provide a plain `preview`
+for rich phrases. The concealed button contains only blurred, inert text. Revealing mounts rich content,
+moves focus to the passage and places the hide button after it. Hiding returns focus to the reveal button.
 
 ## Form fields
 

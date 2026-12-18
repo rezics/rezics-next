@@ -1,9 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { SubjectArtwork, SubjectArtworkBoundary } from '../../../features/catalogue/subject-artwork/view';
+import {
+  SubjectArtwork,
+  SubjectArtworkBoundary,
+  SubjectArtworkDisclosure,
+} from '../../../features/catalogue/subject-artwork/view';
 import { ArtworkReaderContext } from '../../../features/catalogue/subject-artwork/session';
-import { SpoilerGate } from '../../../features/pages/values';
 import type { Stmt } from '../../../features/pages/shared';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
@@ -68,7 +71,16 @@ function ArtworkStory({
           {state !== 'empty' ? (
             <dl className="min-w-0 space-y-3">
               <dt className="break-words font-medium">{role}</dt>
-              <dd>{spoiler ? <SpoilerGate label={m.subject_spoiler_show()}>{artwork}</SpoilerGate> : artwork}</dd>
+              <dd>
+                <SubjectArtworkDisclosure
+                  identity={statement.id}
+                  spoilerLevel={0}
+                  gated={spoiler}
+                  label={m.subject_spoiler_show()}
+                >
+                  {artwork}
+                </SubjectArtworkDisclosure>
+              </dd>
             </dl>
           ) : null}
         </SubjectArtworkBoundary>

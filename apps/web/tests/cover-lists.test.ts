@@ -214,9 +214,11 @@ test('subject previews name each destination once, keep relation context and con
   expect(groups.textContent).toContain('Adaptations');
   const cast = page.querySelector('[data-slot="appearances"]')!;
   expect(title(cards(cast)[0]!).textContent).toBe('The Fox');
-  expect(cast.textContent).not.toContain('The Snake');
+  expect(cast.querySelector('[data-slot="spoiler-blur-content"][inert][aria-hidden="true"]')?.textContent).toContain(
+    'The Snake',
+  );
   expect(cast.querySelector(`a[href*="${hiddenId}"]`)).toBeNull();
-  expect(cast.querySelector('button[aria-expanded=false]')?.textContent).toBe(messages.spoilerShow);
+  expect(cast.querySelector('button[aria-expanded=false]')?.getAttribute('aria-label')).toBe(messages.spoilerShow);
 });
 
 test('the full relations view uses the responsive cover grid and keeps its continuation link', () => {

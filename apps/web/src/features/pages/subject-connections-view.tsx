@@ -23,7 +23,7 @@ import {
 import { CharacterReadingBinding } from './character-reading-binding';
 import { PlainLink } from './shared';
 import { CoverList } from './cover-list';
-import { SpoilerGate } from './values';
+import { SpoilerBlur } from './values';
 import { OverviewContext, holderItems, statementItems } from './overview';
 import { formatCount } from '../count';
 import { subjectBody } from './subject-read';
@@ -797,7 +797,12 @@ function NativeNeighbourhood({
                       key={`${edge.from}:${edge.statement}:${edge.to}`}
                       className="min-w-0 space-y-1 [overflow-wrap:anywhere]"
                     >
-                      <SpoilerGate label={value.spoilerShow} hideLabel={value.labels.spoilerHide}>
+                      <SpoilerBlur
+                        defer
+                        resetKey={value.reader.spoilerLevel}
+                        label={value.spoilerShow}
+                        hideLabel={value.labels.spoilerHide}
+                      >
                         <a
                           className={`${actionClass} inline-flex text-primary underline underline-offset-4`}
                           href={withSubjectVisitReturn(
@@ -815,7 +820,7 @@ function NativeNeighbourhood({
                         >
                           {to.label || value.unlabelled}
                         </a>
-                      </SpoilerGate>
+                      </SpoilerBlur>
                     </li>
                   );
                 })}

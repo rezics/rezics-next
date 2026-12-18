@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
+import { InlineSpoilerBlur } from '@rezics/ui/inline-spoiler-blur';
 import { SpoilerBlur, type SpoilerBlurProps } from '@rezics/ui/spoiler-blur';
 import { Button } from '../shadcn/button.tsx';
 import { withSurface } from '../stories/support.tsx';
@@ -106,5 +107,78 @@ export const Credit: Story = {
     await userEvent.click(switchReader);
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(canvas.queryByRole('link')).toBeNull();
+  },
+};
+
+export const Inline: Story = {
+  render: ({ label, hideLabel }) => (
+    <p className="max-w-prose">
+      The map points to{' '}
+      <InlineSpoilerBlur label={label} hideLabel={hideLabel} preview="the ferryman’s garden">
+        <a className="underline" href="#garden">
+          the ferryman’s garden
+        </a>
+      </InlineSpoilerBlur>{' '}
+      on the other side of the river.
+    </p>
+  ),
+  async play({ canvasElement, args }) {
+    const canvas = within(canvasElement);
+    const toggle = canvas.getByRole('button', { name: args.label });
+    await expect(toggle).toHaveAttribute('title', args.label);
+    await expect(toggle.querySelector('svg, a')).toBeNull();
+    await expect(canvasElement.querySelector('a')).toBeNull();
+    toggle.focus();
+    await userEvent.keyboard(' ');
+    const link = canvas.getByRole('link', { name: 'the ferryman’s garden' });
+    await expect(link.parentElement).toHaveFocus();
+    await userEvent.tab();
+    await expect(link).toHaveFocus();
+    await userEvent.tab();
+    await expect(canvas.getByRole('button', { name: args.hideLabel })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('button', { name: args.label })).toHaveFocus();
+    await expect(canvasElement.querySelector('a')).toBeNull();
+  },
+};
+
+function DeferredExample({ label, hideLabel }: SpoilerBlurProps) {
+  const [level, setLevel] = useState(0);
+  return (
+    <div className="max-w-md space-y-4">
+      <SpoilerBlur label={label} hideLabel={hideLabel} defer resetKey={level} gated={level < 2}>
+        <a href="#evidence" className="inline-flex min-h-11 items-center underline">
+          Inspect the original artwork
+        </a>
+      </SpoilerBlur>
+      <Button variant="outline" onClick={() => setLevel((previous) => (previous + 1) % 3)}>
+        Change spoiler level ({level})
+      </Button>
+    </div>
+  );
+}
+
+export const Deferred: Story = {
+  render: (args) => <DeferredExample {...args} />,
+  async play({ canvasElement, args }) {
+    const canvas = within(canvasElement);
+    const reveal = () => canvas.getByRole('button', { name: args.label });
+    const change = canvas.getByRole('button', { name: /Change spoiler level/ });
+    await expect(canvasElement.querySelector('a')).toBeNull();
+    await userEvent.click(reveal());
+    await expect(canvas.getByRole('link')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: args.hideLabel }));
+    await expect(canvasElement.querySelector('a')).toBeNull();
+    await userEvent.click(reveal());
+    await userEvent.click(change);
+    await expect(canvasElement.querySelector('a')).toBeNull();
+    await userEvent.click(reveal());
+    const original = canvas.getByRole('link');
+    await userEvent.click(change);
+    await expect(canvas.getByRole('link')).toBe(original);
+    await expect(canvas.queryByRole('button', { name: args.hideLabel })).toBeNull();
+    await userEvent.click(change);
+    await expect(reveal()).toHaveAttribute('aria-expanded', 'false');
+    await expect(canvasElement.querySelector('a')).toBeNull();
   },
 };

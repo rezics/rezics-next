@@ -7,7 +7,7 @@ import type { PageAuthor } from '../../identity/read-contract';
 import type { CommunityThread } from './subject-community';
 import type { CommunityCard, CommunityNativeCard } from './subject-community-card';
 import { Byline } from '../../threads/byline';
-import { SpoilerGate } from './values';
+import { SpoilerBlur } from './values';
 
 export function CommunityNativeByline({
   author,
@@ -47,13 +47,14 @@ export function CommunityNativePresentation({
   const options = { locale: locale as never };
   const reveal = card.presentation?.spoiler ? spoilerPreview : undefined;
   const preview = reveal?.text ?? summary;
+  const passage = preview ? (
+    <p data-content-item-slot="preview" className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+      {preview}
+    </p>
+  ) : null;
   const content = card.presentation ? (
     <div lang={card.presentation.language ?? undefined} className="min-w-0 space-y-2">
-      {preview ? (
-        <p data-content-item-slot="preview" className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-          {preview}
-        </p>
-      ) : null}
+      {passage}
       <PostImageGallery images={card.media} href={href} locale={locale} />
       {card.presentation.spoiler && (
         <a
@@ -69,14 +70,15 @@ export function CommunityNativePresentation({
   return (
     <div className="min-w-0 space-y-2">
       {card.presentation?.spoiler ? (
-        <SpoilerGate
-          key={JSON.stringify([locale, href, reveal?.postId, reveal?.revisionId])}
+        <SpoilerBlur
+          key={JSON.stringify([locale, href, reveal?.postId, reveal?.revisionId, preview])}
           label={m.subject_spoiler_show({}, options)}
           hideLabel={m.subject_spoiler_hide({}, options)}
-          unmountOnHide
+          defer
+          placeholder={passage}
         >
           {content}
-        </SpoilerGate>
+        </SpoilerBlur>
       ) : (
         content
       )}

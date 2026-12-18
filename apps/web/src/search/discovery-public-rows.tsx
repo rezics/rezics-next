@@ -7,7 +7,7 @@ import { localizedLabel, SubjectMeta } from './results';
 import { RealmEntryAvatar } from './realm-entry/presentation';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Cover } from '@rezics/ui/cover';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { coverSrc } from '../media/cover-src';
@@ -115,15 +115,21 @@ function ReviewRow({
       preview={
         excerpt ? (
           searchContext?.state === 'available' && searchContext.spoiler ? (
-            <details key={`${id}:${summary.source?.openingRevisionId}:${summary.source?.sourceVersion}:${locale}`}>
-              <NativeDisclosureSummary
-                moreLabel={m.subject_spoiler_show({}, options(locale))}
-                lessLabel={m.subject_spoiler_hide({}, options(locale))}
-              />
+            <SpoilerBlur
+              key={JSON.stringify([
+                id,
+                summary.source?.openingRevisionId,
+                summary.source?.sourceVersion,
+                locale,
+                excerpt,
+              ])}
+              label={m.subject_spoiler_show({}, options(locale))}
+              hideLabel={m.subject_spoiler_hide({}, options(locale))}
+            >
               <p lang={searchContext.language ?? undefined} className="line-clamp-3 break-words">
                 {excerpt}
               </p>
-            </details>
+            </SpoilerBlur>
           ) : (
             <p
               lang={searchContext?.state === 'available' ? (searchContext.language ?? undefined) : undefined}

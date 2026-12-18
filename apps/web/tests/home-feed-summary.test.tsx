@@ -308,7 +308,10 @@ test('Home review and reply cards keep current citation and immediate-parent ide
   expect(available).toContain('/en/@parent');
   expect(available).toContain('Japanese');
   expect(available).toContain(`data-feed-card-parent-revision="${parentRevisionId}"`);
-  expect(available).not.toContain('Hidden parent spoiler');
+  expect(available).toContain('data-state="concealed"');
+  expect(available).toMatch(
+    /data-slot="spoiler-blur-content"[^>]*aria-hidden="true"[^>]*inert[^>]*><p[^>]*><bdi>Hidden parent spoiler<\/bdi>/,
+  );
 
   const removed = renderToStaticMarkup(
     <ContentItem {...homeFeedItemPresentation(postWithParent({ state: 'removed', id: parentId }), 'en')} />,

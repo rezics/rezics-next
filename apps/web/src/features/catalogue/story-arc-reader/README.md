@@ -37,8 +37,8 @@ changing that level drops consent for assertions still above it. A newly conceal
 member window and link destination. Equal levels retain explicit reveal consent. Content which remains visible,
 including a revealed member now admitted by preferences, keeps the same mounted child and native read.
 Keyboard return uses the surviving visible link or current heading, and intervening focus/pointer activity
-cancels that intent. This stable local disclosure boundary uses the existing UI primitives; shared SpoilerGate,
-Subject preparation, session observation and native admission keep their owners.
+cancels that intent. Shared SpoilerBlur keeps the same visible child mounted when preferences lift the gate.
+The arc checks its current reading on activation and retires the selected member on concealment.
 
 Decision: public destinations open in a new tab, retaining the originating work or arc's exact mounted window;
 keyboard return restores its still-meaningful link or the reader heading. Only one member appearance window is

@@ -9,10 +9,8 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { ReadingDisclosureScope, useIncarnationState } from '@rezics/ui/cover';
+import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
-import { Eye } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 import { NativeDocumentImage, type DocumentImagePresentation } from '../../../threads/document-media';
 import type { Reader } from '../../../subject/reader';
@@ -157,32 +155,32 @@ function ArtworkVisit({
 }
 
 /** Keep the fact's position while preparation changes its threshold; native disclosure still decides admission. */
-export function SubjectArtworkDisclosure({ identity, ...props }: { identity: string } & ArtworkDisclosureProps) {
-  return <ArtworkDisclosure key={identity} {...props} />;
-}
-
-type ArtworkDisclosureProps = {
+export function SubjectArtworkDisclosure({
+  identity,
+  spoilerLevel,
+  gated,
+  label,
+  hideLabel,
+  children,
+}: {
+  identity: string;
   spoilerLevel: Reader['spoilerLevel'];
   gated: boolean;
   label: string;
   hideLabel?: string | undefined;
   children: ReactNode;
-};
-
-function ArtworkDisclosure({ spoilerLevel, gated, label, hideLabel, children }: ArtworkDisclosureProps) {
-  const disclosure = useContext(ReadingDisclosureScope);
-  const { value, setValue } = useIncarnationState(JSON.stringify([disclosure, spoilerLevel]), () => false);
-  const open = !gated || value;
+}) {
   return (
-    <Collapsible open={open} onOpenChange={setValue} className="space-y-2">
-      {gated ? (
-        <CollapsibleTrigger render={<Button variant="outline" size="sm" className={compactWrap} />}>
-          <Eye aria-hidden="true" />
-          {open ? (hideLabel ?? m.subject_spoiler_hide()) : label}
-        </CollapsibleTrigger>
-      ) : null}
-      <CollapsibleContent className="space-y-2">{open ? children : null}</CollapsibleContent>
-    </Collapsible>
+    <SpoilerBlur
+      key={identity}
+      resetKey={spoilerLevel}
+      gated={gated}
+      label={label}
+      hideLabel={hideLabel ?? m.subject_spoiler_hide()}
+      defer
+    >
+      <div className="space-y-2">{children}</div>
+    </SpoilerBlur>
   );
 }
 

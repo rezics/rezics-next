@@ -13,7 +13,7 @@ import { m } from '../../paraglide/messages.js';
 import { conversationActivity, threadActivity } from '../../threads/activity';
 import { PostImageGallery } from '../../threads/post-image-gallery';
 import type { CommunityThread } from './subject-community';
-import { SpoilerGate } from './values';
+import { SpoilerBlur } from './values';
 import { Byline, fullDateTime, timeText } from '../../threads/byline';
 import type { PageAuthor } from '../../identity/read-contract';
 import { documentExcerpt } from './document-excerpt';
@@ -198,13 +198,14 @@ function SubjectReviewBody({
   );
 
   return native?.presentation?.spoiler ? (
-    <SpoilerGate
+    <SpoilerBlur
       label={m.subject_spoiler_show({}, options)}
       hideLabel={m.subject_spoiler_hide({}, options)}
-      unmountOnHide
+      defer
+      placeholder={thread.summary ? <p className={previewClass}>{thread.summary}</p> : null}
     >
       {content}
-    </SpoilerGate>
+    </SpoilerBlur>
   ) : (
     content
   );

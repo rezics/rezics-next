@@ -237,7 +237,7 @@ export const PopulatedReviewPost: Story = {
       await expect(row.querySelectorAll('[data-feed-review-context], [data-feed-parent-context]')).toHaveLength(0);
     }
     await expect(canvasElement.querySelectorAll('[data-feed-card-parent]')).toHaveLength(1);
-    await expect(within(canvasElement).queryByText(parentExcerpt)).toBeNull();
+    await expect(within(canvasElement).getByText(parentExcerpt).closest('[inert][aria-hidden="true"]')).not.toBeNull();
   },
 };
 export const AbsentAndWithheldCitation: Story = { args: { scenario: 'citation-states' } };
@@ -269,15 +269,15 @@ export const PageAndViewerReplacement: Story = {
     await expect(canvasElement.querySelector('[data-question-id]')).toHaveAttribute('data-units', '17');
     await expect(reveal()).toBeEnabled();
     await userEvent.click(reveal());
-    await expect(within(parent()).getByText(parentExcerpt)).toBeVisible();
+    await expect(within(parent()).getByText(parentExcerpt).closest('[inert]')).toBeNull();
     await userEvent.click(within(parent()).getByRole('button', { name: m.subject_spoiler_hide() }));
-    await expect(within(parent()).queryByText(parentExcerpt)).toBeNull();
+    await expect(within(parent()).getByText(parentExcerpt).closest('[inert][aria-hidden="true"]')).not.toBeNull();
     await userEvent.click(reveal());
     await userEvent.click(canvas.getByRole('button', { name: 'Replace page' }));
     await expect(canvasElement.querySelector('[data-question-id]')).toHaveAttribute('data-units', '6');
     await expect(canvasElement.querySelector('[data-question-id]')).toHaveAttribute('data-question-revision', '10');
     await expect(reveal()).toBeEnabled();
-    await expect(within(parent()).queryByText(parentExcerpt)).toBeNull();
+    await expect(within(parent()).getByText(parentExcerpt).closest('[inert][aria-hidden="true"]')).not.toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Switch viewer' }));
     await expect(canvasElement.querySelector('[data-feed-card-reviewed-subject]')).toBeNull();
     await expect(canvasElement.querySelector('[data-question-id]')).toBeNull();
@@ -285,7 +285,7 @@ export const PageAndViewerReplacement: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Switch viewer' }));
     await expect(canvasElement.querySelector('[data-question-id]')).toHaveAttribute('data-units', '6');
     await expect(reveal()).toBeEnabled();
-    await expect(within(parent()).queryByText(parentExcerpt)).toBeNull();
+    await expect(within(parent()).getByText(parentExcerpt).closest('[inert][aria-hidden="true"]')).not.toBeNull();
     await expect(canvasElement.querySelector('a a, a button, button a')).toBeNull();
   },
 };

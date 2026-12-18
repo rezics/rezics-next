@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   BookOpenIcon,
   BoxesIcon,
@@ -10,7 +10,7 @@ import {
   MessagesSquareIcon,
 } from 'lucide-react';
 import { Cover } from '@rezics/ui/cover';
-import { Button } from '@rezics/ui/shadcn/button';
+import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
@@ -303,8 +303,6 @@ export function FeedCardParentContext({
   locale: string;
   origin?: FeedCardOrigin;
 }) {
-  const [revealed, setRevealed] = useState(false);
-  const excerptId = useId();
   const { destination, key, summary } = item;
   if (
     destination.kind !== 'post' ||
@@ -345,7 +343,11 @@ export function FeedCardParentContext({
     (parent.author?.handle ? `@${parent.author.handle}` : m.thread_author_unknown({}, options));
   const authorHandle = parent.author?.handle;
   const current = () => origin?.isCurrent() ?? true;
-  const excerptVisible = !parent.spoiler || (revealed && current());
+  const passage = parent.excerpt ? (
+    <p className="whitespace-pre-line [overflow-wrap:anywhere]" lang={parent.language ?? undefined}>
+      <bdi>{parent.excerpt}</bdi>
+    </p>
+  ) : null;
   return (
     <section className="flex min-w-0 flex-col gap-1" data-feed-card-parent="available">
       <span className="flex min-w-0 flex-wrap items-center gap-x-2">
@@ -363,35 +365,19 @@ export function FeedCardParentContext({
           )}
         </span>
       ) : null}
-      {parent.excerpt ? (
-        <>
-          {parent.spoiler ? (
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              className="ui-control-sm"
-              aria-expanded={excerptVisible}
-              aria-controls={excerptVisible ? excerptId : undefined}
-              disabled={!current()}
-              onClick={() => {
-                if (current()) setRevealed((value) => !value);
-              }}
-            >
-              {excerptVisible ? m.subject_spoiler_hide({}, options) : m.thread_reveal_spoiler({}, options)}
-            </Button>
-          ) : null}
-          {excerptVisible ? (
-            <p
-              id={excerptId}
-              className="whitespace-pre-line [overflow-wrap:anywhere]"
-              lang={parent.language ?? undefined}
-            >
-              <bdi>{parent.excerpt}</bdi>
-            </p>
-          ) : null}
-        </>
-      ) : null}
+      {passage && parent.spoiler ? (
+        <SpoilerBlur
+          key={JSON.stringify([origin?.key, locale, parent.id, parent.revisionId, parent.excerpt])}
+          label={m.thread_reveal_spoiler({}, options)}
+          hideLabel={m.subject_spoiler_hide({}, options)}
+          disabled={!current()}
+          canReveal={current}
+        >
+          {passage}
+        </SpoilerBlur>
+      ) : (
+        passage
+      )}
       <span className="flex min-w-0 flex-wrap gap-x-2">
         <a href={parentHref} className={feedCardLinkClassName} data-feed-card-parent-post>
           {m.thread_reply_parent_view({}, options)}

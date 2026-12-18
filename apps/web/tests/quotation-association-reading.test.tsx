@@ -197,8 +197,8 @@ test('each quotation assertion owns its evidence, language choice, inspection an
     );
   }
   async function reveal(index: number) {
-    const buttons = [...host.querySelectorAll('button')].filter((node) =>
-      node.textContent?.includes(m.thread_reveal_spoiler()),
+    const buttons = [...host.querySelectorAll('button')].filter(
+      (node) => node.getAttribute('aria-label') === m.thread_reveal_spoiler(),
     );
     await act(async () => buttons[index]!.click());
   }
@@ -242,8 +242,8 @@ test('each quotation assertion owns its evidence, language choice, inspection an
     expect(address.searchParams.get('context')).toBe(uuid(1));
     const returnTo = address.searchParams.get('via')!;
     expect(new URL(returnTo, window.location.origin).searchParams.get('quote')).toBe(quote);
-    const hide = [...host.querySelectorAll('button')].find((node) =>
-      node.textContent?.includes(m.subject_spoiler_hide()),
+    const hide = [...host.querySelectorAll('button')].find(
+      (node) => node.getAttribute('aria-label') === m.subject_spoiler_hide(),
     )!;
     await act(async () => hide.click());
     expect(host.innerHTML).not.toContain(source);

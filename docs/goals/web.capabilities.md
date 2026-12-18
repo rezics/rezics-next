@@ -89,6 +89,11 @@ paths were unreached because Kernel never became ready. No reached product failu
 
 ## Subject pages, relations, editions and credits
 
+- **Spoiler reading** — Open Book Details and reveal one blurred contribution with a pointer or keyboard.
+  Its qualifiers and inspection open together. Verify the hover label, hide control and focus on return.
+  Repeat with a sentence, synopsis, artwork and reply excerpt. Hidden links stay out of tab order, rich
+  media wait for disclosure and a replacement reading starts concealed. Runtime acceptance remains unverified.
+
 - **Credits acceptance** — Follow a book byline to [Credits](../subject-pages.md#credits-directory), compare
   the original and alphabetical orders, open a named role and inspect the translation on its own edition.
   Check the game team, software application and release, actor and voice pairings, and the Character return.

@@ -1,5 +1,5 @@
 import { Cover, type CoverSummary } from '@rezics/ui/cover';
-import { LanguageTag, SpoilerGate } from '../pages/values';
+import { LanguageTag, SpoilerBlur } from '../pages/values';
 import { accountLookupHref, subjectHref } from '../../subject/subject-href';
 import { coverSrc } from '../../media/cover-src';
 import { fullDateTime } from '../../threads/byline-time';
@@ -287,16 +287,15 @@ export function PublicReplyParent({
       </p>
       {excerpt ? (
         spoiler ? (
-          <SpoilerGate
-            key={JSON.stringify([locale, thread.id, parentId, revisionId])}
+          <SpoilerBlur
+            key={JSON.stringify([locale, thread.id, parentId, revisionId, excerpt])}
             label={m.thread_reveal_spoiler({}, options)}
             hideLabel={m.subject_spoiler_hide({}, options)}
-            unmountOnHide
           >
             <p lang={language ?? undefined} className="whitespace-pre-line [overflow-wrap:anywhere]">
               <bdi>{excerpt}</bdi>
             </p>
-          </SpoilerGate>
+          </SpoilerBlur>
         ) : (
           <p lang={language ?? undefined} className="whitespace-pre-line [overflow-wrap:anywhere]">
             <bdi>{excerpt}</bdi>

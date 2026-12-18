@@ -154,7 +154,9 @@ async function mounted(
       },
       click: (name) =>
         act(async () => {
-          const button = [...host.querySelectorAll('button')].find((node) => node.textContent?.trim() === name);
+          const button = [...host.querySelectorAll('button')].find(
+            (node) => node.getAttribute('aria-label') === name || node.textContent?.trim() === name,
+          );
           expect(button).toBeDefined();
           expect(button!.disabled).toBe(false);
           button!.click();
@@ -265,7 +267,9 @@ test('account and session replacement cannot restore a previous reveal through A
       );
     await show('alice', 'one');
     await act(async () =>
-      [...host.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Show spoilers')!.click(),
+      [...host.querySelectorAll('button')]
+        .find((button) => button.getAttribute('aria-label') === 'Show spoilers')!
+        .click(),
     );
     expect(host.textContent).toContain('VNDB tags');
     for (const [subject, token] of [

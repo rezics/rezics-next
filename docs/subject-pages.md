@@ -118,11 +118,21 @@ characters, credits and gallery items, at their own destinations.
 
 Read background, history and cultural impact as independent authored fields alongside their structured facts.
 Use the page’s selected document candidate for each property and language. Keep the synopsis independent.
+For credits, use the original sequence and the same qualifier labels as Credits. Omit the position and an
+alias identical to the displayed name. Keep a distinct credited name, role, character, scope and language
+with the relevant contributor. Preserve the original qualifiers for inspection.
+
 Each fact’s closed inspector reveals its own sources and available explanation and correction actions.
 Keep gated evidence behind the same spoiler control as the fact. The Sources view remains the place to
 inspect the combined bibliography. Editorial actions require the Subject’s exact released Type and field.
 [Authored contributions](catalogue-editing.md) can return to the current section. CreativeAsset and AssetVersion
 retain their existing fields at the 96-property limit and use the same structured reader.
+
+Apply the [shared spoiler controls](../packages/ui/README.md#spoilers) once per fact or tag above the
+reader’s threshold. Blur the value, qualifiers and inspection affordance together. Keep references, actions
+and original media out of the concealed tree. A local reveal does not add hidden evidence to the combined
+bibliography. A change of reader, statement or applicable threshold resets the reveal. Keep each separate
+occurrence independent, including repeated contributions by the same person.
 
 Grouping and the outline operate on the planned Subject read and released metadata. The existing document
 selection bound of fifteen applies to the entire observation. The reader does no additional per-fact lookup.

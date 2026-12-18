@@ -25,7 +25,7 @@ import type {
 } from '../catalogue/quotation';
 import { workSelectClass } from '../catalogue/work-sections';
 import { ViewHeading } from './view-heading';
-import { SpoilerGate } from './values';
+import { SpoilerBlur } from './values';
 import { webUrl } from './shared';
 
 const actionClass = 'ui-control';
@@ -229,9 +229,9 @@ function AssertionGate({
 }) {
   const o = option(locale);
   return spoiler ? (
-    <SpoilerGate label={m.thread_reveal_spoiler({}, o)} hideLabel={m.subject_spoiler_hide({}, o)} unmountOnHide>
+    <SpoilerBlur label={m.thread_reveal_spoiler({}, o)} hideLabel={m.subject_spoiler_hide({}, o)} defer>
       {children}
-    </SpoilerGate>
+    </SpoilerBlur>
   ) : (
     children
   );

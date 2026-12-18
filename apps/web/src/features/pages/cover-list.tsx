@@ -22,7 +22,6 @@ import type { Item, RowValue } from './overview';
 import { QualifiedCredit } from './qualified-credit';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { m } from '../../paraglide/messages.js';
-import { SpoilerGate } from './values';
 import type { LinkProps } from './shared';
 import { CatalogueSecondary, CatalogueTargetLink } from './catalogue-list-context/secondary';
 import { catalogueText, type CatalogueRowContext } from './catalogue-list-context/model';
@@ -64,6 +63,7 @@ function ItemCard({
   retireInspection,
   creditVisit,
   destinationHref,
+  gatedDetails,
   returnTo,
 }: {
   item: Item;
@@ -80,6 +80,7 @@ function ItemCard({
   retireInspection?: () => void;
   creditVisit?: CreditVisit | undefined;
   destinationHref?: string;
+  gatedDetails?: ReactNode;
   returnTo?: string | undefined;
 }) {
   const title = item.label.text || value.unlabelled;
@@ -129,80 +130,81 @@ function ItemCard({
         }
       : value;
   const exactEdition = openExactEdition && isExactEdition(item);
-  const card = credit ? (
-    <QualifiedCredit
-      title={title}
-      titleLang={item.label.lang}
-      href={href}
-      cover={cover}
-      notes={notes}
-      qualified={item.qualified ?? []}
-      creditedSubject={
-        creditVisit?.stream.kind === 'links' || item.credit?.holder === item.id ? value.subjectLabel : item.label.text
-      }
-      creditRole={creditRole}
-      value={creditValue}
-      openInNewTab={exactEdition || (!!inspect && item.label.text.trim().length > 0)}
-      inspection={
-        inspect ? (
-          <CreditInspectionAction
-            statement={item.statement!}
-            locale={value.locale}
-            onOpen={inspect}
-            onRetire={retireInspection ?? (() => {})}
-          >
-            {inspection}
-          </CreditInspectionAction>
-        ) : undefined
-      }
-    />
-  ) : (
-    <CoverCard
-      link={
-        link ??
-        (catalogue
-          ? (props) => <CatalogueTargetLink {...props} locale={value.locale} />
-          : exactEdition
-            ? ExactEditionLink
-            : value.link)
-      }
-      {...(!catalogue || catalogue.context.target ? { href } : {})}
-      title={title}
-      {...(item.label.lang ? { titleLang: item.label.lang } : {})}
-      cover={cover}
-      secondary={
-        catalogue?.context.state === 'ready' ? (
-          <CatalogueSecondary context={catalogue.context} title={title} value={value} />
-        ) : notes.length ? (
-          <MetaLine items={notes} />
-        ) : null
-      }
-    />
-  );
-  const cardWithSupport = item.supportSlot ? (
-    <div className="min-w-0 space-y-2">
-      {card}
-      {!item.gated ? item.supportSlot : null}
-    </div>
-  ) : (
-    card
-  );
+  const renderCard = (preview: boolean) =>
+    credit ? (
+      <QualifiedCredit
+        title={title}
+        titleLang={item.label.lang}
+        href={href}
+        cover={preview ? { ...cover, cover: null } : cover}
+        notes={notes}
+        qualified={item.qualified ?? []}
+        creditedSubject={
+          creditVisit?.stream.kind === 'links' || item.credit?.holder === item.id ? value.subjectLabel : item.label.text
+        }
+        creditRole={creditRole}
+        value={creditValue}
+        openInNewTab={exactEdition || (!!inspect && item.label.text.trim().length > 0)}
+        inspection={
+          !preview && inspect ? (
+            <CreditInspectionAction
+              statement={item.statement!}
+              locale={value.locale}
+              onOpen={inspect}
+              onRetire={retireInspection ?? (() => {})}
+            >
+              {inspection}
+            </CreditInspectionAction>
+          ) : undefined
+        }
+      />
+    ) : (
+      <CoverCard
+        link={
+          link ??
+          (catalogue
+            ? (props) => <CatalogueTargetLink {...props} locale={value.locale} />
+            : exactEdition
+              ? ExactEditionLink
+              : value.link)
+        }
+        {...(!preview && (!catalogue || catalogue.context.target) ? { href } : {})}
+        title={title}
+        {...(item.label.lang ? { titleLang: item.label.lang } : {})}
+        cover={preview ? { ...cover, cover: null } : cover}
+        secondary={
+          !preview && catalogue?.context.state === 'ready' ? (
+            <CatalogueSecondary context={catalogue.context} title={title} value={value} />
+          ) : notes.length ? (
+            <MetaLine items={notes} />
+          ) : null
+        }
+      />
+    );
+  const card = renderCard(false);
+  const cardWithSupport =
+    !item.gated && item.supportSlot ? (
+      <div className="min-w-0 space-y-2">
+        {card}
+        {item.supportSlot}
+      </div>
+    ) : (
+      card
+    );
   // Only rendered facts and the resolved presentation matter, not adapter function identity or unused facts.
   const disclosure = contentIdentity([keyFacts, listPresentation]);
-  if (item.gated && credit)
-    return (
-      <SpoilerBlur
-        key={disclosure}
-        label={value.spoilerShow}
-        hideLabel={value.labels.spoilerHide ?? m.subject_spoiler_hide({}, { locale: value.locale as never })}
-      >
-        {cardWithSupport}
-      </SpoilerBlur>
-    );
   return item.gated ? (
-    <SpoilerGate key={disclosure} label={value.spoilerShow} hideLabel={value.labels.spoilerHide}>
-      {cardWithSupport}
-    </SpoilerGate>
+    <SpoilerBlur
+      key={disclosure}
+      resetKey={value.reader.spoilerLevel}
+      label={value.spoilerShow}
+      hideLabel={value.labels.spoilerHide ?? m.subject_spoiler_hide({}, { locale: value.locale as never })}
+      defer
+      placeholder={renderCard(true)}
+    >
+      {card}
+      {gatedDetails}
+    </SpoilerBlur>
   ) : (
     cardWithSupport
   );
@@ -317,6 +319,7 @@ export function CoverList({
     const card = (
       <ItemCard
         key={key}
+        gatedDetails={item.gated ? visit?.details : null}
         item={item}
         value={value}
         {...(visit?.link ? { link: visit.link } : {})}
@@ -352,7 +355,7 @@ export function CoverList({
     return credits ? (
       <li key={key}>
         <div data-statement={item.gated ? undefined : item.statement}>{card}</div>
-        {visit?.details}
+        {!item.gated && visit?.details}
       </li>
     ) : (
       <div
@@ -365,7 +368,7 @@ export function CoverList({
         className="min-w-0"
       >
         {card}
-        {visit?.details}
+        {!item.gated && visit?.details}
       </div>
     );
   });

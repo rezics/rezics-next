@@ -13,7 +13,7 @@ of previously unresolved preferences. Later equal observations retain the curren
 including a return to unresolved preferences, retire it. Returning to earlier values never restores old state.
 The fact follows current suitability while preserving explicit Reveal and Hide choices during preparation.
 
-The artwork disclosure uses the existing `ReadingDisclosureScope` and `useIncarnationState` authority. Its mounted
+The shared `SpoilerBlur` defers the artwork controls until reveal in the current reading scope. Its mounted
 position stays stable when first preparation leaves the fact disclosed, including when the fact becomes below
 the spoiler threshold. If the current disclosure closes, the selected presentation and pending request are retired;
 reopening requires explicit inspection. A changed threshold that still conceals the fact resets its explicit spoiler

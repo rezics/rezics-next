@@ -238,7 +238,9 @@ test('installed native cards render through the generated reader and original ac
   try {
     await show();
     expect(actionCalls).toBe(0);
-    expect(host.querySelector('[data-content-item-slot="preview"], img')).toBeNull();
+    expect(host.querySelector('img, [data-slot="document-image"]')).toBeNull();
+    for (const preview of host.querySelectorAll('[data-content-item-slot="preview"]'))
+      expect(preview.closest('[inert][aria-hidden="true"]')).not.toBeNull();
     expect(host.querySelector('[data-slot="community-native-author"]')?.textContent).toContain(
       m.thread_author_unknown(),
     );
@@ -253,8 +255,8 @@ test('installed native cards render through the generated reader and original ac
         (button) => button.getAttribute('aria-label') === m.report_more(),
       ),
     ).toBe(true);
-    const reveal = Array.from(host.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes(m.subject_spoiler_show()),
+    const reveal = Array.from(host.querySelectorAll('button')).find(
+      (button) => button.getAttribute('aria-label') === m.subject_spoiler_show(),
     )!;
     await act(async () => reveal.click());
     const disclosed = host.querySelector('[data-slot="document-image"]');
@@ -289,7 +291,7 @@ test('installed native cards render through the generated reader and original ac
     expect(blocked).toBe(false);
     await act(async () =>
       Array.from(host.querySelectorAll('button'))
-        .find((button) => button.textContent?.includes(m.subject_spoiler_show()))!
+        .find((button) => button.getAttribute('aria-label') === m.subject_spoiler_show())!
         .click(),
     );
     expect(host.querySelector('img')).toBeNull();

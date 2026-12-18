@@ -162,7 +162,9 @@ test('ordinary artwork retains first preparation, gates exact media and retires 
       );
     });
   const button = (name: string, scope: ParentNode = host) =>
-    [...scope.querySelectorAll('button')].find((entry) => entry.textContent?.trim() === name)!;
+    [...scope.querySelectorAll('button')].find(
+      (entry) => entry.getAttribute('aria-label') === name || entry.textContent?.trim() === name,
+    )!;
   const click = async (name: string, scope: ParentNode = host) =>
     act(async () => {
       const trigger = button(name, scope);

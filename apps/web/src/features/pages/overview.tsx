@@ -74,7 +74,7 @@ import {
 import { statementDocument } from './documents';
 import { readPublicSubjectDocument } from './subject-queries';
 import { DocumentValue } from './document-value';
-import { LanguageTag, SpoilerGate, type ValueLabels } from './values';
+import { LanguageTag, SpoilerBlur, type ValueLabels } from './values';
 import { DescriptionPassage, SubjectPassage } from './subject-passage';
 import {
   createSubjectTextRetryController,
@@ -934,6 +934,12 @@ export function Cover(props: Record<string, unknown>) {
   );
 }
 
+function summaryExcerpt(document: DocumentSnapshot, book: boolean) {
+  return book
+    ? documentExcerpt(document, 900, { maxParagraphs: 5, paragraphSeparator: '\n', plain: true })
+    : documentExcerpt(document);
+}
+
 /** Native disclosure keeps the complete document readable without JavaScript. */
 function SummaryPassage({
   document,
@@ -949,9 +955,7 @@ function SummaryPassage({
   onExpandedChange?: (expanded: boolean) => void;
 }) {
   const book = useContext(ReadingDomainContext) === 'book';
-  const excerpt = book
-    ? documentExcerpt(document, 900, { maxParagraphs: 5, paragraphSeparator: '\n', plain: true })
-    : documentExcerpt(document);
+  const excerpt = summaryExcerpt(document, book);
   const body = (
     <DocumentValue
       synopsis
@@ -1405,6 +1409,7 @@ function SummaryContent({
           value.locale,
         )
       : undefined;
+  const blurredExcerpt = spoilered && selectedDocument ? summaryExcerpt(selectedDocument, literary).text : undefined;
   const reading = (
     <>
       {passage}
@@ -1502,7 +1507,7 @@ function SummaryContent({
         )}
         {selectedChoice &&
           (spoilered ? (
-            <SpoilerGate
+            <SpoilerBlur
               key={JSON.stringify([
                 sourceKey,
                 selectedChoice.statement.id,
@@ -1511,10 +1516,18 @@ function SummaryContent({
               ])}
               label={value.spoilerShow}
               hideLabel={value.labels.spoilerHide}
-              unmountOnHide
+              resetKey={value.reader.spoilerLevel}
+              placeholder={
+                blurredExcerpt ? (
+                  <p lang={selectedChoice.language} className="max-w-prose whitespace-pre-line wrap-anywhere">
+                    {blurredExcerpt}
+                  </p>
+                ) : null
+              }
+              defer
             >
               {reading}
-            </SpoilerGate>
+            </SpoilerBlur>
           ) : (
             reading
           ))}
