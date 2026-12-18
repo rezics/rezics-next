@@ -20,6 +20,7 @@ const meta = {
     children: { control: 'text', description: 'Inline passage to conceal until the reader reveals it.' },
     label: { control: 'text', description: 'Localized accessible name for the reveal control.' },
     hideLabel: { control: 'text', description: 'Localized accessible name for the hide control.' },
+    allowRehide: { control: 'boolean', description: 'Add a compact hide button after the revealed passage.' },
     initialRevealed: {
       control: false,
       description: 'Initial state for a caller restoring an already-revealed passage.',
@@ -28,7 +29,7 @@ const meta = {
     onHide: { control: false, description: 'Called when the reader hides the passage again.' },
   },
   parameters: {
-    controls: { include: ['children', 'label', 'hideLabel'] },
+    controls: { include: ['children', 'label', 'allowRehide', 'hideLabel'] },
     docs: {
       description: {
         component: [
@@ -37,7 +38,8 @@ const meta = {
           '| State | Reader interaction |',
           '| --- | --- |',
           '| Concealed | Focus the named reveal control and press Enter or Space. |',
-          '| Revealed | Read the passage or activate the trailing eye to hide it again. |',
+          '| Revealed | Focus moves to the passage. It stays open for the current reading. |',
+          '| Revealed with `allowRehide` | Activate the trailing eye to hide the passage again. |',
           '',
           'Supply text safe to send to the browser. Concealed text still occupies its inline space.',
         ].join('\n'),
@@ -65,11 +67,23 @@ export const RevealWithKeyboard: Story = {
     const passage = canvas.getByText(answer);
     await expect(passage).toBeVisible();
     await expect(passage).toHaveFocus();
-    await expect(canvas.queryByRole('button', { name: args.label })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button')).not.toBeInTheDocument();
     await expect(args.onReveal).toHaveBeenCalledTimes(1);
     await expect(args.onReveal).toHaveBeenCalledWith();
+    await expect(args.onHide).not.toHaveBeenCalled();
+  },
+};
+
+export const WithHideButton: Story = {
+  args: { allowRehide: true },
+  play: async ({ canvas, args }) => {
+    await userEvent.click(canvas.getByRole('button', { name: args.label }));
+    const passage = canvas.getByText(answer);
+    await expect(passage).toHaveFocus();
     await userEvent.tab();
     const hide = canvas.getByRole('button', { name: args.hideLabel });
+    await expect(passage.nextElementSibling).toBe(hide);
+    await expect(hide).toHaveAttribute('title', args.hideLabel);
     await expect(hide).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByRole('button', { name: args.label })).toHaveFocus();
@@ -82,8 +96,11 @@ export const RevealWithPointer: Story = {
   tags: ['!dev', '!autodocs', 'interaction'],
   play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByRole('button', { name: args.label }));
+    await userEvent.click(canvas.getByText(answer));
     await expect(canvas.getByText(answer)).toBeVisible();
+    await expect(canvas.queryByRole('button')).not.toBeInTheDocument();
     await expect(args.onReveal).toHaveBeenCalledTimes(1);
+    await expect(args.onHide).not.toHaveBeenCalled();
     await expect(args.onReveal).toHaveBeenCalledWith();
   },
 };

@@ -175,6 +175,7 @@ function ReadingVisit({
     props.document,
     props.mentions,
     props.labels,
+    props.allowRehide,
     props.renderImage,
     props.renderCodeBlock,
     props.renderTable,

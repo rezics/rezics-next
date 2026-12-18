@@ -2,7 +2,7 @@ import { InlineSpoilerBlur, type InlineSpoilerBlurProps } from '@rezics/ui/inlin
 
 type DocumentSpoilerProps = Pick<
   InlineSpoilerBlurProps,
-  'children' | 'preview' | 'initialRevealed' | 'restoreFocus'
+  'children' | 'preview' | 'initialRevealed' | 'allowRehide' | 'restoreFocus'
 > & {
   label?: string;
   hideLabel?: string;

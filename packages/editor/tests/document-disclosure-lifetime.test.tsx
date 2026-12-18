@@ -87,12 +87,13 @@ test('concealed links and extensions stay unmounted without shifting later ident
     };
     const changes: number[][] = [];
     let loads = 0;
-    const render = (scope: string) =>
+    const render = (scope: string, allowRehide = false) =>
       act(async () =>
         root.render(
           <ReadingDisclosureScope.Provider value={scope}>
             <DocumentBody
               document={document}
+              allowRehide={allowRehide}
               onDisclosureChange={(indices) => changes.push([...indices])}
               linkAttributes={(index) => ({ id: 'link-' + index })}
               renderExtension={() => {
@@ -111,6 +112,10 @@ test('concealed links and extensions stay unmounted without shifting later ident
     await toggle(0);
     expect(host.querySelector('#link-0')?.textContent).toBe('Secret');
     expect(host.querySelector('button a, a button')).toBeNull();
+    expect(host.querySelector('[data-slot="inline-spoiler-blur-hide"]')).toBeNull();
+    await render('first', true);
+    expect(host.querySelector('#link-0')?.textContent).toBe('Secret');
+    expect(host.querySelector('[data-slot="inline-spoiler-blur-hide"]')).not.toBeNull();
     expect(loads).toBe(0);
     await toggle(1);
     expect(loads).toBe(1);
@@ -146,7 +151,15 @@ test('inline and detached notes close when their last visible reference is hidde
           {
             type: 'footnoteDefinition',
             attrs: { label: 'ending' },
-            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'The final scene' }] }],
+            content: [
+              {
+                type: 'paragraph',
+                content: [
+                  { type: 'text', text: 'The final scene' },
+                  { type: 'text', text: ' at dawn', marks: [{ type: 'spoiler' }] },
+                ],
+              },
+            ],
           },
         ],
       }),
@@ -159,7 +172,11 @@ test('inline and detached notes close when their last visible reference is hidde
       for (const list of [host, detached]) {
         await act(async () =>
           root.render(
-            <DocumentBody document={document} {...(list === host ? {} : { footnoteNavigation: navigation })} />,
+            <DocumentBody
+              document={document}
+              allowRehide
+              {...(list === host ? {} : { footnoteNavigation: navigation })}
+            />,
           ),
         );
         expect(list.querySelector('details')).toBeNull();
@@ -170,6 +187,8 @@ test('inline and detached notes close when their last visible reference is hidde
           details.open = true;
           details.dispatchEvent(new window.Event('toggle'));
         });
+        await act(async () => details.querySelector<HTMLButtonElement>('.document-spoiler')!.click());
+        expect(details.querySelector('[data-slot="inline-spoiler-blur-hide"]')).not.toBeNull();
         await toggle(1);
         await toggle(0);
         expect(list.textContent).toContain('The final scene');

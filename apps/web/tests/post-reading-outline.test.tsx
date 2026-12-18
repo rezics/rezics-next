@@ -247,9 +247,9 @@ test('mounted published reader jumps, dismisses, returns and retires current/rev
     await click(button(m.post_sections_title()));
     expect(sections().textContent).toContain('Public private title');
     await click(button(m.post_sections_close()));
-    await click(reading().querySelector<HTMLButtonElement>('h2 [data-slot="inline-spoiler-blur-hide"]')!);
+    expect(reading().querySelector('h2 [data-slot="inline-spoiler-blur-hide"]')).toBeNull();
     await click(button(m.post_sections_title()));
-    expect(sections().textContent).not.toContain('private title');
+    expect(sections().textContent).toContain('Public private title');
     await click(button(m.post_sections_close()));
     const oldIds = originalTargets.map((node) => node.id).filter(Boolean);
     await act(async () => update({ exact: true }));

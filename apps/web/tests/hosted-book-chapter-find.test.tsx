@@ -80,10 +80,7 @@ test('mounted chapter find jumps by keyboard, follows spoiler disclosure and ret
     await act(async () => host.querySelector<HTMLButtonElement>('article .document-spoiler')!.click());
     const one = m.reader_find_count({ count: 1 }, options);
     await waitFor(() => (status() === one ? one : null));
-    await act(async () =>
-      host.querySelector<HTMLButtonElement>('article [data-slot="inline-spoiler-blur-hide"]')!.click(),
-    );
-    await waitFor(() => (status() === m.reader_find_empty({}, options) ? true : null));
+    expect(host.querySelector('article [data-slot="inline-spoiler-blur-hide"]')).toBeNull();
 
     await type('SHUTTER');
     expect(status()).toBe(m.reader_find_count({ count: 4 }, options));
@@ -105,6 +102,7 @@ test('mounted chapter find jumps by keyboard, follows spoiler disclosure and ret
 
     await key('Escape');
     expect(host.querySelector('[role="search"]')).toBeNull();
+    expect(host.querySelector('article .document-spoiler-revealed')?.textContent).toBe('the lamp was already burning');
     expect(active()).toBeNull();
     expect(document.activeElement).toBe(launch);
     await act(async () => launch.click());

@@ -111,6 +111,7 @@ export type DocumentMentions = Readonly<Record<string, { handle: string }>>;
 
 type DocumentRenderValue = {
   labels: DocumentBodyLabels;
+  allowRehide: boolean;
   revealed: ReadonlySet<number>;
   footnoteTargets: ReadonlyMap<string, string>;
   followFootnote?: (reference: HTMLAnchorElement, label: string, position: number | undefined) => void;
@@ -197,6 +198,7 @@ function SpoilerMark({ children, node }: { children?: ReactNode; node: ReturnTyp
     <DocumentSpoiler
       label={render.labels.revealSpoiler}
       hideLabel={render.labels.hideSpoiler ?? documentBodyLabels.hideSpoiler}
+      allowRehide={render.allowRehide}
       preview={node.textContent || (node.type.name === 'extensionInline' ? String(node.attrs.fallback ?? '') : '')}
       initialRevealed={render.revealed.has(index)}
       restoreFocus={render.focus === index}
@@ -270,6 +272,8 @@ export type DocumentBodyProps = {
   document: DocumentSnapshot;
   className?: string;
   labels?: Partial<DocumentBodyLabels>;
+  /** Offer a hide button after revealed inline spoilers, including those in footnotes. */
+  allowRehide?: boolean;
   mentions?: DocumentMentions;
   locale?: string;
   /** Existing admitted node identity, independent of render attempts or heading text. */
@@ -303,6 +307,7 @@ export function DocumentBody({
   document,
   className,
   labels,
+  allowRehide = false,
   mentions,
   locale = 'en',
   visitKey,
@@ -408,6 +413,7 @@ export function DocumentBody({
   const resolved = { ...documentBodyLabels, ...labels };
   const renderValue: DocumentRenderValue = {
     labels: resolved,
+    allowRehide,
     revealed: concealment.current.revealed,
     footnoteTargets,
     ...(footnoteNavigation ? { followFootnote } : {}),
@@ -625,6 +631,7 @@ export function DocumentBody({
                   <div className="mt-2" {...authoredBlockAttributes(footnote.definition)}>
                     <DocumentBody
                       document={footnote.document}
+                      allowRehide={allowRehide}
                       {...(labels ? { labels } : {})}
                       {...(mentions ? { mentions } : {})}
                       locale={locale}
