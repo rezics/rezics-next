@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { PAGE_GLOBAL_CONTEXT, planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { SubjectPage, pageContext, subjectPageTitle, type SubjectPageData } from '../../../features/pages/subject';
 import { SubjectFrame, SubjectViewPage, subjectFrame } from '../../../features/pages/subject-frame';
@@ -144,15 +144,26 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+async function openContext(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const tools = await canvas.findByText(m.rw_subject_nav_tools(), {
+    selector: 'details[data-slot="reading-overview-tools"] > summary',
+  });
+  await userEvent.click(tools);
+  const region = await canvas.findByRole('navigation', { name: m.subject_context_navigation() });
+  await expect(region).toBeVisible();
+  return within(region);
+}
+
 export const SelectedRealm: Story = {
   render: () => <ContextPage />,
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const context = await openContext(canvasElement);
     const o = { locale: getLocale() };
     await expect(
-      await canvas.findByRole('link', { name: m.subject_context_return({ title: realmRecording.realm.title }, o) }),
+      context.getByRole('link', { name: m.subject_context_return({ title: realmRecording.realm.title }, o) }),
     ).toHaveAttribute('href', `/${getLocale()}/realms/${realmRecording.realm.realmId}`);
-    await expect(canvas.getByRole('link', { name: m.subject_context_switch_global({}, o) })).toHaveAttribute(
+    await expect(context.getByRole('link', { name: m.subject_context_switch_global({}, o) })).toHaveAttribute(
       'href',
       subjectHref({ id: recording.subject, label: subjectPageTitle(reading(), getLocale()) }, getLocale()).href,
     );
@@ -163,7 +174,7 @@ export const GlobalFallback: Story = {
   render: () => <ContextPage fallback />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const context = within(await canvas.findByRole('navigation', { name: m.subject_context_navigation() }));
+    const context = await openContext(canvasElement);
     await expect(context.getByText(m.subject_context_global())).toBeVisible();
     await expect(context.getByRole('link', { name: m.subject_context_retry() })).toHaveAttribute(
       'href',
