@@ -1,71 +1,54 @@
-import {
-  developerPlatforms,
-  developerPublication,
-  validDeveloperName,
-  validDeveloperOrganization,
-  type DirectoryApp,
-} from '@rezics/auth-contract';
+import { directoryAppTarget, isDirectoryAppId, validDirectoryApp, type DirectoryApp } from '@rezics/auth-contract';
 import { readJsonBounded } from './private-auth-json';
 import { privateAuthRead } from './private-auth-read';
 
 export type DirectoryPage = { apps: DirectoryApp[]; next: string | null };
 export type DirectoryFailure = 'limited' | 'unavailable' | 'withdrawn';
-export type DirectorySource = (after: string | null, signal: AbortSignal) => Promise<DirectoryPage | DirectoryFailure>;
+type DirectoryRequest = { after: string | null } | { appId: string };
+export type DirectorySource = (
+  request: DirectoryRequest,
+  signal: AbortSignal,
+) => Promise<DirectoryPage | DirectoryFailure>;
+
+// Only a bare directory URL selects a scan. The public API's batch form is never a page target.
+export function directorySelection(search: string) {
+  if (!search) return { kind: 'directory' } as const;
+  const appId = search.slice('?app_id='.length);
+  if (isDirectoryAppId(appId) && directoryAppTarget(appId) === '/apps' + search)
+    return { kind: 'detail', appId } as const;
+  return { kind: 'invalid' } as const;
+}
 
 function record(value: unknown, size: number): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === size;
 }
 
-function appId(value: unknown): value is string {
-  return (
-    typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value)
-  );
-}
-
-// A scan may advance past the last visible app, even when the entire page was filtered out.
-function directoryPage(body: unknown, after: string | null): DirectoryPage | 'unavailable' {
-  if (!record(body, 2) || !Array.isArray(body.apps) || body.apps.length > 20) return 'unavailable';
-  const { next } = body;
-  let previous = after ?? '';
-  if (next !== null && (!appId(next) || next <= previous)) return 'unavailable';
-  const apps: DirectoryApp[] = [];
-  for (const row of body.apps) {
-    if (!record(row, 7)) return 'unavailable';
-    const { app_id, name, homepage, privacy, support, organization } = row;
-    const platform = developerPlatforms.find((key) => key === row.platform);
-    const links = developerPublication({ homepage, privacy, support, listed: true });
-    if (
-      !appId(app_id) ||
-      app_id <= previous ||
-      (next !== null && app_id > next) ||
-      typeof name !== 'string' ||
-      !validDeveloperName(name) ||
-      (organization !== null && !validDeveloperOrganization(organization)) ||
-      !platform ||
-      !links ||
-      links.homepage !== homepage ||
-      links.privacy !== privacy ||
-      links.support !== support
-    )
-      return 'unavailable';
-    apps.push({
-      app_id,
-      name,
-      platform,
-      organization,
-      homepage: links.homepage,
-      privacy: links.privacy,
-      support: links.support,
-    });
+function directoryPage(body: unknown, request: DirectoryRequest): DirectoryPage | 'unavailable' {
+  if (!record(body, 2)) return 'unavailable';
+  const { apps, next } = body;
+  if (!Array.isArray(apps) || apps.length > ('appId' in request ? 1 : 20) || !apps.every(validDirectoryApp))
+    return 'unavailable';
+  if ('appId' in request) {
+    if (next !== null || (apps.length && apps[0]?.app_id !== request.appId)) return 'unavailable';
+    return { apps, next };
+  }
+  // A scan may advance past the last visible app, even when the entire page was filtered out.
+  let previous = request.after ?? '';
+  if (next !== null && (!isDirectoryAppId(next) || next <= previous)) return 'unavailable';
+  for (const { app_id } of apps) {
+    if (app_id <= previous || (next !== null && app_id > next)) return 'unavailable';
     previous = app_id;
   }
   return { apps, next };
 }
 
-export const loadDirectory: DirectorySource = (after, caller) =>
+export const loadDirectory: DirectorySource = (request, caller) =>
   privateAuthRead(async (signal): ReturnType<DirectorySource> => {
-    if (after !== null && !appId(after)) return 'unavailable';
-    const response = await fetch(after ? `/connect/apps?after=${after}` : '/connect/apps', {
+    const detail = 'appId' in request;
+    const id = detail ? request.appId : request.after;
+    if ((detail || id !== null) && !isDirectoryAppId(id)) return 'unavailable';
+    const query = detail ? '?app_id=' + id : id ? '?after=' + id : '';
+    const response = await fetch('/connect/apps' + query, {
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
       cache: 'no-store',
@@ -79,5 +62,5 @@ export const loadDirectory: DirectorySource = (after, caller) =>
       if ([401, 403, 404, 410].includes(response.status)) return 'withdrawn';
       return 'unavailable';
     }
-    return directoryPage(await readJsonBounded(response, 48 * 1024, signal), after);
+    return directoryPage(await readJsonBounded(response, (detail ? 4 : 48) * 1024, signal), request);
   }, caller);

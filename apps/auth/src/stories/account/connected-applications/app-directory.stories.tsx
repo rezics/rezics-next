@@ -44,17 +44,22 @@ const apps = [
 
 type Scenario = 'listings' | 'filtered' | 'empty' | 'unavailable';
 const scenarios: Record<Scenario, DirectorySource> = {
-  listings: async () => ({ apps, next: null }),
-  filtered: async (after) =>
-    after ? { apps, next: null } : { apps: [], next: '201fe831-86a7-4015-a0fd-eb3a203ceec7' },
+  listings: async (request) => ({
+    apps: 'appId' in request ? apps.filter((app) => app.app_id === request.appId) : apps,
+    next: null,
+  }),
+  filtered: async (request) =>
+    'after' in request && request.after
+      ? { apps, next: null }
+      : { apps: [], next: '201fe831-86a7-4015-a0fd-eb3a203ceec7' },
   empty: async () => ({ apps: [], next: null }),
   unavailable: async () => 'unavailable',
 };
 
-function Example({ scenario }: { scenario: Scenario }) {
+function Example({ scenario, query = '' }: { scenario: Scenario; query?: string }) {
   return (
     <AuthShell>
-      <AppDirectory key={scenario} source={scenarios[scenario] ?? scenarios.unavailable} />
+      <AppDirectory key={scenario} query={query} source={scenarios[scenario] ?? scenarios.unavailable} />
     </AuthShell>
   );
 }
@@ -68,6 +73,12 @@ export default {
 };
 
 export const ReviewedApps = { args: { scenario: 'listings' } };
+const team = '?app_id=' + apps[4]!.app_id;
+export const OrganizationApp = { args: { scenario: 'listings', query: team } };
+export const PersonalApp = { args: { scenario: 'listings', query: '?app_id=' + apps[0]!.app_id } };
+export const UnlistedApp = { args: { scenario: 'empty', query: team } };
+export const AppUnavailable = { args: { scenario: 'unavailable', query: team } };
+export const InvalidLink = { args: { scenario: 'listings', query: team + '&app_id=' + apps[0]!.app_id } };
 export const EmptyPageWithMore = { args: { scenario: 'filtered' } };
 export const NoListings = { args: { scenario: 'empty' } };
 export const Unavailable = { args: { scenario: 'unavailable' } };

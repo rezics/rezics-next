@@ -25,7 +25,7 @@ test('the scan keeps identically named apps distinct and refuses duplicate produ
   const valid = { apps: [app, other], next: other.app_id };
   let page: unknown = valid;
   globalThis.fetch = (async () => Response.json(page)) as typeof fetch;
-  const read = () => loadDirectory(cursor, new AbortController().signal);
+  const read = () => loadDirectory({ after: cursor }, new AbortController().signal);
   try {
     expect(await read()).toEqual(valid);
     for (const invalid of [
@@ -77,7 +77,9 @@ test('a visitor can cross a filtered page and retry a rejected listing without s
     expect(text()).toContain('reader.example.com');
     const website = new URL(import.meta.env.PUBLIC_ORIGIN ?? 'https://rezics.com').origin;
     const publisher = website + '/en/@reader-studio';
-    const links = [...host.querySelectorAll<HTMLAnchorElement>('[role=listitem] a')];
+    const detail = host.querySelector('[role=listitem] a[href="/apps?app_id=' + app.app_id + '"]');
+    expect(detail?.textContent).toContain(app.name);
+    const links = [...host.querySelectorAll<HTMLAnchorElement>('[role=listitem] a[href^="http"]')];
     expect(links.map((link) => link.href).sort()).toEqual([app.homepage, app.privacy, app.support, publisher].sort());
     expect(links.find((link) => link.href === publisher)?.textContent).toContain('@reader-studio');
     expect(host.innerHTML).not.toContain(organization.organization_id);
@@ -102,7 +104,9 @@ test('returning from an external visit rechecks the visible page and ignores a l
   const requests: (string | null)[] = [];
   await render(
     <AppDirectory
-      source={async (after) => {
+      source={async (target) => {
+        if (!('after' in target)) throw new Error('Unexpected single app read');
+        const { after } = target;
         requests.push(after);
         if (requests.length === 1) return first;
         if (after) return pending.promise;
@@ -131,4 +135,105 @@ test('returning from an external visit rechecks the visible page and ignores a l
   expect(requests).toEqual([null, app.app_id, null]);
   expect(text()).toContain(t.empty);
   expect(host.querySelector('a[href^="https:"]')).toBeNull();
+});
+
+test('only an exact single app link can start a detail read and a missing listing never starts a scan', async () => {
+  const requests: string[] = [];
+  const original = globalThis.fetch;
+  const query = '?app_id=' + app.app_id;
+  globalThis.fetch = (async (path) => {
+    requests.push(String(path));
+    return Response.json({ apps: [], next: null });
+  }) as typeof fetch;
+  try {
+    for (const invalid of [
+      '?app_id=',
+      '?app_id=' + app.app_id.toUpperCase(),
+      '?app_id=42f20bf6-74a2-524b-a395-602284d7da70',
+      query.replace('app_id', 'app%5Fid'),
+      query + '&app_id=' + cursor,
+      query + '&after=' + cursor,
+      '?after=' + cursor,
+    ]) {
+      await render(<AppDirectory query={invalid} />);
+      expect(text()).toContain(t.invalid);
+      expect(host.querySelector('a[href="/apps"]')).not.toBeNull();
+    }
+    expect(requests).toHaveLength(0);
+    await render(<AppDirectory query={query} />);
+    expect(text()).toContain(t.missing);
+    expect(text()).not.toContain(t.empty);
+    expect(host.querySelector('a[href^="https:"]')).toBeNull();
+    expect(text()).not.toContain(t.copy);
+    expect(requests).toEqual(['/connect/apps' + query]);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('retry stays on the exact app, external links are explicit, and copying only shares the directory URL', async () => {
+  const original = globalThis.fetch;
+  const query = '?app_id=' + app.app_id;
+  const requests: string[] = [];
+  const published = { ...app, organization };
+  const other = { ...app, app_id: '752d6532-f050-4c59-8a3d-695e2b76409a' };
+  const replies = [
+    { apps: [other], next: null },
+    { apps: [published, other], next: null },
+    { apps: [published], next: app.app_id },
+    { apps: [published], next: null },
+    { apps: [], next: null },
+  ];
+  const copied: string[] = [];
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: {
+      writeText: async (value: string) => {
+        if (copied.length) throw new Error('Clipboard unavailable');
+        copied.push(value);
+      },
+    },
+  });
+  globalThis.fetch = (async (path, init) => {
+    requests.push(String(path));
+    if (init?.credentials !== 'omit' || init.referrerPolicy !== 'no-referrer' || init.redirect !== 'error')
+      throw new Error('Unexpected public request');
+    return Response.json(replies.shift());
+  }) as typeof fetch;
+  try {
+    await render(<AppDirectory query={query} />);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      expect(text()).toContain(t.unavailable);
+      expect(host.querySelector('a[href^="https:"]')).toBeNull();
+      expect(text()).not.toContain(t.copy);
+      await click(m.auth_login_retry());
+    }
+    expect(text()).toContain(app.name);
+    expect(text()).toContain('@' + organization.handle);
+    expect(text()).toContain(t.visit);
+    expect(host.querySelector('a[href="/apps"]')).not.toBeNull();
+    for (const url of [app.homepage, app.privacy, app.support]) {
+      const link = host.querySelector<HTMLAnchorElement>('a[href="' + url + '"]')!;
+      expect(link.textContent).toContain(url);
+      expect(link.getAttribute('referrerpolicy')).toBe('no-referrer');
+      expect(link.relList.contains('noreferrer')).toBe(true);
+    }
+    const canonical = window.location.origin + '/apps' + query;
+    expect(copied).toHaveLength(0);
+    await click(t.copy);
+    expect(copied).toEqual([canonical]);
+    expect(text()).toContain(t.copied);
+    await click(t.copy);
+    expect(text()).toContain(t.copyFailed);
+    expect(text()).toContain(canonical);
+    expect(text()).not.toContain(t.copied);
+    expect(requests).toEqual(Array(4).fill('/connect/apps' + query));
+    await render(<AppDirectory query={'?app_id=' + cursor} />);
+    expect(requests.at(-1)).toBe('/connect/apps?app_id=' + cursor);
+    expect(text()).toContain(t.missing);
+    expect(text()).not.toContain(canonical);
+    expect(host.querySelector('a[href^="https:"]')).toBeNull();
+  } finally {
+    globalThis.fetch = original;
+  }
 });

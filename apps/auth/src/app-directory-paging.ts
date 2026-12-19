@@ -12,7 +12,7 @@ type View = {
 };
 const initial: View = { current: null, failure: null, pending: true };
 
-export function useDirectory(source: DirectorySource) {
+export function useDirectory(source: DirectorySource, appId: string | null) {
   const [view, setView] = useState<View>(initial);
   const position = useRef(first);
   const active = useRef<AbortController | null>(null);
@@ -25,8 +25,9 @@ export function useDirectory(source: DirectorySource) {
       const controller = new AbortController();
       active.current = controller;
       initiator.current = manual ? document.activeElement : null;
-      setView((old) => ({ ...old, pending: true }));
-      const result = await source(target.cursors.at(-1) ?? null, controller.signal).catch(() => 'unavailable' as const);
+      setView((old) => (appId ? initial : { ...old, pending: true }));
+      const request = appId === null ? { after: target.cursors.at(-1) ?? null } : { appId };
+      const result = await source(request, controller.signal).catch(() => 'unavailable' as const);
       if (active.current !== controller) return;
       active.current = null;
       if (typeof result === 'string') {
@@ -37,11 +38,11 @@ export function useDirectory(source: DirectorySource) {
         }));
         return;
       }
-      // Commit history only with the corresponding rows. Retry always targets the failed scan.
+      // Commit history only with the corresponding rows. Retry always targets the failed read.
       position.current = target;
       setView({ current: { ...target, ...result }, failure: null, pending: false });
     },
-    [source],
+    [source, appId],
   );
 
   useLayoutEffect(() => {

@@ -1,7 +1,6 @@
-import type { DirectoryApp } from '@rezics/auth-contract';
+import { directoryAppTarget, type DirectoryApp } from '@rezics/auth-contract';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { LoadingFeedbackProvider, useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { Badge } from '@rezics/ui/shadcn/badge';
 import { Item, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import {
@@ -10,34 +9,52 @@ import {
   ChevronLeft,
   ChevronRight,
   CodeXml,
-  Globe,
   Info,
   LayoutGrid,
   Link2,
-  Monitor,
   RefreshCw,
-  Smartphone,
+  Unlink,
 } from 'lucide-react';
-import { loadDirectory, type DirectorySource } from './app-directory';
+import { directorySelection, loadDirectory, type DirectorySource } from './app-directory';
+import { AppDetail, AppPlatform } from './app-directory-detail';
 import { appDirectoryMessages } from './app-directory-messages';
 import { useDirectory } from './app-directory-paging';
 import { AppPublisher } from './app-directory-publisher';
 import { authFocusClass, AuthNotice } from './auth-task-view';
 import { AuthButton } from './button';
-import { developerMessages } from './developer-messages';
 import { AuthPage } from './frame';
 import { useInterfaceLocale } from './locale-observation';
 import { m } from './paraglide/messages.js';
 import type { Locale } from './paraglide/runtime.js';
 import './app-directory.css';
 
-const platforms = { web: Globe, desktop: Monitor, mobile: Smartphone };
 const navigationLink = authFocusClass + ' inline-flex items-center gap-2 rounded-sm hover:underline underline-offset-4';
 const focusHeading = authFocusClass + ' scroll-mt-6 rounded-sm text-base font-semibold tracking-tight';
 
-export function AppDirectory({ source = loadDirectory }: { source?: DirectorySource }) {
+export function AppDirectory({ query = '', source = loadDirectory }: { query?: string; source?: DirectorySource }) {
   const locale = useInterfaceLocale();
   const t = appDirectoryMessages(locale);
+  const selection = directorySelection(query);
+  if (selection.kind !== 'directory')
+    return (
+      <AuthPage heading={t.detail}>
+        <div className="app-directory-detail mt-2 grid gap-6">
+          <nav className="flex text-sm font-medium">
+            <a href="/apps" className={navigationLink}>
+              <ArrowLeft size={16} aria-hidden="true" />
+              {t.heading}
+            </a>
+          </nav>
+          {selection.kind === 'invalid' ? (
+            <EmptyState role="alert" tone="attention" icon={<Unlink />} title={t.invalid} />
+          ) : (
+            <LoadingFeedbackProvider key={selection.appId} label={t.loadingApp}>
+              <DirectoryResults source={source} locale={locale} appId={selection.appId} />
+            </LoadingFeedbackProvider>
+          )}
+        </div>
+      </AuthPage>
+    );
   return (
     <AuthPage heading={t.heading}>
       <div className="app-directory mt-2 grid gap-6">
@@ -63,29 +80,50 @@ export function AppDirectory({ source = loadDirectory }: { source?: DirectorySou
           </AuthNotice>
         </div>
         <LoadingFeedbackProvider label={t.loading}>
-          <DirectoryResults source={source} locale={locale} />
+          <DirectoryResults source={source} locale={locale} appId={null} />
         </LoadingFeedbackProvider>
       </div>
     </AuthPage>
   );
 }
 
-function DirectoryResults({ source, locale }: { source: DirectorySource; locale: Locale }) {
+function DirectoryResults({
+  source,
+  locale,
+  appId,
+}: {
+  source: DirectorySource;
+  locale: Locale;
+  appId: string | null;
+}) {
   const t = appDirectoryMessages(locale);
-  const { current, pending, failure, retry, focus, next, previous, start } = useDirectory(source);
+  const { current, pending, failure, retry, focus, next, previous, start } = useDirectory(source, appId);
   useLoadingFeedback(pending && !!current);
   if (pending && !current)
     return (
       <div role="status" className="grid gap-4">
-        <p className="text-sm text-muted-foreground">{t.loading}</p>
+        <p className="text-sm text-muted-foreground">{appId ? t.loadingApp : t.loading}</p>
         <div className="app-directory-grid grid gap-4">
-          {[1, 2, 3].map((key) => (
+          {(appId ? [1] : [1, 2, 3]).map((key) => (
             <Skeleton key={key} className="h-40 rounded-2xl" />
           ))}
         </div>
       </div>
     );
 
+  if (appId && current) {
+    const app = current.apps[0];
+    return app ? (
+      <AppDetail app={app} locale={locale} headingRef={focus} />
+    ) : (
+      <AuthNotice className="flex items-center gap-3 p-4">
+        <Unlink size={18} aria-hidden="true" className="shrink-0" />
+        <h2 ref={focus} tabIndex={-1} className={focusHeading}>
+          <span role="status">{t.missing}</span>
+        </h2>
+      </AuthNotice>
+    );
+  }
   const paged = !!current && (current.number > 1 || !!next);
   return (
     <div className="grid gap-4" aria-busy={pending}>
@@ -153,19 +191,27 @@ function DirectoryResults({ source, locale }: { source: DirectorySource; locale:
 
 function AppListing({ app, locale }: { app: DirectoryApp; locale: Locale }) {
   const t = appDirectoryMessages(locale);
-  const Platform = platforms[app.platform];
   const host = new URL(app.homepage).host;
   return (
     <Item role="listitem" className="items-stretch border-border bg-card p-5 pb-2">
       <ItemContent className="min-w-0 gap-2">
-        <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex-[1_1_10rem] text-lg font-semibold leading-snug tracking-tight">
-            <bdi>{app.name}</bdi>
+            <a
+              href={directoryAppTarget(app.app_id)}
+              className={
+                authFocusClass +
+                ' inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 decoration-muted-foreground/50 hover:decoration-current'
+              }
+            >
+              <bdi>{app.name}</bdi>
+              <span className="sr-only">
+                {' '}
+                · {t.detail} (<bdi dir="ltr">{host}</bdi>)
+              </span>
+            </a>
           </h3>
-          <Badge className="h-auto" variant="secondary">
-            <Platform aria-hidden="true" />
-            {developerMessages(locale)[app.platform]}
-          </Badge>
+          <AppPlatform app={app} locale={locale} />
         </div>
         <AppPublisher organization={app.organization} locale={locale} />
         <bdi dir="ltr" className="mb-3 select-all font-mono text-sm text-muted-foreground">

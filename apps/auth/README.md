@@ -627,7 +627,17 @@ if no publisher on this page is eligible. No account or consent read is needed. 
 with a representative platform, the service origin, homepage, privacy policy and support. A team listing
 also links to the publishing organization’s public handle. The same attribution appears on sign-in review.
 Current organization members can try a team client before publication. Personal testing is owner-only.
-External links send no referrer. A visit leaves account permissions unchanged. Personal connections remain in Security.
+
+Choose an app’s name or open its public listing from a Realm. `/apps?app_id=<id>` accepts exactly
+one lowercase UUIDv4. It reads only `GET /connect/apps?app_id=<id>` and accepts one matching app or
+an empty result, with no cursor. A malformed link makes no directory request. If the app is no longer
+listed, the page offers the directory. A failed read can retry the same ID. Neither path opens a
+service or loads other listings automatically.
+
+The detail page shows the current publisher type or public organization handle, origin and full reviewed
+URLs. **Copy directory link** copies the public REZICS listing URL. If clipboard access fails, the link
+remains selectable. External links send no referrer. Opening a link does not sign anyone in with REZICS,
+share account details or change permissions. Personal connections remain in Security.
 
 ## Manage sharing
 
