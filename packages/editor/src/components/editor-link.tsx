@@ -221,13 +221,11 @@ export function revalidateTextSelection(editor: Editor): boolean {
   }
 }
 
-const capturedLinkFocus = new WeakMap<Editor, { id: number; visit: number }>();
-
 /**
  * Inline address editing on a saved document range. The bubble menu places it against the text, which a shadcn popover
  * cannot do: its anchor is a trigger element, not a range in the document.
  */
-export function LinkField({
+function LinkField({
   editor,
   labels,
   range,
@@ -252,19 +250,25 @@ export function LinkField({
   const current = () => isCurrent() && isRangeCurrent(range);
   useLayoutEffect(() => {
     if (!current()) return;
-    const captured = capturedLinkFocus.get(editor);
-    const justOpened = captured?.id !== range.id || captured?.visit !== range.visit;
-    const active = editor.view.dom.ownerDocument.activeElement;
-    if (!justOpened && editor.view.dom.contains(active)) return;
     revalidateTextSelection(editor);
-    if (editor.view.dom.ownerDocument.activeElement !== input.current) input.current?.focus();
-    capturedLinkFocus.set(editor, { id: range.id, visit: range.visit });
-  }, [editor, focusEditor, isCurrent, isRangeCurrent, range.id, range.visit]);
+    const owner = editor.view.dom.ownerDocument;
+    const active = owner.activeElement;
+    // A newly mounted bubble may still be detached during the field's layout effect.
+    if (input.current?.isConnected) {
+      input.current.focus();
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      if (current() && (owner.activeElement === active || owner.activeElement === owner.body)) input.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editor, isCurrent, isRangeCurrent, range.id, range.visit]);
 
   function finish(href: string | null) {
     if (!current()) return;
     if (href !== null && !safeDocumentUrl(href)) {
       setInvalid(true);
+      input.current?.focus();
       return;
     }
     if (applyLink(editor, range, href, current, range.storedMarks)) {
@@ -300,7 +304,7 @@ export function LinkField({
         onUrlChange(range, url);
         setInvalid(false);
       }}
-      onApply={() => finish(range.url.trim() || null)}
+      onApply={() => finish(range.url.trim())}
       onClear={() => finish(null)}
       onCancel={cancel}
     />
@@ -318,7 +322,6 @@ export function LinkMenu({
   isRangeCurrent,
   onUrlChange,
   focusEditor,
-  rangeVisible = false,
 }: {
   editor: Editor;
   labels: RichTextEditorLabels;
@@ -330,7 +333,6 @@ export function LinkMenu({
   isRangeCurrent: (range: LinkVisitRange) => boolean;
   onUrlChange: (range: LinkVisitRange, url: string) => void;
   focusEditor: () => void;
-  rangeVisible?: boolean;
 }) {
   const state = useEditorState({
     editor,
@@ -342,7 +344,8 @@ export function LinkMenu({
       to: current.state.selection.to,
     }),
   });
-  if (!isCurrent() || (!state.empty && (!range || !rangeVisible)) || (!state.linked && !range)) return null;
+  // The URL draft owns one bubble across selection, quick reply and touch keyboard changes.
+  if (!isCurrent() || (!range && (!state.empty || !state.linked))) return null;
   const safe = safeDocumentUrl(state.href);
   const previewIsCurrent = () =>
     isCurrent() &&
@@ -362,14 +365,14 @@ export function LinkMenu({
       shouldShow={({ state: live, view, element }) =>
         isCurrent() &&
         editor.isEditable &&
-        (live.selection.empty || (Boolean(range) && rangeVisible)) &&
+        (live.selection.empty || Boolean(range)) &&
         (view.hasFocus() || element.contains(document.activeElement))
       }
     >
       <div
         role="group"
         aria-label={labels.link}
-        className="flex w-80 max-w-[calc(100dvw-1rem)] flex-col gap-1 rounded-lg bg-popover p-2 text-popover-foreground shadow-md"
+        className="flex max-h-[min(22rem,70dvh)] w-80 max-w-[calc(100dvw-1rem)] flex-col gap-1 overflow-y-auto overscroll-contain rounded-lg bg-popover p-2 text-popover-foreground shadow-md"
         onKeyDown={(event) => {
           if (!isCurrent() || event.nativeEvent.isComposing || event.keyCode === 229) return;
           if (event.key === 'Escape') {

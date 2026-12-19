@@ -134,6 +134,10 @@ export const EditAndRemoveLink: Story = {
     const address = await canvas.findByRole('textbox', { name: 'URL' });
     expect(address).toHaveValue('https://example.com/original');
     await userEvent.clear(address);
+    await userEvent.keyboard('{Enter}');
+    expect(await canvas.findByRole('alert')).toBeVisible();
+    expect(address).toHaveFocus();
+    expect(checked(existing.latest.current)?.marks?.[0]?.attrs?.href).toBe('https://example.com/original');
     await userEvent.type(address, 'http://example.com/edited');
     await userEvent.click(canvas.getByRole('button', { name: 'Apply' }));
     await waitFor(() =>
@@ -480,7 +484,7 @@ export const InlineLifetimeJourney: Story = {
     await waitFor(() => expect(JSON.stringify(evidence.latest)).toContain('https://selection-edited.example'));
     await clickButton('Link', 'Format text');
     await canvas.findByRole('textbox', { name: 'URL' });
-    await clickButton('Remove link', 'Format text');
+    await clickButton('Remove link');
     await waitFor(() => expect(JSON.stringify(evidence.latest)).not.toContain('https://selection-edited.example'));
 
     await clickButton('Use touch toolbar');

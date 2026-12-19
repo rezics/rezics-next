@@ -110,6 +110,31 @@ export const Writing: Story = {
   },
 };
 
+export const QuickReplyLink: Story = {
+  name: 'Link a selection without expanding the reply',
+  args: { preset: 'compact', label: 'Reply' },
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const textbox = await canvas.findByRole('textbox', { name: 'Reply' });
+    const editor = editorFor(textbox);
+    const keyboard = await moveToEditorEnd(editor, textbox);
+    editor.commands.setTextSelection({ from: 3, to: 9 });
+    const before = editor.state.doc;
+    const selection = editor.state.selection;
+    await keyboard.keyboard('{Control>}k{/Control}');
+    const address = await canvas.findByRole('textbox', { name: 'URL' });
+    await waitForFocus(address);
+    await keyboard.keyboard('https://example.org/log{Enter}');
+    await waitForFocus(textbox);
+    expect(textbox.querySelector('a')).toHaveTextContent('voyage');
+    expect(editor.state.selection.eq(selection)).toBe(true);
+    expect(canvas.queryByRole('toolbar', { name: 'Formatting toolbar' })).toBeNull();
+    expect(canvas.getByLabelText('Saved drafts')).toHaveTextContent('0');
+    await keyboard.keyboard('{Control>}z{/Control}');
+    await waitFor(() => expect(editor.state.doc.eq(before)).toBe(true));
+  },
+};
+
 export const Settings: Story = {
   name: 'Preferences preserve undo',
   args: { preset: 'writing' },

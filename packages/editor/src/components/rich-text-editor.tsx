@@ -1670,23 +1670,18 @@ export function RichTextEditor({
             visit={visit}
             isCurrent={isCurrent}
           />
-          <SelectionMenu
-            key={`selection-${visit}`}
-            editor={editor}
-            labels={resolvedLabels}
-            linkRange={linkRange}
-            onLink={openLink}
-            onLinkClose={() => {
-              if (linkRange) closeLink(linkRange.id);
-            }}
-            container={menuContainer}
-            contextCommands={() => workbench.current?.selectionCommands() ?? []}
-            visible={toolbarMode !== 'fixed' && toolbarMode !== 'hidden' && !touchBarDocked}
-            isCurrent={isCurrent}
-            isRangeCurrent={isCurrentLinkRange}
-            onLinkUrlChange={updateLinkUrl}
-            focusEditor={focusEditor}
-          />
+          {!linkRange && toolbarMode !== 'fixed' && toolbarMode !== 'hidden' && !touchBarDocked ? (
+            <SelectionMenu
+              key={`selection-${visit}`}
+              editor={editor}
+              labels={resolvedLabels}
+              onLink={openLink}
+              container={menuContainer}
+              contextCommands={() => workbench.current?.selectionCommands() ?? []}
+              isCurrent={isCurrent}
+              focusEditor={focusEditor}
+            />
+          ) : null}
           <LinkMenu
             key={`link-${visit}`}
             editor={editor}
@@ -1701,7 +1696,6 @@ export function RichTextEditor({
             isRangeCurrent={isCurrentLinkRange}
             onUrlChange={updateLinkUrl}
             focusEditor={focusEditor}
-            rangeVisible={toolbarMode === 'fixed' || touchBarDocked}
           />
         </>
       ) : null}
