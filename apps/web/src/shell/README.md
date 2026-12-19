@@ -287,7 +287,8 @@ authority. Preparing, signed-out and unavailable phone Create stories supplement
 
 On phones the drawer button, search and admitted Messages or guest Sign in share one row. The bottom
 tabs own Create, Inbox and You. You opens account actions, language, appearance, contrast and guest Sign up.
-The session failure message keeps a separate row with its recovery link so the text can wrap.
+On narrow search buttons the scope or query takes priority over the visual keyboard hint. The shortcut
+and its accessible description still work. Session failures keep a separate row with a recovery link.
 
 Desktop and standalone windows retain account actions in the header. Members have Create, admitted
 Messages, Inbox and an account menu. Guests have Sign up, Sign in and an account menu. Standalone phones
