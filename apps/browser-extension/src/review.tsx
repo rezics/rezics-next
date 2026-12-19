@@ -8,19 +8,27 @@ import { documentText } from '@rezics/document';
 import { writeConversation, type ConversationImport, type ConversationFormat } from '@rezics/conversation-export';
 import { Check, Choice, Pager, Warnings, toggle } from './controls';
 import { formats, safeName } from './bundle';
-import { download, runJob } from './files';
+import { useConversations } from './conversation-services';
 import { Compare, Context, KnowledgeCopy, speaker } from './research';
 import { plan, project, scopes, type Plan } from './projection';
-import { sendToStudio } from './studio';
 
 type Props = { initial: ConversationImport; back: () => void; save: (item: ConversationImport) => Promise<void> };
 
-export function Review({ initial, back, save }: Props) {
+type PreviewStart = { panel?: 'studio' | 'context'; error?: string };
+
+export interface ReviewStart {
+  options?: Partial<Plan>;
+  preview?: PreviewStart;
+}
+
+export function Review({ initial, back, save, start }: Props & { start?: ReviewStart }) {
   const c = initial.conversation;
-  const [options, set] = useState(() => plan(initial));
+  const [options, set] = useState(() => ({ ...plan(initial), ...start?.options }));
   const [page, move] = useState(0);
   const [filter, find] = useState('');
-  const [preview, show] = useState<ConversationImport>();
+  const [preview, show] = useState<({ initial: ConversationImport } & PreviewStart) | undefined>(
+    () => start?.preview && { initial: project(initial, options), ...start.preview },
+  );
   const [error, fail] = useState('');
   const { title, scope, anonymous, chosen, replacements, focus } = options;
   function change(next: Partial<Plan>) {
@@ -36,7 +44,7 @@ export function Review({ initial, back, save }: Props) {
     ({ text, who }) => !filter || (who + ' ' + text).toLowerCase().includes(filter.toLowerCase()),
   );
   const leaves = c.messages.filter((m) => !parents.has(m.id));
-  if (preview) return <Preview initial={preview} back={() => show(undefined)} save={save} />;
+  if (preview) return <Preview {...preview} back={() => show(undefined)} save={save} />;
   return (
     <div className="stack">
       <Button variant="ghost" className="self-start" onClick={back}>
@@ -126,7 +134,7 @@ export function Review({ initial, back, save }: Props) {
           for identifying details.
         </p>
       )}
-      <NativeDisclosure label="Content and redactions">
+      <NativeDisclosure label="Content and redactions" open={!!start?.options?.replacements?.length}>
         <div className="stack">
           <Check checked={options.prompts} set={(prompts) => change({ prompts })}>
             Human and other non-AI messages
@@ -196,7 +204,7 @@ export function Review({ initial, back, save }: Props) {
       <Button
         onClick={() => {
           try {
-            show(project(initial, options));
+            show({ initial: project(initial, options) });
             window.scrollTo(0, 0);
           } catch (e) {
             fail(e instanceof Error ? e.message : 'Check your selection.');
@@ -209,17 +217,18 @@ export function Review({ initial, back, save }: Props) {
   );
 }
 
-function Preview({ initial, back, save }: Props) {
+function Preview({ initial, back, save, panel, error: initialError }: Props & PreviewStart) {
+  const { bundleFiles, download, print, sendToStudio, createDocument } = useConversations();
   const c = initial.conversation;
   const [format, choose] = useState<ConversationFormat>('md');
   const [status, say] = useState(''),
-    [error, fail] = useState('');
+    [error, fail] = useState(initialError ?? '');
   const [pending, wait] = useState(false);
   const [compare, show] = useState(false);
   const json = useMemo(() => JSON.stringify(c, null, 2), [c]);
   const markdown = useMemo(() => new TextDecoder().decode(writeConversation(c, 'md')), [c]);
   const [offset, move] = useState(0);
-  const [confirm, ask] = useState(false);
+  const [confirm, ask] = useState(panel === 'studio');
   async function action(task: () => Promise<void>, message: string) {
     wait(true);
     say('');
@@ -274,7 +283,7 @@ function Preview({ initial, back, save }: Props) {
       <NativeDisclosure label="Inspect all fields sent to Studio">
         <pre className="raw">{json}</pre>
       </NativeDisclosure>
-      <Context record={c} current={initial.currentId} />
+      <Context record={c} current={initial.currentId} open={panel === 'context'} />
       <fieldset className="stack min-w-0" disabled={pending}>
         <Choice label="Export format" options={formats} value={format} set={choose} />
         <div className="row">
@@ -290,7 +299,7 @@ function Preview({ initial, back, save }: Props) {
             <Download />
             Export
           </Button>
-          <Button variant="outline" onClick={() => window.print()}>
+          <Button variant="outline" onClick={() => print()}>
             <Printer />
             Print / PDF
           </Button>
@@ -314,7 +323,7 @@ function Preview({ initial, back, save }: Props) {
                   async () =>
                     download(
                       'conversation.zip',
-                      await runJob<Blob>(
+                      await bundleFiles(
                         { type: 'bundle', items: [initial], media: true, format },
                         new AbortController().signal,
                       ),
@@ -327,7 +336,7 @@ function Preview({ initial, back, save }: Props) {
             </Button>
           </NativeDisclosure>
         )}
-        {import.meta.env.GOOGLE_DOCS && <GoogleDocs record={c} />}
+        {createDocument && <GoogleDocs record={c} create={createDocument} />}
         <KnowledgeCopy text={markdown} />
         <div className="row">
           <Button variant="outline" onClick={() => void action(() => save(initial), 'This copy is saved locally.')}>

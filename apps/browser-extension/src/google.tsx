@@ -6,7 +6,7 @@ import { writeConversation } from '@rezics/conversation-export';
 
 const endpoint = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
 
-async function createDocument(record: Conversation) {
+export async function createDocument(record: Conversation) {
   if (!(await chrome.permissions.request({ origins: ['https://www.googleapis.com/*'] })))
     throw new Error('Google site access was declined.');
   const { token } = await chrome.identity.getAuthToken({ interactive: true });
@@ -45,7 +45,7 @@ async function createDocument(record: Conversation) {
   return 'https://docs.google.com/document/d/' + result.id + '/edit';
 }
 
-export function GoogleDocs({ record }: { record: Conversation }) {
+export function GoogleDocs({ record, create }: { record: Conversation; create: typeof createDocument }) {
   const [busy, wait] = useState(false);
   const [link, show] = useState('');
   const [error, fail] = useState(false);
@@ -53,7 +53,7 @@ export function GoogleDocs({ record }: { record: Conversation }) {
     wait(true);
     fail(false);
     try {
-      show(await createDocument(record));
+      show(await create(record));
     } catch {
       fail(true);
     } finally {

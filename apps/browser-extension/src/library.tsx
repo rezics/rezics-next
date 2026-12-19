@@ -4,17 +4,18 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Archive, ArrowRight, ClipboardPaste, FileUp, HardDrive, RefreshCw, Search, Trash2 } from 'lucide-react';
-import type { ConversationFormat, ConversationImport, readConversations } from '@rezics/conversation-export';
-import { identify, listSaved, loadSaved, updateSaved, type Summary, type RecordItem } from './library-store';
-import { download, runJob } from './files';
+import type { ConversationFormat, ConversationImport } from '@rezics/conversation-export';
+import { identify, type Summary, type RecordItem } from './library-store';
+import { useConversations } from './conversation-services';
 import { formats } from './bundle';
 import { Check, Choice, Pager, Warnings, toggle } from './controls';
-import { Review } from './review';
+import { Review, type ReviewStart } from './review';
 import { WebLinks } from './providers';
 import { Compare } from './research';
 
-type Archive = Awaited<ReturnType<typeof readConversations>>;
-type Visit = { type: 'review'; item: ConversationImport } | { type: 'compare'; items: ConversationImport[] };
+type Visit =
+  | { type: 'review'; item: ConversationImport; start?: ReviewStart }
+  | { type: 'compare'; items: ConversationImport[] };
 const sources = {
   exchange: 'Question and answer',
   assistant: 'Answer only',
@@ -33,6 +34,13 @@ function ImportBox({
   const [provider, setProvider] = useState('ChatGPT');
   const [perplexity, mark] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const { selectFiles } = useConversations();
+  function choose(files?: File[]) {
+    if (busy || !input.current) return;
+    const source = perplexity ? 'perplexity' : undefined;
+    const selected = selectFiles(input.current, files, source);
+    if (selected) read(selected, source);
+  }
   function paste() {
     // Keep literal headings inside a pasted answer from creating new speakers.
     if (mode === 'structured') return read([new File([text], 'conversation.txt')]);
@@ -65,7 +73,7 @@ function ImportBox({
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
-          if (!busy) read(Array.from(e.dataTransfer.files), perplexity ? 'perplexity' : undefined);
+          choose(Array.from(e.dataTransfer.files));
         }}
       >
         <FileUp size={26} aria-hidden />
@@ -85,13 +93,13 @@ function ImportBox({
           onChange={(e) => {
             const files = Array.from(e.target.files ?? []);
             e.target.value = '';
-            read(files, perplexity ? 'perplexity' : undefined);
+            choose(files);
           }}
         />
         <Check checked={perplexity} set={mark}>
           Treat Markdown as a Perplexity answer
         </Check>
-        <Button onClick={() => input.current?.click()}>Choose files</Button>
+        <Button onClick={() => choose()}>Choose files</Button>
         <small>Processed on this device</small>
       </div>
       <NativeDisclosure
@@ -148,7 +156,8 @@ function ImportBox({
   );
 }
 
-export function Library() {
+export function Library({ initialVisit }: { initialVisit?: Visit }) {
+  const { listSaved, loadSaved, updateSaved, takeSavedId, readFiles, bundleFiles, download } = useConversations();
   const [local, setLocal] = useState<Summary[]>([]);
   const [session, setSession] = useState(new Map<string, RecordItem>());
   const [warnings, warn] = useState<string[]>([]);
@@ -159,7 +168,7 @@ export function Library() {
   const [query, search] = useState('');
   const [offset, page] = useState(0);
   const [selected, choose] = useState(new Set<string>());
-  const [visit, open] = useState<Visit>();
+  const [visit, open] = useState(initialVisit);
   const [format, setFormat] = useState<ConversationFormat>('json');
   const [media, include] = useState(false);
   useEffect(() => include(false), [selected]);
@@ -199,11 +208,8 @@ export function Library() {
   useEffect(() => {
     void act(async () => {
       await refresh();
-      const id = /^#saved=([a-f0-9]{64})$/.exec(location.hash)?.[1];
-      if (id) {
-        history.replaceState(null, '', location.pathname + location.search);
-        open({ type: 'review', item: await loadSaved(id) });
-      }
+      const id = takeSavedId();
+      if (id) open({ type: 'review', item: await loadSaved(id) });
     });
     return () => current.current?.abort();
   }, []);
@@ -232,7 +238,7 @@ export function Library() {
     if (!files.length) return;
     void act(async (signal) => {
       warn([]);
-      const data = await runJob<Archive>({ type: 'import', files, provider }, signal);
+      const data = await readFiles({ type: 'import', files, provider }, signal);
       if (pastedFrom && data.items.length === 1) data.items[0]!.conversation.source = pastedFrom + ' (pasted)';
       warn(data.warnings);
       if (!data.items.length) throw new Error('No supported conversations found. Check the export guide.');
@@ -261,7 +267,12 @@ export function Library() {
   }
   if (visit?.type === 'review')
     return (
-      <Review initial={visit.item} back={() => open(undefined)} save={async (item) => save([await identify(item)])} />
+      <Review
+        initial={visit.item}
+        start={visit.start}
+        back={() => open(undefined)}
+        save={async (item) => save([await identify(item)])}
+      />
     );
   if (visit?.type === 'compare')
     return (
@@ -348,7 +359,7 @@ export function Library() {
                         signal.throwIfAborted();
                         download(
                           'conversations.zip',
-                          await runJob<Blob>({ type: 'bundle', items, format, media }, signal),
+                          await bundleFiles({ type: 'bundle', items, format, media }, signal),
                         );
                       }, true)
                     }
