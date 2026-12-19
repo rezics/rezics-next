@@ -60,6 +60,7 @@ export function ReportsBulkControls({
   };
   const id = useId();
   const review = useRef<HTMLDivElement>(null);
+  const selectLoaded = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const focusIntent = useRef<FocusIntent | null>(null);
@@ -92,7 +93,7 @@ export function ReportsBulkControls({
   useEffect(() => {
     mounted.current = true;
     const ownerDocument =
-      trigger.current?.ownerDocument ?? review.current?.ownerDocument ?? results.current?.ownerDocument;
+      selectLoaded.current?.ownerDocument ?? review.current?.ownerDocument ?? results.current?.ownerDocument;
     const invalidate = () => {
       focusIntent.current = null;
     };
@@ -137,19 +138,22 @@ export function ReportsBulkControls({
       focusIntent.current = null;
     }
   }, [controller, snapshot.phase]);
+  const idle = snapshot.phase === 'selecting' && !snapshot.selected.length;
   return (
     <ContentItemFrame
       as="article"
       aria-labelledby={`${id}-title`}
-      className="min-w-0 max-w-full space-y-4 p-4 text-start leading-relaxed [overflow-wrap:anywhere] sm:p-6"
+      className={idle
+        ? 'flex min-w-0 flex-wrap items-center justify-between gap-2 py-2'
+        : 'min-w-0 max-w-full space-y-3 py-3 text-start leading-relaxed wrap-anywhere'}
     >
-      <ContentItemHeading id={`${id}-title`} level={2} className="text-lg font-semibold">
+      <ContentItemHeading id={`${id}-title`} level={2} className={idle ? 'text-sm font-medium' : 'text-lg font-semibold'}>
         {m.moderation_bulk_title()}
       </ContentItemHeading>
       <div className="flex min-w-0 flex-col gap-3">
         {snapshot.phase === 'selecting' ? (
           <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <p aria-live="polite" className="text-sm">
+            <p aria-live="polite" className={idle ? 'sr-only' : 'text-sm'}>
               {m.moderation_bulk_selected({ count: snapshot.selected.length })}
             </p>
             <div className="flex min-w-0 flex-wrap gap-2">
@@ -157,32 +161,39 @@ export function ReportsBulkControls({
                 type="button"
                 variant="outline"
                 className="ui-control text-start"
+                ref={selectLoaded}
                 onClick={controller.selectLoaded}
               >
                 {m.moderation_bulk_select_loaded()}
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="ui-control text-start"
-                disabled={!snapshot.selected.length}
-                onClick={controller.clear}
-              >
-                {m.moderation_bulk_clear()}
-              </Button>
-              <Button
-                ref={trigger}
-                type="button"
-                className="ui-control text-start"
-                disabled={!snapshot.selected.length}
-                onKeyDown={(event) => rememberKeyboardIntent(event, 'review')}
-                onClick={(event) => {
-                  acceptKeyboardIntent(event.currentTarget, 'review');
-                  controller.review();
-                }}
-              >
-                {m.moderation_bulk_review()}
-              </Button>
+              {!idle ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="ui-control text-start"
+                    onClick={(event) => {
+                      if (event.detail === 0 && event.currentTarget.ownerDocument.activeElement === event.currentTarget)
+                        selectLoaded.current?.focus();
+                      controller.clear();
+                    }}
+                  >
+                    {m.moderation_bulk_clear()}
+                  </Button>
+                  <Button
+                    ref={trigger}
+                    type="button"
+                    className="ui-control text-start"
+                    onKeyDown={(event) => rememberKeyboardIntent(event, 'review')}
+                    onClick={(event) => {
+                      acceptKeyboardIntent(event.currentTarget, 'review');
+                      controller.review();
+                    }}
+                  >
+                    {m.moderation_bulk_review()}
+                  </Button>
+                </>
+              ) : null}
             </div>
           </div>
         ) : snapshot.phase === 'review' ? (

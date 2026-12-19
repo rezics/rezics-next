@@ -107,8 +107,7 @@ test('Complete usable bulk moderation controls', async () => {
     );
     const article = host.querySelector('article')!;
     const select = button(host, m.moderation_bulk_select_loaded());
-    expect(button(host, m.moderation_bulk_clear()).disabled).toBe(true);
-    expect(button(host, m.moderation_bulk_review()).disabled).toBe(true);
+    expect([...article.querySelectorAll('button')]).toEqual([select]);
     expect(article.textContent).toContain(m.moderation_bulk_title());
     publicOnly(article);
     select.focus();
@@ -118,7 +117,7 @@ test('Complete usable bulk moderation controls', async () => {
     expect(host.ownerDocument.activeElement).toBe(button(host, m.moderation_bulk_clear()));
     await act(async () => user.keyboard(' '));
     expect(controller.getSnapshot().selected).toEqual([]);
-    select.focus();
+    expect(host.ownerDocument.activeElement).toBe(select);
     await act(async () => user.keyboard('{Enter}'));
     await act(async () => {
       await user.tab();
@@ -288,15 +287,13 @@ test('Localized selection and confirmation preserve the count without issuing co
       const controller = createReportsBulkAction(reports);
       await render(<Controls key={locale} controller={controller} onAction={onAction} />);
       const article = host.querySelector('article')!;
+      await act(async () => controller.selectLoaded());
       expect([...article.querySelectorAll('button')].map((node) => node.textContent)).toEqual([
         m.moderation_bulk_select_loaded(),
         m.moderation_bulk_clear(),
         m.moderation_bulk_review(),
       ]);
-      await act(async () => {
-        controller.selectLoaded();
-        controller.review();
-      });
+      await act(async () => controller.review());
       expect(article.querySelector('h3')?.textContent).toBe(m.moderation_bulk_confirmation({ count: 3 }));
       expect([...article.querySelectorAll('button')].map((node) => node.textContent)).toEqual([
         m.moderation_bulk_confirm({ count: 3 }),

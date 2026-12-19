@@ -1,4 +1,3 @@
-import { openPostPanel } from './support/post-inspection';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import type { WorkbenchCase } from '../src/moderation/workbench-queue/read';
@@ -74,6 +73,12 @@ afterAll(async () => {
   restoreDomGlobals();
 });
 
+async function inspectCase(host: Element, name: string) {
+  const { within } = await import('@testing-library/dom');
+  await act(async () => button(host, name)!.click());
+  return within(host.ownerDocument.body).findByRole('dialog', { name });
+}
+
 async function mount(node: React.ReactNode) {
   const host = document.createElement('main');
   document.body.replaceChildren(host);
@@ -119,7 +124,7 @@ test('submitted, resolved and appeal rows expose only the selected record in eac
   expect(appealLink.href).not.toContain('decision-1');
   expect(host.textContent).toContain(statement);
   expect(host.textContent).not.toContain('decision-1');
-  const panel = await openPostPanel(appealLink.closest('li')!, m.moderation_workbench_triage_details());
+  const panel = await inspectCase(appealLink.closest('li')!, m.moderation_workbench_triage_details());
   expect(panel.textContent).toContain('decision-1');
   expect(host.textContent?.split(statement)).toHaveLength(2);
   expect(host.textContent).not.toContain(m.moderation_reason_label());
@@ -131,20 +136,20 @@ test('inspecting details returns focus, and a new read identity retires the pane
     return <WorkbenchTriageCase item={item} identity={identity} locale="en" />;
   }
   const { host, root } = await mount(<App identity="queue:gen-1" />);
-  const inspect = host.querySelector<HTMLButtonElement>('[data-slot="content-action-trigger"]')!;
+  const inspect = button(host, m.moderation_workbench_triage_details())!;
   inspect.focus();
-  const panel = await openPostPanel(host, m.moderation_workbench_triage_details());
+  const panel = await inspectCase(host, m.moderation_workbench_triage_details());
   expect(panel.textContent).toContain(m.moderation_queue_details_report_id());
   expect(panel.querySelector('a')).toBeNull();
   const { within, waitFor } = await import('@testing-library/dom');
   await act(async () => within(panel).getByRole('button', { name: m.post_sections_close() }).click());
   await waitFor(() => expect(document.activeElement === inspect).toBe(true));
-  const reopened = await openPostPanel(host, m.moderation_workbench_triage_details());
+  const reopened = await inspectCase(host, m.moderation_workbench_triage_details());
   await act(async () => {
     root.render(<App identity="queue:gen-2" />);
   });
   expect(reopened.isConnected).toBe(false);
-  expect(host.querySelector('[data-slot="content-action-trigger"]')).not.toBeNull();
+  expect(button(host, m.moderation_workbench_triage_details())).toBeDefined();
 });
 
 test('empty and denied pages drop prior cases; invalid time and absent evidence stay honest', async () => {
