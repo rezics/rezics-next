@@ -29,7 +29,8 @@ export async function vaultPairing(request: Request, env: Partial<SessionEnv>) {
   try {
     const response = await fetch(new URL('/v1/login/approve', target), {
       method: 'POST',
-      redirect: 'error',
+      // Match the Website issuer transport. Never forward this server credential to a redirect.
+      redirect: 'manual',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + VAULT_PAIRING_SECRET },
       body: JSON.stringify({ code, account }),
       signal: AbortSignal.timeout(6000),

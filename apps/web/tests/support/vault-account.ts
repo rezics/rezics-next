@@ -83,6 +83,10 @@ export async function checkVaultAccount(
     expect((await submit('mistyped')).status).toBe(400);
     expect((await finish()).pending).toBe(true);
     const approved = await submit(code.toLowerCase().match(/.{4}/g)!.join('-'));
+    if (approved.status === 503) {
+      const pending = (await finish()).pending === true;
+      throw Error(pending ? 'Vault did not receive approval.' : 'Website lost the approval response.');
+    }
     expect(approved.status).toBe(200);
     expect((await approved.text()).includes('Device approved')).toBe(true);
     expect((await finish()).account).toBe(account);
