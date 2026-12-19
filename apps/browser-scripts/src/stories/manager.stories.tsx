@@ -1,0 +1,68 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
+import { ManagerPreview } from './manager-preview';
+
+const meta = {
+  title: 'Scripts/Manager',
+  component: ManagerPreview,
+  tags: ['api-owner'],
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'The Scripts manager uses the bundled release files and an in-memory catalogue. Chrome prompts, requests, file selection and handoffs are simulated. Import selects Tides companion. Source is only parsed and displayed.',
+      },
+    },
+  },
+} satisfies Meta<typeof ManagerPreview>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Catalogue: Story = { args: { visit: 'catalogue' } };
+export const Release: Story = { name: 'Review a bundled release', args: { visit: 'release' } };
+export const Installed: Story = { name: 'Installed with an update', args: { visit: 'installed' } };
+export const Upgrade: Story = { name: 'Compare versions and permissions', args: { visit: 'upgrade' } };
+
+export const Denied: Story = {
+  name: 'Site access declined',
+  args: { visit: 'denied' },
+  parameters: {
+    docs: {
+      description: {
+        story: 'The first request for the French site is denied. Try replacing the script again to grant access.',
+      },
+    },
+  },
+  async play({ canvas, userEvent }) {
+    await userEvent.click(await canvas.findByRole('checkbox', { name: /fr\.wikipedia\.org/ }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Replace and enable' }));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent('Site access was declined');
+    await expect(canvas.getByRole('link', { name: /1\.0\.0 · Installed/ })).toBeVisible();
+  },
+};
+
+export const Retry: Story = {
+  name: 'Registration failed with retry',
+  args: { visit: 'retry' },
+};
+export const Disabled: Story = { name: 'Disabled with site access retained', args: { visit: 'disabled' } };
+export const Paused: Story = { name: 'Chrome user scripts unavailable', args: { visit: 'paused' } };
+export const Empty: Story = { name: 'No installations yet', args: { visit: 'empty' } };
+export const Community: Story = {
+  name: 'Community release evidence',
+  args: { visit: 'community' },
+  async play({ canvas, userEvent }) {
+    const search = await canvas.findByRole('textbox', { name: 'Package release name or ID' });
+    await waitFor(() => expect(search).toBeEnabled());
+    await userEvent.type(search, 'Tides');
+    await userEvent.click(canvas.getByRole('button', { name: 'Search REZICS' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review file evidence' }));
+    await expect(await canvas.findByRole('heading', { name: /Tides companion/ })).toBeVisible();
+  },
+};
+
+export const Editor: Story = { name: 'New script in the editor', args: { visit: 'editor' } };
+export const Requests: Story = { name: 'Review pending requests', args: { visit: 'requests' } };
+export const SDK: Story = { name: 'Offline SDK reference', args: { visit: 'sdk' } };

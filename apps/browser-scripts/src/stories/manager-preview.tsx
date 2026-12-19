@@ -1,0 +1,190 @@
+import { type MouseEvent, useState } from 'react';
+import { proposal, type Request, type ReviewAction } from '@rezics/browser-sdk';
+import classics from '../../../../fixtures/literature/classics.json';
+import { useRecord } from '../../../browser-extension/src/stories/record';
+import { editCatalogue, type Catalogue } from '../catalogue';
+import { examples } from '../examples';
+import { fileDigest, readRelease, sameRelease, starter, type Release } from '../release';
+import { href } from '../review';
+import { ScriptsManager } from '../scripts-manager';
+import type { ManagerEvents, ManagerServices } from '../services';
+
+const novel = classics.works.find((work) => work.key === 'ulysses')!;
+const reading = examples.find((row) => row.name === 'Reading time' && row.version === '1.0.0')!;
+const upgrade = examples.find((row) => row.name === 'Reading time' && row.version === '1.1.0')!;
+const books = examples.find((row) => row.name === 'Book finder')!;
+const notebook = examples.find((row) => row.name === 'Quotation notebook')!;
+const transcript = examples.find((row) => row.name === 'Transcript reader')!;
+const lookup = readRelease(starter.replace('My reading tool', 'Selected title search'));
+const community = readRelease(
+  starter
+    .replace('My reading tool', 'Tides companion')
+    .replace('@namespace local', '@namespace coast.example\n// @author Mira Lee\n// @license MIT')
+    .replace('https://example.org', 'https://tides.example.org'),
+);
+const publicId = '6c524b78-97e7-4000-830d-000000001200';
+
+const paths = {
+  catalogue: '#catalogue',
+  release: href('catalogue', transcript),
+  installed: href('installed', reading),
+  upgrade: href('catalogue', upgrade),
+  denied: href('catalogue', upgrade),
+  retry: href('installed', reading),
+  disabled: href('installed', transcript),
+  paused: href('installed', reading),
+  empty: '#installed',
+  community: '#community',
+  editor: '#editor',
+  requests: '#requests',
+  sdk: '#sdk',
+};
+type Visit = keyof typeof paths;
+
+function catalogue(visit: Visit) {
+  let book: Catalogue = { releases: examples, revision: 'initial', installed: [] };
+  if (visit === 'empty') return book;
+  book = editCatalogue(book, { type: 'save', source: lookup.source });
+  for (const release of [reading, books, notebook, lookup]) {
+    book = editCatalogue(book, { type: 'apply', release, enabled: true, sites: release.sites });
+  }
+  if (visit === 'disabled') {
+    book = editCatalogue(book, { type: 'apply', release: transcript, enabled: false, sites: transcript.sites });
+  }
+  return book;
+}
+
+function requests(book: Catalogue): Request[] {
+  if (!book.installed.length) return [];
+  function from(release: Release, action: ReviewAction, text: string): Request {
+    const entry = book.installed.find((row) => sameRelease(row, release))!;
+    return {
+      ...proposal(action, text),
+      name: release.name,
+      version: release.version,
+      origin: new URL(release === notebook ? novel.source : entry.sites[0]!).origin,
+      installation: entry.channel,
+      id: action,
+    };
+  }
+  const source = '\n\n' + novel.title.en + ' · ' + novel.author.label.en + '\n' + novel.source;
+  return [
+    from(books, 'RZ.library', novel.title.en),
+    from(
+      notebook,
+      'RZ.notes',
+      'Stately, plump Buck Mulligan came from the stairhead, bearing a bowl of lather on which a mirror and a razor lay crossed.' +
+        source,
+    ),
+    from(lookup, 'RZ.subjects.search', 'Tides'),
+    from(
+      notebook,
+      'RZ.export',
+      'A yellow dressinggown, ungirdled, was sustained gently behind him on the mild morning air.' + source,
+    ),
+  ];
+}
+
+function preview(visit: Visit, record: (message: string) => void): ManagerServices {
+  let book = catalogue(visit);
+  let inbox = requests(book);
+  let path = paths[visit];
+  let deny = visit === 'denied';
+  let failed = visit === 'retry' ? [reading.packageId] : [];
+  let events: ManagerEvents | undefined;
+
+  return {
+    path: () => path,
+    navigate(next) {
+      path = next;
+      events?.navigate(next);
+    },
+    subscribe(listener) {
+      events = listener;
+      listener.inbox(inbox);
+      return () => {
+        events = undefined;
+      };
+    },
+    protectDraft: () => () => {},
+    async command(command) {
+      if (command.type === 'edit') {
+        if (command.revision !== book.revision) throw new Error('Refresh and review this release again.');
+        book = editCatalogue(book, command.edit);
+        inbox = inbox.filter((item) => book.installed.some((entry) => entry.channel === item.installation));
+      }
+      if (command.type === 'dismiss') inbox = inbox.filter((item) => item.id !== command.id);
+      if (command.type !== 'load') events?.inbox(inbox);
+      const state = { book, available: visit !== 'paused', failed };
+      // Duplicate mount reads see the same registration failure. A later retry succeeds.
+      if (failed.length)
+        queueMicrotask(() => {
+          failed = [];
+        });
+      return state;
+    },
+    async requestSites(origins) {
+      if (deny) {
+        deny = false;
+        return false;
+      }
+      record('Granted access to ' + origins.join(', '));
+      return true;
+    },
+    async search(term) {
+      const label = community.name + ' ' + community.version;
+      return {
+        subjects: label.toLowerCase().includes(term.toLowerCase())
+          ? [{ type: 'rezics:PackageRelease', id: publicId, labels: { en: label } }]
+          : [],
+      };
+    },
+    async inspect(id) {
+      if (id !== publicId) throw new Error('Public record unavailable.');
+      const bytes = new TextEncoder().encode(community.source);
+      return {
+        id,
+        revision: 3,
+        packageId: '73a651e5-1252-47ab-92ed-9afbb7b61200',
+        name: community.name,
+        version: community.version,
+        sources: [
+          {
+            file: '3bf4f542-7552-43e3-b937-2424a6241200',
+            url: 'https://coast.example/tides/1.0.0/tides.user.js',
+            size: bytes.length,
+            sha256: await fileDigest(bytes),
+          },
+        ],
+      };
+    },
+    async chooseFile() {
+      record('Selected tides.user.js');
+      return new File([community.source], 'tides.user.js');
+    },
+    download: (name) => record('Downloaded ' + name),
+    copy: async (text) => record('Copied ' + text.length + ' characters'),
+    open: async (url) => record('Opened ' + url),
+  };
+}
+
+function Session({ visit }: { visit: Visit }) {
+  const record = useRecord();
+  const [services] = useState(() => preview(visit, record));
+  function route(event: MouseEvent) {
+    const path = event.target instanceof Element && event.target.closest('a')?.getAttribute('href');
+    if (path && path.startsWith('#')) {
+      event.preventDefault();
+      services.navigate(path);
+    }
+  }
+  return (
+    <div onClick={route} onAuxClick={route}>
+      <ScriptsManager services={services} />
+    </div>
+  );
+}
+
+export function ManagerPreview({ visit }: { visit: Visit }) {
+  return <Session key={visit} visit={visit} />;
+}

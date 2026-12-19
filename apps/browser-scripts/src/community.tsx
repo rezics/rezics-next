@@ -3,29 +3,13 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { classifyArtifactSource } from '@rezics/distribution/artifacts';
 import { fileLimit, matchFile } from './release';
+import { useManagerServices, type ManagerServices, type Receipt } from './services';
 
 const web = 'https://rezics.com';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-type Source = { file: string; url: string; size: number; sha256: string };
-type Receipt = { id: string; revision: number; name: string; packageId: string; version: string; sources: Source[] };
 
-async function read(path: string, params: Record<string, string>) {
-  const permission = { origins: [web + '/*'] };
-  if (!(await chrome.permissions.request(permission))) throw new Error('REZICS access declined.');
-  const response = await fetch(web + path + '?' + new URLSearchParams(params), {
-    signal: AbortSignal.timeout(15000),
-    cache: 'no-store',
-    credentials: 'omit',
-    redirect: 'error',
-    referrerPolicy: 'no-referrer',
-  });
-  if (!response.ok || !(await chrome.permissions.contains(permission)))
-    throw new Error('Public record unavailable. Check the release and file evidence on REZICS.');
-  return response.json();
-}
-
-async function inspect(id: string): Promise<Receipt> {
-  const data: Receipt = await read('/api/connect/script-release', { id });
+async function inspect(services: ManagerServices, id: string): Promise<Receipt> {
+  const data = await services.inspect(id);
   if (
     data.id !== id ||
     !uuid.test(data.packageId) ||
@@ -50,6 +34,7 @@ async function inspect(id: string): Promise<Receipt> {
 }
 
 export function Community({ busy, accept }: { busy: boolean; accept: (source: string) => Promise<void> }) {
+  const services = useManagerServices();
   const [term, edit] = useState('');
   const [rows, set] = useState<{ id: string; label: string }[]>();
   const [receipt, show] = useState<Receipt>();
@@ -71,13 +56,8 @@ export function Community({ busy, accept }: { busy: boolean; accept: (source: st
     const q = term.trim();
     set(undefined);
     show(undefined);
-    if (uuid.test(q)) return show(await inspect(q));
-    const { subjects } = await read('/api/search/suggestions', {
-      q,
-      locale: 'en',
-      limit: '8',
-      filter: JSON.stringify({ type: { in: ['rezics:PackageRelease'] } }),
-    });
+    if (uuid.test(q)) return show(await inspect(services, q));
+    const { subjects } = await services.search(q);
     if (!Array.isArray(subjects) || subjects.length > 8) throw new Error('Invalid search results.');
     set(
       subjects.flatMap((item) =>
@@ -137,7 +117,7 @@ export function Community({ busy, accept }: { busy: boolean; accept: (source: st
             onClick={() =>
               void run(async () => {
                 show(undefined);
-                show(await inspect(row.id));
+                show(await inspect(services, row.id));
               })
             }
           >
@@ -170,27 +150,24 @@ export function Community({ busy, accept }: { busy: boolean; accept: (source: st
               <p className="break-all">
                 {s.size} bytes · SHA-256 {s.sha256}
               </p>
-              <label>
-                Verify a downloaded file and add to the local catalogue
-                <Input
-                  type="file"
-                  accept=".user.js"
-                  disabled={disabled}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = '';
-                    if (file)
-                      void run(async () => {
-                        const latest = await inspect(receipt.id);
-                        if (JSON.stringify(latest) !== JSON.stringify(receipt)) {
-                          show(undefined);
-                          throw new Error('Release evidence changed. Inspect it again.');
-                        }
-                        await accept(await matchFile(file, s, receipt.version));
-                      });
-                  }}
-                />
-              </label>
+              <Button
+                variant="outline"
+                disabled={disabled}
+                onClick={() =>
+                  void run(async () => {
+                    const file = await services.chooseFile('.user.js');
+                    if (!file) return;
+                    const latest = await inspect(services, receipt.id);
+                    if (JSON.stringify(latest) !== JSON.stringify(receipt)) {
+                      show(undefined);
+                      throw new Error('Release evidence changed. Inspect it again.');
+                    }
+                    await accept(await matchFile(file, s, receipt.version));
+                  })
+                }
+              >
+                Verify and add downloaded file
+              </Button>
             </div>
           ))}
         </section>

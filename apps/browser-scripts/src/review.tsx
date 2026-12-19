@@ -20,8 +20,8 @@ import { Switch } from '@rezics/ui/shadcn/switch';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { bundledNamespace, latest, sameRelease, type Release } from './release';
 import type { ManagerState, Edit } from './catalogue';
-import { download } from './download';
 import { Distribution } from './distribution';
+import { useManagerServices } from './services';
 
 export function href(page: string, release: Release) {
   return '#' + page + '/' + encodeURIComponent(release.packageId) + '/' + release.version;
@@ -110,6 +110,7 @@ function Remove({
 }
 
 export function Review({ state, release, submit, busy, edit }: ReviewProps) {
+  const { download } = useManagerServices();
   const { book, available, failed } = state;
   const versions = book.releases
     .filter((row) => row.packageId === release.packageId)
