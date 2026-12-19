@@ -2,7 +2,8 @@
 
 A separate, local extension for people who want to change one site. Install a reviewed release from
 the bundled catalogue or exchange a single UTF-8 `.user.js` file. The toolbar opens the manager.
-There is no account, online registry, automatic download or automatic script upgrade.
+Local use needs no account. **Community** can search public REZICS releases on request.
+Scripts never downloads or upgrades script code automatically.
 
 ## Scope and cost
 
@@ -49,6 +50,15 @@ Reopen the manager after changing the toggle. Reload the extension if Chrome sti
    Web's existing contribution flow. No source upload, sign-in or publication happens in Scripts.
    A local digest helps compare files. Check publisher identity and licensing independently.
 
+6. In **Community**, enter a Package Release title or exact ID. Review its evidence and follow the
+   publisher link to obtain the file. Select the downloaded file on that row. Scripts rechecks the
+   public release, verifies the length, SHA-256 and version, and adds the source for local review.
+   A match establishes byte identity. Inspect the source before installation. Community sends a
+   query or exact ID only to `https://rezics.com`, without cookies. A standalone release needs a
+   numeric three-part version, one Package parent, no required dependencies and a complete HTTPS
+   `.user.js` location up to 64 KiB on the release or a linked MediaObject. An absent or changed
+   record requires a fresh selection.
+
 Use **SDK** for offline help or the [SDK reference](../../packages/browser-sdk/README.md).
 The extension badge counts pending downloads, searches, Library lookups and note transfers. Open
 **Requests** to review or dismiss each one. Finishing a Library save or note belongs to Web.
@@ -59,7 +69,7 @@ The extension requests Chrome's [userScripts API](https://developer.chrome.com/d
 and storage. The manifest allows [optional HTTPS host requests](https://developer.chrome.com/docs/extensions/reference/api/permissions).
 Only a manager click can request one or more literal approved hosts. Chrome permissions cover whole hosts.
 The runner accepts only the standard HTTPS port and rejects REZICS hosts. It never requests cookies,
-all-tab access, privileged networking, external messaging or a connection to Connect or Vault.
+all-tab access, arbitrary cross-site requests, external messaging or a connection to Connect or Vault.
 
 The worker serializes writes and rejects stale catalogue revisions. It saves the updated decision before
 synchronizing registrations. A stale loader cannot launch code. Lost site access or a superseded release

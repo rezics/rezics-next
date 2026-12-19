@@ -1,3 +1,4 @@
+import { Community } from './community';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CircleCheck, CodeXml, FileUp, Plus, RefreshCw } from 'lucide-react';
@@ -12,7 +13,7 @@ import { Review, href } from './review';
 import { Editor, Guide, Inbox } from './tools';
 import './styles.css';
 
-const pages = ['catalogue', 'installed', 'requests', 'sdk'];
+const pages = ['catalogue', 'community', 'installed', 'requests', 'sdk'];
 const here = () => location.hash || '#catalogue';
 
 async function command(payload: ManagerCommand): Promise<ManagerState> {
@@ -221,7 +222,9 @@ function App() {
             {notice}
           </div>
         )}
-        {page === 'sdk' ? (
+        {page === 'community' ? (
+          <Community busy={busy || !state} accept={(source) => apply({ type: 'save', source })} />
+        ) : page === 'sdk' ? (
           <div className="narrow">
             <Guide />
           </div>

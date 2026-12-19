@@ -1,0 +1,314 @@
+@import '@rezics/ui/styles.css';
+@source '../../../packages/ui/src/shadcn/button.tsx';
+@source '../../../packages/ui/src/shadcn/native-select.tsx';
+@source '../../../packages/ui/src/shadcn/input.tsx';
+@source '../../../packages/ui/src/shadcn/textarea.tsx';
+@source '../../../packages/ui/src/components/native-checkbox.tsx';
+@source '../../../packages/ui/src/patterns/native-disclosure.tsx';
+
+:root {
+  --ink: #172d32;
+  --muted: #51676d;
+  --line: #d4e0df;
+  --accent: #006d61;
+  --surface: #fff;
+  --paper: #f6f9f8;
+  --wash: #e7f3ef;
+  --warn: #fff4d9;
+  --warning-text: #77480a;
+  --error: #a62634;
+  --foreground: var(--ink);
+  --background: var(--surface);
+  --primary: var(--accent);
+  --primary-foreground: var(--surface);
+  --input: var(--line);
+  --border: var(--line);
+  --muted-foreground: var(--muted);
+  --ring: var(--accent);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #edf6f4;
+    --muted: #a6bdbb;
+    --line: #395050;
+    --accent: #78dac3;
+    --surface: #132322;
+    --paper: #101c1b;
+    --wash: #203f3a;
+    --warn: #3b301c;
+    --warning-text: #f8d28a;
+    --error: #ffabb5;
+  }
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    14px/1.55 'Manrope Variable',
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.shell {
+  max-width: 900px;
+  min-height: 100vh;
+  margin: auto;
+  background: var(--surface);
+  box-shadow: 0 0 40px #1232;
+}
+.mast,
+.modes,
+.row,
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mast {
+  padding: 14px 18px 10px;
+  font-size: 16px;
+  letter-spacing: -0.04em;
+}
+.mast strong {
+  font-weight: 800;
+}
+.mast strong span {
+  font-weight: 550;
+  color: var(--muted);
+}
+.modes {
+  border-bottom: 1px solid var(--line);
+  padding: 0 12px 10px;
+  gap: 4px;
+  justify-content: space-between;
+}
+.modes button {
+  flex: 1;
+  padding: 0 6px;
+}
+.modes [aria-pressed='true'],
+.shell button[data-slot='button'][aria-pressed='true'] {
+  background: var(--wash);
+  color: var(--accent);
+}
+.shell button[data-slot='button'] {
+  cursor: pointer;
+  font-weight: 650;
+}
+.shell button:disabled {
+  cursor: default;
+}
+.shell button svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.shell button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.shell main {
+  padding: 20px clamp(14px, 4vw, 34px) 38px;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+[hidden] {
+  display: none !important;
+}
+.shell h1,
+.shell h2,
+.shell h3 {
+  line-height: 1.35;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+.shell h1 {
+  font-size: 21px;
+}
+.shell h2 {
+  font-size: 17px;
+}
+.shell h3 {
+  font-size: 15px;
+}
+.shell p,
+.shell small {
+  color: var(--muted);
+}
+.shell small {
+  display: block;
+  font-size: 12px;
+}
+.shell a {
+  color: var(--accent);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.shell pre {
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.shell .raw {
+  font: 12px/1.6 monospace;
+  max-height: 50vh;
+  overflow: auto;
+}
+.shell .notice,
+.shell [role='alert'] {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--warn);
+  color: var(--warning-text);
+}
+.shell .notice p {
+  color: inherit;
+}
+.shell [role='alert'] {
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 8%, var(--surface));
+}
+.shell [role='status']:not(.notice) {
+  color: var(--accent);
+}
+.shell [role='status']:empty {
+  display: none;
+}
+.drop,
+.box {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+.drop {
+  padding: 24px 14px;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+  border-style: dashed;
+  background: var(--wash);
+}
+.drop > svg {
+  color: var(--accent);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 650;
+}
+.field textarea,
+.field input,
+.field select {
+  font-weight: 450;
+}
+.shell input:not([type='checkbox']),
+.shell textarea,
+.shell select {
+  background: var(--surface);
+  font-size: 14px;
+}
+.shell [data-slot='native-select-wrapper'] {
+  max-width: 100%;
+}
+.shell label.check {
+  flex-wrap: nowrap;
+  cursor: pointer;
+  min-height: 28px;
+}
+.shell [data-slot='button']:not(.entry) {
+  white-space: normal;
+  min-height: 30px;
+  height: auto;
+  padding-block: 6px;
+  line-height: 1.4;
+}
+.search {
+  position: relative;
+}
+.search svg {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  color: var(--muted);
+}
+.search input {
+  padding-left: 36px;
+}
+.listing {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.listing .entry {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  height: auto;
+  min-width: 0;
+  white-space: normal;
+  border-radius: 10px;
+  padding: 10px;
+}
+.entry small {
+  margin-top: 4px;
+}
+.transcript {
+  max-height: 55vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overscroll-behavior: contain;
+}
+.transcript article {
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.transcript article:last-child {
+  border: 0;
+}
+.transcript article:nth-child(even) {
+  background: var(--paper);
+}
+.transcript pre {
+  max-height: 35vh;
+  overflow: auto;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+}
+.print-copy {
+  display: none;
+}
+@media print {
+  .shell header,
+  .shell nav,
+  .shell main > .stack > *:not(.print-copy) {
+    display: none !important;
+  }
+  .shell,
+  .shell main {
+    padding: 0;
+    box-shadow: none;
+    background: white;
+    color: black;
+  }
+  .print-copy {
+    display: block;
+  }
+}

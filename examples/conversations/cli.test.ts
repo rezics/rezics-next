@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { conversationAgent } from '@rezics/client/conversation-agent';
 import { mcpSession } from './cli.ts';
 
-test('the local stdio session advertises only import and accepts inline data after initialization', async () => {
+test('the local stdio session advertises only local operations and accepts inline data after initialization', async () => {
   const handle = mcpSession(conversationAgent());
   const rpc = (method: string, params: object = {}, id?: number) =>
     handle(Buffer.from(JSON.stringify({ jsonrpc: '2.0', id, method, params })));
@@ -14,7 +14,9 @@ test('the local stdio session advertises only import and accepts inline data aft
   );
   await rpc('notifications/initialized');
   expect(await rpc('tools/list', {}, 3)).toMatchObject({
-    result: { tools: [{ name: 'conversation_import' }, { name: 'conversation_project' }] },
+    result: {
+      tools: [{ name: 'conversation_import' }, { name: 'conversation_project' }, { name: 'conversation_export' }],
+    },
   });
   expect(await rpc('tools/call', { name: 'conversation_publish' }, 4)).toMatchObject({ error: { code: -32602 } });
   expect(await rpc('tools/call', { name: 'conversation_import', arguments: { path: 'local-file' } }, 5)).toMatchObject({

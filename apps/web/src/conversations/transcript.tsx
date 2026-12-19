@@ -1,3 +1,4 @@
+import type { ConversationFormat } from '@rezics/conversation-export';
 import { downloadConversation } from './download';
 import { documentTextWithoutSpoilers } from '@rezics/document';
 import {
@@ -25,11 +26,25 @@ type Actions = (message: ConversationMessage, index: number) => ReactNode;
 const windowSize = 40;
 
 export function ExportConversation({ conversation }: { conversation: Conversation }) {
+  const [format, setFormat] = useState<ConversationFormat>('json');
   return (
-    <Button type="button" variant="outline" onClick={() => downloadConversation(conversation)}>
-      <Download aria-hidden="true" />
-      {m.conversation_export()}
-    </Button>
+    <div className={row}>
+      <NativeSelect
+        value={format}
+        aria-label={m.conversation_format()}
+        onChange={(e) => setFormat(e.target.value as ConversationFormat)}
+      >
+        {['json', 'md', 'html', 'txt', 'jsonl', 'docx'].map((value) => (
+          <NativeSelectOption key={value} value={value}>
+            {value === 'md' ? 'Markdown' : value.toUpperCase()}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      <Button type="button" variant="outline" onClick={() => downloadConversation(conversation, format)}>
+        <Download aria-hidden="true" />
+        {m.conversation_download()}
+      </Button>
+    </div>
   );
 }
 

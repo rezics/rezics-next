@@ -11,6 +11,6 @@
   "action": { "default_icon": "mark.png", "default_title": "Open REZICS Scripts" },
   "options_page": "index.html",
   "content_security_policy": {
-    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; connect-src 'none'; base-uri 'none'"
+    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; connect-src https://rezics.com; base-uri 'none'"
   }
 }

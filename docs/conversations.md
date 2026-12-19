@@ -15,7 +15,8 @@ this message continues. Two answers to the same question can share a parent. A g
 points at a particular earlier message without changing that history. `addressedTo` names participants.
 Neither a mention nor a speaker label grants account authority.
 
-Import one selected exchange at a time. Review warnings when a source omits the model, hides turns or
+[Connect and Studio](browser.md) can open an archive on the device. Select one exchange at a time
+for the native importer. The current branch hint and local media live outside the portable record. Review warnings when a source omits the model, hides turns or
 contains unsupported media. Imported text can contain instructions, names and private data. Treat it
 as source material. Keep hidden reasoning and raw tool payloads out of the record. Use text activity
 summaries and explicit HTTP(S) references or attachment links where appropriate. Imports do not fetch

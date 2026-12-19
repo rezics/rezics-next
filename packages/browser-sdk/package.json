@@ -6,5 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./world.js": "./src/world.js"
+  },
+  "scripts": {
+    "check": "oxfmt --check . && bun check --no-script -p tsconfig.json"
   }
 }

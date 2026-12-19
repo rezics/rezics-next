@@ -123,3 +123,14 @@ RZ.ui.button("Find in REZICS", async () => {
   GM.notification("Review the search in REZICS Scripts.");
 });
 `;
+
+export async function matchFile(file: File, expected: { size: number; sha256: string }, version: string) {
+  if (file.size !== expected.size || file.size > fileLimit) throw new Error('File length differs from this release.');
+  const bytes = await file.arrayBuffer();
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  const digest = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  if (digest !== expected.sha256) throw new Error('This file differs from the selected catalogue record.');
+  const source = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  if (readRelease(source).version !== version) throw new Error('Version differs from the selected release.');
+  return source;
+}

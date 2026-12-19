@@ -89,3 +89,14 @@ test('handoffs send a search as text and keep note contents and export data out 
   expect(destination(proposal('RZ.export', text))).toBeNull();
   expect(() => proposal('RZ.subjects.search', { url: text })).toThrow();
 });
+
+test('a matching version and length cannot substitute different bytes for a community release', async () => {
+  const { matchFile } = await import('../src/release');
+  const file = new File([starter], 'reader.user.js');
+  const sha256 = new Bun.CryptoHasher('sha256').update(starter).digest('hex');
+  const expected = { size: file.size, sha256 };
+  expect(await matchFile(file, expected, '1.0.0')).toBe(starter);
+  const other = new File([starter.replace('1.0.0', '1.0.1')], file.name);
+  await expect(matchFile(other, expected, '1.0.1')).rejects.toThrow('differs');
+  await expect(matchFile(file, expected, '1.0.1')).rejects.toThrow('Version');
+});

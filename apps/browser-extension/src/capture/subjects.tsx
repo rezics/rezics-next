@@ -1,3 +1,4 @@
+import { Discussions } from '../discussions';
 import { useEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -105,7 +106,7 @@ export function Open({ href, children }: { href: string; children: string }) {
   );
 }
 
-function Destinations({ origin, id }: { origin: string; id: string }) {
+function Destinations({ origin, id, clip }: { origin: string; id: string; clip?: SavedClip }) {
   const [realm, setRealm] = useState('');
   const realmId = resource(realm, origin, 'realms');
   const place = !realm.trim()
@@ -146,6 +147,9 @@ function Destinations({ origin, id }: { origin: string; id: string }) {
               </p>
             )}
           </div>
+          {place && publicationId.test(id) && (
+            <Discussions key={id + place} web={origin} subject={id} place={place} clip={clip} />
+          )}
         </div>
       </details>
       <p className="clip-subtle">
@@ -218,7 +222,7 @@ export function Subjects({
           </Button>
         </div>
         <p className="clip-subtle">{matches.find((item) => item.id === chosen)?.label ?? chosen}</p>
-        <Destinations origin={webOrigin} id={chosen} />
+        <Destinations origin={webOrigin} id={chosen} clip={clip} />
       </section>
     );
 

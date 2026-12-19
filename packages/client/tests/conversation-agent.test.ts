@@ -14,7 +14,11 @@ test('agent publication requires the publisher grant, exact review, explicit per
     }) as typeof fetch,
   };
   const local = conversationAgent();
-  expect(local.tools.map((tool) => tool.name)).toEqual(['conversation_import', 'conversation_project']);
+  expect(local.tools.map((tool) => tool.name)).toEqual([
+    'conversation_import',
+    'conversation_project',
+    'conversation_export',
+  ]);
   const source = '## User\nQuestion\n## Assistant\nAnswer';
   expect(await local.call('conversation_import', { source })).toMatchObject({
     conversation: { title: 'Conversation' },
@@ -31,6 +35,9 @@ test('agent publication requires the publisher grant, exact review, explicit per
   });
   expect(JSON.stringify(localExcerpt)).not.toContain('Answer');
   expect(localExcerpt).toMatchObject({ conversation: { excerpt: true } });
+  const copy = await local.call('conversation_export', { ...(localExcerpt as object), format: 'md' });
+  expect(JSON.stringify(copy)).toContain('Question');
+  expect(JSON.stringify(copy)).not.toContain('Answer');
   const input = {
     ...selected,
     key: crypto.randomUUID(),

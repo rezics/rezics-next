@@ -1,0 +1,107 @@
+# REZICS in the browser
+
+**Connect** brings a conversation, passage or external work into a reader's research.
+**Scripts** lets a reader choose code for individual sites. Install either extension on its own.
+[Vault](vault.md) keeps separate storage, grants, runtime and credentials. These Chromium clients
+do not share account authority. [Goal and acceptance](goals/browser.md)
+
+## Install
+
+Use Chrome 138 or newer. From the repository root run the following commands.
+
+```sh
+bun install --frozen-lockfile
+bun run browser:package
+```
+
+Open `chrome://extensions`, enable developer mode and choose **Load unpacked**. Select
+`apps/browser-extension/dist` for Connect and `apps/browser-scripts/dist` for Scripts.
+The same files are packaged separately under `.temp/browser-packages/`. Extract each ZIP to its
+own permanent folder before loading it. Keep the same extension ID and profile across updates.
+Back up important data first. Removing a client or clearing its profile can remove local work.
+
+The toolbar or Alt+Shift+R opens Connect beside a page. Expand opens the saved conversation
+workspace in a separate tab. The tab does not inherit unsaved data. Scripts opens its own manager.
+Enable **Allow User Scripts** only for Scripts, then review and enable individual releases.
+The [script guide](../apps/browser-scripts/README.md) covers community releases, updates and revocation.
+
+## Bring a conversation
+
+1. Export from the provider. For ChatGPT use Data controls. For Gemini use Google Takeout,
+   deselect all and choose **My Activity → Gemini Apps**. The Gemini category alone exports Gems.
+   No provider session is needed to open an existing export. You can also paste one question
+   and answer, one answer alone, or speaker Markdown. Use the Perplexity option for an answer file.
+2. Drop files into Connect. The [archive reader](../packages/conversation-export/README.md) reads
+   only bounded local data. It reports incomplete imports and does not fetch linked media. Select
+   one item for review or filter by title or source. Complete imports are temporary until you
+   choose **Keep locally**. Reopening the same record with the same branch and media skips duplicates.
+   Different snapshots remain independent. Local data is readable by anyone using the browser profile.
+3. Open an item. Choose the entire record, a branch through a particular message, one answer
+   and its parent, a single message or individual checkboxes. The message search only filters
+   the list. Inspect the export title, toggle speaker and metadata options, replace literal text
+   and review the resulting copy. Anonymous mode uses [Conversation projection](conversations.md).
+   A typed name, URL, unique model label or topic can still identify a person.
+4. Export the copy as native JSON, JSON Lines, Markdown, plain text, offline HTML or DOCX.
+   **Print / PDF** prints the complete Markdown copy through the browser print dialog.
+   Keep the native format for future work. Original media requires a separate ZIP action.
+   It can contain personal metadata and is excluded after redaction or anonymization.
+   Batch export uses complete selected records. To bundle excerpts, save and select the
+   individual reviewed copies first. Unavailable data cannot be recovered by switching formats.
+5. **Open in Studio** requests access to the configured Web origin. After confirmation Connect
+   opens the new conversation form, checks the exact URL, and passes the reviewed JSON to that
+   document's empty import control. A sign-in redirect stops delivery. Sign in and retry, or
+   import the saved JSON manually. Check the working copy before saving it privately. The
+   original archive, media files and private branch history stay on the device. Only Studio
+   offers publication, with a fresh preview and permission confirmation.
+
+Studio also reads local archives directly, selecting one exchange at a time. The same text
+writers are available to [CLI and MCP hosts](../examples/conversations/README.md).
+
+## Compare and continue
+
+Select two local records and **Compare**, or compare two messages within a reviewed copy.
+Choose the exact answers. Inspect each prompt, record an assessment and export Markdown or
+prepare an edited Conversation with independent parent chains. Identical words alone cannot
+establish a shared history. A review remains a human observation.
+
+Use **Continue in another AI** to choose a starting message and a text budget. Earlier AI
+answers are opt-in. Inspect the context and copy it into the other application yourself.
+Connect never invokes a model or runs instructions found in a transcript. Copying to Knowledge
+creates ordinary text. For a durable citation, publish the permitted excerpt in Studio and
+use the pinned message or passage link from the public reader.
+
+## Clip the web and return
+
+Open Connect on the intended page. Preview a selection, article, citation or site template.
+Check the source URL, quote and proposed metadata. A saved clip and its annotation are private
+to this browser profile. Markdown shares the note only on request. **Find passage** rechecks
+the address and quote. Context helps distinguish repeated passages. Ambiguity leaves the page
+unchanged. See [capture and templates](../packages/web-clipper/README.md).
+
+Identify works by external IDs, title or selected text. Only a deliberate lookup sends the
+chosen query. Confirm the Subject and edition before following a link to Library, Knowledge,
+the general forum or a Realm. The destination applies its own access rules. Choose **Read
+public discussions** to read one anonymous Subject page at a time. A short quotation followed
+by its source address can offer **Find quoted passage**. Matching happens on the device. The
+server receives the Subject, publication place and optional cursor. It never needs the visited URL.
+Review a proposed opening before pasting it into a discussion. A public post can reveal the URL.
+Long, changed or concealed quotations may not match the public preview.
+
+## Permissions and service configuration
+
+Connect requests temporary access to the invoked tab, packaged script execution, a side panel,
+context menus and local storage. It requests optional access to the configured REZICS site for
+lookups and Studio handoff. No provider cookie, account archive, background browsing history or
+third-party script is required. Links to providers open those sites in the browser.
+
+The default site is `https://rezics.com`. Set `REZICS_WEB_ORIGIN` at build time for a trusted
+Connect deployment or HTTP loopback. Scripts community lookup uses the public REZICS origin.
+The Web deployment must expose the new Studio import form and public read endpoints.
+
+A Connect build can enable [Google Docs export](https://developers.google.com/workspace/drive/api/guides/manage-uploads)
+by setting `REZICS_GOOGLE_CLIENT_ID` to the public Chrome extension OAuth client ID registered for
+that installation's extension ID. Enable Drive API in that project. The default package has no
+Google identity permission. A configured package uses the browser identity API, requests access to
+the Google API origin on demand and uses only the drive.file scope. Confirming creates a new
+document with the reviewed title and plain text. Check Drive before retrying an uncertain write.
+Use DOCX locally when this integration is unavailable.
