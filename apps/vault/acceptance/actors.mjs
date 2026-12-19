@@ -56,3 +56,25 @@ async function restored(page) {
 }
 
 export { pass, secret, button, click, field, shown, dialog, title, account, onboard, unlock, save, pair, restored };
+
+export async function rotatePassword(page, current, next, online) {
+  const change = 'Change master password';
+  await click(page, 'Settings');
+  await click(page, change);
+  await field(dialog(page), 'Master password').fill(current);
+  await field(dialog(page), 'New master password').fill(next);
+  await field(dialog(page), 'Repeat master password').fill(next);
+  await click(dialog(page), change);
+  await shown(page, online ? 'Master password changed.' : 'Master password changed on this device. Waiting to sync.');
+  await click(page, 'Settings');
+}
+
+export async function startPasswordRefresh(page, ctx) {
+  await click(page, 'Changed your password on another device?');
+  const server = field(page, 'Vault server URL');
+  assert.equal(await server.inputValue(), ctx.sync);
+  assert.equal(await server.isEditable(), false);
+  await click(page, 'Continue');
+  await button(page, 'Continue in browser').waitFor();
+  return page.locator('.tracking-widest').innerText();
+}

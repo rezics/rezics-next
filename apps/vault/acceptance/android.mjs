@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { withPhones } from './android-host.mjs';
-import { account, button, click, dialog, field, onboard, pair, save, shown, title, unlock } from './actors.mjs';
+import {
+  account,
+  button,
+  click,
+  dialog,
+  field,
+  onboard,
+  pair,
+  pass,
+  rotatePassword,
+  save,
+  shown,
+  title,
+  unlock,
+} from './actors.mjs';
 import { fixture } from './fixture.mjs';
 
 const row = (page, name) => page.getByRole('button', { name: new RegExp(name) });
@@ -111,11 +126,15 @@ await fixture(
         await row(restarted, 'While away').waitFor();
         await shown(restarted, 'Offline');
         assert.equal(await row(restarted, 'While stopped').count(), 0);
+        const local = randomBytes(24).toString('hex');
+        const synced = randomBytes(24).toString('hex');
+        await rotatePassword(restarted, pass, local, false);
         await row(restarted, 'Android draft').click();
         for (let i = 1; i <= 3; i++) await save(restarted, 'Phone edit ' + i, 'Edit');
         await stop(restarted);
+        await rotatePassword(web, pass, synced, true);
         const queued = await open();
-        await unlock(queued);
+        await unlock(queued, local);
         await row(queued, 'Phone edit 3').waitFor();
         await shown(queued, 'Offline · 3');
         assert.equal(ctx.sql('SELECT count(*) FROM vault_commits'), '6');
@@ -129,19 +148,36 @@ await fixture(
         await row(queued, 'While stopped').waitFor();
         await row(web, 'Phone edit 3').waitFor();
         const elapsed = Math.round(performance.now() - start);
-        await shown(queued, 'Synced');
+        await shown(queued, 'Items synced');
         assert.deepEqual(uploads, [3]);
         assert.equal(ctx.sql('SELECT count(*) FROM vault_devices'), '2');
         assert.equal(
           ctx.sql('SELECT count(*),count(DISTINCT device),count(DISTINCT recorded) FROM vault_commits'),
           '9|2|9',
         );
-        await click(queued, 'Lock');
-        await field(queued, 'Master password').waitFor();
         console.info(
           'Passed · Android reopened offline twice, sent three edits in one upload and caught up both ways in ' +
             elapsed +
             ' ms',
+        );
+        await click(queued, 'Review master password');
+        const decision = dialog(queued);
+        await decision.getByRole('combobox', { name: 'Master password to keep' }).selectOption('device');
+        await field(decision, 'Synced master password').fill(synced);
+        await field(decision, 'Master password on this device').fill(local);
+        await click(decision, 'Confirm choice');
+        await shown(queued, 'Synced');
+        await save(queued, 'After password review');
+        await row(web, 'After password review').waitFor();
+        await web.context().setOffline(true);
+        await click(web, 'Lock');
+        await unlock(web, local);
+        await row(web, 'Phone edit 3').waitFor();
+        await click(queued, 'Lock');
+        await field(queued, 'Master password').waitFor();
+        assert.equal(ctx.sql('SELECT count(*) FROM vault_commits'), '10');
+        console.info(
+          'Passed · the native password review published the Android password and the web app unlocked offline',
         );
       },
     );

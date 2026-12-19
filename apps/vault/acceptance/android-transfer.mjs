@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -13,9 +13,11 @@ import {
   pair,
   pass,
   restored,
+  rotatePassword,
   save,
   secret,
   shown,
+  startPasswordRefresh,
   title,
   unlock,
 } from './actors.mjs';
@@ -140,16 +142,47 @@ await fixture(
         delivery,
       );
 
-      await click(source, 'Settings');
+      // A phone being replaced may have missed the new password while it was
+      // switched off. Preserve its last unpublished edit through a cold approval.
+      await first.stop(source);
+      first.unlink();
+      const isolated = await first.open();
+      await unlock(isolated);
+      await shown(isolated, 'Offline');
+      await save(isolated, 'Last offline change');
+      await first.stop(isolated);
+      const next = randomBytes(24).toString('hex');
+      await rotatePassword(phone, pass, next, true);
+      assert.equal(ctx.sql('SELECT count(*) FROM vault_commits'), '10');
+      first.link();
+      const old = await first.open();
+      const code = await startPasswordRefresh(old, ctx);
+      first.adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
+      try {
+        await old.waitForFunction(() => document.documentElement.hasAttribute('data-vault-covered'));
+        await ctx.approve(account, code);
+      } finally {
+        first.launch();
+      }
+      await unlock(old, next);
+      await phone.getByRole('button', { name: /Last offline change/ }).waitFor();
+      await shown(old, 'Synced');
+      assert.equal(ctx.sql('SELECT count(*) FROM vault_devices'), '2');
+      assert.equal(ctx.sql('SELECT count(*) FROM vault_commits'), '11');
+      console.info(
+        'Passed · approval while Android was in the background preserved the original device and its queued edit',
+      );
+
+      await click(old, 'Settings');
       await click(phone, 'Settings');
       await click(phone, 'Revoke');
       await click(dialog(phone), 'Revoke');
-      await button(source, 'Connect to a server').waitFor();
+      await button(old, 'Connect to a server').waitFor();
       await click(phone, 'Settings');
       await save(phone, 'After revocation');
       await shown(phone, 'Synced');
       assert.equal(ctx.sql('SELECT count(*) FROM vault_devices WHERE revoked'), '1');
-      assert.equal(ctx.sql('SELECT count(*) FROM vault_commits'), '11');
+      assert.equal(ctx.sql('SELECT count(*) FROM vault_commits'), '12');
       console.info('Passed · revoking the first Android installation left the replacement connected');
     }),
   undefined,

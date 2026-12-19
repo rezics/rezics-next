@@ -12,6 +12,8 @@ import {
   pair,
   pass,
   restored,
+  rotatePassword,
+  startPasswordRefresh,
   save,
   shown,
   title,
@@ -21,24 +23,12 @@ import {
 const fresh = () => randomBytes(24).toString('hex');
 const [first, later, local, third, final] = [fresh(), fresh(), fresh(), fresh(), fresh()];
 const review = 'Review master password';
-const change = 'Change master password';
 const remote = 'Synced master password';
 const device = 'Master password on this device';
 const confirm = 'Confirm choice';
 const failed = 'Check your vault password or recovery code and the integrity of your profile.';
 const row = (page, label) => page.getByRole('button', { name: new RegExp(label) });
 const choice = (page) => dialog(page).getByRole('combobox', { name: 'Master password to keep' });
-
-async function rotate(page, current, next, online) {
-  await click(page, 'Settings');
-  await click(page, change);
-  await field(dialog(page), 'Master password').fill(current);
-  await field(dialog(page), 'New master password').fill(next);
-  await field(dialog(page), 'Repeat master password').fill(next);
-  await click(dialog(page), change);
-  await shown(page, online ? 'Master password changed.' : 'Master password changed on this device. Waiting to sync.');
-  await click(page, 'Settings');
-}
 
 async function offline(page) {
   await page.context().setOffline(true);
@@ -52,13 +42,7 @@ async function reopen(page, password) {
 }
 
 async function refresh(page, ctx, owner) {
-  await click(page, 'Changed your password on another device?');
-  const server = field(page, 'Vault server URL');
-  assert.equal(await server.inputValue(), ctx.sync);
-  assert.equal(await server.isEditable(), false);
-  await click(page, 'Continue');
-  await button(page, 'Continue in browser').waitFor();
-  await ctx.approve(owner, await page.locator('.tracking-widest').innerText());
+  await ctx.approve(owner, await startPasswordRefresh(page, ctx));
 }
 
 await fixture(async (ctx) => {
@@ -96,7 +80,7 @@ await fixture(async (ctx) => {
   await save(c, 'Before cold start');
   await reopen(c);
   await offline(b);
-  await rotate(b, pass, local, false);
+  await rotatePassword(b, pass, local, false);
   await save(b, 'While disconnected');
   await click(b, 'Settings');
   const download = b.waitForEvent('download');
@@ -116,7 +100,7 @@ await fixture(async (ctx) => {
     assert.ok(response.ok());
     await route.abort();
   });
-  await rotate(a, pass, first, true);
+  await rotatePassword(a, pass, first, true);
   assert.equal(writes, 1);
   assert.ok(wrapped() !== original);
   await save(a, 'Other device');
@@ -135,7 +119,7 @@ await fixture(async (ctx) => {
   );
 
   await field(dialog(b), remote).fill(first);
-  await rotate(a, first, later, true);
+  await rotatePassword(a, first, later, true);
   await dialog(b).getByRole('combobox').locator('option:checked[value=""]').waitFor({ state: 'attached' });
   assert.ok(await button(dialog(b), confirm).isDisabled());
   assert.equal(await field(dialog(b), remote).count(), 0);
@@ -177,8 +161,8 @@ await fixture(async (ctx) => {
     'Passed · original account and updated password required, cancellation preserved the offline copy and successful refresh kept its queue',
   );
 
-  await rotate(b, later, final, false);
-  await rotate(a, later, third, true);
+  await rotatePassword(b, later, final, false);
+  await rotatePassword(a, later, third, true);
   const before = wrapped();
   await b.context().setOffline(false);
   await click(b, review);
