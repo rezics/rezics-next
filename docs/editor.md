@@ -69,12 +69,26 @@ A reply starts with a single writing field, admitted image insertion, **Aa** and
 keyboard shortcuts. They leave saved toolbar preferences unchanged. Writing a new article starts with
 the writing tools directly.
 
-The primary toolbar holds history, the active block style, common inline formatting, lists and insertion.
-Knowledge prioritizes task lists and Compact starts with inline formatting. The primary row stays in place
-as focus and selection change. On touch, the row docks above the keyboard and keeps its space in the layout.
-Document utilities occupy a separate row, with advanced tools grouped under More tools and available in Commands.
-Selecting text opens a smaller toolbar with common marks, additional formatting and block conversion.
-The writing surface accepts clicks across its full width while the text keeps the configured line measure.
+The primary row starts with block style and common marks. Compact replies start with marks. History and
+lists follow, with checklists in Knowledge. The row scrolls within its available width, including in a narrow
+desktop pane. **Insert** stays visible beside it and opens the available image, table and divider choices
+directly. On touch the row docks above the keyboard and keeps its space in the layout.
+
+Document utilities occupy a second row. **More tools** expands below it so authors can still see and select
+their text. It includes block Markdown, annotations, block actions, formatting and media controls. **Commands**
+searches available actions. Selecting text in automatic or floating mode exposes inline formatting and block
+conversion when the touch bar is undocked. The writing surface accepts clicks across its full width while
+the text keeps the configured line measure.
+
+Alt+F10 enters the contextual or primary toolbar. In quick reply it reaches **Aa** and when toolbars are
+hidden it reaches **Commands**. Escape returns from the toolbar to the writing surface. The link shortcut
+opens one URL field even with the tools collapsed. An empty or invalid address keeps the field open for
+correction. **Remove link** clears the mark. Cancel keeps the text, original selection and link intact.
+
+Where account lookup is available, typing an exact handle after `@` can offer one match. Enter or Tab
+accepts it. If no match is available the text stays literal and Tab reaches **Retry lookup**. An empty
+result alone cannot establish whether an account exists. Escape keeps the typed text. Slash and mention
+choices leave modified keys and input method composition to the editor.
 
 Supported authoring includes headings, lists/tasks, quotations, code, links, emphasis/underline/spoilers, language
 and direction, ruby, footnotes, and admitted Blocks tables/media/components. Existing opaque components preserve
@@ -228,9 +242,12 @@ saved, failed, conflicted and uncertain results where its existing producer supp
 the same command. Revision restore produces an explicit new draft through the host; editing and preview do not
 publish. Existing hosted-book and account-draft publication reviews remain independent.
 
-Uploads retain the current visit and insertion position. An upload row distinguishes transfer from insertion,
-can return the author to the target and supports retry, replacement and dismissal on failure. Multiple mounted editors have independent menus, targets, uploads, locale, editable state and
-history. On retirement, late callbacks cannot mutate or focus the replacement. Controls remain keyboard reachable,
+Uploads retain the current visit and insertion position. Choosing an unsupported file keeps the image dialog
+and description available for correction. The default upload row groups recovery actions by filename,
+distinguishes transfer from insertion and can return the author to the target. Keyboard retry or dismissal
+returns to the current draft. Hosts can supply their own upload presentation through the same actions.
+Multiple mounted editors have independent menus, targets, uploads, locale, editable state and history.
+On retirement, late callbacks cannot mutate or focus the replacement. Controls remain keyboard reachable,
 restore focus to the owning editor, and respect touch safe areas, the virtual keyboard and RTL placement.
 
 ## Acceptance

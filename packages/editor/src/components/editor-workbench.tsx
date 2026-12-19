@@ -44,7 +44,7 @@ import { ActionButton } from './editor-upstream/reactjs-tiptap-editor/action-but
 import { TooltipProvider } from '@rezics/ui/shadcn/tooltip';
 import { useEditorState } from '@tiptap/react';
 import { isInTable } from '@tiptap/pm/tables';
-import { tableCommands, runTableCommand, type TableCommandName } from './editor-table-commands.ts';
+import { canInsertSizedTable, tableCommands, runTableCommand, type TableCommandName } from './editor-table-commands.ts';
 import { tableControlLabels } from './editor-upstream/reactjs-tiptap-editor/table-labels.ts';
 import { editorWorkbenchLabels, type EditorWorkbenchLabels } from './editor-workbench-labels.ts';
 import { productControlLabels } from './editor-upstream/reactjs-tiptap-editor/control-labels.ts';
@@ -182,12 +182,16 @@ export function EditorWorkbench({
       id: command.id,
       label: editorCommandLabel(labels, command.label),
       ...(command.keywords ? { keywords: command.keywords } : {}),
-      disabled: command.id === 'undo' ? !state.canUndo : command.id === 'redo' ? !state.canRedo : false,
+      disabled:
+        (command.id === 'undo' && !state.canUndo) ||
+        (command.id === 'redo' && !state.canRedo) ||
+        (command.id === 'table' && !canInsertSizedTable(editor)),
+      afterPaletteClose: ['link', 'image', 'table'].includes(command.id),
       active: command.active?.(editor) ?? false,
       run: () => {
         if (!isCurrent() || editor.view.composing) return false;
         const applied = command.id === 'table' ? onTable() : command.run(editor, onLink, onImage);
-        if (isCurrent() && !['link', 'image', 'table'].includes(command.id)) editor.view.focus();
+        if (isCurrent() && command.id !== 'image' && command.id !== 'table') editor.view.focus();
         return applied !== false;
       },
     }));
