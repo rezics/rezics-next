@@ -153,37 +153,45 @@ export function ZoneReadingSections({
   }
 
   const label = m.rwzonespot_on_this_page();
+  const compact = sections.length <= 3;
+  const links = (
+    <ol className={cn('min-w-0 gap-x-5', compact ? 'flex flex-wrap' : 'grid sm:grid-cols-2 xl:grid-cols-3')}>
+      {sections.map(({ id, text, lang }) => (
+        <li key={id} className="min-w-0">
+          <a
+            href={`#${id}`}
+            lang={lang}
+            className={cn(
+              buttonVariants({ variant: 'link', size: 'sm' }),
+              'ui-control-sm justify-start px-0 text-start wrap-anywhere',
+            )}
+            onClick={(event) => {
+              if (!ordinaryClick(event)) return;
+              const root = content.current;
+              const heading = root && headingFor(root, id);
+              if (!heading) return;
+              event.preventDefault();
+              if (menu.current) menu.current.open = false;
+              reveal(heading);
+              const browser = heading.ownerDocument.defaultView;
+              if (browser) remember(browser, address, id);
+            }}
+          >
+            {text}
+          </a>
+        </li>
+      ))}
+    </ol>
+  );
   const index = sections.length > 1 && (
-    <nav aria-label={label} className="mb-4 min-w-0">
-      <NativeDisclosure key={address} ref={menu} label={label}>
-        <ol className="grid min-w-0 gap-x-6 sm:grid-cols-2 xl:grid-cols-3">
-          {sections.map(({ id, text, lang }) => (
-            <li key={id} className="min-w-0">
-              <a
-                href={`#${id}`}
-                lang={lang}
-                className={cn(
-                  buttonVariants({ variant: 'link', size: 'sm' }),
-                  'ui-control-sm justify-start px-0 text-start',
-                )}
-                onClick={(event) => {
-                  if (!ordinaryClick(event)) return;
-                  const root = content.current;
-                  const heading = root && headingFor(root, id);
-                  if (!heading) return;
-                  event.preventDefault();
-                  if (menu.current) menu.current.open = false;
-                  reveal(heading);
-                  const browser = heading.ownerDocument.defaultView;
-                  if (browser) remember(browser, address, id);
-                }}
-              >
-                {text}
-              </a>
-            </li>
-          ))}
-        </ol>
-      </NativeDisclosure>
+    <nav aria-label={label} className="mb-4 min-w-0 border-b border-border">
+      {compact ? (
+        links
+      ) : (
+        <NativeDisclosure key={address} ref={menu} label={label}>
+          {links}
+        </NativeDisclosure>
+      )}
     </nav>
   );
   return (

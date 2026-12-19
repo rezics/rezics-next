@@ -142,6 +142,7 @@ function ZoneHomeRoute() {
                   <ZoneDirectoryError
                     error={new PageReadError(code, status, retryAfter)}
                     cursor={directoryCursor}
+                    {...(cursor ? { compositionCursor: cursor } : {})}
                     locale={locale}
                     zoneId={id}
                     {...(primaryLanguage ? { primaryLanguage } : {})}

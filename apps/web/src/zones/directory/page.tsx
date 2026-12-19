@@ -42,7 +42,7 @@ function DirectoryLanguage({
     ...UI_LOCALES.map((value) => ({ value, label: names.of(value) ?? value })),
   ];
   return (
-    <Field className="w-full min-w-0 gap-1.5 @min-[34rem]:w-56">
+    <Field className="w-full min-w-0 gap-1.5 @min-[34rem]:w-56 @min-[34rem]:shrink-0">
       <FieldLabel htmlFor={id}>{m.rw_zones_language({}, messages)}</FieldLabel>
       <ClientOnly
         fallback={
@@ -136,14 +136,20 @@ export function ZoneDirectoryPage({
       data-slot="zone-directory"
     >
       <header className="flex flex-col gap-4 pb-5 @min-[34rem]:flex-row @min-[34rem]:items-end @min-[34rem]:justify-between">
-        <PageHeading
-          data-history-return-heading
-          tabIndex={-1}
-          className={zoneId ? 'sr-only focus:not-sr-only' : 'min-w-0 flex-1 wrap-anywhere'}
-        >
-          {title}
-        </PageHeading>
-        {!home && <DiscoveryHomeLink kind="zones" locale={locale} zoneId={zoneId} />}
+        <div className="min-w-0 flex-1 wrap-anywhere">
+          <PageHeading
+            data-history-return-heading
+            tabIndex={-1}
+            className={zoneId ? 'sr-only focus:not-sr-only' : undefined}
+          >
+            {title}
+          </PageHeading>
+          {home ? (
+            <p className="mt-1 max-w-prose text-sm text-muted-foreground">{m.zone_directory_intro({}, messages)}</p>
+          ) : (
+            <DiscoveryHomeLink kind="zones" locale={locale} zoneId={zoneId} />
+          )}
+        </div>
         <DirectoryLanguage {...directory} onLanguageChange={onLanguageChange} />
       </header>
       <PublicResultWindow
@@ -169,7 +175,12 @@ export function ZoneDirectoryPage({
                 kind: page.next ? 'sparse' : 'empty',
                 title: empty,
                 actions: primaryLanguage && (
-                  <DirectoryPageLink {...(zoneId ? { zoneId } : {})}>{m.rw_zones_all({}, messages)}</DirectoryPageLink>
+                  <DirectoryPageLink
+                    {...(zoneId ? { zoneId } : {})}
+                    {...(directory.compositionCursor ? { compositionCursor: directory.compositionCursor } : {})}
+                  >
+                    {m.rw_zones_all({}, messages)}
+                  </DirectoryPageLink>
                 ),
               }
         }
@@ -193,6 +204,7 @@ export function ZoneDirectoryPage({
 
 function DirectoryPageLink({
   zoneId,
+  compositionCursor,
   cursor,
   primaryLanguage,
   children,
@@ -209,7 +221,11 @@ function DirectoryPageLink({
     <Link
       to="/zones/$id"
       params={{ id: zoneId }}
-      search={{ ...(cursor ? { directoryCursor: cursor } : {}), ...filter }}
+      search={{
+        ...(compositionCursor ? { cursor: compositionCursor } : {}),
+        ...(cursor ? { directoryCursor: cursor } : {}),
+        ...filter,
+      }}
       preload={false}
       className={className}
     >

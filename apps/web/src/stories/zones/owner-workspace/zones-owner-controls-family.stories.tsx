@@ -138,6 +138,8 @@ export const Active: Story = {
     expect(row.getByRole('heading', { level: 2 })).toHaveTextContent(`${longName} 1`);
     expect(row.getByRole('heading', { level: 2 })).toHaveAttribute('lang', 'ja');
     const primary = row.getAllByRole('link')[0]!;
+    const edit = new URL(primary.getAttribute('href')!, document.baseURI);
+    expect(edit.searchParams.get('listCursor')).toBe('opaque+/previous==');
     primary.focus();
     await userEvent.tab();
     expect(row.getByRole('link', { name: m.zones_owner_open() })).toHaveFocus();

@@ -1,7 +1,7 @@
 import { literaryReaderType, type CompositionDocument, type View } from '@rezics/composition';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { Map as MapIcon } from 'lucide-react';
+import { ArrowLeft, Map as MapIcon } from 'lucide-react';
 import { atlasListHref } from '../atlas/address';
 import { useLocation, useRouter, notFound } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -220,9 +220,10 @@ export function ZoneShell({
           <p className="mb-4">
             <a
               href={returnTo.href}
-              className="inline-flex items-center text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              className="ui-touch-target inline-flex min-h-11 max-w-full items-center gap-2 rounded-sm text-sm font-medium wrap-anywhere text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
             >
-              {returnTo.label}
+              <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+              <span>{returnTo.label}</span>
             </a>
           </p>
         ) : null}

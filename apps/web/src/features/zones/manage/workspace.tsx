@@ -452,7 +452,12 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                 key={zone.id}
                 className="px-1 [&_[data-content-item-slot=title]]:line-clamp-none [&_[data-content-item-slot=title]]:[overflow-wrap:anywhere]"
                 {...(!input.deleted
-                  ? { href: zoneLinks.edit, primaryLinkLabel: m.zones_owner_configure_named({ title }, options) }
+                  ? {
+                      href: input.cursor
+                        ? `${zoneLinks.edit}?${new URLSearchParams({ listCursor: input.cursor })}`
+                        : zoneLinks.edit,
+                      primaryLinkLabel: m.zones_owner_configure_named({ title }, options),
+                    }
                   : {})}
                 title={title}
                 {...(name.lang ? { titleLang: name.lang } : {})}

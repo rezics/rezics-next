@@ -128,6 +128,7 @@ export const PublicHome: Story = {
   play: async (context) => {
     const { canvas, locale } = await directory(context);
     const main = within(canvas.getByRole('main'));
+    await expect(main.getByText(m.zone_directory_intro())).toBeVisible();
     await expect(await main.findByRole('link', { name: m.rw_zones_all() })).toHaveAttribute(
       'href',
       `/${getLocale()}${path}?view=all`,

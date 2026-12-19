@@ -3,10 +3,12 @@ import {
   DEFAULT_ZONE_HEADER_MODE,
   UI_LOCALES,
   isZoneHeaderMode,
+  pickZoneName,
   zonePrimaryLanguage,
   type CompositionDocument,
   type ZoneImagePurpose,
 } from '@rezics/composition';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -350,6 +352,23 @@ export function ZoneConfigurationEditor({
     );
   }
   if (!session.isCurrent()) return <EditorLoading />;
+  const name = saved && pickZoneName(saved.zone, locale);
+  const lifecycle = saved ? (
+    <ZoneLifecycleControls
+      locale={locale}
+      deleted={saved.zone.deletedAt !== null}
+      withheld={false}
+      busy={loading || !writeEnabled || (saved.zone.deletedAt === null && dirty)}
+      onDelete={() => {
+        if (!current() || dirty || !writeEnabled) return;
+        void session.changeLifecycle('delete');
+      }}
+      onRestore={() => {
+        if (!current() || !writeEnabled) return;
+        void session.changeLifecycle('restore');
+      }}
+    />
+  ) : null;
   const scopeOptions = loaded.options.scopes;
   const mountOptions = loaded.options.collections;
   return (
@@ -375,22 +394,44 @@ export function ZoneConfigurationEditor({
       <ZoneNavigationGuard session={session} generation={state.generation} dirty={dirty} busy={state.busy} />
       <header className="space-y-3">
         <PageHeading>{m.zone_editor_heading()}</PageHeading>
-        {saved ? (
-          <ZoneLifecycleControls
-            locale={locale}
-            deleted={saved.zone.deletedAt !== null}
-            withheld={false}
-            busy={loading || !writeEnabled}
-            onDelete={() => {
-              if (!current() || dirty || !writeEnabled) return;
-              void session.changeLifecycle('delete');
-            }}
-            onRestore={() => {
-              if (!current() || !writeEnabled) return;
-              void session.changeLifecycle('restore');
-            }}
-          />
-        ) : null}
+        {saved && (
+          <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 wrap-anywhere">
+            <strong lang={name?.lang ?? undefined}>{name?.text || m.zones_owner_unnamed()}</strong>
+            <span className="text-sm text-muted-foreground">
+              {saved.zone.visibility === 'private'
+                ? m.zones_owner_private()
+                : saved.zone.visibility === 'unlisted'
+                  ? m.zones_owner_unlisted()
+                  : m.zones_owner_public()}
+            </span>
+          </p>
+        )}
+        {draft && saved && (
+          <nav aria-label={m.rwzonespot_on_this_page()} className="flex flex-wrap gap-x-4 border-y">
+            {([
+              ['zone-pages-heading', m.zone_editor_pages()],
+              ['zone-sources-heading', m.zone_editor_sources()],
+              ['zone-head-actions-heading', m.zone_editor_changes()],
+              ['zone-preview-heading', m.rwzonehandoff_review()],
+            ] as const).map(([id, label]) => (
+              <Button
+                key={id}
+                variant="link"
+                className="ui-control px-0 text-start"
+                aria-controls={id}
+                onClick={(event) => {
+                  if (!currentDraft()) return;
+                  if (id === 'zone-preview-heading') previewOrigin.current = event.currentTarget;
+                  const target = editor.current?.querySelector<HTMLElement>(`#${id}`);
+                  target?.focus({ preventScroll: true });
+                  target?.scrollIntoView({ block: 'start' });
+                }}
+              >
+                {label}
+              </Button>
+            ))}
+          </nav>
+        )}
       </header>
       {!draft || !saved ? (
         <>
@@ -493,67 +534,11 @@ export function ZoneConfigurationEditor({
                 data-correction-section=""
                 aria-describedby={descriptions['zone-pages-heading']}
                 id="zone-pages-heading"
-                className="text-xl font-semibold"
+                className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold"
               >
                 {m.zone_editor_pages()}
               </h2>
               <p className="text-sm text-muted-foreground">{m.zone_editor_navigation_note()}</p>
-              {saved && (
-                <fieldset key={`${saved.zone.id}:${state.generation}`} className="min-w-0 space-y-4">
-                  <legend className="text-sm font-medium">{m.zone_editor_images()}</legend>
-                  {(
-                    [
-                      { field: 'avatarMediaId', purpose: 'zone-avatar', image: saved.zone.avatar },
-                      {
-                        field: 'headerArtworkMediaId',
-                        purpose: 'zone-header-artwork',
-                        image: saved.zone.headerArtwork,
-                      },
-                    ] as const
-                  ).map(({ field, purpose, image }) => (
-                    <ZoneImageField
-                      key={field}
-                      zone={saved.zone.id}
-                      purpose={purpose}
-                      value={draft.configuration[field]}
-                      saved={image}
-                      disabled={editDisabled || !writeEnabled}
-                      onChange={(id) => changeImage(field, id)}
-                      onUploading={(uploading) => {
-                        if (!current()) return;
-                        setUploads((pending) => {
-                          const next = new Set(pending);
-                          if (uploading) next.add(purpose);
-                          else next.delete(purpose);
-                          return next;
-                        });
-                      }}
-                    />
-                  ))}
-                </fieldset>
-              )}
-              <Field data-invalid={invalid('zone-header-mode')}>
-                <FieldLabel htmlFor="zone-header-mode">{m.zone_editor_header_mode()}</FieldLabel>
-                <select
-                  id="zone-header-mode"
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
-                  value={draft.configuration.headerMode ?? DEFAULT_ZONE_HEADER_MODE}
-                  disabled={editDisabled}
-                  aria-invalid={invalid('zone-header-mode')}
-                  aria-describedby={['zone-header-mode-hint', descriptions['zone-header-mode']]
-                    .filter(Boolean)
-                    .join(' ')}
-                  onChange={(event) => {
-                    const headerMode = event.currentTarget.value;
-                    if (!canEdit() || !isZoneHeaderMode(headerMode)) return;
-                    session.edit({ ...draft, configuration: { ...draft.configuration, headerMode } });
-                  }}
-                >
-                  <option value="replace">{m.zone_editor_header_replace()}</option>
-                  <option value="auto-hide">{m.zone_editor_header_auto_hide()}</option>
-                </select>
-                <FieldDescription id="zone-header-mode-hint">{m.zone_editor_header_mode_hint()}</FieldDescription>
-              </Field>
               <Field>
                 <FieldLabel htmlFor="zone-page">{m.zone_editor_page()}</FieldLabel>
                 <SharedSelect.Select
@@ -697,6 +682,64 @@ export function ZoneConfigurationEditor({
                   </Suspense>
                 </div>
               ) : null}
+              <NativeDisclosure label={m.zone_editor_appearance()} className="border-y [&>div]:space-y-4">
+                {saved && (
+                  <fieldset key={`${saved.zone.id}:${state.generation}`} className="min-w-0 space-y-4">
+                    <legend className="text-sm font-medium">{m.zone_editor_images()}</legend>
+                    {(
+                      [
+                        { field: 'avatarMediaId', purpose: 'zone-avatar', image: saved.zone.avatar },
+                        {
+                          field: 'headerArtworkMediaId',
+                          purpose: 'zone-header-artwork',
+                          image: saved.zone.headerArtwork,
+                        },
+                      ] as const
+                    ).map(({ field, purpose, image }) => (
+                      <ZoneImageField
+                        key={field}
+                        zone={saved.zone.id}
+                        purpose={purpose}
+                        value={draft.configuration[field]}
+                        saved={image}
+                        disabled={editDisabled || !writeEnabled}
+                        onChange={(id) => changeImage(field, id)}
+                        onUploading={(uploading) => {
+                          if (!current()) return;
+                          setUploads((pending) => {
+                            const next = new Set(pending);
+                            if (uploading) next.add(purpose);
+                            else next.delete(purpose);
+                            return next;
+                          });
+                        }}
+                      />
+                    ))}
+                  </fieldset>
+                )}
+                <Field data-invalid={invalid('zone-header-mode')}>
+                  <FieldLabel htmlFor="zone-header-mode">{m.zone_editor_header_mode()}</FieldLabel>
+                  <select
+                    id="zone-header-mode"
+                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+                    value={draft.configuration.headerMode ?? DEFAULT_ZONE_HEADER_MODE}
+                    disabled={editDisabled}
+                    aria-invalid={invalid('zone-header-mode')}
+                    aria-describedby={['zone-header-mode-hint', descriptions['zone-header-mode']]
+                      .filter(Boolean)
+                      .join(' ')}
+                    onChange={(event) => {
+                      const headerMode = event.currentTarget.value;
+                      if (!canEdit() || !isZoneHeaderMode(headerMode)) return;
+                      session.edit({ ...draft, configuration: { ...draft.configuration, headerMode } });
+                    }}
+                  >
+                    <option value="replace">{m.zone_editor_header_replace()}</option>
+                    <option value="auto-hide">{m.zone_editor_header_auto_hide()}</option>
+                  </select>
+                  <FieldDescription id="zone-header-mode-hint">{m.zone_editor_header_mode_hint()}</FieldDescription>
+                </Field>
+              </NativeDisclosure>
               {previewShortcut()}
             </section>
             <section
@@ -708,7 +751,11 @@ export function ZoneConfigurationEditor({
                 [descriptions['zone-scopes'], descriptions['zone-mounts']].filter(Boolean).join(' ') || undefined
               }
             >
-              <h2 id="zone-sources-heading" className="text-xl font-semibold">
+              <h2
+                id="zone-sources-heading"
+                tabIndex={-1}
+                className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold"
+              >
                 {m.zone_editor_sources()}
               </h2>
               <fieldset
@@ -814,9 +861,14 @@ export function ZoneConfigurationEditor({
           </div>
           <section className="space-y-5 border-t border-border pt-5" aria-labelledby="zone-head-actions-heading">
             <div className="space-y-4">
-              <h2 id="zone-head-actions-heading" className="text-xl font-semibold">
-                {m.zone_editor_saved_head({ revision: saved.zone.revision })}
+              <h2
+                id="zone-head-actions-heading"
+                tabIndex={-1}
+                className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold"
+              >
+                {m.zone_editor_changes()}
               </h2>
+              <p className="text-sm text-muted-foreground">{m.zone_editor_saved_head({ revision: saved.zone.revision })}</p>
               {loaded.permissions.configure || loaded.permissions.publish ? (
                 <p id="zone-live-note" className="max-w-3xl text-sm text-muted-foreground">
                   {m.zone_editor_live_note()}
@@ -1082,6 +1134,16 @@ export function ZoneConfigurationEditor({
             ) : null}
           </section>
         </>
+      )}
+      {saved && (
+        <footer className="min-w-0 border-t pt-4">
+          {saved.zone.deletedAt === null ? (
+            <NativeDisclosure label={m.zones_owner_trash_action()}>
+              <p className="mb-3 max-w-prose text-muted-foreground">{m.zones_owner_confirm_description()}</p>
+              {lifecycle}
+            </NativeDisclosure>
+          ) : lifecycle}
+        </footer>
       )}
     </article>
   );

@@ -87,7 +87,8 @@ heading must not change the link, route, query, section ID or cursor.
 ## Preview and continuation
 
 On a configured Zone page with at least two authored sections or level-two headings, **On this page**
-lists their localized titles in document order. A jump focuses the heading. A same-tab visit from the
+lists their localized titles in document order. Show two or three links directly and keep longer indexes
+in a disclosure. A jump focuses the heading. A same-tab visit from the
 body records the enclosing section or preceding heading even when there is no index. A link inside a
 TypeList or Members block records that block instead, keyed by its authored node rather than the shared
 read or translated label. Back focuses the current heading only when the same localized Zone address
