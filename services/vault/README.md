@@ -62,7 +62,9 @@ An overlapping grant retains its own access.
 The client retries a batch using its original identity, ciphertext, timestamp and parent links. Key envelopes
 can change with membership. Read pages through their returned cursor, including empty pages. A changed epoch
 requires fetching the directory and rescanning from zero. Event stream hints trigger another pull and can be
-lost during disconnection. Owners can inspect `GET /v1/vaults/{id}/audit?after=0` and continue using `next`.
+lost during disconnection. The stream starts with a change hint, sends a heartbeat every ten seconds
+and closes after a minute. Clients reconnect after 25 seconds of silence and poll independently.
+Owners can inspect `GET /v1/vaults/{id}/audit?after=0` and continue using `next`.
 
 ## Backup, erasure and recovery
 

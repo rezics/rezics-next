@@ -29,7 +29,7 @@ async function listen(listener) {
 
 export const browserOptions = { executablePath: process.env.VAULT_CHROMIUM, headless: true };
 
-export async function fixture(run, startAuthority) {
+export async function fixture(run, startAuthority, origins = []) {
   const base = join(root, '.temp');
   mkdirSync(base, { recursive: true });
   const workspace = mkdtempSync(join(base, 'vault-'));
@@ -106,7 +106,7 @@ export async function fixture(run, startAuthority) {
       ...env,
       VAULT_HOST: loopback,
       PORT: port,
-      VAULT_ORIGINS: url,
+      VAULT_ORIGINS: [url, ...origins].join(','),
       ...(authority?.env ?? { VAULT_WEBSITE: url, VAULT_PAIRING_SECRET: key }),
       VAULT_JOURNAL: journal,
       DATABASE_URL: 'postgresql://fixture@localhost/' + env.PGDATABASE + '?host=' + encodeURIComponent(workspace),

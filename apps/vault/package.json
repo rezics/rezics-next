@@ -17,6 +17,7 @@
     "acceptance:team": "node acceptance/team.mjs",
     "acceptance:certificate": "node acceptance/certificate.mjs",
     "acceptance:extension": "xvfb-run -a node acceptance/extension.mjs",
+    "acceptance:desktop-sync": "node acceptance/desktop-sync.mjs",
     "acceptance:linux": "sh acceptance/desktop.sh",
     "typecheck": "bun check --no-script -p tsconfig.json"
   },

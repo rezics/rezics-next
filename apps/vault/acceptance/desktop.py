@@ -1,9 +1,12 @@
 """Exercise the packaged webview and SQLite store inside desktop.sh's disposable X server."""
 
 import ctypes
+import json
 import os
+import re
 import secrets
 import subprocess
+import sys
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -30,25 +33,33 @@ def nodes(node):
         yield from nodes(node.get_child_at_index(index))
 
 
-def control(label, role):
+def control(label, role, prefix=False):
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
         for item in nodes(Atspi.get_desktop(0)):
-            if item.get_role_name() == role and item.get_name() == label:
+            if item.get_role_name() != role:
+                continue
+            name = item.get_name() or ""
+            if name == label or (prefix and name.startswith(label)):
                 return item
         time.sleep(0.2)
     raise RuntimeError("Missing control " + label)
 
 
-def fill(label, value):
-    field = control(label, "password text")
+def fill(label, value, role="password text"):
+    field = control(label, role)
     if not field.grab_focus():
         raise RuntimeError("Could not focus " + label)
     time.sleep(0.2)
     for char in value:
+        if char == ":":
+            shift = x11.XKeysymToKeycode(display, 0xffe1)
+            keys.XTestFakeKeyEvent(display, shift, 1, 0)
         key = x11.XKeysymToKeycode(display, ord(char))
         keys.XTestFakeKeyEvent(display, key, 1, 0)
         keys.XTestFakeKeyEvent(display, key, 0, 0)
+        if char == ":":
+            keys.XTestFakeKeyEvent(display, shift, 0, 0)
         x11.XFlush(display)
         time.sleep(0.015)
 
@@ -57,6 +68,43 @@ def click(label):
     if not control(label, "button").do_action(0):
         raise RuntimeError("Could not activate " + label)
     time.sleep(0.2)
+
+
+def pairing_code():
+    control("Continue in browser", "button")
+    for node in nodes(Atspi.get_desktop(0)):
+        if node.get_role_name() not in ("static", "paragraph", "text"):
+            continue
+        text = node.get_name() or ""
+        if not text and node.get_role_name() == "paragraph":
+            text = Atspi.Text.get_text(node, 0, -1)
+        if re.fullmatch("[A-F0-9]{12}", text.strip()):
+            return text.strip()
+    raise RuntimeError("Missing device code")
+
+
+def pair_with_web(vault):
+    # The parent owns a synthetic account. Exchange the fixture inputs over private pipes.
+    request = json.loads(sys.stdin.readline())
+    with running(vault):
+        click("Connect to a server")
+        fill("Vault server URL", request["sync"], "entry")
+        click("Continue")
+        print(pairing_code(), flush=True)
+        fill("Master password", request["password"])
+        click("Unlock")
+        control("Synthetic login", "button", prefix=True)
+        click("New item")
+        fill("Title", "nativecopy", "entry")
+        click("Save")
+        control("nativecopy", "heading")
+        print("Native item saved", flush=True)
+        # Only after Chromium sees nativecopy does it send the reply.
+        control("webreply", "button", prefix=True)
+    with running(vault):
+        fill("Master password", request["password"])
+        click("Unlock")
+        control("nativecopy", "button", prefix=True)
 
 
 if __name__ == "__main__":
@@ -77,6 +125,9 @@ if __name__ == "__main__":
         if not display:
             raise RuntimeError("No private X display")
         vault = "apps/vault/src-tauri/target/debug/rezics-vault"
+        if sys.argv[1:] == ["--pair"]:
+            pair_with_web(vault)
+            sys.exit(0)
         password = secrets.token_hex(12)
         with running(vault):
             fill("New master password", password)
