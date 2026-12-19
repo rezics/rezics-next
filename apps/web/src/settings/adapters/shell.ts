@@ -41,6 +41,7 @@ function subjectAddress(subject: SettingsSubjectHrefInput, locale: string): Sett
 
 export type SettingsShellBindings = {
   AppearanceControls?: SettingsAppearanceControls;
+  downloadLocalBlob?: SettingsShellPort['downloadLocalBlob'];
   PageHeading?: SettingsShellPort['PageHeading'];
   subjectHref?: SettingsShellPort['subjectHref'];
   useSession?: SettingsShellPort['useSession'];
@@ -72,6 +73,7 @@ export function createSettingsShellPort(bindings: SettingsShellBindings = {}): S
     useOperationAdmission: bindings.useOperationAdmission ?? unknownAdmission,
     subjectHref: bindings.subjectHref ?? subjectAddress,
     PageHeading: bindings.PageHeading ?? SettingsPageHeading,
+    downloadLocalBlob: bindings.downloadLocalBlob ?? null,
     AppearanceControls: bindings.AppearanceControls ?? unboundAppearanceControls,
   };
 }

@@ -604,8 +604,7 @@ function presentAdvice(value: unknown, preferences: ReadingPreferences): Reading
   return page;
 }
 
-function present(preferences: unknown): ReadingPreferences | undefined {
-  const values = decodePreferenceValues(preferences);
+function present(preferences: unknown, values = decodePreferenceValues(preferences)): ReadingPreferences | undefined {
   const shelf = isRecord(preferences) ? presentShelf(preferences.shelf) : undefined;
   if (!values || !shelf) return undefined;
   if (values.editor !== undefined && !validateEditorPreferences(values.editor)) return undefined;
@@ -735,6 +734,25 @@ function currentPageFrom(value: unknown, version: number, expectedWritable?: boo
   const page = presentPreferencePage(value.page, version);
   if (!page || page.actions.length > 0 !== writable) return undefined;
   return page;
+}
+
+/** Export only confirmed account values. Browser choices, advice and command operands stay local. */
+export function exportPreferenceValues(value: unknown) {
+  const values = decodePreferenceValues(value);
+  if (values?.sidebar === undefined || values.editor === undefined) return undefined;
+  const reading = present(value, values);
+  const page = reading?.advice && currentPageFrom(value, reading.version);
+  if (!reading || !page) return undefined;
+  const { spoilerLevel, suitability, version, shelf, editor } = reading;
+  return {
+    version,
+    spoilerLevel,
+    suitability,
+    shelf,
+    editor,
+    sidebar: values.sidebar,
+    notifications: optionalNotifications(page),
+  };
 }
 
 function conflictPageFrom(value: unknown): PreferencePage | undefined {

@@ -30,6 +30,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { PageHeading } from './page-heading';
+import { downloadLocalBlob } from './local-download';
 import { RouteState } from './route-state';
 import { HeaderSearchFilterProvider } from '../search/header-search/filter-region';
 import { HeaderSearchPresetProvider } from '../search/header-search/preset';
@@ -572,6 +573,7 @@ export type AppShellProps = {
 };
 const inboxShell = createInboxShellPort();
 const settingsShell = createSettingsShellPort({
+  downloadLocalBlob,
   AppearanceControls,
   PageHeading,
   subjectHref: (subject, locale) => ({ href: subjectHref(subject, locale).href }),

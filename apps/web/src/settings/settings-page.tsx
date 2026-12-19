@@ -56,6 +56,7 @@ import { VerificationSection } from './verification';
 import { observeVerificationRead, verificationQueryKey } from './verification-recovery';
 import { AccountSafetyCard, AccountSafetySection } from './account-safety';
 import { GameSaveSettings } from './game-save-settings';
+import { AccountDataExport } from './account-data-export';
 import { PaymentMethodsLink } from '../checkout/payment-methods/settings-link';
 import { ContributionProgressSettings } from '../features/engagement/progression-settings';
 import {
@@ -620,6 +621,7 @@ function SettingsSections({
                 <ChevronRightIcon aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
               </Link>
             )}
+            {selected === 'account' && <AccountDataExport owner={owner} />}
           </AccountSafetySection>
         )}
       </section>

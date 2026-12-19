@@ -34,6 +34,7 @@ export type SettingsShellPort = {
   readonly sessionQueryKey: typeof SESSION_QUERY_KEY;
   readonly personalRead: typeof personalRead;
   useSession: () => SettingsSessionObservation;
+  downloadLocalBlob: ((blob: Blob, filename: string) => void) | null;
   refreshSession: (client: QueryClient) => Promise<SettingsSessionObservation>;
   sessionQueryState: (client: QueryClient) => QueryState<SettingsSessionObservation> | undefined;
   sessionQueryData: (client: QueryClient) => SettingsSessionObservation | undefined;

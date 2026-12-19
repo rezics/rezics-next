@@ -52,6 +52,8 @@ function topics(id: Section, scope: Scope): string[] {
             m.account_sign_out(),
             m.settings_account_rename_heading(),
             ...(scope.gameSaves ? [m.settings_game_save_heading()] : []),
+            m.settings_export_heading(),
+            m.settings_export_library(),
             m.settings_account_delete_heading(),
             m.proposal_recovery_title(),
           ]
