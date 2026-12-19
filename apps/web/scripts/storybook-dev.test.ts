@@ -13,6 +13,7 @@ const roots = {
   ui: '/work/packages/ui',
   launcher: '/work/apps/launcher',
   vault: '/work/apps/vault',
+  account: '/work/apps/auth',
 };
 
 test('interrupted Web preparation settles an ignored TERM and its descendant before returning', async () => {
@@ -104,7 +105,7 @@ test('starts Web Storybook on the requested port and a loopback host', () => {
   });
 });
 
-test.each(['ui', 'launcher', 'vault'] as const)('runs the %s catalogue from its own workspace', (name) => {
+test.each(['ui', 'launcher', 'vault', 'account'] as const)('runs the %s catalogue from its own workspace', (name) => {
   expect(storybookLaunchPlan([`--${name}`, '--host', '::1', '--port', '16498'], {}, roots)).toEqual({
     kind: 'storybook',
     command: 'storybook',

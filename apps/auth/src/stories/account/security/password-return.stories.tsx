@@ -2,13 +2,11 @@ import { AuthPage } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { PasswordChangeReturnView } from '../../../password-change-return-view';
 import type { PasswordChangeReturnHistory } from '../../../password-change-return';
-import { AuthStory, authLocale, reviewParameters } from '../../support/auth-story';
+import { AuthStory } from '../../support/auth-story';
 
 export default {
   title: 'Account/Security/Password Change Return',
   id: 'pages-account-password-change-return',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 function view(history: PasswordChangeReturnHistory) {

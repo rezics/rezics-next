@@ -117,14 +117,69 @@
   const url = new URL(window.location.href);
   const path = /^\/(story|docs)\/([^/]+)$/.exec(url.searchParams.get('path') ?? '');
   const previous = path ? path[2] : url.searchParams.get('id');
-  // The same installation review now runs in Launcher, including direct canvas bookmarks.
-  if (previous?.startsWith('hosts-launcher-package-install-review--')) {
+  // These groups moved from Web. Other pages-account-* stories still belong to the Website.
+  const accountGroups = new Set([
+    'account-site-data',
+    'account-site-home',
+    'account-site-language',
+    'account-site-privacy-contact',
+    'account-site-route-recovery',
+    'pages-account-account-security',
+    'pages-account-account-security-password-correction',
+    'pages-account-app-directory',
+    'pages-account-connect-authorization',
+    'pages-account-connected-application-navigation',
+    'pages-account-connected-application-return',
+    'pages-account-consent-outcome-history',
+    'pages-account-consent-permissions',
+    'pages-account-create-operated-actor',
+    'pages-account-create-organization',
+    'pages-account-delete-account',
+    'pages-account-delete-account-return',
+    'pages-account-delete-organization',
+    'pages-account-delete-organization-return',
+    'pages-account-developer-console',
+    'pages-account-device-authorization',
+    'pages-account-membership-browser-return',
+    'pages-account-operator-opening',
+    'pages-account-operator-transfer',
+    'pages-account-organization-creation-return',
+    'pages-account-organization-members',
+    'pages-account-organization-membership-entry',
+    'pages-account-owned-applications',
+    'pages-account-password-change-return',
+    'pages-account-recovery-return',
+    'pages-account-rename',
+    'pages-account-rename-recovery',
+    'pages-account-roster-navigation',
+    'pages-account-security-activity',
+    'pages-account-security-departure',
+    'pages-account-security-enrollment-return',
+    'pages-account-security-request-return',
+    'pages-account-sharing',
+    'pages-account-sign-in',
+    'pages-account-sign-in-return',
+    'pages-account-sign-up',
+    'pages-account-sign-up-return',
+    'pages-account-step-up',
+    'pages-account-step-up-return',
+    'pages-accounts-operations-automated-creation-browser-return',
+    'pages-accounts-operations-operators-opening-return',
+    'pages-accounts-operations-operators-transfer-browser-return',
+  ]);
+  const group = previous?.split('--', 1)[0];
+  const child = accountGroups.has(group)
+    ? 'account'
+    : group === 'hosts-launcher-package-install-review'
+      ? 'launcher'
+      : null;
+  if (child) {
+    const origin = document.currentScript?.dataset[child];
+    if (!origin) return;
     if (path) {
-      url.searchParams.set('path', `/${path[1]}/launcher_${previous}`);
+      url.searchParams.set('path', `/${path[1]}/${child}_${previous}`);
       window.history.replaceState(window.history.state, '', url);
     } else {
-      const origin = document.currentScript?.dataset.launcher;
-      if (!origin) return;
       const base = new URL(decodeURIComponent(origin), url);
       const preview = new URL('iframe.html', base);
       preview.search = url.search;

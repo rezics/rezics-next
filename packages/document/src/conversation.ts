@@ -421,16 +421,20 @@ export function projectConversation(input: Conversation, selection: Conversation
 /** Only the selected ancestry enters the new working copy. Replies are independent of branch structure. */
 export function forkConversation(source: PublishedConversation, messageId: string): Conversation {
   const input = parseConversation(source.conversation);
-  const byId = new Map(input.messages.map((m) => [m.id, m]));
-  let turn = byId.get(messageId);
-  requireValid(turn, 'fork point');
-  const messageIds: string[] = [];
-  while (turn) {
-    messageIds.push(turn.id);
-    turn = turn.parentId ? byId.get(turn.parentId) : undefined;
-  }
+  const messageIds = branchIds(input.messages, messageId);
   const branch = projectConversation(input, { messageIds, anonymous: false, edited: false, title: input.title });
   return structuredClone(
     parseConversation({ ...branch, forkOf: { id: source.id, revisionId: source.revisionId, messageId } }),
   );
+}
+
+/** Parent history determines branch selection. A reply alone never includes the replied-to turn. */
+export function branchIds(messages: readonly ConversationMessage[], leafId: string) {
+  requireValid(messages.some((message) => message.id === leafId), 'fork point');
+  const history = new Set([leafId]);
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i]!;
+    if (history.has(message.id) && message.parentId) history.add(message.parentId);
+  }
+  return messages.filter((message) => history.has(message.id)).map((message) => message.id);
 }

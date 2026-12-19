@@ -4,7 +4,6 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import authMessages from '../../auth/project.inlang/paraglide.config.ts';
 import webMessages from '../project.inlang/paraglide.config.ts';
 import { clientModuleSelectorEsm } from '../scripts/client-module-esm.ts';
 import { messageImports } from '../scripts/message-imports.ts';
@@ -16,7 +15,6 @@ import { storyKernelOrigin } from './kernel-origin.ts';
 import { privacyContactPreview } from './privacy-contact-preview.ts';
 
 const app = fileURLToPath(new URL('..', import.meta.url));
-const auth = resolve(app, '../auth');
 const testBuild = process.argv.includes('--test');
 const zonesReview = process.env.STORYBOOK_REVIEW === 'zones';
 // Keep the closed trial fixture in an opt-in local development catalogue.
@@ -34,8 +32,12 @@ const componentRefs: Record<string, { title: string; url: string }> =
       );
 
 const preserveStoryLinks = (head = '') => {
-  const launcher = componentRefs.launcher?.url;
-  const attribute = launcher ? ` data-launcher="${encodeURIComponent(launcher)}"` : '';
+  const attribute = ['launcher', 'account']
+    .map((id) => {
+      const url = componentRefs[id]?.url;
+      return url ? ` data-${id}="${encodeURIComponent(url)}"` : '';
+    })
+    .join('');
   return `<script${attribute}>${storyLinkScript}</script>${head}`;
 };
 
@@ -70,7 +72,7 @@ const config: StorybookConfig = {
           '../src/discovery/**/*.mdx',
           '../src/stories/discover/search/header-search/header-search.stories.tsx',
         ]
-      : ['../src/**/*.stories.tsx', '../src/**/*.mdx', '../../auth/src/**/*.stories.tsx', '../../auth/src/**/*.mdx'],
+      : ['../src/**/*.stories.tsx', '../src/**/*.mdx'],
   storySorts: [
     {
       method: 'alphabetical',
@@ -157,7 +159,7 @@ const config: StorybookConfig = {
     config.plugins = storyPlugins(config.plugins) ?? [];
     // Run before React transforms; this allocates no Start/Cloudflare runtime or route watcher.
     config.plugins.unshift(await browserRoutes(app));
-    if (!scopedReview) config.plugins.push(privacyContactPreview());
+    if (!scopedReview && componentRefs.account) config.plugins.push(privacyContactPreview(componentRefs.account.url));
     config.server ??= {};
     config.server.allowedHosts = ['127.0.0.1', 'localhost'];
     if (scopedReview && development && config.server.watch !== null) {
@@ -179,21 +181,15 @@ const config: StorybookConfig = {
       '@tanstack/react-start/server': fileURLToPath(new URL('./react-start.ts', import.meta.url)),
       '@tanstack/react-start': fileURLToPath(new URL('./react-start.ts', import.meta.url)),
     };
-    config.plugins ??= [];
-    for (const [root, options] of [
-      [app, webMessages],
-      [auth, authMessages],
-    ] as const) {
-      config.plugins.push(
-        ...appMessagePlugin(root, {
-          ...options,
-          project: resolve(root, 'project.inlang'),
-          outdir: resolve(root, options.outdir),
-        }),
-      );
-      config.plugins.push(messageImports(root, development ? 'serve' : 'build'));
-    }
-    config.plugins.push(tailwindcss());
+    config.plugins.push(
+      ...appMessagePlugin(app, {
+        ...webMessages,
+        project: resolve(app, 'project.inlang'),
+        outdir: resolve(app, webMessages.outdir),
+      }),
+      messageImports(app, development ? 'serve' : 'build'),
+      tailwindcss(),
+    );
     config.optimizeDeps ??= {};
     if (development) {
       config.plugins.push(clientModuleSelectorEsm());

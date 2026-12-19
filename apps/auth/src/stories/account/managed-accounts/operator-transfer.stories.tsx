@@ -3,21 +3,19 @@ import { OperatorTransferPage } from '../../../routes/operators.transfer';
 import { AuthShell } from '../../../frame';
 import { OPERATOR_MANAGEMENT_PROFILE, storeTransferAttempt, type TransferAttempt } from '../../../operator-transfer';
 import { OPERATOR_TRANSFER_PAGE_PATH } from '../../../operator-transfer-page';
-import { authLocale, reviewParameters, button, waitFor } from '../../support/auth-story';
+import { button, waitFor } from '../../support/auth-story';
 import { m } from '../../../paraglide/messages.js';
 
 export default {
   title: 'Account/Managed Accounts/Operator Transfer',
   id: 'pages-account-operator-transfer',
   parameters: {
-    ...reviewParameters,
     rezicsReview: {
       pageIdentity: '/operators/transfer',
       fixtureProvenance: 'Story-only fetch and sessionStorage fixture; no native authorization claim.',
       source: 'Current Storybook build of the worktree source.',
     },
   },
-  decorators: [authLocale],
 };
 const session = {
   kind: 'ready' as const,

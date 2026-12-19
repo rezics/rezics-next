@@ -9,14 +9,11 @@ import {
 import { AuthShell } from '../../../frame';
 import { Route } from '../../../routes/consent';
 import { m } from '../../../paraglide/messages.js';
-import { authLocale, button, reviewParameters, waitFor } from '../../support/auth-story';
-import '../../../styles.css';
+import { button, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Connected Applications/Consent Outcome History',
   id: 'pages-account-consent-outcome-history',
-  decorators: [authLocale],
-  parameters: reviewParameters,
 };
 type Mode =
   | 'signed-out'

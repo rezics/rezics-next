@@ -8,14 +8,12 @@ import {
   RosterPageControls,
   rosterDirectionLabel,
 } from '../../../organization-membership-roster-view';
-import { AuthStory, authLocale, reviewParameters } from '../../support/auth-story';
+import { AuthStory } from '../../support/auth-story';
 
 export default {
   title: 'Account/Organizations/Roster Navigation',
   id: 'pages-account-roster-navigation',
   tags: ['interaction'],
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const holders: Holder[] = [
@@ -114,13 +112,12 @@ function RosterStory({ mode }: { mode: Mode }) {
   );
 }
 
-export const First = { parameters: reviewParameters, render: () => <RosterStory mode="first" /> };
-export const Middle = { parameters: reviewParameters, render: () => <RosterStory mode="middle" /> };
-export const Backwards = { parameters: reviewParameters, render: () => <RosterStory mode="backwards" /> };
-export const EmptyWithNext = { parameters: reviewParameters, render: () => <RosterStory mode="empty" /> };
-export const InaccessiblePrevious = { parameters: reviewParameters, render: () => <RosterStory mode="failed" /> };
+export const First = { render: () => <RosterStory mode="first" /> };
+export const Middle = { render: () => <RosterStory mode="middle" /> };
+export const Backwards = { render: () => <RosterStory mode="backwards" /> };
+export const EmptyWithNext = { render: () => <RosterStory mode="empty" /> };
+export const InaccessiblePrevious = { render: () => <RosterStory mode="failed" /> };
 export const MembersUnavailable = {
-  parameters: reviewParameters,
   render: () => <RosterStory mode="unavailable" />,
 };
-export const PendingPrevious = { parameters: reviewParameters, render: () => <RosterStory mode="pending" /> };
+export const PendingPrevious = { render: () => <RosterStory mode="pending" /> };

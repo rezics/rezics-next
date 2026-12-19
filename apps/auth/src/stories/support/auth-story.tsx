@@ -1,12 +1,10 @@
 import { useLayoutEffect, type ReactNode } from 'react';
 import { AUTH_PAGE_OPERATION_CLIENT_ID, AUTH_PAGE_OPERATION_SCOPES } from '@rezics/auth-contract';
 import { AuthShell } from '../../frame';
-import { initializeDocumentLocale } from '../../locale-observation';
 import { operationKeyFor, storePendingOrganizationHandle, type AccountSessionResult } from '../../account-operations';
 import { storePendingAccountOperationStepUp } from '../../account-operation-step-up';
 import type { InventoryPage, InventoryView } from '../../security-inventory';
 import type { InventorySource } from '../../security-inventory-view';
-import '../../styles.css';
 
 export const storyAccount = 'story-account';
 export function session(kind: 'organization' | 'delete'): AccountSessionResult {
@@ -74,14 +72,6 @@ export const emptyInventory: InventorySource = async () => ({ kind: 'ready', row
 export const unavailableInventory: InventorySource = async () => ({ kind: 'unavailable' });
 export const deniedInventory: InventorySource = async () => ({ kind: 'denied' });
 export const preparingInventory: InventorySource = () => new Promise(() => {});
-
-export const reviewParameters = {
-  layout: 'fullscreen',
-};
-export function authLocale(Story: () => ReactNode, context: { globals: Record<string, unknown> }) {
-  initializeDocumentLocale(String(context.globals.locale ?? 'en'));
-  return <Story />;
-}
 
 type Mode =
   | 'success'

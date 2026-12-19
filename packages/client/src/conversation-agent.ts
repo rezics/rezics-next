@@ -1,3 +1,4 @@
+import { writeConversation } from '@rezics/conversation-export';
 import { Type as t } from 'typebox';
 import { parseFilter } from '@rezics/filter';
 import {
@@ -105,6 +106,28 @@ export function conversationTools({ kernel, account }: AgentContext) {
       t.Object({ conversation, selection: conversationSelectionSchema }, closed),
       ({ conversation, selection }) => ({
         conversation: projectConversation(parseConversation(conversation), selection),
+      }),
+      'local',
+    ),
+    tool(
+      'conversation_export',
+      'Render one reviewed conversation as a local text artifact. No file access or network request.',
+      t.Object(
+        {
+          conversation,
+          format: t.Union([
+            t.Literal('json'),
+            t.Literal('md'),
+            t.Literal('html'),
+            t.Literal('txt'),
+            t.Literal('jsonl'),
+          ]),
+        },
+        closed,
+      ),
+      ({ conversation, format }) => ({
+        format,
+        text: new TextDecoder().decode(writeConversation(parseConversation(conversation), format)),
       }),
       'local',
     ),

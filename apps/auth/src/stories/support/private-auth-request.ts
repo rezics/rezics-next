@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { prepareStoryServerRequests, requestForStory } from '../../../../web/.storybook/react-start';
+import { prepareStoryServerRequests, requestForStory } from '../../../../../scripts/storybook/react-start';
 
 function setStoryBinding(target: object, key: string, value: string) {
   const previous = Object.getOwnPropertyDescriptor(target, key);

@@ -30,7 +30,7 @@ beforeAll(() => {
 
 function webOutcome(id: string) {
   for (const { file, csf } of catalogues) {
-    if (!file.startsWith('apps/web/') && !file.startsWith('apps/auth/')) continue;
+    if (!file.startsWith('apps/web/')) continue;
     for (const story of Object.values(csf._stories)) {
       if (story.id === id) return story;
     }
@@ -39,20 +39,11 @@ function webOutcome(id: string) {
 }
 
 test('each catalogue has one owner per leaf, metadata ID and story URL', () => {
-  const namespaces = {
-    web: new Map<string, string>(),
-    ui: new Map<string, string>(),
-    launcher: new Map<string, string>(),
-    vault: new Map<string, string>(),
-  };
+  const namespaces = new Map<string, Map<string, string>>();
   for (const { file, csf } of catalogues) {
-    const owned = file.startsWith('packages/')
-      ? namespaces.ui
-      : file.startsWith('apps/launcher/')
-        ? namespaces.launcher
-        : file.startsWith('apps/vault/')
-          ? namespaces.vault
-          : namespaces.web;
+    const catalogue = file.startsWith('packages/') ? 'ui' : file.split('/')[1]!;
+    const owned = namespaces.get(catalogue) ?? new Map<string, string>();
+    namespaces.set(catalogue, owned);
     const register = (kind: string, value?: string) => {
       if (!value) return;
       const key = `${kind}:${value}`;

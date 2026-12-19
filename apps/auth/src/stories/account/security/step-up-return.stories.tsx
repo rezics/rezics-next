@@ -3,14 +3,11 @@ import { AuthPage, AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { StepUpReadingNotice, StepUpReturnView } from '../../../step-up-return-view';
 import type { StepUpHistory, StepUpReturnState } from '../../../step-up-return';
-import { authLocale, button, reviewParameters, waitFor } from '../../support/auth-story';
-import '../../../styles.css';
+import { button, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Security/Step-up Return',
   id: 'pages-account-step-up-return',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 function ReturnStory({

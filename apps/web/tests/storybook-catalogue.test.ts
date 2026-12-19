@@ -16,6 +16,7 @@ let web: Index;
 let ui: Index;
 let launcher: Index;
 let vault: Index;
+let account: Index;
 let browser: Browser;
 let server: ReturnType<typeof Bun.serve>;
 
@@ -34,6 +35,7 @@ beforeAll(async () => {
   ui = readIndex('ui/index.json');
   launcher = readIndex('launcher/index.json');
   vault = readIndex('vault/index.json');
+  account = readIndex('account/index.json');
   browser = await chromium.launch({ headless: true });
   server = Bun.serve({
     hostname: '127.0.0.1',
@@ -92,11 +94,12 @@ function visibleStories(index: Index) {
 
 describe('Storybook catalogue', () => {
   test('publishes only the public trees with every authored outcome and its admission tags', () => {
-    for (const child of ['ui', 'launcher', 'vault'])
+    for (const child of ['ui', 'launcher', 'vault', 'account'])
       expect(existsSync(resolve(output, child, 'index.html')), child).toBe(true);
     const files = new Bun.Glob('**/{*.stories.tsx,*.mdx}');
     for (const { index, directory, sources } of [
-      { index: web, directory: 'apps/web', sources: ['apps/web/src', 'apps/auth/src'] },
+      { index: web, directory: 'apps/web', sources: ['apps/web/src'] },
+      { index: account, directory: 'apps/auth', sources: ['apps/auth/src'] },
       { index: ui, directory: 'packages/ui', sources: ['packages/ui/src', 'packages/editor/src'] },
       { index: launcher, directory: 'apps/launcher', sources: ['apps/launcher/src'] },
       { index: vault, directory: 'apps/vault', sources: ['apps/vault/src'] },
@@ -134,9 +137,6 @@ describe('Storybook catalogue', () => {
       'pages-library-reading-insights--five-panels',
       'route-review--application-route',
       'patterns-type-presentation--mixed',
-      'account-site-home--signed-in',
-      'account-site-language--editable-draft',
-      'account-site-route-recovery--retry-pending',
       'pages-library-collection--signed-in',
       'pages-library-collection--grid-layout',
       'pages-library-collection--long-notes-sparse-continuation',
@@ -146,6 +146,14 @@ describe('Storybook catalogue', () => {
     ]) {
       expect(web[id]?.type, id).toBe('story');
       expect(web[id]?.tags, id).toContain('dev');
+    }
+    for (const id of [
+      'account-site-home--signed-in',
+      'account-site-language--editable-draft',
+      'account-site-route-recovery--retry-pending',
+    ]) {
+      expect(account[id]?.type, id).toBe('story');
+      expect(account[id]?.tags, id).toContain('dev');
     }
     expect(web['patterns-type-presentation--docs']?.type).toBe('docs');
     expect(ui['data-display-list-presentation--docs']?.type).toBe('docs');
@@ -166,7 +174,7 @@ describe('Storybook catalogue', () => {
     // Phone can also refer to a credential device. Match sizes on the outcome, not the product area.
     const sizeAlias = /(?:^|[-\s])(?:phone|desktop|tablet|mobile|narrow)(?:[-\s]?\d{3,4}(?:px)?)?$/i;
     const width = /^\d{3,4}(?:px)?$|(?:^|[-\s])\d{3,4}px(?:$|[-\s])/i;
-    for (const entry of [web, ui, launcher, vault].flatMap((index) => Object.values(index))) {
+    for (const entry of [web, ui, launcher, vault, account].flatMap((index) => Object.values(index))) {
       const outcome = entry.id.split('--').at(-1)!;
       for (const label of [outcome, entry.name]) {
         expect(label, entry.id).not.toMatch(sizeAlias);
@@ -204,6 +212,7 @@ describe('Storybook catalogue', () => {
     expect(first.get('Discover/Browse by Type')?.name).toBe('Home');
     expect(first.get('Zones/Encyclopedia/The Siltglass Meridian')?.id).toBe('zones-work-encyclopedia--home');
     expect(visibleStories(launcher)[0]?.id).toBe('library-installed-games--returning-player');
+    expect(visibleStories(account)[0]?.id).toBe('account-site-home--signed-in');
     expect(visibleStories(vault)[0]?.id).toBe('everyday--studio-accounts');
     for (const [title, entry] of first) {
       if (/^Zones\/(Discovery|Encyclopedia)\//.test(title)) expect(entry.name, title).toBe('Home');
@@ -263,13 +272,9 @@ describe('Storybook catalogue', () => {
       for (const { path, target } of links) {
         expect(target, path).toBe('_parent');
         const [, type, id] = path.split('/');
-        const entry = id!.startsWith('ui_')
-          ? ui[id!.slice(3)]
-          : id!.startsWith('launcher_')
-            ? launcher[id!.slice('launcher_'.length)]
-            : id!.startsWith('vault_')
-              ? vault[id!.slice('vault_'.length)]
-              : web[id!];
+        const children: Record<string, Index> = { ui, launcher, vault, account };
+        const prefix = id!.indexOf('_');
+        const entry = prefix < 0 ? web[id!] : children[id!.slice(0, prefix)]?.[id!.slice(prefix + 1)];
         expect(entry?.type, path).toBe(type);
         expect(entry?.tags, path).toContain('dev');
       }
@@ -286,6 +291,8 @@ describe('Storybook catalogue', () => {
         '/docs/launcher_overview--docs',
         '/story/launcher_library-installed-games--returning-player',
         '/story/launcher_hosts-launcher-package-install-review--changes-ready',
+        '/docs/account_overview--docs',
+        '/story/account_account-site-home--signed-in',
         '/docs/vault_overview--docs',
         '/story/vault_everyday--studio-accounts',
         '/story/vault_sync--two-conflicting-edits',
@@ -306,6 +313,16 @@ describe('Storybook catalogue', () => {
       const search = page.getByPlaceholder('Find components');
       await search.fill('Discovery Card');
       await page.getByRole('option').filter({ hasText: 'Discovery Card' }).first().waitFor();
+    });
+  }, 120_000);
+
+  test('an Account Home bookmark opens the composed preview with the selected language and theme', async () => {
+    await withPage(async (page) => {
+      const home = 'account-site-home--signed-in';
+      await page.goto(`${server.url}index.html?path=/story/${home}&globals=locale:ja;theme:dark`);
+      await page.waitForURL((url) => url.searchParams.get('path') === `/story/account_${home}`);
+      const preview = page.frameLocator('#storybook-ref-account');
+      await preview.locator('html.dark[lang="ja"]').getByText('reader@example.test', { exact: true }).waitFor();
     });
   }, 120_000);
 

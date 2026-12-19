@@ -5,21 +5,11 @@ import { initial } from '../security/fixtures';
 import { AuthPage } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { permissionRemovalLabel } from '../../../permission-description';
-import {
-  AuthStory,
-  authLocale,
-  reviewParameters,
-  button,
-  waitFor,
-  preparingInventory,
-  unavailableInventory,
-} from '../../support/auth-story';
+import { AuthStory, button, waitFor, preparingInventory, unavailableInventory } from '../../support/auth-story';
 
 export default {
   title: 'Account/Connected Applications/Consent Permissions',
   id: 'pages-account-consent-permissions',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 const consent: GrantedConsent = {
   client_id: 'third-party',
@@ -81,7 +71,10 @@ export const SubsetReduction = {
     (await waitFor(() => button(canvasElement, m.auth_inventory_reduce()))).click();
     await waitFor(() => canvasElement.textContent?.includes(m.auth_connected_operation_acknowledged()));
     await waitFor(() => canvasElement.querySelector('a[href="/login"]'));
-    if (canvasElement.querySelector('#inventory-consents-heading') || canvasElement.textContent?.includes('Security key'))
+    if (
+      canvasElement.querySelector('#inventory-consents-heading') ||
+      canvasElement.textContent?.includes('Security key')
+    )
       throw new Error('Acknowledgement must retire the previous security page');
   },
 };

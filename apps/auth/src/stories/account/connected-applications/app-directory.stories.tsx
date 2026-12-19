@@ -2,7 +2,6 @@ import type { DirectoryApp } from '@rezics/auth-contract';
 import { AppDirectory } from '../../../app-directory-view';
 import type { DirectorySource } from '../../../app-directory';
 import { AuthShell } from '../../../frame';
-import { authLocale, reviewParameters } from '../../support/auth-story';
 
 function listing(
   app_id: string,
@@ -68,8 +67,7 @@ export default {
   title: 'Account/Connected Applications/App Directory',
   id: 'pages-account-app-directory',
   component: Example,
-  parameters: { ...reviewParameters, docs: { story: { inline: false } } },
-  decorators: [authLocale],
+  parameters: { docs: { story: { inline: false } } },
 };
 
 export const ReviewedApps = { args: { scenario: 'listings' } };

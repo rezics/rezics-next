@@ -263,29 +263,6 @@ afterAll(async () => {
 });
 
 test(
-  'Web Storybook serves individual message modules for the Books and Auth previews',
-  async () => {
-    const origin = await sharedStorybook();
-    const modules = new Bun.Transpiler({ loader: 'js' });
-    // Inspect the dependencies Vite actually serves. Each app owns a separate generated catalogue.
-    for (const path of ['/src/zones/previews/sample-page.tsx', `/@fs${root}/apps/auth/src/password-input.tsx`]) {
-      const response = await fetch(origin + path, { signal: AbortSignal.timeout(30_000) });
-      expect(response.status, path).toBe(200);
-      const imports = modules.scanImports(await response.text()).map(({ path }) => new URL(path, origin).pathname);
-      expect(
-        imports.some((file) => file.includes('/paraglide/messages/')),
-        path,
-      ).toBe(true);
-      expect(
-        imports.filter((file) => /\/paraglide\/messages(?:\/_index)?\.js$/.test(file)),
-        path,
-      ).toEqual([]);
-    }
-  },
-  timeout,
-);
-
-test(
   'two Studio previews keep their own menu language without changing the site preference',
   async () => {
     await withPreviews('phone390', async (open, context, origin) => {

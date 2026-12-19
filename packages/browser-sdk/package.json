@@ -1,0 +1,13 @@
+{
+  "name": "@rezics/browser-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./world.js": "./src/world.js"
+  },
+  "scripts": {
+    "check": "oxfmt --check . && bun check --no-script -p tsconfig.json"
+  }
+}

@@ -34,6 +34,10 @@ Aliases remap IDs. Use the resulting IDs for the next step. Pass only the review
 `conversation_create` with a new UUID `key`. For highly sensitive inputs run import and projection
 outside the model first. Local processing does not hide prompts or tool outputs from the model.
 
+For a file copy, call `conversation_export` with the reviewed `conversation` and a `format` of
+`md`, `txt`, `json`, `jsonl` or `html`. Save the returned text locally. Use Connect or Studio to
+select a conversation from an archive before passing any content to the agent.
+
 ## Attribute a reply
 
 Use `conversation_resolve` with `text` from a recorded label, then `conversation_inspect` with

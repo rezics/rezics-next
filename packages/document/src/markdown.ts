@@ -26,57 +26,61 @@ interface FootnoteReferenceTokenMetadata {
   label: string;
 }
 
-const tokenizer = new MarkdownIt('commonmark', { html: false });
-// Obtain the built-in rule through the public parser API; package internals are not exported by markdown-it 15.
-const quoteRules = new MarkdownIt.ParserBlock().ruler;
-quoteRules.enableOnly('blockquote');
-const blockquote = quoteRules.getRules('')[0]!;
-// Reddit's existing >!spoiler!< spelling starts like a CommonMark blockquote.
-tokenizer.block.ruler.at(
-  'blockquote',
-  (state, start, end, silent) => {
-    const position = (state.bMarks[start] ?? 0) + (state.tShift[start] ?? 0);
-    if (
-      state.src.startsWith('>!', position) &&
-      state.src.slice(position, state.eMarks[start] ?? position).includes('!<')
-    )
-      return false;
-    return blockquote(state, start, end, silent);
-  },
-  { alt: ['paragraph', 'reference', 'blockquote', 'list'] },
-);
-tokenizer.inline.ruler.before('text', 'rezics_footnote_reference', (state, silent) => {
-  const match = /^\[\^([A-Za-z0-9][A-Za-z0-9_.:-]{0,127})\]/.exec(state.src.slice(state.pos, state.posMax));
-  if (!match) return false;
-  if (!silent) {
-    const token = state.push('footnote_reference', '', 0);
-    token.meta = { label: match[1]! } satisfies FootnoteReferenceTokenMetadata;
-  }
-  state.pos += match[0].length;
-  return true;
-});
-tokenizer.inline.ruler.before('text', 'rezics_spoiler', (state, silent) => {
-  if (!state.src.startsWith('>!', state.pos)) return false;
-  const close = state.src.indexOf('!<', state.pos + 2);
-  if (close < 0 || close + 2 > state.posMax || state.src.slice(state.pos, close).includes('\n')) return false;
-  if (!silent) {
-    state.push('spoiler_open', 'span', 1);
-    const inner: typeof state.tokens = [];
-    state.md.inline.parse(state.src.slice(state.pos + 2, close), state.md, state.env, inner);
-    for (const token of inner) {
-      const next = state.push(token.type, token.tag, token.nesting);
-      next.content = token.content;
-      next.attrs = token.attrs;
-      next.children = token.children;
-      next.markup = token.markup;
-      next.info = token.info;
-      next.meta = token.meta;
+function commonMark() {
+  const tokenizer = new MarkdownIt('commonmark', { html: false });
+  // Obtain the built-in rule through the public parser API; package internals are not exported by markdown-it 15.
+  const quoteRules = new MarkdownIt.ParserBlock().ruler;
+  quoteRules.enableOnly('blockquote');
+  const blockquote = quoteRules.getRules('')[0]!;
+  // Reddit's existing >!spoiler!< spelling starts like a CommonMark blockquote.
+  tokenizer.block.ruler.at(
+    'blockquote',
+    (state, start, end, silent) => {
+      const position = (state.bMarks[start] ?? 0) + (state.tShift[start] ?? 0);
+      if (
+        state.src.startsWith('>!', position) &&
+        state.src.slice(position, state.eMarks[start] ?? position).includes('!<')
+      )
+        return false;
+      return blockquote(state, start, end, silent);
+    },
+    { alt: ['paragraph', 'reference', 'blockquote', 'list'] },
+  );
+  tokenizer.inline.ruler.before('text', 'rezics_footnote_reference', (state, silent) => {
+    const match = /^\[\^([A-Za-z0-9][A-Za-z0-9_.:-]{0,127})\]/.exec(state.src.slice(state.pos, state.posMax));
+    if (!match) return false;
+    if (!silent) {
+      const token = state.push('footnote_reference', '', 0);
+      token.meta = { label: match[1]! } satisfies FootnoteReferenceTokenMetadata;
     }
-    state.push('spoiler_close', 'span', -1);
-  }
-  state.pos = close + 2;
-  return true;
-});
+    state.pos += match[0].length;
+    return true;
+  });
+  tokenizer.inline.ruler.before('text', 'rezics_spoiler', (state, silent) => {
+    if (!state.src.startsWith('>!', state.pos)) return false;
+    const close = state.src.indexOf('!<', state.pos + 2);
+    if (close < 0 || close + 2 > state.posMax || state.src.slice(state.pos, close).includes('\n')) return false;
+    if (!silent) {
+      state.push('spoiler_open', 'span', 1);
+      const inner: typeof state.tokens = [];
+      state.md.inline.parse(state.src.slice(state.pos + 2, close), state.md, state.env, inner);
+      for (const token of inner) {
+        const next = state.push(token.type, token.tag, token.nesting);
+        next.content = token.content;
+        next.attrs = token.attrs;
+        next.children = token.children;
+        next.markup = token.markup;
+        next.info = token.info;
+        next.meta = token.meta;
+      }
+      state.push('spoiler_close', 'span', -1);
+    }
+    state.pos = close + 2;
+    return true;
+  });
+
+  return tokenizer;
+}
 
 const importSchema = new Schema({
   nodes: defaultMarkdownParser.schema.spec.nodes.addToEnd('footnoteReference', {
@@ -92,7 +96,7 @@ const importSchema = new Schema({
 });
 const markdownParser = new MarkdownParser(
   importSchema,
-  tokenizer as unknown as ConstructorParameters<typeof MarkdownParser>[1],
+  commonMark() as unknown as ConstructorParameters<typeof MarkdownParser>[1],
   {
     ...defaultMarkdownParser.tokens,
     footnote_reference: {
@@ -106,6 +110,54 @@ const markdownParser = new MarkdownParser(
     spoiler: { mark: 'spoiler' },
   },
 );
+
+// Provider replies use pipe tables and TeX delimiters. Keep those extensions
+// local to conversation imports. Math remains readable text in every profile.
+const transcript = commonMark().enable('table');
+const missingClosers = new WeakMap<object, Set<string>>();
+transcript.inline.ruler.before('escape', 'tex', (state, silent) => {
+  const start = state.pos;
+  const opening = ['\\(', '\\[', '$$'].find((value) => state.src.startsWith(value, start));
+  if (!opening) return false;
+  const closing = opening === '\\(' ? '\\)' : opening === '\\[' ? '\\]' : '$$';
+  if (missingClosers.get(state)?.has(closing)) return false;
+  const end = state.src.indexOf(closing, start + opening.length);
+  if (end < 0) {
+    const absent = missingClosers.get(state) ?? new Set<string>();
+    absent.add(closing);
+    missingClosers.set(state, absent);
+    return false;
+  }
+  if (end + closing.length > state.posMax) return false;
+  state.pos = end + closing.length;
+  if (!silent) state.push('text', '', 0).content = state.src.slice(start, state.pos);
+  return true;
+});
+const transcriptParser = new MarkdownParser(
+  new Schema({
+    nodes: importSchema.spec.nodes.append({
+      table: { group: 'block', content: 'tableRow+' },
+      tableRow: { content: '(tableHeader | tableCell)+' },
+      tableHeader: { content: 'inline*' },
+      tableCell: { content: 'inline*' },
+    }),
+    marks: importSchema.spec.marks,
+  }),
+  transcript as unknown as ConstructorParameters<typeof MarkdownParser>[1],
+  {
+    ...markdownParser.tokens,
+    table: { block: 'table' },
+    thead: { ignore: true },
+    tbody: { ignore: true },
+    tr: { block: 'tableRow' },
+    th: { block: 'tableHeader' },
+    td: { block: 'tableCell' },
+  },
+);
+
+export function fromConversationMarkdown(markdown: string) {
+  return parseMarkdown(markdown, 'blocks', transcriptParser);
+}
 
 interface FootnoteDefinitionSource {
   label: string;
@@ -165,8 +217,12 @@ function extractFootnoteDefinitions(markdown: string): { body: string; definitio
 
 /** CommonMark import uses the maintained ProseMirror parser. HTML remains literal text. */
 export function fromMarkdown(markdown: string, profile: DocumentProfile = 'blocks'): DocumentSnapshot {
+  return parseMarkdown(markdown, profile, markdownParser);
+}
+
+function parseMarkdown(markdown: string, profile: DocumentProfile, parser: MarkdownParser): DocumentSnapshot {
   const extracted = extractFootnoteDefinitions(markdown);
-  const source = markdownParser.parse(extracted.body).toJSON() as DocumentNode;
+  const source = parser.parse(extracted.body).toJSON() as DocumentNode;
   const marks = (items: DocumentMark[] | undefined): DocumentMark[] | undefined =>
     items?.map((mark) => ({
       ...mark,
@@ -194,6 +250,8 @@ export function fromMarkdown(markdown: string, profile: DocumentProfile = 'block
     };
     const children = node.content?.flatMap(convert);
     if (children) translated.content = children;
+    if (type === 'tableHeader' || type === 'tableCell')
+      translated.content = [{ type: 'paragraph', content: children ?? [] }];
     // CommonMark images are inline; the Blocks profile gives each media object a stable block identity.
     if ((type === 'paragraph' || type === 'heading') && children?.some((child) => child.type === 'image')) {
       const result: DocumentNode[] = [];
@@ -220,7 +278,7 @@ export function fromMarkdown(markdown: string, profile: DocumentProfile = 'block
   const root = convert(source)[0]!;
   const content = [...(root.content ?? [])];
   for (const definition of extracted.definitions) {
-    const parsedBody = markdownParser.parse(definition.body).toJSON() as DocumentNode;
+    const parsedBody = parser.parse(definition.body).toJSON() as DocumentNode;
     const body = parsedBody.content?.flatMap(convert) ?? [];
     content.push({
       type: 'footnoteDefinition',

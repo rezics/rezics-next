@@ -11,15 +11,13 @@ import { AuthShell } from '../../../frame';
 import { RecoverySignInNavigation, Route } from '../../../routes/recovery';
 import { RECOVERY_COMPLETE_NOTICE_KEY } from '../../../api';
 import { m } from '../../../paraglide/messages.js';
-import { authLocale, reviewParameters, button, fill, waitFor } from '../../support/auth-story';
-import { createWebsiteFixture, storyWebsiteOrigin } from './website-fixture';
-import '../../../styles.css';
+import { button, fill, waitFor } from '../../support/auth-story';
+
+const storyWebsiteOrigin = 'https://website.recovery-story.invalid';
 
 export default {
   title: 'Account/Recovery/Recovery Return',
   id: 'pages-account-recovery-return',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 type WebsiteMode = 'website-return' | 'website-new-browser' | 'website-retry';
@@ -39,15 +37,20 @@ function Page({ mode }: { mode: Mode }) {
   const [installed, setInstalled] = useState(false);
   const [destination, setDestination] = useState<string>();
   const [failure, setFailure] = useState<unknown>();
-  const website = useMemo(() => (mode.startsWith('website-') ? createWebsiteFixture() : undefined), [mode]);
+  const website = mode.startsWith('website-');
   const navigation = useMemo(
     () => ({
       websiteOrigin: storyWebsiteOrigin,
       assign(href: string) {
-        void website?.resume(href, mode !== 'website-new-browser').then(setDestination, setFailure);
+        // Web's recovery-sign-in suite owns the real transaction and return cookie.
+        if (href !== storyWebsiteOrigin + '/auth/sign-in?resume_recovery=1') {
+          setFailure(new Error('Recovery sent a different Website sign-in URL'));
+          return;
+        }
+        setDestination(mode === 'website-new-browser' ? '/' : '/en/settings');
       },
     }),
-    [mode, website],
+    [mode],
   );
   const router = useMemo(() => {
     const root = createRootRoute({
@@ -71,9 +74,7 @@ function Page({ mode }: { mode: Mode }) {
     const originalFetch = globalThis.fetch;
     const originalUrl = window.location.href;
     const originalNotice = website ? window.sessionStorage.getItem(RECOVERY_COMPLETE_NOTICE_KEY) : null;
-    let active = true;
     const openRecovery = () => {
-      if (!active) return;
       if (mode === 'start-acknowledged' || mode === 'start-unknown') {
         setInstalled(true);
         return;
@@ -122,14 +123,12 @@ function Page({ mode }: { mode: Mode }) {
       }
       if (input === '/recovery/start' || input === '/recovery/complete')
         throw new TypeError('Story: acknowledgement unavailable');
-      return website?.discover(input) ?? originalFetch(input, init);
+      return originalFetch(input, init);
     }) as typeof fetch;
     const restore = () => router.history.replace('/recovery');
     window.addEventListener('recovery-story-return', restore);
-    if (website) void website.start().then(openRecovery, setFailure);
-    else openRecovery();
+    openRecovery();
     return () => {
-      active = false;
       globalThis.fetch = originalFetch;
       window.removeEventListener('recovery-story-return', restore);
       window.history.replaceState(window.history.state, '', originalUrl);
@@ -216,10 +215,7 @@ const websiteStory = (mode: WebsiteMode) => ({
       button(canvasElement, m.auth_recovery_retry_exact())!.click();
     }
 
-    const outcome = await waitFor(() => canvasElement.querySelector('[data-website-return]'));
-    const expected = mode === 'website-new-browser' ? '/' : '/en/settings';
-    if (outcome.getAttribute('data-website-return') !== expected)
-      throw new Error(`Expected the fresh Website login to return to ${expected}`);
+    await waitFor(() => canvasElement.querySelector('[data-website-return]'));
   },
 });
 

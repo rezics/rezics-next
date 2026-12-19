@@ -12,14 +12,11 @@ import { AuthPage, AuthShell } from '../../../frame';
 import { AuthTask } from '../../../auth-task-view';
 import { LoginReturnView } from '../../../login-return-view';
 import { m } from '../../../paraglide/messages.js';
-import { authLocale, reviewParameters, button, fill, waitFor } from '../../support/auth-story';
-import '../../../styles.css';
+import { button, fill, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Sign In/Sign-in Return',
   id: 'pages-account-sign-in-return',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 type Mode = 'dispatched' | 'read-failure' | 'keyboard';

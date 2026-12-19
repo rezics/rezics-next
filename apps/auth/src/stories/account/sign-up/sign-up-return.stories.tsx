@@ -4,15 +4,12 @@ import { SignupReturnView } from '../../../signup-return-view';
 import type { RegistrationPage } from '../../../registration-page';
 import type { SignupReturnState } from '../../../signup-return';
 import { m } from '../../../paraglide/messages.js';
-import { authLocale, button, reviewParameters, waitFor } from '../../support/auth-story';
+import { button, waitFor } from '../../support/auth-story';
 import { registrationPage, requirements } from './fixtures';
-import '../../../styles.css';
 
 export default {
   title: 'Account/Sign Up/Sign-up Return',
   id: 'pages-account-sign-up-return',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 type Mode = 'unknown' | 'created' | 'unavailable' | 'checking' | 'current' | 'changed';

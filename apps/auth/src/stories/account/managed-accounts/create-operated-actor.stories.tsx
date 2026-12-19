@@ -10,14 +10,12 @@ import {
 import { AutomatedAccountCreatePage, Route } from '../../../routes/automated.new';
 import { AuthShell } from '../../../frame';
 import { AUTOMATED_PROFILE, createAutomatedAttempt, saveAutomatedAttempt } from '../../../automated-account-create';
-import { authLocale, reviewParameters, button, waitFor } from '../../support/auth-story';
+import { button, waitFor } from '../../support/auth-story';
 import { m } from '../../../paraglide/messages.js';
 
 export default {
   title: 'Account/Managed Accounts/Create Operated Actor',
   id: 'pages-account-create-operated-actor',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 const human = '11111111-1111-4111-8111-111111111111';
 const operator = {

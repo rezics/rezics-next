@@ -3,13 +3,10 @@ import { AccountDeletionReturnView } from '../../../account-deletion-return-view
 import { createAccountDeletionAttempt } from '../../../account-deletion-attempt';
 import type { AccountDeletionReturnKind } from '../../../account-deletion-return';
 import { m } from '../../../paraglide/messages.js';
-import { authLocale, reviewParameters } from '../../support/auth-story';
 
 export default {
   title: 'Account/Account Lifecycle/Delete Account Return',
   id: 'pages-account-delete-account-return',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 function example(kind: AccountDeletionReturnKind) {

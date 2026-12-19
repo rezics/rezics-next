@@ -4,13 +4,11 @@ import { OwnedApplicationReview } from '../../../owned-application-review-view';
 import { m } from '../../../paraglide/messages.js';
 import type { InventoryPage, OwnedClient } from '../../../security-inventory';
 import type { InventorySource } from '../../../security-inventory-view';
-import { authLocale, reviewParameters, button, waitFor } from '../../support/auth-story';
+import { button, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Connected Applications/Owned Applications',
   id: 'pages-account-owned-applications',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 const rows: OwnedClient[] = [

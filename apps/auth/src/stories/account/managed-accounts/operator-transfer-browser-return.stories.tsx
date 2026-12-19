@@ -2,14 +2,12 @@ import { useLayoutEffect, useState } from 'react';
 import { AuthShell } from '../../../frame';
 import { OperatorTransferPage } from '../../../routes/operators.transfer';
 import { OPERATOR_MANAGEMENT_PROFILE, storeTransferAttempt, type TransferAttempt } from '../../../operator-transfer';
-import { authLocale, button, reviewParameters, waitFor } from '../../support/auth-story';
+import { button, waitFor } from '../../support/auth-story';
 import { m } from '../../../paraglide/messages.js';
 
 export default {
   title: 'Account/Managed Accounts/Operator Transfer Return',
   id: 'pages-accounts-operations-operators-transfer-browser-return',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 const owner = {
   kind: 'ready' as const,
@@ -93,25 +91,21 @@ async function review({ canvasElement }: { canvasElement: HTMLElement }) {
   action.click();
 }
 
-export const Acknowledged = { parameters: reviewParameters, render: () => <ReturnStory />, play: review };
+export const Acknowledged = { render: () => <ReturnStory />, play: review };
 export const AcknowledgedReadUnavailable = {
-  parameters: reviewParameters,
   render: () => <ReturnStory unavailable />,
   play: review,
 };
 export const UnknownMatching = {
-  parameters: reviewParameters,
   render: () => <ReturnStory phase="execute" />,
   play: review,
 };
 export const DestinationAcceptance = {
-  parameters: reviewParameters,
   render: () => <ReturnStory phase="accepted" />,
   play: review,
 };
-export const SavedReview = { parameters: reviewParameters, render: () => <ReturnStory phase="approve" /> };
+export const SavedReview = { render: () => <ReturnStory phase="approve" /> };
 export const CachedReturn = {
-  parameters: reviewParameters,
   render: () => <ReturnStory />,
   play: async (context: { canvasElement: HTMLElement }) => {
     await review(context);

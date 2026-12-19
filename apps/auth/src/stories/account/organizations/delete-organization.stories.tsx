@@ -10,13 +10,11 @@ import {
   OrganizationDeletionDeparturePrompt,
 } from '../../../organization-deletion-recovery';
 import { OrganizationDeleteContent } from '../../../routes/organizations.delete';
-import { AuthStory, authLocale, reviewParameters, button, fill, waitFor } from '../../support/auth-story';
+import { AuthStory, button, fill, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Organizations/Delete Organization',
   id: 'pages-account-delete-organization',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 // The deletion examples use illustrative private observations for the mounted page.

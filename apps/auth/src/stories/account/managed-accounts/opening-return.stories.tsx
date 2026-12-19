@@ -5,13 +5,11 @@ import { managementOperationProfile } from '../../../management-operations';
 import { m } from '../../../paraglide/messages.js';
 import type { OpeningReturnEntry } from '../../../operator-opening-return';
 import { OpeningCurrentSessionView, OpeningReturnHistoryView } from '../../../operator-opening-return-view';
-import { authLocale, button, reviewParameters, waitFor } from '../../support/auth-story';
+import { button, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Managed Accounts/Operator Opening Return',
   id: 'pages-accounts-operations-operators-opening-return',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 const currentSession = {

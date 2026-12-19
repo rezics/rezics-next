@@ -46,7 +46,7 @@ async function unusedPort() {
   return address.port;
 }
 
-test('Standalone Web, UI, Launcher and Vault catalogues supply local MCP docs and story examples', async () => {
+test('Standalone Web, UI, Launcher, Vault and Account Web catalogues supply local MCP docs and story examples', async () => {
   for (const { workspace, title, source, overviewHeading, prop, port } of [
     {
       workspace: 'packages/ui',
@@ -70,6 +70,14 @@ test('Standalone Web, UI, Launcher and Vault catalogues supply local MCP docs an
       source: '/stories/everyday.stories.tsx',
       overviewHeading: 'Explore Vault',
       prop: 'scenario',
+      port: await unusedPort(),
+    },
+    {
+      workspace: 'apps/auth',
+      title: 'Account/Account Site/Account Home',
+      source: '/stories/account/account-site/account-home.stories.tsx',
+      overviewHeading: 'Explore Account Web',
+      prop: 'identity',
       port: await unusedPort(),
     },
     {
@@ -143,6 +151,26 @@ test('Standalone Web, UI, Launcher and Vault catalogues supply local MCP docs an
       }
       const index = JSON.parse((await read('/index.json', 'index.json')).body) as { entries: Record<string, Entry> };
       stages.push('index ready');
+      // Each application serves individual messages from its own generated catalogue.
+      const sourcePath =
+        workspace === 'apps/web'
+          ? '/src/zones/previews/sample-page.tsx'
+          : workspace === 'apps/auth'
+            ? '/src/password-input.tsx'
+            : undefined;
+      if (sourcePath) {
+        const { body } = await read(sourcePath, 'translated-module.js');
+        const modules = new Bun.Transpiler({ loader: 'js' });
+        const imports = modules.scanImports(body).map(({ path }) => new URL(path, origin).pathname);
+        expect(
+          imports.some((file) => file.includes('/paraglide/messages/')),
+          workspace,
+        ).toBe(true);
+        expect(
+          imports.filter((file) => /\/paraglide\/messages(?:\/_index)?\.js$/.test(file)),
+          workspace,
+        ).toEqual([]);
+      }
       const entries = Object.values(index.entries);
       const selected = entries.find((entry) => entry.type === 'story' && entry.title === title);
       expect(selected?.importPath).toEndWith(source);

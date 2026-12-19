@@ -36,39 +36,117 @@ export function ImportForm({ start }: { start: (conversation: Conversation, warn
       setError(true);
     }
   }
-  async function load(file: File) {
+  type Candidate = { conversation: Conversation; warning: boolean };
+  const [items, setItems] = useState<Candidate[]>([]);
+  const [filter, setFilter] = useState('');
+  const [selected, setSelected] = useState('');
+  const [warning, setWarning] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const reader = useRef<Worker | null>(null);
+  useEffect(() => {
+    setMounted(true);
+    return () => reader.current?.terminate();
+  }, []);
+  function load(files: File[]) {
     setLoading(true);
     setError(false);
-    try {
-      if (file.size > 8 * 1024 * 1024) throw new RangeError();
-      parse(await file.text());
-    } catch {
-      setError(true);
-    } finally {
+    setItems([]);
+    setSelected('');
+    setFilter('');
+    setWarning(false);
+    function finish() {
+      reader.current?.terminate();
+      reader.current = null;
       setLoading(false);
     }
+    function failed() {
+      finish();
+      setError(true);
+    }
+    try {
+      const worker = new Worker(new URL('./archive.worker.ts', import.meta.url), { type: 'module' });
+      reader.current = worker;
+      worker.onerror = failed;
+      worker.onmessage = ({ data }: MessageEvent<{ items: Candidate[]; warning: boolean }>) => {
+        finish();
+        const [first] = data.items;
+        if (!first) return setError(true);
+        if (data.items.length === 1) {
+          release();
+          return start(first.conversation, data.warning || first.warning);
+        }
+        setWarning(data.warning);
+        setItems(data.items);
+      };
+      worker.postMessage(files);
+    } catch {
+      failed();
+    }
   }
+  const matches = items.flatMap(({ conversation }, i): [string, string][] =>
+    conversation.title.toLowerCase().includes(filter.trim().toLowerCase())
+      ? [[String(i), '#' + (i + 1) + ' · ' + conversation.title]]
+      : [],
+  );
   return (
     <FormSection title={m.conversation_create()} description={m.conversation_import_help()}>
       <label className={field}>
         {m.conversation_file()}
         <Input
           type="file"
-          disabled={loading}
-          accept=".json,.jsonl,.md,.txt"
+          disabled={loading || !!text}
+          multiple
+          data-rezics-import={mounted && !text && !items.length ? 'ready' : undefined}
+          accept=".zip,.html,.htm,.json,.jsonl,.md,.txt"
           onChange={(e) => {
-            const file = e.currentTarget.files?.[0];
+            const files = Array.from(e.currentTarget.files ?? []);
             e.currentTarget.value = '';
-            if (file) void load(file);
+            if (files.length) load(files);
           }}
         />
       </label>
+      {loading && <p role="status">{m.conversation_import()}…</p>}
+      {items.length > 0 && (
+        <FormFields>
+          {warning && <p role="status">{m.conversation_warning()}</p>}
+          <TextField
+            label={m.conversation_find()}
+            value={filter}
+            change={(value) => {
+              setFilter(value);
+              setSelected('');
+            }}
+          />
+          <SelectField
+            label={m.conversation_title() + ' (' + matches.length + ')'}
+            value={selected}
+            change={setSelected}
+            options={[['', '—'], ...matches]}
+          />
+          <FormActions>
+            <Button
+              type="button"
+              disabled={!selected}
+              onClick={() => {
+                const entry = items[Number(selected)]!;
+                release();
+                start(entry.conversation, entry.warning || warning);
+              }}
+            >
+              {m.conversation_import()}
+            </Button>
+            <Button variant="outline" type="button" onClick={() => setItems([])}>
+              {m.action_cancel()}
+            </Button>
+          </FormActions>
+        </FormFields>
+      )}
       <label className={field}>
         {m.conversation_paste()}
         <Textarea
           rows={7}
           className="min-h-36 font-mono text-sm"
-          disabled={loading}
+          disabled={loading || !!items.length}
           value={text}
           onChange={(e) => {
             setText(e.currentTarget.value);
@@ -86,7 +164,7 @@ export function ImportForm({ start }: { start: (conversation: Conversation, warn
         <Button
           type="button"
           variant="outline"
-          disabled={loading || !!text}
+          disabled={loading || !!text || !!items.length}
           onClick={() =>
             start(
               {

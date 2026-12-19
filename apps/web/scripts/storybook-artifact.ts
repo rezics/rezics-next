@@ -130,6 +130,8 @@ async function collectTree(root: string, path: string, files: Map<string, Uint8A
   for (const entry of entries) {
     const child = join(path, entry.name);
     if (entry.isDirectory()) {
+      if (entry.name === 'paraglide' && (path === join(root, 'apps/web/src') || path === join(root, 'apps/auth/src')))
+        continue;
       if (
         [
           'node_modules',
@@ -148,7 +150,8 @@ async function collectTree(root: string, path: string, files: Map<string, Uint8A
       await collectTree(root, child, files);
     } else if (entry.isFile()) {
       const name = relative(root, child).split(sep).join('/');
-      if (name === 'apps/web/src/routeTree.gen.ts' || /\.(?:test|spec)\.[^.]+$/.test(entry.name)) continue;
+      if (/^apps\/(?:web|auth)\/src\/routeTree\.gen\.ts$/.test(name) || /\.(?:test|spec)\.[^.]+$/.test(entry.name))
+        continue;
       files.set(name, await readFile(child));
     }
   }
@@ -206,7 +209,7 @@ export async function readStorybookArtifactIdentity(
     'apps/web/src',
     'apps/web/public',
     'fixtures/literature',
-    'apps/auth/src',
+    'scripts/storybook',
     ...childApps.flatMap(({ workspace }) => [`${workspace}/src`, `${workspace}/.storybook`]),
     ...(mode === 'full' ? ['apps/launcher/assets'] : []),
   ]) {
@@ -221,12 +224,20 @@ export async function readStorybookArtifactIdentity(
     }
   }
 
-  await collectRootConfig(root, join(root, 'apps/web'), files);
-  await collectRootConfig(root, join(root, 'apps/auth'), files);
-  const manifests = ['apps/web/package.json', 'apps/auth/package.json'];
-  for (const { workspace } of childApps) {
+  const manifests: string[] = [];
+  for (const workspace of ['apps/web', ...childApps.map(({ workspace }) => workspace)]) {
     await collectRootConfig(root, join(root, workspace), files);
     manifests.push(`${workspace}/package.json`);
+    if (workspace !== 'apps/web' && workspace !== 'apps/auth') continue;
+    await collectTree(root, join(root, workspace, 'messages'), files);
+    for (const file of ['project.inlang/settings.json', 'project.inlang/paraglide.config.ts']) {
+      const path = join(workspace, file);
+      try {
+        files.set(path, await readFile(join(root, path)));
+      } catch (error) {
+        if (errorCode(error) !== 'ENOENT') throw error;
+      }
+    }
   }
   const seen = new Set<string>();
   while (manifests.length) {
@@ -262,6 +273,8 @@ export async function readStorybookArtifactIdentity(
 
   for (const path of [
     'apps/web/scripts/screenshots.ts',
+    'apps/web/scripts/message-imports.ts',
+    'apps/web/scripts/paraglide-vite.ts',
     'apps/web/scripts/storybook-artifact.ts',
     'scripts/paraglide-filesystem.ts',
     ...(mode === 'full'

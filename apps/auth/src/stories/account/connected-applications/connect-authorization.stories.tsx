@@ -6,7 +6,6 @@ import { ConnectApproval } from '../../../connect-approval';
 import type { ConnectReview } from '../../../connect-review';
 import { AuthPage, AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
-import { authLocale, reviewParameters } from '../../support/auth-story';
 
 const address = 'reader@example.test';
 const published: ConnectReview = {
@@ -117,7 +116,6 @@ export default {
   id: 'pages-account-connect-authorization',
   component: Example,
   parameters: {
-    ...reviewParameters,
     docs: {
       story: { inline: false },
       description: {
@@ -126,7 +124,6 @@ export default {
       },
     },
   },
-  decorators: [authLocale],
 };
 
 export const OptionalProfileAndEmail = { args: { scenario: 'both' } };

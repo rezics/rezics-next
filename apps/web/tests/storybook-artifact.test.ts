@@ -59,6 +59,10 @@ test.each([
   'apps/launcher/src/renderer/installed-games.stories.tsx',
   'apps/vault/src/stories/sync.stories.tsx',
   'apps/vault/.storybook/main.ts',
+  'apps/auth/.storybook/main.ts',
+  'apps/auth/src/stories/account/account-site/account-home.stories.tsx',
+  'apps/auth/messages/en.json',
+  'scripts/storybook/toolbar.ts',
   'apps/web/scripts/storybook-publication.ts',
   'apps/web/scripts/storybook-metadata.ts',
 ])('%s invalidates only the Storybook artifacts that use it', async (input) => {
@@ -66,6 +70,8 @@ test.each([
   try {
     for (const path of [
       'apps/web/scripts/screenshots.ts',
+      'apps/web/scripts/message-imports.ts',
+      'apps/web/scripts/paraglide-vite.ts',
       'apps/web/scripts/storybook-artifact.ts',
       'apps/web/scripts/generate.ts',
       'apps/web/scripts/storybook-build.ts',
@@ -88,6 +94,7 @@ test.each([
     if (
       input.startsWith('apps/launcher/') ||
       input.startsWith('apps/vault/') ||
+      input.startsWith('apps/auth/') ||
       input.endsWith('storybook-publication.ts') ||
       input.endsWith('storybook-metadata.ts')
     )

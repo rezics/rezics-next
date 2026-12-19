@@ -3,14 +3,11 @@ import { RenameAccountPage } from '../../../routes/account.rename';
 import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { RENAME_PROFILE, type RenameRead, type RenameSource } from '../../../account-rename';
-import { authLocale, reviewParameters, button, fill, waitFor } from '../../support/auth-story';
-import '../../../styles.css';
+import { button, fill, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Account Lifecycle/Rename Account',
   id: 'pages-account-rename',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 // Presentation fixtures only. Native readback/step-up remain owner integration debt.

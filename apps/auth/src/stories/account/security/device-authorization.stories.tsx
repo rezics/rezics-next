@@ -12,7 +12,7 @@ import { deviceLoginHref, deviceSwitchAccountHref } from '../../../device-verifi
 import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { Route } from '../../../routes/device';
-import { authLocale, button, fill, reviewParameters, waitFor } from '../../support/auth-story';
+import { button, fill, waitFor } from '../../support/auth-story';
 import {
   accountLabel,
   deviceCode,
@@ -63,14 +63,12 @@ export default {
   title: 'Account/Security/Connect a Device',
   id: 'pages-account-device-authorization',
   parameters: {
-    ...reviewParameters,
     docs: {
       description: {
         component: 'The installed Auth device page with synthetic issuer responses for sign-in, review and decision.',
       },
     },
   },
-  decorators: [authLocale],
 };
 
 type Interaction = { canvasElement: HTMLElement };

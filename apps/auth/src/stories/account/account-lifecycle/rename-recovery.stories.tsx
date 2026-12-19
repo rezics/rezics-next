@@ -3,14 +3,11 @@ import { RenameAccountPage } from '../../../routes/account.rename';
 import { AuthShell } from '../../../frame';
 import { RENAME_PROFILE, type RenameRead, type RenameSource } from '../../../account-rename';
 import { m } from '../../../paraglide/messages.js';
-import { authLocale, reviewParameters, button, fill, waitFor } from '../../support/auth-story';
-import '../../../styles.css';
+import { button, fill, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Account Lifecycle/Rename Recovery',
   id: 'pages-account-rename-recovery',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 function Page({ after }: { after: 'refused' | 'signed-out' | 'management-auth-required' | 'ready' | 'acknowledged' }) {
   const source = useMemo<RenameSource>(() => {

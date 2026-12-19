@@ -6,13 +6,11 @@ import { OrganizationMembershipReturnView } from '../../../organization-membersh
 import type { MembershipHistory } from '../../../organization-membership-return';
 import type { MembershipPage } from '../../../organization-membership';
 import { OrganizationMembershipRoster } from '../../../routes/organizations.members';
-import { AuthStory, authLocale, reviewParameters } from '../../support/auth-story';
+import { AuthStory } from '../../support/auth-story';
 
 export default {
   title: 'Account/Organizations/Membership Browser Return',
   id: 'pages-account-membership-browser-return',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 const ready: Extract<MembershipPage, { kind: 'ready' }> = {
@@ -99,26 +97,20 @@ function ReturnStory({
 }
 
 export const Unsent = {
-  parameters: reviewParameters,
   render: () => <ReturnStory initialHistory={['unsent']} current="empty" />,
 };
 export const Unknown = {
-  parameters: reviewParameters,
   render: () => <ReturnStory initialHistory={['unresolved']} />,
 };
 export const Acknowledged = {
-  parameters: reviewParameters,
   render: () => <ReturnStory initialHistory={['acknowledged']} current="ready" />,
 };
 export const UnknownThenAcknowledged = {
-  parameters: reviewParameters,
   render: () => <ReturnStory initialHistory={['unresolved', 'acknowledged']} current="ready" />,
 };
 export const Refused = {
-  parameters: reviewParameters,
   render: () => <ReturnStory initialHistory={['refused']} current="denied" />,
 };
 export const UnknownThenUnsent = {
-  parameters: reviewParameters,
   render: () => <ReturnStory initialHistory={['unresolved', 'unsent']} current="empty" />,
 };

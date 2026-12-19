@@ -35,6 +35,8 @@ import {
 import { trendingResponse } from './search/trending.ts';
 import { suggestionResponse } from './search/suggestions.ts';
 import { identityIntakeResponse } from './features/catalogue/identity-intake-server.ts';
+import { scriptRelease, scriptReleasePath } from './features/pages/script-release.server';
+import { connectDiscussions, connectDiscussionsPath } from './features/pages/connect-discussions.server';
 import { publicSubjectAdmission, publicSubjectAdmissionPrefix } from './features/pages/public-subject-admission';
 import {
   desktopPublicChapterAdmission,
@@ -445,6 +447,15 @@ async function fetchRequest(request: Request): Promise<Response> {
         configuredKernelOrigin() ? kernelClient(baseLocale) : undefined,
       )
     );
+  }
+  if (url.pathname === connectDiscussionsPath || url.pathname === scriptReleasePath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      'connect:' + (request.headers.get('CF-Connecting-IP') ?? ''),
+    );
+    const read = url.pathname === connectDiscussionsPath ? connectDiscussions : scriptRelease;
+    return refused ?? read(request, () => kernelClient('en'));
   }
   if (url.pathname.startsWith(publicSubjectAdmissionPrefix)) {
     const refused = await limitRead(

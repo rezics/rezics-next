@@ -8,8 +8,6 @@ import type { SecuritySource } from '../../../security-reconciliation';
 import type { AuthenticatorTransport } from '../../../security-authenticator';
 import {
   AuthStory,
-  authLocale,
-  reviewParameters,
   storyAccount,
   populatedInventory,
   emptyInventory,
@@ -24,8 +22,6 @@ import {
 export default {
   title: 'Account/Security/Account Security',
   id: 'pages-account-account-security',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 // Presentation of the closed native email projection; no verification claim.
 const identitySource: AccountIdentitySource = async () => ({
