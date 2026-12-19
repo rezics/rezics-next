@@ -24,13 +24,22 @@ owner across the synced profile. This includes private vaults, shared data and r
 The contact still needs a separate sign-in on a fresh installation. Their own account is used to
 authorize that connection. The owner's account and separate vault destruction codes remain private.
 
+After a takeover claim, choose **Set owner’s master password**. Enter your own master password and
+choose a different password for the owner. The completed entry shows a **Delegation ID**. Keep your
+own Vault intact. Use **Open a delegated profile** on an empty installation with that ID, the same
+server, your own account and the new owner password. The reset is single-use. The original recovery
+code stays valid. Review devices and sharing with the owner. A delegated session cannot add emergency
+contacts or trusted recovery devices.
+
 ## Respond to a request
 
 The contact chooses **Request access**. The database clock starts the waiting period in 24-hour days.
 A request sends a sync hint to both people. A notice in the unlocked manager links to the request
 and its earliest release time. Sync refreshes notices, including after a missed event. Once received,
 they survive a restart offline. Check Vault regularly. A disconnected or closed app cannot deliver a new
-notice until it reconnects and syncs. There are no email or operating system notifications.
+notice until it reconnects and syncs. A server operator can connect an optional
+[notification relay](../../services/vault/README.md#emergency-notifications) for independent alerts.
+Only a configured relay can send mail or push messages. Review decisions inside Vault.
 
 - **Cancel request** lets the contact stop the timer. **Deny request** does the same for the owner.
   A new request starts a full waiting period.

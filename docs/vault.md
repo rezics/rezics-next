@@ -41,7 +41,8 @@ decrypted or exported by another person cannot be recalled. Keep a separately pr
 ## Roles and visibility
 
 The local password or recovery code opens the profile on a trusted client. The account session can
-retrieve ciphertext. Mutations additionally require the profile's signature over the device, request
+retrieve ciphertext, ask an enrolled device for help and cancel its own request. Vault and access
+mutations additionally require the profile's signature over the device, request
 method, target and body digest. Device revocation stops delivery, including streams, independently of
 profile access on other devices. A signed, encrypted device name binds to its profile and device ID.
 The ID and last connection time remain visible to the service. Losing a grant while a sync is in
@@ -55,6 +56,40 @@ A recipient pins the owner on first sync. The service remains trusted to order a
 enforce current membership and prevent replay of old grants. Withdrawing access stops future delivery.
 Changing one grant leaves any independent overlapping access in place. A writable recipient who can
 decrypt an item can also copy it. This release does not offer non-exportable delegated use of a password.
+
+## Recovery authority
+
+Keep three secrets separate. The account password controls pairing, the Vault master password
+unlocks the profile locally, and a vault's destruction code authorizes erasure. Saving the independent
+profile recovery code requires confirming the last four characters. Account email recovery restores
+the original account's pairing ability. It cannot supply a profile key. On a replacement device,
+pair to the original account and server before using that code. Offline recovery instead requires
+a local profile or a portable backup. Restoring with a code verifies the archive before saving
+a new password wrapper. Keep the original archive and the code in separate places.
+
+A device can opt in to [trusted recovery](../apps/vault/README.md#trusted-devices).
+Enrollment requires a master password check and a different approval passphrase. The installation
+keeps two random keys protected by that passphrase. One signs approvals, the other opens a separate
+server-held encrypted copy of the profile key after fresh account pairing on that installation.
+The service knows the verification key and enrollment ID. The device private material stays out of
+portable backups. Deleting an enrollment disables further release, removes its server-held wrapper
+and cancels its outstanding deliveries.
+
+Another device can ask for help with a fresh account approval. The requester holds an ephemeral
+private key in memory. The approving client checks a comparison code bound to both the profile
+and request, requires the independent passphrase, and signs a delivery sealed to the requester.
+Only that pairing session can fetch it. Requests expire after ten minutes. A successful reset
+preserves the profile key and local edit queues, compares and replaces the server's previous
+password wrapper, invalidates pending requests and leaves the original recovery code usable.
+
+[Emergency access](../apps/vault/EMERGENCY.md) is optional. Invitation, acceptance, owner confirmation
+and a timed claim are distinct steps. Server time governs the waiting period. The owner can deny
+until the claim commits. A read grant covers current and future versions of one vault. Full takeover
+can replace the synced profile password, then authorize a separate installation through the contact's
+own account. The service checks that delegation on every request. It grants no REZICS Account session
+for the owner. The service must enforce withholding of sealed keys before release. An administrator
+and the designated contact acting together are outside that guarantee. Revocation cannot retrieve a
+released key. No tier or subscription controls these paths.
 
 ## Sync, conflict and recovery
 
@@ -114,6 +149,16 @@ and visible sharing metadata. A restore assigns a fresh device identity. The And
 exclude private app data from phone transfers to keep the paired device identity and its upload
 queue on one installation. Export any unpublished work before changing phones.
 The browser or the user can clear browser storage. Keep an independent export even when using sync.
+
+### Scheduled personal copies
+
+[Automatic backups](../apps/vault/README.md#automatic-encrypted-backups) write the same portable
+archive to a user-selected directory on desktop, Android, iOS and browsers with directory permissions.
+Keep the schedule and folder grant on the installation. Start disabled, save immediately on opt-in
+and catch up once when the visible unlocked manager resumes. Keep older copies on permission or
+write failure. The user controls retention and replication outside Vault. Exports contain no pairing
+tickets, trusted-device keys, folder permissions or server authority. Restoring sync service data
+requires the [separate database and journal procedure](../services/vault/README.md#recover-the-service).
 
 ## Master passwords across devices
 

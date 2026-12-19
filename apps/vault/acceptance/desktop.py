@@ -47,7 +47,7 @@ def find_accessible(label, roles, matches):
                 if role not in roles:
                     continue
                 name = item.get_name() or ""
-                if not name and role in ("paragraph", "static", "status bar") and item.get_text_iface():
+                if not name and role in ("paragraph", "static", "status bar", "section", "text") and item.get_text_iface():
                     name = Atspi.Text.get_text(item, 0, -1) or ""
                 if matches(name):
                     return item, name
@@ -187,7 +187,7 @@ if __name__ == "__main__":
             fill("Repeat master password", password)
             click("Create a local profile")
             _, recovery = find_accessible(
-                "recovery code", ("static", "paragraph", "text"), lambda text: text.strip().startswith("RV1-")
+                "recovery code", ("static", "paragraph", "text", "section"), lambda text: text.strip().startswith("RV1-")
             )
             click("I saved the code")
             fill("Last four characters", recovery.strip()[-4:])
