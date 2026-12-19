@@ -3,6 +3,7 @@ import { DownloadIcon, ImageIcon, LinkIcon, Share2Icon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { m } from '../paraglide/messages.js';
+import { bookPosterPng } from './book-poster';
 import { bookPosterSize } from './share-card';
 
 export type BookShareProps = { href: string; poster?: string | undefined; title: string };
@@ -72,9 +73,7 @@ function BookShareActions({ href, poster, title }: BookShareProps) {
     request.current = controller;
     setImage({ kind: 'loading' });
     try {
-      const response = await fetch(poster, { credentials: 'omit', signal: controller.signal });
-      if (!response.ok || response.headers.get('content-type') !== 'image/png') throw new Error('Poster unavailable');
-      const blob = await response.blob();
+      const blob = await bookPosterPng(poster, controller.signal);
       if (controller.signal.aborted) return;
       const name = title
         .slice(0, 80)

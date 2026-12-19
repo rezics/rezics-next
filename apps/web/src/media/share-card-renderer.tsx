@@ -2,7 +2,7 @@ import satori, { init, type Font } from 'satori/standalone';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
 import type { BookCardArt } from './share-card-cover';
 import { ShareCardView } from './share-card-view';
-import { shareCardDimensions, type ShareCardFormat, type ShareCardPage } from './share-card';
+import { shareCardDimensions, type ShareCardFormat, type ShareCardOutput, type ShareCardPage } from './share-card';
 
 export type ShareCardAssets = {
   layout: WebAssembly.Module;
@@ -11,18 +11,25 @@ export type ShareCardAssets = {
 
 /** One server-owned renderer per isolate. Only immutable local modules/fonts are retained. */
 export function createShareCardRenderer(assets: ShareCardAssets) {
-  let ready: Promise<void> | undefined;
+  let layoutReady: Promise<void> | undefined;
+  let rasterReady: Promise<void> | undefined;
   return async (
     page: ShareCardPage,
     {
       format,
+      output,
       fonts,
       art,
       canonical,
-    }: { format: ShareCardFormat; fonts: Font[]; art?: BookCardArt | undefined; canonical?: string | undefined },
+    }: {
+      format: ShareCardFormat;
+      output: ShareCardOutput;
+      fonts: Font[];
+      art?: BookCardArt | undefined;
+      canonical?: string | undefined;
+    },
   ): Promise<Uint8Array<ArrayBuffer>> => {
-    ready ??= Promise.all([init(assets.layout), initWasm(assets.raster)]).then(() => undefined);
-    await ready;
+    await (layoutReady ??= init(assets.layout));
     if (
       !fonts.length ||
       fonts.length > 6 ||
@@ -39,6 +46,8 @@ export function createShareCardRenderer(assets: ShareCardAssets) {
         embedFont: true,
       },
     );
+    if (output === 'image/svg+xml') return new TextEncoder().encode(svg);
+    await (rasterReady ??= initWasm(assets.raster));
     const raster = new Resvg(svg, { font: { loadSystemFonts: false }, fitTo: { mode: 'original' } });
     try {
       const image = raster.render();

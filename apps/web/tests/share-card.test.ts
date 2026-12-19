@@ -12,6 +12,7 @@ import {
   shareCardTarget,
   shareCardTitle,
   shareCardTitleLimit,
+  type ShareCardOutput,
   type ShareCardProjection,
   type ShareCardTarget,
 } from '../src/media/share-card';
@@ -54,11 +55,11 @@ async function prepareRenderer() {
   return (
     page: Parameters<typeof render>[0],
     format: Parameters<typeof render>[1]['format'],
-    canonical?: string,
-    han?: ArrayBuffer,
+    { output = 'image/png', canonical, han }: { output?: ShareCardOutput; canonical?: string; han?: ArrayBuffer } = {},
   ) =>
     render(page, {
       format,
+      output,
       canonical,
       fonts: [
         { name: 'Share Serif', data, weight: 600 },
@@ -146,30 +147,40 @@ test('concealed embedded reads, missing projections and redirects never manufact
   });
 });
 
-test('a current public book produces a portrait PNG; HEAD, non-books and withdrawal skip rendering', async () => {
+test('public Works offer PNG or a browser poster layout and recheck disclosure for both', async () => {
   const projected = projectShareCardPage({ kind: 'page', page: pageFixture('Public book') }, target);
   if (projected.kind !== 'ready' || !projected.page.book) throw new Error('Expected a ready book');
   expect(projected.page.book.href).toBe(`/en/subjects/${id}/public-book`);
   const address = new URL(shareCardPath(target, 'poster'), url).href;
   let current: ShareCardProjection = projected;
   let renders = 0;
-  const raster = await renderer();
+  const render = await renderer();
   const source = {
     read: async () => current,
-    render: async (page: typeof projected.page, format: 'link' | 'poster') => {
+    render: async (page: typeof projected.page, format: 'link' | 'poster', output: ShareCardOutput) => {
       renders++;
       expect(format).toBe('poster');
-      return raster(page, format, new URL(page.book!.href, url).href);
+      return render(page, format, { output, canonical: new URL(page.book!.href, url).href });
     },
   };
   const head = await shareCardResponse(new Request(address, { method: 'HEAD' }), source);
   expect(head.status).toBe(200);
   expect(head.body).toBeNull();
-  const poster = await shareCardResponse(new Request(`${address}?text=PRIVATE&cover=foreign`), source);
+  const poster = await shareCardResponse(
+    new Request(`${address}?text=PRIVATE&cover=foreign`, { headers: { accept: 'image/svg+xml,image/*,*/*;q=0.8' } }),
+    source,
+  );
   expect(poster.status).toBe(200);
+  expect(poster.headers.get('content-type')).toBe('image/png');
   expect(poster.headers.get('x-robots-tag')).toBe('noindex');
   const image = new DataView(await poster.arrayBuffer());
   expect([image.getUint32(16), image.getUint32(20)]).toEqual([1080, 1350]);
+  const browser = new Request(address, { headers: { accept: 'image/svg+xml' } });
+  const layout = await shareCardResponse(browser, source);
+  expect(layout.headers.get('content-type')).toBe('image/svg+xml');
+  expect(layout.headers.get('cache-control')).toBe('private, no-store');
+  expect(layout.headers.get('vary')).toBe('Accept');
+  expect(await layout.text()).toMatch(/<svg [^>]*width="1080"[^>]*height="1350"/);
   const { book: _book, ...otherTitle } = projected.page;
   current = { kind: 'ready', page: otherTitle };
   expect((await shareCardResponse(new Request(address), source)).status).toBe(404);
@@ -177,7 +188,8 @@ test('a current public book produces a portrait PNG; HEAD, non-books and withdra
   expect((await shareCardResponse(new Request(address, { headers: { 'if-none-match': '*' } }), source)).status).toBe(
     404,
   );
-  expect(renders).toBe(1);
+  expect((await shareCardResponse(browser, source)).status).toBe(404);
+  expect(renders).toBe(2);
 });
 
 test('mixed-script cards use distinct Han glyphs when the Latin face has no matching characters', async () => {
@@ -189,7 +201,7 @@ test('mixed-script cards use distinct Han glyphs when the Latin face has no matc
   for (const title of ['书籍 · Atlas', '海报 · Atlas']) {
     const page = projectShareCardPage({ kind: 'page', page: pageFixture(title) }, { ...target, locale: 'zh-Hans' });
     if (page.kind !== 'ready') throw new Error('Expected a current book');
-    images.push(await raster(page.page, 'link', undefined, han));
+    images.push(await raster(page.page, 'link', { han }));
   }
   expect(images[0]).not.toEqual(images[1]);
 });
