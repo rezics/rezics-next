@@ -323,18 +323,35 @@ export function KnowledgeNavigationRoute({
   );
 }
 
-export function KnowledgeSubjectNoteAction({ subjectId, locale }: { subjectId: string; locale: string }) {
+export function KnowledgeSubjectNoteAction({
+  subjectId,
+  locale,
+  citation,
+}: {
+  subjectId: string;
+  locale: string;
+  citation?: string;
+}) {
+  const session = useSession();
   const create = useOperationAdmission('knowledge_notebook.create');
   const list = useOperationAdmission('knowledge_notebook.owned_list');
   const outline = useOperationAdmission('knowledge_notebook.outline');
   const write = useOperationAdmission('knowledge_document.create');
   const read = useOperationAdmission('knowledge_document.private_read');
+  if (session.state !== 'signed-in' || !session.subject || !session.csrfToken) return null;
   if (write !== 'available' || read !== 'available' || !isKnowledgeId(subjectId)) return null;
   if (create !== 'available' && !(list === 'available' && outline === 'available')) return null;
   return (
-    <Link to="/knowledge/new" search={{ subjectId }} preload={false} className={`${knowledgeLink} min-h-11 gap-1`}>
+    <Link
+      to="/knowledge/new"
+      search={{ subjectId, ...(citation ? { citation } : {}) }}
+      preload={false}
+      className={`${knowledgeLink} min-h-11 gap-1`}
+    >
       <Plus aria-hidden className="size-4" />
-      {m.knowledge_private_create_kind({}, { locale: locale as never })}
+      {citation
+        ? m.knowledge_reference_note({}, { locale: locale as never })
+        : m.knowledge_private_create_kind({}, { locale: locale as never })}
     </Link>
   );
 }

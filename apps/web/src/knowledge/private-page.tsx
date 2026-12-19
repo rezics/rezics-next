@@ -1,3 +1,4 @@
+import { citationSource } from './reference-paste';
 import { appendChapter, chapterSource, containsChapter } from './chapter-source';
 import { subjectHref } from '../subject/subject-href';
 import { ResourceDetails } from '../resource-details';
@@ -130,7 +131,7 @@ const operationSources = new WeakMap<object, number>();
 let nextOperationSource = 0;
 
 export type KnowledgePrivateNewAddress =
-  | Readonly<{ kind: 'create'; subjectId: string; chapter?: string; child?: never; rootNotebookId?: never }>
+  | Readonly<{ kind: 'create'; subjectId: string; chapter?: string; citation?: string; child?: never; rootNotebookId?: never }>
   | Readonly<{ kind: 'create'; subjectId?: never; child?: never; rootNotebookId: string }>
   | Readonly<{ kind: 'create'; subjectId?: never; rootNotebookId?: never; child: KnowledgeChildNoteAddress }>;
 
@@ -140,6 +141,7 @@ function knowledgeNewNotePath(path: string, address: KnowledgePrivateNewAddress)
     ? new URLSearchParams(address.child)
     : new URLSearchParams({ subjectId: address.subjectId });
   if (!address.child && address.chapter) search.set('chapter', address.chapter);
+  if (!address.child && address.citation) search.set('citation', address.citation);
   return `${path}?${search}`;
 }
 function knowledgeAuthoringNavigationContext({ pathname, search }: AuthoringLocation): string {
@@ -151,8 +153,11 @@ function knowledgeAuthoringNavigationContext({ pathname, search }: AuthoringLoca
   if (child) return knowledgeNewNotePath(pathname, { kind: 'create', child });
   const subject = parseKnowledgePrivateSubjectSearch(search);
   const chapter = chapterSource(search.chapter);
+  const citation = citationSource(search.citation);
   return subject
-    ? knowledgeNewNotePath(pathname, { kind: 'create', ...subject, ...(chapter ? { chapter } : {}) })
+    ? knowledgeNewNotePath(pathname, {
+        kind: 'create', ...subject, ...(chapter ? { chapter } : {}), ...(citation ? { citation } : {}),
+      })
     : pathname;
 }
 
@@ -740,7 +745,12 @@ function PrivateKnowledgeEditor({
   const rootNotebookId = address.kind === 'create' ? address.rootNotebookId : undefined;
   const fixedNotebookId = rootNotebookId ?? childAddress?.notebookId;
   const chapter = address.kind === 'create' && address.subjectId !== undefined ? chapterSource(address.chapter) : undefined;
-  const chapterReturn = chapter && (
+  const citation = address.kind === 'create' && address.subjectId !== undefined ? citationSource(address.citation) : undefined;
+  const sourceReturn = citation ? (
+    <a href={citation} target="_blank" rel="noreferrer" className={knowledgeActionLink}>
+      {m.knowledge_history_source({}, options)}
+    </a>
+  ) : chapter && (
     <a href={chapter} target="_blank" rel="noreferrer" className={knowledgeActionLink}>
       {m.book_reader_return_chapter({}, options)}
     </a>
@@ -1847,6 +1857,7 @@ function PrivateKnowledgeEditor({
           ids={ids}
           locale={locale}
           draft={documentDraft}
+          citation={citation}
           localSource={
             existing && access.createDocument === 'available'
               ? localReferences(destination?.notebookId, null)
@@ -1960,7 +1971,7 @@ function PrivateKnowledgeEditor({
               <ArrowLeft aria-hidden className="size-4 shrink-0" />
               {m.knowledge_navigation_return({}, options)}
             </Link>
-          ) : chapterReturn ?? (
+          ) : sourceReturn ?? (
             <a href={subjectHref({ id: address.subjectId, label: '' }, locale).href} className={knowledgeActionLink}
               target="_blank" rel="noreferrer">
               {m.knowledge_discovery_return({}, options)}
@@ -2370,7 +2381,7 @@ function PrivateKnowledgeEditor({
       locale={locale}
       lifecycleFocusBoundaryRef={lifecycle.enabled ? lifecycleFocusBoundaryRef : undefined}
       lifecycleHeadingRef={lifecycle.enabled ? lifecycleHeadingRef : undefined}
-      returnLink={<>{returnLink}{chapterReturn}</>}
+      returnLink={<>{returnLink}{sourceReturn}</>}
       editing
       role={access.collaborationRole}
       navigation={workspaceNavigation}
@@ -2758,6 +2769,7 @@ function DocumentDraftFields({
   disabled,
   onChange,
   anchorSubjectId,
+  citation,
   inspect,
   localSource,
   onPendingChange,
@@ -2767,6 +2779,7 @@ function DocumentDraftFields({
   mediaSelection = null,
 }: {
   heading?: boolean;
+  citation?: string | undefined;
   preview?: boolean;
   uploadBinding?: KnowledgeImageUploadBinding | null;
   mediaSelection?: KnowledgeMediaSelection | null;
@@ -2966,6 +2979,7 @@ function DocumentDraftFields({
         />
       </KnowledgeDetails>
       <KnowledgeReferenceAuthoring
+        citation={citation}
         onEditingChange={(editing) => {
           setReferencePending(editing);
           updatePending('reference', editing);

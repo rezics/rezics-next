@@ -1,4 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
+import { citationSource } from '../../knowledge/reference-paste';
 import { chapterSource } from '../../knowledge/chapter-source';
 import { knowledgeLink } from '../../knowledge/workspace';
 import { createFileRoute, Link, notFound } from '@tanstack/react-router';
@@ -22,9 +23,14 @@ export const Route = createFileRoute('/knowledge/new')({
   gcTime: 0,
   shouldReload: true,
   validateSearch(search: Record<string, unknown>):
-    | { subjectId?: string; chapter?: string }
+    | { subjectId?: string; chapter?: string; citation?: string }
     | { rootNotebookId: string }
     | KnowledgeChildNoteAddress {
+    if (search.citation !== undefined) {
+      const citation = citationSource(search.citation);
+      if (!citation || !isKnowledgeId(search.subjectId) || Object.keys(search).length !== 2) throw notFound();
+      return { subjectId: search.subjectId, citation };
+    }
     if (search.rootNotebookId !== undefined) {
       if (!isKnowledgeId(search.rootNotebookId) || Object.keys(search).length !== 1) throw notFound();
       return { rootNotebookId: search.rootNotebookId };
@@ -53,7 +59,7 @@ export const Route = createFileRoute('/knowledge/new')({
     if (deps.subjectId === undefined) return { kind: 'choose' as const, ...source };
     const parsed = parseKnowledgePrivateSubjectSearch(deps);
     if (!parsed) throw notFound();
-    return { kind: 'create' as const, ...parsed, ...source };
+    return { kind: 'create' as const, ...parsed, ...source, ...(deps.citation ? { citation: deps.citation } : {}) };
   },
   head: ({ match }) =>
     pageHead(

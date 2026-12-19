@@ -3,6 +3,9 @@ import { m } from '../paraglide/messages.js';
 export function referenceCopy(locale: string) {
   const options = { locale: locale as never };
   return {
+    cite: m.knowledge_reference_cite({}, options),
+    details: m.knowledge_reference_details({}, options),
+    manual: m.knowledge_reference_manual({}, options),
     title: m.knowledge_reference_title({}, options),
     add: m.knowledge_reference_add({}, options),
     edit: m.knowledge_reference_edit({}, options),
@@ -33,7 +36,6 @@ export function referenceCopy(locale: string) {
     unavailable: m.knowledge_reference_unavailable({}, options),
     loading: m.knowledge_reference_loading({}, options),
     close: m.knowledge_reference_close({}, options),
-    empty: m.knowledge_reference_empty({}, options),
     liveHint: m.knowledge_reference_liveHint({}, options),
     paste: m.knowledge_reference_paste({}, options),
     pasteFill: m.knowledge_reference_pasteFill({}, options),

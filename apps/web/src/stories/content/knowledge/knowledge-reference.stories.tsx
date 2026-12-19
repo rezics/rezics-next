@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-router';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { fromPlainText } from '@rezics/document';
+import { knowledgeExactHref } from '../../../knowledge/public-read';
 import { KnowledgeReferenceAuthoring } from '../../../knowledge/reference-authoring';
 import { ReferenceRepairVisit } from '../../../knowledge/reference-repair';
 import { KnowledgeReferenceBody, KnowledgeReferenceList } from '../../../knowledge/reference-view';
@@ -102,6 +103,53 @@ export const IllustrativeProblem: Story = {
     );
   },
 };
+function CitingAPassage() {
+  const [draft, setDraft] = useState<ReferenceDraft>(() => ({
+    body: fromPlainText('Mara had already made up her mind before the ferry arrived.', 'blocks'),
+    references: [],
+  }));
+  const publicationId = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
+  const sha256 = 'a'.repeat(64);
+  const [source] = useState(() => fromPlainText('The foghorn sounded as Mara closed the door behind her.', 'blocks'));
+  const blockId = source.doc.content![0]!.attrs!.id as string;
+  return (
+    <KnowledgeReferenceAuthoring
+      draft={draft}
+      locale={getLocale()}
+      disabled={false}
+      onChange={setDraft}
+      onEditingChange={() => undefined}
+      citation={knowledgeExactHref(getLocale(), knowledgeDocumentId, knowledgeRevisionId, { sha256, publicationId, blockId })}
+      inspect={async () => ({
+        state: 'ready',
+        title: 'The last ferry',
+        documentId: knowledgeDocumentId,
+        revisionId: knowledgeRevisionId,
+        sha256,
+        mediaSelection: {
+          representation: 'public', publicationId, documentId: knowledgeDocumentId, revisionId: knowledgeRevisionId,
+          sourceSha256: sha256,
+        },
+        body: source,
+      })}
+    />
+  );
+}
+
+export const CitePublishedPassage: Story = {
+  render: () => <CitingAPassage />,
+  play: async ({ canvas, userEvent }) => {
+    const copy = referenceCopy(getLocale());
+    await userEvent.click(canvas.getByRole('button', { name: copy.cite }));
+    await expect(await canvas.findByText('The last ferry')).toBeVisible();
+    await expect(canvas.queryByRole('textbox', { name: copy.digest })).toBeNull();
+    await userEvent.type(canvas.getByRole('textbox', { name: copy.label }), 'The sound of the foghorn');
+    await userEvent.click(canvas.getByRole('button', { name: copy.apply }));
+    await expect(canvas.getByText('The sound of the foghorn')).toBeVisible();
+    await expect(canvas.getByRole('link')).toHaveAttribute('href', expect.stringContaining('blockId='));
+  },
+};
+
 export const ReferenceAuthoring: Story = {
   render: () => <Authoring />,
   play: async ({ canvasElement }) => {
@@ -119,6 +167,7 @@ export const ReferenceAuthoring: Story = {
     await expect(canvas.getByText(copy.liveHint)).toBeVisible();
     await expect(canvas.queryByRole('textbox', { name: copy.revisionId })).not.toBeInTheDocument();
     await chooseKind(copy.exact);
+    await userEvent.click(canvas.getByText(copy.manual));
     await expect(canvas.getByRole('textbox', { name: copy.revisionId })).toHaveValue(knowledgeRevisionId);
     const digest = canvas.getByRole('textbox', { name: copy.digest });
     await expect(digest).toHaveValue('a'.repeat(64));

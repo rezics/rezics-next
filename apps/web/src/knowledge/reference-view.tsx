@@ -18,7 +18,7 @@ import { DocumentBody } from '../document-body';
 import { readingHref } from '../conversations/addresses';
 import { subjectHref } from '../subject/subject-href';
 import { knowledgeExactHref, knowledgeLiveHref, type KnowledgePublicProvenance } from './public-read';
-import { KnowledgeValue, knowledgeLink } from './workspace';
+import { KnowledgeDetails, KnowledgeValue, knowledgeLink } from './workspace';
 import { m } from '../paraglide/messages.js';
 import { referenceCopy } from './reference-copy';
 import { referenceLabel, type KnowledgeReference, type KnowledgeReferenceTarget } from './reference-model';
@@ -119,12 +119,14 @@ export function KnowledgeReuseProvenance({
   return (
     <div className="min-w-0 space-y-3 border-t border-border pt-3">
       <h4 className="text-sm font-medium">{m.knowledge_history_provenance({}, options)}</h4>
-      <dl className="min-w-0 space-y-2">
-        <KnowledgeValue label={copy.documentId} value={provenance.documentId} exact />
-        <KnowledgeValue label={copy.revisionId} value={provenance.revisionId} exact />
-        <KnowledgeValue label={m.knowledge_publication_identity({}, options)} value={provenance.publicationId} exact />
-        <KnowledgeValue label={copy.digest} value={provenance.sourceSha256} exact />
-      </dl>
+      <KnowledgeDetails label={copy.details}>
+        <dl className="min-w-0 space-y-2">
+          <KnowledgeValue label={copy.documentId} value={provenance.documentId} exact />
+          <KnowledgeValue label={copy.revisionId} value={provenance.revisionId} exact />
+          <KnowledgeValue label={m.knowledge_publication_identity({}, options)} value={provenance.publicationId} exact />
+          <KnowledgeValue label={copy.digest} value={provenance.sourceSha256} exact />
+        </dl>
+      </KnowledgeDetails>
       <a
         href={href}
         className={knowledgeLink}
@@ -172,6 +174,7 @@ export function KnowledgeReferenceList({
   inspectable = true,
   openInNewTab = false,
   embedded = false,
+  actions,
 }: {
   body: DocumentSnapshot;
   references?: readonly KnowledgeReference[] | undefined;
@@ -182,6 +185,7 @@ export function KnowledgeReferenceList({
   openInNewTab?: boolean;
   /** An enclosing landmark already identifies this embedded reference preview. */
   embedded?: boolean;
+  actions?: (reference: KnowledgeReference) => ReactNode;
 }) {
   const copy = referenceCopy(locale);
   const heading = useId();
@@ -299,24 +303,23 @@ export function KnowledgeReferenceList({
   );
   return (
     <section className="min-w-0 space-y-4 border-t border-border pt-5" aria-labelledby={embedded ? undefined : heading}>
-      <h3 id={heading} className="text-base font-semibold">
-        {copy.title} ({references.length}/64)
-      </h3>
+      {!embedded && <h3 id={heading} className="text-base font-semibold">{copy.title} ({references.length})</h3>}
       <ol className="min-w-0 divide-y divide-border">
         {references.map((item) => {
           const href = referenceHref(item, locale);
           const label = referenceLabel(body, item.id);
           return (
             <li key={item.id} className="min-w-0 space-y-3 py-4" data-reference-id={item.id}>
-              {label ? <p className="font-medium [overflow-wrap:anywhere]">{label}</p> : null}
-              <ReferenceIdentity reference={item} locale={locale} />
-              <p className="text-sm text-muted-foreground">
-                {item.target?.kind === 'document'
-                  ? copy.liveHint
-                  : item.target?.kind === 'revision'
-                    ? copy.exactHint
-                    : null}
-              </p>
+              <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
+                {label && <p className="font-medium"><bdi>{label}</bdi></p>}
+                <p className="text-sm text-muted-foreground">
+                  {copy.roles[item.role]} · {item.target === null ? <span>{copy.unavailable}</span>
+                    : item.target.kind === 'subject' ? copy.subject
+                    : item.target.kind === 'conversation' ? copy.turn
+                    : item.target.kind === 'document' ? copy.live
+                    : copy.exact}
+                </p>
+              </div>
               <div className="flex min-w-0 flex-wrap items-center gap-3">
                 {href ? (
                   <a
@@ -348,7 +351,13 @@ export function KnowledgeReferenceList({
                     {copy.inspect}
                   </Button>
                 ) : null}
+                {actions?.(item)}
               </div>
+              {item.target && (
+                <KnowledgeDetails label={copy.details}>
+                  <ReferenceIdentity reference={item} locale={locale} />
+                </KnowledgeDetails>
+              )}
             </li>
           );
         })}
@@ -365,9 +374,11 @@ export function KnowledgeReferenceList({
             close(event);
           }}
         >
-          <ReferenceIdentity reference={reference} locale={locale} />
+          <KnowledgeDetails label={copy.details}>
+            <ReferenceIdentity reference={reference} locale={locale} />
+          </KnowledgeDetails>
           {privateTargets && reference.target?.kind !== 'conversation' ? (
-            <div className="min-w-0 space-y-2">
+            <KnowledgeDetails label={copy.privateMode}>
               <label htmlFor={notebookField} className="block text-sm font-medium">
                 {copy.privateNotebook}
               </label>
@@ -397,7 +408,7 @@ export function KnowledgeReferenceList({
                   {copy.privateMode}
                 </Button>
               </div>
-            </div>
+            </KnowledgeDetails>
           ) : null}
           {result?.state === 'loading' ? (
             <p role="status">{copy.loading}</p>
