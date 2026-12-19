@@ -31,6 +31,20 @@ await fixture(
 
         await click(phone, 'Edit');
         await field(dialog(phone), 'Title').fill('Android draft');
+        if (api === 35) {
+          // The launcher can keep the foreground activity alive in its card.
+          // The stored task snapshot cannot tell us what that card displays.
+          await click(dialog(phone), 'Show secret');
+          adb('shell', 'input', 'keyevent', 'KEYCODE_APP_SWITCH');
+          try {
+            await phone.waitForFunction(() => getComputedStyle(document.body).opacity === '0');
+          } finally {
+            launch();
+          }
+          await button(dialog(phone), 'Show secret').waitFor();
+          assert.equal(await field(dialog(phone), 'Title').inputValue(), 'Android draft');
+          console.info('Passed · switching directly to Overview covered the live editor and remasked its secret');
+        }
         await click(dialog(phone), 'Show secret');
         await phone.evaluate(() => {
           window.hostEvents = [];
