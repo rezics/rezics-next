@@ -1983,7 +1983,11 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       return null;
     }
     if (!trustedAccess.readDeveloperOrganization) throw new Denied(503);
-    const label = await trustedAccess.readDeveloperOrganization({ organizationId: owner, memberAccountId, deadline });
+    const label = await trustedAccess.readDeveloperOrganization({
+      organizationId: owner,
+      ...(memberAccountId === undefined ? {} : { memberAccountId }),
+      deadline,
+    });
     if (!validDeveloperOrganization(label) || label.organization_id !== owner) throw new Denied(403);
     return label;
   }
