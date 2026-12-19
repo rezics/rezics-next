@@ -61,6 +61,8 @@ or the viewer or credential changes. Opening a detail or its destination leaves 
 
 Inbox shows the native reason and links optional kinds to the exact switch in Settings Notifications. Returning
 re-admits the same Inbox filter and cursor and focuses the original row's preference link when still available.
+The header's general notification settings link uses the same private same-tab return path from a ready page.
+After fresh admission, return focus to that link without selecting a row or reporting a missing notice.
 The thread watch toggle remains on its existing thread page and board subscription management remains in Settings
 Watches. A notice with a current admitted discussion action can open its private discussion mute. The point read
 runs only when a control is expanded. Muting gates future optional delivery without acknowledging an existing

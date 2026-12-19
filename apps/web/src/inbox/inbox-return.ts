@@ -21,10 +21,11 @@ export type InboxReturnReceipt = Readonly<{
   selection: InboxSelection;
   kind?: InboxKindFilter;
   cursor: string | undefined;
-  noticeId: string;
+  /** The general settings link has no originating row. */
+  noticeId: string | null;
   /** A viewport coordinate on this tab only, without retaining the departed row. */
   rowTop?: number;
-  source?: 'preferences' | 'detail';
+  source?: 'preferences' | 'detail' | 'settings';
   phase: 'armed' | 'departed' | 'arrived';
   intentVersion: number;
   owner: InboxReturnOwner;
@@ -106,6 +107,7 @@ export function armInboxReturn(routerObject: object, input: Omit<InboxReturnRece
         historyKey(fromLocation) === current.historyKey &&
         routePath(toLocation.pathname) !== '/inbox' &&
         (current.source !== 'detail' || routePath(toLocation.pathname) === '/inbox/notice') &&
+        (current.source !== 'settings' || routePath(toLocation.pathname) === '/settings') &&
         current.owner.admitDeparture()
       ) {
         publish(slot, Object.freeze({ ...current, phase: 'departed' }));

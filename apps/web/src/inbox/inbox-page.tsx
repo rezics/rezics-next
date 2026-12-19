@@ -447,11 +447,33 @@ export function InboxRows({
   );
 }
 
-export function InboxPreferencesLink() {
+export function InboxPreferencesLink({
+  onOpen,
+  ref,
+}: {
+  onOpen?: (href: string) => void;
+  ref?: Ref<HTMLAnchorElement>;
+}) {
+  const href = `/${getLocale()}/settings#notifications`;
   return (
     <a
       className="ui-control inline-flex items-center gap-2 rounded-sm text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-      href={`/${getLocale()}/settings#notifications`}
+      ref={ref}
+      href={href}
+      onClick={(event) => {
+        if (
+          !onOpen ||
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        event.preventDefault();
+        onOpen(href);
+      }}
     >
       <Settings2 className="size-4 shrink-0" aria-hidden />
       {m.inbox_notification_preferences()}
@@ -586,6 +608,7 @@ export function ViewerInboxPage({
   });
   const boundaryId = useId();
   const boundary = useRef<HTMLHeadingElement>(null);
+  const settingsLink = useRef<HTMLAnchorElement>(null);
   const noticeList = useRef<HTMLOListElement>(null);
   const [triage, setTriage] = useState<{ intent: InboxPageIntent; noticeId: string } | null>(null);
   const continuation = useRef<{
@@ -943,6 +966,10 @@ export function ViewerInboxPage({
     const completed = completeInboxReturn(router, receipt.id);
     if (!completed) return;
     resolvedReturnId.current = receipt.id;
+    if (completed.receipt.source === 'settings') {
+      if (matchesAddress && completed.restoreFocus && episodeOwnerCurrent()) settingsLink.current?.focus();
+      return;
+    }
     returnDataUpdateCount.current = queryState.dataUpdateCount;
     setReturnNoticeState(item ? 'found' : 'missing');
     setReturnNoticeId(null);
@@ -1142,7 +1169,10 @@ export function ViewerInboxPage({
         : destination === 'preferences'
           ? inboxNoticeReason(item, !!item.href)?.preference?.href
           : item.href;
-    if (!href) return;
+    if (href) navigateFromInbox(href, noticeId, destination);
+  };
+
+  function navigateFromInbox(href: string, noticeId: string | null, destination?: InboxReturnReceipt['source']) {
     const read = queryClient.getQueryState<InboxPage>(pageQueryOptions.queryKey);
     if (
       historyKey &&
@@ -1156,11 +1186,11 @@ export function ViewerInboxPage({
       read.data.selection === selection &&
       read.data.kind === kind &&
       read.data.viewer.accountId === viewer.subject &&
-      read.data.items.some((candidate) => candidate.id === noticeId)
+      (noticeId === null || read.data.items.some((candidate) => candidate.id === noticeId))
     ) {
       const responseVersion = read.dataUpdateCount;
       const currentLocale = getLocale();
-      const row = noticeRow(noticeId);
+      const row = noticeId === null ? undefined : noticeRow(noticeId);
       let departed = false;
       armInboxReturn(router, {
         ...(row && { rowTop: row.getBoundingClientRect().top }),
@@ -1186,7 +1216,7 @@ export function ViewerInboxPage({
               current.data.selection !== selection ||
               current.data.kind !== kind ||
               current.data.viewer.accountId !== viewer.subject ||
-              !current.data.items.some((candidate) => candidate.id === noticeId)
+              (noticeId !== null && !current.data.items.some((candidate) => candidate.id === noticeId))
             )
               return false;
             departed = true;
@@ -1201,7 +1231,7 @@ export function ViewerInboxPage({
       });
     }
     void router.navigate({ href });
-  };
+  }
 
   const chooseFilters = (nextSelection: InboxSelection, nextKind: InboxKindFilter | undefined) => {
     if (
@@ -1647,7 +1677,9 @@ export function ViewerInboxPage({
           </h1>
           <InboxUnreadSummary />
         </div>
-        {!pageSignedOut ? <InboxPreferencesLink /> : null}
+        {!pageSignedOut ? (
+          <InboxPreferencesLink ref={settingsLink} onOpen={(href) => navigateFromInbox(href, null, 'settings')} />
+        ) : null}
       </header>
       <p role="status" aria-atomic="true" className="sr-only">
         {continuationMessage}
