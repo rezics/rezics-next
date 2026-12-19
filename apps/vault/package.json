@@ -16,6 +16,7 @@
     "acceptance:resume": "node acceptance/resume.mjs",
     "acceptance:events": "node acceptance/events.mjs",
     "acceptance:concurrent": "node acceptance/concurrent.mjs",
+    "acceptance:password": "node acceptance/password.mjs",
     "acceptance:files": "node acceptance/files.mjs",
     "acceptance:history": "node acceptance/history.mjs",
     "acceptance:transfer": "node acceptance/transfer.mjs",
