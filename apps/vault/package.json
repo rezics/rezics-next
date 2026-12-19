@@ -11,6 +11,7 @@
     "tauri": "tauri",
     "acceptance": "node acceptance/vault.mjs",
     "acceptance:history": "node acceptance/history.mjs",
+    "acceptance:team": "node acceptance/team.mjs",
     "acceptance:certificate": "node acceptance/certificate.mjs",
     "acceptance:extension": "node acceptance/extension.mjs",
     "acceptance:linux": "sh acceptance/desktop.sh",
