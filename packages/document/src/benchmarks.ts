@@ -8,68 +8,159 @@ const id = t.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}
 const count = t.Integer({ minimum: 0, maximum: 2147483647 });
 const task = t.Integer({ minimum: 0, maximum: 31 });
 const model = { releaseId: id, provider: text(100) };
-const settings = t.Object({
-  temperature: t.Optional(t.Number({ minimum: 0, maximum: 2 })),
-  maxTokens: t.Optional(t.Integer({ minimum: 1, maximum: 4096 })),
-}, closed);
+const settings = t.Object(
+  {
+    temperature: t.Optional(t.Number({ minimum: 0, maximum: 2 })),
+    maxTokens: t.Optional(t.Integer({ minimum: 1, maximum: 4096 })),
+  },
+  closed,
+);
 const target = t.Object({ ...model, settings: t.Optional(settings) }, closed);
-const outputType = t.Union([t.Literal('text'),t.Literal('code'),t.Literal('image'),t.Literal('video')]);
+const outputType = t.Union([t.Literal('text'), t.Literal('code'), t.Literal('image'), t.Literal('video')]);
 const measurements = {
-  durationMs: t.Optional(count), costUsd: t.Optional(t.Number({minimum:0,maximum:1e9})),
-  inputTokens:t.Optional(count), outputTokens:t.Optional(count)
+  durationMs: t.Optional(count),
+  costUsd: t.Optional(t.Number({ minimum: 0, maximum: 1e9 })),
+  inputTokens: t.Optional(count),
+  outputTokens: t.Optional(count),
 };
-const answer = { ...model, settings: t.Optional(settings), output:text(16000), ...measurements };
+const answer = { ...model, settings: t.Optional(settings), output: text(16000), ...measurements };
 const evidence = {
-  ...answer, origin:t.Union([t.Literal('platform'), t.Literal('declared'),t.Literal('external')]),
-  source:t.Optional(text(2048))
+  ...answer,
+  origin: t.Union([t.Literal('platform'), t.Literal('declared'), t.Literal('external')]),
+  source: t.Optional(text(2048)),
 };
-const supplied = t.Object({ ...answer,source:t.Optional(text(2048)) }, closed);
+const supplied = t.Object({ ...answer, source: t.Optional(text(2048)) }, closed);
 const info = {
-  subjectId:id, title:text(160), version:text(80), category:text(80),
-  visibility:t.Union([t.Literal('public'),t.Literal('private')]),
-  mode:t.Union([t.Literal('judgment'),t.Literal('exact'),t.Literal('rubric'),t.Literal('arena'),t.Literal('reported')]),
-  outputType, instruction:t.Optional(text(4000)), rubric:t.Optional(text(4000)),
-  judge:t.Optional(t.Object(model,closed)),
-  metric:t.Optional(text(80)), lowerIsBetter:t.Optional(t.Boolean())
+  subjectId: id,
+  title: text(160),
+  version: text(80),
+  category: text(80),
+  visibility: t.Union([t.Literal('public'), t.Literal('private')]),
+  mode: t.Union([
+    t.Literal('judgment'),
+    t.Literal('exact'),
+    t.Literal('rubric'),
+    t.Literal('arena'),
+    t.Literal('reported'),
+  ]),
+  outputType,
+  instruction: t.Optional(text(4000)),
+  rubric: t.Optional(text(4000)),
+  judge: t.Optional(t.Object(model, closed)),
+  metric: t.Optional(text(80)),
+  lowerIsBetter: t.Optional(t.Boolean()),
 };
-const item = { input:text(100000), workId:t.Optional(id), revision:t.Optional(text(160)) };
-const rating = t.Integer({minimum:1,maximum:5});
-const choice = t.Union([t.Literal('left'),t.Literal('right'),t.Literal('tie'),t.Literal('neither')]);
+const item = { input: text(100000), workId: t.Optional(id), revision: t.Optional(text(160)) };
+const rating = t.Integer({ minimum: 1, maximum: 5 });
+const choice = t.Union([t.Literal('left'), t.Literal('right'), t.Literal('tie'), t.Literal('neither')]);
 const reference = { id, task };
 export const benchmarkCommandSchema = t.Union([
-  t.Object({kind:t.Literal('publish'), ...info, permissionConfirmed:t.Literal(true),
-    tasks:t.Array(t.Object({...item,expected:t.Optional(text(16000))},closed),{minItems:1,maxItems:32})},closed),
-  t.Object({kind:t.Literal('withdraw'),id},closed),
-  t.Object({kind:t.Literal('submit'),...reference,answer:supplied,score:t.Optional(t.Number({minimum:-1e12,maximum:1e12}))},closed),
-  t.Object({kind:t.Literal('run'),...reference,target,opponent:t.Optional(target)},closed),
-  t.Object({kind:t.Literal('pair'),...reference,left:supplied,right:supplied},closed),
-  t.Object({kind:t.Literal('rate'),...reference,rating},closed),
-  t.Object({kind:t.Literal('vote'),id,battleId:id,choice},closed),
-  t.Object({kind:t.Literal('retract'),id,entryId:id},closed),
+  t.Object(
+    {
+      kind: t.Literal('publish'),
+      ...info,
+      permissionConfirmed: t.Literal(true),
+      tasks: t.Array(t.Object({ ...item, expected: t.Optional(text(16000)) }, closed), { minItems: 1, maxItems: 32 }),
+    },
+    closed,
+  ),
+  t.Object({ kind: t.Literal('withdraw'), id }, closed),
+  t.Object(
+    {
+      kind: t.Literal('submit'),
+      ...reference,
+      answer: supplied,
+      score: t.Optional(t.Number({ minimum: -1e12, maximum: 1e12 })),
+    },
+    closed,
+  ),
+  t.Object({ kind: t.Literal('run'), ...reference, target, opponent: t.Optional(target) }, closed),
+  t.Object({ kind: t.Literal('pair'), ...reference, left: supplied, right: supplied }, closed),
+  t.Object({ kind: t.Literal('rate'), ...reference, rating }, closed),
+  t.Object({ kind: t.Literal('vote'), id, battleId: id, choice }, closed),
+  t.Object({ kind: t.Literal('retract'), id, entryId: id }, closed),
 ]);
-const summary = { id, ...info, publisher:text(64), owned:t.Boolean(), createdAt:text(40),taskCount:count };
-const buckets = t.Array(count,{minItems:5,maxItems:5});
-const probability = t.Number({minimum:0,maximum:1});
-const distribution = t.Array(probability,{minItems:5,maxItems:5});
-const run = t.Object({id,task,createdAt:text(40),owned:t.Boolean(), ...evidence,score:t.Optional(t.Number()),
-  prediction:t.Optional(distribution), judge:t.Optional(t.Object({...answer, score:probability},closed))},closed);
-const battle = t.Object({id,task,createdAt:text(40),owned:t.Boolean(),left:text(16000),right:text(16000),
-  reveal:t.Optional(t.Object({left:t.Object(evidence,closed),right:t.Object(evidence,closed),
-    choice:t.Optional(choice),votes:t.Object({left:count,right:count,tie:count,neither:count},closed)},closed))},closed);
-export const benchmarkQuerySchema = t.Object({subjectId:t.Optional(id),releaseId:t.Optional(id),id:t.Optional(id),cursor:t.Optional(id)},closed);
-export const benchmarkPageSchema = t.Object({
-  items:t.Array(t.Object(summary,closed)),nextCursor:t.Union([id,t.Null()]),
-  providers:t.Array(t.Object({...model,outputType},closed)),
-  detail:t.Optional(t.Object({...summary,
-    tasks:t.Array(t.Object({...item, digest:text(64), ratings:t.Optional(buckets), myRating:t.Optional(rating)},closed)),
-    rankings:t.Array(t.Object({...model, origin:evidence.origin,settings:t.Optional(settings),
-    samples:count,tasks:count,score:t.Union([t.Number(),t.Null()]),
-    costUsd:t.Union([t.Number(),t.Null()]),durationMs:t.Union([t.Number(),t.Null()]),
-    tokensPerSecond:t.Union([t.Number(),t.Null()])},closed)),
-    runs:t.Array(run), battles:t.Array(battle),
-    jobs:t.Array(t.Object({id,task,state:t.Union([t.Literal('pending'),t.Literal('failed')])},closed)),
-  },closed))
-},closed);
+const summary = { id, ...info, publisher: text(64), owned: t.Boolean(), createdAt: text(40), taskCount: count };
+const buckets = t.Array(count, { minItems: 5, maxItems: 5 });
+const probability = t.Number({ minimum: 0, maximum: 1 });
+const distribution = t.Array(probability, { minItems: 5, maxItems: 5 });
+const run = t.Object(
+  {
+    id,
+    task,
+    createdAt: text(40),
+    owned: t.Boolean(),
+    ...evidence,
+    score: t.Optional(t.Number()),
+    prediction: t.Optional(distribution),
+    judge: t.Optional(t.Object({ ...answer, score: probability }, closed)),
+  },
+  closed,
+);
+const battle = t.Object(
+  {
+    id,
+    task,
+    createdAt: text(40),
+    owned: t.Boolean(),
+    left: text(16000),
+    right: text(16000),
+    reveal: t.Optional(
+      t.Object(
+        {
+          left: t.Object(evidence, closed),
+          right: t.Object(evidence, closed),
+          choice: t.Optional(choice),
+          votes: t.Object({ left: count, right: count, tie: count, neither: count }, closed),
+        },
+        closed,
+      ),
+    ),
+  },
+  closed,
+);
+export const benchmarkQuerySchema = t.Object(
+  { subjectId: t.Optional(id), releaseId: t.Optional(id), id: t.Optional(id), cursor: t.Optional(id) },
+  closed,
+);
+export const benchmarkPageSchema = t.Object(
+  {
+    items: t.Array(t.Object(summary, closed)),
+    nextCursor: t.Union([id, t.Null()]),
+    providers: t.Array(t.Object({ ...model, outputType }, closed)),
+    detail: t.Optional(
+      t.Object(
+        {
+          ...summary,
+          tasks: t.Array(
+            t.Object({ ...item, digest: text(64), ratings: t.Optional(buckets), myRating: t.Optional(rating) }, closed),
+          ),
+          rankings: t.Array(
+            t.Object(
+              {
+                ...model,
+                origin: evidence.origin,
+                settings: t.Optional(settings),
+                samples: count,
+                tasks: count,
+                score: t.Union([t.Number(), t.Null()]),
+                costUsd: t.Union([t.Number(), t.Null()]),
+                durationMs: t.Union([t.Number(), t.Null()]),
+                tokensPerSecond: t.Union([t.Number(), t.Null()]),
+              },
+              closed,
+            ),
+          ),
+          runs: t.Array(run),
+          battles: t.Array(battle),
+          jobs: t.Array(t.Object({ id, task, state: t.Union([t.Literal('pending'), t.Literal('failed')]) }, closed)),
+        },
+        closed,
+      ),
+    ),
+  },
+  closed,
+);
 export type BenchmarkQuery = Static<typeof benchmarkQuerySchema>;
 export type BenchmarkPage = Static<typeof benchmarkPageSchema>;
 export type BenchmarkDetail = NonNullable<BenchmarkPage['detail']>;
@@ -81,32 +172,43 @@ export type BenchmarkAnswer = Static<typeof supplied>;
 export type BenchmarkEvidence = NonNullable<BenchmarkBattle['reveal']>['left'];
 
 export type BenchmarkRanking = BenchmarkDetail['rankings'][number];
-type Cohort = Pick<BenchmarkRanking,'releaseId'|'provider'|'origin'|'settings'>;
-export function cohortKey(row:Cohort) {
-  return JSON.stringify([row.releaseId,row.provider,row.origin,row.settings?.temperature,row.settings?.maxTokens]);
+type Cohort = Pick<BenchmarkRanking, 'releaseId' | 'provider' | 'origin' | 'settings'>;
+export function cohortKey(row: Cohort) {
+  return JSON.stringify([row.releaseId, row.provider, row.origin, row.settings?.temperature, row.settings?.maxTokens]);
 }
 
 /** Never reward an absent result by silently renormalizing the weights. */
-export function compareBenchmarks(selected: Array<{detail:BenchmarkDetail,weight:number}>) {
-  const rows=new Map<string,Cohort & {score:number|null,versions:number,scores:(number|null)[]}>();
-  const seen=new Set<string>();
-  let total=0;
-  selected.forEach(({detail,weight},index)=>{
-    if(detail.mode==='reported'||seen.has(detail.id)||!Number.isFinite(weight)||weight<=0)return;
+export function compareBenchmarks(selected: Array<{ detail: BenchmarkDetail; weight: number }>) {
+  const rows = new Map<string, Cohort & { score: number | null; versions: number; scores: (number | null)[] }>();
+  const seen = new Set<string>();
+  let total = 0;
+  selected.forEach(({ detail, weight }, index) => {
+    if (detail.mode === 'reported' || seen.has(detail.id) || !Number.isFinite(weight) || weight <= 0) return;
     seen.add(detail.id);
-    total+=weight;
-    for(const ranking of detail.rankings){
-      const {releaseId,provider,origin,settings,score}=ranking;
-      const key=cohortKey(ranking);
-      const row=rows.get(key)??{releaseId,provider,origin,...(settings?{settings}:{}),score:0,versions:0,scores:Array<number|null>(selected.length).fill(null)};
-      row.scores[index]=score;
-      if(score!==null&&ranking.tasks===detail.taskCount){
+    total += weight;
+    for (const ranking of detail.rankings) {
+      const { releaseId, provider, origin, settings, score } = ranking;
+      const key = cohortKey(ranking);
+      const row = rows.get(key) ?? {
+        releaseId,
+        provider,
+        origin,
+        ...(settings ? { settings } : {}),
+        score: 0,
+        versions: 0,
+        scores: Array<number | null>(selected.length).fill(null),
+      };
+      row.scores[index] = score;
+      if (score !== null && ranking.tasks === detail.taskCount) {
         row.versions++;
-        row.score=(row.score??0)+score*weight;
+        row.score = (row.score ?? 0) + score * weight;
       }
-      rows.set(key,row);
+      rows.set(key, row);
     }
   });
-  for(const row of rows.values())row.score=row.versions===seen.size&&total>0&&Number.isFinite(total)?row.score!/total:null;
-  return [...rows.values()].sort((a,b)=>(b.score??-1)-(a.score??-1));
+  for (const row of rows.values())
+    row.score = row.versions === seen.size && total > 0 && Number.isFinite(total) ? row.score! / total : null;
+  return [...rows.values()].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
 }
+export const judgmentInstruction =
+  'Predict how readers will rate the following work on a 1 to 5 star scale. Respond only with a JSON array of five probabilities in ascending star order, summing to 1.';
