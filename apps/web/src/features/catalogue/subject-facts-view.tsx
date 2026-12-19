@@ -1,5 +1,6 @@
 import { SubjectEditHeading, SubjectFieldIndex } from './subject-edit-layout';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { SubjectChangesLink } from './subject-changes-link';
 import { SubjectTermsEntry } from './subject-terms-entry';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import {
@@ -502,11 +503,6 @@ function FactField({
           >
             {label}
           </ContentItemHeading>
-          {draft && (
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {definition.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}
-            </p>
-          )}
         </div>
         {(!!selected.length || draft) && <SelectedFacts property={property} read={read} locale={locale} />}
         {!draft ? (
@@ -591,7 +587,7 @@ function FactField({
               level={4}
               className="scroll-mt-24 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
             >
-              {m.facts_private({}, o)}
+              {draft.result?.ok ? label : m.facts_private({}, o)}
               {draft.source && (
                 <>
                   {' '}
@@ -988,6 +984,7 @@ function SubjectFactsLive({
         locale={locale}
         busy={busy}
         onJump={openResult}
+        comparing={!draft.result && changedReview.status === 'current' && changed.includes(draft)}
         onReturn={returnToReview}
       />
     );
@@ -1232,12 +1229,14 @@ function SubjectFactsLive({
           <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 border-y border-border/70">
             {ownsDrafts && (
               <SubjectFieldIndex
+                locale={locale}
                 label={m.candidate_choose_field({}, o)}
                 fields={sections.flatMap((group) =>
                   groups[group].map((property, index) => {
                     const field = pageText(current.release.properties[property]?.labels, locale);
                     return {
                       id: `${sectionId}-${group}-${index}`,
+                      property,
                       label: field.text || m.subject_value_unlabelled({}, o),
                       lang: field.lang,
                     };
@@ -1414,12 +1413,17 @@ function SubjectFactsLive({
                   {changed.length > 0 && changedReview.status === 'closed' && (
                     <p className="text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
                   )}
-                  {!!success && <p role="status">{m.facts_results({ count: success }, o)}</p>}
+                  {!!success && (
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+                      <p role="status">{m.facts_results({ count: success }, o)}</p>
+                      {!profile && subject && <SubjectChangesLink id={subject.id} title={label} locale={locale} />}
+                    </div>
+                  )}
                   {busy && <p role="status">{m.correction_saving({}, o)}</p>}
-                  <div className="flex min-w-0 flex-wrap gap-2">
+                  <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
                     <Button
                       type="button"
-                      variant="outline"
+                      variant={changedReview.status === 'stale' ? 'default' : 'outline'}
                       className={factActionClassName}
                       disabled={busy || !changed.length}
                       onClick={() => {
