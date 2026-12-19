@@ -262,7 +262,6 @@ function BookReaderView({
   const heading = useRef<HTMLHeadingElement>(null);
   const root = useRef<HTMLElement>(null);
   const article = useRef<HTMLElement>(null);
-  const chapterNavigation = useRef<HTMLElement>(null);
   const rows = useRef(new Map<string, HTMLElement>());
   const intent = useMemo<{ current: { owner: Element | null } | null }>(
     () => ({ current: focusOwner === undefined ? null : { owner: focusOwner } }),
@@ -351,11 +350,11 @@ function BookReaderView({
     return () => cancelAnimationFrame(frame);
   }, [reader, state]);
   useLayoutEffect(() => {
-    // Wrapped release actions can push the entire opening below the fold. Leave room for
-    // text before arming the private restore, without overriding a passage or a prior scroll.
+    // Long titles and download controls can push the opening below the fold.
+    // Leave room for text without overriding a passage or a prior scroll.
     const body = article.current;
-    if (!body || offline || !isPageCurrent() || window.scrollY || window.location.hash) return;
-    const nav = chapterNavigation.current;
+    if (!body || !isPageCurrent() || window.scrollY || window.location.hash) return;
+    const nav = body.parentElement?.querySelector<HTMLElement>(':scope > [data-slot="chapter-footer"]');
     const first = body.querySelector('[data-block-id]');
     if (!nav || !first) return;
     // Sticky chapter navigation sits immediately above the shell's measured phone bar.
@@ -370,7 +369,7 @@ function BookReaderView({
     const opening = first.getBoundingClientRect();
     const overflow = opening.top + Math.min(opening.height, available / 4) + 16 - available;
     if (overflow > 0) window.scrollBy({ top: overflow, behavior: 'instant' });
-  }, [isPageCurrent, offline]);
+  }, [isPageCurrent]);
   useLayoutEffect(() => checkpointPosition.connect(), [checkpointPosition]);
   const chapterReturn = useChapterReturn(
     !offline && page?.kind === 'chapter' && state.state === 'ready' ? page : null,
@@ -801,7 +800,6 @@ function BookReaderView({
             ) : null}
             {!offline ? (
               <nav
-                ref={chapterNavigation}
                 data-book-reader-tools
                 data-slot="chapter-footer"
                 aria-label={m.book_reader_navigation({}, options)}
