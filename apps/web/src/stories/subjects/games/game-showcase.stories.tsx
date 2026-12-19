@@ -290,6 +290,13 @@ export const Main: Story = {
     await expect(
       within(section).getByText(m.game_overview_includes({ count: new Intl.NumberFormat(getLocale()).format(3) })),
     ).toBeVisible();
+    const heights = Array.from(
+      section.querySelectorAll('[data-content-kind="bundle"] a [data-slot="cover"]'),
+      (frame) => frame.getBoundingClientRect().height,
+    );
+    await expect(heights).toHaveLength(3);
+    await expect(Math.min(...heights)).toBeGreaterThan(0);
+    await expect(Math.max(...heights)).toBeCloseTo(Math.min(...heights), 0);
     await expect(
       within(section).getByRole('link', { name: m.subject_view_all({ label: m.subject_contents() }) }),
     ).toHaveAttribute('href', expect.stringContaining('/contents'));
@@ -317,6 +324,29 @@ export const Series: Story = {
 export const Expansion: Story = {
   name: 'Game expansion',
   args: { entry: 'expansion' },
+};
+export const AdditionalContent: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const name = m.game_additional_content();
+    const list = within(await page.findByRole('list', { name }, { timeout: 15_000 }));
+    const last = gameSummary(gameAddOns.at(-1)!.id, getLocale());
+    const preview = list.getAllByRole('link');
+    await expect(preview).toHaveLength(5);
+    await expect(preview[0]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      preview[1]!.getBoundingClientRect().top,
+    );
+    await userEvent.click(page.getByRole('button', { name: `${m.disclosure_more()} ${name}` }));
+    await expect(list.getAllByRole('link')).toHaveLength(gameAddOns.length);
+    await expect(list.getByRole('link', { name: last.label.value })).toHaveAttribute(
+      'href',
+      subjectHref({ id: last.id, label: last.label.value }, getLocale()).href,
+    );
+    await userEvent.click(page.getByRole('button', { name: `${m.disclosure_less()} ${name}` }));
+    await expect(list.getAllByRole('link')).toHaveLength(5);
+    await expect(list.queryByRole('link', { name: last.label.value })).toBeNull();
+  },
 };
 export const ReviewExcerpt: Story = {
   tags: ['!dev', 'interaction'],
