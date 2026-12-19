@@ -1,4 +1,4 @@
-import { developerReturn } from '@rezics/auth-contract';
+import { developerOrganizationTarget, developerReturn, isDeveloperOrganizationId } from '@rezics/auth-contract';
 import { observeLogin, loginResultPhase, type LoginPhaseObserver } from './login-return';
 import type { AuthPostResult } from './api';
 import {
@@ -80,9 +80,20 @@ export function signInResult(result: AuthPostResult | SignInTransportResult, fac
   return { ok: false, reason: 'unavailable' };
 }
 
+/** Management sign-in is available only on the console's exact standalone step-up link. */
+export function organizationAppsStepUp(query: string): string | null {
+  const target = new URLSearchParams(query).get('return_to');
+  if (!target?.startsWith('/developers?')) return null;
+  const id = new URLSearchParams(target.slice('/developers?'.length)).get('organization_id');
+  if (!isDeveloperOrganizationId(id)) return null;
+  const expected = 'return_to=' + encodeURIComponent(developerOrganizationTarget(id));
+  return query === expected || query === '?' + expected ? id : null;
+}
+
 export function signInTarget(query: string, origin?: string): string {
   const parameters = new URLSearchParams(query);
-  const returnTo = parameters.get('return_to');
+  const returns = parameters.getAll('return_to');
+  const returnTo = returns.length === 1 ? returns[0]! : null;
   for (const name of AUTHORIZATION_DROPPED_PARAMETERS) parameters.delete(name);
   // This is a local Auth-page navigation hint, never an OAuth authorization parameter.
   parameters.delete('account_operation');

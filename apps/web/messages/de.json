@@ -9822,6 +9822,7 @@
   "managed_actions_delete": "Organisation löschen",
   "managed_actions_denied": "Dein aktueller Zugriff erlaubt diese Aktion nicht.",
   "managed_actions_loading": "Aktuelle Verwaltungsrechte werden geprüft…",
+  "managed_actions_apps": "Apps der Organisation verwalten",
   "managed_actions_members": "Organisationsmitglieder verwalten",
   "managed_actions_profile": "Profil bearbeiten",
   "managed_actions_rename": "Konto umbenennen",

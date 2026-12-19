@@ -829,6 +829,7 @@
   "auth_step_up_explanation": "このリクエストにはより新しいセッションが必要なので、続けるにはメールアドレスとパスワードを入力してください。",
   "auth_step_up_heading": "本人確認",
   "auth_step_up_passkey": "パスキーで確認",
+  "auth_step_up_organization_apps": "以下の組織のアプリを管理するには、本人確認を行ってください。REZICS が組織の所有者であることを確認します。",
   "auth_step_up_return_acknowledged": "サインインは受け付けられました。続行する前に、現在の案内を確認してください。",
   "auth_step_up_return_continue": "保存された要求を続行",
   "auth_step_up_return_exit": "セキュリティ設定を開く",

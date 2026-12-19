@@ -28,7 +28,8 @@ test(returnCostTest, async () => {
   }
 
   const accountId = '00000000-0000-4000-8000-000000000031';
-  const profile = managementOperationProfile('rename');
+  let profile = managementOperationProfile('rename');
+  let sessionAccount = accountId;
   const calls: { url: string; method: string; body: unknown; cookie: string | null }[] = [];
   using request = spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
     const url = String(input);
@@ -55,7 +56,7 @@ test(returnCostTest, async () => {
     if (url === 'https://auth.test/session')
       return Promise.resolve(
         Response.json({
-          account_id: accountId,
+          account_id: sessionAccount,
           client_id: profile.client_id,
           scope: profile.scope,
           authn_epoch: 1,
@@ -85,6 +86,24 @@ test(returnCostTest, async () => {
     { url: 'https://auth.test/session', method: 'GET', body: null, cookie: 'auth_session=original' },
   ]);
   expect(retained).toEqual({ kind: 'continue', target: 'https://auth.test/account/rename' });
+
+  const target = '/developers?organization_id=01a1a000-0000-7000-8000-000000000102';
+  const consoleReturn = async () => {
+    calls.length = 0;
+    const review = await recheckStepUpReturn(
+      '?return_to=' + encodeURIComponent(target),
+      'https://auth.test',
+      new AbortController().signal,
+      () => true,
+    );
+    expect(calls.map((call) => call.url)).toEqual(['/recovery/page', 'https://auth.test/session']);
+    return review;
+  };
+  expect(await consoleReturn()).toEqual({ kind: 'account-changed' });
+  profile = managementOperationProfile('security');
+  expect(await consoleReturn()).toEqual({ kind: 'continue', target: 'https://auth.test' + target });
+  sessionAccount = '00000000-0000-4000-8000-000000000032';
+  expect(await consoleReturn()).toEqual({ kind: 'account-changed' });
 });
 
 test.each([

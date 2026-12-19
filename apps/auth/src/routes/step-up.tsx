@@ -6,6 +6,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { PasswordSignInFields } from '../password-sign-in-fields';
 import { m } from '../paraglide/messages.js';
 import { AuthPage } from '../frame';
+import { AuthNotice } from '../auth-task-view';
+import { organizationAppsStepUp } from '../sign-in';
 import { passkeysSupported } from '../passkeys';
 import { completeStepUpFactor, confirmStepUp, confirmStepUpWithPasskey, type StepUpOutcome } from '../step-up';
 import type { AuthenticatorMethod } from '../authenticator-code-field';
@@ -182,14 +184,14 @@ function StepUpForm({
   const returnStatus = useRef<HTMLParagraphElement>(null);
   const router = useRouter({ warn: false });
   const isCurrent = useCallback(() => journey.isCurrent(), [journey]);
-  // The server render has no browser location. The mounted form captures its exact request after hydration;
-  // nothing location-derived is rendered, so the server and first client markup agree.
+  // Capture the exact request only after hydration so the server and initial client markup agree.
   const [browserRequest, setBrowserRequest] = useState<{ query: string; origin: string } | null>(null);
   useLayoutEffect(() => {
     setBrowserRequest({ query: window.location.search, origin: window.location.origin });
   }, [href]);
   const query = browserRequest?.query ?? '';
   const origin = browserRequest?.origin ?? '';
+  const organizationId = organizationAppsStepUp(query);
   const returning = history !== null && !fresh;
   const returnReview = useStepUpReturnReview(
     query,
@@ -460,6 +462,14 @@ function StepUpForm({
   return (
     <AuthPage heading={m.auth_step_up_heading()}>
       <>
+        {organizationId ? (
+          <AuthNotice className="mt-4">
+            <p>{m.auth_step_up_organization_apps()}</p>
+            <code dir="ltr" className="select-all">
+              {organizationId}
+            </code>
+          </AuthNotice>
+        ) : null}
         {returning ? (
           <StepUpReturnView
             history={history!}
@@ -505,7 +515,7 @@ function StepUpForm({
               <p>{m.auth_login_current_account({ account: page.viewer.email ?? page.viewer.account_id })}</p>
             ) : null}
             <form className="auth-login-form" method="post" action="/signin" noValidate onSubmit={submit}>
-              <p>{m.auth_step_up_explanation()}</p>
+              {!organizationId ? <p>{m.auth_step_up_explanation()}</p> : null}
               {page?.continuation === 'authenticate-before-review' ? <p>{m.auth_step_up_review_required()}</p> : null}
               <PasswordSignInFields
                 email={{

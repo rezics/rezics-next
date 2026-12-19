@@ -9822,6 +9822,7 @@
   "managed_actions_delete": "删除组织",
   "managed_actions_denied": "你当前的权限无法执行此操作。",
   "managed_actions_loading": "正在检查当前管理权限…",
+  "managed_actions_apps": "管理组织应用",
   "managed_actions_members": "管理组织成员",
   "managed_actions_profile": "编辑个人资料",
   "managed_actions_rename": "重命名账户",

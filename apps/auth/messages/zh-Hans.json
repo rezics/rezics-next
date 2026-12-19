@@ -829,6 +829,7 @@
   "auth_step_up_explanation": "当前登录不够新，无法继续此请求。请输入邮箱和密码。",
   "auth_step_up_heading": "验证身份",
   "auth_step_up_passkey": "使用通行密钥验证",
+  "auth_step_up_organization_apps": "请先验证身份，才能管理以下组织的应用。REZICS 会检查你是否为该组织的所有者。",
   "auth_step_up_return_acknowledged": "登录已被接受。继续前请查看当前说明。",
   "auth_step_up_return_continue": "继续已保存的请求",
   "auth_step_up_return_exit": "打开安全设置",

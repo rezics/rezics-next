@@ -13,7 +13,7 @@ import {
   markRenameReviewReturned,
   selectManagementOperationStepUp,
 } from './management-operation-step-up';
-import { signInTarget } from './sign-in';
+import { organizationAppsStepUp, signInTarget } from './sign-in';
 import {
   managementStepUpSelectionMatches,
   retainedSelectionMatches,
@@ -146,9 +146,15 @@ export async function inspectStepUpReturn(
     return matches ? { kind: 'continue', target: targetForRetained(origin, retained) } : { kind: 'account-changed' };
   }
 
-  return advice.page.viewer.kind === 'signed-in'
-    ? { kind: 'continue', target: signInTarget(query, origin) }
-    : { kind: 'none' };
+  if (advice.page.viewer.kind !== 'signed-in') return { kind: 'none' };
+  if (organizationAppsStepUp(query)) {
+    const session = await loadManagementSession(signal);
+    if (signal.aborted || !isCurrent()) return null;
+    if (session.kind === 'unavailable') return { kind: 'unavailable' };
+    if (session.kind !== 'ready' || !managementProfileSessionMatches(session, 'security', advice.page.viewer.account_id))
+      return { kind: 'account-changed' };
+  }
+  return { kind: 'continue', target: signInTarget(query, origin) };
 }
 
 export async function recheckStepUpReturn(

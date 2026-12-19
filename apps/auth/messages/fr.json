@@ -829,6 +829,7 @@
   "auth_step_up_explanation": "Votre session n’est pas assez récente pour cette demande, saisissez donc votre adresse e-mail et votre mot de passe pour continuer.",
   "auth_step_up_heading": "Vérifier votre identité",
   "auth_step_up_passkey": "Vérifier avec une clé d’accès",
+  "auth_step_up_organization_apps": "Vérifiez votre identité pour gérer les applications de l’organisation ci-dessous. REZICS vérifiera que vous en êtes propriétaire.",
   "auth_step_up_return_acknowledged": "La connexion a été acceptée. Consultez les indications actuelles avant de continuer.",
   "auth_step_up_return_continue": "Continuer avec la demande enregistrée",
   "auth_step_up_return_exit": "Ouvrir les paramètres de sécurité",

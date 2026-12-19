@@ -829,6 +829,7 @@
   "auth_step_up_explanation": "這次請求需要更新的登入狀態，請輸入電子郵件和密碼以繼續。",
   "auth_step_up_heading": "驗證身分",
   "auth_step_up_passkey": "使用密碼金鑰驗證",
+  "auth_step_up_organization_apps": "請先驗證身分，才能管理以下組織的應用程式。REZICS 會確認你是否為該組織的擁有者。",
   "auth_step_up_return_acknowledged": "已接受登入。繼續前請先查看目前的說明。",
   "auth_step_up_return_continue": "繼續已儲存的要求",
   "auth_step_up_return_exit": "開啟安全性設定",

@@ -829,6 +829,7 @@
   "auth_step_up_explanation": "Tu sesión no es lo bastante reciente para esta solicitud, así que introduce tu correo electrónico y tu contraseña para continuar.",
   "auth_step_up_heading": "Verificar tu identidad",
   "auth_step_up_passkey": "Verificar con una llave de acceso",
+  "auth_step_up_organization_apps": "Verifica tu identidad para gestionar las aplicaciones de la siguiente organización. REZICS comprobará si tu cuenta es propietaria de la organización.",
   "auth_step_up_return_acknowledged": "Se aceptó el inicio de sesión. Revisa las indicaciones actuales antes de continuar.",
   "auth_step_up_return_continue": "Continuar con la solicitud guardada",
   "auth_step_up_return_exit": "Abrir la configuración de seguridad",

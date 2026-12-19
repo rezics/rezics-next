@@ -92,7 +92,7 @@ export async function loadManagementSession(signal?: AbortSignal): Promise<Manag
 
 export function managementProfileSessionMatches(
   session: ManagementSession,
-  kind: ManagementOperationInput['operation']['kind'],
+  kind: Parameters<typeof managementOperationProfile>[0],
   accountId: string,
 ): boolean {
   const profile = managementOperationProfile(kind);

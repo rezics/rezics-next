@@ -1,3 +1,4 @@
+import { managementOperationProfile } from '@rezics/auth-contract';
 import { recoveryPage } from '../../../services/auth/src/recovery-page';
 import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
 import { creationFixture, button, dom, fill, flush, open as mount, send } from './creation-page-fixture';
@@ -63,6 +64,7 @@ async function setup(query = signInQuery) {
     ...page,
     router,
     ceremony,
+    signInWithPasskey,
     cancel,
     assign,
     navigate,
@@ -148,7 +150,7 @@ test('successful confirmation releases a blocked departure and continues to its 
   expect(page.unload()).toBe(false);
 });
 
-const { confirmStepUp, confirmStepUpWithPasskey } = await import('../src/step-up');
+const { completeStepUpFactor, confirmStepUp, confirmStepUpWithPasskey } = await import('../src/step-up');
 const { accountOperationProfile } = await import('../src/account-operation-step-up');
 const accountId = '11111111-1111-4111-8111-111111111111';
 const organizationId = '22222222-2222-4222-8222-222222222222';
@@ -277,5 +279,72 @@ test('step-up removes old account advice during refresh and rejects late viewer 
     expect(page.host.querySelector<HTMLButtonElement>('[type=submit]')!.disabled).toBe(true);
   } finally {
     request.mockRestore();
+  }
+});
+
+const orgApps = '/developers?organization_id=01a1a000-0000-7000-8000-000000000102';
+const appsQuery = '?return_to=' + encodeURIComponent(orgApps);
+const issuer = 'https://auth.test';
+
+test('organization console passkey verification shows the organization and preserves the exact local target', async () => {
+  const page = await setup(appsQuery);
+  expect(page.host.textContent).toContain(m.auth_step_up_organization_apps());
+  expect(page.host.textContent).toContain('01a1a000-0000-7000-8000-000000000102');
+  await flush(() => button(page.host, 'Verify with a passkey')!.click());
+  expect(page.signInWithPasskey.mock.calls[0]?.[0]).toMatchObject({ management: 'security' });
+  page.ceremony.resolve({ ok: true });
+  await flush(() => Promise.resolve());
+  expect(page.assign).toHaveBeenCalledWith(issuer + orgApps);
+});
+
+test('password and second-factor completion bind the management profile to the organization console return', async () => {
+  const profile = managementOperationProfile('security');
+  const proof = nativeSignInProof(profile);
+  const id = 'C'.repeat(43);
+  const request = spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({ status: 'second_factor_required', challenge_id: id }, { status: 202 }))
+    .mockResolvedValueOnce(Response.json({ ...proof, amr: ['pwd', 'otp', 'mfa'] }));
+  try {
+    const first = await confirmStepUp('person@example.test', 'password', appsQuery, issuer);
+    if (first.ok || !first.challenge) throw new Error('Expected a second factor');
+    expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({
+      email: 'person@example.test',
+      password: 'password',
+      ...profile,
+    });
+    expect(await completeStepUpFactor(first.challenge, 'totp', '123456', appsQuery, issuer, () => true)).toEqual({
+      ok: true,
+      target: issuer + orgApps,
+    });
+    expect(request.mock.calls.map(([path]) => path)).toEqual(['/signin', '/signin/authenticator']);
+  } finally {
+    request.mockRestore();
+  }
+});
+
+test('extra or malformed organization selectors cannot request the management profile', async () => {
+  const request = spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json(nativeSignInProof({ client_id: 'login', scope: [] })),
+  );
+  const ceremony = spyOn(passkeys, 'signInWithPasskey').mockResolvedValue({ ok: true });
+  try {
+    for (const query of [
+      appsQuery + '&prompt=login',
+      appsQuery + '&return_to=%2Fsecurity',
+      appsQuery + '&client_id=external',
+      '?return_to=%2Fdevelopers',
+      '?return_to=' + encodeURIComponent(orgApps + '&scope=openid'),
+      '?return_to=' + encodeURIComponent(orgApps.replace('01a1', '01A1')),
+      '?return_to=' + encodeURIComponent(orgApps.replace('01a1a000', 'invalid')),
+    ]) {
+      const password = await confirmStepUp('person@example.test', 'password', query, issuer);
+      expect(password.ok).toBe(true);
+      expect(JSON.parse(String(request.mock.calls.at(-1)?.[1]?.body))).toMatchObject({ client_id: 'login', scope: [] });
+      await confirmStepUpWithPasskey(query, issuer);
+      expect(ceremony.mock.calls.at(-1)?.[0]).not.toHaveProperty('management');
+    }
+  } finally {
+    request.mockRestore();
+    ceremony.mockRestore();
   }
 });

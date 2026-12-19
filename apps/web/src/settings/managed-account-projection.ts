@@ -4,8 +4,7 @@ import type { ManagementDetail } from './managed-account-contract';
 import type { AuthActionName, ManagedAuthNavigation } from './managed-account-vocabulary';
 const id = v.pipe(v.string(), v.uuid());
 
-// LOCAL compatibility validator until the additive native field reaches the generated client.
-// The existing management GET remains the only source; these literals describe entry observations only.
+// The shared management GET can include app advice. Settings never projects an organization console link.
 const LOCAL_authActionsSchema = v.variant('state', [
   v.strictObject({ state: v.literal('unavailable') }),
   v.strictObject({
@@ -16,6 +15,7 @@ const LOCAL_authActionsSchema = v.variant('state', [
           operationId: v.picklist([
             'auth.account.rename',
             'auth.organization.membership',
+            'auth.organization.apps',
             'auth.operator.transfer',
             'auth.organization.delete',
           ]),
@@ -23,7 +23,7 @@ const LOCAL_authActionsSchema = v.variant('state', [
           resource: v.strictObject({ route: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65535)), id }),
         }),
       ),
-      v.maxLength(4),
+      v.maxLength(5),
       v.check((entries) => new Set(entries.map((entry) => entry.operationId)).size === entries.length),
     ),
   }),

@@ -84,3 +84,24 @@ test('account choice retires old reads and dispatched work excludes review witho
     request.mockRestore();
   }
 });
+
+test('the native sign-in return must name the same organization as the request', async () => {
+  const href = '/developers?organization_id=01a1a000-0000-7000-8000-000000000102';
+  const query = '?return_to=' + encodeURIComponent(href);
+  const reply = (target: string) => ({
+    ...payload('viewer'),
+    continuation: { href: target, requires_sign_in: true },
+  });
+  const request = spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json(reply(href)));
+  try {
+    expect(await loadSignInPage(query + '&prompt=select_account', origin)).toEqual({ kind: 'ready', page: reply(href) });
+    for (const target of [href.slice(0, -1) + '3', href + '&extra=1', '/developers', '/security']) {
+      request.mockResolvedValueOnce(Response.json(reply(target)));
+      expect(await loadSignInPage(query, origin)).toEqual({ kind: 'unavailable' });
+    }
+    request.mockResolvedValueOnce(Response.json(reply(href)));
+    expect(await loadSignInPage(query + '&return_to=%2Fdevelopers', origin)).toEqual({ kind: 'unavailable' });
+  } finally {
+    request.mockRestore();
+  }
+});

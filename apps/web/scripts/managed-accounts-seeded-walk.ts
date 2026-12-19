@@ -14,19 +14,14 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { importJWK, SignJWT, type JWK } from 'jose';
+import {
+  AUTH_MANAGEMENT_CLIENT_ID,
+  AUTH_MANAGEMENT_SCOPES,
+  AUTH_PAGE_OPERATION_CLIENT_ID,
+  AUTH_PAGE_OPERATION_SCOPES,
+  WEBSITE_CLIENT_ID,
+} from '@rezics/auth-contract';
 
-/** Public first-party identities from packages/auth-contract. Web cannot depend on that package. */
-const AUTH_PAGE_OPERATION_CLIENT_ID = 'rezics-auth-account-operations';
-const AUTH_PAGE_OPERATION_SCOPES = { organization: ['organization:create'] as const };
-const AUTH_MANAGEMENT_CLIENT_ID = 'rezics-auth-account-management';
-const AUTH_MANAGEMENT_SCOPES = {
-  rename: ['account:update'] as const,
-  membership: ['organization:membership'] as const,
-  transfer: ['account:manage'] as const,
-  'transfer-acceptance': ['account:manage'] as const,
-  opening: ['account:manage'] as const,
-};
-const WEBSITE_CLIENT_ID = 'rezics-website';
 const WEBSITE_AUDIENCE = 'https://api.rezics.test';
 
 function requestedWebsiteScopes(configured: string): string {

@@ -9822,6 +9822,7 @@
   "managed_actions_delete": "Delete organization",
   "managed_actions_denied": "Your current access does not allow this action.",
   "managed_actions_loading": "Checking current management access…",
+  "managed_actions_apps": "Manage organization apps",
   "managed_actions_members": "Manage organization members",
   "managed_actions_profile": "Edit profile",
   "managed_actions_rename": "Rename account",

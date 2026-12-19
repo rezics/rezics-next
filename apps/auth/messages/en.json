@@ -829,6 +829,7 @@
   "auth_step_up_explanation": "Your session is not recent enough for this request, so enter your email and password to continue.",
   "auth_step_up_heading": "Verify your identity",
   "auth_step_up_passkey": "Verify with a passkey",
+  "auth_step_up_organization_apps": "Verify your identity to manage apps for the organization below. REZICS will check that you own this organization.",
   "auth_step_up_return_acknowledged": "Sign-in was accepted. Review the current guidance before you continue.",
   "auth_step_up_return_continue": "Continue to the saved request",
   "auth_step_up_return_exit": "Open security settings",

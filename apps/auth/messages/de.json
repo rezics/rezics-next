@@ -829,6 +829,7 @@
   "auth_step_up_explanation": "Deine Sitzung ist für diese Anfrage nicht aktuell genug, bitte gib deine E-Mail-Adresse und dein Passwort ein, um fortzufahren.",
   "auth_step_up_heading": "Identität bestätigen",
   "auth_step_up_passkey": "Mit einem Passkey bestätigen",
+  "auth_step_up_organization_apps": "Bestätige deine Identität, um die Apps der folgenden Organisation zu verwalten. REZICS prüft, ob du zu den Inhabern gehörst.",
   "auth_step_up_return_acknowledged": "Die Anmeldung wurde angenommen. Prüfe die aktuellen Hinweise, bevor du fortfährst.",
   "auth_step_up_return_continue": "Mit der gespeicherten Anfrage fortfahren",
   "auth_step_up_return_exit": "Sicherheitseinstellungen öffnen",

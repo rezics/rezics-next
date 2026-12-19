@@ -12,7 +12,14 @@ import {
   pendingAccountOperationMatches,
 } from './account-operation-step-up';
 import { passkeySignInFailure, signInWithPasskey } from './passkeys';
-import { SIGN_IN_CLIENT_ID, SIGN_IN_SCOPE, signInTarget, signInResult, type SignInResult } from './sign-in';
+import {
+  organizationAppsStepUp,
+  SIGN_IN_CLIENT_ID,
+  SIGN_IN_SCOPE,
+  signInTarget,
+  signInResult,
+  type SignInResult,
+} from './sign-in';
 import { submitSignIn, submitSignInFactor, type SignInChallenge } from './sign-in-transport';
 import type { SignInProfile } from '@rezics/auth-contract';
 import type { AuthenticatorMethod } from './authenticator-code-field';
@@ -191,7 +198,8 @@ export function stepUpFailure(result: Exclude<SignInResult, { ok: true }>): stri
   return failureMessage(503, 'unavailable', null);
 }
 
-function securityStepUp(query: string): boolean {
+function accountManagementStepUp(query: string): boolean {
+  if (organizationAppsStepUp(query)) return true;
   const targets = new URLSearchParams(query).getAll('return_to');
   return targets.length === 1 && targets[0] === '/security' && signInTarget(query) === '/security';
 }
@@ -257,7 +265,7 @@ async function authenticateStepUp(
   const profile =
     selection.kind === 'operation' || selection.kind === 'organization-delete'
       ? accountOperationProfile(selection.kind === 'organization-delete' ? 'delete' : selection.pending.kind)
-      : securityStepUp(query)
+      : accountManagementStepUp(query)
         ? managementOperationProfile('security')
         : { client_id: SIGN_IN_CLIENT_ID, scope: SIGN_IN_SCOPE };
   notify(observer?.onDispatch);
@@ -311,7 +319,7 @@ export async function confirmStepUpWithPasskey(
           isCurrent: current,
         })
       : await signInWithPasskey({
-          ...(securityStepUp(query) ? { management: 'security' } : {}),
+          ...(accountManagementStepUp(query) ? { management: 'security' } : {}),
           isCurrent: current,
         });
   if (!isCurrent()) return { ok: false, message: null };

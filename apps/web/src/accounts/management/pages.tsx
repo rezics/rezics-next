@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
+  CodeXml,
   Plus,
   RefreshCw,
   Search,
@@ -690,11 +691,13 @@ export function ManagedAccountsPage({
 }
 export function AccountManagementPage({
   page,
+  organizationViewerId,
   cursors = {},
   retry,
   navigation,
 }: {
   page: Page<Detail>;
+  organizationViewerId?: string | undefined;
   cursors?: ManagementSearch;
   retry: () => void;
   navigation?: WindowNavigation | undefined;
@@ -718,7 +721,15 @@ export function AccountManagementPage({
     );
   const value = page.value;
   if (value.account.kind === 'organization')
-    return <OrganizationManagement page={page} cursors={cursors} navigation={navigation} retry={retry} />;
+    return (
+      <OrganizationManagement
+        page={page}
+        viewerId={organizationViewerId}
+        cursors={cursors}
+        navigation={navigation}
+        retry={retry}
+      />
+    );
   const actions = page.authNavigation?.accountId === value.account.id ? page.authNavigation.actions : undefined;
   const links = (['rename', 'transfer'] as const).flatMap((name) => {
     const action = actions?.[name];
@@ -829,17 +840,21 @@ function AccountChangeHelp() {
 
 function OrganizationManagement({
   page,
+  viewerId,
   cursors,
   navigation,
   retry,
 }: {
   page: Extract<Page<Detail>, { state: 'ready' }>;
+  viewerId: string | undefined;
   cursors: ManagementSearch;
   navigation: WindowNavigation | undefined;
   retry: () => void;
 }) {
   const { account, role, members, responsibilities } = page.value;
-  const membership = page.authNavigation?.accountId === account.id ? page.authNavigation.actions.members : undefined;
+  const projected = page.authNavigation?.accountId === account.id ? page.authNavigation : null;
+  const membership = projected?.actions.members;
+  const apps = role === 'owner' && viewerId && projected?.viewerId === viewerId ? projected.actions.apps : null;
   const quietLink = cn(linkClass, 'gap-2 text-sm font-medium no-underline hover:underline');
   return (
     <article className="@container mx-auto min-w-0 max-w-6xl space-y-5 pb-8 wrap-anywhere">
@@ -882,6 +897,12 @@ function OrganizationManagement({
             <Settings aria-hidden="true" className="size-4 shrink-0" />
             {m.managed_options()}
           </a>
+          {apps?.state === 'available' ? (
+            <a href={apps.href} referrerPolicy="no-referrer" className={quietLink}>
+              <CodeXml aria-hidden="true" className="size-4 shrink-0" />
+              {m.managed_actions_apps()}
+            </a>
+          ) : null}
           <AccountChangeHelp />
         </div>
       </header>
