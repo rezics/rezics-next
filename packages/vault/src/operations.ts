@@ -8,23 +8,35 @@ import type { Replica } from './storage';
 import { at, context, heads, ownBox, safeContent } from './history';
 import { recipients, writable } from './sync';
 
+function byItem(entries: Entry[]) {
+  const groups = new Map<string, Entry[]>();
+  for (const entry of entries) {
+    const rows = groups.get(entry.item);
+    if (rows) rows.push(entry);
+    else groups.set(entry.item, [entry]);
+  }
+  return groups;
+}
+
 type Write = Edit & { restoredFrom?: string };
 export async function encryptEdits(host: Platform, profile: string, d: Directory, edits: Write[], view?: View) {
   const batch: Batch = { id: crypto.randomUUID(), created: new Date().toISOString(), revisions: [] };
+  const history = byItem(view?.history.flatMap((m) => m.entries) ?? []);
+  const current = byItem(view?.heads ?? []);
   for (const edit of edits) {
     const { item, parents, restoredFrom } = edit;
     if (!identifier(item) || new Set(parents).size !== parents.length) throw Error('Invalid item reference.');
     if (!writable(d, profile, item)) throw Error('You have read-only access.');
-    const prior = view?.history.flatMap((m) => m.entries).filter((e) => e.item === item && !e.destroyed) ?? [];
+    const prior = history.get(item) ?? [];
     if (
-      !parents.every((id) => prior.some((e) => e.id === id)) ||
-      (!parents.length && view?.heads.some((e) => e.item === item))
+      !parents.every((id) => prior.some((e) => e.id === id && !e.destroyed)) ||
+      (!parents.length && current.has(item))
     )
       throw Error('Review the item again before saving.');
     const revision = { id: crypto.randomUUID(), item, parents, restoredFrom };
     const deleted = edit.deleted ?? false;
     // A new member with no history must not receive an old password in a trash marker.
-    const value = deleted ? { kind: 'note', title: 'Deleted item' } : safeContent(edit.value, item, view);
+    const value = deleted ? { kind: 'note', title: 'Deleted item' } : safeContent(edit.value, prior);
     const aad = context(d.id, batch, revision);
     const content = await signContent(host, d, profile, item, aad, JSON.stringify({ value, deleted }));
     const sealed = await host.seal(aad, content, recipients(d, item));
@@ -34,18 +46,28 @@ export async function encryptEdits(host: Platform, profile: string, d: Directory
   return batch;
 }
 
-export function restorePlan(view: View, moment: string, expected: string[], items?: string[]) {
+export function restorable(view: View, profile: string, item: string, target?: Entry[], current?: Entry[]) {
+  if (target?.some((e) => e.destroyed || e.invalid || e.redacted) || current?.some((e) => e.invalid)) return false;
+  // Only a reader with complete history can distinguish a later creation from hidden history.
+  return (
+    !!target?.length ||
+    view.directory.owner === profile ||
+    view.directory.members.some((m) => m.id === profile && m.history && (m.item === null || m.item === item))
+  );
+}
+
+export function restorePlan(view: View, profile: string, moment: string, expected: string[], items?: string[]) {
   const seen = new Set(expected);
   if (seen.size !== view.heads.length || view.heads.some((e) => !seen.has(e.id)))
     throw Error('The preview changed. Check the differences again.');
   const past = at(view, moment);
   const plan: Write[] = [];
-  const matching = (list: Entry[], item: string) => list.filter((e) => e.item === item);
+  const present = byItem(view.heads),
+    historical = byItem(past);
   for (const item of new Set(items ?? [...past, ...view.heads].map((e) => e.item))) {
-    const current = matching(view.heads, item),
-      target = matching(past, item);
-    if (target.some((t) => t.invalid) || current.some((t) => t.invalid))
-      throw Error('Cannot restore an unverified revision.');
+    const current = present.get(item) ?? [],
+      target = historical.get(item) ?? [];
+    if (!restorable(view, profile, item, target, current)) continue;
     const parents = current.map((e) => e.id);
     if (target.length === current.length && target.every((t) => parents.includes(t.id))) continue;
     if (!target.length) {

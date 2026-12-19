@@ -31,14 +31,16 @@ export function heads<T extends { id: string; parents: string[] }>(rows: T[]) {
 export function at(view: View, moment: string) {
   const i = view.history.findIndex((h) => h.id === moment);
   if (i < 0) throw Error('This point in history is no longer available.');
-  return heads(view.history.slice(0, i + 1).flatMap((h) => h.entries)).filter((e) => !e.destroyed);
+  // Keep an unavailable marker in time views. An erased value is different from a
+  // not-yet-created item when restoring the whole vault.
+  return heads(view.history.slice(0, i + 1).flatMap((h) => h.entries));
 }
 
 export async function project(
   host: Platform,
   profile: string,
   replica: Replica,
-  cache: Map<string, Entry>,
+  cache: WeakMap<Revision, Entry>,
   strict = false,
 ) {
   const { directory, commits, pending } = replica;
@@ -60,16 +62,16 @@ export async function project(
           deleted: true,
           value: { kind: 'note', title: 'Destroyed version' },
           destroyed: true,
+          redacted: true,
         });
         continue;
       }
-      const aad = context(directory.id, batch, r);
-      const box = ownBox(r, profile);
-      const author = committed?.actor ?? profile;
-      const key = JSON.stringify([aad, r.ciphertext, box, author]);
-      let entry = cache.get(key);
+      let entry = cache.get(r);
       if (!entry) {
         try {
+          const aad = context(directory.id, batch, r);
+          const box = ownBox(r, profile);
+          const author = committed?.actor ?? profile;
           const { value, deleted } = JSON.parse(
             await readContent(host, directory, author, r.item, aad, await host.open(aad, r.ciphertext, box)),
           );
@@ -90,7 +92,7 @@ export async function project(
             value: { kind: 'note', title: 'Unable to verify this revision' },
           };
         }
-        cache.set(key, entry);
+        if (!entry.invalid) cache.set(r, entry);
       }
       if (r.item === directory.id && !entry.invalid) {
         name = entry.value.title;
@@ -117,13 +119,11 @@ export async function project(
   return { directory, name, history, heads: heads(all).filter((e) => !e.destroyed) };
 }
 
-export function safeContent(value: Content, item: string, view?: View): Content {
+export function safeContent(value: Content, prior: Entry[]): Content {
   content(value);
   if (!value.title.trim()) throw Error('Enter a title.');
   const spent = new Set(value.spent ?? []);
-  for (const moment of view?.history ?? [])
-    for (const entry of moment.entries)
-      if (entry.item === item) for (const code of entry.value.spent ?? []) spent.add(code);
+  for (const entry of prior) for (const code of entry.value.spent ?? []) spent.add(code);
   // Prior spent strings must never leak into a newly shared version after code rotation.
   const current = new Set(value.secret?.split(/\r?\n/).map((c) => c.trim()));
   return spent.size ? { ...value, spent: [...spent].filter((code) => current.has(code)) } : value;

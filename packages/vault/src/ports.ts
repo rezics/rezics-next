@@ -1,8 +1,9 @@
 import type { Envelope, Profile } from './protocol';
 export type Recipient = Pick<Profile, 'id' | 'publicKey'>;
+export type Snapshot = { manifest: string; records: [string, string][] };
 export interface Platform {
-  read(key: string): Promise<string | null>;
-  swap(key: string, expected: string | null, value: string | null): Promise<boolean>;
+  read(): Promise<Snapshot | null>;
+  swap(expected: string | null, next: Snapshot, remove: string[]): Promise<boolean>;
   create(id: string, password: string): Promise<{ profile: Omit<Profile, 'signingKey'>; recoveryCode: string }>;
   unlock(profile: Profile, password: string, recovery: boolean): Promise<void>;
   rewrap(password: string): Promise<string>;

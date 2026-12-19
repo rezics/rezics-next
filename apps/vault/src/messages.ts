@@ -205,6 +205,7 @@ export const timeline = {
   change: 'Changed',
   same: 'Unchanged',
   earlier: 'Only at this commit',
+  unavailable: 'History unavailable · excluded from restore',
   later: 'Added since',
   none: 'No version',
   erased: 'Destroyed version',

@@ -9,7 +9,7 @@ advisory lock, so connect directly to PostgreSQL or through a session pooler.
 ## First start
 
 Register the account provider and configure a TLS reverse proxy. Forward the entire API origin to
-`127.0.0.1:8080`, including the login callback. Pass authorization and device headers through,
+`127.0.0.1:8080`, including the login callback. Pass `Authorization`, `X-Vault-Device` and `X-Vault-Proof` through,
 disable buffering for `GET /v1/events`, and allow idle connections for at least 30 seconds.
 Exclude credentials, request bodies and query strings from logs. Limit unauthenticated login traffic
 at the proxy and align its request size limit with the largest encrypted batch or sharing request.
@@ -50,7 +50,9 @@ schema. On startup the service provisions the tables and reconciles destruction 
 
 ## Sync and access
 
-Authenticated requests use a bearer session and its bound UUID in `X-Vault-Device`. The owner grants
+Authenticated requests use a bearer session and its bound UUID in `X-Vault-Device`. Data mutations
+require a profile signature in `X-Vault-Proof`. Preserve the exact request path, query and JSON field
+order through the proxy. The owner grants
 a recipient an item or a vault using a signed membership and a complete set of key envelopes at the
 expected head and access epoch. Current-only sharing includes all conflicting heads and later revisions.
 History sharing includes every surviving revision. Replacing a grant replaces that scope's envelopes.
