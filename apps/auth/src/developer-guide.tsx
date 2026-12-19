@@ -1,4 +1,4 @@
-import { CodeXml, Download } from 'lucide-react';
+import { CodeXml, Download, FileJson } from 'lucide-react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { authFocusClass } from './auth-task-view';
 import { useHydrated } from './button';
@@ -110,6 +110,30 @@ export function DeveloperGuide() {
           </a>
         </div>
       </NativeDisclosure>
+      {reader ? (
+        <section
+          id="reading-status"
+          aria-labelledby="reading-status-heading"
+          className="grid scroll-mt-6 gap-2 border-t pt-4"
+        >
+          <h3 id="reading-status-heading" className="flex items-center gap-2 text-base font-semibold">
+            <FileJson aria-hidden="true" size={18} className="shrink-0" />
+            {t.readingStatus}
+          </h3>
+          <p>{t.exportStatus}</p>
+          <a
+            href={
+              'data:text/html;charset=utf-8,' +
+              encodeURIComponent(reader.readingSource.replace('<html lang="en">', '<html lang="' + locale + '">'))
+            }
+            download="reading-status.html"
+            className={'flex min-h-11 items-center gap-2 underline underline-offset-4 ' + authFocusClass}
+          >
+            <Download aria-hidden="true" className="size-4 shrink-0" /> {t.downloadStatus}
+          </a>
+          <p>{t.openStatus}</p>
+        </section>
+      ) : null}
       {origin ? (
         <a
           href={`${origin}/${locale}/save`}

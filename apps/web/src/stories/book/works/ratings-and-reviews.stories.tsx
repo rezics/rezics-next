@@ -57,6 +57,19 @@ export const MemberReadback: Story = {
   },
 };
 
+export const ReadingStatusFile: Story = {
+  name: 'Review one book’s reading status before export',
+  render: () => <BookStory />,
+  play: async (context) => {
+    await bookReady(context);
+    const canvas = within(context.canvasElement);
+    const summary = await canvas.findByText(m.library_reading_status_file());
+    await userEvent.click(summary);
+    await userEvent.click(await canvas.findByText(m.library_reading_status_contents()));
+    summary.scrollIntoView({ block: 'start', behavior: 'instant' });
+  },
+};
+
 export const ReviewSearch: Story = {
   name: 'Search within published reviews',
   render: () => <BookStory view="reviews" reviewQuery="reading aloud" />,

@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>REZICS</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font:
+          100%/1.55 system-ui,
+          sans-serif;
+        color: light-dark(#192425, #eef4f1);
+        background: light-dark(#f3f6f5, #121818);
+        --surface: light-dark(white, #1b2324);
+        --line: light-dark(#d8e2df, #384747);
+        --accent: light-dark(#08675e, #87ddcf);
+      }
+      body {
+        margin: 0;
+        padding: clamp(1rem, 6vw, 5rem) 1rem;
+      }
+      main {
+        max-width: 37rem;
+        margin: auto;
+      }
+      header {
+        color: var(--accent);
+        font-weight: 750;
+        letter-spacing: 0.12em;
+        font-size: 0.8rem;
+      }
+      h1 {
+        font-size: clamp(1.6rem, 5vw, 2.2rem);
+        letter-spacing: -0.035em;
+        line-height: 1.2;
+        margin: 0.6rem 0;
+      }
+      p {
+        margin: 0.75rem 0;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin: 1.5rem 0 1rem;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        min-height: 2.75rem;
+        border: 1px solid var(--line);
+        border-radius: 2rem;
+        padding: 0.55rem 1.1rem;
+        background: var(--surface);
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+      #choose {
+        background: var(--accent);
+        color: var(--surface);
+        border-color: transparent;
+      }
+      #notice,
+      #message {
+        font-size: 0.92rem;
+      }
+      #message:empty,
+      dl:empty {
+        display: none;
+      }
+      dl {
+        background: var(--surface);
+        border-radius: 1.25rem;
+        padding: 1.25rem;
+        border: 1px solid var(--line);
+      }
+      dt {
+        color: var(--accent);
+        font:
+          0.82rem/1.5 ui-monospace,
+          monospace;
+      }
+      dt:not(:first-child) {
+        margin-top: 0.9rem;
+        padding-top: 0.9rem;
+        border-top: 1px solid var(--line);
+      }
+      dd {
+        margin: 0.25rem 0 0;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+      }
+      dd:first-of-type {
+        font-size: 1.25rem;
+        font-weight: 650;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>REZICS</header>
+      <h1 id="heading"></h1>
+      <p id="intro"></p>
+      <input type="file" accept=".json,application/json" autocomplete="off" hidden />
+      <div class="actions">
+        <button id="choose" type="button"></button>
+        <button id="clear" type="button" hidden></button>
+      </div>
+      <p id="message" role="status"></p>
+      <dl></dl>
+      <p id="notice"></p>
+      <noscript>Enable JavaScript to preview a file offline.</noscript>
+    </main>
+    <script>
+      const copy = {
+        en: {
+          heading: 'Preview a reading status',
+          intro: 'Choose the JSON file for one saved book or edition. It stays on this device.',
+          choose: 'Choose JSON file',
+          clear: 'Clear preview',
+          notice: 'This file can be edited. It cannot verify a reader’s identity or reading history.',
+          success: 'Showing one record from the file.',
+          error: 'Choose a valid REZICS reading status file (UTF-8 JSON, up to 16 KiB).',
+        },
+        de: {
+          heading: 'Lesestatus ansehen',
+          intro: 'Wähle die JSON-Datei für ein gespeichertes Buch oder eine Ausgabe. Sie bleibt auf diesem Gerät.',
+          choose: 'JSON-Datei auswählen',
+          clear: 'Vorschau löschen',
+          notice:
+            'Die Datei lässt sich bearbeiten. Sie belegt weder die Identität einer Person noch ihren Leseverlauf.',
+          success: 'Ein Eintrag aus der Datei wird angezeigt.',
+          error: 'Wähle eine gültige REZICS-Datei mit Lesestatus (UTF-8-JSON, bis zu 16 KiB).',
+        },
+        es: {
+          heading: 'Vista previa del estado de lectura',
+          intro:
+            'Elige el archivo JSON de un libro o una edición que hayas guardado. El archivo se queda en este dispositivo.',
+          choose: 'Elegir archivo JSON',
+          clear: 'Borrar vista previa',
+          notice: 'El archivo se puede editar. No acredita la identidad de quien lee ni su historial de lectura.',
+          success: 'Se muestra un registro del archivo.',
+          error: 'Elige un archivo de estado de lectura de REZICS válido (JSON en UTF-8, hasta 16 KiB).',
+        },
+        fr: {
+          heading: 'Aperçu du statut de lecture',
+          intro: 'Choisissez le fichier JSON d’un livre ou d’une édition enregistrée. Il reste sur cet appareil.',
+          choose: 'Choisir un fichier JSON',
+          clear: 'Effacer l’aperçu',
+          notice: 'Ce fichier est modifiable. Il ne prouve ni l’identité de la personne ni son historique de lecture.',
+          success: 'Une entrée du fichier est affichée.',
+          error: 'Choisissez un fichier de statut de lecture REZICS valide (JSON en UTF-8, 16 Kio maximum).',
+        },
+        ja: {
+          heading: '読書状況のプレビュー',
+          intro: '保存した本または版 1 件の JSON ファイルを選んでください。ファイルはこの端末内だけで処理されます。',
+          choose: 'JSON ファイルを選択',
+          clear: 'プレビューを消去',
+          notice: 'ファイルは編集可能です。読者の本人確認や読書履歴の証明には使えません。',
+          success: 'ファイルの内容を 1 件表示しています。',
+          error: '有効な REZICS 読書状況ファイル（UTF-8 の JSON、最大 16 KiB）を選んでください。',
+        },
+        ko: {
+          heading: '독서 상태 미리 보기',
+          intro: '저장한 책이나 판본 하나의 JSON 파일을 선택하세요. 파일은 이 기기에서만 처리됩니다.',
+          choose: 'JSON 파일 선택',
+          clear: '미리 보기 지우기',
+          notice: '수정할 수 있는 파일이므로 독자의 신원이나 독서 이력을 증명할 수 없습니다.',
+          success: '파일에서 항목 하나를 표시합니다.',
+          error: '올바른 REZICS 독서 상태 파일을 선택하세요(UTF-8 JSON, 최대 16 KiB).',
+        },
+        'zh-Hans': {
+          heading: '预览阅读状态',
+          intro: '选择一本已收藏图书或某一版本的 JSON 文件。文件只在此设备上处理。',
+          choose: '选择 JSON 文件',
+          clear: '清除预览',
+          notice: '文件可以编辑，无法证明读者身份或阅读历史。',
+          success: '正在显示文件中的一条记录。',
+          error: '请选择有效的 REZICS 阅读状态文件（UTF-8 JSON，最大 16 KiB）。',
+        },
+        'zh-Hant': {
+          heading: '預覽閱讀狀態',
+          intro: '選擇一本已收藏書籍或某一版本的 JSON 檔案。檔案只在這部裝置上處理。',
+          choose: '選擇 JSON 檔案',
+          clear: '清除預覽',
+          notice: '檔案可以編輯，無法證明讀者身分或閱讀歷史。',
+          success: '正在顯示檔案中的一筆記錄。',
+          error: '請選擇有效的 REZICS 閱讀狀態檔案（UTF-8 JSON，最大 16 KiB）。',
+        },
+      };
+
+      const maxBytes = 16384;
+      const fields = ['title', 'state_label', 'state', 'language', 'subject_type', 'subject_id'];
+
+      function text(value, limit) {
+        return (
+          typeof value === 'string' &&
+          value.length <= limit &&
+          value.trim() !== '' &&
+          !/[\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]/u.test(value)
+        );
+      }
+
+      function parseStatus(bytes) {
+        if (bytes.byteLength > maxBytes) return null;
+        const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        const item = JSON.parse(source);
+        if (
+          !item ||
+          typeof item !== 'object' ||
+          Array.isArray(item) ||
+          Object.keys(item).length !== fields.length + 2 ||
+          item.format !== 'rezics-reading-status' ||
+          item.version !== 1 ||
+          !text(item.subject_id, 36) ||
+          !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(item.subject_id) ||
+          !['schema:Book', 'bf:Instance'].includes(item.subject_type) ||
+          !text(item.title, 1024) ||
+          !text(item.state, 128) ||
+          !text(item.state_label, 256) ||
+          !text(item.language, 64) ||
+          !/^[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*$/.test(item.language)
+        )
+          return null;
+
+        // This flat record has only scalar values. Count member separators outside JSON strings
+        // to catch duplicate keys that JSON.parse would silently collapse.
+        const separators = source.replace(/"(?:[^"\\]|\\.)*"/g, '').split(':').length - 1;
+        return separators === fields.length + 2 ? item : null;
+      }
+
+      const labels = copy[document.documentElement.lang] ?? copy.en;
+      const input = document.querySelector('input');
+      const preview = document.querySelector('dl');
+      const message = document.querySelector('#message');
+      const clear = document.querySelector('#clear');
+      document.title = labels.heading + ' · REZICS';
+      for (const id of ['heading', 'intro', 'choose', 'clear', 'notice']) {
+        document.getElementById(id).textContent = labels[id];
+      }
+
+      let revision = 0;
+      function reset() {
+        revision++;
+        input.value = '';
+        preview.replaceChildren();
+        message.textContent = '';
+        clear.hidden = true;
+      }
+
+      document.querySelector('#choose').onclick = () => input.click();
+      clear.onclick = reset;
+      window.addEventListener('pagehide', reset);
+      input.onchange = async () => {
+        const file = input.files[0];
+        reset();
+        if (!file) return;
+        const selected = revision;
+        clear.hidden = false;
+        try {
+          const item = file.size <= maxBytes && parseStatus(await file.arrayBuffer());
+          if (revision !== selected) return;
+          if (item) {
+            for (const field of fields) {
+              const key = document.createElement('dt');
+              key.textContent = field;
+              const value = document.createElement('dd');
+              value.dir = 'auto';
+              if (field === 'state_label') value.lang = item.language;
+              value.textContent = item[field];
+              preview.append(key, value);
+            }
+            message.textContent = labels.success;
+            return;
+          }
+        } catch {
+          // Read and parse errors can include private text. Report only a fixed message.
+        }
+        if (revision === selected) message.textContent = labels.error;
+      };
+    </script>
+  </body>
+</html>

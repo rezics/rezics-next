@@ -54,6 +54,11 @@ state. While the receipt belongs to the current reader and Subject and the reade
 result links to the first Tracked entries page filtered to that state. The ordinary Library view owns the returned
 page and its continuation.
 
+A reader may deliberately [export one Book or edition’s state](../apps/web/src/library/README.md#export-one-books-reading-status)
+as an editable statement. The file describes the displayed title, Subject identifier and type, state identifier
+and localized label. It grants no live access. Consumers cannot infer a profile pin or permission to import,
+rate, follow or change anything. Account identity, notes, progress and history stay out of this file.
+
 Decision: Copy conflict adoption keeps the incoming server Copy as inventory readback and the clean baseline; only the dirty draft merges local edits, and its next save uses the incoming revision.
 
 Personal notes and priority remain owner-local and revisioned; import evidence does not overwrite them without

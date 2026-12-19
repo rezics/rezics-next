@@ -89,6 +89,7 @@ import type {
   SubjectLabelMutationResult,
 } from './subject-labels.ts';
 import { useSubjectLibraryObservation, type SlotLifetime } from './subject-library-current-origin';
+import { ReadingStatusTransfer } from './reading-status-transfer';
 import { EntryStateHistory } from './entry-state-history/view';
 import { WishList } from './wish-list';
 export { useSubjectLibraryObservation } from './subject-library-current-origin';
@@ -628,7 +629,7 @@ function SubjectLibrarySlotView({
     pickerFlight.current = false;
   }
   const stateOptions = data.stateOptions ?? [];
-  const historyProvenance = data.provenance?.csrfToken ? data.provenance : null;
+  const entryProvenance = data.provenance?.csrfToken ? data.provenance : null;
   const entryReviewOrigin = JSON.stringify([
     entryIdentity,
     entryObservation,
@@ -1823,6 +1824,27 @@ function SubjectLibrarySlotView({
       ) : null}
     </>
   );
+  const statusTransfer =
+    hydrated &&
+    !saveOnly &&
+    !pending &&
+    !removalReview &&
+    !entryConflict &&
+    !uncertainEntry.current &&
+    !uncertainRestore.current &&
+    removalConflictObservation.current === null &&
+    data.session === 'signed-in' &&
+    data.entryAvailable &&
+    entry &&
+    entryProvenance ? (
+      <ReadingStatusTransfer
+        key={entryReviewOrigin}
+        subject={subject}
+        entry={entry}
+        choices={stateOptions}
+        lifetime={entryLifetime}
+      />
+    ) : null;
   const undoReceipt = uncertainRestore.current?.input ?? entryUndo;
   return (
     <section
@@ -2042,14 +2064,15 @@ function SubjectLibrarySlotView({
       data.entryAvailable &&
       entry &&
       !saveOnly &&
-      historyProvenance &&
+      entryProvenance &&
       entryHistoryAdmissions.list &&
       entryLifetime.current('library_entry.get', 'library_entry_state_history.list') ? (
         <EntryStateHistory
           key={entryReviewOrigin}
+          currentEntryActions={statusTransfer}
           entry={entry}
           stateOptions={stateOptions}
-          provenance={historyProvenance}
+          provenance={entryProvenance}
           lifetime={entryLifetime}
           canReview={entryHistoryAdmissions.review}
           canRestore={entryHistoryAdmissions.restore}
@@ -2061,7 +2084,9 @@ function SubjectLibrarySlotView({
           }}
           onRefresh={() => void router.invalidate()}
         />
-      ) : null}
+      ) : (
+        statusTransfer
+      )}
 
       {hydrated &&
       !pending &&

@@ -2,7 +2,7 @@
 
 On [Account](README.md#account-home), open **Developer console** or visit `/developers`. Sign-in returns to that
 fixed page without an app selector. The current account owns the registrations shown. The technical account ID
-lets a developer check the owner before creating an app. The [sign-in guide](src/developer-guide.tsx) at
+lets a developer check the owner before creating an app. The [developer guide](src/developer-guide.tsx) at
 `/developers#guide` stays available while signed out. Open **Try a local sign-in** to download the standalone
 `server.ts` example, with the callback and Bun commands beside it. The build packages the example as
 public text. No session data, application identifier or deployment secret is embedded in that file.
@@ -19,6 +19,17 @@ to set up a local callback and validate the returned identity.
 
 For a catalogue or book page, use [Save to REZICS](../web/save-to-rezics.md). It opens a private review for the
 reader. The publisher needs no app registration or sign-in client.
+
+## Read one book’s status offline
+
+Open **Read one book’s status** at `/developers#reading-status` and download the HTML example in your current
+interface language. In the Library controls for a saved book or edition, choose
+[Export this book’s reading status](../web/src/library/README.md#export-one-books-reading-status).
+Review the contents and download the JSON. Open the HTML file locally and select the JSON to preview it.
+
+The [example and file format](../../examples/connect/README.md#preview-a-reading-status-offline) work
+without sign-in, automatic sharing or account linking. The file is an editable statement about one subject.
+The reader gets no Connect permissions and makes no UserInfo request.
 
 ## Choose optional scopes
 
