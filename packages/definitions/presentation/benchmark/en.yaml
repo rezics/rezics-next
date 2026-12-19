@@ -1,0 +1,19 @@
+types:
+  rezics:Benchmark: Benchmark
+properties:
+  rezics:benchmarkScope: Scope
+  rezics:benchmarkMethod: Evaluation method
+  rezics:benchmarkMetric: Metric
+  rezics:versionOfBenchmark: Version of
+  rezics:includesBenchmark: Component benchmarks
+inverseProperties:
+  rezics:versionOfBenchmark: Benchmark editions
+  rezics:includesBenchmark: Included in suites
+typeDescriptions:
+  rezics:Benchmark: A named method or suite for repeatable evaluation. Record individual runs and scores separately.
+propertyDescriptions:
+  rezics:benchmarkScope: What does the benchmark measure, and in which settings does it apply?
+  rezics:benchmarkMethod: Describe the public procedure and conditions. Omit private inputs and answer keys.
+  rezics:benchmarkMetric: Name one measure and explain its unit and how to interpret it.
+  rezics:versionOfBenchmark: Choose the original benchmark for this edition. Cite its published version label separately.
+  rezics:includesBenchmark: Choose a benchmark in this suite. Use the exact edition when the source specifies one.
