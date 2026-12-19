@@ -38,6 +38,7 @@ async function checkHistory(page, count) {
   const commits = page.locator('select').filter({ has: page.locator('option', { hasText: '#66 ·' }) });
   await commits.waitFor();
   assert.equal(await commits.locator('option').count(), count);
+  assert.equal(await commits.locator('option').filter({ hasText: '#1 ·' }).count(), 1);
   assert.equal(await commits.locator('option').filter({ hasText: '#64 ·' }).count(), count === 66 ? 1 : 0);
 }
 
@@ -138,12 +139,9 @@ await fixture(async (ctx) => {
   shared.resume();
   await c.context().setOffline(false);
   await checkHistory(c, 2);
-  assert.deepEqual(shared.requests, [
-    [3, 0],
-    [3, 64],
-  ]);
+  assert.deepEqual(shared.requests, [[3, 0]]);
   console.info(
-    'Passed · a narrower grant invalidates interrupted history and reveals only the vault name and current item',
+    'Passed · narrower access discarded the interrupted history and delivered only commits 1 and 66 in one page',
   );
 
   await click(c, 'All items');

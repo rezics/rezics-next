@@ -72,8 +72,9 @@ interrupted batch keeps its identity. A locked session may pull ciphertext. New 
 An offline queue can send several edits in one request. Each edit retains its own sequence,
 recorded time and audit entry. If one edit is refused the server rolls back the group. The
 client can then isolate the rejected work and publish the rest. A lost response is reconciled
-by operation ID on the next read. History downloads count bytes visible to the recipient and
-keep a large commit together even when it needs its own page.
+by operation ID on the next read. History downloads count only commits and bytes visible to
+the recipient. Overlapping grants deliver a revision once. A page can skip hidden intervals
+and keeps a large commit together even when it needs its own page.
 
 When a browser hides the page or a mobile WebView reports suspension, cover the manager and its
 dialogs and remask revealed values. Check the five-minute idle deadline before uncovering the page.
