@@ -1,4 +1,3 @@
-import { openResourceDetails } from '../../support/resource-details';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -166,11 +165,15 @@ export const KeyboardAndLongLabels: Story = {
     await expect(link).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     const row = (await view.findByText(postReport.evidence!)).closest('li')!;
-    const report = await openResourceDetails(row, m.moderation_workbench_triage_details());
+    const name = m.moderation_workbench_triage_details();
+    const details = within(row).getByRole('button', { name });
+    details.focus();
+    await userEvent.keyboard('{Enter}');
+    const report = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name }));
     await expect(report.getByText(postReport.id)).toBeVisible();
     await expect(report.getByText(postReport.target.id)).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(row.querySelector('[data-slot="resource-details"] button')).toHaveFocus());
+    await waitFor(() => expect(details).toHaveFocus());
     const reports = { name: m.moderation_workbench_queue_reports() };
     const appeals = { name: m.moderation_workbench_queue_appeals() };
     await expect(view.getByRole('heading', { ...reports, level: 1 })).toBeVisible();

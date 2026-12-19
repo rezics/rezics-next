@@ -10293,7 +10293,7 @@
   "moderation_workbench_stale": "이 페이지가 만료되었습니다. 첫 페이지부터 다시 시작하세요.",
   "moderation_workbench_triage_appeal": "이의 제기",
   "moderation_workbench_triage_created": "생성",
-  "moderation_workbench_triage_details": "공개된 건 세부 정보",
+  "moderation_workbench_triage_details": "사건 상세 정보",
   "moderation_workbench_triage_exact_time": "정확한 시각",
   "moderation_workbench_triage_outcome_unavailable": "처리 결과를 확인할 수 없습니다",
   "moderation_workbench_triage_reason_unavailable": "사유를 확인할 수 없습니다",

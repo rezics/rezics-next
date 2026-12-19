@@ -80,7 +80,7 @@ export function WorkbenchReportSelect({
   const selectable = controller.selectable(reportId);
   if (!selectable && !snapshot.selected.includes(reportId)) return null;
   return (
-    <Field orientation="horizontal" data-disabled={!selectable}>
+    <Field orientation="horizontal" className="w-fit max-w-full sm:ms-auto" data-disabled={!selectable}>
       <Checkbox
         id={id}
         checked={snapshot.selected.includes(reportId)}

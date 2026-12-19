@@ -11,7 +11,8 @@ selectable. An ineligible row retains its position so the result numbers match t
 the publication place and the selected IDs in execution order, even when the reviewer selected them out of order.
 
 Individually labelled row checkboxes, select-loaded, clear, a selected count, review, cancel and confirm compose the
-existing `createReportsBulkAction` and `ReportsBulkControls`. Each command requires current authorization.
+existing `createReportsBulkAction` and `ReportsBulkControls`. Show clear and review only with a selection.
+Keyboard clear returns focus to select-loaded. Each command requires current authorization.
 
 ## Native dismissal and recovery
 

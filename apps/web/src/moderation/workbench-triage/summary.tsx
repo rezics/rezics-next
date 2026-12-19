@@ -22,7 +22,7 @@ export function WorkbenchTriageSummary({
           </Badge>
         ) : null}
         {time ? (
-          <span className="basis-full sm:ms-auto sm:basis-auto">
+          <span className="min-w-0 sm:ms-auto">
             <span className="sr-only">{m.moderation_workbench_triage_created()} </span>
             <time dateTime={time.iso} dir="ltr" className="inline-block max-w-full tabular-nums wrap-anywhere">
               {time.readable}

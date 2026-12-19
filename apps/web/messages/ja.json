@@ -10293,7 +10293,7 @@
   "moderation_workbench_stale": "このページは期限切れです。最初のページからやり直してください。",
   "moderation_workbench_triage_appeal": "異議申し立て",
   "moderation_workbench_triage_created": "作成日時",
-  "moderation_workbench_triage_details": "開示された案件の詳細",
+  "moderation_workbench_triage_details": "案件の詳細",
   "moderation_workbench_triage_exact_time": "正確な時刻",
   "moderation_workbench_triage_outcome_unavailable": "解決結果は利用できません",
   "moderation_workbench_triage_reason_unavailable": "理由は利用できません",
