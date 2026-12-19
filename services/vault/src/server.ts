@@ -270,7 +270,11 @@ async function start() {
     return;
   }
   await lease.query('COMMIT');
-  app.listen({ port: Number(process.env.PORT ?? 8080), idleTimeout: 30 });
+  app.listen({
+    hostname: process.env.VAULT_HOST ?? '127.0.0.1',
+    port: Number(process.env.PORT ?? 8080),
+    idleTimeout: 30,
+  });
 }
 
 await start().catch(stop);

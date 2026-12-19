@@ -26,6 +26,7 @@ services:
     volumes:
       - erasures:/var/lib/rezics
     environment:
+      VAULT_HOST: 0.0.0.0
       DATABASE_URL: postgres://vault:${VAULT_DB_PASSWORD:?required}@database/vault
       VAULT_ORIGINS: ${VAULT_ORIGINS:-}
       VAULT_ISSUER: ${VAULT_ISSUER:-}

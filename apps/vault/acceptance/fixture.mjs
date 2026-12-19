@@ -1,0 +1,179 @@
+import { execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { extname, join, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const root = resolve(import.meta.dirname, '../../..');
+const app = join(root, 'apps/vault');
+const server = join(root, 'services/vault');
+const loopback = '127.0.0.1';
+const types = {
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.html': 'text/html',
+  '.wasm': 'application/wasm',
+  '.woff2': 'font/woff2',
+};
+
+async function listen(listener) {
+  const site = createServer(listener);
+  site.listen(0, loopback);
+  await once(site, 'listening');
+  return site;
+}
+
+export const browserOptions = { executablePath: process.env.VAULT_CHROMIUM, headless: true };
+
+export async function fixture(run) {
+  const base = join(root, '.temp');
+  mkdirSync(base, { recursive: true });
+  const workspace = mkdtempSync(join(base, 'vault-'));
+  const data = join(workspace, 'data');
+  const journal = join(workspace, 'journal');
+  mkdirSync(journal, { mode: 0o700 });
+  const env = {
+    HOME: workspace,
+    PATH: process.env.PATH,
+    LC_ALL: 'C',
+    PGHOST: workspace,
+    PGUSER: 'fixture',
+    PGDATABASE: 'postgres',
+  };
+  const exec = (bin, ...args) =>
+    execFileSync(bin, args, { env, cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const sql = (command) => exec('psql', '-XAt', '--set=ON_ERROR_STOP=1', '-c', command).trim();
+  const key = randomBytes(32).toString('base64url');
+  let api,
+    site,
+    browser,
+    database = false;
+  async function stop() {
+    if (api && api.exitCode === null && api.signalCode === null) {
+      const exit = once(api, 'exit');
+      api.kill();
+      await exit;
+    }
+  }
+  try {
+    exec(
+      'initdb',
+      '-D',
+      data,
+      '--auth-local=trust',
+      '--auth-host=reject',
+      '-U',
+      'fixture',
+      '--no-sync',
+      '--encoding=UTF8',
+    );
+    exec(
+      'pg_ctl',
+      '-D',
+      data,
+      '-l',
+      join(workspace, 'postgres.log'),
+      '-o',
+      "-c listen_addresses='' -c unix_socket_directories=" + workspace,
+      '-w',
+      'start',
+    );
+    database = true;
+    site = await listen((req, res) => {
+      const path = new URL(req.url, 'http://localhost').pathname;
+      const asset = path === '/' ? '/index.html' : path;
+      if (!/^\/(index\.html|sw\.js|assets\/[a-zA-Z0-9_.-]+)$/.test(asset)) return res.writeHead(404).end();
+      try {
+        const body = readFileSync(join(app, 'dist', asset));
+        res.setHeader('Content-Type', types[extname(asset)] ?? 'application/octet-stream');
+        res.end(body);
+      } catch {
+        res.writeHead(404).end();
+      }
+    });
+    const url = 'http://' + loopback + ':' + site.address().port;
+    const reserved = await listen();
+    const port = String(reserved.address().port);
+    await new Promise((resolve) => reserved.close(resolve));
+    const sync = 'http://' + loopback + ':' + port;
+    const apiEnv = () => ({
+      ...env,
+      VAULT_HOST: loopback,
+      PORT: port,
+      VAULT_ORIGINS: url,
+      VAULT_WEBSITE: url,
+      VAULT_PAIRING_SECRET: key,
+      VAULT_JOURNAL: journal,
+      DATABASE_URL: 'postgresql://fixture@localhost/' + env.PGDATABASE + '?host=' + encodeURIComponent(workspace),
+    });
+    async function start() {
+      api = spawn('bun', [join(server, 'src/server.ts')], {
+        cwd: workspace,
+        env: apiEnv(),
+        stdio: ['ignore', 'ignore', 'inherit'],
+      });
+      for (let tries = 0; tries < 100; tries++) {
+        if (api.exitCode !== null || api.signalCode !== null) throw Error('Vault API exited before readiness.');
+        if ((await fetch(sync + '/health').catch(() => null))?.ok) return;
+        await sleep(100);
+      }
+      throw Error('Vault API did not become ready.');
+    }
+    await start();
+    console.info('Ready · private PostgreSQL and Vault HTTP service');
+    browser = await chromium.launch(browserOptions);
+    const approve = async (account, code) => {
+      const result = await fetch(sync + '/v1/login/approve', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ account, code }),
+      });
+      assert.equal(result.status, 200);
+      assert.equal((await result.json()).approved, true);
+    };
+    function backup() {
+      return exec(join(server, 'scripts/backup.sh'), 'postgres', workspace).trim();
+    }
+    async function recover(snapshot) {
+      await stop();
+      exec('createdb', 'recovered');
+      env.PGDATABASE = 'recovered';
+      exec(
+        'pg_restore',
+        '--no-owner',
+        '--no-acl',
+        '--single-transaction',
+        '--exit-on-error',
+        '-d',
+        env.PGDATABASE,
+        join(snapshot, 'vault.dump'),
+      );
+      // Prove this snapshot still contains the item and sharing grant before replay.
+      assert.equal(sql('SELECT count(*) FROM vault_erasures'), '0');
+      assert.equal(sql('SELECT count(*) FROM vault_grants'), '2');
+      assert.equal(
+        sql('SELECT count(*) FROM vault_revisions WHERE is_head AND ciphertext IS NOT NULL AND vault<>item'),
+        '1',
+      );
+      assert.equal(sql('SELECT count(*) FROM vault_sessions'), '0');
+      const result = execFileSync('bun', [join(server, 'src/server.ts')], {
+        cwd: workspace,
+        env: { ...apiEnv(), VAULT_RECOVER: '1' },
+        encoding: 'utf8',
+      });
+      assert.ok(result.includes('Erasure replay complete'));
+      await start();
+    }
+    await run({ browser, workspace, url, sync, approve, sql, backup, recover });
+  } finally {
+    await browser?.close();
+    site?.close();
+    await stop();
+    if (database) exec('pg_ctl', '-D', data, '-m', 'fast', '-w', 'stop');
+    rmSync(workspace, { recursive: true, force: true });
+  }
+}

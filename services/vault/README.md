@@ -45,8 +45,9 @@ curl --fail http://127.0.0.1:8080/health
 
 For a direct Bun deployment install workspace dependencies from the root lockfile, supply
 `DATABASE_URL`, an existing private `VAULT_JOURNAL` directory, and the account and origin settings.
-Run `bun services/vault/src/server.ts`. The default `PORT` is 8080. The database role must own the
-schema. On startup the service provisions the tables and reconciles destruction before opening HTTP.
+Run `bun services/vault/src/server.ts`. The default listener is `127.0.0.1:8080`. Set `VAULT_HOST` and
+`PORT` to change the bind address. Compose binds all interfaces inside the container and publishes
+only to host loopback. The database role must own the schema. On startup the service provisions the tables and reconciles destruction before opening HTTP.
 
 ## Sync and access
 
