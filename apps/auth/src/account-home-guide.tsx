@@ -1,4 +1,5 @@
 import { activityMessages } from './activity-messages';
+import { appDirectoryMessages } from './app-directory-messages';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   AtSign,
@@ -10,6 +11,7 @@ import {
   History,
   KeyRound,
   Laptop,
+  LayoutGrid,
   Link2,
   Mail,
   MonitorSmartphone,
@@ -53,6 +55,7 @@ export function AccountHomeGuide({ locale }: { locale: Locale }) {
         <AccountTaskLink href="/security#devices" icon={Laptop} title={m.auth_security_devices()} />
         <AccountTaskLink href="/device" icon={MonitorSmartphone} title={m.auth_device_heading()} />
         <AccountTaskLink href="/security#connections" icon={Link2} title={m.auth_security_connections()} />
+        <AccountTaskLink href="/apps" icon={LayoutGrid} title={appDirectoryMessages(locale).heading} />
         <AccountTaskLink
           href="/security#applications"
           icon={PanelsTopLeft}

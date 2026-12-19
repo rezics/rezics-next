@@ -38,6 +38,7 @@ test('the account shell and signed-out guide disclose only fixed destinations wi
         '/account/delete',
         '/account/rename',
         '/activity',
+        '/apps',
         '/automated/new',
         '/developers',
         '/device',
