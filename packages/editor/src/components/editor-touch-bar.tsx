@@ -23,6 +23,7 @@ import {
   availableCommands,
   blockCommands as schemaBlockCommands,
   insertCommands,
+  touchBarFormatCommands,
   undoCommand,
   redoCommand,
   useCommandState,
@@ -118,7 +119,6 @@ export function EditorTouchBar({
   onTable,
   upload,
   docked,
-  touch,
   preset,
   embedded = false,
   onFocusChange,
@@ -132,7 +132,6 @@ export function EditorTouchBar({
   onTable?: () => void;
   upload: boolean;
   docked: boolean;
-  touch: boolean;
   preset: EditorPreset;
   embedded?: boolean;
   onFocusChange: (focused: boolean) => void;
@@ -154,22 +153,21 @@ export function EditorTouchBar({
     (command) =>
       (command.id !== 'image' || upload) && (command.id !== 'table' || (onTable && canInsertSizedTable(editor))),
   );
-  const styles = state.blocks.map(({ command }) => command);
-  const blockCommands = touch ? [...styles, ...insertion] : styles;
-  const showInsert = !touch && insertion.length > 0;
+  const blockCommands = state.blocks.map(({ command }) => command);
+  const showInsert = insertion.length > 0;
   const formatCommands = state.marks
     .map(({ command }) => command)
-    .filter(({ id }) => ['bold', 'italic', 'link', 'code'].includes(id));
+    .filter((command) => touchBarFormatCommands.includes(command));
   const compact = preset === 'compact';
   const listCommands = availableCommands(schemaBlockCommands, editor).filter(
     ({ id }) =>
       id === 'bulletList' || (!compact && id === 'orderedList') || (preset === 'knowledge' && id === 'taskList'),
   );
   const availableTabStops = [
-    ...(!compact && state.canUndo ? ['undo'] : []),
-    ...(!compact && state.canRedo ? ['redo'] : []),
     ...(!compact && blockCommands.length ? ['blocks'] : []),
     ...formatCommands.map((command) => command.id),
+    ...(!compact && state.canUndo ? ['undo'] : []),
+    ...(!compact && state.canRedo ? ['redo'] : []),
     ...listCommands.map((command) => command.id),
     ...(compact && blockCommands.length ? ['blocks'] : []),
     ...(showInsert ? ['insert'] : []),
@@ -264,6 +262,7 @@ export function EditorTouchBar({
         key={command.id}
         label={editorCommandLabel(labels, command.label)}
         icon={Icon ? <Icon aria-hidden="true" /> : null}
+        className="size-9 shrink-0 px-0"
         action={() => runCommand(command)}
         {...(command.active ? { pressed: active } : {})}
         disabled={disabled}
@@ -296,6 +295,7 @@ export function EditorTouchBar({
         editor={editor}
         labels={labels}
         title={title}
+        insertion={insert}
         commands={insert ? insertion : blockCommands}
         selectedBlock={insert ? undefined : selectedBlock?.id}
         isCurrent={menuIsCurrent}
@@ -310,15 +310,16 @@ export function EditorTouchBar({
             aria-label={insert || title === blockLabel ? title : `${title}: ${blockLabel}`}
             data-editor-block-trigger
             tabIndex={activeTabStop === kind ? 0 : -1}
-            className="min-w-0 shrink-0"
+            title={insert ? title : blockLabel}
+            className="size-9 shrink-0 gap-0 px-0 @min-[38rem]/tools:w-auto @min-[38rem]/tools:gap-1 @min-[38rem]/tools:px-2"
             onFocus={() => {
               if (isCurrent()) setTabStop(kind);
             }}
             {...focusPreservingPointer}
           >
-            <Icon data-icon="inline-start" aria-hidden="true" />
-            <span className="max-w-16 truncate md:max-w-24">{insert ? title : blockLabel}</span>
-            <ChevronDown data-icon="inline-end" aria-hidden="true" />
+            <Icon aria-hidden="true" />
+            <span className="hidden max-w-24 truncate @min-[38rem]/tools:inline">{insert ? title : blockLabel}</span>
+            <ChevronDown aria-hidden="true" className="hidden size-3 @min-[38rem]/tools:block" />
           </Button>
         }
       />
@@ -327,7 +328,7 @@ export function EditorTouchBar({
 
   return (
     <TooltipProvider delay={600}>
-      <div className={embedded ? 'min-w-0' : 'mb-2 min-h-10'}>
+      <div className={cn('min-w-0', docked && 'min-h-[3.25rem]')}>
         <div
           ref={bar}
           role="toolbar"
@@ -353,7 +354,8 @@ export function EditorTouchBar({
               onFocusChange(false);
           }}
           className={cn(
-            'flex min-h-10 items-center bg-popover px-1.5 text-popover-foreground',
+            '@container/tools flex min-h-10 min-w-0 items-center gap-1 bg-popover px-1 text-popover-foreground',
+            'pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11',
             docked
               ? 'fixed inset-x-0 z-40 border-t border-border'
               : embedded
@@ -361,30 +363,27 @@ export function EditorTouchBar({
                 : 'rounded-lg border border-border',
           )}
         >
-          <div
-            className={cn(
-              'flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain py-1 max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-11',
-              !docked && 'md:flex-wrap md:overflow-visible',
-            )}
-          >
-            {compact ? null : (
-              <div className="flex shrink-0 items-center gap-0.5 border-e pe-1">
-                {commandButton(undoCommand, !state.canUndo)}
-                {commandButton(redoCommand, !state.canRedo)}
-              </div>
-            )}
+          <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain px-1 py-1">
             {!compact && blockCommands.length ? blockPicker('blocks') : null}
             <div className={cn('flex shrink-0 items-center gap-0.5', !compact && 'border-s ps-1')}>
               {formatCommands.map((command) => commandButton(command))}
             </div>
+            {compact ? null : (
+              <div className="flex shrink-0 items-center gap-0.5 border-s ps-1">
+                {commandButton(undoCommand, !state.canUndo)}
+                {commandButton(redoCommand, !state.canRedo)}
+              </div>
+            )}
             {listCommands.length ? (
               <div className="flex shrink-0 items-center gap-0.5 border-s ps-1">
                 {listCommands.map((command) => commandButton(command))}
               </div>
             ) : null}
             {compact && blockCommands.length ? blockPicker('blocks') : null}
-            {showInsert ? blockPicker('insert') : null}
           </div>
+          {showInsert ? (
+            <div className="flex shrink-0 items-center border-s ps-1">{blockPicker('insert')}</div>
+          ) : null}
           {docked
             ? barControl(
                 'hideKeyboard',
