@@ -67,16 +67,20 @@ Compare the code in the system browser, approve the device, then switch back to 
 1. Create a local profile and store the recovery code separately. Create a vault and save its independent
    destruction code. Each code appears once. Lock from the header when leaving. Vault also locks after
    five minutes without interaction.
-2. Add items. Use folders, tag records and related items to organize them. An authenticator takes a Base32
-   setup key, algorithm, digit count and period. Store recovery codes one per line and mark each used code.
+2. Add items. Use folders, tag records and related items to organize them. For an authenticator, enter the Base32
+   key manually or choose **Import setup link** and paste an `otpauth://totp/` link. Review the account,
+   issuer, algorithm, digits and period locally before saving. Treat the link like a password. Store
+   recovery codes one per line and mark each used code.
    Keep private keys separate from certificate chains. Exported attachments and copied values are plaintext.
 3. Open **Settings** to export an encrypted backup containing history. On an empty installation choose
    **Import backup** with the password used at export or the recovery code. Use **Reset master password**
    on a locked profile to recover access. **Remove local copy** deletes unsynced work on this installation.
 4. For optional sync, enter the trusted API origin under **Settings**. Compare the sign-in code in the browser
    before approving the device. To pair another empty installation, choose **Connect to a server** on the
-   opening screen, then unlock locally. Automatic sync retries interrupted uploads. The header shows pending
-   changes, transfer progress for the current vault and manual sync. The API must admit the client origin.
+   opening screen, then unlock locally. Interrupted uploads retry automatically. Downloads resume from
+   the last saved page after you reopen and unlock. Choose **Resume sync** to retry a failed first sync
+   immediately. Changes in access can restart a download. The header shows pending changes, transfer
+   progress for the current vault and manual sync. The API must admit the client origin.
    In **Settings** name each device, then check the name, ID and last connection before revoking access.
    Encrypted names are visible to your unlocked clients and in the history device filter. A revoked device
    can keep its offline copy. To reconnect it, approve a new pairing.
