@@ -1,0 +1,223 @@
+//! The native process and the browser worker each keep one in-memory profile session.
+//! A request can return decrypted content or a sealed key, never a profile or revision secret key.
+
+mod custody;
+
+use custody::{Profile, Recipient, Session};
+use serde::Deserialize;
+use serde_json::json;
+use totp_rs::{Algorithm, Secret, TOTP};
+use zeroize::Zeroizing;
+
+type Result<T> = std::result::Result<T, &'static str>;
+type Sensitive = Zeroizing<String>;
+
+#[derive(Deserialize)]
+#[serde(
+    tag = "action",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+enum Request {
+    Create {
+        id: String,
+        password: Sensitive,
+    },
+    Unlock {
+        profile: Profile,
+        password: Sensitive,
+        recovery: bool,
+    },
+    Rewrap {
+        password: Sensitive,
+    },
+    Lock,
+    Seal {
+        context: String,
+        plaintext: Sensitive,
+        recipients: Vec<Recipient>,
+    },
+    Open {
+        context: String,
+        ciphertext: String,
+        envelope: String,
+    },
+    Rebox {
+        context: String,
+        envelope: String,
+        recipient: Recipient,
+    },
+    SigningKey,
+    Attest {
+        message: String,
+    },
+    Verify {
+        public_key: String,
+        message: String,
+        signature: String,
+    },
+    Destruction,
+    Sign {
+        code: Sensitive,
+        message: String,
+        public_key: String,
+    },
+    AuthenticateArchive {
+        digest: String,
+    },
+    VerifyArchive {
+        digest: String,
+        mac: String,
+    },
+    Otp {
+        seed: Sensitive,
+        time_ms: u64,
+        algorithm: String,
+        digits: usize,
+        period: u64,
+    },
+}
+
+fn otp(seed: &str, time_ms: u64, algorithm: &str, digits: usize, period: u64) -> Result<String> {
+    let invalid = "Check the authenticator seed, algorithm, digits and period.";
+    let algorithm = match algorithm {
+        "SHA1" => Algorithm::SHA1,
+        "SHA256" => Algorithm::SHA256,
+        "SHA512" => Algorithm::SHA512,
+        _ => return Err(invalid),
+    };
+    if !matches!(digits, 6 | 8) || period == 0 {
+        return Err(invalid);
+    }
+    let normalized = seed
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '-')
+        .map(|c| c.to_ascii_uppercase())
+        .collect::<String>();
+    let encoded = Secret::Encoded(normalized.trim_end_matches('=').to_owned());
+    let bytes = encoded.to_bytes().map_err(|_| invalid)?;
+    if bytes.is_empty() {
+        return Err(invalid);
+    }
+    // Imported accounts can already have seeds shorter than the RFC recommendation.
+    let token = TOTP::new_unchecked(algorithm, digits, 0, period, bytes);
+    Ok(token.generate(time_ms / 1000))
+}
+
+#[derive(Default)]
+pub struct Vault {
+    session: Option<Session>,
+}
+
+impl Vault {
+    pub fn lock(&mut self) {
+        self.session = None;
+    }
+
+    fn active(&self) -> Result<&Session> {
+        self.session.as_ref().ok_or("Unlock the vault first.")
+    }
+
+    pub fn execute(&mut self, request: String) -> Result<String> {
+        let request = Zeroizing::new(request);
+        let command = serde_json::from_str(&request).map_err(|_| "Invalid vault request.")?;
+        let value = match command {
+            Request::Create { id, password } => {
+                self.lock();
+                let (session, profile, recovery_code) = Session::create(id, &password)?;
+                self.session = Some(session);
+                json!({ "profile": profile, "recoveryCode": recovery_code })
+            }
+            Request::Unlock {
+                profile,
+                password,
+                recovery,
+            } => {
+                self.lock();
+                self.session = Some(Session::unlock(profile, &password, recovery)?);
+                json!(null)
+            }
+            Request::Lock => {
+                self.lock();
+                json!(null)
+            }
+            Request::Rewrap { password } => json!(self.active()?.rewrap(&password)?),
+            Request::Seal {
+                context,
+                plaintext,
+                recipients,
+            } => {
+                let (ciphertext, keys) = self.active()?.seal(&context, &plaintext, &recipients)?;
+                json!({ "ciphertext": ciphertext, "keys": keys })
+            }
+            Request::Open {
+                context,
+                ciphertext,
+                envelope,
+            } => {
+                json!(self.active()?.open(&context, &ciphertext, &envelope)?)
+            }
+            Request::Rebox {
+                context,
+                envelope,
+                recipient,
+            } => {
+                json!(self.active()?.rebox(&context, &envelope, recipient)?)
+            }
+            Request::SigningKey => json!(self.active()?.public_signing_key()?),
+            Request::Attest { message } => json!(self.active()?.attest(&message)?),
+            Request::Verify {
+                public_key,
+                message,
+                signature,
+            } => {
+                custody::verify(&public_key, &message, &signature)?;
+                json!(null)
+            }
+            Request::Destruction => {
+                self.active()?;
+                let (public_key, code) = custody::destruction();
+                json!({ "publicKey": public_key, "code": code })
+            }
+            Request::Sign {
+                code,
+                message,
+                public_key,
+            } => {
+                self.active()?;
+                json!(custody::sign(&code, &message, &public_key)?)
+            }
+            Request::AuthenticateArchive { digest } => {
+                json!(self.active()?.authenticate_archive(&digest)?)
+            }
+            Request::VerifyArchive { digest, mac } => {
+                if let Err(error) = self.active()?.verify_archive(&digest, &mac) {
+                    self.lock();
+                    return Err(error);
+                }
+                json!(null)
+            }
+            Request::Otp {
+                seed,
+                time_ms,
+                algorithm,
+                digits,
+                period,
+            } => {
+                self.active()?;
+                json!(otp(&seed, time_ms, &algorithm, digits, period)?)
+            }
+        };
+        Ok(value.to_string())
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn vault_request(request: String) -> std::result::Result<String, wasm_bindgen::JsValue> {
+    use std::cell::RefCell;
+    thread_local! { static VAULT: RefCell<Vault> = RefCell::default(); }
+    VAULT
+        .with(|vault| vault.borrow_mut().execute(request))
+        .map_err(wasm_bindgen::JsValue::from_str)
+}

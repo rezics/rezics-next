@@ -1,0 +1,17 @@
+{
+  "identifier": "vault-window",
+  "description": "Allow local Vault commands, export to a user-selected file and open the system sign-in browser.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-vault-request",
+    "allow-vault-read",
+    "allow-vault-swap",
+    "dialog:allow-save",
+    "fs:allow-write-text-file",
+    "fs:allow-write-file",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://*" }, { "url": "http://localhost:*" }, { "url": "http://127.0.0.1:*" }]
+    }
+  ]
+}
