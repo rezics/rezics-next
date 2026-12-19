@@ -67,6 +67,9 @@ export const ReplaceRevision: Story = {
     const next = { ...atlasIntroduction, revisionId: bookId(2141) };
     await userEvent.clear(input);
     await userEvent.type(input, window.location.origin + exactRevisionHref(next, getLocale()));
+    await userEvent.keyboard('{Enter}');
+    await expect(input).toHaveFocus();
+    await expect(canvas.getByRole('button', { name: m.correction_submit() })).toBeEnabled();
     await expect(canvas.getByRole('combobox', { name: m.authored_language() })).toHaveValue('en');
     await expect(canvas.getByRole('link', { name: m.edition_publication_open_revision() })).toHaveAttribute(
       'href', exactRevisionHref(next, getLocale()),

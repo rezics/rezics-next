@@ -48,6 +48,10 @@ export function AboutPostFields({
           autoComplete="off"
           spellCheck={false}
           value={text}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229)
+              event.preventDefault();
+          }}
           onChange={(event) => change(changeIntroductionLink(draft, event.target.value, window.location.origin, locale))}
         />
         <FieldDescription id={id('text-hint')}>
