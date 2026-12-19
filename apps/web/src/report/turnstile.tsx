@@ -1,5 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
+import { Button } from '@rezics/ui/shadcn/button';
+import { m } from '../paraglide/messages.js';
 import type { VerificationConfig } from './contract/contribution-actions';
 export type { VerificationConfig } from './contract/contribution-actions';
 type Turnstile = {
@@ -71,8 +73,8 @@ function acquireScript(url: string): ScriptLease {
       const api = (window as Window & { turnstile?: Turnstile }).turnstile;
       if (!api) {
         entry!.settled = true;
+        removeEntry(entry!);
         entry!.reject(new Error('Verification unavailable'));
-        if (entry!.consumers === 0) removeEntry(entry!);
         return;
       }
       entry!.settled = true;
@@ -83,8 +85,8 @@ function acquireScript(url: string): ScriptLease {
     element.onerror = () => {
       if (inFlight.get(url) !== entry || entry!.settled) return;
       entry!.settled = true;
+      removeEntry(entry!);
       entry!.reject(new Error('Verification unavailable'));
-      if (entry!.consumers === 0) removeEntry(entry!);
     };
     document.head.appendChild(element);
   }
@@ -137,6 +139,8 @@ export function Verification({
   onStart: () => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const [round, setRound] = useState(0);
+  const [failed, setFailed] = useState(false);
   const callbacks = useRef<VerificationCallbacks>({ onToken, onStart });
   const configKey = JSON.stringify([config.sitekey, config.scriptUrl, locale]);
   const latestConfigKey = useRef(configKey);
@@ -159,12 +163,22 @@ export function Verification({
     const publishToken = (next: string) => {
       if (current()) callbacks.current.onToken(next);
     };
+    const fail = () => {
+      if (!current()) return;
+      publishToken('');
+      setFailed(true);
+    };
     const resetWidget = () => {
       if (!current() || !api || !widgetId) return;
       publishToken('');
-      api.reset(widgetId);
+      try {
+        api.reset(widgetId);
+      } catch {
+        fail();
+      }
     };
 
+    setFailed(false);
     reset.current = resetWidget;
     callbacks.current.onStart();
     publishToken('');
@@ -176,15 +190,17 @@ export function Verification({
         const id = api.render(container.current, {
           sitekey: config.sitekey,
           language: locale,
-          callback: (next) => publishToken(next),
-          'expired-callback': () => publishToken(''),
-          'error-callback': () => publishToken(''),
+          callback: (next) => {
+            if (!current()) return;
+            setFailed(!next);
+            publishToken(next);
+          },
+          'expired-callback': fail,
+          'error-callback': fail,
         });
         widgetId = id;
       })
-      .catch(() => {
-        publishToken('');
-      });
+      .catch(fail);
 
     return () => {
       const owned = activeWidget.current === widget;
@@ -199,7 +215,27 @@ export function Verification({
       if (api && widgetId) api.remove(widgetId);
       lease.release();
     };
-  }, [config.scriptUrl, config.sitekey, configKey, locale, reset]);
+  }, [config.scriptUrl, config.sitekey, configKey, locale, reset, round]);
 
-  return <div ref={container} />;
+  return (
+    <>
+      <div ref={container} tabIndex={-1} role="group" aria-label={m.report_verification()} />
+      {failed ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <p role="status">{m.report_verification_failed()}</p>
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control"
+            onClick={() => {
+              container.current?.focus();
+              setRound((value) => value + 1);
+            }}
+          >
+            {m.report_verification_retry()}
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
 }

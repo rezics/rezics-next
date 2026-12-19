@@ -154,10 +154,18 @@ function reportLeaseId(lease: OperationLease<'report'> | undefined): number | nu
   return id;
 }
 
-function labels(title: string): ReportDialogLabels {
+function reportContext(kind: ResourceActionTarget['kind'], shareTitle?: string) {
+  if (kind !== 'thread' && kind !== 'post' && kind !== 'subject') return m.report_description();
+  const label = { thread: m.reporter_status_thread, post: m.reporter_status_post, subject: m.reporter_status_subject };
+  const title = shareTitle?.trim().replace(/^(.{100}).+$/su, '$1…');
+  const context = title ? `${label[kind]()} · ${title}` : label[kind]();
+  return `${context} — ${m.report_description()}`;
+}
+
+function labels(title: string, description: string): ReportDialogLabels {
   return {
     title,
-    description: m.report_description(),
+    description,
     reasons: m.report_reasons(),
     offTopic: m.report_off_topic(),
     offTopicDescription: m.report_off_topic_description(),
@@ -815,12 +823,25 @@ function ReportActionsVisit({
       type: 'item',
       label: reportEntry.title,
       icon: <FlagIcon />,
-      disabled: !canReport,
+      disabled: !canReport || !!uncertainReport,
       onSelect: () => changeReportOpen(true, reportEntry),
     });
   }
+  const offerReport = reportOpen || (canReport && !uncertainReport);
+  if (showReport && !offerReport) {
+    entries.push({
+      type: 'item',
+      label: resourceReportLabel ?? m.report_action(),
+      icon: <FlagIcon />,
+      disabled: true,
+      onSelect: () => {},
+    });
+  }
   const dialogLabels = {
-    ...labels(activeReportEntry?.title ?? resourceReportLabel ?? m.report_title()),
+    ...labels(
+      activeReportEntry?.title ?? resourceReportLabel ?? m.report_title(),
+      reportContext(reportKind, shareTitle),
+    ),
     ...(activeReportEntry
       ? { description: activeReportEntry.description, detailsRequiredHint: activeReportEntry.detailsHint }
       : {}),
@@ -844,7 +865,7 @@ function ReportActionsVisit({
               extraEntries={favorite ? [favorite, ...entries] : entries}
               onCopyLink={() => sendLink(false)}
               showCopyLink={showCopyLink}
-              showReport={showReport}
+              showReport={offerReport}
               closeOnNavigation
               triggerRef={copyTrigger}
               onReport={report}
