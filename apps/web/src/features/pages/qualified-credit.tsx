@@ -24,12 +24,8 @@ function noteLabel(note: QualifiedNote) {
   );
 }
 
-function ExactEditionLink({ href, lang, className, children }: LinkProps) {
-  return (
-    <a href={href} lang={lang} className={className} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  );
+function ExactEditionLink(props: LinkProps) {
+  return <a {...props} target="_blank" rel="noopener noreferrer" />;
 }
 
 /** A wrapping current credit beside its subject cover; shadcn has no qualified-credit presentation. */

@@ -158,17 +158,17 @@ function RealmRow({
   locale: string;
 }) {
   const title = summary.presentation?.identity.name ?? summary.title;
+  const visual = summary.presentation ? (
+    <RealmEntryAvatar key={JSON.stringify(summary.presentation)} presentation={summary.presentation} />
+  ) : undefined;
   return (
     <ContentItem
       as="div"
       data-discovery-realm={id}
       data-discovery-personal-row={JSON.stringify(['community', 'realm', id])}
       title={title}
-      visual={
-        summary.presentation ? (
-          <RealmEntryAvatar key={JSON.stringify(summary.presentation)} presentation={summary.presentation} />
-        ) : undefined
-      }
+      visual={visual}
+      linkPreview={{ title, subtitle: summary.address || kind, description: summary.summary, visual }}
       actions={actions}
       href={discoveryRealmHref(id, summary.address, locale)}
       context={<span>{kind}</span>}

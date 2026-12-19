@@ -32,6 +32,7 @@ const compositions = [
   'reactions',
   'relative-time',
   'report-dialog',
+  'resource-preview',
   'responsive-dialog',
   'search-result',
   'section-carousel',

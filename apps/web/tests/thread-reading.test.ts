@@ -8,6 +8,7 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { threadLocation } from '../src/threads/thread-href';
 import { documentText, fromPlainText } from '@rezics/document';
 import { readingPage } from './thread-reading-fixture';
+import { renderedDocument } from './support/rendered-document';
 import { ReplyIntent } from '../src/threads/reply-context-intent';
 import { replyToThreadRequest } from '../src/threads/reply-context-request';
 import type { ThreadPost } from '../src/threads/thread-page';
@@ -221,8 +222,9 @@ test('each post keeps its byline and actions while revision details stay in the 
     expect(item).not.toContain(m.thread_history_show());
     expect(item).not.toContain(m.exact_revision_heading());
   }
-  expect(html).toContain(`title="${displayName} @${handle}"`);
-  expect(html).toContain(`href="/en/@${handle}"`);
+  const authorLink = renderedDocument(html).querySelector(`a[href="/en/@${handle}"]`);
+  expect(authorLink?.textContent).toContain(displayName);
+  expect(authorLink?.querySelector('[data-slot="avatar"]')).not.toBeNull();
   expect(html).toContain(m.thread_post_edited());
   for (const authors of [{}, null]) {
     const unknown = await render({ ...page, authors });

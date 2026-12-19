@@ -23,30 +23,36 @@ export function AccountResultRow({
   const href = accountLookupHref(locale, account.handle);
   const verified = account.verifiedAgent;
   const biography = account.context?.biography;
+  const description =
+    biography?.state === 'available' && biography.text ? biography.text + (biography.truncated ? '…' : '') : undefined;
+  const visual = (
+    <div className="w-[72px] sm:w-24">
+      <Cover
+        subject={{ id: account.id, title, types: [] }}
+        cover={account.avatar}
+        ratio="1:1"
+        size="fill"
+        src={coverSrc}
+        decorative
+      />
+    </div>
+  );
   return (
     <ContentItem
       as="div"
       data-discovery-account={account.id}
       title={title}
       {...(href !== undefined ? { href } : {})}
-      visual={
-        <div className="w-[72px] sm:w-24">
-          <Cover
-            subject={{ id: account.id, title, types: [] }}
-            cover={account.avatar}
-            ratio="1:1"
-            size="fill"
-            src={coverSrc}
-            decorative
-          />
-        </div>
-      }
+      visual={visual}
+      linkPreview={{
+        title,
+        subtitle: account.handle ? `@${account.handle}` : kind,
+        description,
+        visual: account.avatar && visual,
+      }}
       preview={
-        biography?.state === 'available' && biography.text ? (
-          <p className="line-clamp-3 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-            {biography.text}
-            {biography.truncated ? '…' : null}
-          </p>
+        description ? (
+          <p className="line-clamp-3 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{description}</p>
         ) : undefined
       }
       metadata={

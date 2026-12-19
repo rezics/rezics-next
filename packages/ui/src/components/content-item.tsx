@@ -1,5 +1,6 @@
 import { useId, type ComponentType, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { cn } from '../utils.ts';
+import { ResourcePreview, type ResourcePreviewData } from './resource-preview.tsx';
 import { ListRow, ListRowControl, ListRowLink, listRowFrameClassName } from './list-row.tsx';
 import { independentControlsClassName } from './content-interaction.ts';
 
@@ -32,20 +33,26 @@ export type ContentItemLinkComponent = 'a' | ComponentType<ContentItemLinkProps>
 export interface ContentItemTitleLinkProps extends ContentItemLinkProps {
   as?: ContentItemLinkComponent;
   stretch?: boolean;
+  linkPreview?: ResourcePreviewData | undefined;
 }
 
 export function ContentItemTitleLink({
   as: Link = 'a',
   stretch = true,
+  linkPreview,
   className,
   ...props
 }: ContentItemTitleLinkProps) {
-  return (
+  const link = (
     <Link
       {...props}
-      className={cn(stretch && "list-row-overlay after:absolute after:inset-0 after:z-[1] after:content-['']", className)}
+      className={cn(
+        stretch && "list-row-overlay after:absolute after:inset-0 after:z-[1] after:content-['']",
+        className,
+      )}
     />
   );
+  return linkPreview ? <ResourcePreview {...linkPreview}>{link}</ResourcePreview> : link;
 }
 
 /** A reading frame supplies layout and semantics. Only a stretched link gives it a primary target. */
@@ -77,6 +84,8 @@ type ContentItemElement =
 export type ContentItemProps = ContentItemElement & {
   title: string;
   href?: string;
+  /** Additional information for the existing primary link on hover or keyboard focus. */
+  linkPreview?: ResourcePreviewData | undefined;
   /** Optional exact accessible name for the primary link when its supplied summary needs more context. */
   primaryLinkLabel?: string;
   /** Selector for a consumer that must restore focus to a specific primary link. */
@@ -109,6 +118,7 @@ function hasSlot(value: ReactNode): boolean {
 export function ContentItem({
   title,
   href,
+  linkPreview,
   primaryLinkLabel,
   primaryLinkDataSlot,
   titleLang,
@@ -132,6 +142,20 @@ export function ContentItem({
   const fullWidthRail = hasRail && railPlacement === 'below' && hasSlot(visual);
   const hasPrimaryLinkLabel = primaryLinkLabel !== undefined && primaryLinkLabel.trim() !== '';
 
+  // Keep the preview trigger over positioned artwork but below independent controls.
+  const link = href !== undefined && (
+    <ListRowLink
+      href={href}
+      className={linkPreview ? 'z-[2]' : undefined}
+      data-content-item-link={primaryLinkDataSlot}
+      lang={titleLang}
+      aria-label={hasPrimaryLinkLabel ? primaryLinkLabel : undefined}
+      aria-labelledby={hasPrimaryLinkLabel ? undefined : titleId}
+    >
+      {title}
+    </ListRowLink>
+  );
+
   return (
     <ListRow
       {...liProps}
@@ -143,17 +167,7 @@ export function ContentItem({
         className,
       )}
     >
-      {href !== undefined && (
-        <ListRowLink
-          href={href}
-          data-content-item-link={primaryLinkDataSlot}
-          lang={titleLang}
-          aria-label={hasPrimaryLinkLabel ? primaryLinkLabel : undefined}
-          aria-labelledby={hasPrimaryLinkLabel ? undefined : titleId}
-        >
-          {title}
-        </ListRowLink>
-      )}
+      {link && linkPreview ? <ResourcePreview {...linkPreview}>{link}</ResourcePreview> : link}
       {hasSlot(visual) && (
         <div data-content-item-slot="visual" className={cn('shrink-0', independentControlsClassName)}>
           {visual}

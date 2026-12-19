@@ -107,6 +107,51 @@ function FeedSection({ feed, context }: { feed: FeedDefinition; context: Navigat
   );
 }
 
+function sidebarResourceKind(kind: ShellCommunity['kind']) {
+  switch (kind) {
+    case 'zone':
+      return m.library_following_kind_zone();
+    case 'realm':
+    case 'joined':
+      return m.library_following_kind_realm();
+    case 'subject':
+    case 'actor':
+    case 'organization':
+      return m.home_card_kind_subject();
+    case 'collection':
+      return m.library_following_kind_collection();
+  }
+}
+
+function SidebarResourceLink({ item, context }: { item: ShellCommunity; context: NavigationVisit }) {
+  const subtitle = sidebarResourceKind(item.kind);
+  const portrait = (size: 'sm' | 'lg') => (
+    <Avatar size={size} aria-hidden>
+      {item.avatar && <AvatarImage src={item.avatar} alt="" />}
+      <AvatarFallback>{Array.from(item.title.trim())[0]?.toUpperCase()}</AvatarFallback>
+    </Avatar>
+  );
+  return (
+    <ShellPathLink
+      path={/[?#]/.test(item.path) ? undefined : item.path}
+      href={`/${context.locale}${item.path}`}
+      title={subtitle ? undefined : item.title}
+      linkPreview={
+        subtitle ? { title: item.title, lang: item.titleLanguage, subtitle, visual: portrait('lg') } : undefined
+      }
+      aria-current={
+        navigationPathMatches(context, item.path, item.kind === 'link' ? 'exact' : 'prefix') ? 'page' : undefined
+      }
+      className={`${shellNavigationLinkClass} flex-1`}
+    >
+      {portrait('sm')}
+      <span lang={item.titleLanguage} className="min-w-0 wrap-anywhere">
+        {item.title}
+      </span>
+    </ShellPathLink>
+  );
+}
+
 function BrowseSection({
   section,
   items,
@@ -170,25 +215,7 @@ function BrowseSection({
         )}
         {rows.map((item) => (
           <li key={itemKey(item)} className="group/item flex min-w-0 items-center">
-            <ShellPathLink
-              path={/[?#]/.test(item.path) ? undefined : item.path}
-              href={`/${context.locale}${item.path}`}
-              title={item.title}
-              aria-current={
-                navigationPathMatches(context, item.path, item.kind === 'link' ? 'exact' : 'prefix')
-                  ? 'page'
-                  : undefined
-              }
-              className={`${shellNavigationLinkClass} flex-1`}
-            >
-              <Avatar size="sm" aria-hidden>
-                {item.avatar && <AvatarImage src={item.avatar} alt="" />}
-                <AvatarFallback>{Array.from(item.title.trim())[0]?.toUpperCase()}</AvatarFallback>
-              </Avatar>
-              <span lang={item.titleLanguage} className="min-w-0 wrap-anywhere">
-                {item.title}
-              </span>
-            </ShellPathLink>
+            <SidebarResourceLink item={item} context={context} />
             {!['recent', 'owned', 'joined', 'updates'].includes(section.id) && (
               <span
                 className={

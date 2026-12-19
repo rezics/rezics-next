@@ -1,5 +1,6 @@
 import { ContentItem, ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { MediaImage, type MediaImageProps } from '@rezics/ui/media-image';
+import { ResourcePreview } from '@rezics/ui/resource-preview';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { ArrowRight } from 'lucide-react';
@@ -18,6 +19,7 @@ type DiscoveryAvatar = Readonly<{
 export type DiscoveryCardProps = Readonly<{
   title: DiscoveryText;
   titleDataSlot?: string;
+  kindLabel?: string;
   introduction?: DiscoveryText;
   avatar?: DiscoveryAvatar;
   actions?: ReactNode;
@@ -68,6 +70,15 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
   const { title, titleDataSlot, introduction, avatar, layout, actions } = props;
   const id = useId();
   const description = introduction?.text.trim();
+  const portrait = avatarVisual(avatar);
+  const linkPreview = {
+    title: title.text,
+    lang: title.lang,
+    subtitle: props.kindLabel,
+    description,
+    descriptionLang: introduction?.lang,
+    visual: portrait,
+  };
   const summary = description && description !== title.text.trim() ? (
     <div lang={introduction?.lang} data-slot={layout === 'tile' ? 'card-description' : undefined}>
       <p
@@ -92,7 +103,8 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
         headingLevel={3}
         href={props.href}
         className={cn('items-center', props.className)}
-        visual={props.visual ?? avatarVisual(avatar)}
+        linkPreview={linkPreview}
+        visual={props.visual ?? portrait}
         preview={summary}
         {...(actions ? { trailing: actions, railPlacement: 'beside' } : {})}
       />
@@ -109,7 +121,7 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
       className="flex h-full min-w-0 flex-col gap-2 py-3 text-sm"
     >
       <div className="flex min-w-0 items-center gap-3">
-        {avatarVisual(avatar)}
+        {portrait}
         <ContentItemHeading
           id={titleId}
           lang={title.lang}
@@ -118,18 +130,20 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
         >
           {title.text}
         </ContentItemHeading>
-        <Button
-          className="ui-control-lg"
-          variant="secondary"
-          size="lg"
-          nativeButton={false}
-          role="link"
-          render={open.link}
-          aria-labelledby={`${actionId} ${titleId}`}
-        >
-          <span id={actionId}>{open.label}</span>
-          <ArrowRight data-icon="inline-end" aria-hidden="true" className="rtl:rotate-180" />
-        </Button>
+        <ResourcePreview {...linkPreview}>
+          <Button
+            className="ui-control-lg"
+            variant="secondary"
+            size="lg"
+            nativeButton={false}
+            role="link"
+            render={open.link}
+            aria-labelledby={`${actionId} ${titleId}`}
+          >
+            <span id={actionId}>{open.label}</span>
+            <ArrowRight data-icon="inline-end" aria-hidden="true" className="rtl:rotate-180" />
+          </Button>
+        </ResourcePreview>
         {actions}
       </div>
       {summary}

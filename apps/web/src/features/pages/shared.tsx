@@ -68,12 +68,9 @@ export function fieldLabel<T extends { text: string; lang?: string | undefined }
   return { ...label, text: `${first!.toLocaleUpperCase(label.lang ?? locale)}${rest.join('')}` };
 }
 
-export function PlainLink({ href, lang, className, children }: LinkProps) {
-  return (
-    <a href={href} lang={lang} className={className}>
-      {children}
-    </a>
-  );
+/** Forward the anchor events and ref supplied by composed controls such as a resource preview. */
+export function PlainLink(props: LinkProps) {
+  return <a {...props} />;
 }
 
 /** Only absolute web URLs become external links, including in references. */

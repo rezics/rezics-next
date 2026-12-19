@@ -46,6 +46,7 @@ export function ZoneDirectoryCard({
     >
       <DiscoveryCard
         layout="tile"
+        kindLabel={m.library_following_kind_zone({}, messages)}
         title={{ ...name, text: name.text || m.zone_home({}, messages) }}
         {...(introduction ? { introduction } : {})}
         open={{
