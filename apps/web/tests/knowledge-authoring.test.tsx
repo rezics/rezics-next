@@ -385,6 +385,11 @@ test('uncertain existing-notebook creation retries the original key, credential 
 
 test('new-notebook creation remains the default after leaving an existing placement', async () => {
   const page = await harness();
+  const chapter = `/en/books/${notebookId}/read?view=chapter&release=${structureRevisionId}&occurrence=${placementId}&bodyPost=${knowledgeDocumentId}&bodyRevision=${knowledgeRevisionId}&bodySha256=${'a'.repeat(64)}`;
+  const { chapterSource } = await import('../src/knowledge/chapter-source');
+  expect(chapterSource(chapter + '&returnCursor=private')).toBeUndefined();
+  expect(chapterSource(chapter + '#bookmark')).toBeUndefined();
+  expect(chapterSource('https://example.org' + chapter)).toBeUndefined();
   const operations = baseOperations({
     listNotebooks: async () => ({ state: 'ready', page: { notebooks: [ownedNotebook], next: null } }),
     createNotebook: async (intent) => {
@@ -393,6 +398,8 @@ test('new-notebook creation remains the default after leaving an existing placem
     },
     createDocument: async (intent) => {
       expect(intent.parentPlacementId).toBeNull();
+      expect(intent.references).toEqual([]);
+      expect(intent.body.doc.content?.at(-1)?.content?.[0]?.marks?.[0]?.attrs?.href).toBe(dom.window.location.origin + chapter);
       expect(intent.subjectId).toBe(knowledgeSubjectId);
       return acknowledgedReceipt();
     },
@@ -405,7 +412,7 @@ test('new-notebook creation remains the default after leaving an existing placem
     }),
   });
   try {
-    const view = await page.mount({ kind: 'create', subjectId: knowledgeSubjectId }, operations);
+    const view = await page.mount({ kind: 'create', subjectId: knowledgeSubjectId, chapter }, operations);
     await view.click(view.button('Existing notebook'));
     await view.click(view.button('Open your notebooks'));
     await view.click(view.button('Use this notebook'));
@@ -413,6 +420,10 @@ test('new-notebook creation remains the default after leaving an existing placem
     view.expectMissingText('Owned field notebook');
     await view.click(view.button('Create notebook'));
     await view.findText('The notebook action was accepted. The acceptance is kept for document creation.');
+    expect(view.button(m.knowledge_chapter_insert()).disabled).toBe(false);
+    await view.click(view.button(m.knowledge_chapter_insert()));
+    expect(view.button(m.knowledge_chapter_insert()).disabled).toBe(true);
+    expect(view.button('Scene').disabled).toBe(true);
     await view.click(view.button('Create document'));
     await view.findText('New notebook note');
   } finally {

@@ -5676,6 +5676,8 @@
   "knowledge_organization_source": "移動元の文書",
   "knowledge_organization_uncertain": "結果が不明です。同じ移動をそのまま再試行してください。",
   "knowledge_preparing": "この文書を開いています…",
+  "knowledge_chapter_insert": "章のリンクを挿入",
+  "knowledge_chapter_scope": "この版の章へのリンクです。ノートを読める人全員にリンクが表示されます。",
   "knowledge_private_body": "本文",
   "knowledge_private_breadcrumb": "訪れた配置先",
   "knowledge_private_choose_notebook": "ノートを選ぶ",

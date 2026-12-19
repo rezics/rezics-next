@@ -5676,6 +5676,8 @@
   "knowledge_organization_source": "Document source",
   "knowledge_organization_uncertain": "Le résultat est incertain. Réessayez exactement le même déplacement.",
   "knowledge_preparing": "Ouverture de ce document…",
+  "knowledge_chapter_insert": "Insérer le lien du chapitre",
+  "knowledge_chapter_scope": "Le lien mène à cette version du chapitre. Toute personne pouvant lire la note verra le lien.",
   "knowledge_private_body": "Corps",
   "knowledge_private_breadcrumb": "Destination visitée",
   "knowledge_private_choose_notebook": "Choisir un carnet",

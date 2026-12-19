@@ -5676,6 +5676,8 @@
   "knowledge_organization_source": "來源文件",
   "knowledge_organization_uncertain": "結果尚未確定。請重試完全相同的移動。",
   "knowledge_preparing": "正在開啟此文件…",
+  "knowledge_chapter_insert": "插入章節連結",
+  "knowledge_chapter_scope": "連結指向此版本的章節，所有能閱讀筆記的人都能看到連結。",
   "knowledge_private_body": "內文",
   "knowledge_private_breadcrumb": "已造訪的位置",
   "knowledge_private_choose_notebook": "選擇筆記本",

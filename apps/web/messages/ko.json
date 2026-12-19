@@ -5676,6 +5676,8 @@
   "knowledge_organization_source": "원본 문서",
   "knowledge_organization_uncertain": "결과가 확실하지 않습니다. 동일한 이동을 그대로 다시 시도하세요.",
   "knowledge_preparing": "이 문서를 여는 중…",
+  "knowledge_chapter_insert": "장 링크 삽입",
+  "knowledge_chapter_scope": "이 버전의 장으로 연결됩니다. 노트를 읽을 수 있는 모든 사람에게 링크가 표시됩니다.",
   "knowledge_private_body": "본문",
   "knowledge_private_breadcrumb": "방문한 위치",
   "knowledge_private_choose_notebook": "노트북 선택",
