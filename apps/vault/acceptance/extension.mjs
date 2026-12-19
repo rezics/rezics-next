@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { button, click, dialog, field, onboard, secret, unlock } from './actors.mjs';
@@ -13,6 +14,7 @@ let context;
 try {
   context = await chromium.launchPersistentContext(data, {
     ...browserOptions,
+    headless: false,
     channel: 'chromium',
     args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension],
   });
@@ -54,7 +56,8 @@ try {
   async function open(origin) {
     await login.goto(origin + '/signin');
     await login.bringToFront();
-    await login.keyboard.press('Alt+Shift+v');
+    await login.waitForFunction(() => document.hasFocus());
+    execFileSync('python3', [join(import.meta.dirname, 'shortcut.py')]);
     await button(reopened, 'Dismiss').waitFor();
   }
   await open('https://other.example.invalid');
