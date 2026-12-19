@@ -574,7 +574,6 @@ for (const kind of kinds) {
     expect(page.readerOrigin?.csrfFingerprint).toBe(await privateReaderFingerprint(null));
     const count = nativeReads.length;
     if (kind === 'reports') {
-      await click(m.moderation_queue_review());
       await click(m.moderation_dismiss());
     }
     if (kind === 'appeals' || kind === 'decision') {
@@ -682,7 +681,6 @@ for (const kind of kinds) {
     test(`${kind}: ${event} fences queued effects before a render and never revives`, async () => {
       const page = await load(kind);
       await paint(kind, page);
-      if (kind === 'reports') await click(m.moderation_queue_review());
       if (kind === 'appeals' || kind === 'decision') await type('Original immutable command draft');
       const queued = button(
         kind === 'reports'

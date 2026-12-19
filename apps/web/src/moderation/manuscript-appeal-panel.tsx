@@ -111,7 +111,7 @@ export default function ManuscriptAppealPanel({
                     ref={returning.current === row.id ? rowButton : undefined}
                     onClick={(event) => navigate(event, () => visit.inspect(row.id))}
                   >
-                    {m.moderation_manuscript_appeal_review()}
+                    {m.moderation_appeal_review()}
                   </Button>
                 </li>
               ))}

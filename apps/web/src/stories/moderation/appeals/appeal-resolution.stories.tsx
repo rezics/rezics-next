@@ -82,7 +82,9 @@ export const LostResponseRetry: Story = {
     const view = await enterStatement(canvasElement);
     const reverse = view.getByRole('button', { name: m.moderation_appeal_reverse_action() });
     await userEvent.click(reverse);
-    await expect(await view.findByRole('alert')).toHaveTextContent(m.moderation_appeal_intent_uncertain());
+    const recovery = await view.findByRole('alert');
+    await expect(recovery).toHaveTextContent(m.moderation_appeal_intent_uncertain());
+    await expect(recovery).toHaveTextContent(m.moderation_appeal_reverse_action());
     await expect(view.getByRole('textbox')).toHaveValue('Independent review of the original decision.');
     await expect(view.getByRole('textbox')).toBeDisabled();
     await expect(reverse).toBeDisabled();

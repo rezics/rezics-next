@@ -268,7 +268,9 @@ test('report reference stays independent through pending, exact uncertain retry 
       first.reject(new TypeError('Failed to fetch'));
     });
     await flush();
-    expect(host.textContent).toContain(m.moderation_queue_uncertain());
+    const uncertain = host.querySelector('[role="alert"]')!;
+    expect(uncertain.textContent).toContain(m.moderation_queue_uncertain());
+    expect(uncertain.textContent).toContain(m.moderation_take_down());
     expect(host.textContent).toContain(m.moderation_queue_retry_hint());
     expect(field.value).toBe(decisionReason);
     expect(field.disabled).toBe(true);

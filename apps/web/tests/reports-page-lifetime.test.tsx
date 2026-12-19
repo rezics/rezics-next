@@ -253,7 +253,7 @@ async function openCase() {
   expect(reads.map((request) => new URL(request.url).pathname)).toEqual([queuePath, `/v1/reports/${reportId}`]);
   expect(new URL(reads[1]!.url).search).toBe('');
   expect(host.textContent).toContain('Private exact reported body');
-  await click(m.moderation_queue_review());
+  expect(host.querySelector('form')?.getAttribute('aria-label')).toBe(m.moderation_queue_review());
 }
 
 test('a withheld current target leaves only the admitted dismissal and loses its evidence on sign-out', async () => {

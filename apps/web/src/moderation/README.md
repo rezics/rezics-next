@@ -86,7 +86,8 @@ Missing context never grants an appeal.
 The [2026-12-12 reference review](../../../../ref/web/reference-structure.md#outside-references) found GitHub
 Discussions kept the selected category beside the results. Keep selection and filters with the bounded report
 list here. On phones the list takes only part of the viewport. Selecting a row focuses its evidence and the
-return control focuses that row. Following the distinction between reports and removals in Reddit Mod Insights,
+return control focuses that row. Selecting the same row again only returns focus to the evidence.
+It preserves the draft and leaves any target reread to explicit recovery. Following the distinction between reports and removals in Reddit Mod Insights,
 present the recorded outcome separately from the current subject and the visibility command receipt.
 
 An exact Catalogue visit reads one report and omits the list and filters. A same-locale visit from the local

@@ -226,17 +226,6 @@ async function openReportTargetMenu(
   return item;
 }
 
-async function openReportReview(page: Page, report: Locator): Promise<void> {
-  const disclosure = report.getByRole('button', { name: 'Review report', exact: true });
-  const enabled = disclosure.and(page.locator(':enabled'));
-  const expanded = disclosure.and(page.locator('button[aria-expanded="true"]'));
-  await observeReportBrowserSteps(page, new URL(page.url()), 15_000, async (step) => {
-    await step('enabled report review', (timeout) => enabled.waitFor({ state: 'visible', timeout }));
-    await step('open report review', (timeout) => enabled.click({ timeout }));
-    await step('expanded report review', (timeout) => expanded.waitFor({ state: 'visible', timeout }));
-  });
-}
-
 async function reload(page: Page): Promise<void> {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
@@ -382,10 +371,9 @@ nativeTest(
         await visitReportRoute(
           moderator,
           current.stack.web + casePath,
-          review.getByRole('button', { name: 'Review report', exact: true }),
+          review.getByRole('form', { name: 'Review report', exact: true }),
           { link: open, matches: (url) => url.pathname === casePath && matchesScope(url) },
         );
-        await openReportReview(moderator, review);
         bunExpect(await review.getByRole('button', { name: 'Take down', exact: true }).count()).toBe(0);
         await review.getByRole('button', { name: 'Dismiss', exact: true }).click();
         await expect(review).toContainText('Dismissed');
@@ -772,7 +760,7 @@ nativeTest(
     for (const reader of [outsiderPage, anonymousPage]) {
       await visit(reader, caseUrl.href);
       bunExpect(await reader.locator('body').textContent()).not.toContain(reportEvidence);
-      bunExpect(await reader.getByRole('button', { name: 'Review report', exact: true }).count()).toBe(0);
+      bunExpect(await reader.getByRole('form', { name: 'Review report', exact: true }).count()).toBe(0);
       await reader.close();
     }
     const reportCard = (page: Page) => page.getByRole('article').filter({ hasText: reportId });
@@ -789,7 +777,6 @@ nativeTest(
     await visitReportRoute(moderatorPage, caseUrl.href, evidence, { link: openCase });
     await evidence.click();
     await expect(moderatorReport).toContainText(reportEvidence);
-    await openReportReview(moderatorPage, moderatorReport);
     const review = moderatorReport.getByRole('form', { name: 'Review report', exact: true });
     await review.getByLabel('Reason', { exact: true }).fill(decisionReason);
     const takeDown = review.getByRole('button', { name: 'Take down', exact: true });
@@ -978,7 +965,7 @@ nativeTest(
     const outsiderAppealsText = await outsiderAppealsPage.locator('body').textContent();
     bunExpect(outsiderAppealsText).not.toContain(appealStatement);
     bunExpect(outsiderAppealsText).not.toContain(decisionReason);
-    bunExpect(await outsiderAppealsPage.getByRole('button', { name: 'Reverse', exact: true }).count()).toBe(0);
+    bunExpect(await outsiderAppealsPage.getByRole('button', { name: 'Reverse decision', exact: true }).count()).toBe(0);
     await outsiderAppealsPage.close();
 
     const growth = [] as {
@@ -1037,10 +1024,10 @@ nativeTest(
     await visit(staleAppealPage, appealModeratorPage.url());
     const staleAppeal = appealCard(staleAppealPage);
     await staleAppeal.getByLabel('Statement to the author', { exact: true }).fill('A second stale appeal resolution.');
-    const staleReverse = staleAppeal.getByRole('button', { name: 'Reverse', exact: true });
+    const staleReverse = staleAppeal.getByRole('button', { name: 'Reverse decision', exact: true });
     await staleReverse.and(staleAppealPage.locator(':enabled')).waitFor({ state: 'visible' });
     await selectedAppeal.getByLabel('Statement to the author', { exact: true }).fill(resolutionStatement);
-    const reverseDecision = selectedAppeal.getByRole('button', { name: 'Reverse', exact: true });
+    const reverseDecision = selectedAppeal.getByRole('button', { name: 'Reverse decision', exact: true });
     const beforeResolution = (await current.stack.sampleKernelRequests()).length;
     await reverseDecision.focus();
     await reverseDecision.press('Enter');

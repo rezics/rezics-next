@@ -141,9 +141,7 @@ export function AppealReviewDetail({
         appeal={appeal}
         currentTarget={<CurrentDestination context={manuscript ? undefined : appeal.targetContext} />}
       />
-      <ModerationActionRegion
-        title={manuscript ? m.moderation_manuscript_appeal_review() : m.moderation_queue_review()}
-      >
+      <ModerationActionRegion title={m.moderation_appeal_review()}>
         {originalTarget ? (
           <ModerationActionTarget
             kind={targetKindLabel(originalTarget.kind)}

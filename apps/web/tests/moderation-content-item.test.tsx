@@ -371,7 +371,7 @@ test('Reports and Appeals compose complete, independently labelled case frames a
     expect(pending.querySelector('time')?.getAttribute('datetime')).toBe(appeals[0]!.createdAt);
     expect(pending.querySelector('form')).not.toBeNull();
     expect(pending.querySelector('form')?.closest('section')?.querySelector('h3')?.textContent).toBe(
-      m.moderation_queue_review(),
+      m.moderation_appeal_review(),
     );
     expect(pending.querySelector('a button, button a, a a')).toBeNull();
     expect(resolvedAppeal.textContent).toContain(longResolution);
@@ -691,7 +691,6 @@ test('the default Reports visit hides its private case when the same account rec
     await render(createElement(WorkbenchCasePage, { page, input, reportId: row.id }));
     const secrets = [row.evidence, 'PRIVATE_SESSION_TARGET', 'PRIVATE_SESSION_REVISION'];
     for (const secret of secrets) expect(host.textContent).toContain(secret);
-    await clickButton(host, m.moderation_queue_review(), flush);
     expect(host.querySelector('textarea')).not.toBeNull();
 
     await act(async () => cache.setQueryData(['session'], { ...currentSession, csrfToken: 'BBBBBBBBBBBBBBBBBBBBBB' }));
