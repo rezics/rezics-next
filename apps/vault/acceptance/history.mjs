@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fixture } from './fixture.mjs';
 import { account, button, click, dialog, field, onboard, pair, pass, save, shown, unlock } from './actors.mjs';
 
@@ -54,9 +55,29 @@ await fixture(async (ctx) => {
   await save(a, 'Entry 2');
   for (let i = 3; i <= 66; i++) await save(a, 'Entry ' + i, 'Edit');
   await click(a, 'Settings');
+  const writes = [];
+  const publish = /\/(commits|push)$/;
+  let started;
+  await a.route(publish, async (route) => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      started ??= performance.now();
+      writes.push(request.postDataJSON().batches?.length ?? 1);
+      await delay(80);
+    }
+    await route.continue();
+  });
   await pair(a, ctx, account);
   await shown(a, 'Synced');
+  const elapsed = Math.round(performance.now() - started);
+  await a.unroute(publish);
+  console.info(
+    'Published · 66 edits in ' + writes.length + ' uploads over ' + elapsed + ' ms with 80 ms added per upload',
+  );
+  assert.deepEqual(writes, [32, 32, 2]);
   assert.equal(sql('SELECT count(*) FROM vault_commits'), '66');
+  assert.equal(sql('SELECT count(DISTINCT recorded) FROM vault_commits'), '66');
+  assert.equal(sql("SELECT count(*) FROM vault_audit WHERE action='commit'"), '66');
   console.info('Ready · 66 encrypted commits from an offline client');
 
   const b = await device();
@@ -124,4 +145,23 @@ await fixture(async (ctx) => {
   console.info(
     'Passed · a narrower grant invalidates interrupted history and reveals only the vault name and current item',
   );
+
+  await click(a, 'All items');
+  await a.getByRole('button', { name: /Entry 66/ }).click();
+  await a.context().setOffline(true);
+  await save(a, 'Entry 67', 'Edit');
+  await save(a, 'Entry 68', 'Edit');
+  const lost = [];
+  await a.route(publish, async (route) => {
+    const response = await route.fetch();
+    lost.push([response.status(), route.request().postDataJSON().batches?.length ?? 1]);
+    await route.abort();
+  });
+  await a.context().setOffline(false);
+  await c.getByRole('button', { name: /Entry 68/ }).waitFor();
+  await shown(a, 'Synced');
+  assert.deepEqual(lost, [[200, 2]]);
+  assert.equal(sql('SELECT count(*) FROM vault_commits'), '68');
+  assert.equal(sql("SELECT count(*) FROM vault_audit WHERE action='commit'"), '68');
+  console.info('Passed · a lost group receipt reconciled from history without resubmitting either edit');
 });

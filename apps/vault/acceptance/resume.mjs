@@ -46,11 +46,25 @@ await fixture(async (ctx) => {
     await shown(owner, 'Synced');
   };
 
-  // The directory read is complete, but the old poll has one response left to process.
+  const reads = [];
+  const observe = (request) => {
+    if (request.method() === 'GET' && request.url().startsWith(ctx.sync + '/v1/'))
+      reads.push(new URL(request.url()).pathname);
+  };
+  peer.on('request', observe);
+  const response = peer.waitForResponse(ctx.sync + '/v1/sync');
+  await click(peer, 'Sync now');
+  await (await response).finished();
+  await shown(peer, 'Synced');
+  peer.off('request', observe);
+  assert.deepEqual(reads, ['/v1/sync']);
+  console.info('Passed · one overview request for an unchanged vault');
+
+  // The overview was read before the edit. The device has yet to process that response.
   const held = Promise.withResolvers();
   const event = Promise.withResolvers();
   await peer.route(
-    '**/v1/devices',
+    '**/v1/sync',
     async (route) => {
       const response = await route.fetch();
       held.resolve();
@@ -61,7 +75,7 @@ await fixture(async (ctx) => {
   );
   try {
     await click(peer, 'Sync now');
-    await bounded(held.promise, 'The last request of the sync round was never issued');
+    await bounded(held.promise, 'Missing sync overview');
     release = event.resolve;
     await edit('Late hint');
     await bounded(event.promise, 'No event arrived during the active read');
@@ -77,7 +91,7 @@ await fixture(async (ctx) => {
   const stalled = Promise.withResolvers();
   const online = Promise.withResolvers();
   await peer.route(
-    '**/v1/profile',
+    '**/v1/sync',
     async (route) => {
       stalled.resolve();
       await online.promise;
@@ -88,7 +102,7 @@ await fixture(async (ctx) => {
   try {
     await shown(peer, 'Synced');
     await click(peer, 'Sync now');
-    await bounded(stalled.promise, 'Missing profile read');
+    await bounded(stalled.promise, 'Missing sync overview');
     await peer.evaluate(() => window.dispatchEvent(new Event('offline')));
     await edit('New network');
     const before = arrivals;

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fixture } from './fixture.mjs';
 import { account, click, dialog, field, onboard, pair, save, shown, title, unlock } from './actors.mjs';
 
@@ -49,6 +50,14 @@ await fixture(async (ctx) => {
     const samples = [];
     for (let i = 1; i <= 6; i++) samples.push(await received('Live update ' + i, 10000));
     console.info('Passed · automatic delivery after reconnect in ms', samples);
+    for (const page of [a, b])
+      await page.route(/\/v1\/(?!events)/, async (route) => {
+        await delay(80);
+        await route.continue();
+      });
+    const delayed = [];
+    for (let i = 1; i <= 6; i++) delayed.push(await received('Delayed update ' + i, 10000));
+    console.info('Passed · automatic delivery with 80 ms added per REST call in ms', delayed);
   } finally {
     stalled.resolve();
   }

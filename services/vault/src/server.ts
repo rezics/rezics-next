@@ -17,7 +17,8 @@ import {
   rewrap,
   type Session,
 } from './store.ts';
-import { changes, commit, membership, push } from './history.ts';
+import { changes } from './changes.ts';
+import { commit, membership, push } from './history.ts';
 import { destroy, reconcile } from './erasure.ts';
 import { input } from './input.ts';
 

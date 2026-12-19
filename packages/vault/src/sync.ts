@@ -1,6 +1,6 @@
-import { mutationMessage } from './protocol';
+import { mutationMessage, pushLimit } from './protocol';
 import { verifyDirectory } from './attestation';
-import type { Batch, Directory, Page, Revision, Device, Profile } from './protocol';
+import type { Batch, Directory, Page, Revision, SyncOverview, Profile } from './protocol';
 import type { Transfer } from './client';
 import type { Checkpoints, Disk, Replica } from './storage';
 import type { Platform } from './ports';
@@ -189,7 +189,6 @@ export const writable = (d: Directory, profile: string, item: string) =>
 async function prepare(host: Platform, profile: Profile, d: Directory, b: Batch): Promise<Batch> {
   const revisions: Revision[] = [];
   for (const r of b.revisions) {
-    if (!writable(d, profile.id, r.item)) throw new Refused(403);
     const keys = [];
     for (const member of recipients(d, r.item)) {
       const prior = r.keys.find((k) => k.recipient === member.id);
@@ -199,6 +198,20 @@ async function prepare(host: Platform, profile: Profile, d: Directory, b: Batch)
     revisions.push({ ...r, keys });
   }
   return { ...b, revisions };
+}
+
+async function send(api: Remote, d: Directory, batches: Batch[]) {
+  const epoch = d.epoch;
+  if (batches.length === 1) {
+    const batch = batches[0]!;
+    const { seq } = await api.request<{ seq: number }>(path(d.id) + '/commits', 'POST', { epoch, batch });
+    return [{ id: batch.id, seq }];
+  }
+  const { receipts } = await api.request<{ receipts: { id: string; seq: number }[] }>(path(d.id) + '/push', 'POST', {
+    epoch,
+    batches,
+  });
+  return receipts;
 }
 
 type Progress = (transfer: Transfer) => void;
@@ -254,6 +267,84 @@ async function pull(api: Remote, replica: Replica, goal: number, progress: Progr
   }
 }
 
+// Keep large files and atomic restores intact. Estimate the encoded payload without
+// serializing a potentially large attachment a second time just to choose a group.
+function estimatedBytes(batch: Batch) {
+  let bytes = 128;
+  for (const row of batch.revisions)
+    bytes += 256 + row.ciphertext.length + 40 * row.parents.length + 256 * row.keys.length;
+  return bytes;
+}
+
+async function upload(host: Platform, api: Remote, profile: Profile, r: Replica, progress: Progress) {
+  const { directory: d, pending } = r;
+  let goal = r.cursor;
+  const blocked = new Set<string>();
+  const isolated: Batch[] = [];
+  const retired = new Set<Batch>();
+  function isolate(batch: Batch) {
+    isolated.push(batch);
+    retired.add(batch);
+    for (const revision of batch.revisions) blocked.add(revision.id);
+  }
+  const eligible = (batch: Batch) =>
+    batch.revisions.every(
+      (row) =>
+        writable(d, profile.id, row.item) &&
+        !row.parents.some((p) => blocked.has(p)) &&
+        (!row.restoredFrom || !blocked.has(row.restoredFrom)),
+    );
+  let failure: Refused | undefined;
+  let singlesThrough = 0;
+  let index = 0;
+  while (index < pending.length) {
+    progress({ phase: 'upload', completed: index, total: pending.length });
+    const group: Batch[] = [];
+    let bytes = 0;
+    const stop = Math.min(pending.length, index + (index < singlesThrough ? 1 : pushLimit));
+    for (let i = index; i < stop; i++) {
+      const batch = pending[i]!;
+      if (!eligible(batch)) break;
+      bytes += estimatedBytes(batch);
+      if (group.length && bytes > 256 * 1024) break;
+      group.push(await prepare(host, profile, d, batch));
+    }
+    if (!group.length) {
+      isolate(pending[index++]!);
+      continue;
+    }
+    try {
+      const receipts = await send(api, d, group);
+      if (!Array.isArray(receipts) || receipts.length !== group.length)
+        throw Error('Incomplete commit acknowledgement.');
+      for (let i = 0; i < group.length; i++) {
+        const batch = pending[index + i]!;
+        const receipt = receipts[i];
+        if (!receipt || receipt.id !== batch.id || !Number.isSafeInteger(receipt.seq) || receipt.seq <= 0)
+          throw Error('Invalid commit acknowledgement.');
+        // A narrower grant can hide a commit whose original acknowledgement was lost.
+        if (receipt.seq <= r.cursor) retired.add(batch);
+        goal = Math.max(goal, receipt.seq);
+      }
+      index += group.length;
+    } catch (error) {
+      if (!(error instanceof Refused) || ![400, 403, 410, 413].includes(error.status)) throw error;
+      if (group.length > 1) {
+        // The transaction rolled back. Retry only this window individually to identify
+        // the refusal and keep its transitive dependants out of subsequent requests.
+        singlesThrough = index + group.length;
+      } else if (error.status === 400) {
+        failure = error;
+        break;
+      } else {
+        isolate(pending[index++]!);
+      }
+    }
+  }
+  if (retired.size) r.pending = pending.filter((b) => !retired.has(b));
+  return { goal, isolated, failure };
+}
+
 // Network work runs on a detached snapshot. A competing local write wins the CAS and the next
 // pull reconciles any accepted operation by id, including a lost HTTP acknowledgement.
 export async function synchronize(
@@ -267,7 +358,7 @@ export async function synchronize(
   // Share immutable ciphertext across snapshots. Clone only arrays that the cursor can append to.
   const next: Disk = { ...source, profile: { ...source.profile! }, unsent: [...(source.unsent ?? [])] };
   const profile = next.profile!;
-  const identity = await api.request<Profile>('/profile');
+  const { profile: identity, devices, directories: known } = await api.request<SyncOverview>('/sync');
   if (
     identity.id !== profile.id ||
     identity.publicKey !== profile.publicKey ||
@@ -280,11 +371,11 @@ export async function synchronize(
   } else if (!next.previousKey && profile.wrappedKey !== identity.wrappedKey) {
     profile.wrappedKey = identity.wrappedKey;
   }
-  for (const r of next.replicas)
-    if (!r.published && unlocked) {
-      await api.request(path(r.directory.id), 'PUT', { destroyKey: r.directory.destroyKey });
-    }
-  const directories = await api.request<Directory[]>('/vaults');
+  const publish = unlocked ? next.replicas.filter((r) => !r.published) : [];
+  for (const r of publish) {
+    await api.request(path(r.directory.id), 'PUT', { destroyKey: r.directory.destroyKey });
+  }
+  const directories = publish.length ? await api.request<Directory[]>('/vaults') : known;
   const replicas: Replica[] = [];
   const failures: Error[] = [];
   for (const d of directories) {
@@ -315,48 +406,9 @@ export async function synchronize(
     await pull(api, r, d.head, progress, checkpoints);
     replicas.push(r);
     if (!unlocked) continue;
-    let goal = r.cursor;
-    const blocked = new Set<string>();
-    const isolated: Batch[] = [];
-    const retired = new Set<Batch>();
-    function isolate(batch: Batch) {
-      isolated.push(batch);
-      retired.add(batch);
-      for (const revision of batch.revisions) blocked.add(revision.id);
-    }
-    for (const [index, b] of r.pending.entries()) {
-      progress({ phase: 'upload', completed: index, total: r.pending.length });
-      // Preserve atomic restores and isolate only the transitive dependants of a refusal.
-      if (
-        b.revisions.some(
-          (r) => r.parents.some((p) => blocked.has(p)) || (r.restoredFrom && blocked.has(r.restoredFrom)),
-        )
-      ) {
-        isolate(b);
-        continue;
-      }
-      try {
-        const batch = await prepare(host, profile, d, b);
-        const { seq } = await api.request<{ seq: number }>(path(d.id) + '/commits', 'POST', { epoch: d.epoch, batch });
-        if (!Number.isSafeInteger(seq) || seq <= 0) throw Error('Invalid commit acknowledgement.');
-        // A grant change can hide an already accepted commit after a lost acknowledgement.
-        // Its idempotent receipt is then the only acknowledgement available to this writer.
-        if (seq <= r.cursor) retired.add(b);
-        goal = Math.max(goal, seq);
-      } catch (e) {
-        if (e instanceof Refused && [403, 410, 413].includes(e.status)) {
-          isolate(b);
-          continue;
-        }
-        if (e instanceof Refused && e.status === 400) {
-          failures.push(e);
-          break;
-        }
-        throw e;
-      }
-    }
+    const { goal, isolated, failure } = await upload(host, api, profile, r, progress);
+    if (failure) failures.push(failure);
     if (isolated.length) (next.unsent ??= []).push({ directory: d, batches: isolated });
-    if (retired.size) r.pending = r.pending.filter((b) => !retired.has(b));
     await pull(api, r, goal, progress);
   }
   // Do not discard isolated edits when access is withdrawn. Keep the author's sealed work in
@@ -381,7 +433,6 @@ export async function synchronize(
       }
     }
   next.replicas = replicas;
-  const devices = await api.request<Device[]>('/devices');
   if (!failures.length) next.lastSync = new Date().toISOString();
   const dirty =
     source.previousKey !== next.previousKey ||

@@ -52,9 +52,7 @@ function fixture() {
   function server(read: (path: string) => unknown) {
     return new (class extends Remote {
       override async request<T>(path: string): Promise<T> {
-        if (path === '/profile') return profile as T;
-        if (path === '/vaults') return [{ ...directory, head: 65 }] as T;
-        if (path === '/devices') return [] as T;
+        if (path === '/sync') return { profile, directories: [{ ...directory, head: 65 }], devices: [] } as T;
         return read(path) as T;
       }
     })('https://sync.example.org', disk.device);

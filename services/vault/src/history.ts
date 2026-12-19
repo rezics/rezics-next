@@ -1,62 +1,6 @@
 import { createHash } from 'node:crypto';
-import {
-  grantMessage,
-  type Batch,
-  type Commit,
-  type Directory,
-  type Grant,
-  type Page,
-  type Revision,
-} from '@rezics/vault/protocol';
+import { grantMessage, type Batch, type Directory, type Grant, type Revision } from '@rezics/vault/protocol';
 import { audit, directories, lockVault, person, requireThat, verifySignature, type Session } from './store.ts';
-
-type Change = Omit<Commit, 'revisions'> & {
-  revision: string;
-  item: string;
-  parents: string[];
-  restoredFrom: string | null;
-  ciphertext: string | null;
-  box: string | null;
-};
-
-export async function changes(s: Session, id: string, after: number, epoch: number): Promise<Page> {
-  const v = await lockVault(s, id, 'read');
-  requireThat(epoch === v.epoch && after <= v.head, 409);
-  // Cut by sequence before filtering. A completely invisible page must still advance.
-  const next = Math.min(after + 64, v.head);
-  const rows = await s.tx.rows<Change>(
-    `SELECT c.seq::float8, c.id, c.actor, c.device, c.created, c.recorded, r.id AS revision,
-            r.item, r.parents, r.restored_from AS "restoredFrom", r.ciphertext, mine.box
-     FROM vault_commits c JOIN vault_revisions r USING(vault,seq)
-     CROSS JOIN LATERAL (
-       SELECT b.box FROM vault_boxes b JOIN vault_grants g ON g.vault=b.vault AND g.id=b.access_id
-       WHERE b.vault=r.vault AND b.revision=r.id AND g.recipient=$2 ORDER BY g.id DESC LIMIT 1
-     ) mine
-     WHERE c.vault=$1 AND c.seq>$3 AND c.seq<=$4 ORDER BY c.seq,r.ordinal`,
-    id,
-    s.actor,
-    after,
-    next,
-  );
-  const commits: Commit[] = [];
-  for (const row of rows) {
-    let current = commits.at(-1);
-    if (current?.seq !== row.seq) {
-      const { id, seq, recorded, created, actor, device } = row;
-      current = { id, seq, recorded, created, actor, device, revisions: [] };
-      commits.push(current);
-    }
-    current.revisions.push({
-      id: row.revision,
-      item: row.item,
-      parents: row.parents,
-      ...(row.restoredFrom ? { restoredFrom: row.restoredFrom } : {}),
-      ciphertext: row.ciphertext ?? '',
-      keys: row.box ? [{ recipient: s.actor, box: row.box }] : [],
-    });
-  }
-  return { commits, next, head: v.head, epoch };
-}
 
 function exactSet(expected: Set<string>, supplied: string[]) {
   return expected.size === supplied.length && supplied.every((id) => expected.delete(id));

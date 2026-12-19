@@ -149,6 +149,8 @@ await fixture(async (ctx) => {
   await save(b, 'Accepted before disconnect', 'Edit');
   await row(a, 'Accepted before disconnect').waitFor();
   assert.equal(await disconnected.promise, 200);
+  await save(b, 'Queued before refusal');
+  await row(b, 'Accepted before disconnect').click();
   await save(b, 'Offline draft', 'Edit');
   await save(b, 'Dependent draft', 'Edit');
   await row(b, 'Shared login').click();
@@ -160,8 +162,18 @@ await fixture(async (ctx) => {
   await share('Entire vault', { write: true });
   await click(a, 'All items');
 
-  // The first retry is acknowledged. The next edit is denied once. Its child stays local while a later,
-  // unrelated edit in the same vault reaches the owner without manual sync.
+  // Pause after the rejection but before any retry. The earlier independent write
+  // must have rolled back too. Retry singles and skip the refused draft's child.
+  const rejected = [];
+  await b.route(
+    ctx.sync + '/v1/vaults/' + source + '/push',
+    async (route) => {
+      const response = await route.fetch();
+      rejected.push([response.status(), sql("SELECT head FROM vaults WHERE id='" + source + "'")]);
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
   const uploads = [];
   function recordUpload(response) {
     if (response.request().method() === 'POST' && response.url() === ctx.sync + '/v1/vaults/' + source + '/commits')
@@ -172,12 +184,15 @@ await fixture(async (ctx) => {
   await row(b, 'Owner update').waitFor();
   await button(b, recover).waitFor();
   await row(a, 'Independent update').waitFor();
+  await row(a, 'Queued before refusal').waitFor();
   b.off('response', recordUpload);
-  assert.deepEqual(uploads, [200, 403, 200]);
+  assert.deepEqual(rejected, [[403, '9']]);
+  assert.deepEqual(uploads, [200, 200, 403, 200]);
   assert.equal(await row(b, 'Accepted before disconnect').count(), 0);
-  assert.equal(sql("SELECT head FROM vaults WHERE id='" + source + "'"), '10');
+  assert.equal(sql("SELECT head FROM vaults WHERE id='" + source + "'"), '11');
   assert.equal(sql("SELECT actor FROM vault_commits WHERE vault='" + source + "' ORDER BY seq DESC LIMIT 1"), id);
   await recoverPrivately('Offline draft', 'Dependent draft');
+  assert.equal(await row(b, 'Queued before refusal').count(), 0);
   assert.equal(await row(b, 'Independent update').count(), 0);
   assert.equal(await row(b, 'Accepted before disconnect').count(), 0);
   assert.equal(sql("SELECT count(*) FROM vaults WHERE owner='" + id + "'"), '2');
