@@ -7,7 +7,7 @@ shows its own facts, sources and application link. Missing or withheld designati
 
 The shared Gallery supplies ordered, credited screenshots with artwork admission, retry and native inspection.
 A screenshot or cover is shown only once. Independent asserted images keep their own spoiler disclosures. The
-Gallery tab owns video consent and its empty state.
+Gallery tab presents the selected video and handles an empty gallery.
 
 ## Routed examples
 
@@ -15,7 +15,7 @@ Gallery tab owns video consent and its empty state.
 routes. Rich and Current Release show the ordinary application and release. Gallery and About exercises the
 long summary, image selection, inspection and focus return. Release History opens a release and returns to
 the application. Sparse, Signed Out Short Description, Artwork Retry, Withheld Current Release, Gallery Video
-Consent and Canonical Details Tab cover alternate access and navigation.
+Selection and Canonical Details Tab cover alternate access and navigation.
 
 The [synthetic fixture](../../../kernel/fake/software-showcase.ts) supplies fictional Fieldnotes releases,
 URLs and media. Only Demo Installation adds the sample download and manual setup controls. Its download is

@@ -15,8 +15,6 @@ export function galleryCopy(locale: string): SubjectGalleryMessages {
     previous: m.subject_gallery_previous({}, options),
     next: m.subject_gallery_next({}, options),
     empty: m.subject_gallery_empty({}, options),
-    loadVideo: m.subject_gallery_load({}, options),
-    closeVideo: m.subject_gallery_close({}, options),
     loadingVideo: m.subject_gallery_loading({}, options),
     videoUnavailable: m.subject_gallery_failed({}, options),
     retry: m.subject_section_retry({}, options),

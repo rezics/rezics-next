@@ -688,10 +688,11 @@ The content-owned `NativeDocumentImage` keeps its wrapper where derivative failu
 Use `Gallery` from `@rezics/ui/gallery` for explicitly selected images and external videos. The caller provides the
 permitted entries, localized labels, image renderer and credit. A labeled native selector and Previous/Next buttons
 move within the admitted entries. Each selection mounts one image or video. The image renderer keeps its owning
-media disclosure and retry. A video loads after the reader chooses Load video. The player reports provider errors
-and startup timeouts, offers retry and retains the source link. A safe HTTPS source without inline playback uses a
-labeled outbound action. The layout stacks the media and controls on phones and places the controls beside the
-media on wider screens. Review `Media/Gallery` in Storybook.
+media disclosure and retry. Selecting a supported YouTube video loads the privacy-enhanced player without autoplay,
+including when the video is the initial selection. The player reports provider errors and startup timeouts, offers
+retry and retains the source link. A safe HTTPS source without inline playback uses a labeled outbound action.
+The layout stacks the media and controls on phones and places the controls beside the media on wider screens.
+Review `Media/Gallery` in Storybook.
 
 For a mixed preview, set `navigation="filmstrip"` and supply `renderThumbnail`. Numbered tiles stand in for withheld
 or failed images. Video tiles use a play symbol and make no provider request. The strip keeps a draggable horizontal

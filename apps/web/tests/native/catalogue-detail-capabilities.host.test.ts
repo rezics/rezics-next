@@ -140,7 +140,7 @@ test('anonymous application, history and exact release visits read the normal na
   expect(sparse).not.toContain('/willow/license');
 }, 120_000);
 
-test('an admitted external trailer reaches the ordinary Gallery tab without loading the player', async () => {
+test('the server-rendered Gallery includes the admitted trailer caption, credit and watch link', async () => {
   const watch = 'https://www.youtube.com/watch?v=M7lc1UVf-VE';
   const trailer = {
     ...cited('rezics:galleryVideo', watch, '/observatory/trailer'),
@@ -173,8 +173,6 @@ test('an admitted external trailer reaches the ordinary Gallery tab without load
   expect(gallery).toContain('Observatory Signal trailer');
   expect(gallery).toContain('Observatory Demo Team');
   expect(gallery).toContain(`href="${watch}"`);
-  expect(gallery).toContain('Load video');
-  expect(gallery).not.toContain('<iframe');
 }, 120_000);
 
 test('the work requirements tab opens the exact release requirements and retains their citation', async () => {

@@ -17,7 +17,13 @@ function allowsInlineStyles(pathname: string): boolean {
   return inlineStyleExceptionPaths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
-export function securityHeaders(request: Request, nonce: string, issuer: string, development = false): Headers {
+export function securityHeaders(
+  request: Request,
+  nonce: string,
+  issuer: string,
+  development = false,
+  documentType: 'standalone' | 'app' = 'standalone',
+): Headers {
   const url = new URL(request.url);
   const websocket = new URL(url.origin);
   websocket.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -25,17 +31,15 @@ export function securityHeaders(request: Request, nonce: string, issuer: string,
   const styleSource = allowsInlineStyles(url.pathname)
     ? "style-src 'self' 'unsafe-inline'"
     : `style-src 'self' 'nonce-${nonce}'`;
-  // Subject overviews and their Gallery tabs can host the consented player.
-  const gallery = /^\/(?:(?:de|en|es|fr|ja|ko|zh-Hans|zh-Hant)\/)?subjects\/[^/]+\/[^/]+(?:\/gallery)?\/?$/u.test(
-    url.pathname,
-  );
+  // In-app navigation to a Subject gallery retains the initial document's policy.
+  const gallery = documentType === 'app' ? ' https://www.youtube-nocookie.com/embed/' : '';
   const paymentMethods = /^\/(?:(?:de|en|es|fr|ja|ko|zh-Hans|zh-Hant)\/)?settings\/payment-methods\/?$/u.test(
     url.pathname,
   );
   const stripeScripts = paymentMethods ? ' https://js.stripe.com https://*.js.stripe.com' : '';
   const stripeFrames = paymentMethods ? `${stripeScripts} https://hooks.stripe.com` : '';
   const stripeConnect = paymentMethods ? ' https://api.stripe.com' : '';
-  const frameSource = `frame-src https://challenges.cloudflare.com${gallery ? ' https://www.youtube-nocookie.com' : ''}${stripeFrames}`;
+  const frameSource = `frame-src https://challenges.cloudflare.com${gallery}${stripeFrames}`;
   const policy = [
     "default-src 'self'",
     `script-src 'nonce-${nonce}' 'strict-dynamic' https://challenges.cloudflare.com${stripeScripts}`,

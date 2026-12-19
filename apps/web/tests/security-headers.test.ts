@@ -280,9 +280,10 @@ test(
       'style-src': ["'self'", `'nonce-${value}'`],
       'style-src-attr': ["'unsafe-inline'"],
       'img-src': ["'self'", 'blob:', 'data:'],
+      'media-src': ["'self'", 'blob:'],
       'worker-src': ["'self'"],
       'connect-src': ["'self'"],
-      'frame-src': ['https://challenges.cloudflare.com'],
+      'frame-src': ['https://challenges.cloudflare.com', 'https://www.youtube-nocookie.com/embed/'],
       'form-action': ["'self'", fake.url.origin],
       'base-uri': ["'none'"],
       'object-src': ["'none'"],
@@ -325,24 +326,14 @@ test(
   timeout,
 );
 
-test('only Subject overview and Gallery documents permit the privacy-enhanced video frame', () => {
-  const base = 'https://rezics.test';
-  const subject = '/subjects/7d4360c6-45a1-4811-959a-7b634386a0e5/sample-game';
-  for (const path of [
-    subject,
-    `/en${subject}`,
-    `${subject}/gallery`,
-    `/en${subject}/gallery`,
-    `/zh-Hant${subject}/gallery`,
-  ]) {
-    const policy = securityHeaders(new Request(base + path), 'nonce', '').get('content-security-policy');
-    expect(policy).toContain('frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com;');
-    expect(policy).not.toContain('https://www.youtube.com');
-  }
-  for (const path of [`/en${subject}/credits`, `/en${subject}/requirements`, '/en/gallery']) {
-    const policy = securityHeaders(new Request(base + path), 'nonce', '').get('content-security-policy');
-    expect(policy).toContain('frame-src https://challenges.cloudflare.com;');
-    expect(policy).not.toContain('youtube');
+test('routed pages can open a Gallery player while standalone documents retain their frame policy', () => {
+  const subject = '/en/subjects/7d4360c6-45a1-4811-959a-7b634386a0e5/sample-game';
+  for (const path of ['/en/search', subject, `${subject}/gallery`]) {
+    const request = new Request('https://rezics.test' + path);
+    const routed = securityHeaders(request, 'nonce', '', false, 'app').get('content-security-policy')!;
+    const standalone = securityHeaders(request, 'nonce', '').get('content-security-policy');
+    expect(routed).toContain('frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com/embed/;');
+    expect(standalone).toEqual(routed.replace(' https://www.youtube-nocookie.com/embed/', ''));
   }
 });
 

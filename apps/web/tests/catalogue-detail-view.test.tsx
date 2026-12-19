@@ -64,7 +64,7 @@ function markup(page: SubjectPageData, href: string, view: View) {
   );
 }
 
-test('the declared Gallery tab mounts the shared player with no external frame in its initial document', () => {
+test('the server-rendered Gallery provides the watch link while the selected player loads', () => {
   const { work } = gameRequirementsExample();
   const video = 'rezics:galleryVideo';
   const link = 'https://www.youtube.com/watch?v=M7lc1UVf-VE';
@@ -84,7 +84,7 @@ test('the declared Gallery tab mounts the shared player with no external frame i
   const html = markup(page(work, 'gallery'), current, 'gallery');
   expect(html).toContain('data-slot="gallery"');
   expect(html).toContain(`href="${link}"`);
-  expect(html).toContain(m.subject_gallery_load({}, { locale: 'en' }));
+  expect(html).toContain(m.subject_gallery_loading({}, { locale: 'en' }));
   expect(html).not.toContain('<iframe');
 });
 
