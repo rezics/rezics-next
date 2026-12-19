@@ -3874,6 +3874,7 @@ CREATE TABLE public.auth_client (
     developer_submission uuid,
     developer_feedback text,
     developer_claims text[] DEFAULT '{}'::text[] NOT NULL,
+    developer_organization_revision uuid,
     CONSTRAINT auth_client_erasure_role_version_check CHECK ((erasure_role_version = ANY (ARRAY['-1'::integer, 0, 1])))
 );
 

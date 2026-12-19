@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { AUTH_MANAGEMENT_CLIENT_ID } from '@rezics/auth-contract';
+import { createHash, randomBytes } from 'node:crypto';
 import { exportJWK, generateKeyPair } from 'jose';
 import { migrate as migrateAuth } from '../../../auth/scripts/database.ts';
 import { createPool } from '../../src/database/pool.ts';
@@ -8,7 +10,7 @@ import { newId, routeOf } from '../../src/route/route.ts';
 await import('reylo/register');
 const { readAccount } = await import('../../src/access/account-data.ts');
 const { createKernel } = await import('../../src/http/kernel.ts');
-const { cookies, nativeFixture, password, scopes } = await import('./native-account-bindings-fixture.ts');
+const { cookies, issuer, nativeFixture, password, scopes } = await import('./native-account-bindings-fixture.ts');
 
 const url = process.env.DATABASE_URL!;
 const pool = createPool(url);
@@ -265,8 +267,33 @@ async function entryFixture() {
     ownerReservationId: held.value.reservationId,
     key: key(),
   });
+  const handle = 'org_' + key().replaceAll('-', '');
+  const lifecycle = f.bindings.internalLifecycle;
+  const reserved = await lifecycle.reserveHandle({ handle, accountId: organizationId, key: key() });
+  const heldHandle = await lifecycle.holdHandle({
+    accountId: organizationId,
+    handle,
+    reservationId: reserved.value.reservationId,
+    operationId: key(),
+    expectedHandle: null,
+    key: key(),
+  });
+  await lifecycle.bootstrapOrganizationHandle({
+    ...heldHandle.value,
+    ownerAccountId: human.accountId,
+    ownerReservationId: held.value.reservationId,
+    expectedHandle: null,
+    key: key(),
+  });
   const subject = await f.automated(`entry_bot_${key().replaceAll('-', '')}`, human);
-  return { name, human: { ...human, ...session }, organizationId, subjectId: subject.accountId };
+  return {
+    name,
+    handle,
+    ownerReservationId: held.value.reservationId,
+    human: { ...human, ...session },
+    organizationId,
+    subjectId: subject.accountId,
+  };
 }
 const { createManagementRead } = await import('../../src/access/account-management.ts');
 const { readManagedAuthActions } = await import('../../src/access/account-management-auth-actions.ts');
@@ -317,6 +344,7 @@ const observedIds = (actions: Awaited<ReturnType<typeof entryObservation>>) =>
 const operationCases = [
   { operationId: 'auth.account.rename', action: 'account:update', target: 'self' },
   { operationId: 'auth.organization.membership', action: 'organization:membership', target: 'organization' },
+  { operationId: 'auth.organization.apps', action: 'account:manage', target: 'organization' },
   { operationId: 'auth.organization.delete', action: 'account:delete', target: 'organization' },
   { operationId: 'auth.operator.transfer', action: 'account:manage', target: 'operated' },
 ] as const;
@@ -356,6 +384,11 @@ test('Managed Account detail exposes only exact current native Auth workflow ent
       {
         operationId: 'auth.organization.delete',
         action: 'account:delete',
+        resource: { route: routeOf(c.organizationId)!, id: c.organizationId },
+      },
+      {
+        operationId: 'auth.organization.apps',
+        action: 'account:manage',
         resource: { route: routeOf(c.organizationId)!, id: c.organizationId },
       },
     ],
@@ -572,6 +605,11 @@ for (const operation of operationCases) {
       VALUES ($1,$2,$3,$4,'(,)',$5)`,
       [routeOf(authorityId), authorityId, principal.accountId, operation.action, key()],
     );
+    if (operation.operationId === 'auth.organization.apps') {
+      // A delegated request can never open the direct human publisher workflow.
+      expect(observedIds(await entryObservation(bearer, targetId))).not.toContain(operation.operationId);
+      return;
+    }
     expect(observedIds(await entryObservation(bearer, targetId))).toContain(operation.operationId);
     await pool.query(
       `INSERT INTO access.resource_denial(route,resource_id,subject_id,action,reason,valid,transaction_id)
@@ -601,3 +639,159 @@ for (const operation of operationCases) {
     expect(changed).toBe(true);
   }, 60000);
 }
+
+test('organization publishers keep ownership across human changes and enforce test membership independently of management', async () => {
+  const c = await entryFixture();
+  const organization_id = c.organizationId;
+  const organization = { organization_id, handle: c.handle };
+  const colleague = await person('colleague');
+  const manager = async (name: string) => {
+    const response = await f.request('/signin', {
+      email: name + '@ordinary.test',
+      password,
+      client_id: AUTH_MANAGEMENT_CLIENT_ID,
+      scope: ['account:manage'],
+    });
+    expect(response.status).toBe(200);
+    return cookies(response);
+  };
+  const ownerSession = await manager(c.name);
+  const colleagueSession = await manager('management_colleague');
+  const manage = (session: Headers, command: object = { action: 'list' }) =>
+    f.request('/developer/apps', { organization_id, ...command }, session);
+  expect((await manage(c.human.headers)).status).toBe(401);
+  expect((await manage(colleagueSession)).status).toBe(403);
+  const initial = await (await manage(ownerSession)).json();
+  expect(initial).toMatchObject({ account_id: c.human.accountId, organization, apps: [] });
+  const redirect_uri = 'https://publisher.example.test/signin';
+  const create = {
+    action: 'create',
+    account_id: c.human.accountId,
+    revision: initial.revision,
+    name: 'Org Reader',
+    platform: 'web',
+    redirect_uri,
+  };
+  const created = await (await manage(ownerSession, create)).json();
+  expect(created.revision).not.toBe(initial.revision);
+  const { client_id, app_id } = created.apps[0];
+  expect((await manage(ownerSession, { ...create, name: 'Stale Reader' })).status).toBe(409);
+  const exported = await f.request('/account-data', { account_id: c.human.accountId, category: 'apps' }, ownerSession);
+  expect((await exported.json()).file.items).toEqual([]);
+  expect((await f.authPool.query('SELECT 1 FROM account WHERE "userId"=$1', [organization_id])).rows).toEqual([]);
+
+  const code_verifier = randomBytes(32).toString('base64url');
+  const query = new URLSearchParams({
+    client_id,
+    redirect_uri,
+    scope: 'openid',
+    response_type: 'code',
+    nonce: key(),
+    state: key(),
+    code_challenge_method: 'S256',
+    code_challenge: createHash('sha256').update(code_verifier).digest('base64url'),
+  }).toString();
+  const review = (session: Headers) => f.request('/connect/review', { query }, session);
+  expect((await review(colleagueSession)).status).toBe(403);
+  const add = async (human: Person, role: 'member' | 'owner') => {
+    const held = await f.bindings.internalLifecycle.reserveCoordination({
+      accountId: human.accountId,
+      relatedAccountId: organization_id,
+      purpose: 'membership',
+      key: key(),
+    });
+    await f.bindings.lifecycle.setMembership(await context(c.human), {
+      organizationId: organization_id,
+      memberAccountId: human.accountId,
+      reservationId: held.value.reservationId,
+      role,
+      key: key(),
+    });
+    return held.value.reservationId;
+  };
+  const reservationId = await add(colleague, 'member');
+  const preview = await (await review(colleagueSession)).json();
+  expect(preview).toMatchObject({ organization, testing: true });
+  expect((await manage(colleagueSession)).status).toBe(403);
+  const result = await f.request(
+    '/connect/decision',
+    { query, review: preview.review, until: preview.until, allow: true },
+    colleagueSession,
+  );
+  const code = new URL((await result.json()).redirect).searchParams.get('code')!;
+  await f.bindings.lifecycle.setMembership(await context(c.human), {
+    organizationId: organization_id,
+    memberAccountId: colleague.accountId,
+    reservationId,
+    role: null,
+    key: key(),
+  });
+  expect((await review(colleagueSession)).status).toBe(403);
+  const exchange = await f.host.service.handler(
+    new Request(issuer + '/connect/token', {
+      method: 'POST',
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id,
+        redirect_uri,
+        code,
+        code_verifier,
+      }),
+    }),
+  );
+  expect(exchange.status).toBe(400);
+  expect((await f.request('/consent', { client_id, scope: [] }, colleagueSession)).status).toBe(200);
+
+  const successor = await person('successor');
+  await add(successor, 'owner');
+  const nextSession = await manager('management_successor');
+  const next = await (await manage(nextSession)).json();
+  expect(next.apps).toEqual(created.apps);
+  expect(next.revision).not.toBe(created.revision);
+  const publication = {
+    homepage: 'https://publisher.example.test/',
+    privacy: 'https://publisher.example.test/privacy',
+    support: 'https://publisher.example.test/support',
+    listed: true,
+  };
+  const submit = { action: 'submit', account_id: successor.accountId, client_id, publication };
+  expect((await manage(nextSession, { ...submit, revision: created.revision })).status).toBe(409);
+  expect((await manage(nextSession, { ...submit, revision: next.revision })).status).toBe(200);
+  expect(
+    (
+      await manage(ownerSession, {
+        action: 'retire',
+        account_id: c.human.accountId,
+        revision: created.revision,
+        client_id,
+      })
+    ).status,
+  ).toBe(409);
+  // The creating human can lose their role while the submission is under review.
+  await f.bindings.lifecycle.setMembership(await context(c.human), {
+    organizationId: organization_id,
+    memberAccountId: c.human.accountId,
+    reservationId: c.ownerReservationId,
+    role: null,
+    key: key(),
+  });
+  expect((await manage(ownerSession)).status).toBe(403);
+  expect((await review(ownerSession)).status).toBe(403);
+  expect((await (await manage(nextSession)).json()).apps[0]).toMatchObject({ client_id, status: 'submitted' });
+  const candidate = (await f.host.service.internal.developerReviewQueue()).apps.find(
+    (row) => row.client_id === client_id,
+  )!;
+  expect(candidate).toMatchObject({ owner: organization_id, owner_kind: 'organization' });
+  await f.host.service.internal.reviewDeveloperApp({ ...candidate, decision: 'publish' });
+  expect(await (await review(colleagueSession)).json()).toMatchObject({ organization, testing: false });
+  const directory = await (await f.request('/connect/apps')).json();
+  expect(directory.apps).toContainEqual({
+    app_id,
+    organization,
+    platform: 'web',
+    name: create.name,
+    homepage: publication.homepage,
+    privacy: publication.privacy,
+    support: publication.support,
+  });
+}, 60000);

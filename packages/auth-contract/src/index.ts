@@ -286,6 +286,17 @@ interface SharedAccessPorts
   readAccount(accountId: string, purpose?: 'signin'): Promise<AccessAccount | null>;
   /** Explicit Connect profile review only. Never return native authority or private profile fields. */
   readConnectProfile?(accountId: string): Promise<import('./developer.ts').ConnectProfile | null>;
+  /** Public organization label. Private test clients additionally require current membership. */
+  readDeveloperOrganization?(input: {
+    organizationId: string;
+    memberAccountId?: string;
+    deadline: number;
+  }): Promise<import('./developer.ts').DeveloperOrganization | null>;
+  /** Recheck the same owner and native management grant inside the Auth transaction. */
+  withDeveloperOrganization?<T>(
+    input: { human: SessionProof; organizationId: string; deadline: number },
+    work: (organization: import('./developer.ts').DeveloperOrganization, recheck: () => Promise<void>) => Promise<T>,
+  ): Promise<T>;
   /** Native live admission for a verified human's device authorization. This grants no resource authority. */
   canUseDeviceAuthorization?(input: { accountId: string; authnEpoch: number; deadline: number }): Promise<boolean>;
   /** Deleted and fenced accounts only. Ordinary reads stay empty for those rows. */

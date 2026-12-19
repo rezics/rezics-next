@@ -8,17 +8,19 @@ import {
   type DeveloperPublication,
   type DeveloperFeedback,
   type DirectoryApp,
+  type DeveloperOrganization,
   developerRedirectUri,
   validDeveloperName,
   isDeveloperClientId,
   type DeveloperClient as DeveloperApp,
 } from '@rezics/auth-contract';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { configureClientLabel } from './metadata-scrub.ts';
 
 export type ReviewClient = DeveloperApp & {
   owner: string;
+  owner_kind: 'actor' | 'organization';
   submission_id: string;
   publication: DeveloperPublication;
   feedback: null;
@@ -41,14 +43,18 @@ const columns = `c.developer_app::text AS app_id,c.client_id,c.display_name AS n
 const managed = `c.developer_app IS NOT NULL AND NOT c.first_party AND NOT c.erasure_fenced
   AND c.display_name_writer=1 AND c.scopes=ARRAY['openid']::text[]`;
 
-export async function connectClient(db: Pool | PoolClient, id: string, viewer: string) {
+export type Publisher = (owner: string, team: boolean, member?: string) => Promise<DeveloperOrganization | null>;
+type Registration = DeveloperApp & { owner: string; team: boolean };
+const publisherColumns = 'c."userId" AS owner,c.developer_organization_revision IS NOT NULL AS team';
+
+export async function connectClient(db: Pool | PoolClient, id: string, viewer: string, publisher: Publisher) {
   if (!isDeveloperClientId(id)) refused();
   const app = (
-    await db.query<DeveloperApp & { owner: string }>(
-      `SELECT ${columns}, c."userId" AS owner FROM auth_client c
+    await db.query<Registration>(
+      `SELECT ${columns}, ${publisherColumns} FROM auth_client c
        JOIN auth_client_coverage v USING(client_id)
      WHERE c.client_id=$1 AND ${managed} AND NOT c.disabled AND v.ready
-       AND (c.developer_status='published' OR (c."userId"=$2 AND c.developer_status IN ('testing','submitted')))
+       AND (c.developer_status='published' OR ((c."userId"=$2 OR c.developer_organization_revision IS NOT NULL) AND c.developer_status IN ('testing','submitted')))
        AND NOT EXISTS (SELECT 1 FROM auth_client_reduction r WHERE r.client_id=c.client_id)`,
       [id, viewer],
     )
@@ -66,17 +72,24 @@ export async function connectClient(db: Pool | PoolClient, id: string, viewer: s
     if (!publication) refused(403);
     app.publication = publication;
   }
-  return app;
+  const organization = await publisher(app.owner, app.team, app.status === 'published' ? undefined : viewer);
+  if (app.team !== (organization !== null)) refused(403);
+  return { ...app, organization };
 }
 
-export async function developerInventory(connection: Pool | PoolClient, owner: string) {
-  const { rows } = await connection.query<DeveloperApp>(
-    `SELECT ${columns} FROM auth_client c WHERE c."userId"=$1 AND ${managed}
+async function inventory(connection: Pool | PoolClient, owner: string, team: boolean) {
+  const { rows } = await connection.query<DeveloperApp & { version: string | null }>(
+    `SELECT ${columns},c.developer_organization_revision::text AS version FROM auth_client c
+      WHERE c."userId"=$1 AND ${managed} AND (c.developer_organization_revision IS NOT NULL)=$2
       ORDER BY c.client_id LIMIT 33`,
-    [owner],
+    [owner, team],
   );
   if (rows.length > maxClients) refused(503);
   return rows;
+}
+
+export async function developerInventory(connection: Pool | PoolClient, owner: string) {
+  return (await inventory(connection, owner, false)).map(({ version: _, ...app }) => app);
 }
 
 async function locked<T>(pool: Pool, owner: string, client: string, run: (db: PoolClient) => Promise<T>) {
@@ -103,23 +116,41 @@ async function locked<T>(pool: Pool, owner: string, client: string, run: (db: Po
 
 export async function manageApps(
   pool: Pool,
-  owner: string,
+  account_id: string,
   input: Record<string, unknown>,
   recheck: () => Promise<void>,
+  organization?: DeveloperOrganization,
 ) {
   const action = input.action;
-  if (action === 'list') exact(input, ['action']);
-  else if (input.account_id !== owner) refused(409);
+  const owner = organization?.organization_id ?? account_id;
+  const keys = organization ? ['organization_id'] : [];
+  if (organization && input.organization_id !== owner) refused(409);
+  if (action === 'list') exact(input, ['action', ...keys]);
+  else if (input.account_id !== account_id) refused(409);
+  if (organization) keys.push('revision');
   if (action === 'create')
-    exact(input, ['action', 'account_id', 'name', 'platform', 'redirect_uri', 'app_id', 'claims']);
-  else if (action === 'submit') exact(input, ['action', 'account_id', 'client_id', 'publication']);
-  else if (action === 'retire' || action === 'unlist') exact(input, ['action', 'account_id', 'client_id']);
+    exact(input, ['action', 'account_id', 'name', 'platform', 'redirect_uri', 'app_id', 'claims', ...keys]);
+  else if (action === 'submit') exact(input, ['action', 'account_id', 'client_id', 'publication', ...keys]);
+  else if (action === 'retire' || action === 'unlist') exact(input, ['action', 'account_id', 'client_id', ...keys]);
   else if (action !== 'list') refused();
+
+  async function snapshot(db: PoolClient) {
+    if (!organization) return { account_id, apps: await developerInventory(db, owner) };
+    const clients = await inventory(db, owner, true);
+    // Bind the human, public label and ordered client versions. Re-submission
+    // of identical text still invalidates every prior management page.
+    const revision = createHash('sha256')
+      .update(JSON.stringify([account_id, organization, clients.map((c) => [c.client_id, c.version])]))
+      .digest('base64url');
+    return { account_id, organization, revision, apps: clients.map(({ version: _, ...app }) => app) };
+  }
   const id = action === 'create' ? `app-${randomUUID()}` : action === 'list' ? '' : input.client_id;
   if (typeof id !== 'string' || (action !== 'list' && !isDeveloperClientId(id))) refused();
   return locked(pool, owner, id, async (db) => {
-    const rows = await developerInventory(db, owner);
-    if (action === 'list') return { account_id: owner, apps: rows };
+    const previous = await snapshot(db);
+    if (action === 'list') return previous;
+    if (organization && (!('revision' in previous) || input.revision !== previous.revision)) refused(409);
+    const rows = previous.apps;
     if (action === 'create') {
       const { name, platform, claims = [] } = input;
       if (!validDeveloperClaims(claims)) refused();
@@ -147,14 +178,31 @@ export async function manageApps(
         )
       )
         refused(409);
+      // The existing client owner FK and erasure frontier need a storage
+      // anchor. Organizations have no email, credential, or sign-in session.
+      if (organization)
+        await db.query(
+          `INSERT INTO "user"(id,name,email,"emailVerified")
+        VALUES ($1,'',NULL,false) ON CONFLICT (id) DO NOTHING`,
+          [owner],
+        );
       await configureClientLabel(db, id, name);
       await db.query(
         `INSERT INTO auth_client(client_id,"userId",first_party,scopes,display_name,"applicationType",
           "redirectUris","tokenEndpointAuthMethod","requirePKCE","grantTypes","responseTypes",developer_app,
-          developer_status,developer_claims,"createdAt","updatedAt")
+          developer_status,developer_claims,developer_organization_revision,"createdAt","updatedAt")
          VALUES ($1,$2,false,ARRAY['openid'],$3,$4,jsonb_build_array($5::text),'none',true,
-          '["authorization_code"]','["code"]',$6,'testing',$7,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`,
-        [id, owner, name, platform, uri, group, developerClaims.filter((item) => claims.includes(item))],
+          '["authorization_code"]','["code"]',$6,'testing',$7,$8,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`,
+        [
+          id,
+          owner,
+          name,
+          platform,
+          uri,
+          group,
+          developerClaims.filter((item) => claims.includes(item)),
+          organization ? randomUUID() : null,
+        ],
       );
       await db.query(
         'INSERT INTO auth_client_coverage(client_id,ready,ready_after) VALUES ($1,true,CURRENT_TIMESTAMP)',
@@ -179,8 +227,9 @@ export async function manageApps(
         await transition(db, owner, selected, 'retired');
       }
     }
+    const next = await snapshot(db);
     await recheck();
-    return { account_id: owner, apps: await developerInventory(db, owner) };
+    return next;
   });
 }
 
@@ -194,6 +243,7 @@ async function transition(
 ) {
   const result = await db.query(
     `UPDATE auth_client c SET developer_status=$4, disabled=($4='retired'), "updatedAt"=CURRENT_TIMESTAMP,
+      developer_organization_revision=CASE WHEN developer_organization_revision IS NOT NULL THEN gen_random_uuid() END,
       developer_publication=$5::jsonb,developer_feedback=$6,
       developer_submission=CASE WHEN $4='submitted' THEN gen_random_uuid()
         WHEN $4='published' THEN developer_submission ELSE NULL END
@@ -203,7 +253,8 @@ async function transition(
   if (result.rowCount !== 1) refused(409);
 }
 
-const reviewColumns = `${columns},c."userId" AS owner,c.developer_submission::text AS submission_id`;
+const reviewColumns = `${columns},c."userId" AS owner,
+  CASE WHEN c.developer_organization_revision IS NULL THEN 'actor' ELSE 'organization' END AS owner_kind,c.developer_submission::text AS submission_id`;
 function validated(row: ReviewClient | undefined): ReviewClient {
   if (
     !row ||
@@ -257,6 +308,7 @@ export async function reviewApp(pool: Pool, review: AppReview) {
       app.status !== (review.decision === 'suspend' ? 'published' : 'submitted') ||
       app.status !== review.status ||
       app.owner !== review.owner ||
+      app.owner_kind !== review.owner_kind ||
       app.submission_id !== review.submission_id ||
       app.name !== review.name ||
       !validDeveloperClaims(review.claims) ||
@@ -284,10 +336,14 @@ export async function reviewApp(pool: Pool, review: AppReview) {
   });
 }
 
-export async function appDirectory(pool: Pool, after: string | null, eligible: (owner: string) => Promise<boolean>) {
+export async function appDirectory(
+  pool: Pool,
+  after: string | null,
+  eligible: (owner: string, team: boolean) => Promise<DeveloperOrganization | null | false>,
+) {
   if (after !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(after)) refused();
-  const { rows } = await pool.query<DeveloperApp & { owner: string }>(
-    `SELECT DISTINCT ON (c.developer_app) ${columns},c."userId" AS owner FROM auth_client c
+  const { rows } = await pool.query<Registration>(
+    `SELECT DISTINCT ON (c.developer_app) ${columns},${publisherColumns} FROM auth_client c
        JOIN auth_client_coverage v USING(client_id)
        WHERE c.developer_status='published' AND c.developer_publication->>'listed'='true'
          AND NOT c.disabled AND ${managed} AND v.ready
@@ -297,14 +353,14 @@ export async function appDirectory(pool: Pool, after: string | null, eligible: (
     [after ?? '00000000-0000-0000-0000-000000000000'],
   );
   const apps: DirectoryApp[] = [];
-  const owners = new Map<string, boolean>();
+  const owners = new Map<string, DeveloperOrganization | null | false>();
   const scanned = rows.slice(0, 20);
   // One Access decision per publisher, without holding an Auth lease during those reads.
-  const publishers = [...new Set(scanned.map((app) => app.owner).filter(Boolean))];
+  const publishers = [...new Map(scanned.filter((app) => app.owner).map((app) => [app.owner, app.team] as const))];
   for (let offset = 0; offset < publishers.length; offset += 4) {
     await Promise.all(
-      publishers.slice(offset, offset + 4).map(async (owner) => {
-        owners.set(owner, await eligible(owner));
+      publishers.slice(offset, offset + 4).map(async ([owner, team]) => {
+        owners.set(owner, await eligible(owner, team));
       }),
     );
   }
@@ -317,9 +373,10 @@ export async function appDirectory(pool: Pool, after: string | null, eligible: (
       !developerPlatforms.includes(app.platform)
     )
       continue;
-    if (!owners.get(app.owner)) continue;
+    const organization = owners.get(app.owner);
+    if (organization === false || organization === undefined || app.team !== (organization !== null)) continue;
     const { homepage, privacy, support } = publication;
-    apps.push({ app_id: app.app_id, name: app.name, platform: app.platform, homepage, privacy, support });
+    apps.push({ organization, app_id: app.app_id, name: app.name, platform: app.platform, homepage, privacy, support });
   }
   return { apps, next: rows.length > 20 ? scanned[19]!.app_id : null };
 }

@@ -39,6 +39,7 @@
     "@puckeditor/core": "0.24.3",
     "@resvg/resvg-wasm": "2.6.2",
     "@noble/hashes": "2.5.1",
+    "@rezics/auth-contract": "workspace:*",
     "@rezics/client": "workspace:*",
     "@rezics/composition": "workspace:*",
     "@rezics/distribution": "workspace:*",

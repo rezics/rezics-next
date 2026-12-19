@@ -30,7 +30,8 @@ const encoder = new TextEncoder();
 export function signInPage(query: string, origin: string, viewer: SignInPageViewer): SignInPage | null {
   if (encoder.encode(query).byteLength > SIGN_IN_PAGE_QUERY_LIMIT_BYTES) return null;
   const parameters = new URLSearchParams(query);
-  const returnTo = parameters.get('return_to');
+  const returns = parameters.getAll('return_to');
+  const returnTo = returns.length === 1 ? returns[0]! : null;
   const requiresSignIn =
     parameters.getAll('prompt').some((value) => {
       const prompts = value.trim().split(/\s+/u);

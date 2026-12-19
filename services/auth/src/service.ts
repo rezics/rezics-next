@@ -9,7 +9,11 @@ import {
   recoveryNativeError,
   recoveryResponseByteBounds,
   CONSENT_PAGE_MAX_SCOPES,
+  AUTH_MANAGEMENT_CLIENT_ID,
   AUTH_MANAGEMENT_SCOPES,
+  isDeveloperOrganizationId,
+  validDeveloperOrganization,
+  type DeveloperOrganization,
   securityScopeLimit,
   securityResponseByteBudgets,
   securityResponseLimits,
@@ -1965,8 +1969,20 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     return { accountId: account.accountId, provisioningEvidence: reference };
   }
 
+  async function publisher(owner: string, team: boolean, memberAccountId?: string, deadline = Date.now() + 3000) {
+    if (!team) {
+      if ((await activeActor(owner)).automated) throw new Denied(403);
+      return null;
+    }
+    if (!trustedAccess.readDeveloperOrganization) throw new Denied(503);
+    const label = await trustedAccess.readDeveloperOrganization({ organizationId: owner, memberAccountId, deadline });
+    if (!validDeveloperOrganization(label) || label.organization_id !== owner) throw new Denied(403);
+    return label;
+  }
+
   const connectIssuer = `${options.issuer}/connect`;
   const connect = createConnect({
+    publisher,
     database,
     issuer: connectIssuer,
     secret: options.secret,
@@ -2792,7 +2808,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       scrubMetadataConfiguration: (store) => scrubMetadataConfigurationPage(database, store),
       developerReviewQueue: (after) => reviewQueue(database, after),
       async reviewDeveloperApp(input) {
-        if (input.decision === 'publish') await activeActor(input.owner);
+        if (input.decision === 'publish') await publisher(input.owner, input.owner_kind === 'organization');
         return reviewApp(database, input);
       },
       async registerClient(input) {
@@ -3022,12 +3038,12 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             const after = url.searchParams.get('after');
             if (url.searchParams.size !== (after === null ? 0 : 1)) throw new Denied(400);
             return json(
-              await appDirectory(database, after, async (owner) => {
+              await appDirectory(database, after, async (owner, team) => {
                 if (Date.now() >= deadline || request.signal.aborted) throw new Denied(503);
                 try {
-                  return !(await activeActor(owner)).automated;
+                  return await publisher(owner, team, undefined, deadline);
                 } catch (error) {
-                  if (error instanceof Denied && error.status === 401) return false;
+                  if (error instanceof Denied && (error.status === 401 || error.status === 403)) return false;
                   throw error;
                 }
               }),
@@ -3074,12 +3090,52 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               throw new Denied(409);
           };
           if (path === '/developer/apps') {
-            return respond(
-              await authority.withCheckout(async () => {
-                const result = await manageApps(database, viewer.proof.account_id, body, recheck);
-                await recheck();
+            const manage = (organization?: DeveloperOrganization, checkOwner?: () => Promise<void>) =>
+              authority.withCheckout(async () => {
+                const current = async () => {
+                  await recheck();
+                  if (checkOwner) {
+                    await checkOwner();
+                    // A post-commit refusal must not claim the write was never applied.
+                    if (trustedNowSeconds() - viewer.proof.auth_time > securityFreshAuthenticationSeconds)
+                      throw new Denied(401);
+                  }
+                };
+                const result = await manageApps(database, viewer.proof.account_id, body, current, organization);
+                await current();
                 return result;
-              }),
+              });
+            if (!Object.hasOwn(body, 'organization_id')) return respond(await manage());
+            const organizationId = body.organization_id;
+            if (!isDeveloperOrganizationId(organizationId)) throw new Denied(400);
+            const human = viewer.proof;
+            if (
+              human.client_id !== AUTH_MANAGEMENT_CLIENT_ID ||
+              !interactiveSecuritySession(human) ||
+              human.scope.length !== 1
+            )
+              throw new StepUpRequired();
+            freshAuthentication(human);
+            if (!trustedAccess.withDeveloperOrganization) throw new Denied(503);
+            // Establish the live native actor before taking the Auth writer lease.
+            return respond(
+              await withCredentialProof(
+                human,
+                () =>
+                  trustedAccess.withDeveloperOrganization!(
+                    {
+                      human,
+                      organizationId,
+                      deadline,
+                    },
+                    (organization, checkOwner) => {
+                      if (!validDeveloperOrganization(organization) || organization.organization_id !== organizationId)
+                        throw new Denied(403);
+                      return manage(organization, checkOwner);
+                    },
+                  ),
+                deadline,
+              ),
             );
           }
           if (path === '/connect/sharing') {

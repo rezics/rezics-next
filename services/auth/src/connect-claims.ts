@@ -101,7 +101,7 @@ export async function listSharing(db: Pool, account: string, after: unknown) {
        AND a.scopes=ARRAY['openid']::text[] AND a.pending_reference IS NULL
        AND NOT c.disabled AND NOT c.erasure_fenced AND NOT c.first_party AND c.display_name_writer=1
        AND c.developer_app IS NOT NULL AND (c.developer_status='published' OR
-         (c."userId"=$1 AND c.developer_status IN ('testing','submitted')))
+         ((c."userId"=$1 OR c.developer_organization_revision IS NOT NULL) AND c.developer_status IN ('testing','submitted')))
      ORDER BY a.client_id LIMIT 21`,
     [account, after ?? ''],
   );

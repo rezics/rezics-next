@@ -29,8 +29,9 @@ publisher-supplied commands, pass a credential to the publisher or use the opera
 inspect an external site. Use independently established publisher evidence and an isolated review environment
 for any external checks. The command only checks syntax and consistency.
 
-- **Identity** — Match the owner, app ID, client ID, platform, displayed name and homepage to the service and
-  its publisher. Watch for impersonation and confusingly similar domains. Confirm the requested directory
+- **Identity** — Match the owner ID, `owner_kind`, app ID, client ID, platform, displayed name and homepage to
+  the service and its publisher. For an organization, verify the organization controls the service and
+  callback. A manager’s personal profile cannot establish organization ownership. Watch for impersonation and confusingly similar domains. Confirm the requested directory
   visibility in `publication.listed`.
 - **Callback** — Verify publisher control of the exact HTTPS origin, port and callback path. Reject borrowed
   endpoints, arbitrary forwarding and personal data in the address. Check each platform separately.
@@ -46,7 +47,7 @@ for any external checks. The command only checks syntax and consistency.
 
 Use **one** command after review. Keep the original inspection file unchanged. The decision accepts its
 single UTF-8 JSON object on standard input, up to 8,192 bytes. Never pipe a fresh inspection directly into a
-decision. Auth compares the reviewed owner, registration, publication details, status and submission ID
+decision. Auth compares the reviewed owner ID and kind, registration, publication details, status and submission ID
 under lock. Even an identical resubmission needs a new review.
 
 To publish a submitted client, including the reviewed directory preference, run

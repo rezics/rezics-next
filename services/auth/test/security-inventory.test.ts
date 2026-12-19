@@ -372,6 +372,7 @@ test('a reviewed app signs in with a pairwise subject and disconnects without re
   expect(await directory()).toEqual({
     apps: [
       {
+        organization: null,
         app_id: app.app_id,
         name: app.name,
         platform: 'web',
@@ -390,6 +391,7 @@ test('a reviewed app signs in with a pairwise subject and disconnects without re
     publisher.state = 'active';
   }
   const oldReview = await (await post('/connect/review', { query }, otherCookie)).json();
+  expect(oldReview.organization).toBeNull();
   expect(oldReview.publication).toEqual(publication);
   expect((await post('/developer/apps', { action: 'unlist', client_id, account_id: person })).status).toBe(200);
   expect(await directory()).toEqual({ apps: [], next: null });

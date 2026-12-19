@@ -624,8 +624,10 @@ The Account home and [developer console](developers.md) link to `/apps`. Anyone 
 [Sign in with REZICS](../../docs/accounts.md#sign-in-with-rezics) apps that opted into publication. Read
 one page of up to 20 public apps at a time from `GET /connect/apps`. Follow the returned cursor even
 if no publisher on this page is eligible. No account or consent read is needed. Each app appears once,
-with a representative platform, the service origin, homepage, privacy policy and support. External links
-send no referrer. A visit leaves account permissions unchanged. Personal connections remain in Security.
+with a representative platform, the service origin, homepage, privacy policy and support. A team listing
+also links to the publishing organization’s public handle. The same attribution appears on sign-in review.
+Current organization members can try a team client before publication. Personal testing is owner-only.
+External links send no referrer. A visit leaves account permissions unchanged. Personal connections remain in Security.
 
 ## Manage sharing
 

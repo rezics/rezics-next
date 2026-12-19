@@ -9542,7 +9542,7 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                 authActions?: {
                                     state: "ready";
                                     operations: {
-                                        operationId: "auth.account.rename" | "auth.operator.transfer" | "auth.organization.delete" | "auth.organization.membership";
+                                        operationId: "auth.account.rename" | "auth.operator.transfer" | "auth.organization.apps" | "auth.organization.delete" | "auth.organization.membership";
                                         action: string;
                                         resource: {
                                             route: number;

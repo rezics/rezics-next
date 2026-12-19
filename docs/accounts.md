@@ -461,9 +461,20 @@ from Account. Profile, privacy choices, personal and Library downloads and the a
 with Web. Developer console is a separate destination for creating and managing apps.
 
 An **app** is a developer product with a stable ID and one or more registered **clients**. Each client
-identifies one platform and exact callback. Its owner can test it, submit it for operator review or retire
-it. Testing and submitted clients accept only their owner. Publishing one HTTPS client opens only that
-client. The shared name is a publisher label. A name, a catalogue entry or a link to a Subject never
+identifies one platform and exact callback. Choose the publisher when registering the first client.
+A personal app belongs to the signed-in human. An organization app stays with the organization when
+owners change. A client keeps its publisher throughout its lifetime.
+
+For a team, open the organization from **Manage accounts** and choose **Manage organization apps**.
+Each current owner needs a recent personal sign-in and `account:manage` on the organization to register,
+submit, unlist or retire clients. Review the latest list after another owner or the reviewer changes it.
+Personal downloads exclude team registrations. The directory and sign-in review show the publishing
+organization’s live public handle and profile link without identifying its managers.
+
+Before publication, only the personal owner or current members of the publishing organization can test
+the client. Leaving the organization ends test access, including outstanding exchanges and UserInfo.
+Former members can still disconnect. Publishing one HTTPS client opens only that client.
+The shared name is a publisher label. A name, a catalogue entry or a link to a Subject never
 establishes control of a publisher or a callback. Owners must register public service endpoints and
 labels only. No third-party contact or personal data belongs in either field.
 

@@ -44,7 +44,8 @@ This standalone Bun server demonstrates a public client using OpenID Connect dis
 with S256 PKCE, signed ID token verification and a UserInfo subject check. No account API token is issued.
 
 1. Sign in to Auth and visit `/developers`. Create **Reader**, select **Web**, and register
-   `http://127.0.0.1:4317/return`. Copy its client ID. Keep the same owner signed in for testing.
+   `http://127.0.0.1:4317/return`. Copy its client ID. Test as the personal owner or a current member
+   of the publishing organization.
 2. From this directory run the commands below. Set `REZICS_ISSUER` to the exact Auth origin followed by
    `/connect` for a development deployment. The default is `https://auth.rezics.com/connect`.
 3. Open the printed address, choose **Continue with REZICS**, check the destination and approve.

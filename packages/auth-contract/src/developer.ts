@@ -67,7 +67,43 @@ export function developerRedirectUri(value: string): string | null {
   }
 }
 
-export type DirectoryApp = Pick<DeveloperClient, 'app_id' | 'name' | 'platform'> & Omit<DeveloperPublication, 'listed'>;
+export type DeveloperOrganization = { organization_id: string; handle: string };
+
+export function isDeveloperOrganizationId(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u.test(value)
+  );
+}
+
+export function validDeveloperOrganization(value: unknown): value is DeveloperOrganization {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    Object.keys(value).length !== 2 ||
+    !Object.hasOwn(value, 'organization_id') ||
+    !Object.hasOwn(value, 'handle')
+  )
+    return false;
+  const { organization_id, handle } = value as Record<string, unknown>;
+  return (
+    isDeveloperOrganizationId(organization_id) &&
+    typeof handle === 'string' &&
+    /^[a-z0-9][a-z0-9_-]{1,62}[a-z0-9]$/u.test(handle)
+  );
+}
+
+export function developerOrganizationTarget(id: string): string {
+  if (!isDeveloperOrganizationId(id)) throw new TypeError('Invalid organization ID');
+  return '/developers?organization_id=' + id;
+}
+
+export type DirectoryApp = { organization: DeveloperOrganization | null } & Pick<
+  DeveloperClient,
+  'app_id' | 'name' | 'platform'
+> &
+  Omit<DeveloperPublication, 'listed'>;
 
 /** Only the operator can establish publisher control. These are syntax and same-origin checks. */
 export function developerPublicUrl(value: unknown, redirectUri?: string): string | null {
@@ -117,6 +153,8 @@ export function isDeveloperClientId(id: string): boolean {
 /** A login can resume a local review. Only the issuer resolves a registered external callback. */
 export function developerReturn(value: string | null): string | null {
   if (value === '/developers') return value;
+  const prefix = '/developers?organization_id=';
+  if (value?.startsWith(prefix)) return isDeveloperOrganizationId(value.slice(prefix.length)) ? value : null;
   if (!value?.startsWith('/connect/authorize?') || value.includes('#') || value.length > 2100) return null;
   const parameters = new URLSearchParams(value.slice('/connect/authorize?'.length));
   if (!isDeveloperClientId(parameters.get('client_id') ?? '')) return null;

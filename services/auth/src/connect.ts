@@ -23,7 +23,7 @@ import type { KindConsentWriter } from './kind-consent.ts';
 import type { createSigner } from './signing.ts';
 import { readOAuthForm } from './issuer.ts';
 import { readNativeAccountIdentity } from './account-identity.ts';
-import { connectClient, refused } from './developer-apps.ts';
+import { connectClient, refused, type Publisher } from './developer-apps.ts';
 
 type Viewer = { id: string; proof: SessionProof };
 type Ports = {
@@ -32,6 +32,7 @@ type Ports = {
   secret: string;
   writer: KindConsentWriter;
   readProfile: ConnectProfileReader;
+  publisher: Publisher;
   signer: Pick<Awaited<ReturnType<typeof createSigner>>, 'signProtocol'>;
   current(accountId: string, epoch?: number): Promise<void>;
   withIssuance<T>(clientId: string, action: () => Promise<T>): Promise<T>;
@@ -192,7 +193,7 @@ export function createConnect(ports: Ports) {
         }
         try {
           await liveSession(db, grant);
-          if (allow) await connectClient(db, client, account);
+          if (allow) await connectClient(db, client, account, ports.publisher);
         } catch (error) {
           if (
             error &&
@@ -231,10 +232,9 @@ export function createConnect(ports: Ports) {
     const { client, account } = grant;
     return ports.withIssuance(client, () =>
       ports.withConsent(account, client, async (db) => {
-        const app = await connectClient(db, client, account);
+        const app = await connectClient(db, client, account, ports.publisher);
         const state = await consent(db, account, client);
         if (!state.granted || state.pending || state.revision !== grant.revision) refused(403);
-        await ports.current(app.owner);
         const { authTime, seed } = await liveSession(db, grant);
         // The account seed survives key rotation and is erased with the native user.
         const sub = createHmac('sha256', seed)
@@ -282,7 +282,8 @@ export function createConnect(ports: Ports) {
     },
     async disconnect(viewer: Viewer, client: string) {
       const account = viewer.proof.account_id;
-      await connectClient(database, client, account);
+      // A former tester may still withdraw their own grant after leaving.
+      if (!isDeveloperClientId(client)) refused();
       const state = await consent(database, account, client);
       if (state.pending) refused(409);
       if (state.granted) await change(selected(viewer, client, state.revision), false);
@@ -293,9 +294,8 @@ export function createConnect(ports: Ports) {
       const request = authorization(body.query);
       const { client, redirect, nonce, state } = request;
       const account = viewer.proof.account_id;
-      const app = await connectClient(database, client, account);
+      const app = await connectClient(database, client, account, ports.publisher);
       if (app.redirect_uri !== redirect || request.claims.some((name) => !app.claims.includes(name))) refused();
-      await ports.current(app.owner);
       const before = await consent(database, account, client);
       if (before.pending) refused(409);
       const reviewed = selected(viewer, client, before.revision);
@@ -306,6 +306,7 @@ export function createConnect(ports: Ports) {
           reviewed,
           request,
           app.name,
+          app.organization,
           app.status,
           publication,
           app.claims,
@@ -323,6 +324,7 @@ export function createConnect(ports: Ports) {
         return {
           client_id: client,
           name: app.name,
+          organization: app.organization,
           redirect_uri: redirect,
           email,
           claims,
@@ -360,6 +362,8 @@ export function createConnect(ports: Ports) {
         if (
           latest.redirect_uri !== redirect ||
           latest.status !== app.status ||
+          latest.organization?.organization_id !== app.organization?.organization_id ||
+          latest.organization?.handle !== app.organization?.handle ||
           JSON.stringify(latest.publication) !== JSON.stringify(app.publication) ||
           JSON.stringify(latest.claims) !== JSON.stringify(app.claims)
         )

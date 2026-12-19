@@ -1,3 +1,4 @@
+import { validDeveloperOrganization } from '@rezics/auth-contract';
 import type { Pool } from 'pg';
 import { authoritativeTimeValue, type AuthoritativeTime } from '../command/command.ts';
 import { readPartition } from '../partition/partition.ts';
@@ -92,10 +93,20 @@ export async function readManagedAuthActions(
     if (admitted && target) {
       if (target.kind === 'organization') {
         const role = await readOrganizationRole(client, target.route, targetId, actor.accountId, at);
-        observed.push(role);
+        observed.push(role, target.handle);
         if (role) {
           entry('auth.organization.membership', 'membership', targetId);
           entry('auth.organization.delete', 'delete', targetId);
+          if (
+            role === 'owner' &&
+            actor.requestedBy === null &&
+            validDeveloperOrganization({ organization_id: targetId, handle: target.handle })
+          )
+            entries.push({
+              operationId: 'auth.organization.apps',
+              action: 'account:manage',
+              resource: { route: target.route, id: targetId },
+            });
         }
       } else if (targetId === actor.accountId && target.operatorAccountId === null) {
         entry('auth.account.rename', 'rename', targetId);

@@ -3,6 +3,7 @@ import {
   developerPlatforms,
   developerPublication,
   isDeveloperClientId,
+  isDeveloperOrganizationId,
   registrationAccountId,
   validDeveloperName,
   validDeveloperClaims,
@@ -33,10 +34,11 @@ type Command =
 function snapshot(value: unknown): ReviewClient {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid;
   const row = value as Record<string, unknown>;
-  const { owner, app_id, client_id, submission_id, name, redirect_uri, status, feedback, claims } = row;
+  const { owner, owner_kind, app_id, client_id, submission_id, name, redirect_uri, status, feedback, claims } = row;
   const platform = developerPlatforms.find((item) => item === row.platform);
   if (
     !registrationAccountId(owner) ||
+    (owner_kind !== 'actor' && (owner_kind !== 'organization' || !isDeveloperOrganizationId(owner))) ||
     /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(owner) ||
     typeof app_id !== 'string' ||
     !uuid.test(app_id) ||
@@ -57,6 +59,7 @@ function snapshot(value: unknown): ReviewClient {
   if (!publication) throw invalid;
   return {
     owner,
+    owner_kind,
     app_id,
     client_id,
     submission_id,
