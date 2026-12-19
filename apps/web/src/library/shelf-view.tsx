@@ -30,6 +30,7 @@ import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { subjectHref } from '../subject/subject-href';
 import { libraryEntryStateWrite, type LibraryEntryStateRead, type PersonalLibraryEntry } from './entries-read';
+import { libraryEntryTitle } from './entry-title';
 import { coverSubject } from './subject-row';
 import { displayLibraryTitle } from './title';
 import { progressView } from './progress-label';
@@ -123,6 +124,7 @@ function coverOf(entry: PersonalLibraryEntry) {
 type Controls = ReturnType<typeof useShelfRows> & {
   locale: string;
   hydrated: boolean;
+  managementAdmitted: boolean;
   correctionAvailable: boolean;
   sort?: ShelfSort;
   filterSort?: ShelfSort;
@@ -200,6 +202,20 @@ function EntryMenu({
       onSelect: () => void controls.retryState(entry.subjectId),
     });
   }
+  if (entry.subject && controls.managementAdmitted) {
+    entries.push({
+      type: 'item',
+      label: libraryEntryTitle(entry.subject.type, controls.locale),
+      onSelect: () => {
+        if (!controls.isCurrent()) return;
+        void navigate({
+          to: '/library/entries/$subjectId',
+          params: { subjectId: entry.subjectId },
+          state: { libraryShelfReturn: true },
+        });
+      },
+    });
+  }
   if (subjectId) {
     entries.push({
       type: 'item',
@@ -243,6 +259,7 @@ function EntryMenu({
   return (
     <ItemMenu
       entries={entries}
+      closeOnNavigation
       title={title}
       backLabel={m.library_menu_back()}
       {...(triggerSlot !== undefined ? { triggerSlot } : {})}
@@ -801,6 +818,7 @@ type ShelfEntriesProps = {
 
 export function ShelfEntries(props: ShelfEntriesProps) {
   const session = useSession();
+  const entryAdmitted = useOperation('library_entry.get');
   const location = useLocation();
   // Display preferences cannot change the loaded population. The actual composition owns viewer/source
   // retirement; its authoritative refreshes reconcile rows without replacing an unresolved command.
@@ -857,6 +875,7 @@ export function ShelfEntries(props: ShelfEntriesProps) {
     <ShelfEntriesPage
       key={source.generation}
       {...props}
+      managementAdmitted={session.state === 'signed-in' && entryAdmitted}
       entries={pageEntries}
       population={pageEntries}
       readingOrigin={source}
@@ -869,6 +888,7 @@ export function ShelfEntries(props: ShelfEntriesProps) {
 
 function ShelfEntriesPage({
   entries,
+  managementAdmitted,
   locale,
   layout,
   size,
@@ -888,6 +908,7 @@ function ShelfEntriesPage({
   scoreQuestion,
   viewerFacts,
 }: ShelfEntriesProps & {
+  managementAdmitted: boolean;
   mutationLease: ShelfMutationLease;
   onBulkRemovalLanded: (targets: readonly ShelfRemovalIdentity[]) => void;
   population: readonly PersonalLibraryEntry[];
@@ -907,6 +928,7 @@ function ShelfEntriesPage({
   const correctionAccess = useSelectedEntryCorrectionAccess();
   const controls: Controls = {
     ...shelfRows,
+    managementAdmitted,
     correctionAvailable: !!refreshEntries && correctionAccess && shelfRows.writeAdmitted,
     locale,
     hydrated,

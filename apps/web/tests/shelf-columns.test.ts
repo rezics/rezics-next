@@ -89,7 +89,7 @@ test('a reader chooses personal Library table columns on the actual page and ret
   const { sessionQuery } = await import('../src/session/query');
   const { QueryClient } = await import('@tanstack/react-query');
   const { shelfApplication } = await import('./helpers/shelf-application');
-  const { createMemoryHistory, createRootRouteWithContext, createRouter, RouterProvider } =
+  const { createMemoryHistory, createRootRouteWithContext, createRoute, createRouter, RouterProvider } =
     await import('@tanstack/react-router');
   const { createRoot } = await import('react-dom/client');
   const options = libraryStateOptions(definitions.release as never, 'schema:Book', 'en');
@@ -165,7 +165,12 @@ test('a reader chooses personal Library table columns on the actual page and ret
   const application = shelfApplication(client, admitted);
   const routeRoot = createRootRouteWithContext<{ queryClient: InstanceType<typeof QueryClient> }>()();
   const libraryRoute = Route.update({ id: '/library/', path: '/library', getParentRoute: () => routeRoot } as never);
-  const routeTree = routeRoot.addChildren([libraryRoute]);
+  const entryRoute = createRoute({
+    getParentRoute: () => routeRoot,
+    path: '/library/entries/$subjectId',
+    component: () => null,
+  });
+  const routeTree = routeRoot.addChildren([libraryRoute, entryRoute]);
   const makeRouter = (url: string) =>
     createRouter({
       routeTree,
@@ -249,19 +254,28 @@ test('a reader chooses personal Library table columns on the actual page and ret
     expect(headers()).toEqual([m.library_column_title(), m.library_column_status()]);
     expect(reads()).toHaveLength(1);
     expect(requests).toHaveLength(initialRequests);
-    const action = button(m.library_entry_actions({ title: 'A private library entry' }), table());
-    await click(action);
-    expect(window.document.querySelector('[role="menu"]')!.textContent).toContain(m.library_menu_status());
-    expect(window.document.querySelector('[role="menu"]')!.textContent).toContain(m.library_remove_from_library());
+    await click(button(m.library_entry_actions({ title: m.library_subject_unavailable() }), table()));
+    const hiddenMenu = document.querySelector('[role="menu"]')!;
+    expect(hiddenMenu.textContent).toContain(m.library_remove_from_library());
+    expect(hiddenMenu.textContent).not.toContain(m.library_entry_management_generic());
     await close();
-    expect(button(m.library_entry_actions({ title: m.library_subject_unavailable() }), table())).toBeDefined();
     // The existing form still carries the exact native incarnation and key.
     const remove = host.querySelector('noscript form')!;
     expect(remove.querySelector<HTMLInputElement>('[name="incarnationId"]')!.value).toBe(id(901));
     expect(remove.querySelector<HTMLInputElement>('[name="idempotencyKey"]')!.value).toMatch(/^[0-9a-f-]{36}$/);
     expect(remove.querySelector<HTMLInputElement>('[name="returnTo"]')!.value).toContain('columns=title%2Cstatus');
-    // A new router/document reads the same native page and reconstructs the chosen display from its URL.
     const retained = router.state.location.href;
+    await click(button(m.library_entry_actions({ title: 'A private library entry' }), table()));
+    const menu = document.querySelector('[role="menu"]')!;
+    expect(menu.textContent).toContain(m.library_menu_status());
+    expect(menu.textContent).toContain(m.library_remove_from_library());
+    const manage = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+      (item) => item.textContent === m.library_entry_management_reading(),
+    )!;
+    await click(manage);
+    expect(router.state.location.href).toBe(`/library/entries/${id(1)}`);
+    expect(router.state.location.state).toMatchObject({ libraryShelfReturn: true });
+    // A new router/document reads the same native page and reconstructs the chosen display from its URL.
     await act(async () => root.unmount());
     router = makeRouter(retained);
     root = createRoot(host);
