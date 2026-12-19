@@ -27,7 +27,8 @@ export async function canCiteIntroduction(
         post.subjectIds.includes(subject)
       );
     };
-    return (await disclosed(context)) && disclosed({ actor: { kind: 'anonymous' }, deadline: context.deadline });
+    if (!(await disclosed(context))) return false;
+    return await disclosed({ actor: { kind: 'anonymous' }, deadline: context.deadline });
   } catch (error) {
     if (error instanceof ContentNotFoundError) return false;
     throw error;
