@@ -345,8 +345,8 @@ nativeTest(
     await openInbox(alicePage);
     const watchRow = alicePage.locator(`[data-notice-id="${watchNotice.id}"]`);
     await watchRow.waitFor();
-    await watchRow.getByRole('button', { name: 'Mark this notification as read' }).click();
-    await browserExpect(watchRow).toContainText('This notification was marked as read.');
+    await watchRow.getByRole('button', { name: 'Mark as read' }).click();
+    await browserExpect(watchRow).toContainText('Marked as read');
     expect((await fixture.readInbox(aliceId, 'alice')).items.find(({ id }) => id === watchNotice.id)?.unread).toBe(
       false,
     );
@@ -366,17 +366,17 @@ nativeTest(
       }
       await route.continue();
     };
-    const retryMark = replyRow.getByRole('button', { name: 'Retry marking this notification as read', exact: true });
+    const retryMark = replyRow.getByRole('button', { name: 'Retry marking as read', exact: true });
     await alicePage.route('**/_serverFn/**', dropFirstMark);
     try {
-      await replyRow.getByRole('button', { name: 'Mark this notification as read', exact: true }).click();
+      await replyRow.getByRole('button', { name: 'Mark as read', exact: true }).click();
       await retryMark.waitFor();
     } finally {
       await alicePage.unroute('**/_serverFn/**', dropFirstMark);
     }
     expect(droppedMark).toBe(true);
     await retryMark.click();
-    await browserExpect(replyRow).toContainText('This notification was marked as read.');
+    await browserExpect(replyRow).toContainText('Marked as read');
     await stack.refreshKernelRequests();
     const chosenCommand = `/v1/accounts/${aliceId}/notifications/${replyNotice.id}:markSeen`;
     const attempts = stack

@@ -1,3 +1,5 @@
+import { Settings2 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { notificationPreferenceHref, type NotificationPreferenceKind } from '../settings/notification-target';
 import type { InboxNotice } from './inbox-decode';
@@ -58,21 +60,26 @@ export function inboxNoticeReason(
   }
 }
 
-export function InboxNoticeReason({ reason }: { reason: NoticeReason }) {
+export function InboxNoticeReason({ reason, children }: { reason: NoticeReason; children?: ReactNode }) {
   return (
-    <>
+    <div className="min-w-0 wrap-anywhere">
       <p>{reason.text}</p>
-      {reason.preference ? (
-        <a
-          href={reason.preference.href}
-          data-inbox-notice-preference=""
-          className="ui-control-sm inline-flex items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <span>
-            {m.inbox_notification_preferences()} · {reason.preference.label}
-          </span>
-        </a>
+      {reason.preference || children ? (
+        <div className="mt-1 flex min-w-0 flex-wrap items-start gap-x-3 text-foreground">
+          {reason.preference ? (
+            <a
+              href={reason.preference.href}
+              data-inbox-notice-preference=""
+              aria-label={`${m.inbox_notification_preferences()} · ${reason.preference.label}`}
+              className="inline-flex min-h-11 min-w-11 max-w-full items-center gap-1.5 rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Settings2 aria-hidden="true" className="size-4 shrink-0" />
+              <span className="min-w-0">{reason.preference.label}</span>
+            </a>
+          ) : null}
+          {children}
+        </div>
       ) : null}
-    </>
+    </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { forInboxViewer, type InboxViewer } from './inbox-viewer';
@@ -21,17 +22,18 @@ export function ConversationMute({
 }: MuteTarget & { expanded: boolean; onToggle: () => void }) {
   const id = useId();
   return (
-    <div className="min-w-0 max-w-full space-y-2">
+    <div className={expanded ? 'w-full min-w-0 space-y-2' : 'min-w-0 max-w-full'}>
       <Button
         type="button"
         variant="ghost"
         size="sm"
-        className="ui-control-sm"
+        className="ui-control-sm min-h-11 px-1"
         aria-expanded={expanded}
         aria-controls={expanded ? id : undefined}
         onClick={onToggle}
       >
         {m.inbox_conversation_mute_options()}
+        <ChevronDown aria-hidden="true" className={expanded ? 'rotate-180' : undefined} />
       </Button>
       {expanded ? (
         <div id={id}>

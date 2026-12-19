@@ -429,7 +429,7 @@ export function NotificationsCard({
                       </Field>
                     </FieldLabel>
                     {linked ? (
-                      <div className="space-y-1 px-4 py-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
                         {showRecovery ? (
                           <Button
                             type="button"
@@ -755,26 +755,28 @@ export function NotificationsCard({
               </AlertDescription>
             </Alert>
           ) : null}
-          {!state.pending && !needsReload && !readFailed ? (
-            <Button
-              className={preferenceActionClassName}
-              type="button"
-              variant="ghost"
-              disabled={readWaiting || !hydrated || busy}
-              aria-describedby={waitDescription}
-              data-notification-focus="reload"
-              onClick={(event) => runFocusAction('reload', event, () => editor.reload())}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-t pt-2">
+            {!state.pending && !needsReload && !readFailed ? (
+              <Button
+                className={preferenceActionClassName}
+                type="button"
+                variant="ghost"
+                disabled={readWaiting || !hydrated || busy}
+                aria-describedby={waitDescription}
+                data-notification-focus="reload"
+                onClick={(event) => runFocusAction('reload', event, () => editor.reload())}
+              >
+                {m.settings_reload()}
+              </Button>
+            ) : null}
+            <a
+              href="#watches"
+              onClick={onOpenWatches}
+              className="ui-control inline-flex min-h-11 items-center rounded-sm text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
             >
-              {m.settings_reload()}
-            </Button>
-          ) : null}
-          <a
-            href="#watches"
-            onClick={onOpenWatches}
-            className="inline-flex ui-control items-center text-sm underline underline-offset-4"
-          >
-            {m.settings_notifications_watches_destination()}
-          </a>
+              {m.settings_notifications_watches_destination()}
+            </a>
+          </div>
           {compulsory.length > 0 ? (
             <aside
               className="space-y-2 text-sm text-muted-foreground"
