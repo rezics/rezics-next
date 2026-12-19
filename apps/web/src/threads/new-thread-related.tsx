@@ -119,20 +119,22 @@ function ComparisonPanel({ placeId, title, subjectIds, focusTitle }: Comparison)
 
   return (
     <div className="min-w-0 space-y-2 text-sm">
-      <p id={hint} className="text-muted-foreground">
-        {m.thread_related_hint()}
-      </p>
-      <Button
-        type="button"
-        variant="outline"
-        className="ui-control"
-        aria-describedby={hint}
-        aria-disabled={result === 'loading'}
-        onClick={check}
-      >
-        {result === 'failed' ? m.board_directory_retry() : m.thread_related_check()}
-      </Button>
-      <div role="status">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <Button
+          type="button"
+          variant="outline"
+          className="ui-control"
+          aria-describedby={hint}
+          aria-disabled={result === 'loading'}
+          onClick={check}
+        >
+          {result === 'failed' ? m.board_directory_retry() : m.thread_related_check()}
+        </Button>
+        <p id={hint} className="min-w-0 flex-1 basis-64 text-muted-foreground">
+          {m.thread_related_hint()}
+        </p>
+      </div>
+      <div role="status" className="empty:hidden">
         {result === 'loading' ? m.candidate_loading() : null}
         {result === 'failed' ? m.rw_discussion_unavailable() : null}
         {Array.isArray(result) ? (result.length ? m.thread_related_results() : m.thread_related_empty()) : null}

@@ -75,6 +75,11 @@ reads.
 
 Decision: The expanded reader stays in page flow on phones and uses a bounded side panel beside writing on desktop.
 
+Keep the title and body together. The optional related discussion check follows the Subject and poll controls
+so typing a title leaves the editor in place. A discussion writer can visit Drafts from the header through the
+same departure guard. The account draft choice stays beside Send and changes it to Save private draft.
+Polls and account draft saving remain mutually exclusive. Browser recovery stays separate.
+
 An author can check for related discussions before publishing an ordinary discussion or question. This
 explicit request supplies only the publication place ID and reads one anonymous Active window of up to twenty
 openings and five pins. The browser compares the draft title and selected Subjects locally and shows up to four
