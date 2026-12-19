@@ -1,0 +1,161 @@
+import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Input } from '@rezics/ui/shadcn/input';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { ErrorAlert } from './alert';
+import { AuthButton } from './button';
+import { platforms, redirectUri, validName, type Change, type Client, type Platform } from './developer-apps';
+import { developerMessages } from './developer-messages';
+import { m } from './paraglide/messages.js';
+
+export function RegistrationForm({
+  app,
+  clients,
+  busy,
+  invalid,
+  submit,
+  cancel,
+}: {
+  app: Client | undefined;
+  clients: Client[];
+  busy: boolean;
+  invalid: boolean;
+  submit: (change: Change) => void;
+  cancel: () => void;
+}) {
+  const t = developerMessages();
+  const id = useId();
+  const nameField = useRef<HTMLInputElement>(null);
+  const uriField = useRef<HTMLInputElement>(null);
+  const platformButton = useRef<HTMLButtonElement>(null);
+  const [platform, setPlatform] = useState<Platform>('web');
+  const [issue, setIssue] = useState<'nameError' | 'nameTaken' | 'uriError' | 'uriTaken'>();
+  const nameIssue = issue === 'nameError' || issue === 'nameTaken';
+  const uriIssue = issue === 'uriError' || issue === 'uriTaken';
+
+  useLayoutEffect(() => {
+    const name = nameField.current;
+    const uri = uriField.current;
+    (name ?? platformButton.current)?.focus();
+    return () => {
+      if (name) name.value = '';
+      if (uri) uri.value = '';
+    };
+  }, []);
+
+  function register(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const name = app?.name ?? nameField.current?.value.trim() ?? '';
+    const active = clients.filter((row) => row.status !== 'retired');
+    const duplicateName = !app && active.some((row) => row.name === name);
+    if (!validName(name) || duplicateName) {
+      setIssue(duplicateName ? 'nameTaken' : 'nameError');
+      nameField.current?.focus();
+      return;
+    }
+    const redirect_uri = redirectUri(uriField.current?.value.trim() ?? '');
+    const duplicateUri = active.some((row) => row.app_id === app?.app_id && row.redirect_uri === redirect_uri);
+    if (!redirect_uri || duplicateUri) {
+      setIssue(duplicateUri ? 'uriTaken' : 'uriError');
+      uriField.current?.focus();
+      return;
+    }
+    setIssue(undefined);
+    submit({ action: 'create', name, platform, redirect_uri, ...(app && { app_id: app.app_id }) });
+  }
+
+  const options = platforms.map((value) => ({ value, label: t[value] }));
+  return (
+    <form method="post" autoComplete="off" noValidate onSubmit={register} aria-busy={busy}>
+      <FormSection
+        title={app ? t.add : t.newApp}
+        headingLevel={app ? 4 : 3}
+        description={t.testingOnly}
+        className="rounded-2xl bg-muted/50 p-4 sm:p-5"
+      >
+        <FormFields>
+          {app ? null : (
+            <Field className="gap-2">
+              <FieldLabel htmlFor={id + '-name'}>{t.name}</FieldLabel>
+              <Input
+                ref={nameField}
+                id={id + '-name'}
+                name="name"
+                maxLength={80}
+                readOnly={busy}
+                required
+                aria-invalid={nameIssue}
+                aria-describedby={nameIssue ? id + '-name-error' : undefined}
+                onChange={() => {
+                  if (nameIssue) setIssue(undefined);
+                }}
+              />
+              {nameIssue ? <FieldError id={id + '-name-error'}>{t[issue]}</FieldError> : null}
+            </Field>
+          )}
+          <Field className="gap-2">
+            <FieldLabel htmlFor={id + '-platform'}>{t.platform}</FieldLabel>
+            <Select<Platform>
+              name="platform"
+              value={platform}
+              disabled={busy}
+              items={options}
+              onValueChange={(value) => {
+                if (value) setPlatform(value);
+              }}
+              required
+            >
+              <SelectTrigger id={id + '-platform'} ref={platformButton} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {options.map(({ value, label }) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field className="gap-2 sm:col-span-2">
+            <FieldLabel htmlFor={id + '-uri'}>{t.redirect}</FieldLabel>
+            <Input
+              ref={uriField}
+              id={id + '-uri'}
+              name="redirect_uri"
+              type="url"
+              dir="ltr"
+              placeholder="https://example.com/callback"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={512}
+              readOnly={busy}
+              required
+              aria-invalid={uriIssue}
+              aria-describedby={id + '-hint' + (uriIssue ? ' ' + id + '-uri-error' : '')}
+              onChange={() => {
+                if (uriIssue) setIssue(undefined);
+              }}
+            />
+            <FieldDescription id={id + '-hint'}>{t.redirectHint}</FieldDescription>
+            {uriIssue ? <FieldError id={id + '-uri-error'}>{t[issue]}</FieldError> : null}
+          </Field>
+        </FormFields>
+        {invalid ? <ErrorAlert>{t.invalid}</ErrorAlert> : null}
+        <FormActions>
+          <AuthButton type="submit" disabled={busy} aria-busy={busy}>
+            {app ? t.register : t.create}
+          </AuthButton>
+          <AuthButton variant="ghost" disabled={busy} onClick={cancel}>
+            {m.auth_inventory_cancel()}
+          </AuthButton>
+        </FormActions>
+      </FormSection>
+    </form>
+  );
+}

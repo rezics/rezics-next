@@ -1,0 +1,356 @@
+import { EmptyState } from '@rezics/ui/empty-state';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Badge } from '@rezics/ui/shadcn/badge';
+import { Item, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
+import { Skeleton } from '@rezics/ui/shadcn/skeleton';
+import {
+  AppWindow,
+  ArrowLeft,
+  Check,
+  CircleCheck,
+  Clock,
+  Copy,
+  FlaskConical,
+  Globe,
+  LockKeyhole,
+  Monitor,
+  Plus,
+  RefreshCw,
+  Smartphone,
+} from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { AuthActions, authFocusClass, AuthNotice } from './auth-task-view';
+import { AuthButton, authLinkClass } from './button';
+import { clientLimit, developerRequest, type Client } from './developer-apps';
+import { DeveloperGuide } from './developer-guide';
+import { developerMessages } from './developer-messages';
+import { RegistrationForm } from './developer-registration';
+import { useDeveloperSession } from './developer-session';
+import { AuthPage } from './frame';
+import { useInterfaceLocale } from './locale-observation';
+import { m } from './paraglide/messages.js';
+import './developer-console.css';
+
+type Session = ReturnType<typeof useDeveloperSession>;
+const login = '/login?return_to=%2Fdevelopers';
+
+export function DeveloperConsole({ request = developerRequest }: { request?: typeof developerRequest }) {
+  const t = developerMessages(useInterfaceLocale());
+  const session = useDeveloperSession(request);
+  const { page } = session;
+  return (
+    <AuthPage heading={m.auth_home_developers()}>
+      <div className="developer-console">
+        <nav className="flex flex-wrap justify-between gap-2 text-sm font-medium">
+          <a className={authFocusClass + ' inline-flex items-center gap-2 hover:underline'} href="/">
+            <ArrowLeft aria-hidden="true" size={16} />
+            {m.auth_security_rezics_account()}
+          </a>
+          <a className={authFocusClass + ' developer-guide-link underline underline-offset-4'} href="#guide">
+            {t.guide}
+          </a>
+        </nav>
+        <div className="developer-workspace">
+          <div className="grid gap-5">
+            {session.uncertain ? (
+              <AuthNotice role="alert" className="gap-2">
+                <p>{t.unknown}</p>
+                <AuthButton variant="outline" size="sm" className="justify-self-start" onClick={session.dismiss}>
+                  {m.auth_security_target_return_dismiss()}
+                </AuthButton>
+              </AuthNotice>
+            ) : null}
+            {page.kind === 'loading' ? (
+              <div className="grid gap-4" role="status">
+                <p className="text-sm text-muted-foreground">{m.auth_inventory_loading()}</p>
+                <Skeleton className="h-10 w-1/2" />
+                <Skeleton className="h-28 w-full" />
+              </div>
+            ) : page.kind === 'ready' ? (
+              <AppList key={page.inventory.account_id} session={session} />
+            ) : (
+              <EmptyState
+                role={page.kind === 'signedOut' ? 'status' : 'alert'}
+                icon={page.kind === 'signedOut' || page.kind === 'denied' ? <LockKeyhole /> : <AppWindow />}
+                title={page.kind === 'limited' ? m.auth_failure_rate_limited() : t[page.kind]}
+                actions={
+                  page.kind === 'signedOut' ? (
+                    <a className={authLinkClass('default')} href={login}>
+                      {m.auth_home_sign_in()}
+                    </a>
+                  ) : page.kind === 'denied' ? (
+                    <a className={authLinkClass('default')} href={login + '&prompt=select_account'}>
+                      {m.auth_login_switch_account()}
+                    </a>
+                  ) : (
+                    <AuthButton onClick={session.reload}>
+                      <RefreshCw aria-hidden="true" size={16} />
+                      {m.auth_inventory_reload()}
+                    </AuthButton>
+                  )
+                }
+              />
+            )}
+          </div>
+          <DeveloperGuide />
+        </div>
+      </div>
+    </AuthPage>
+  );
+}
+
+function AppList({ session }: { session: Session }) {
+  const { page, edit, submit, cancel, reload } = session;
+  if (page.kind !== 'ready') return null;
+  const t = developerMessages();
+  const { apps, account_id } = page.inventory;
+  const { editor, busy = false, invalid = false } = page;
+  const disabled = busy || !!editor;
+  const full = apps.length >= clientLimit;
+  const groups = Map.groupBy(apps, (client) => client.app_id);
+  const form =
+    editor?.action === 'create' ? (
+      <RegistrationForm app={editor.app} clients={apps} busy={busy} invalid={invalid} submit={submit} cancel={cancel} />
+    ) : null;
+
+  return (
+    <section aria-labelledby="developer-clients" className="grid gap-5" aria-busy={busy}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+        <div>
+          <h2
+            id="developer-clients"
+            className="flex flex-wrap items-baseline gap-2 text-xl font-semibold tracking-tight"
+          >
+            {t.clients}
+            <span className="text-sm font-medium text-muted-foreground tabular-nums">
+              {apps.length} / {clientLimit}
+            </span>
+          </h2>
+          <details className="text-sm text-muted-foreground">
+            <NativeDisclosureSummary className="auth-disclosure">{m.auth_home_account_id()}</NativeDisclosureSummary>
+            <code dir="ltr" className="select-all">
+              {account_id}
+            </code>
+          </details>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <AuthButton
+            variant="ghost"
+            size="icon"
+            className="ui-touch-target"
+            disabled={disabled}
+            aria-label={m.auth_inventory_reload()}
+            title={m.auth_inventory_reload()}
+            aria-busy={busy && !editor}
+            onClick={reload}
+          >
+            {busy && !editor ? null : <RefreshCw size={16} aria-hidden="true" />}
+          </AuthButton>
+          {!full ? (
+            <AuthButton disabled={disabled} onClick={(event) => edit({ action: 'create' }, event.currentTarget)}>
+              <Plus size={16} aria-hidden="true" />
+              {t.newApp}
+            </AuthButton>
+          ) : null}
+        </div>
+      </div>
+      {full ? <AuthNotice>{t.limit}</AuthNotice> : null}
+      {editor?.action === 'create' && !editor.app ? form : null}
+      {!apps.length && !editor ? (
+        <EmptyState role="status" title={t.empty} description={t.emptyHelp} icon={<AppWindow />} />
+      ) : null}
+      {apps.some((client) => client.status === 'testing' || client.status === 'submitted') && !form ? (
+        <p className="text-sm text-muted-foreground">{t.testingOnly}</p>
+      ) : null}
+      {[...groups].map(([appId, clients]) => {
+        const app = clients[0]!;
+        return (
+          <section key={appId} className="grid gap-3" aria-label={app.name}>
+            <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/55 p-4">
+              <div className="grid flex-1 basis-56 gap-1">
+                <h3 className="text-lg font-semibold tracking-tight">
+                  <bdi>{app.name}</bdi>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {t.appId}{' '}
+                  <code dir="ltr" className="select-all">
+                    {appId}
+                  </code>
+                </p>
+              </div>
+              {!full && clients.some((client) => client.status !== 'retired') ? (
+                <AuthButton
+                  size="sm"
+                  variant="outline"
+                  disabled={disabled}
+                  aria-label={`${t.add} · ${app.name}`}
+                  onClick={(event) => edit({ action: 'create', app }, event.currentTarget)}
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  {t.add}
+                </AuthButton>
+              ) : null}
+            </header>
+            {editor?.action === 'create' && editor.app?.app_id === appId ? form : null}
+            <ItemGroup className="auth-inventory-rows" aria-label={app.name}>
+              {clients.map((client) => (
+                <ClientRow key={client.client_id} client={client} session={session} />
+              ))}
+            </ItemGroup>
+          </section>
+        );
+      })}
+    </section>
+  );
+}
+
+const platformIcon = { web: Globe, desktop: Monitor, mobile: Smartphone };
+const statusIcon = { testing: FlaskConical, submitted: Clock, published: CircleCheck, retired: LockKeyhole };
+
+function ClientRow({ client, session }: { client: Client; session: Session }) {
+  const id = useId();
+  const t = developerMessages();
+  const { page, submit, edit, cancel } = session;
+  const editor = page.kind === 'ready' ? page.editor : undefined;
+  const busy = page.kind === 'ready' && !!page.busy;
+  const changed = page.kind === 'ready' && page.changed?.client_id === client.client_id;
+  const confirmation = editor && editor.action !== 'create' && editor.client_id === client.client_id ? editor : null;
+  const outcome = useRef<HTMLParagraphElement>(null);
+  const warning = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (confirmation) warning.current?.focus();
+    else if (changed) outcome.current?.focus();
+  }, [confirmation, changed]);
+
+  const Platform = platformIcon[client.platform];
+  const Status = statusIcon[client.status];
+  const local = client.redirect_uri.startsWith('http:');
+  const disabled = !!editor || busy;
+  return (
+    <Item render={<li />} size="sm">
+      <ItemContent className="gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h4 id={id} className="flex items-center gap-2 font-semibold">
+            <Platform aria-hidden="true" size={16} />
+            {t[client.platform]}
+          </h4>
+          <Badge variant={client.status === 'published' ? 'default' : 'secondary'} className="h-auto min-h-5">
+            <Status aria-hidden="true" />
+            {t[client.status]}
+          </Badge>
+          {changed ? (
+            <p ref={outcome} tabIndex={-1} role="status" aria-describedby={id + '-client'} className={authFocusClass}>
+              {t.saved}
+            </p>
+          ) : null}
+        </div>
+        <dl className="grid gap-2">
+          <div className="grid gap-0.5">
+            <dt className="text-xs text-muted-foreground">{m.auth_owned_identifier()}</dt>
+            <dd className="flex flex-wrap items-center gap-2">
+              <code id={id + '-client'} dir="ltr" className="min-w-0 select-all">
+                {client.client_id}
+              </code>
+              <CopyIdentifier value={client.client_id} description={id + '-client'} />
+            </dd>
+          </div>
+          <div className="grid gap-0.5">
+            <dt className="text-xs text-muted-foreground">{t.redirect}</dt>
+            <dd dir="ltr">
+              <code className="select-all">{client.redirect_uri}</code>
+            </dd>
+          </div>
+        </dl>
+        {local && client.status !== 'retired' ? <p className="text-muted-foreground">{t.local}</p> : null}
+        {client.status !== 'retired' ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {client.status === 'testing' && !local ? (
+              <AuthButton
+                size="sm"
+                variant="outline"
+                disabled={disabled}
+                aria-describedby={id + '-client'}
+                onClick={(event) => edit({ action: 'submit', client_id: client.client_id }, event.currentTarget)}
+              >
+                {t.submit}
+              </AuthButton>
+            ) : null}
+            <AuthButton
+              size="sm"
+              variant="ghost"
+              disabled={disabled}
+              aria-describedby={id + '-client'}
+              onClick={(event) => edit({ action: 'retire', client_id: client.client_id }, event.currentTarget)}
+            >
+              {t.retire}
+            </AuthButton>
+          </div>
+        ) : null}
+        {confirmation ? (
+          <AuthNotice className="gap-3 p-4">
+            <p
+              ref={warning}
+              tabIndex={-1}
+              id={id + '-notice'}
+              className={authFocusClass}
+              aria-describedby={id + '-client'}
+            >
+              {confirmation.action === 'retire' ? t.retireNotice : t.publishNotice}
+            </p>
+            <AuthActions>
+              <AuthButton variant="outline" disabled={busy} onClick={cancel}>
+                {m.auth_inventory_cancel()}
+              </AuthButton>
+              <AuthButton
+                variant={confirmation.action === 'retire' ? 'destructive' : 'default'}
+                disabled={busy}
+                aria-busy={busy}
+                aria-describedby={id + '-notice ' + id + '-client'}
+                onClick={() => submit(confirmation)}
+              >
+                {t.confirm}
+              </AuthButton>
+            </AuthActions>
+          </AuthNotice>
+        ) : null}
+      </ItemContent>
+    </Item>
+  );
+}
+
+function CopyIdentifier({ value, description }: { value: string; description: string }) {
+  const [state, setState] = useState<'idle' | 'copying' | 'done' | 'failed'>('idle');
+  async function copy() {
+    setState('copying');
+    try {
+      await navigator.clipboard.writeText(value);
+      setState('done');
+    } catch {
+      setState('failed');
+    }
+  }
+  return (
+    <div className="grid max-w-36 justify-items-end text-xs">
+      <AuthButton
+        size="icon-sm"
+        className="ui-touch-target"
+        variant="ghost"
+        aria-label={m.auth_owned_copy()}
+        title={m.auth_owned_copy()}
+        aria-describedby={description}
+        disabled={state === 'copying'}
+        aria-busy={state === 'copying'}
+        onClick={copy}
+      >
+        {state === 'copying' ? null : state === 'done' ? (
+          <Check aria-hidden="true" size={16} />
+        ) : (
+          <Copy aria-hidden="true" size={16} />
+        )}
+      </AuthButton>
+      <span role="status" className={state === 'failed' ? 'text-right' : 'sr-only'}>
+        {state === 'failed' ? m.auth_owned_copy_failed() : state === 'done' ? m.auth_owned_copied() : ''}
+      </span>
+    </div>
+  );
+}
