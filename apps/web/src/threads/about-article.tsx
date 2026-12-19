@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { AboutPlacement } from '../about-post';
 import { m } from '../paraglide/messages.js';
@@ -8,17 +8,20 @@ import { useSession } from '../session/query';
 import { ExactRevisionCaller, readExactRevisionVisit, type ExactRevisionVisit } from './exact-revision-caller';
 import { exactRevisionHref } from './exact-revision-href';
 import { readExactRevision } from './exact-revision-read';
+import { historicalReaderSource } from './historical-reader-provenance';
 import { RevisionArticle } from './exact-revision-view';
 
 type Props = { selection: AboutPlacement; title: string | undefined; children?: ReactNode };
 
 export default function AboutArticle(props: Props) {
   const session = useSession();
+  const source = historicalReaderSource(useQueryClient());
+  const generation = useSyncExternalStore(source.subscribe, source.revision, source.revision);
   const locale = getLocale();
   if (session.state !== 'signed-in' && session.state !== 'signed-out') return props.children ?? null;
   return (
     <ArticleVisit
-      key={JSON.stringify([locale, session.state, session.subject])}
+      key={JSON.stringify([locale, session.state, session.subject, generation])}
       {...props}
       locale={locale}
       credentialMode={session.state === 'signed-in' ? 'session' : 'anonymous'}

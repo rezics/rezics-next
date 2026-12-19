@@ -264,6 +264,9 @@ export const Main: Story = {
     await waitFor(() => expect(canvasElement.querySelector('[data-slot="about-post"]')).toBeVisible(), {
       timeout: 15000,
     });
+    const invitation = await within(canvasElement).findByRole('link', { name: m.subject_community_review() });
+    await expect(invitation.closest('[data-slot="subject-ratings-and-reviews"]')).toBeVisible();
+    await expect(invitation).toHaveAttribute('href', expect.stringContaining('/review'));
     await expect(section.querySelector('a[href*="/requirements"]')).toBeNull();
   },
   parameters: {
@@ -445,7 +448,7 @@ export const PlayChannels: Story = {
     await expect(play).toHaveAttribute('href', 'https://play.north-quay.example/harbour');
     await expect(play).toHaveAttribute('target', '_blank');
     await expect(play).toHaveTextContent(m.game_reader_external_play());
-    await expect(page.getByRole('button', { name: m.offer_buy() })).toBeVisible();
+    await expect(await page.findByRole('button', { name: m.offer_buy() }, { timeout: 15000 })).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: m.game_play_channels() }));
     const menu = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
     await expect(menu.getByRole('link', { name: /play\.north-quay\.example/ })).toHaveAttribute(

@@ -8,12 +8,14 @@ import media from '../fixtures/game-gallery-media.json';
 import { authoredReadingPage } from './thread-reading-page';
 import { communityThread } from './subject-community';
 
-const image = gameId(2110);
+const articleImage = (index: number) => gameId(2110 + index);
 const articles = [
   {
     language: 'zh-Hant',
     title: '在兩次潮汐之間',
-    text: `上任的第一晚，伊歐娜在燈室裡找到三樣東西：一把借來的扳手、一張浸過海水的航海圖，還有一本停在上星期四的值班日誌。那天晚上，末班渡輪沒有靠岸。
+    text: (
+      image: string,
+    ) => `上任的第一晚，伊歐娜在燈室裡找到三樣東西：一把借來的扳手、一張浸過海水的航海圖，還有一本停在上星期四的值班日誌。那天晚上，末班渡輪沒有靠岸。
 
 ### 跟著海水走
 
@@ -28,7 +30,9 @@ const articles = [
   {
     language: 'zh-Hans',
     title: '在两次潮汐之间',
-    text: `上任的第一晚，伊欧娜在灯室里找到三样东西：一把借来的扳手、一张浸过海水的航海图，还有一本停在上星期四的值班日志。那天晚上，末班渡轮没有靠岸。
+    text: (
+      image: string,
+    ) => `上任的第一晚，伊欧娜在灯室里找到三样东西：一把借来的扳手、一张浸过海水的航海图，还有一本停在上星期四的值班日志。那天晚上，末班渡轮没有靠岸。
 
 ### 跟着海水走
 
@@ -43,7 +47,9 @@ const articles = [
   {
     language: 'en',
     title: 'Between two tides',
-    text: `On her first night on duty, Iona finds three things in the lamp room. A borrowed wrench, a salt-stained chart and a logbook that stops last Thursday. That was the night the last ferry failed to dock.
+    text: (
+      image: string,
+    ) => `On her first night on duty, Iona finds three things in the lamp room. A borrowed wrench, a salt-stained chart and a logbook that stops last Thursday. That was the night the last ferry failed to dock.
 
 ### Walk the tide line
 
@@ -56,17 +62,18 @@ At low tide, a flight of stone steps reaches all the way across the harbour. Fol
 Turn the lens to catch each of the beacons. Watch for the answering flashes across the bay, then compare their rhythm with the marks in the keeper’s log. If you would rather hear a story at the market first, go ahead. The tide will turn again.`,
   },
 ].map(({ language, title, text }, index) => {
+  const image = articleImage(index);
   const base = communityThread('discussion', false, game);
-  const post: ExactRevision = {
+  const post = {
     ...base.firstPost,
-    id: gameId(2120),
-    threadId: gameId(2130),
+    id: gameId(2120 + index),
+    threadId: gameId(2130 + index),
     revisionId: gameId(2140 + index),
     licence: 'CC0-1.0',
     sha256: String(index + 1).repeat(64),
     mediaIds: [image],
-    body: fromMarkdown(text),
-  };
+    body: fromMarkdown(text(image)),
+  } satisfies ExactRevision;
   const thread = { ...base, id: post.threadId, title, firstPost: post, licence: post.licence };
   const placement: AboutPlacement = {
     owner: { kind: 'subject', id: game.id, context: PAGE_GLOBAL_CONTEXT },
@@ -81,31 +88,34 @@ export function gameAbout(locale: string) {
   return (articles.find(({ placement }) => placement.language === locale) ?? articles[2]!).placement;
 }
 
-const { thread } = articles[0]!;
 export const routes: FakeRoute[] = [
-  ...articles.map(({ post }): FakeRoute => ({
-    method: 'GET',
-    path: `/v1/posts/${post.id}/revisions/${post.revisionId}`,
-    story: () => ({ status: 200, post }),
-  })),
-  { method: 'GET', path: `/v1/threads/${thread.id}`, story: () => ({ status: 200, thread }) },
-  {
-    method: 'GET',
-    path: `/v1/threads/${thread.id}/reading-page`,
-    story: () => ({ status: 200, __responseBody: authoredReadingPage(thread) }),
-  },
+  ...articles.flatMap(({ post, thread }): FakeRoute[] => [
+    {
+      method: 'GET',
+      path: `/v1/posts/${post.id}/revisions/${post.revisionId}`,
+      story: () => ({ status: 200, post }),
+    },
+    { method: 'GET', path: `/v1/threads/${thread.id}`, story: () => ({ status: 200, thread }) },
+    {
+      method: 'GET',
+      path: `/v1/threads/${thread.id}/reading-page`,
+      story: () => ({ status: 200, __responseBody: authoredReadingPage(thread) }),
+    },
+  ]),
   {
     method: 'POST',
     path: '/v1/media/presentations',
     story: async ({ request }) => {
       const { ids } = (await request.json()) as { ids?: string[] };
-      if (ids?.length !== 1 || ids[0] !== image) return;
+      if (ids?.length !== 1) return;
+      const article = articles.find(({ post }) => post.mediaIds[0] === ids[0]);
+      if (!article) return;
       return {
         status: 200,
         images: [
           {
-            id: image,
-            containerId: thread.id,
+            id: article.post.mediaIds[0]!,
+            containerId: article.thread.id,
             digest: media[2]!.digest,
             width: 960,
             height: 540,

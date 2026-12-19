@@ -5,7 +5,7 @@ import { ButtonGroup } from '@rezics/ui/shadcn/button-group';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { cn } from '@rezics/ui/utils';
-import { ChevronDown, Download, ExternalLink, Info, Play, Store } from 'lucide-react';
+import { Check, ChevronDown, Download, ExternalLink, Info, Play, Store } from 'lucide-react';
 import { useRef, type MouseEventHandler, type ReactNode, type Ref } from 'react';
 import { useFeatureSlots } from '../../../../shell/feature-slots';
 import { GameStoreContext, type PurchaseChannel } from '../../../../subject/purchase-channel';
@@ -352,7 +352,7 @@ function GameChannel({
           {first.ordinal && ' (' + first.ordinal + ')'}
         </bdi>
       </a>
-      {(links.length > 1 || first.sources.length > 0) && (
+      {(play || links.length > 1 || first.sources.length > 0) && (
         <Menu
           title={title}
           closeOnNavigation
@@ -377,7 +377,11 @@ function GameChannel({
                       {path}
                       {ordinal && ' (' + ordinal + ')'}
                     </bdi>
-                    <ExternalLink aria-hidden="true" className="size-4 shrink-0" />
+                    {id === first.id ? (
+                      <Check aria-hidden="true" className="size-4 shrink-0" />
+                    ) : (
+                      <ExternalLink aria-hidden="true" className="size-4 shrink-0" />
+                    )}
                   </a>
                   {sources.map((source) => (
                     <a

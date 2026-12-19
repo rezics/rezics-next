@@ -105,7 +105,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
-import { synopsisChoices } from './subject-summary-reading/model';
+import { selectedSummary, synopsisChoices } from './subject-summary-reading/model';
 import { defaultReader, type Reader } from '../../subject/reader';
 import type { RelationDefinition } from '../../subject/relations';
 import type { Related, Subject, Summary } from '../../subject/types';
@@ -1422,8 +1422,7 @@ export function SubjectPage({
   const vocabulary = read && subjectCatalogueTagDefinitions(read.subject, page.catalogue);
   const creativeWork = !!read && !!vocabulary && typeExtends(vocabulary, read.subject.type, 'schema:CreativeWork');
   const workVisit =
-    (readingOverview || (overview && !framed && !page.account && typeof reviewNode === 'string')) &&
-    read
+    (readingOverview || (overview && !framed && !page.account && typeof reviewNode === 'string')) && read
       ? {
           subjectId: read.subject.id,
           locale,
@@ -1800,7 +1799,7 @@ export function SubjectPage({
             readingLead
           ) : (
             <AboutPost owner={aboutOwner} title={m.game_reader_overview_title({}, { locale: locale as never })}>
-              {gameDescription?.text && read.subject.statements['schema:abstract']?.length ? (
+              {gameDescription?.text && selectedSummary(read.subject, locale, read.documents) ? (
                 <section data-slot="game-about" className="min-w-0 space-y-3">
                   <h2 className="text-2xl font-semibold">
                     {m.game_reader_overview_title({}, { locale: locale as never })}

@@ -167,7 +167,9 @@ export function GameContent({
     <section data-slot="game-content" className="min-w-0 space-y-4">
       {preview && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
-          <h2 className="text-2xl font-semibold">{m.subject_contents({}, o)}</h2>
+          {(!!options.length || !!extras.length) && (
+            <h2 className="text-2xl font-semibold">{m.subject_contents({}, o)}</h2>
+          )}
           {href && (
             <GameDestination href={href} className="min-h-9 gap-1 font-medium">
               {m.subject_view_all({ label: m.subject_contents({}, o) }, o)}
@@ -185,23 +187,39 @@ export function GameContent({
                 <li key={option.id} data-content-kind={option.kind} className="min-w-0 space-y-2.5 py-4 wrap-anywhere">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
                     <h4 className="min-w-0 text-base font-semibold" lang={title.lang ?? undefined}>
-                      {release ? (
-                        <a href={contextHref(subjectHref(release, locale).href, realm)} className={linkClass}>
-                          {title.text}
-                          <ChevronRight
-                            aria-hidden="true"
-                            className="ms-1 inline size-4 text-muted-foreground rtl:rotate-180"
-                          />
-                        </a>
-                      ) : (
-                        title.text
-                      )}
+                      {title.text}
                     </h4>
-                    {release?.platforms.map(({ id, language, label }) => (
-                      <span className="text-sm text-muted-foreground" key={id} lang={language ?? undefined}>
-                        {label}
-                      </span>
-                    ))}
+                    {release && (
+                      <ResourcePreview
+                        title={release.label}
+                        lang={release.language}
+                        subtitle={m.subject_releases({}, o)}
+                      >
+                        <a
+                          href={contextHref(subjectHref(release, locale).href, realm)}
+                          className={
+                            linkClass + ' inline-flex min-h-8 items-center gap-1 text-sm text-muted-foreground'
+                          }
+                        >
+                          {release.platforms.length ? (
+                            <>
+                              {release.platforms.map(({ id, language, label }) => (
+                                <span key={id} lang={language ?? undefined}>
+                                  {label}
+                                </span>
+                              ))}
+                              <span className="sr-only" lang={release.language}>
+                                {' '}
+                                {release.label}
+                              </span>
+                            </>
+                          ) : (
+                            <span lang={release.language}>{release.label}</span>
+                          )}
+                          <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
+                        </a>
+                      </ResourcePreview>
+                    )}
                     {option.price && <EditionPrice price={option.price} locale={locale} />}
                   </div>
                   <p className="text-sm leading-relaxed text-muted-foreground">
