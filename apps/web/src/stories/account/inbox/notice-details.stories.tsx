@@ -18,7 +18,7 @@ export const Reply: Story = {
     const view = within(canvasElement);
     await expect(await view.findByRole('heading', { level: 1, name: 'A useful update summary' })).toBeVisible();
     await expect(view.getByText('@momo')).toBeVisible();
-    await expect(view.getByRole('link', { name: m.inbox_notice_open_destination() })).toHaveAttribute(
+    await expect(view.getByRole('link', { name: m.inbox_notice_open_post() })).toHaveAttribute(
       'href',
       expect.stringContaining('#post-'),
     );
@@ -37,7 +37,7 @@ export const ReportOutcome: Story = {
     const view = within(canvasElement);
     await expect(await view.findByRole('heading', { level: 1, name: m.inbox_notice_report_actioned() })).toBeVisible();
     await expect(view.getByText(m.inbox_notice_target_unavailable())).toBeVisible();
-    await expect(view.getByRole('link', { name: m.inbox_notice_open_destination() })).toHaveAttribute(
+    await expect(view.getByRole('link', { name: m.inbox_notice_open_report() })).toHaveAttribute(
       'href',
       expect.stringContaining('/moderation/reports/'),
     );

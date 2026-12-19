@@ -67,7 +67,6 @@ function InboxStory({ fixture }: { fixture: string }) {
   return <PageStory visitor="Signed In" path={`/inbox?fixture=${fixture}`} />;
 }
 
-export const Empty: Story = { name: 'Empty', render: () => <InboxStory fixture="empty" />, play: emptyReady };
 export const Mixed: Story = {
   name: 'Mixed replies and moderation',
   render: () => <InboxStory fixture="mixed" />,
@@ -76,7 +75,11 @@ export const Mixed: Story = {
     const list = await inboxNoticeList(canvasElement);
     const row = noticeLink(list, 'A useful update summary').closest<HTMLElement>('[data-notice-id]')!;
     const entry = within(row);
-    await expect(entry.getByRole('link', { name: m.inbox_notice_detail_heading() })).toHaveAttribute(
+    const main = within(await inboxMain(canvasElement));
+    const bulk = main.getByRole('button', { name: m.inbox_triage_mark() });
+    await expect(bulk).toHaveAccessibleDescription(m.inbox_triage_mark_help());
+    await expect(main.queryByRole('button', { name: m.inbox_triage_mark_older() })).toBeNull();
+    await expect(entry.getByRole('link', { name: m.inbox_notice_detail_link() })).toHaveAttribute(
       'href',
       expect.stringContaining('/inbox/notice?noticeId='),
     );
@@ -96,10 +99,13 @@ export const Mixed: Story = {
     await expect(entry.getByRole('button', { name: m.inbox_conversation_mute_options() })).toBeVisible();
     await expect(entry.getByRole('button', { name: m.inbox_notice_mark_seen() })).toBeEnabled();
     await expect(row).toHaveAttribute('data-unread', 'true');
-    await expect(within(await inboxMain(canvasElement)).queryByRole('tab')).toBeNull();
     await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+    await userEvent.click(disclosure);
+    await expect(reason.open).toBe(false);
+    await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
   },
 };
+export const Empty: Story = { name: 'Empty', render: () => <InboxStory fixture="empty" />, play: emptyReady };
 export const NoUnread: Story = {
   name: 'No unread notices',
   tags: ['interaction'],
@@ -247,7 +253,7 @@ export const UnreadReturn: Story = {
     const first = list.querySelector<HTMLElement>('[data-unread="true"]')!;
     await userEvent.click(view.getByRole('button', { name: m.rwtriage_first() }));
     await expect(first).toHaveFocus();
-    const details = { name: m.inbox_notice_detail_heading() };
+    const details = { name: m.inbox_notice_detail_link() };
     await userEvent.click(within(first).getByRole('link', details));
     await view.findByRole('heading', { level: 1, name: 'A useful update summary' });
     const back = view.getByRole('link', { name: m.inbox_notice_back() });

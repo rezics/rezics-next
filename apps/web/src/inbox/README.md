@@ -223,7 +223,9 @@ Keep the applied choice and existing rows visible while the first page of a new 
 progress and preserve filter focus. Retained rows cannot authorize writes, discussion controls or links to a
 detail with the pending address. A failed filter replacement drops those rows. A denial retires the page.
 
-The title opens only the admitted destination. Notice details and Mark as read remain separate controls.
+The title opens only the admitted destination. Keep Details and Mark as read directly reachable beside the
+message and describe each with the row title. In Details, pair the summary with its current context. Name the
+destination from the admitted action, including report status when the underlying content is withheld.
 A grouped discussion exposes its title and loaded unread state on the disclosure itself. Delivery options
 explain the reason, link to the exact preference and offer discussion controls when admitted. Expanding the
 reason does not read mute state. Returning from Settings reopens the group and delivery options before focus.

@@ -51,6 +51,23 @@ export function inboxNoticeDetailHref(noticeId: string, { selection, kind, curso
   return localizeHref(`/inbox/notice?${query.toString()}`);
 }
 
+function destinationLabel(notice: NoticeInboxItem) {
+  switch (notice.actions.open?.kind) {
+    case 'thread_post':
+      return m.inbox_notice_open_post();
+    case 'thread':
+      return m.inbox_notice_open_discussion();
+    case 'report_outcome':
+      return m.inbox_notice_open_report();
+    case 'moderation_decision':
+      return m.inbox_notice_open_decision();
+    case 'subject':
+      return m.inbox_notice_open_subject();
+    default:
+      return m.inbox_notice_open_destination();
+  }
+}
+
 /** Present only the actor, current context and destination admitted with this native notice. */
 export function InboxNoticeDetailView({
   notice,
@@ -100,16 +117,26 @@ export function InboxNoticeDetailView({
           cursor={cursor}
           kind={kind}
         />
-        <article className="grid min-w-0 gap-5">
+        <article className="grid min-w-0 gap-4">
           <div className="min-w-0 wrap-anywhere">
             <header className="max-w-prose">
               <h1
                 id="inbox-notice-heading"
-                className="font-display text-2xl sm:text-3xl font-semibold tracking-tight wrap-anywhere"
+                className="font-display text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl"
               >
                 {summary}
               </h1>
-              <div className="mt-5 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
+              {context && context !== summary ? (
+                <p className="mt-1 leading-relaxed">
+                  <span className="sr-only">{m.inbox_notice_context()} </span>
+                  <bdi>{context}</bdi>
+                </p>
+              ) : !context && notice.target.state === 'withheld' ? (
+                <p role="status" className="mt-1 text-sm text-muted-foreground">
+                  {m.inbox_notice_target_unavailable()}
+                </p>
+              ) : null}
+              <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
                 <div className="flex min-w-0 items-center gap-3">
                   <InboxNoticeActorVisual
                     presentation={actorPresentation}
@@ -133,48 +160,35 @@ export function InboxNoticeDetailView({
                 </time>
               </div>
             </header>
-
-            {context ? (
-              context !== summary && (
-                <p className="mt-3 max-w-prose wrap-anywhere leading-relaxed">
-                  <span className="sr-only">{m.inbox_notice_context()} </span>
-                  <bdi>{context}</bdi>
-                </p>
-              )
-            ) : (
-              <p role="status" className="mt-3 text-sm text-muted-foreground">
-                {m.inbox_notice_target_unavailable()}
-              </p>
-            )}
           </div>
 
-          <div className="min-w-0 space-y-5">
+          <div className="min-w-0 space-y-4">
             {destination || acknowledgement || context ? (
               <section
                 aria-label={m.inbox_notice_destination()}
-                className="flex min-w-0 flex-wrap items-start gap-2 border-y py-4"
+                className="flex min-w-0 flex-wrap items-center gap-2 border-b pb-4"
               >
-                {acknowledgement}
                 {destination ? (
                   <a
                     ref={continuationRef}
                     href={destination}
                     className={buttonVariants({ className: 'h-auto min-h-11 min-w-11 max-w-full whitespace-normal' })}
                   >
+                    <span className="min-w-0 wrap-anywhere">{destinationLabel(notice)}</span>
                     <ArrowRight aria-hidden="true" className="shrink-0 rtl:rotate-180" />
-                    <span className="min-w-0 wrap-anywhere">{m.inbox_notice_open_destination()}</span>
                   </a>
                 ) : context ? (
                   <p role="status" className="text-sm text-muted-foreground">
                     {m.inbox_notice_destination_unavailable()}
                   </p>
                 ) : null}
+                {acknowledgement}
               </section>
             ) : null}
             {reason ? (
               <section className="max-w-prose text-sm">
                 <h2 className="font-semibold">{m.inbox_notice_reason_heading()}</h2>
-                <div className="mt-2 leading-relaxed">
+                <div className="mt-1 leading-relaxed text-muted-foreground">
                   <InboxNoticeReason reason={reason} />
                 </div>
               </section>

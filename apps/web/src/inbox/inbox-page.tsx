@@ -18,7 +18,7 @@ import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { ArrowDown, Settings2 } from 'lucide-react';
+import { ArrowDown, ChevronDown, Settings2 } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { RelativeTime } from '@rezics/ui/relative-time';
@@ -201,6 +201,7 @@ export function InboxRows({
   noticeDetailHref?: ((noticeId: string) => string) | undefined;
   renderConversationMute?: (item: ResolvedInboxPage['items'][number]) => ReactNode;
 }) {
+  const listId = useId();
   const locale = getLocale();
   const exactDate = inboxNoticeDateFormat(locale);
   const entries = inboxCatchUpEntries(page.items, groupConversations);
@@ -214,7 +215,7 @@ export function InboxRows({
         ref={listRef}
         data-inbox-rows=""
         aria-label={m.inbox_heading()}
-        className="mt-3 space-y-1 border-t pt-2"
+        className="mt-2 space-y-1 border-t pt-1"
         onClickCapture={(event: MouseEvent<HTMLOListElement>) => {
           const native = event.nativeEvent;
           if (
@@ -277,9 +278,11 @@ export function InboxRows({
           const retryNotice = uncertainNoticeId === item.id;
           const noticePending = pendingNoticeId === item.id;
           const confirmed = confirmedNoticeId === item.id && !item.unread;
+          const titleId = `${listId}-notice-${item.id}`;
           const chosenAction =
             onMarkSeen && (item.unread || retryNotice) ? (
               <NoticeAcknowledgement
+                describedBy={titleId}
                 state={noticePending ? 'pending' : retryNotice ? 'retry' : 'ready'}
                 message={retryNotice ? acknowledgementFailureMessage(noticeFailure, 'notice') : undefined}
                 waiting={retryNotice && noticeWaiting}
@@ -311,16 +314,16 @@ export function InboxRows({
               data-unread={item.unread}
               data-kind={item.reportId ? 'report_outcome' : item.kind}
               data-actor-id={actor.actorId ?? undefined}
-              className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] px-2 py-3 focus-visible:outline-2 focus-visible:outline-ring"
+              className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] px-1 py-2.5 focus-visible:outline-2 focus-visible:outline-ring sm:px-3 sm:py-3"
             >
-              <article className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+              <article className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1 sm:gap-x-3">
                 <div data-content-item-slot="visual" className="flex w-7 justify-center">
                   {visual}
                 </div>
                 <div className="min-w-0 wrap-anywhere">
                   <div
                     data-content-item-slot="metadata"
-                    className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
+                    className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground"
                   >
                     <span
                       data-notice-byline="true"
@@ -335,7 +338,7 @@ export function InboxRows({
                         </>
                       ) : null}
                     </span>
-                    <span aria-hidden="true">
+                    <span aria-hidden="true" className="text-xs">
                       <RelativeTime value={item.createdAt} locale={locale} timeZone="UTC" />
                     </span>
                     {!href ? (
@@ -358,7 +361,8 @@ export function InboxRows({
                   <div data-content-item-slot="title">
                     {href ? <ListRowLink href={href} aria-label={primaryLinkLabel} /> : null}
                     <h2
-                      className={`mt-1 max-w-prose text-base leading-snug wrap-anywhere ${item.unread ? 'font-semibold' : 'font-medium'}`}
+                      id={titleId}
+                      className={`mt-0.5 max-w-prose text-base leading-snug wrap-anywhere ${item.unread ? 'font-semibold' : 'font-medium'}`}
                     >
                       {text}
                     </h2>
@@ -366,7 +370,7 @@ export function InboxRows({
                   {context && context.trim() !== groupTitle && context !== text ? (
                     <p
                       data-content-item-slot="context"
-                      className="mt-1 max-w-prose text-sm text-muted-foreground wrap-anywhere"
+                      className="mt-0.5 max-w-prose text-sm text-muted-foreground wrap-anywhere"
                     >
                       <span className="sr-only">{m.inbox_notice_context()} </span>
                       <bdi>{context}</bdi>
@@ -376,16 +380,17 @@ export function InboxRows({
                 {chosenAction || conversationMute || reason || current || (noticeDetailHref && hasComposedDisclosure) ? (
                   <ListRowControl
                     data-content-item-slot="actions"
-                    className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:col-span-1 sm:col-start-2"
+                    className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-3 text-sm sm:col-span-1 sm:col-start-2"
                   >
                     {chosenAction}
                     {noticeDetailHref && hasComposedDisclosure ? (
                       <a
                         data-inbox-notice-detail=""
-                        className="inline-flex min-h-11 min-w-11 max-w-full items-center rounded-sm underline underline-offset-4 wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
+                        aria-describedby={titleId}
+                        className="inline-flex min-h-11 min-w-11 max-w-full items-center justify-center rounded-sm font-medium underline-offset-4 wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                         href={noticeDetailHref(item.id)}
                       >
-                        {m.inbox_notice_detail_heading()}
+                        {m.inbox_notice_detail_link()}
                       </a>
                     ) : null}
                     {current && triage ? (
@@ -411,14 +416,19 @@ export function InboxRows({
                       <NativeDisclosure
                         data-inbox-reason=""
                         label={
-                          reason.preference || conversationMute
-                            ? m.rw_messages_delivery()
-                            : m.inbox_notice_reason_heading()
+                          <>
+                            {reason.preference || conversationMute
+                              ? m.rw_messages_delivery()
+                              : m.inbox_notice_reason_heading()}
+                            <ChevronDown
+                              aria-hidden="true"
+                              className="size-4 shrink-0 group-open/disclosure:rotate-180"
+                            />
+                          </>
                         }
-                        className="max-w-full text-muted-foreground open:w-full [&>summary]:min-h-11"
+                        className="max-w-full text-muted-foreground open:w-full [&>summary]:inline-flex [&>summary]:min-h-11 [&>summary]:min-w-11 [&>summary]:items-center [&>summary]:gap-1"
                       >
-                        <InboxNoticeReason reason={reason} />
-                        {conversationMute}
+                        <InboxNoticeReason reason={reason}>{conversationMute}</InboxNoticeReason>
                       </NativeDisclosure>
                     ) : (
                       conversationMute
@@ -457,7 +467,7 @@ export function InboxPreferencesLink({
   const href = `/${getLocale()}/settings#notifications`;
   return (
     <a
-      className="ui-control inline-flex items-center gap-2 rounded-sm text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+      className="ui-control inline-flex min-h-11 min-w-0 max-w-[55%] items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       ref={ref}
       href={href}
       onClick={(event) => {
@@ -548,8 +558,10 @@ export function InboxPageView({
     );
   return (
     <>
-      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
-        <h1 className="font-display text-3xl font-semibold tracking-tight">{m.inbox_heading()}</h1>
+      <div className="mx-auto w-full max-w-4xl pb-8">
+        <h1 className="font-display text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl">
+          {m.inbox_heading()}
+        </h1>
         <InboxEntryState state={state} sessionRead={sessionRead} SignInPrompt={content.SignInPrompt} />
       </div>
       {additionalNotices}
@@ -1665,13 +1677,13 @@ export function ViewerInboxPage({
 
   const inbox = (
     <div className="mx-auto w-full max-w-4xl pb-8">
-      <header className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-1">
-        <div className="min-w-0">
+      <header className="flex min-w-0 items-start justify-between gap-x-3">
+        <div className="flex min-h-11 min-w-0 flex-1 flex-wrap items-baseline gap-x-3 pt-1">
           <h1
             id={boundaryId}
             ref={boundary}
             tabIndex={-1}
-            className="font-display text-3xl font-semibold tracking-tight"
+            className="font-display text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl"
           >
             {m.inbox_heading()}
           </h1>
@@ -1888,8 +1900,7 @@ export function ViewerInboxPage({
                   description={
                     readable.next ? (
                       <>
-                        {m.inbox_selection_sparse()} <br />
-                        {m.inbox_triage_older_pages()}
+                        <span>{m.inbox_selection_sparse()}</span> <span>{m.inbox_triage_older_pages()}</span>
                       </>
                     ) : undefined
                   }

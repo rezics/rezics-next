@@ -737,7 +737,10 @@ test('current page timestamp corrections retain exact shared ContentItem announc
     expect(delivery.open).toBe(false);
     const preference = delivery.querySelector('a[data-inbox-notice-preference]')!;
     expect(preference.getAttribute('href')).toBe('/en/settings?notification=reply#notifications');
-    expect(preference.textContent).toBe(`${m.inbox_notification_preferences()} · ${m.settings_notification_reply()}`);
+    expect(preference.textContent).toBe(m.settings_notification_reply());
+    expect(preference.getAttribute('aria-label')).toBe(
+      `${m.inbox_notification_preferences()} · ${m.settings_notification_reply()}`,
+    );
     expect(getByText(view.host, m.inbox_seen_unknown()).closest('[role="status"]')).not.toBeNull();
     expect(row().querySelector('time')!.getAttribute('datetime')).toBe(corrected);
     expect(row().querySelector('time')!.getAttribute('title')).toBe(
