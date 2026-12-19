@@ -1,7 +1,21 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { account, click, dialog, field, onboard, pair, pass, restored, save, shown, title, unlock } from './actors.mjs';
+import {
+  account,
+  attach,
+  click,
+  dialog,
+  field,
+  onboard,
+  pair,
+  pass,
+  restored,
+  save,
+  shown,
+  title,
+  unlock,
+} from './actors.mjs';
 import { fixture } from './fixture.mjs';
 
 function downloads(page) {
@@ -31,27 +45,36 @@ await fixture(async (ctx) => {
     name: 'Sample ' + (index + 1),
     buffer: randomBytes(kib * 1024),
   }));
-  for (const { name, buffer } of files) {
-    await click(owner, 'New item');
-    const form = dialog(owner);
-    await form
-      .locator('select')
-      .filter({ has: owner.locator('option[value="attachment"]') })
-      .selectOption('attachment');
-    await field(form, 'Title').fill(name);
-    await field(form, 'Attach file').setInputFiles({
-      name: name + '.bin',
-      mimeType: 'application/octet-stream',
-      buffer,
-    });
-    await click(form, 'Save');
-    await owner.getByRole('heading', { name, exact: true }).waitFor();
-  }
+  for (const { name, buffer } of files) await attach(owner, name, buffer);
   await save(owner, title);
   await click(owner, 'Settings');
+  const echoed = downloads(owner);
   await pair(owner, ctx, account);
   await shown(owner, 'Synced');
   assert.equal(sql('SELECT count(*) FROM vault_commits'), '5');
+  assert.deepEqual(await echoed(), [], 'Writer downloaded the history it just uploaded');
+  await owner.context().setOffline(true);
+  await owner.reload();
+  await unlock(owner);
+  await restored(owner);
+  await click(owner, 'Settings');
+  const downloading = owner.waitForEvent('download');
+  await click(owner, 'Export backup');
+  const archive = JSON.parse(readFileSync(await (await downloading).path(), 'utf8'));
+  const [copy] = JSON.parse(archive.payload).replicas;
+  assert.equal(copy.cursor, 5);
+  assert.equal(copy.directory.head, 5);
+  assert.equal(copy.pending.length, 0);
+  assert.deepEqual(
+    copy.commits.map(({ id, seq, actor, device, recorded }) => [id, seq, actor, device, recorded]),
+    JSON.parse(
+      sql(`SELECT json_agg(json_build_array(id,seq,actor,device,
+      to_char(recorded AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY seq) FROM vault_commits`),
+    ),
+  );
+  await owner.context().setOffline(false);
+  await shown(owner, 'Synced');
+  console.info('Passed · writer downloaded no changes and retained all five server receipts after offline restart');
 
   const peer = await browser.newPage({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
   const received = downloads(peer);

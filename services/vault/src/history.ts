@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto';
-import { grantMessage, type Batch, type Directory, type Grant, type Revision } from '@rezics/vault/protocol';
+import {
+  grantMessage,
+  type Batch,
+  type Directory,
+  type Grant,
+  type Receipt,
+  type Revision,
+} from '@rezics/vault/protocol';
 import { audit, directories, lockVault, person, requireThat, verifySignature, type Session } from './store.ts';
 
 function exactSet(expected: Set<string>, supplied: string[]) {
@@ -53,16 +60,13 @@ export async function commit(s: Session, id: string, epoch: number, batch: Batch
 
 export async function push(s: Session, id: string, epoch: number, batches: Batch[]) {
   const directory = await lockedDirectory(s, id);
-  const receipts = [];
+  const receipts: Receipt[] = [];
   // Later edits can name earlier revisions in this transaction. A failure rolls back the whole group.
-  for (const batch of batches) {
-    const { seq } = await append(s, directory, epoch, batch);
-    receipts.push({ id: batch.id, seq });
-  }
+  for (const batch of batches) receipts.push(await append(s, directory, epoch, batch));
   return { receipts };
 }
 
-async function append(s: Session, directory: Directory, epoch: number, batch: Batch) {
+async function append(s: Session, directory: Directory, epoch: number, batch: Batch): Promise<Receipt> {
   const { id } = directory;
   const { revisions } = batch;
   requireThat(new Set(revisions.map((r) => r.id)).size === revisions.length);
@@ -91,7 +95,7 @@ async function append(s: Session, directory: Directory, epoch: number, batch: Ba
   );
   if (existing) {
     requireThat(existing.actor === s.actor && existing.digest.equals(digest), 409);
-    return { seq: existing.seq };
+    return { id: batch.id, seq: existing.seq, recorded: null };
   }
 
   requireThat(directory.epoch === epoch, 409);
@@ -111,14 +115,14 @@ async function append(s: Session, directory: Directory, epoch: number, batch: Ba
     );
   }
   await validateLineage(s, id, revisions);
-  const inserted = await s.tx.first<{ seq: number }>(
+  const inserted = await s.tx.first<{ seq: number; recorded: Date }>(
     `WITH tick AS (
        UPDATE vaults SET head=head+1,
          recorded=GREATEST(clock_timestamp()::timestamptz(3), recorded + interval '1 millisecond')
        WHERE id=$1 RETURNING head,recorded
      )
      INSERT INTO vault_commits (vault,seq,id,actor,device,recorded,created,digest)
-     SELECT $1,head,$2,$3,$4,recorded,$5,$6 FROM tick RETURNING seq::float8`,
+     SELECT $1,head,$2,$3,$4,recorded,$5,$6 FROM tick RETURNING seq::float8,recorded`,
     id,
     batch.id,
     s.actor,
@@ -158,7 +162,7 @@ async function append(s: Session, directory: Directory, epoch: number, batch: Ba
     seq,
   );
   await audit(s, id, 'commit', batch.id);
-  return { seq };
+  return { id: batch.id, seq, recorded: inserted.recorded.toISOString() };
 }
 
 export async function membership(

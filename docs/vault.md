@@ -69,11 +69,18 @@ The server sends an immediate hint when the event stream opens. After five secon
 the client checks for changes directly and reconnects. Slower connections get up to 25 seconds on
 later attempts. A running stream times out after 25 seconds without data. A hint during an active read
 requests another round. An online or resume event replaces the background connection and starts a
-fresh read. A history page can take longer than 30 seconds if bytes keep arriving. Retrying an
-interrupted batch keeps its identity. A locked session may pull ciphertext. New writes require unlock.
+fresh read. A history page can take longer than 30 seconds if bytes keep arriving. Uploads
+get at least 30 seconds. For large requests the client budgets one second per 32 KiB of
+encoded data plus ten seconds for the reply. A slower connection can still time out.
+Retrying an interrupted batch keeps its identity. A locked session may pull ciphertext.
+New writes require unlock.
 
 An offline queue can send several edits in one request. Each edit retains its own sequence,
-recorded time and audit entry. If one edit is refused the server rolls back the group. The
+recorded time and audit entry. When a new write follows the last known sequence, the device
+keeps its ciphertext with the server's recorded time and only its own key envelope. It can
+reopen the history offline without downloading the same files again. If another writer took
+the next sequence, the device reads from the last complete point before saving the result.
+If one edit is refused the server rolls back the group. The
 client can then isolate the rejected work and publish the rest. A lost response is reconciled
 by operation ID on the next read. History downloads count only commits and bytes visible to
 the recipient. Overlapping grants deliver a revision once. A page can skip hidden intervals

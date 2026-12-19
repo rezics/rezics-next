@@ -57,6 +57,10 @@ await fixture(async (ctx) => {
   for (let i = 3; i <= 66; i++) await save(a, 'Entry ' + i, 'Edit');
   await click(a, 'Settings');
   const writes = [];
+  let reads = 0;
+  a.on('request', (request) => {
+    if (request.method() === 'GET' && request.url().includes('/changes?')) reads++;
+  });
   const publish = /\/(commits|push)$/;
   let started;
   await a.route(publish, async (route) => {
@@ -76,6 +80,7 @@ await fixture(async (ctx) => {
     'Published · 66 edits in ' + writes.length + ' uploads over ' + elapsed + ' ms with 80 ms added per upload',
   );
   assert.deepEqual(writes, [32, 32, 2]);
+  assert.equal(reads, 0, 'Writer downloaded its own offline queue');
   assert.equal(sql('SELECT count(*) FROM vault_commits'), '66');
   assert.equal(sql('SELECT count(DISTINCT recorded) FROM vault_commits'), '66');
   assert.equal(sql("SELECT count(*) FROM vault_audit WHERE action='commit'"), '66');

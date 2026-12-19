@@ -1087,12 +1087,15 @@ The production Content Security Policy is defined in `src/security/headers.ts`:
 | `style-src-attr 'unsafe-inline'`                                          | Permit React's server-rendered style attributes.                                                                                                       |
 | `img-src 'self' blob: data:`                                              | Permit site media, local upload previews and embedded image data.                                                                                      |
 | `connect-src 'self'`                                                      | Browser requests go through the site; the Worker calls Auth and the kernel.                                                                            |
-| `frame-src https://challenges.cloudflare.com`                             | Permit Turnstile's challenge frame. Subject overview and Gallery documents also allow `https://www.youtube-nocookie.com` for consented playback.         |
+| `frame-src https://challenges.cloudflare.com`                             | Permit Turnstile's challenge frame. Routed pages also allow `https://www.youtube-nocookie.com/embed/` for selected Gallery videos.                       |
 | `form-action 'self' <AUTH_ISSUER origin>`                                 | Permit local forms and sign-out's redirect to Auth; issuer paths are excluded. There is currently no checkout form redirecting to Stripe.              |
 | `base-uri 'none'`                                                         | Prevent an injected base element from changing relative URLs.                                                                                          |
 | `object-src 'none'`                                                       | Disable plugin content.                                                                                                                                |
 | `frame-ancestors 'none'`                                                  | Refuse embedding the site in any frame.                                                                                                                |
 | `upgrade-insecure-requests`                                               | Upgrade insecure resource URLs on secure pages.                                                                                                        |
+
+Client-side navigation to a Subject gallery retains the initial document's policy. The app therefore allows
+the privacy-enhanced embed path on routed pages. Standalone approval, sign-in and recovery documents omit it.
 
 Development adds only the dev server's exact WebSocket origin to `connect-src` for Vite's module reloading.
 `html.cspNonce` marks Vite's injected assets; development middleware replaces that marker with the request

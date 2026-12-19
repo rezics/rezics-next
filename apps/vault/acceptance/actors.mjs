@@ -40,6 +40,23 @@ async function save(page, newTitle, mode = 'New item') {
   await click(dialog(page), 'Save');
   await page.getByRole('heading', { name: newTitle, exact: true }).waitFor();
 }
+export async function attach(page, name, buffer) {
+  await click(page, 'New item');
+  const form = dialog(page);
+  await form
+    .locator('select')
+    .filter({ has: page.locator('option[value="attachment"]') })
+    .selectOption('attachment');
+  await field(form, 'Title').fill(name);
+  await field(form, 'Attach file').setInputFiles({
+    name: name + '.bin',
+    mimeType: 'application/octet-stream',
+    buffer,
+  });
+  await click(form, 'Save');
+  await page.getByRole('heading', { name, exact: true }).waitFor();
+}
+
 async function pair(page, ctx, owner) {
   await click(page, 'Connect to a server');
   await field(page, 'Vault server URL').fill(ctx.sync);
