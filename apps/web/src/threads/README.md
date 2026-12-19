@@ -147,6 +147,9 @@ defines admission and moderation.
 Global discussions open at `/discussions`. Realm discussions open from Realm Home. Both enter the ordinary
 Thread route. Following the [2026-12-12 forum observations](../../../../ref/web/reference-structure.md#outside-references),
 both feeds show the current order in a single shared sort selector. Each menu item keeps its route and filters.
+Keep Start beside the heading and group the question finder and personal controls below it. Show opening
+search and question filters on demand. A filtered address always exposes its form and reset. Reply search
+has a separate scope and remains independently reachable. Show a single question state and a compact byline.
 Global keeps the place visible above title, author and excerpt rows. On a phone the excerpt can wrap to
 two lines. Both listings offer New, Hot, Active and Oldest, opening search and a question status selector
 when Content supplies that projection. Opening searches accept up to 256 UTF-16 code units. Changing the order

@@ -66,10 +66,11 @@ function directory(scenario: Scenario) {
         });
       }
       const blank = scenario === 'empty' || (scenario === 'sparse' && !cursor);
-      const threads = blank ? [] : cursor ? second : rank ? hot : newest;
+      const answered = searchParams.get('questionStatus') === 'answered';
+      const threads = answered ? [otherAuthorsQuestionThread, questionThread] : blank ? [] : cursor ? second : rank ? hot : newest;
       return Response.json({
         placeId: PAGE_GLOBAL_CONTEXT,
-        pinnedThreads: blank || cursor ? [] : [conversationDiscussion],
+        pinnedThreads: answered || blank || cursor ? [] : [conversationDiscussion],
         threads,
         questions: threads.flatMap(({ id }) => {
           if (id === unansweredQuestionThread.id) return [{ threadId: id, status: 'no-public-replies' }];
@@ -77,7 +78,7 @@ function directory(scenario: Scenario) {
             return [{ threadId: id, status: 'answered' }];
           return [];
         }),
-        next: scenario === 'empty' || cursor ? null : next,
+        next: answered || scenario === 'empty' || cursor ? null : next,
         rankRefreshedAt: rank && threads.length ? '2026-12-01T09:30:00.000Z' : null,
       });
     }) as typeof fetch;
@@ -125,10 +126,21 @@ export const HotDiscussions: Story = {
   args: { visitor: 'Signed In', credentialMode: 'session', path: '/discussions?sort=hot' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole('link', { name: m.board_start_thread() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/discussions/new/${PAGE_GLOBAL_CONTEXT}`,
-    );
+    const start = await canvas.findByRole('link', { name: m.board_start_thread() });
+    const href = new URL(start.getAttribute('href')!, window.location.href);
+    await expect(href.pathname).toBe(`/${getLocale()}/discussions/new/${PAGE_GLOBAL_CONTEXT}`);
+    await expect(href.searchParams.get('returnTo')).toBe(discussionWindowHref(getLocale(), { sort: 'hot' }));
+  },
+};
+export const AnsweredQuestions: Story = {
+  args: { path: '/discussions?questionStatus=answered' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: questionThread.title! })).toBeVisible();
+    const status = canvas.getByRole('combobox', { name: m.board_question_filter() });
+    await expect(status).toBeVisible();
+    await expect(status).toHaveValue('answered');
+    await expect(canvas.getByRole('link', { name: m.board_discussion_reset() })).toBeVisible();
   },
 };
 export const Empty: Story = { args: { prepareFixture: directory('empty') } };

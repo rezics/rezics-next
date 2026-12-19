@@ -1120,6 +1120,7 @@
   "board_directory_reviews": "レビュー",
   "board_discussion_all": "すべての議論",
   "board_discussion_any_status": "すべての状態",
+  "board_discussion_find": "検索と絞り込み",
   "board_discussion_questions_only": "質問のみ",
   "board_discussion_reset": "絞り込みを解除",
   "board_discussion_search_empty": "一致するスレッドが見つかりませんでした。",

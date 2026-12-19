@@ -170,7 +170,7 @@ function RealmWindow({ realmId, search }: RealmList) {
   }
   return (
     <div ref={root} className="mx-auto w-full max-w-3xl space-y-5 py-3">
-      <header className="space-y-3">
+      <header className="space-y-2">
         {page.state === 'ready' ? (
           <nav
             className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1"
@@ -199,19 +199,21 @@ function RealmWindow({ realmId, search }: RealmList) {
             ) : null}
           </nav>
         ) : null}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <PageHeading tabIndex={-1} data-history-return-heading data-discovery-heading="discussions">
-              {heading}
-            </PageHeading>
-            {page.state === 'ready' ? (
-              <>
-                <DiscussionWatchEntry placeId={realmId} returnTo={returnHref} />
-                <DiscussionQuestionEntry placeId={realmId} returnTo={returnHref} />
-                <StartDiscussion placeId={realmId} returnTo={returnHref} current={resultCurrent} />
-              </>
-            ) : null}
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <PageHeading tabIndex={-1} data-history-return-heading data-discovery-heading="discussions">
+            {heading}
+          </PageHeading>
+          {page.state === 'ready' ? (
+            <StartDiscussion placeId={realmId} returnTo={returnHref} current={resultCurrent} />
+          ) : null}
+        </div>
+        {page.state === 'ready' ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <DiscussionQuestionEntry placeId={realmId} returnTo={returnHref} />
+            <DiscussionWatchEntry placeId={realmId} returnTo={returnHref} />
           </div>
+        ) : null}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 empty:hidden [&>details[open]]:order-last [&>details[open]]:basis-full">
           {page.state === 'ready' || page.state === 'expired' ? (
             <DiscussionSort order={sort}>
               {(option, label) => (
@@ -232,28 +234,28 @@ function RealmWindow({ realmId, search }: RealmList) {
               )}
             </DiscussionSort>
           ) : null}
+          {page.state === 'ready' ? (
+            <DiscussionFilters
+              locale={locale}
+              value={filters}
+              questionsEnabled={page.questions !== undefined}
+              href={(next) => realmDiscussionsHref(locale, realmId, sort, undefined, next)}
+            />
+          ) : null}
+          {rowOrigin &&
+          (!viewer || session.csrfToken) &&
+          page.state === 'ready' &&
+          (page.pinnedThreads.length || page.threads.length) ? (
+            <DiscussionReplySearch
+              key={rowOrigin.key}
+              threads={[...page.pinnedThreads, ...page.threads].map(({ id, title }) => ({ id, title }))}
+              viewerId={viewer?.subject ?? null}
+              locale={locale}
+              placeReturn={returnHref}
+              isCurrent={rowOrigin.isCurrent}
+            />
+          ) : null}
         </div>
-        {page.state === 'ready' ? (
-          <DiscussionFilters
-            locale={locale}
-            value={filters}
-            questionsEnabled={page.questions !== undefined}
-            href={(next) => realmDiscussionsHref(locale, realmId, sort, undefined, next)}
-          />
-        ) : null}
-        {rowOrigin &&
-        (!viewer || session.csrfToken) &&
-        page.state === 'ready' &&
-        (page.pinnedThreads.length || page.threads.length) ? (
-          <DiscussionReplySearch
-            key={rowOrigin.key}
-            threads={[...page.pinnedThreads, ...page.threads].map(({ id, title }) => ({ id, title }))}
-            viewerId={viewer?.subject ?? null}
-            locale={locale}
-            placeReturn={returnHref}
-            isCurrent={rowOrigin.isCurrent}
-          />
-        ) : null}
       </header>
       {page.state === 'loading' ? <p role="status">{m.realm_shelf_loading()}</p> : null}
       {page.state === 'closed' ? <p role="status">{m.platform_closed_message()}</p> : null}
@@ -313,6 +315,8 @@ function RealmWindow({ realmId, search }: RealmList) {
                     key={thread.id}
                     id={`discussion-${thread.id}`}
                     className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]"
+                    density="compact"
+                    railPlacement="beside"
                     primaryLinkDataSlot={thread.id}
                     title={thread.title ?? m.threads_untitled()}
                     href={readerHref}
@@ -334,10 +338,10 @@ function RealmWindow({ realmId, search }: RealmList) {
                           author={page.authors?.[thread.authorId]}
                           createdAt={thread.createdAt}
                           now={page.now}
-                          showAuthor
+                          compact
                           size="sm"
                         />
-                        {thread.question ? <ConversationKind kind="discussion" question /> : null}
+                        {thread.question && !status ? <ConversationKind kind="discussion" question /> : null}
                         {status ? <QuestionStatus status={status} /> : null}
                       </>
                     }
@@ -347,8 +351,8 @@ function RealmWindow({ realmId, search }: RealmList) {
                       ) : undefined
                     }
                     preview={
-                      thread.excerpt ? (
-                        <p className="line-clamp-3 text-muted-foreground">{thread.excerpt}</p>
+                      thread.excerpt && thread.excerpt.trim() !== thread.title?.trim() ? (
+                        <p className="line-clamp-2 text-sm leading-5 text-muted-foreground sm:line-clamp-1">{thread.excerpt}</p>
                       ) : undefined
                     }
                   />

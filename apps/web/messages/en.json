@@ -1120,6 +1120,7 @@
   "board_directory_reviews": "Reviews",
   "board_discussion_all": "All discussions",
   "board_discussion_any_status": "Any status",
+  "board_discussion_find": "Search & filters",
   "board_discussion_questions_only": "Questions only",
   "board_discussion_reset": "Clear filters",
   "board_discussion_search_empty": "No matching discussions were found.",

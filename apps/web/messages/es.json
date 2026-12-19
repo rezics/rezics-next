@@ -1120,6 +1120,7 @@
   "board_directory_reviews": "Reseñas",
   "board_discussion_all": "Todos los debates",
   "board_discussion_any_status": "Todos los estados",
+  "board_discussion_find": "Buscar y filtrar",
   "board_discussion_questions_only": "Solo preguntas",
   "board_discussion_reset": "Quitar filtros",
   "board_discussion_search_empty": "No se encontraron debates que coincidan con la búsqueda.",

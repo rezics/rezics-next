@@ -1120,6 +1120,7 @@
   "board_directory_reviews": "评论",
   "board_discussion_all": "所有讨论",
   "board_discussion_any_status": "不限状态",
+  "board_discussion_find": "搜索与筛选",
   "board_discussion_questions_only": "只看问题",
   "board_discussion_reset": "清除筛选",
   "board_discussion_search_empty": "找不到符合的讨论。",

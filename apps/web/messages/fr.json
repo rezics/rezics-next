@@ -1120,6 +1120,7 @@
   "board_directory_reviews": "Critiques",
   "board_discussion_all": "Toutes les discussions",
   "board_discussion_any_status": "Tous les statuts",
+  "board_discussion_find": "Rechercher et filtrer",
   "board_discussion_questions_only": "Questions uniquement",
   "board_discussion_reset": "Effacer les filtres",
   "board_discussion_search_empty": "Aucune discussion ne correspond à la recherche.",
