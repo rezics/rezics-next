@@ -11,6 +11,7 @@ import type { RelationDefinition } from '../../../subject/relations';
 import { PlainLink, spoilerLevel, type PageLink } from '../shared';
 import { SpoilerBlur } from '../values';
 import { connectionReturnHref, withSubjectVisitReturn } from '../subject-visit-navigation';
+import { OverviewSectionCount } from '../overview-section';
 import { OverviewContext, holderItems, statementItems, type Section } from '../overview';
 import type { ProfileRelationWindow } from '../views';
 import { kindLabel, WorkRelation } from './relation';
@@ -135,6 +136,7 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
             value?.realm,
             { stream },
           );
+          const gated = group.relations.some((relation) => spoilerLevel(relation.statement) > readerSpoiler);
           const streamReturn = journey.returnToFor({ stream, node: window.node });
           const href = withSubjectVisitReturn(connections, streamReturn, locale);
           const section: Section = {
@@ -158,14 +160,17 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
               key={`${journey.key}:${window.node}:${stream}`}
               data-work-stream={stream}
               data-work-node={window.node}
-              className="min-w-0 space-y-3 border-t border-border pt-4"
+              className="min-w-0 space-y-2 pt-2"
             >
-              <h3 ref={journey.streamFocusFor(stream, window.node)} tabIndex={-1} className="text-lg font-semibold">
-                {group.label || m.work_franchise_relation_label_unavailable({}, options)}
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                {direction === 'in' ? m.subject_connections_in({}, options) : m.subject_connections_out({}, options)}
-              </p>
+              <header className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+                <h3 ref={journey.streamFocusFor(stream, window.node)} tabIndex={-1} className="text-lg font-semibold">
+                  {group.label || m.work_franchise_relation_label_unavailable({}, options)}
+                </h3>
+                {items && !group.unavailable && !gated && <OverviewSectionCount count={window.count} locale={locale} />}
+                <span className="text-sm text-muted-foreground">
+                  {direction === 'in' ? m.subject_connections_in({}, options) : m.subject_connections_out({}, options)}
+                </span>
+              </header>
               {group.state === 'absent' ? (
                 <p role="status">{m.work_franchise_stream_absent({}, options)}</p>
               ) : group.state === 'unsupported' ? (
@@ -210,6 +215,7 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
                   return (
                     <WorkRelation
                       key={JSON.stringify([relation.holder, relation.statement.id, relation])}
+                      grouped
                       relation={relation}
                       item={item}
                       value={{ ...value, link: WorkLink }}
@@ -223,7 +229,6 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
                 })}
               {group.unavailable && <p role="status">{m.subject_relation_unavailable({}, options)}</p>}
               {window.caughtUp === false && <p role="status">{m.work_franchise_stream_historical({}, options)}</p>}
-              {group.more && !page && <p role="status">{m.work_franchise_preview_more({}, options)}</p>}
               {page &&
                 region?.continuation &&
                 'onContinue' in props &&
@@ -243,7 +248,7 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
                       {m.subject_connections_next({}, options)}
                     </Button>
                   );
-                  return group.relations.some((relation) => spoilerLevel(relation.statement) > readerSpoiler) ? (
+                  return gated ? (
                     <SpoilerBlur
                       defer
                       key={journey.key}
@@ -258,8 +263,10 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
                     next
                   );
                 })()}
-              <Link href={href} className={workLink}>
-                {m.subject_connections_title({}, options)}
+              <Link href={href} className={`${workLink} ui-touch-target text-sm font-medium`}>
+                {group.state === 'ready' && group.more && !page && group.label
+                  ? m.subject_view_all({ label: group.label }, options)
+                  : m.subject_connections_title({}, options)}
               </Link>
             </section>
           );

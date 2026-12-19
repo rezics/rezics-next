@@ -135,8 +135,8 @@ test('mounted groups preserve originals, gated evidence, human labels and exact 
   const survivor = { ...row(10).summary, id: id(3) };
   const merged = { ...row(10), summary: survivor, related: { [id(2)]: { ...survivor, redirect: id(3) } } };
   const windows = [
-    windowFor('forward', [merged, row(11), row(12, false, true)]),
-    windowFor('inverse', [row(20, true)], true),
+    { ...windowFor('forward', [merged, row(11), row(12, false, true)]), count: { value: 3, relation: 'exact' as const } },
+    { ...windowFor('inverse', [row(20, true)], true), count: { value: 1, relation: 'exact' as const } },
     { ...windowFor('empty'), property: 'wdt:P156' },
     { ...windowFor('failed'), property: 'wdt:P144', status: 503 },
     { ...windowFor('unsupported'), property: 'unknown' },
@@ -195,6 +195,8 @@ test('mounted groups preserve originals, gated evidence, human labels and exact 
     expect(host.textContent).not.toContain('2001-01-01');
     expect(host.querySelector('[lang="ja"]')?.textContent).toContain('海の物語');
     expect(host.textContent).not.toContain('Secret sequel');
+    expect(host.querySelector('[data-work-node="forward"] [data-slot="count"]')).toBeNull();
+    expect(host.querySelector('[data-work-node="inverse"] [data-slot="count"]')?.textContent).toBe('1');
     expect(host.innerHTML).not.toContain('original-12');
     const browse = host.querySelector<HTMLAnchorElement>(
       `[data-work-statement="${id(10)}"] [data-work-action="browse"] a`,

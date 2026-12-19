@@ -5,7 +5,7 @@ import { m } from '../../../paraglide/messages.js';
 import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
 import type { Related } from '../../../subject/types';
 import { CandidateValue } from '../data';
-import { CoverList } from '../cover-list';
+import { ItemCard } from '../cover-list';
 import { relationTargetHref } from '../edition-work';
 import type { Item, OverviewValue } from '../overview';
 import { isRecord, pageText, spoilerLevel, type Snak } from '../shared';
@@ -48,6 +48,7 @@ export function WorkRelation({
   value,
   label,
   returnHref,
+  grouped = false,
   connectionsHref,
   returnToFor,
   restoreFocus,
@@ -57,6 +58,7 @@ export function WorkRelation({
   value: OverviewValue;
   label: string;
   returnHref?: string;
+  grouped?: boolean;
   connectionsHref?: string;
   returnToFor?: ((focus: 'browse' | 'evidence') => string) | undefined;
   restoreFocus?: WorkReturnFocus | undefined;
@@ -115,19 +117,16 @@ export function WorkRelation({
   );
   const content = (
     <div
-      className="min-w-0 space-y-3 [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-2 border-t border-border/60 py-3 [overflow-wrap:anywhere]"
       data-original-holder={relation.holder}
       data-work-statement={relation.statement.id}
       data-work-holder={relation.holder}
     >
-      <p className="text-sm text-muted-foreground">
-        {label} · {relation.direction === 'in' ? m.subject_connections_in({}, o) : m.subject_connections_out({}, o)}
-      </p>
-      <p className="text-sm text-muted-foreground">{kindLabel(relation.kind, value.locale)}</p>
-      <div ref={browse} data-work-action="browse">
-        <CoverList
-          items={[
-            {
+      <div className="flex min-w-0 flex-wrap items-start gap-x-6 gap-y-2">
+        <div ref={browse} data-work-action="browse" className="min-w-0 flex-1 basis-60">
+          <ItemCard
+            credit
+            item={{
               ...item,
               label: targetLabel.text ? targetLabel : item.label,
               ...(target?.redirect
@@ -139,23 +138,27 @@ export function WorkRelation({
                     ),
                   }
                 : {}),
+              notes: [!grouped && label, kindLabel(relation.kind, value.locale), ...item.notes].filter(
+                (note): note is string => !!note,
+              ),
               qualified: [],
               gated: false,
-            },
-          ]}
-          value={value}
-          label={label}
-        />
+            }}
+            value={value}
+          />
+        </div>
+        {relation.statement.qualifiers.length > 0 && (
+          <dl
+            className="flex min-w-0 flex-1 basis-56 flex-wrap gap-x-5 gap-y-2 text-sm"
+            aria-label={m.value_qualifiers({}, o)}
+          >
+            {relation.statement.qualifiers.map(part)}
+          </dl>
+        )}
       </div>
-      {relation.statement.qualifiers.length > 0 && (
-        <section className="space-y-2" aria-label={m.value_qualifiers({}, o)}>
-          <h5 className="font-medium">{m.value_qualifiers({}, o)}</h5>
-          <dl className="space-y-3">{relation.statement.qualifiers.map(part)}</dl>
-        </section>
-      )}
       <details
         ref={explanation}
-        className="min-w-0 space-y-3 border-t border-border pt-3"
+        className="min-w-0 space-y-3 text-sm"
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || !explanation.current?.open) return;
           event.preventDefault();
@@ -168,7 +171,7 @@ export function WorkRelation({
           {m.value_why({}, o)}
         </DisclosureSummary>
         <h4 id={heading} className="font-semibold">
-          {label}
+          {label} · {relation.direction === 'in' ? m.subject_connections_in({}, o) : m.subject_connections_out({}, o)}
         </h4>
         <p>
           <HolderLink href={holder.href} className={action}>
