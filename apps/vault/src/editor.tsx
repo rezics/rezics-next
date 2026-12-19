@@ -1,5 +1,7 @@
 import { CertificateEditor, certificatePem } from './certificates';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { defaultOtp } from './authenticator';
+import { SetupPreview } from './authenticator-setup';
 import type { Content, Entry, Kind, View } from '@rezics/vault';
 import { FormActions, FormFields } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -13,7 +15,7 @@ import { Plus, X } from 'lucide-react';
 import { Field, Failure, Prompt, kinds, useClient, useTask } from './ui';
 import { readAttachment } from './files';
 import { password } from './model';
-import { items, text } from './messages';
+import { items, setup, text } from './messages';
 
 export type Draft = { item: string; value: Content; parents: string[] };
 
@@ -68,7 +70,6 @@ function Relations({
 }
 
 type Otp = NonNullable<Content['otp']>;
-const defaultOtp: Otp = { algorithm: 'SHA1', digits: 6, period: 30 };
 
 export function Editor({
   view,
@@ -84,6 +85,14 @@ export function Editor({
   const client = useClient();
   const [value, setValue] = useState(draft.value);
   const [show, setShow] = useState(false);
+  const [link, setLink] = useState<string | null>(null);
+  const seed = useRef<HTMLInputElement>(null);
+  const importing = link !== null;
+  function preview(raw: string | null) {
+    setShow(false);
+    setLink(raw);
+    if (raw === null) requestAnimationFrame(() => seed.current?.focus());
+  }
   const { pending, error, run } = useTask();
   const change = (patch: Partial<Content>) => setValue((current) => ({ ...current, ...patch }));
   const { kind, fields = [], otp = defaultOtp } = value;
@@ -102,6 +111,7 @@ export function Editor({
         spellCheck={false}
         onSubmit={(event) => {
           event.preventDefault();
+          if (importing) return;
           const file = new FormData(event.currentTarget).get('file');
           run(async () => {
             const content = { ...value, title: value.title.trim(), otp: kind === 'totp' ? otp : undefined };
@@ -129,14 +139,42 @@ export function Editor({
           });
         }}
       >
+        {kind === 'totp' &&
+          (link === null ? (
+            <Button
+              type="button"
+              className="ui-control justify-self-start"
+              variant="outline"
+              disabled={pending}
+              onClick={() => preview('')}
+            >
+              {setup.open}
+            </Button>
+          ) : (
+            <SetupPreview
+              link={link}
+              update={preview}
+              value={value}
+              apply={(patch) => {
+                change(patch);
+                preview(null);
+              }}
+            />
+          ))}
         <FormFields>
-          <Field label={items.title} required value={value.title} onChange={(e) => change({ title: e.target.value })} />
+          <Field
+            label={items.title}
+            disabled={importing}
+            required
+            value={value.title}
+            onChange={(e) => change({ title: e.target.value })}
+          />
           <Label className="grid gap-2">
             {items.type}
             <NativeSelect
               value={kind}
               className="w-full"
-              disabled={draft.parents.length > 0}
+              disabled={importing || draft.parents.length > 0}
               onChange={(e) => change({ kind: e.target.value as Kind })}
             >
               {Object.entries(kinds).map(([id, label]) => (
@@ -151,6 +189,7 @@ export function Editor({
           <>
             <Field
               label={items.account}
+              disabled={importing}
               value={value.username ?? ''}
               onChange={(e) => change({ username: e.target.value })}
             />
@@ -170,11 +209,24 @@ export function Editor({
             ) : (
               <>
                 <Field
+                  ref={seed}
+                  disabled={importing}
                   label={secretLabel}
                   type={show ? 'text' : 'password'}
                   required={kind === 'totp'}
                   value={value.secret ?? ''}
-                  onChange={(e) => change({ secret: e.target.value })}
+                  onPaste={(event) => {
+                    if (kind !== 'totp') return;
+                    const input = event.clipboardData.getData('text/plain');
+                    if (!/^otpauth:/i.test(input.trimStart())) return;
+                    event.preventDefault();
+                    preview(input);
+                  }}
+                  onChange={(event) => {
+                    const secret = event.currentTarget.value;
+                    if (kind === 'totp' && /^otpauth:\/\//i.test(secret.trimStart())) preview(secret);
+                    else change({ secret });
+                  }}
                 />
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -182,6 +234,7 @@ export function Editor({
                     variant="outline"
                     size="sm"
                     className="ui-control-sm"
+                    disabled={importing}
                     onClick={() => setShow(!show)}
                   >
                     {show ? items.hide : items.reveal}
@@ -208,6 +261,7 @@ export function Editor({
               {items.algorithm}
               <NativeSelect
                 className="w-full"
+                disabled={importing}
                 value={otp.algorithm}
                 onChange={(e) => change({ otp: { ...otp, algorithm: e.target.value as Otp['algorithm'] } })}
               >
@@ -220,6 +274,7 @@ export function Editor({
               {items.digits}
               <NativeSelect
                 className="w-full"
+                disabled={importing}
                 value={otp.digits}
                 onChange={(e) => change({ otp: { ...otp, digits: Number(e.target.value) as Otp['digits'] } })}
               >
@@ -229,6 +284,7 @@ export function Editor({
             </Label>
             <Field
               label={items.period}
+              disabled={importing}
               required
               type="number"
               min={1}
@@ -326,7 +382,7 @@ export function Editor({
         />
         <Failure message={error} />
         <FormActions>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || importing}>
             {merging ? items.resolve : text.save}
           </Button>
           <Button variant="ghost" type="button" onClick={close}>
