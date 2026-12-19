@@ -2,7 +2,9 @@
 
 ## Reading a profile
 
-At `/@handle`, lead with identity, biography, public links and the published previews. Keep Overview,
+At `/@handle`, show verified representation, automation and the operator with the identity before Follow.
+Keep the biography and public links above published previews. Show the contribution title first, then the
+kind, author link and date together. Place missing review context after the excerpt. Keep Overview,
 Posts and Discussion together only when a second activity destination is available. The strip uses page
 links with a current page. A complete preview can still lead to contribution search when the overview
 defines that view, the account publishes posts and the reader has search access. Search adds no total.
@@ -16,6 +18,8 @@ list. Back to an existing contribution retains its exact address, selection and 
 
 Follow opens the shared account dialog for signed-out readers and returns to the same localized profile
 address, including query and fragment. Private management actions occupy their own row under the identity.
+Edit profile opens the reader’s own Profile setting or the exact managed account editor when the current
+viewer can read and update that profile. Accounts remains available for switching targets.
 Only the overview mounts [staff navigation](../staff-navigation/README.md), separately from both public
 links and the reader's preferences. Keep the current reader and target checks on each private control.
 Withdrawal removes the affected links and counts together. Navigation uses the already resolved overview,

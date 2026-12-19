@@ -129,7 +129,7 @@ test('directory, organization, account and recovery retain independent phone con
       item.textContent?.includes(m.managed_reconciling()),
     );
     expect(pending?.textContent).toContain(m.rw_account_pending());
-    expect(pending?.querySelector('a')).toBeNull();
+    expect(pending?.querySelector('a[data-content-item-link="management"]')).toBeNull();
     expect(link(managementHref(automation, cursors)).closest('li')?.textContent).toContain(m.rw_account_hold());
     expect(host.querySelector('a[href*="01a1a000-0000-7000-8000-000000000189"]')).toBeNull();
     link('/en/@retired%20%2B%2F%3D%3F%26');
@@ -150,6 +150,7 @@ test('directory, organization, account and recovery retain independent phone con
     link(`/en/accounts/${human.id}/verification`);
     expect(host.querySelector('a[href$="/review/account-verifications"]')).toBeNull();
     link('/en/settings#account');
+    link('/en/settings#profile');
     const session = (csrfToken: string) =>
       client.setQueryData(['session'], { state: 'signed-in', subject: human.id, csrfToken });
     type Result = { origin: PrivateReaderOrigin; validUntil: number };

@@ -13,6 +13,7 @@ import {
   ChevronRight,
   ChevronUp,
   CodeXml,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -104,7 +105,7 @@ function detailAction(account: Identity) {
 
 function DetailAction({ label }: { label: string }) {
   return (
-    <span className="inline-flex min-h-11 max-w-full items-center gap-1 text-sm font-medium text-primary wrap-anywhere">
+    <span className="inline-flex max-w-full items-center gap-1 text-sm font-medium text-primary wrap-anywhere">
       {label}
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
     </span>
@@ -599,6 +600,10 @@ export function ManagedAccountsPage({
           </div>
           <div className="flex min-w-0 flex-wrap gap-x-4 @4xl:grid @4xl:gap-1">
             {account.handle && <ProfileLink handle={account.handle} />}
+            <a className={identityLink} href={`/${getLocale()}/settings#profile`}>
+              <Pencil aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              {m.managed_actions_profile()}
+            </a>
             <a className={identityLink} href={`/${getLocale()}/settings#account`}>
               <Settings aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               {m.settings_heading()}

@@ -163,8 +163,8 @@ A handle lookup resolves only the account's current spelling from an active clai
 
 ### Accounts directory
 
-The account menu opens `/accounts`. Show the current person, Settings (`#account`) and their verification
-status together, even with no memberships or responsibilities. The status page links to `#verification` and
+The account menu opens `/accounts`. Group the current person, Edit profile (`#profile`), Settings (`#account`)
+and verification status together, even with no memberships or responsibilities. The status page links to `#verification` and
 the personal detail page links to `#profile` for editing. A separate [review entry](../apps/web/src/account-verification/README.md)
 requires the current reviewer decision. Never make the directory wait for it.
 

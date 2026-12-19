@@ -14,6 +14,8 @@ test('localized labels find the owning settings panel, retaining its ordinary or
   expect(matchingSections(full, m.editor_preferences_heading(), personal).has('display')).toBe(true);
   expect(matchingSections(full, m.settings_muted_discussions_heading(), personal).has('watches')).toBe(true);
   expect(matchingSections(full, m.account_security_settings(), personal).has('account')).toBe(true);
+  expect(matchingSections(full, 'passkey', personal).has('account')).toBe(true);
+  expect(matchingSections(full, 'passkey', { ...personal, personal: false }).has('account')).toBe(false);
 });
 
 test('unavailable sections and personal-only actions supply no additional search targets', () => {

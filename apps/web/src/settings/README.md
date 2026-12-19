@@ -11,11 +11,13 @@ that same Menu. The navigation host can close or change size without owning an e
 
 Find a setting matches the current section names and a short list of translated control labels. For example,
 an avatar match points to Profile and a contrast match to Display. Only the existing sections are searchable.
+Password and passkey terms in the localized security guidance lead to Account.
 A managed account omits personal security shortcuts. The finder never searches user data or drafts. It keeps
 the query on the mounted navigation and clears it on selection. Enter activates the first match through the
 existing section link. Arrow Down focuses it. Escape clears the input before dismissing the menu.
 
-An admitted fragment selects one panel. Reading is the default for unknown or unavailable sections.
+An admitted fragment selects one panel. Keep Search and the other known sections in the sign-in return
+for client navigation and cold document entry with scripts enabled. Reading is the default for unknown or unavailable sections.
 An explicit section takes precedence over a query-only managed detail.
 The server cannot see a fragment, so its local links target only sections in the HTML. Reading, native notification
 forms when available, Auth security and POST sign-out work with the existing script-free constraints.
@@ -359,8 +361,8 @@ timed-out results cannot acknowledge, restore authority or start follow-up IO.
 lost acknowledgement or conflict against the current confirmed result. The page decodes the native preference-page
 envelope: viewer state, bounded supported choices, effective/default values, and owner `read`/`update` actions. Missing
 or malformed choice data is unavailable; the form does not guess the enum. Signed-out local display appearance stays on
-the Display section. A small inert sample shows the selected spoiler/image policy and labels draft versus confirmed
-behavior. Reset, when shown, PATCHes native defaults with the reviewed shared version.
+the Display section. The optional sample follows the controls and save feedback. It shows the selected spoiler and
+image choices and distinguishes the draft from confirmed behavior. Reset, when shown, PATCHes native defaults with the reviewed shared version.
 
 Write authority is the owner `update` action composed with the current session credential, re-evaluated at send and
 after the response. An unresolved original patch and key stay until acknowledgement is certain. A readable-but-not-editable

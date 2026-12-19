@@ -23,7 +23,7 @@ test('a cold Settings document preserves only a known browser anchor in the ordi
   expect(response.headers.get('content-security-policy')).toContain(`'nonce-${script?.[1]}'`);
   expect(html).toContain(`<noscript><meta http-equiv="refresh" content="0;url=${websiteSignInHref(settings)}"/>`);
   expect(html).toContain(`href="${websiteSignInHref(settings)}"`);
-  for (const hash of ['#notifications', '#profile', '#constructor', '#%6eotifications', '']) {
+  for (const hash of ['#notifications', '#profile', '#search', '#constructor', '#%6eotifications', '']) {
     const requests: string[] = [];
     runInNewContext(script![2]!, {
       location: {
@@ -34,7 +34,7 @@ test('a cold Settings document preserves only a known browser anchor in the ordi
         replace: (href: string) => requests.push(href),
       },
     });
-    const accepted = hash === '#notifications' || hash === '#profile' ? hash : '';
+    const accepted = hash === '#notifications' || hash === '#profile' || hash === '#search' ? hash : '';
     expect(requests).toEqual([websiteSignInHref(settings + accepted)]);
   }
 });
