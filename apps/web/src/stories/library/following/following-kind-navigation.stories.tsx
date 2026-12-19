@@ -18,6 +18,10 @@ const meta = {
 } satisfies Meta<typeof MineFollowingPageView>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+export const EmptyRealm: Story = {
+  args: { page: { signedIn: true, follows: [], next: null }, kind: 'realm' },
+};
+
 export const Unavailable: Story = {};
 
 export const PreviousAvailable: Story = {

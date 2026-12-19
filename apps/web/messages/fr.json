@@ -4591,6 +4591,7 @@
   "file_source_title": "Sources du fichier",
   "file_source_use_url": "Utiliser cette URL",
   "following_browse_accounts": "Parcourir les comptes",
+  "following_empty_kind": "Aucun abonnement actif dans « {kind} ».",
   "following_kind_all": "Tous les types",
   "following_kind_collection": "Collections",
   "following_kind_label": "Type de cible",
