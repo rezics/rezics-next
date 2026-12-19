@@ -6,6 +6,7 @@ A tracked Goal brief defines a bounded product outcome and links the documents t
 These tracked definitions follow [public scope](../scope.md), which controls which portions may advance:
 
 - [Accounts and platform gates](accounts.md)
+- [Vault](vault.md)
 - [Semantic catalogue and Zones](semantic.md)
 - [Search and composition](search.md)
 - [Geo](geo.md) — closed by default behind individual account grants
