@@ -136,6 +136,10 @@ export const MemberStreamReturn: Story = {
       await expect(canvasElement.querySelector('[data-slot="loading-feedback"]')).toBeNull();
     };
     await switchStream(home, following, 'following');
+    await expect(canvas.getByRole('link', { name: m.home_manage_follows() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/following`,
+    );
     await expect(await canvas.findByRole('link', { name: 'Books I come back to' })).toBeVisible();
     await expect(canvas.queryByText(personalRating)).toBeNull();
     await switchStream(following, home, 'home');
