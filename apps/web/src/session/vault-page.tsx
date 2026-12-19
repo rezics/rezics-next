@@ -6,10 +6,16 @@ import { ShieldCheck } from 'lucide-react';
 import { websiteAccountSwitchHref } from './return-target';
 import stylesheet from '../styles.css?url';
 
-type Approval = { account: string; csrf: string; origin: string; status?: number; error?: string };
+type Approval = {
+  account: string;
+  csrf: string;
+  origin: string;
+  outcome: 'form' | 'approved' | { status: 400 | 503; error: string };
+};
 
-export function pairingPage({ account, csrf, origin, status, error }: Approval) {
-  const approved = status === 200 && !error;
+export function pairingPage({ account, csrf, origin, outcome }: Approval) {
+  const approved = outcome === 'approved';
+  const { status, error } = typeof outcome === 'object' ? outcome : { status: 200, error: undefined };
   const title = approved ? 'Device approved' : 'Connect a device';
   const html = renderToStaticMarkup(
     <html lang="en">
@@ -79,7 +85,7 @@ export function pairingPage({ account, csrf, origin, status, error }: Approval) 
     </html>,
   );
   return new Response('<!doctype html>' + html, {
-    status: status ?? 200,
+    status,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'private, no-store',

@@ -8,6 +8,7 @@ import { Pool } from 'pg';
 import { createAuthService, type AccessAccount, type AuthService } from '../../../services/auth/src/index.ts';
 import { testDatabase } from '../../../services/auth/scripts/database.ts';
 import { startDevServer } from './support/dev-server.ts';
+import { checkVaultAccount, vaultBindings } from './support/vault-account.ts';
 
 const app = join(import.meta.dir, '..');
 const timeout = 360_000;
@@ -37,6 +38,7 @@ let issuer: string;
 let site: string;
 let devServer: Awaited<ReturnType<typeof startDevServer>> | undefined;
 let keys: ReturnType<typeof createLocalJWKSet>;
+let vault: Awaited<ReturnType<typeof vaultBindings>>;
 let webState: string | undefined;
 let privateDirectory: string | undefined;
 
@@ -138,6 +140,7 @@ beforeAll(async () => {
       return Response.json({ code: 'not_found' }, { status: 404 });
     },
   });
+  vault = await vaultBindings();
   devServer = await startDevServer({
     cwd: app,
     warmUpPaths: [],
@@ -155,6 +158,7 @@ beforeAll(async () => {
       '--strictPort',
     ],
     env: {
+      ...vault,
       PUBLIC_ORIGIN: 'https://rezics.com',
       WEB_VITE_CACHE_DIR: viteCache,
       WEB_TEST_STATE_DIR: webState,
@@ -197,8 +201,8 @@ function cookie(response: Response, name: string) {
   return line!.split(';')[0]!;
 }
 
-async function signIn(accountId: string) {
-  const start = await fetch(`${site}/auth/sign-in?return_to=/ja`, { redirect: 'manual' });
+async function websiteSession(accountId: string, path: string) {
+  const start = await fetch(`${site}/auth/sign-in?return_to=${encodeURIComponent(path)}`, { redirect: 'manual' });
   expect(start.status).toBe(302);
   const authorize = new URL(start.headers.get('location')!);
   expect(`${authorize.origin}${authorize.pathname}`).toBe(`${issuer}/authorize`);
@@ -219,24 +223,35 @@ async function signIn(accountId: string) {
   const before = grants.length;
   const response = await fetch(callback, { redirect: 'manual', headers: { cookie: cookie(start, loginName) } });
   expect(response.status).toBe(303);
-  expect(response.headers.get('location')).toBe('/ja');
+  expect(response.headers.get('location')).toBe(path);
   expect(grants.length).toBe(before + 1);
   const grant = grants.at(-1)!;
   expect(grant.form.get('grant_type')).toBe('authorization_code');
   expect(grant.form.get('resource')).toBe(resource);
   const session = cookie(response, sessionName);
   expect(session.slice(sessionName.length + 1)).toMatch(/^[A-Za-z0-9_-]{43}$/);
-  const page = await fetch(`${site}/en`, { headers: { cookie: session } });
-  expect(page.status).toBe(200);
-  const csrfToken = await readSessionToken(site, session);
-  expect(csrfToken).toBeDefined();
   const visible = `${start.headers.getSetCookie()}\n${callback}\n${response.headers.getSetCookie()}\n${await response.text()}`;
   for (const token of [grant.tokens.access_token, grant.tokens.refresh_token, grant.tokens.id_token]) {
     expect(token).toBeTruthy();
     expect(visible).not.toContain(token);
   }
-  return { session, csrfToken: csrfToken!, authorize, tokens: grant.tokens };
+  return { session, authorize, tokens: grant.tokens };
 }
+
+async function signIn(accountId: string) {
+  const signed = await websiteSession(accountId, '/ja');
+  const page = await fetch(`${site}/en`, { headers: { cookie: signed.session } });
+  expect(page.status).toBe(200);
+  const csrfToken = await readSessionToken(site, signed.session);
+  expect(csrfToken).toBeDefined();
+  return { ...signed, csrfToken };
+}
+
+test(
+  'Vault device approval binds the signed-in Website account to one pending ticket',
+  () => checkVaultAccount(vault, privateDirectory!, site, people[0]!, websiteSession),
+  timeout,
+);
 
 async function credential(session?: string) {
   const id = randomUUID();

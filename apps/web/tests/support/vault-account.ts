@@ -1,122 +1,99 @@
-import { execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { expect } from 'bun:test';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { exportJWK, generateKeyPair } from 'jose';
-import { Pool } from 'pg';
-import {
-  createAuthService,
-  WEBSITE_CLIENT_ID,
-  type AuthService,
-  type AccessAccount,
-  type PublicJwks,
-} from '../../../../services/auth/src/index.ts';
-import { migrate } from '../../../../services/auth/scripts/database.ts';
-import { trustedAccessPorts } from '../../../../services/auth/test/support/trusted-access.ts';
-import { startDevServer } from './dev-server.ts';
+import { Remote } from '../../../../packages/vault/src/sync.ts';
+import { testDatabase } from '../../../../services/auth/scripts/database.ts';
+import { freePort } from './dev-server.ts';
 
-type Authority = { workspace: string; sync: string; key: string; env: NodeJS.ProcessEnv };
-
-// Run the production Website session routes and Auth issuer with a synthetic Access account.
-// Both databases live in the private cluster that the Vault journey owns.
-export async function startWebsite({ workspace, sync, key, env }: Authority) {
-  if (env.PGHOST !== workspace || env.PGUSER !== 'fixture') throw Error('Expected a private Vault fixture.');
-  execFileSync('createdb', ['account'], { cwd: workspace, env, stdio: 'pipe' });
-  const url = 'postgres://fixture@localhost/account?sslmode=disable&host=' + encodeURIComponent(workspace);
-  migrate(url);
-  const database = new Pool({ connectionString: url, max: 6 });
-  const audience = 'https://api.example.invalid';
-  const scopes = ['openid', 'offline_access', 'media:read'];
-  const password = randomBytes(32).toString('base64url');
-  const email = 'pairing@example.invalid';
-  const subject: AccessAccount = {
-    accountId: '00000000-0000-7000-8000-123400000091',
-    kind: 'actor',
-    state: 'pending',
-    authnEpoch: 1,
-    automated: false,
+/** Bind Website to a disposable service. Start it only for the account approval journey. */
+export async function vaultBindings() {
+  return {
+    VAULT_ORIGIN: 'http://127.0.0.1:' + (await freePort()),
+    VAULT_PAIRING_SECRET: randomBytes(32).toString('base64url'),
   };
-  let web: Awaited<ReturnType<typeof startDevServer>> | undefined;
-  let service: AuthService;
-  const auth = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: (request) => service.handler(request) });
-  const issuer = 'http://127.0.0.1:' + auth.port;
-  async function close() {
-    try {
-      await web?.stop();
-    } finally {
-      await auth.stop(true);
-      await database.end();
-    }
-  }
+}
+
+export async function checkVaultAccount(
+  bindings: Awaited<ReturnType<typeof vaultBindings>>,
+  directory: string,
+  site: string,
+  account: string,
+  signIn: (id: string, path: string) => Promise<{ session: string }>,
+) {
+  const journal = join(directory, 'journal');
+  await mkdir(journal, { mode: 0o700 });
+  const db = testDatabase();
+  const origin = bindings.VAULT_ORIGIN;
+  let service: ReturnType<typeof Bun.spawn> | undefined;
   try {
-    const signing = {
-      ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-      kid: 'account',
-      alg: 'ES256',
-    };
-    const client = await generateKeyPair('ES256', { extractable: true });
-    const jwk = { kid: 'vault-website', alg: 'ES256', use: 'sig' };
-    const privateJwk = { ...(await exportJWK(client.privateKey)), ...jwk };
-    const publicJwks = { keys: [{ ...(await exportJWK(client.publicKey)), ...jwk }] } as PublicJwks;
-    service = await createAuthService({
-      database,
-      issuer,
-      audience,
-      secret: randomBytes(48).toString('base64url'),
-      signing: { activeKid: signing.kid, privateKeys: [signing] },
-      trustedAccess: trustedAccessPorts({
-        async readAccount(id) {
-          return id === subject.accountId ? subject : null;
-        },
-        async authorizeProvisioning(id) {
-          if (subject.state !== 'pending' || id !== subject.accountId) throw Error('Unknown fixture account');
-          return { accountId: id };
-        },
-      }),
-    });
-    await service.internal.registerClient({ clientId: 'login', firstParty: true, scopes: ['media:read'] });
-    await service.internal.provisionPassword({ authorization: subject.accountId, email, password });
-    subject.state = 'active';
-    const state = join(workspace, 'web-state');
-    const cache = join(workspace, 'web-cache');
-    mkdirSync(state);
-    mkdirSync(cache);
-    web = await startDevServer({
-      cwd: join(import.meta.dir, '../..'),
-      exclusive: true,
-      firstPath: '/@vite/client',
-      warmUpPaths: [],
+    service = Bun.spawn([process.execPath, join(import.meta.dir, '../../../../services/vault/src/server.ts')], {
+      cwd: directory,
       env: {
-        WEB_TEST_STATE_DIR: state,
-        WEB_VITE_CACHE_DIR: cache,
-        WORKER_INSPECTOR_PORT: '0',
-        PUBLIC_ORIGIN: 'http://127.0.0.1:0',
-        SITE_ORIGINS: 'http://127.0.0.1:0',
-        AUTH_ISSUER: issuer,
-        API_RESOURCE: audience,
-        WEBSITE_CLIENT_ID,
-        WEBSITE_CLIENT_KEY: JSON.stringify(privateJwk),
-        WEBSITE_SCOPES: scopes.join(' '),
-        VAULT_ORIGIN: sync,
-        VAULT_PAIRING_SECRET: key,
+        PATH: process.env.PATH,
+        HOME: directory,
+        PORT: new URL(origin).port,
+        VAULT_HOST: '127.0.0.1',
+        VAULT_WEBSITE: site,
+        VAULT_PAIRING_SECRET: bindings.VAULT_PAIRING_SECRET,
+        VAULT_JOURNAL: journal,
+        DATABASE_URL: db.url,
       },
+      stdout: 'ignore',
+      stderr: 'inherit',
     });
-    await service.internal.registerWebsiteClient({
-      publicJwks,
-      redirectUris: [web.origin + '/auth/callback'],
-      postLogoutRedirectUris: [web.origin + '/'],
-      scopes,
-    });
-    return {
-      env: { VAULT_WEBSITE: web.origin, VAULT_PAIRING_SECRET: key },
-      issuer,
-      site: web.origin,
-      id: subject.accountId,
-      login: { email, password, client_id: 'login', scope: ['media:read'] },
-      close,
-    };
-  } catch (error) {
-    await close();
-    throw error;
+    for (let tries = 0; ; tries++) {
+      if (service.exitCode !== null || tries >= 100) throw Error('Vault API did not start.');
+      if ((await fetch(origin + '/health').catch(() => null))?.ok) break;
+      await Bun.sleep(100);
+    }
+    const device = new Remote(origin, randomUUID());
+    const { url, code, ticket } = await device.request<{ url: string; code: string; ticket: string }>(
+      '/login/start',
+      'POST',
+      {},
+    );
+    expect(url).toBe(site + '/auth/vault');
+    const redirect = await fetch(url, { redirect: 'manual' });
+    expect(redirect.status).toBe(303);
+    const target = new URL(redirect.headers.get('location')!, site);
+    expect(target.origin + target.pathname).toBe(site + '/auth/sign-in');
+    expect(target.searchParams.get('return_to')).toBe('/auth/vault');
+    const { session } = await signIn(account, target.searchParams.get('return_to')!);
+    const form = await fetch(url, { headers: { cookie: session }, redirect: 'manual' });
+    expect(form.status).toBe(200);
+    expect(form.headers.get('cache-control')).toContain('no-store');
+    const html = await form.text();
+    // Use boolean comparisons to keep page and token values out of diagnostics.
+    expect(html.includes(account) && html.includes(origin)).toBe(true);
+    expect(html.includes(bindings.VAULT_PAIRING_SECRET)).toBe(false);
+    expect(html.includes('switch_account=1&amp;return_to=%2Fauth%2Fvault')).toBe(true);
+    const csrf = /name="csrf_token"[^>]*value="([A-Za-z0-9_-]{22})"/.exec(html)?.[1];
+    if (!csrf) throw Error('Missing device approval form token.');
+    const submit = (value: string, token = csrf) =>
+      fetch(url, {
+        method: 'POST',
+        headers: { cookie: session, origin: site },
+        redirect: 'manual',
+        body: new URLSearchParams({ code: value, csrf_token: token }),
+      });
+    const finish = () => device.request<{ pending?: boolean; account?: string }>('/login/finish', 'POST', { ticket });
+    expect((await submit(code, '')).status).toBe(403);
+    expect((await submit('mistyped')).status).toBe(400);
+    expect((await finish()).pending).toBe(true);
+    const approved = await submit(code.toLowerCase().match(/.{4}/g)!.join('-'));
+    expect(approved.status).toBe(200);
+    expect((await approved.text()).includes('Device approved')).toBe(true);
+    expect((await finish()).account).toBe(account);
+    expect((await submit(code)).status).toBe(400);
+  } finally {
+    try {
+      if (service) {
+        service.kill();
+        await service.exited;
+      }
+    } finally {
+      db.close();
+    }
   }
 }

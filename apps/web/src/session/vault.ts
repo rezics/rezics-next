@@ -17,15 +17,15 @@ export async function vaultPairing(request: Request, env: Partial<SessionEnv>) {
   if (!account || !csrf)
     return new Response(null, { status: 303, headers: { location: websiteSignInHref('/auth/vault') } });
   const { pairingPage } = await import('./vault-page');
-  const page = (status?: number, error?: string) =>
-    pairingPage({ account, csrf, origin: target.origin, status, error });
-  if (request.method === 'GET') return page();
+  const page = (outcome: 'form' | 'approved' | { status: 400 | 503; error: string }) =>
+    pairingPage({ account, csrf, origin: target.origin, outcome });
+  if (request.method === 'GET') return page('form');
   const values = (await request.formData()).getAll('code');
   const raw = values.length === 1 ? values[0] : undefined;
   if (typeof raw !== 'string' || raw.length > 32 || !/^[a-fA-F0-9 -]+$/.test(raw))
-    return page(400, 'Enter the 12 characters shown in Vault.');
+    return page({ status: 400, error: 'Enter the 12 characters shown in Vault.' });
   const code = raw.replace(/[ -]/g, '').toUpperCase();
-  if (code.length !== 12) return page(400, 'Enter the 12 characters shown in Vault.');
+  if (code.length !== 12) return page({ status: 400, error: 'Enter the 12 characters shown in Vault.' });
   try {
     const response = await fetch(new URL('/v1/login/approve', target), {
       method: 'POST',
@@ -34,11 +34,17 @@ export async function vaultPairing(request: Request, env: Partial<SessionEnv>) {
       body: JSON.stringify({ code, account }),
       signal: AbortSignal.timeout(6000),
     });
-    if (response.ok && ((await response.json()) as { approved?: boolean })?.approved === true) return page(200);
+    if (response.ok && ((await response.json()) as { approved?: boolean })?.approved === true) return page('approved');
     if (response.status === 403 || response.status === 410)
-      return page(400, 'Check the code in Vault. If it expired or was already used, request a new code.');
+      return page({
+        status: 400,
+        error: 'Check the code in Vault. If it expired or was already used, request a new code.',
+      });
   } catch {
     // The server may have accepted the code before its reply was interrupted.
   }
-  return page(503, 'Could not confirm approval. Check Vault first, then retry if it is still waiting.');
+  return page({
+    status: 503,
+    error: 'Could not confirm approval. Check Vault first, then retry if it is still waiting.',
+  });
 }
