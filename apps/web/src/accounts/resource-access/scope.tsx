@@ -10,34 +10,49 @@ import { PermissionExpansion } from './grant-review';
 import { IdentityDetails, resourceName } from './owner-transfer.tsx';
 import { accessDestination } from './return';
 
-export function AccessScope({ page, from }: { page: AccessSnapshot | null; from?: string | undefined }) {
+export function AccessScope({
+  page,
+  from,
+  embedded,
+}: {
+  page: AccessSnapshot | null;
+  from?: string | undefined;
+  embedded?: boolean;
+}) {
   const router = useRouter({ warn: false });
   const { kind, href } = accessDestination(page?.resource, from, getLocale());
   const label =
-    kind === 'management'
-      ? `${m.rw_realm_manage()} · ${m.rw_realm_community()}`
-      : kind === 'realm'
-        ? m.rw_realm_view()
-        : kind === 'collection'
-          ? m.rw_access_back_collection()
-          : kind === 'exposure'
-            ? m.exposure_title()
-            : m.managed_back();
+    kind === 'staff'
+      ? m.staff_permissions_manage()
+      : kind === 'management'
+        ? `${m.rw_realm_manage()} · ${m.rw_realm_community()}`
+        : kind === 'realm'
+          ? m.rw_realm_view()
+          : kind === 'collection'
+            ? m.rw_access_back_collection()
+            : kind === 'exposure'
+              ? m.exposure_title()
+              : m.managed_back();
   return (
     <header className="min-w-0 space-y-3">
-      <a
-        className="inline-flex ui-control items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-        href={href}
-        onClick={(event) => {
-          if (!router || event.button !== 0 || event.altKey || event.metaKey || event.shiftKey || event.ctrlKey) return;
-          event.preventDefault();
-          void router.navigate({ href });
-        }}
-      >
-        <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-        {label}
-      </a>
-      <PageHeading>{m.access_heading()}</PageHeading>
+      {!embedded && (
+        <>
+          <a
+            className="inline-flex ui-control items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            href={href}
+            onClick={(event) => {
+              if (!router || event.button !== 0 || event.altKey || event.metaKey || event.shiftKey || event.ctrlKey)
+                return;
+              event.preventDefault();
+              void router.navigate({ href });
+            }}
+          >
+            <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+            {label}
+          </a>
+          <PageHeading>{m.access_heading()}</PageHeading>
+        </>
+      )}
       {page && (
         <section aria-label={m.access_resource()} className="min-w-0 space-y-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1">

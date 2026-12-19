@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { ResourceDetails } from '../../resource-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useAccessDraft } from './departure';
@@ -56,6 +57,7 @@ export function identityLabel(identity: Identity | undefined) {
 }
 
 export function resourceName(page: AccessSnapshot): string {
+  if (page.resource.id === PAGE_GLOBAL_CONTEXT) return m.context_global();
   const identity = page.identities.find((item) => item.id === page.resource.id);
   return identity?.state === 'active' && (identity.displayName || identity.handle)
     ? identityLabel(identity)

@@ -49,7 +49,7 @@ export const saveResourceAccess = createServerFn({ method: 'POST' })
 
 export const findAccessIdentity = createServerFn({ method: 'GET' })
   .validator((input: { resourceId: string; handle: string }) => {
-    if (!routedId(input.resourceId) || typeof input.handle !== 'string' || input.handle.length > 64)
+    if (!routedId(input.resourceId) || typeof input.handle !== 'string' || input.handle.length > 65)
       throw new Error('Invalid handle lookup');
     return input;
   })

@@ -3,9 +3,12 @@
 ## Review and return
 
 A resource link needs a fresh, matching read for the signed-in caller and session revision. The route reads
-again. Accept a return only for the same language and resource, either the Community section of Realm management
-or the originating Collection window. The destination checks its own admission and search. Direct visits return
-to the known resource, platform exposure for the global resource, or Accounts when scope is unavailable.
+again. Accept a return to the same language and resource for the Community section of Realm management
+or the originating Collection window. An admitted resource can also return to the fixed same-language
+[Staff permissions](../../staff/permissions/README.md) address. That workspace embeds the same session-bound
+editor for Global grants and supplies its duty templates. The destination checks its own admission and search.
+Direct visits return to the known resource, platform exposure for the global resource, or Accounts when
+scope is unavailable.
 Use ordinary routed navigation so a draft or unresolved command can still interrupt departure.
 
 Lead with resource and acting authority. The authority disclosure lists the current client's grantable actions,
