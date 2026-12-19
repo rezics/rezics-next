@@ -61,7 +61,7 @@ export function GalleryVideoPlayer({
         <div
           data-slot="gallery-video"
           data-state="external"
-          className="flex min-w-0 items-center gap-2 rounded-lg bg-muted p-3"
+          className="flex aspect-video min-w-0 items-center justify-center gap-2 rounded-lg bg-muted p-3"
         >
           <Play aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
           <WatchLink url={external.href} label={messages.watchOnSource(external.hostname)} />
@@ -161,9 +161,9 @@ function YouTubePlayer({
     }
   };
   return (
-    <div data-slot="gallery-video" data-state={state} className="min-w-0">
+    <div data-slot="gallery-video" data-state={state} className="relative min-w-0">
       <div className="relative grid aspect-video min-h-[200px] place-items-center overflow-hidden rounded-lg bg-muted">
-        {active ? (
+        {active && (
           <iframe
             ref={frame}
             src={addresses.embed}
@@ -175,12 +175,23 @@ function YouTubePlayer({
             onError={fail}
             className="absolute inset-0 size-full border-0"
           />
-        ) : (
-          <Play aria-hidden="true" className="size-10 text-muted-foreground" />
         )}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Button ref={action} type="button" variant="outline" className="ui-control" onClick={toggle}>
+      <div
+        className={
+          active
+            ? 'mt-2 flex flex-wrap items-center gap-2'
+            : 'absolute inset-0 flex flex-col items-center justify-center gap-1 p-2'
+        }
+      >
+        <Button
+          ref={action}
+          type="button"
+          variant={active ? 'outline' : 'default'}
+          className="ui-control"
+          onClick={toggle}
+        >
+          {!active && <Play aria-hidden="true" className="size-4 fill-current" />}
           {active ? messages.closeVideo : state === 'failed' ? messages.retry : messages.loadVideo}
         </Button>
         <WatchLink url={addresses.watch} label={messages.watchOnYouTube} />

@@ -1,10 +1,11 @@
 import { DocumentImageCaption } from './document-image-credit';
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { documentImageSrc } from '../media/manuscript';
 import { m } from '../paraglide/messages.js';
 import type { DocumentImagePresentation } from './document-media';
-import { DocumentImageInspector } from './document-image-inspector';
+import { DocumentImageGallery, DocumentImageInspector } from './document-image-inspector';
 import type { DocumentImageOccurrence } from '@rezics/editor/reader';
 
 type DocumentImageProps = {
@@ -45,6 +46,7 @@ function DocumentImageDisclosure({
   tile = false,
   stage = false,
 }: DocumentImageProps) {
+  const gallery = useContext(DocumentImageGallery);
   const [phase, setPhase] = useState<'initial' | 'ready' | 'failed' | 'retrying'>('initial');
   const figure = useRef<HTMLElement | null>(null);
   const current = useRef<HTMLImageElement | null>(null);
@@ -89,11 +91,11 @@ function DocumentImageDisclosure({
   // source metadata visible once the image itself is unavailable.
   const credit = available && feedHref === undefined && !tile ? image.credit : null;
   const failInspection = useCallback(() => {
-    const target = figure.current;
+    const target = gallery?.panel?.closest<HTMLElement>('[role="dialog"]') ?? figure.current;
     const active = document.activeElement;
     if (target?.isConnected && active?.closest('[data-slot="dialog-content"]')) failureFocus.current = target;
     setPhase('failed');
-  }, []);
+  }, [gallery?.panel]);
   useLayoutEffect(() => {
     if (phase !== 'failed') return;
     const target = failureFocus.current;
@@ -148,7 +150,7 @@ function DocumentImageDisclosure({
         />
       </picture>
     ) : null;
-  return (
+  const display = (
     <figure
       ref={figure}
       data-slot="document-image"
@@ -229,4 +231,5 @@ function DocumentImageDisclosure({
         : null}
     </figure>
   );
+  return !available && gallery?.panel ? createPortal(display, gallery.panel) : display;
 }

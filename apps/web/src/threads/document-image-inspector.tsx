@@ -1,6 +1,8 @@
 import { DocumentImageCredit } from './document-image-credit';
 import { Maximize } from 'lucide-react';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import type { GalleryInspection } from '@rezics/ui/gallery';
 import {
   Dialog,
   DialogClose,
@@ -15,6 +17,9 @@ import { m } from '../paraglide/messages.js';
 import type { DocumentImagePresentation } from './document-media';
 import { DocumentImageInspectionControls } from './document-image-inspection-controls';
 import { selectDocumentImageInspectionVariant, type DocumentImageInspectionMode } from './document-image-inspection';
+
+/** A filmstrip keeps one dialog mounted while the admitted document image changes. */
+export const DocumentImageGallery = createContext<GalleryInspection | undefined>(undefined);
 
 export function DocumentImageInspector({
   image,
@@ -37,7 +42,9 @@ export function DocumentImageInspector({
 }) {
   const options = { locale: locale as never };
   const inspect = m.document_image_inspect({}, options);
-  const [open, setOpen] = useState(false);
+  const gallery = useContext(DocumentImageGallery);
+  const [standalone, setOpen] = useState(false);
+  const open = gallery ? !!gallery.panel : standalone;
   const metadata = open
     ? [
         title && m.editor_media_image_title({}, options),
@@ -48,6 +55,7 @@ export function DocumentImageInspector({
         .join(' · ')
     : null;
   const [mode, setMode] = useState<DocumentImageInspectionMode>('fit');
+  if (!open && mode !== 'fit') setMode('fit');
   const openRef = useRef(false);
   const visitRef = useRef(0);
   // Variant work is paid only by the selected image while its one inspector is open.
@@ -65,11 +73,11 @@ export function DocumentImageInspector({
   };
   const visit = visitRef.current;
   const failCurrentVisit = () => {
-    if (openRef.current && visitRef.current === visit) onUnavailable();
+    if (gallery?.panel?.isConnected || (openRef.current && visitRef.current === visit)) onUnavailable();
   };
 
-  return (
-    <Dialog open={open} onOpenChange={changeOpen}>
+  const triggers = (
+    <>
       {stageImage && (
         <DialogTrigger
           aria-label={m.document_image_inspection_title({}, options)}
@@ -90,6 +98,92 @@ export function DocumentImageInspector({
       >
         {stage ? <Maximize aria-hidden="true" /> : inspect}
       </DialogTrigger>
+    </>
+  );
+  const inspection = variant && (
+    <>
+      <div
+        data-slot="document-image-inspection-stage"
+        data-scale={mode}
+        onKeyDown={(event) => {
+          // Actual size uses native scrolling to pan the image.
+          if (mode === 'actual' && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key))
+            event.stopPropagation();
+        }}
+        role="region"
+        aria-label={m.document_image_inspection_title({}, options)}
+        tabIndex={0}
+        className="min-h-0 min-w-0 overflow-auto overscroll-contain rounded-md bg-muted/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <img
+          src={variant.src}
+          width={variant.width}
+          height={variant.height}
+          alt={alt}
+          loading="eager"
+          decoding="async"
+          onError={failCurrentVisit}
+          className={mode === 'fit' ? 'block h-full w-full object-contain' : 'block max-h-none max-w-none'}
+          style={
+            mode === 'fit'
+              ? { width: '100%', height: '100%', objectFit: 'contain' }
+              : { width: `${variant.width}px`, height: `${variant.height}px` }
+          }
+        />
+      </div>
+
+      {metadata ? (
+        <div
+          role="region"
+          aria-label={metadata}
+          tabIndex={0}
+          className="max-h-[25dvh] min-w-0 space-y-3 overflow-y-auto overscroll-contain [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {image.credit ? (
+            <div
+              role="group"
+              aria-label={m.document_image_credit({}, options)}
+              className="min-w-0 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]"
+            >
+              <DocumentImageCredit credit={image.credit} locale={locale} />
+            </div>
+          ) : null}
+          {title ? (
+            <section aria-label={m.editor_media_image_title({}, options)} className="min-w-0 space-y-1">
+              <h2 className="text-sm font-medium">{m.editor_media_image_title({}, options)}</h2>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed">{title}</p>
+            </section>
+          ) : null}
+          {alt ? (
+            <section aria-label={m.document_image_inspection_alt({}, options)} className="min-w-0 space-y-1">
+              <h2 className="text-sm font-medium">{m.document_image_inspection_alt({}, options)}</h2>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed">{alt}</p>
+            </section>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+  if (gallery) {
+    return (
+      <>
+        {triggers}
+        {gallery.panel &&
+          variant &&
+          createPortal(
+            <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-3">
+              <DocumentImageInspectionControls mode={mode} variant={variant} locale={locale} onModeChange={setMode} />
+              {inspection}
+            </div>,
+            gallery.panel,
+          )}
+      </>
+    );
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={changeOpen}>
+      {triggers}
       {open && variant ? (
         <DialogContent
           showCloseButton={false}
@@ -102,7 +196,8 @@ export function DocumentImageInspector({
                   {m.document_image_inspection_title({}, options)}
                 </DialogTitle>
                 <DialogDescription className="sr-only">
-                  {description || m.document_image_inspection_size({ width: variant.width, height: variant.height }, options)}
+                  {description ||
+                    m.document_image_inspection_size({ width: variant.width, height: variant.height }, options)}
                 </DialogDescription>
               </div>
               <DocumentImageInspectionControls mode={mode} variant={variant} locale={locale} onModeChange={setMode} />
@@ -122,61 +217,7 @@ export function DocumentImageInspector({
             </DialogClose>
           </DialogHeader>
 
-          <div
-            data-slot="document-image-inspection-stage"
-            data-scale={mode}
-            role="region"
-            aria-label={m.document_image_inspection_title({}, options)}
-            tabIndex={0}
-            className="min-h-0 min-w-0 overflow-auto overscroll-contain rounded-md bg-muted/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <img
-              src={variant.src}
-              width={variant.width}
-              height={variant.height}
-              alt={alt}
-              loading="eager"
-              decoding="async"
-              onError={failCurrentVisit}
-              className={mode === 'fit' ? 'block h-full w-full object-contain' : 'block max-h-none max-w-none'}
-              style={
-                mode === 'fit'
-                  ? { width: '100%', height: '100%', objectFit: 'contain' }
-                  : { width: `${variant.width}px`, height: `${variant.height}px` }
-              }
-            />
-          </div>
-
-          {metadata ? (
-            <div
-              role="region"
-              aria-label={metadata}
-              tabIndex={0}
-              className="max-h-[25dvh] min-w-0 space-y-3 overflow-y-auto overscroll-contain [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              {image.credit ? (
-                <div
-                  role="group"
-                  aria-label={m.document_image_credit({}, options)}
-                  className="min-w-0 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]"
-                >
-                  <DocumentImageCredit credit={image.credit} locale={locale} />
-                </div>
-              ) : null}
-              {title ? (
-                <section aria-label={m.editor_media_image_title({}, options)} className="min-w-0 space-y-1">
-                  <h2 className="text-sm font-medium">{m.editor_media_image_title({}, options)}</h2>
-                  <p className="whitespace-pre-wrap text-sm leading-relaxed">{title}</p>
-                </section>
-              ) : null}
-              {alt ? (
-                <section aria-label={m.document_image_inspection_alt({}, options)} className="min-w-0 space-y-1">
-                  <h2 className="text-sm font-medium">{m.document_image_inspection_alt({}, options)}</h2>
-                  <p className="whitespace-pre-wrap text-sm leading-relaxed">{alt}</p>
-                </section>
-              ) : null}
-            </div>
-          ) : null}
+          {inspection}
         </DialogContent>
       ) : null}
     </Dialog>

@@ -77,9 +77,15 @@ function subject(n: number, type: string, label: string, rows: Statement[] = [],
   };
 }
 const primary = subject(1, 'schema:VideoGame', game.label, [
+  gameStatement('rezics:galleryVideo', 'https://www.youtube.com/watch?v=M7lc1UVf-VE', [
+    gameSnak('schema:position', '2'),
+    gameSnak('rezics:galleryVideoPurpose', 'trailer'),
+    gameSnak('rezics:galleryCaption', { language: 'en', text: 'Sample video' }),
+    gameSnak('rezics:galleryCredit', 'Google for Developers'),
+  ]),
   ...gameGallery.map(({ id, title }, index) =>
     gameStatement('rezics:galleryImage', id, [
-      gameSnak('schema:position', String(index + 1)),
+      gameSnak('schema:position', String(index === 0 ? 1 : index + 2)),
       gameSnak('rezics:galleryImagePurpose', 'screenshot'),
       gameSnak('rezics:galleryCaption', { language: 'en', text: title }),
     ]),

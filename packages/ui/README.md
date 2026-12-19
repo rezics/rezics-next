@@ -693,6 +693,14 @@ and startup timeouts, offers retry and retains the source link. A safe HTTPS sou
 labeled outbound action. The layout stacks the media and controls on phones and places the controls beside the
 media on wider screens. Review `Media/Gallery` in Storybook.
 
+For a mixed preview, set `navigation="filmstrip"` and supply `renderThumbnail`. Numbered tiles stand in for withheld
+or failed images. Video tiles use a play symbol and make no provider request. The strip keeps a draggable horizontal
+scrollbar visible while it overflows. Arrow keys, Home and End select media and bring the active tile into view.
+An optional `captionAction` links to the complete gallery. Renderers that handle image inspection can supply
+`closeInspector`, use the shared `DialogTrigger` and portal the current image, credit or recovery controls into
+`inspection.panel` when mounted. In this dialog navigation skips videos. Closing returns focus to the opener or the
+current thumbnail if the selection changed.
+
 ## Entity picker
 
 `EntityPicker` chooses subjects by searching. Import it from `@rezics/ui/entity-picker`. The site passes `search(text, signal)`, which resolves `{ id, title, types, typeLabel, year?, cover }[]`, and the `src` builder `Cover` needs.

@@ -1,12 +1,16 @@
 import type { Release } from '@rezics/definitions';
 import { Gallery, type GalleryEntry, type GalleryMessages } from '@rezics/ui/gallery';
-import { useContext } from 'react';
+import type { ReactNode } from 'react';
+import { m } from '../../../paraglide/messages.js';
 import type { Subject } from '../../../subject/read-contract';
 import type { Reader } from '../../../subject/reader';
+import { DocumentImageGallery } from '../../../threads/document-image-inspector';
 import { pageText } from '../../pages/shared';
-import { ArtworkReaderContext, SubjectArtworkSession } from '../subject-artwork/session';
-import { SubjectArtwork, SubjectArtworkBoundary } from '../subject-artwork/view';
-import { projectSubjectGallery, type GalleryPurpose } from './model';
+import { SubjectArtworkSession } from '../subject-artwork/session';
+import { SubjectArtwork, SubjectArtworkBoundary, useArtworkVisit } from '../subject-artwork/view';
+import { projectSubjectGallery, type GalleryPurpose, type SubjectGalleryEntry } from './model';
+import { GalleryThumbnail } from './thumbnail';
+import style from './gallery.module.css';
 
 export type SubjectGalleryMessages = GalleryMessages & {
   entryTitle: (purpose: GalleryPurpose, index: number) => string;
@@ -32,60 +36,93 @@ export function SubjectGalleryTab(props: SubjectGalleryProps) {
   );
 }
 
-/** Accept the same disclosed Subject and settings used by the view frame. */
-export function SubjectGallery({
+/** The surrounding lead can render its cover when no media is admitted for this reader. */
+export function subjectGalleryFilmstrip(
+  props: Omit<SubjectGalleryProps, 'imagesOnly' | 'carousel' | 'previewSelectedImage'>,
+  captionAction: ReactNode,
+) {
+  const admitted = projectSubjectGallery(props);
+  if (!admitted.length) return null;
+  return (
+    <div className={style.filmstrip}>
+      <GalleryBoundary {...props} admitted={admitted} previewSelectedImage filmstrip={{ captionAction }} />
+    </div>
+  );
+}
+
+export function SubjectGallery(props: SubjectGalleryProps) {
+  const admitted = projectSubjectGallery(props).filter(({ kind }) => !props.imagesOnly || kind === 'image');
+  return <GalleryBoundary {...props} admitted={admitted} />;
+}
+
+type AdmittedGallery = SubjectGalleryProps & {
+  admitted: SubjectGalleryEntry[];
+  filmstrip?: { captionAction: ReactNode };
+};
+
+function GalleryBoundary(props: AdmittedGallery) {
+  return (
+    <SubjectArtworkBoundary
+      source={props.subject}
+      identity={props.subject.id}
+      preferences={props.reader}
+      label={props.messages.label}
+    >
+      <GalleryPlayer {...props} />
+    </SubjectArtworkBoundary>
+  );
+}
+
+function GalleryPlayer({
   subject,
-  definitions,
   locale,
   reader,
   messages,
   imagesOnly = false,
   previewSelectedImage = false,
   carousel = false,
-}: SubjectGalleryProps) {
-  const authority = useContext(ArtworkReaderContext);
-  const scope = JSON.stringify([
-    subject.id,
-    subject.context,
-    subject.release,
-    subject.revision,
-    authority.incarnation,
-    locale,
-    reader.spoilerLevel,
-    reader.suitability,
-    imagesOnly,
-  ]);
-  const admitted = projectSubjectGallery({ subject, definitions, reader, locale }).filter(
-    ({ kind }) => !imagesOnly || kind === 'image',
-  );
+  admitted,
+  filmstrip,
+}: AdmittedGallery) {
+  const { incarnation, canRead } = useArtworkVisit();
+  const scope = JSON.stringify([incarnation, subject.context, subject.release, subject.revision, locale, imagesOnly]);
   const entries: GalleryEntry[] = admitted.map((entry, index) => ({
     ...entry,
     title: entry.title ?? messages.entryTitle(entry.purpose ?? entry.kind, index + 1),
   }));
+  const byId = new Map(admitted.map((item) => [item.id, item]));
   const title = pageText(subject.labels, locale).text;
   return (
-    <SubjectArtworkBoundary source={subject} identity={subject.id} preferences={reader} label={messages.label}>
-      <Gallery
-        key={scope}
-        entries={entries}
-        messages={messages}
-        navigation={carousel ? 'carousel' : imagesOnly ? 'numbered' : 'select'}
-        renderImage={(entry) => {
-          const exact = admitted.find((candidate) => candidate.id === entry.id);
-          return exact?.kind === 'image' ? (
+    <Gallery
+      key={scope}
+      entries={entries}
+      messages={messages}
+      navigation={filmstrip ? 'filmstrip' : carousel ? 'carousel' : imagesOnly ? 'numbered' : 'select'}
+      captionAction={filmstrip?.captionAction}
+      closeInspector={m.document_image_inspection_close({}, { locale: locale as never })}
+      renderThumbnail={(entry) => {
+        const exact = byId.get(entry.id);
+        return canRead && reader.suitability === 'show' && exact?.kind === 'image' ? (
+          <GalleryThumbnail key={exact.mediaId} mediaId={exact.mediaId} />
+        ) : null;
+      }}
+      renderImage={(entry, inspection) => {
+        const exact = byId.get(entry.id);
+        return exact?.kind === 'image' ? (
+          <DocumentImageGallery.Provider value={inspection}>
             <SubjectArtwork
               subject={subject.id}
               statement={exact.statement}
-              title={entry.title === exact.title ? entry.title : title}
+              title={filmstrip || entry.title === exact.title ? entry.title : title}
               propertyLabel={messages.imageLabel(entry.purpose ?? 'image')}
               locale={locale}
               suitability={reader.suitability}
               preview={previewSelectedImage}
-              stage={carousel}
+              stage={carousel || !!filmstrip}
             />
-          ) : null;
-        }}
-      />
-    </SubjectArtworkBoundary>
+          </DocumentImageGallery.Provider>
+        ) : null;
+      }}
+    />
   );
 }

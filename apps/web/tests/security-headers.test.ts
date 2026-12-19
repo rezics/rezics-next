@@ -325,15 +325,21 @@ test(
   timeout,
 );
 
-test('only the Subject Gallery document permits the privacy-enhanced video frame', () => {
+test('only Subject overview and Gallery documents permit the privacy-enhanced video frame', () => {
   const base = 'https://rezics.test';
   const subject = '/subjects/7d4360c6-45a1-4811-959a-7b634386a0e5/sample-game';
-  for (const path of [`${subject}/gallery`, `/en${subject}/gallery`, `/zh-Hant${subject}/gallery`]) {
+  for (const path of [
+    subject,
+    `/en${subject}`,
+    `${subject}/gallery`,
+    `/en${subject}/gallery`,
+    `/zh-Hant${subject}/gallery`,
+  ]) {
     const policy = securityHeaders(new Request(base + path), 'nonce', '').get('content-security-policy');
     expect(policy).toContain('frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com;');
     expect(policy).not.toContain('https://www.youtube.com');
   }
-  for (const path of [`/en${subject}`, `/en${subject}/requirements`, '/en/gallery']) {
+  for (const path of [`/en${subject}/credits`, `/en${subject}/requirements`, '/en/gallery']) {
     const policy = securityHeaders(new Request(base + path), 'nonce', '').get('content-security-policy');
     expect(policy).toContain('frame-src https://challenges.cloudflare.com;');
     expect(policy).not.toContain('youtube');
