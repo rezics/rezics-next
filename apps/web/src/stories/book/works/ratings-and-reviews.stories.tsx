@@ -7,7 +7,7 @@ import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { standardRatingQuestion } from '../../../kernel/fake/ratings';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { BookStory, atView, bookReady, historyTo, visit } from '../../support/book-showcase-story';
+import { BookStory, atView, bookReady, historyTo, openReadingStatus, visit } from '../../support/book-showcase-story';
 import { ClassicBookStory, classicBookReady } from '../../support/classic-book-story';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 
@@ -62,6 +62,7 @@ export const ReadingStatusFile: Story = {
   render: () => <BookStory />,
   play: async (context) => {
     await bookReady(context);
+    await openReadingStatus(context);
     const canvas = within(context.canvasElement);
     const summary = await canvas.findByText(m.library_reading_status_file());
     await userEvent.click(summary);
@@ -340,9 +341,8 @@ export const MemberReadbackInteraction: Story = {
     const state = await canvas.findByRole('combobox', { name: m.library_subject_entry() });
     await waitFor(() => expect(state).toBeEnabled());
     await chooseSelectValue(state, recordedBookState(2)!);
-    await expectSelectValue(
-      await canvas.findByRole('combobox', { name: m.library_subject_entry() }),
-      recordedBookState(2)!,
+    await waitFor(async () =>
+      expectSelectValue(canvas.getByRole('combobox', { name: m.library_subject_entry() }), recordedBookState(2)!),
     );
     const rating = await coverActions(context).findByRole('button', {
       name: m.subject_book_rate_stars({ stars: new Intl.NumberFormat(getLocale()).format(4) }),

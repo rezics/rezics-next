@@ -3,7 +3,6 @@ import { createKernelClient } from '@rezics/client';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { createRecordedKernelFetch } from '../../../kernel/fake';
-import { selectEntryUndoOutcome } from '../../../kernel/fake/library-entry-undo';
 import entriesRecording from '../../../kernel/recorded/library-entries.json';
 import { libraryEntryFormResponse } from '../../../library/entry-form';
 import { EntryFormPage, EntryRemoveForm } from '../../../library/entry-undo';
@@ -59,7 +58,6 @@ function NativeDocumentJourney({ outcome }: { outcome: keyof typeof subjects }) 
     });
   });
   useEffect(() => {
-    selectEntryUndoOutcome('ok');
     activeRequests = requests;
     // The handler's locale callback renders synchronously; no concurrent server work runs in this preview.
     const previous = getServerAsyncLocalStorage();

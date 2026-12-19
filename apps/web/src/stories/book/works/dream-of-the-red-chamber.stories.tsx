@@ -3,10 +3,8 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { holdClassicBookReviewPage } from '../../../kernel/fake/classic-books';
 import { chamberReviewExamples } from '../../../kernel/fake/book-review-fixtures';
-import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { catalogueStressId } from '../../../kernel/fixtures/book-catalogue-stress';
 import { classicBook } from '../../../kernel/fixtures/classic-books';
-import { shelfHref } from '../../../library/shelf-params';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { languageName } from '../../../subject/language';
 import { m } from '../../../paraglide/messages.js';
@@ -14,7 +12,7 @@ import { toggleSubjectDisclosure } from '../../subjects/open-view';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { ClassicBookStory, classicBookReady, frontPageClassic } from '../../support/classic-book-story';
 import { revealRows } from '../../support/book-catalogue-story';
-import { atView, openBookDetails, visit } from '../../support/book-showcase-story';
+import { atView, openBookDetails, openReadingStatus, visit } from '../../support/book-showcase-story';
 
 const openingReview = 'A family seen from inside its household';
 const openingTail = /The household looks different when the poems lead the way/;
@@ -206,7 +204,7 @@ export const ReviewActions: Story = {
 };
 
 export const SaveBookState: Story = {
-  name: 'Interaction · save a book and open its shelf',
+  name: 'Interaction · save and manage a reading status',
   tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory />,
   play: async (context) => {
@@ -214,25 +212,17 @@ export const SaveBookState: Story = {
     const canvas = within(context.canvasElement);
     const state = () => canvas.findByRole('combobox', { name: m.library_subject_entry() });
     const planned = m.library_state_planned();
-    const plannedState = recordedBookState('planned');
-    if (!plannedState) throw new Error('Expected the released Book profile to include Planned');
 
     const trigger = await state();
     await waitFor(() => expect(trigger).toBeEnabled());
     await chooseSelectOptionByName(trigger, planned);
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_entry_review_save() }));
     await expect(await canvas.findByRole('link', { name: m.book_subject_read() })).toBeVisible();
-    const linkLabel = m.library_tracked_entries_state({ status: planned });
-    const link = await canvas.findByRole('link', { name: linkLabel });
-    await expect(canvas.getByText(m.library_subject_state_saved({ state: planned }))).toBeVisible();
+    await expect(await canvas.findByText(m.library_subject_state_saved({ state: planned }))).toBeVisible();
     await waitFor(async () => expect(await state()).toHaveFocus());
-    await userEvent.tab();
-    await expect(link).toHaveFocus();
-    await expect(link).toHaveAttribute('href', shelfHref(getLocale(), { state: plannedState }));
-    await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByRole('heading', { name: linkLabel })).toBeVisible();
+    await openReadingStatus(context);
+    await expect(context.canvasElement.querySelector('[data-library-entry-state]')).toHaveTextContent(planned);
 
-    window.history.back();
+    await userEvent.click(canvas.getByRole('link', { name: m.library_entry_management_back() }));
     await atView(context, 'overview');
     await waitFor(async () => expect(await state()).toHaveTextContent(planned));
   },
