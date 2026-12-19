@@ -52,6 +52,12 @@ spacing scale in code. Count the entire box, including borders and any inset aro
 | Standalone action, search or filter | default, `icon` | 36 | `ui-control` |
 | Prominent action | `lg`, `icon-lg` | 40 | `ui-control-lg` |
 
+Write a short action that makes sense where it appears. An action on a notification can say **Mark as read**.
+Use **Mark all as read** only when it covers the whole set the reader expects. If the action covers a range,
+show its boundary beside the control before activation. Keep consequences visible without hover.
+Let a row break between controls first. A translated label can still wrap at high zoom or in a narrow space.
+Show the ordinary action in the catalogue and keep forced wrapping in a focused regression story.
+
 Use the matching size on Button and on links styled with `buttonVariants`. Name icon controls. The wrapping
 classes let labels break, keep their minimum height and reserve a touch target. Add `ui-touch-target` to an
 independent icon or other control needing the same target without label wrapping. On a viewport below 48rem

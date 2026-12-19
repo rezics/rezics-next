@@ -72,7 +72,7 @@ export const Sizes: Story = {
 
 export const WrappingActions: Story = {
   render: () => (
-    <div className="grid max-w-48 justify-items-start gap-3">
+    <div className="flex max-w-48 flex-wrap items-center gap-3">
       <Button size="sm" className="ui-control-sm" variant="outline">
         Follow
       </Button>
@@ -80,7 +80,7 @@ export const WrappingActions: Story = {
         Preferences
       </a>
       <Button className="ui-control" variant="outline">
-        Mark notifications through the last visible message as read
+        Mark all as read
       </Button>
       <Button size="lg" className="ui-control-lg">
         Publish
@@ -93,11 +93,25 @@ export const WrappingActions: Story = {
     for (const [control, height] of [
       [canvas.getByRole('button', { name: 'Follow' }), 32],
       [canvas.getByRole('link', { name: 'Preferences' }), 36],
+      [canvas.getByRole('button', { name: 'Mark all as read' }), 36],
       [canvas.getByRole('button', { name: 'Publish' }), 40],
     ] as const) {
       await expect(control.offsetHeight).toBe(touch ? 44 : height);
     }
-    const long = canvas.getByRole('button', { name: /Mark notifications/ });
+  },
+};
+
+export const NarrowLabel: Story = {
+  tags: ['!dev', '!autodocs'],
+  render: () => (
+    <div className="w-28">
+      <Button className="ui-control" variant="outline">
+        Notification settings
+      </Button>
+    </div>
+  ),
+  async play({ canvasElement }) {
+    const long = within(canvasElement).getByRole('button', { name: 'Notification settings' });
     await expect(long.offsetHeight).toBeGreaterThan(44);
     await expect(long.scrollWidth).toBeLessThanOrEqual(long.clientWidth);
     await expect(long.scrollHeight).toBeLessThanOrEqual(long.clientHeight);
