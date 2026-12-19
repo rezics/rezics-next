@@ -40,6 +40,12 @@ The Linux walk uses the Tauri debug executable with embedded frontend assets. It
 WebKitGTK, a private D-Bus session, Xvfb with xauth, the AT-SPI registry, Python with PyGObject,
 X11 and XTest. It creates a private desktop and home directory and removes them on exit.
 
+To check native backup, create a vault and edit both the title and secret of one login.
+Use **Export backup** and the GTK Save File dialog. Open another installation with an empty home
+and choose **Import backup** through Select File. Check all three history points and compare
+the two login versions. Remove the fixture's export, restart the second installation and
+unlock it again. Keep the two installations on separate SQLite files.
+
 For the Windows x64 cross-build on Linux, use the MinGW-w64 GCC, binutils, headers, CRT,
 libgcc and winpthreads packages. Add the Rust target with `rustup target add x86_64-pc-windows-gnu`.
 After the web build, run the following from the root.
@@ -69,15 +75,25 @@ ADB server for `ANDROID_ADB_SERVER_PORT` (default 5037). Run the following from 
 rustup target add x86_64-linux-android aarch64-linux-android
 bun run --cwd apps/vault tauri android init --ci --skip-targets-install
 bun run --cwd apps/vault mobile:icons
-bun run --cwd apps/vault tauri android build --ci --apk --debug --target x86_64 aarch64
+CARGO_PROFILE_DEV_DEBUG=0 bun run --cwd apps/vault tauri android build --ci --apk --debug --target x86_64 aarch64
 apk=apps/vault/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
 adb -P "${ANDROID_ADB_SERVER_PORT:-5037}" -s "$VAULT_ANDROID_SERIAL" install "$apk"
 bun run --cwd apps/vault acceptance:android
 ```
 
 The private fixture uses loopback HTTP. Keep the debug APK and the synthetic data separate from
-live accounts. The isolated build used Temurin 25, Android platform and build tools 37, NDK
+live accounts. The isolated build used Temurin 25, Android platforms 36 and 37, build tools 37, NDK
 27.3.13750724, Gradle 9.9.2 and the Android 15 default x86-64 image with WebView 124.
+The headless emulator used KVM with `-no-window -no-snapshot -gpu off -feature -Vulkan`.
+The accelerated graphics modes crashed during boot on this host.
+
+For the [phone transfer](../../apps/vault/acceptance/android-transfer.mjs), start two disposable
+Android 15 emulators with English DocumentsUI and empty Downloads. Install the APK on both with
+fresh app storage. Use the same private ADB server. Set `VAULT_ANDROID_SERIAL` to the first
+serial and `VAULT_ANDROID_PEER` to the second. Run
+`bun run --cwd apps/vault acceptance:android-transfer` from the root. The walk uses the Android
+file pickers, copies the exported archive between the emulators via the fixture directory,
+and leaves the test archive in both Downloads folders. Retire both emulators afterwards.
 
 ### Website approval
 
@@ -104,18 +120,25 @@ Private candidate `b6af25da95e2d` updated the service, web, extension and Linux 
 environment. The same web and service builds also paired and exchanged edits with the earlier
 `8f862c527793e` Linux executable, including a restart. The accessibility bus failed in a nested test
 directory. Moving the temporary desktop home up to the ordinary fixture location allowed
-the same binary to run. The Windows and Android evidence below predates
-the grouped uploads, new stream deadline and open editor review.
+the same binary to run.
 
-Windows source `641811094fc14` cross-built with MinGW-w64 GCC 16.2.1 and binutils 2.46.
-Before the change, the linker exceeded the PE ordinal limit while building the mobile library.
-The output inspection confirmed x64 PE headers and the executable's WebView2 loader import.
-This evidence covers compilation and dependency inspection only.
+Windows source `3cc75f34f3c1f` cross-built with Rust 1.98.1, MinGW-w64 GCC 16.2.1 and binutils
+2.46. The 24 embedded frontend inputs match the web distribution from `b6af25da95e2d`.
+Both PE files target x64. The matching WebView2 loader exports both functions imported by the
+executable. This evidence covers compilation and dependency inspection only.
 
-The Android debug build used source `5391a37875de1` with the same generated icon command as
-`3ece9946b6fa4`. Android's package tools verified the debug signature and both arm64-v8a and
-x86_64 native libraries. The emulator ran x86_64. The walk at `953d44f10a1c4` selects the new
-WebView by process ID after a cold restart. Gradle reported plugin deprecations for Gradle 10.
+The Android debug APK used source `fa223341e93e0`. The build reused the web distribution from
+`b6af25da95e2d` with `--config '{"build":{"beforeBuildCommand":null}}'`. The APK's v2 debug
+signature verified. Both the arm64-v8a and x86_64 libraries matched their respective build
+outputs byte for byte. Only x86_64 ran. The generated Android code reported deprecated APIs
+and the Java compiler warned about Java 8 targets.
+
+The packaged manifest had `allowBackup=false`. Its extraction rules excluded the app root,
+files, databases and shared preferences from both cloud backup and device transfer. Neither
+installed package reported `ALLOW_BACKUP`. Android 15 initially retained a real task snapshot.
+After disabling snapshots, Overview could still display a live activity. On the final build,
+switching directly from onboarding to Overview left its card blank. The editor walk separately
+checks the live cover and the stored snapshot.
 
 The isolated Compose check built the same Vault service from its Dockerfile with Bun 1.5.0 and
 PostgreSQL 17, fresh volumes, synthetic configuration and an ephemeral loopback port. Both containers
@@ -166,15 +189,18 @@ pair of disconnected recovery copies and a separate recipient.
 | Open the Chromium extension | The [extension walk](../../apps/vault/acceptance/extension.mjs) loads the unpacked extension and its worker, creates a profile offline and reopens it. With synthetic HTTPS forms served in memory, the keyboard shortcut excludes another origin. Reloading cancels confirmation. A fresh confirmation fills the chosen login without submitting. |
 | Sync the extension | The [extension sync walk](../../apps/vault/acceptance/extension-sync.mjs) reopens the installed web app offline, then exchanges a credential with the extension. Quit Chromium, change the credential on the web, reopen the extension offline and reconnect. Verify catch-up and another live edit, with one current item across two devices. |
 | Open the Linux client | The [desktop walk](../../apps/vault/acceptance/desktop.sh) creates a local profile, exits, launches the executable again, unlocks and locks the profile. |
+| Move a local vault between Linux installations | On `b6af25da95e2d`, GTK saved and reopened the same 4,487-byte encrypted archive. None of the fixture password, vault name, login titles or secrets appeared in plaintext. The second installation recovered three local commits and both versions. With the export removed, it restarted locked, unlocked and retained the history. Both file dialogs worked despite a document portal mount warning. |
 | Sync between WebKitGTK and Chromium | The [desktop sync walk](../../apps/vault/acceptance/desktop-sync.mjs) pairs Tauri with a web-created profile, reads the original item title and saves a new item. Chromium receives it and sends a reply. Tauri receives the reply, restarts and reopens the saved item list. Two devices share four commits. |
-| Return to Android and restart offline | Pair the installed APK and reveal the secret in an open editor. Press Android Home, edit on the web and resume. Observe the native pause and resume signals, the page cover, the retained draft and the remasked field. The saved draft reaches the web. Stop the process, remove the API route and save another web item. Reopen Android locked, unlock offline and verify the earlier edits. Restoring the route delivered the new item in 1.792 seconds in one emulator run. Two devices shared five commits. |
+| Return to the Android editor | The [Android walk](../../apps/vault/acceptance/android.mjs) at `f57c51029371e` paired a phone with a web profile. Direct Overview covered a revealed field, remasked it on return and retained the draft. After Home, Android reported `mIsRealSnapshot=false`. While the phone was away the web client changed that same item and added another. The phone retained the draft, showed the incoming revision with secrets masked and required a choice before merging. The web client received the merge and its parent was the reviewed web revision. |
+| Restart Android twice offline | Stop the process, remove its route and save a web item. Reopen the phone offline, edit the same login three times, stop it and unlock offline again. The phone showed the latest title and three pending changes. Restoring the route delivered both sides' edits in 2,935 ms in one loopback run. A single upload carried all three phone edits. The two devices shared nine commits with nine distinct recorded times. |
+| Move between Android installations | The [transfer walk](../../apps/vault/acceptance/android-transfer.mjs) at `2b856d2955e54` exported through DocumentsUI, restored three commits on a second emulator offline and reopened them after restart. Fresh approval brought in the next edit without duplicating the archive. Across six alternating saves, the other device showed the new item in 1,588, 1,543, 1,775, 1,755, 1,460 and 1,346 ms on loopback, measured from the Save action. The replacement revoked the original and published another edit. The service recorded 11 commits and one revoked device. |
 
 ## Remaining qualification
 
 Independent browser contexts do not establish timing or reliability on different physical devices.
 Measure update latency and interrupted catch-up on actual networks, including long histories and
-suspended mobile apps. Check the app-switcher snapshot and ARM64 build on an Android phone.
-Exercise iOS, macOS and native Windows, platform file dialogs,
-accessibility and browser-specific fallback selection. Check end-to-end approval with the target
+suspended mobile apps. Check Overview, file pickers and manufacturer phone transfer on physical
+ARM64 Android devices. Exercise iOS, macOS and native Windows, including their file dialogs.
+Check accessibility and browser-specific fallback selection. Check end-to-end approval with the target
 deployment's browser, proxy, account provider and callbacks. Check production backup custody and
 complete an independent security review before use with live credentials. No public release or hosted deployment is implied.

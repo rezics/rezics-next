@@ -78,7 +78,10 @@ keep a large commit together even when it needs its own page.
 When a browser hides the page or a mobile WebView reports suspension, cover the manager and its
 dialogs and remask revealed values. Check the five-minute idle deadline before uncovering the page.
 A brief switch can preserve an unsaved draft in the running app. Locking discards open editors.
-An OS can capture a preview before the app receives the event or terminate the process while suspended.
+Android Overview can display a live window. Cover it on focus loss, even while the app is running.
+On Android 13 and later also [disable saved task snapshots](https://developer.android.com/reference/android/app/Activity#setRecentsScreenshotEnabled(boolean)).
+Leave manual screenshots available. Other systems can capture a preview before the app receives
+the event. An OS can terminate the process while suspended.
 
 A new grant starts at the current heads and includes future edits. Trash markers carry no prior
 secret. Resolving a conflict names all heads being replaced. If another device edits an item
@@ -95,8 +98,11 @@ References to inaccessible source items can remain unresolved.
 
 Export a protected copy outside the app. Import verifies the archive and its contents on an empty
 device before changing storage. The archive includes encrypted content, version history, unsent work
-and visible sharing metadata. A restore assigns a fresh device identity. Browser storage can be
-cleared by the browser or the user. Keep an independent export even when using sync.
+and visible sharing metadata. A restore assigns a fresh device identity. The Android
+[backup rules](https://developer.android.com/identity/data/autobackup) disable automatic backup and
+exclude private app data from phone transfers to keep the paired device identity and its upload
+queue on one installation. Export any unpublished work before changing phones.
+The browser or the user can clear browser storage. Keep an independent export even when using sync.
 
 [Build the clients](../apps/vault/README.md) · [Run a sync service](../services/vault/README.md) ·
 [Account pairing](../services/vault/identity.md) · [Qualification](goals/vault.md)

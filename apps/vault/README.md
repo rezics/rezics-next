@@ -42,7 +42,8 @@ frontend, runs custody locally and stores encrypted records in `vault.sqlite3` u
 data directory.
 
 - **Android** needs a JDK, Android SDK tools, a side-by-side NDK, `JAVA_HOME`, `ANDROID_HOME` and
-  `NDK_HOME`. Install the Android Rust targets with
+  `NDK_HOME`. Install Android SDK platforms 36 and 37 and build tools 37. The app compiles against
+  37 and its current Tauri plugins compile against 36. Install the Android Rust targets with
   `rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android`.
   Use a current Android System WebView. Package with `bun run tauri android build` and configure
   [Android signing](https://v2.tauri.app/distribute/sign/android/) for release installs. The
@@ -61,6 +62,11 @@ Check a packaged installation with the development server stopped. Create a samp
 reopen and unlock it. Export an encrypted backup through the system file picker to a destination outside
 the app and import it on an empty installation. Check the saved item and its history.
 
+When changing Android phones, sync first or take an encrypted export and keep the master password
+or recovery code. Vault excludes the paired installation from Android backup and phone transfer.
+Connect a fresh installation to the server or import the export on the new phone. Verify your
+latest edits before removing the original copy. Each device requires its own approval to sync.
+
 For pairing, use a trusted HTTPS sync endpoint reachable from the phone. Include the app’s exact origin
 in the server’s `VAULT_ORIGINS` list (`http://tauri.localhost` on Android and `tauri://localhost` on iOS).
 Copy the code from Vault, check the approval site in the system browser, enter the code and approve the
@@ -69,8 +75,10 @@ back online. **Start again** keeps the chosen server if the code expires or you 
 
 On a short app switch Vault covers the screen and hides revealed passwords when the host signals
 suspension. An open editor keeps its draft while the app remains unlocked and running. Locking or
-closing the app discards unsaved changes. Save before switching apps. An operating system can take
-an app-switcher snapshot before Vault receives the suspension signal.
+closing the app discards unsaved changes. Save before switching apps. Vault also covers the Android
+window when it loses focus. On Android 13 and later it asks the system to use a placeholder for
+saved Overview previews. You can still take a screenshot manually. Other platforms may capture
+the screen before Vault receives the suspension signal.
 
 ## Use and recover a vault
 
