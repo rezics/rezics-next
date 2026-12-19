@@ -97,6 +97,14 @@ acknowledged command receipt can supply the same display immediately. A later pr
 to the selected publication. Each public link checks current public access when opened. Native authorization and
 all command contracts remain with their existing owners.
 
+From a public note, admitted writers can start a new private note with the exact citation, including a selected
+passage. The handoff carries only the public Subject and a relative citation with its publication identity.
+Cite this source checks the public selection again. Only Apply reference adds the managed target and the
+writer’s optional label. A failed check never substitutes the live version. Titles shown during verification
+stay out of the note. Add reference starts with exact link entry, offers Subject search and keeps manual entry
+in a disclosure. Paragraph excerpts identify where to attach the reference. Editing, opening and inspection
+share one row per reference and retain separate controls for each action.
+
 An owner editing a revision reference can choose a saved source from the same notebook. The picker
 reads one outline window at a time, excludes the current document and requires confirmation of the
 exact revision and digest. Confirmation fills the target and clears any previous target block. The author

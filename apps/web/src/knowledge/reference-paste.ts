@@ -58,6 +58,13 @@ function parsePastedReference(address: string, origin: string, kind: 'revision' 
   return target?.kind === 'revision' ? { target, publicationId: citation.publicationId } : null;
 }
 
+/** New-note handoffs only carry relative links to an exact public publication. */
+export function citationSource(value: unknown) {
+  if (typeof value !== 'string' || !value.startsWith('/')) return;
+  const parsed = parsePastedReference(value, 'https://rezics.invalid', 'revision');
+  return parsed?.publicationId ? value : undefined;
+}
+
 export async function inspectPastedReference(
   address: string,
   origin: string,
@@ -89,7 +96,7 @@ export async function inspectPastedReference(
       (publicationId === undefined ||
         (result.mediaSelection?.representation === 'public' && result.mediaSelection.publicationId === publicationId))
     )
-      return { state: 'ready', target } as const;
+      return { state: 'ready', target, title: result.title } as const;
   } catch {
     // A failed public read cannot authorize a different revision or a private lookup.
   }

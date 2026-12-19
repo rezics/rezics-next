@@ -130,11 +130,11 @@ test('author exact definition beside a copied theorem; conflict reread retains m
     const view = await page.mount(address, ops);
     await view.findText('Original exact theorem');
     await view.click(view.button('Add reference'));
-    await choose('Target kind', 'revision');
+    await choose(m.knowledge_reference_kind(), 'revision');
     await view.setInput(await view.findInput('Document ID'), documentId);
     await view.setInput(await view.findInput('Revision ID'), revisionC);
     await view.setInput(await view.findInput('SHA-256 digest'), 'b'.repeat(64));
-    await view.setInput(await view.findInput('Authored literal label'), 'Exact definition');
+    await view.setInput(await view.findInput(m.knowledge_reference_label()), 'Exact definition');
     expect(view.button('Save revision').disabled).toBe(true);
     await view.click(view.button('Apply reference'));
     await view.click(view.button('Save revision'));

@@ -1,3 +1,4 @@
+import { KnowledgeSubjectNoteAction } from './navigation-route';
 import { KnowledgePublicationReturnLink } from './publication-return';
 import { KnowledgeTransferCaller } from './transfer-caller';
 import { useLayoutEffect, useReducer, useRef, useSyncExternalStore } from 'react';
@@ -190,6 +191,9 @@ export function KnowledgeDocumentCaller({
         request={request}
         page={page}
         hasSubjectReturn={!!subjectReturn}
+        noteAction={(subjectId, citation) => (
+          <KnowledgeSubjectNoteAction subjectId={subjectId} locale={request.locale} citation={citation} />
+        )}
         onRetry={retry}
         onSourceLost={() => {
           if (active.current?.visit === visit && visit.page === page) retireVisit(visit);

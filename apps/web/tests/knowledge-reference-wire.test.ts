@@ -217,6 +217,17 @@ test('public exact citation compares immutable source digest while showing only 
   const read = await inspectKnowledgeReference(native.client, { target, locale: 'en', notebookId: null });
   expect(read.state).toBe('ready');
   if (read.state !== 'ready') throw new Error('Expected an exact published projection');
+  const { citationSource, inspectPastedReference } = await import('../src/knowledge/reference-paste');
+  const { knowledgeExactHref } = await import('../src/knowledge/public-read');
+  const publicationId = projected.document.publicationId;
+  const link = knowledgeExactHref('en', documentId, revisionId, { sha256: sourceSha256, publicationId });
+  expect(citationSource(link)).toBe(link);
+  expect(citationSource(link + '&notebookId=' + notebookId)).toBeUndefined();
+  expect(citationSource(knowledgeExactHref('en', documentId, revisionId))).toBeUndefined();
+  const check = (href: string) => inspectPastedReference(href, 'https://site.test', 'en',
+    (input) => inspectKnowledgeReference(native.client, input));
+  expect(await check(link)).toEqual({ state: 'ready', target, title: projected.document.title });
+  expect((await check(link.replace(publicationId, otherRevision))).state).toBe('unavailable');
   expect(read.sha256).toBe(sourceSha256);
   expect(JSON.stringify(read.body)).toContain('Disclosed theorem assumptions.');
   expect(JSON.stringify(read.body)).not.toContain('Original private theorem notes.');
