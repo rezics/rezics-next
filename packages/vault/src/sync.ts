@@ -98,6 +98,20 @@ export class Remote {
         signal: attempt.signal,
       });
       if (!res.ok) throw new Refused(res.status);
+      if (res.body && path.includes('/changes?')) {
+        // A mobile download can take much longer than one timeout. Measure silence
+        // between bytes and keep the session cancellation attached through the last chunk.
+        attempt.renew();
+        const body = res.body.pipeThrough(
+          new TransformStream<Uint8Array, Uint8Array>({
+            transform(chunk, controller) {
+              if (chunk.byteLength) attempt.renew();
+              controller.enqueue(chunk);
+            },
+          }),
+        );
+        return await new Response(body).json();
+      }
       return await res.json();
     } finally {
       attempt.dispose();
@@ -144,7 +158,17 @@ export class Remote {
       } finally {
         stream.dispose();
       }
-      if (!signal.aborted) await new Promise((resolve) => setTimeout(resolve, delay + Math.random() * 500));
+      if (!signal.aborted) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(finish, delay + Math.random() * 500);
+          function finish() {
+            clearTimeout(timer);
+            signal.removeEventListener('abort', finish);
+            resolve();
+          }
+          signal.addEventListener('abort', finish, { once: true });
+        });
+      }
       delay = Math.min(60000, delay * 2);
     }
   }
@@ -292,18 +316,37 @@ export async function synchronize(
     replicas.push(r);
     if (!unlocked) continue;
     let goal = r.cursor;
+    const blocked = new Set<string>();
+    const isolated: Batch[] = [];
+    const retired = new Set<Batch>();
+    function isolate(batch: Batch) {
+      isolated.push(batch);
+      retired.add(batch);
+      for (const revision of batch.revisions) blocked.add(revision.id);
+    }
     for (const [index, b] of r.pending.entries()) {
       progress({ phase: 'upload', completed: index, total: r.pending.length });
+      // Preserve atomic restores and isolate only the transitive dependants of a refusal.
+      if (
+        b.revisions.some(
+          (r) => r.parents.some((p) => blocked.has(p)) || (r.restoredFrom && blocked.has(r.restoredFrom)),
+        )
+      ) {
+        isolate(b);
+        continue;
+      }
       try {
         const batch = await prepare(host, profile, d, b);
         const { seq } = await api.request<{ seq: number }>(path(d.id) + '/commits', 'POST', { epoch: d.epoch, batch });
+        if (!Number.isSafeInteger(seq) || seq <= 0) throw Error('Invalid commit acknowledgement.');
+        // A grant change can hide an already accepted commit after a lost acknowledgement.
+        // Its idempotent receipt is then the only acknowledgement available to this writer.
+        if (seq <= r.cursor) retired.add(b);
         goal = Math.max(goal, seq);
       } catch (e) {
         if (e instanceof Refused && [403, 410, 413].includes(e.status)) {
-          // Quarantine dependent batches too. A later child cannot be applied without its parent.
-          const batches = r.pending.splice(r.pending.indexOf(b));
-          (next.unsent ??= []).push({ directory: d, batches });
-          break;
+          isolate(b);
+          continue;
         }
         if (e instanceof Refused && e.status === 400) {
           failures.push(e);
@@ -312,6 +355,8 @@ export async function synchronize(
         throw e;
       }
     }
+    if (isolated.length) (next.unsent ??= []).push({ directory: d, batches: isolated });
+    if (retired.size) r.pending = r.pending.filter((b) => !retired.has(b));
     await pull(api, r, goal, progress);
   }
   // Do not discard isolated edits when access is withdrawn. Keep the author's sealed work in

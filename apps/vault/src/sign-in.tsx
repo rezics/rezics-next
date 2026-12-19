@@ -4,7 +4,7 @@ import { ExternalLink } from 'lucide-react';
 import { Refused } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FormActions, FormSection } from '@rezics/ui/form-layout';
-import { CopyButton, Failure, Field, useClient, useTask } from './ui';
+import { CopyButton, Failure, Field, observeLifecycle, useClient, useTask } from './ui';
 import { text } from './messages';
 
 type Challenge = { url: string; code: string; expires: number };
@@ -39,6 +39,9 @@ function Approval({ request, done, restart }: { request: Challenge; done: () => 
   const { pending, error, run } = useTask();
 
   useEffect(() => {
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    let suspended = false;
     let stopped = false;
     let checking = false;
     let interrupted = false;
@@ -53,6 +56,7 @@ function Approval({ request, done, restart }: { request: Challenge; done: () => 
     }
     function schedule(wait: number) {
       clearTimeout(timer);
+      if (suspended) return;
       const remaining = request.expires - Date.now();
       if (remaining <= 0) stop(text.pairingExpired);
       else timer = setTimeout(wake, Math.min(wait, remaining));
@@ -65,7 +69,7 @@ function Approval({ request, done, restart }: { request: Challenge; done: () => 
     }
     // Focus, visibility and network events share one timer and one in-flight finish request.
     async function check() {
-      if (stopped || checking) return;
+      if (stopped || checking || suspended) return;
       clearTimeout(timer);
       if (Date.now() >= request.expires) return stop(text.pairingExpired);
       if (!navigator.onLine) return offline();
@@ -98,25 +102,26 @@ function Approval({ request, done, restart }: { request: Challenge; done: () => 
     function wake() {
       void check();
     }
+    function suspend() {
+      // A finish request can consume the ticket. Let that request settle and pause further polls.
+      suspended = true;
+      clearTimeout(timer);
+      if (checking) interrupted = true;
+    }
     function resume() {
-      if (!document.hidden) wake();
+      suspended = false;
+      wake();
     }
 
+    observeLifecycle(signal, suspend, resume);
     if (navigator.onLine) schedule(pollInterval);
     else offline();
-    window.addEventListener('online', wake);
-    window.addEventListener('offline', offline);
-    window.addEventListener('focus', resume);
-    window.addEventListener('pageshow', resume);
-    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('online', wake, { signal });
+    window.addEventListener('offline', offline, { signal });
     return () => {
       stopped = true;
       clearTimeout(timer);
-      window.removeEventListener('online', wake);
-      window.removeEventListener('offline', offline);
-      window.removeEventListener('focus', resume);
-      window.removeEventListener('pageshow', resume);
-      document.removeEventListener('visibilitychange', resume);
+      listeners.abort();
     };
   }, [client, request]);
 

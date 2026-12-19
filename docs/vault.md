@@ -1,5 +1,10 @@
 # REZICS Vault
 
+Vault is available under [AGPL-3.0-only](../LICENSE). The [clients](../apps/vault/README.md),
+[shared client and Rust core](../packages/vault/) and [sync service](../services/vault/README.md)
+are in the same public repository. There are no subscription tiers or per-device, item or history
+quotas. A self-hosted installation depends on the resources and request limits of its host.
+
 A person can use Vault offline without an account. Sync is optional. A device commits an encrypted
 operation locally before reporting success. An interrupted upload retries the same operation identity.
 Each vault orders accepted batches independently. A delayed edit joins the timeline when accepted.
@@ -18,9 +23,11 @@ A stale writer reloads the winning version and must review its edit. Sequence ga
 hidden commits. A missing local record stops loading. Opening a profile still loads all records into
 memory, including encrypted attachments. An unlocked view can contain the full readable history.
 
-History covers complete item contents, relationships, folders and trash. Choose a time or a commit,
-review changes and restore by adding a new batch. Current authorization, revocation, spent recovery
-codes, external validity and destruction always prevail. A new member gets current and future contents
+History covers complete item contents, relationships, folders and trash. A commit selection keeps its
+identity across sync. A time selection keeps its cutoff. Pending edits use their local creation time
+until the server assigns a recorded time. Review changes and restore by adding a new batch.
+Current authorization, revocation, spent recovery codes, external validity and destruction always
+prevail. A new member gets current and future contents
 by default. Sharing history is a separate choice. No credential, title, URL or relationship is needed
 in server plaintext. Item identities, recipient keys, timing and traffic sizes are observable metadata.
 
@@ -55,14 +62,23 @@ an interrupted connection using the session from that approval. The client seals
 to the profile and omits it from portable backups. While running, listen for change hints, poll every minute,
 and catch up on unlock, foreground, reconnect, local edits or Sync now. The displayed timestamp is the
 last successful round trip. A silent event connection expires after 25 seconds without a heartbeat
-or change, so the client can reconnect before the next scheduled poll. A suspended app catches up
-on resume. Retrying an interrupted batch keeps its identity. A locked session may pull ciphertext. New writes require unlock.
+or change, so the client can reconnect before the next scheduled poll. A hint during an active read
+requests another round. An online or resume event replaces the background connection and starts a
+fresh read. A history page can take longer than 30 seconds if bytes keep arriving. Retrying an
+interrupted batch keeps its identity. A locked session may pull ciphertext. New writes require unlock.
+
+When a browser hides the page or a mobile WebView reports suspension, cover the manager and its
+dialogs and remask revealed values. Check the five-minute idle deadline before uncovering the page.
+A brief switch can preserve an unsaved draft in the running app. Locking discards open editors.
+An OS can capture a preview before the app receives the event or terminate the process while suspended.
 
 A new grant starts at the current heads and includes future edits. Trash markers carry no prior
 secret. Resolving a conflict names all heads being replaced. A stale restore preview must be reviewed
 again. Restore skips items with erased or unverifiable target values. When an item is absent at the
 selected time, only a reader with full history for that item can treat it as a later creation and
 move it to trash. Edits that cannot be published after access changes stay in a separate encrypted queue.
+Keep each batch intact, including all revisions of a restore. Later batches that reference a blocked
+revision through a parent or restore source stay with it. Unrelated batches continue to sync.
 Recover them into a new private vault. Each retained edit becomes an independent item for review.
 References to inaccessible source items can remain unresolved.
 

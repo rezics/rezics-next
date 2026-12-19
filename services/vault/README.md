@@ -60,7 +60,10 @@ History sharing includes every surviving revision. Replacing a grant replaces th
 An overlapping grant retains its own access.
 
 The client retries a batch using its original identity, ciphertext, timestamp and parent links. Key envelopes
-can change with membership. Read pages through their returned cursor, including empty pages. A changed epoch
+can change with membership. A matching retry returns its original sequence even if a later grant hides
+the commit. Refresh the directory on an epoch conflict (409). With a current epoch, an unavailable parent
+or restore source is an access refusal (403). Keep those drafts private and continue independent uploads.
+Read pages through their returned cursor, including empty pages. A changed epoch
 requires fetching the directory and rescanning from zero. Event stream hints trigger another pull and can be
 lost during disconnection. The stream starts with a change hint, sends a heartbeat every ten seconds
 and closes after a minute. Clients reconnect after 25 seconds of silence and poll independently.

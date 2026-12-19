@@ -1,4 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { isTauri } from '@tauri-apps/api/core';
 import {
@@ -19,7 +20,7 @@ import { createClient, type Client, type State } from '@rezics/vault';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
-import { Brand, ClientContext, Failure, Field, Prompt, statuses, useClient, useTask } from './ui';
+import { Brand, ClientContext, Failure, Field, observeLifecycle, Prompt, statuses, useClient, useTask } from './ui';
 import { Center, Gate, SaveCode } from './onboarding';
 import { Autofill } from './autofill';
 import { Access } from './access';
@@ -260,39 +261,73 @@ function Manager({ state }: { state: State }) {
   );
 }
 
+const idleLimit = 5 * 60 * 1000;
+
+function useIdleLock(client: Client, locked: boolean) {
+  useLayoutEffect(() => {
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    const root = document.documentElement;
+    let deadline = Date.now() + idleLimit;
+    let timer: ReturnType<typeof setTimeout>;
+
+    function lock() {
+      // lock() publishes its empty, locked snapshot before awaiting native key disposal.
+      if (!client.snapshot().locked) flushSync(() => void client.lock());
+    }
+    function check() {
+      if (locked || Date.now() < deadline) return false;
+      lock();
+      return true;
+    }
+    function tick() {
+      if (!check()) timer = setTimeout(tick, deadline - Date.now());
+    }
+    function suspend() {
+      root.setAttribute('data-vault-covered', '');
+    }
+    function resume() {
+      check();
+      root.removeAttribute('data-vault-covered');
+    }
+    function activity(event: Event) {
+      if (document.hidden) return;
+      if (root.hasAttribute('data-vault-covered')) {
+        // A transient system prompt can interrupt a WebView without a matching foreground event.
+        if (event.isTrusted && event.type !== 'scroll') {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          window.dispatchEvent(new Event('vault:resume'));
+        }
+        return;
+      }
+      if (check()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      } else deadline = Date.now() + idleLimit;
+    }
+
+    if (!locked) timer = setTimeout(tick, idleLimit);
+    observeLifecycle(signal, suspend, resume);
+    window.addEventListener('pagehide', lock, { signal });
+    for (const name of ['keydown', 'pointerdown', 'scroll']) {
+      document.addEventListener(name, activity, { capture: true, signal });
+    }
+    return () => {
+      listeners.abort();
+      clearTimeout(timer);
+    };
+  }, [client, locked]);
+}
+
 function Session() {
   const client = useClient();
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
   const [recovery, setRecovery] = useState('');
+  useIdleLock(client, state.locked);
   useEffect(() => {
-    if (state.locked) {
-      setRecovery('');
-      return;
-    }
-    let lastActive = Date.now();
-    const lock = () => void client.lock();
-    const check = () => {
-      if (Date.now() - lastActive >= 5 * 60 * 1000) lock();
-    };
-    const activity = () => {
-      check();
-      lastActive = Date.now();
-    };
-    const interval = window.setInterval(check, 10000);
-    window.addEventListener('pagehide', lock);
-    document.addEventListener('visibilitychange', check);
-    document.addEventListener('keydown', activity);
-    document.addEventListener('pointerdown', activity);
-    document.addEventListener('scroll', activity, true);
-    return () => {
-      window.clearInterval(interval);
-      window.removeEventListener('pagehide', lock);
-      document.removeEventListener('visibilitychange', check);
-      document.removeEventListener('keydown', activity);
-      document.removeEventListener('pointerdown', activity);
-      document.removeEventListener('scroll', activity, true);
-    };
-  }, [client, state.locked]);
+    if (state.locked) setRecovery('');
+  }, [state.locked]);
   if (state.locked || !state.profileId)
     return <Gate key={state.profileId ?? 'empty'} existing={!!state.profileId} onCode={setRecovery} />;
   if (recovery) return <SaveCode code={recovery} recovery done={() => setRecovery('')} />;

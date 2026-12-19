@@ -12,7 +12,7 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Plus, X } from 'lucide-react';
-import { Field, Failure, Prompt, kinds, useClient, useTask } from './ui';
+import { Field, Failure, Prompt, kinds, useClient, useReveal, useTask } from './ui';
 import { readAttachment } from './files';
 import { password } from './model';
 import { items, setup, text } from './messages';
@@ -84,7 +84,7 @@ export function Editor({
 }) {
   const client = useClient();
   const [value, setValue] = useState(draft.value);
-  const [show, setShow] = useState(false);
+  const [show, setShow] = useReveal();
   const [link, setLink] = useState<string | null>(null);
   const seed = useRef<HTMLInputElement>(null);
   const importing = link !== null;

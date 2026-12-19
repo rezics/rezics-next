@@ -66,6 +66,13 @@ async function validateLineage(s: Session, id: string, revisions: Revision[]) {
     s.actor,
   );
   const items = new Map(visible.map((r) => [r.id, r.item]));
+  // Access and epoch are current. Retrying cannot make a hidden parent or restore source
+  // readable. Treat absent and unrelated references identically to avoid revealing history.
+  for (const r of revisions) {
+    requireThat(new Set(r.parents).size === r.parents.length);
+    for (const parent of r.parents) requireThat(items.get(parent) === r.item, 403);
+    if (r.restoredFrom) requireThat(items.get(r.restoredFrom) === r.item, 403);
+  }
   const roots = revisions.filter((r) => !r.parents.length).map((r) => r.item);
   if (roots.length) {
     requireThat(
@@ -76,11 +83,6 @@ async function validateLineage(s: Session, id: string, revisions: Revision[]) {
       )),
       409,
     );
-  }
-  for (const r of revisions) {
-    requireThat(new Set(r.parents).size === r.parents.length);
-    for (const parent of r.parents) requireThat(items.get(parent) === r.item, 409);
-    if (r.restoredFrom) requireThat(items.get(r.restoredFrom) === r.item, 409);
   }
 }
 

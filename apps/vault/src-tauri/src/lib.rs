@@ -63,7 +63,19 @@ async fn vault_swap(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(mobile)]
+    let builder = builder.on_window_event(|window, event| {
+        let script = match event {
+            tauri::WindowEvent::Suspended => "window.dispatchEvent(new Event('vault:suspend'))",
+            tauri::WindowEvent::Resumed => "window.dispatchEvent(new Event('vault:resume'))",
+            _ => return,
+        };
+        if let Some(view) = window.get_webview_window(window.label()) {
+            let _ = view.eval(script);
+        }
+    });
+    builder
         .manage(Shared::<Vault>::default())
         .setup(|app| {
             let data = app.path().app_local_data_dir()?;

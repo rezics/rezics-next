@@ -20,8 +20,8 @@ directory. Run these commands in `apps/vault`.
 | Web distribution   | `bun run build`                                                | Static files in `dist/`                                                            |
 | Chromium extension | `bun run build:extension`                                      | Load `dist-extension/` as an unpacked extension. See [autofill](AUTOFILL.md).      |
 | Desktop            | `bun run tauri dev` or `bun run tauri build`                   | Tauri starts the frontend command and uses native Rust custody and SQLite storage. |
-| Android            | `bun run tauri android init`, then `bun run tauri android dev` | Generate the Android project with the Android SDK and NDK installed.               |
-| iOS                | `bun run tauri ios init`, then `bun run tauri ios dev`         | Generate the iOS project on macOS with Xcode installed.                            |
+| Android            | `bun run tauri android init`, `bun run mobile:icons`, then `bun run tauri android dev` | Generate the Android project with the Android SDK and NDK installed.               |
+| iOS                | `bun run tauri ios init`, `bun run mobile:icons`, then `bun run tauri ios dev`         | Generate the iOS project on macOS with Xcode installed.                            |
 
 Native builds need the system libraries and toolchain for the target. Configure device access to the
 development server or use a packaged build. Signing and installation are platform-specific.
@@ -36,14 +36,17 @@ Clearing site data or removing the extension can delete local data. Keep an encr
 
 Follow [Tauri’s mobile prerequisites](https://v2.tauri.app/start/prerequisites/) for the target.
 Run the matching initialization command above once per checkout. Tauri keeps generated projects under
-`src-tauri/gen/` outside Git. The Rust shell packages the built frontend, runs custody locally and stores
-encrypted records in `vault.sqlite3` under the app’s private data directory.
+`src-tauri/gen/` outside Git. Run `bun run mobile:icons` after initialization to apply the
+[REZICS mark](../web/public/favicon.svg) to the generated projects. The Rust shell packages the built
+frontend, runs custody locally and stores encrypted records in `vault.sqlite3` under the app’s private
+data directory.
 
-- **Android** needs Android Studio, SDK tools, a side-by-side NDK, `JAVA_HOME`, `ANDROID_HOME` and
+- **Android** needs a JDK, Android SDK tools, a side-by-side NDK, `JAVA_HOME`, `ANDROID_HOME` and
   `NDK_HOME`. Install the Android Rust targets with
   `rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android`.
   Use a current Android System WebView. Package with `bun run tauri android build` and configure
-  [Android signing](https://v2.tauri.app/distribute/sign/android/) for release installs.
+  [Android signing](https://v2.tauri.app/distribute/sign/android/) for release installs. The
+  [emulator walk](../../docs/goals/vault.capabilities.md#android-emulator) uses the command line.
 - **iOS** needs macOS, Xcode, CocoaPods and
   `rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios`.
   Set `APPLE_DEVELOPMENT_TEAM` for device signing and configure provisioning in Xcode.
@@ -63,6 +66,11 @@ in the server’s `VAULT_ORIGINS` list (`http://tauri.localhost` on Android and 
 Copy the code from Vault, check the approval site in the system browser, enter the code and approve the
 device. Switch back to Vault to finish pairing. The app checks again when it becomes visible or gets
 back online. **Start again** keeps the chosen server if the code expires or you cancel at the provider.
+
+On a short app switch Vault covers the screen and hides revealed passwords when the host signals
+suspension. An open editor keeps its draft while the app remains unlocked and running. Locking or
+closing the app discards unsaved changes. Save before switching apps. An operating system can take
+an app-switcher snapshot before Vault receives the suspension signal.
 
 ## Use and recover a vault
 
@@ -90,9 +98,11 @@ back online. **Start again** keeps the chosen server if the code expires or you 
 5. Under **Access and activity**, enter the recipient's profile ID, choose one item or the vault, and compare
    both public keys with the recipient's **Settings** over a separate channel. Editing and earlier versions are
    independent choices. Revocation stops future delivery for the selected grant. A separate grant can still
-   provide access. Recover unpublished edits after an access change into a new private vault.
+   provide access. When a grant changes, unrelated edits continue syncing. Choose **Recover
+   unpublished edits** to copy blocked edits and their dependent drafts into a new private vault.
 6. Under **Conflicts**, review each version and merge from a selected version or keep a deletion. **History**
-   filters commits by item, author and device. Choose a commit or local time. Compare the complete vault at
+   filters commits by item, author and device. Choose a commit or local time. The time stays fixed as
+   offline edits get their server timestamps. Compare the complete vault at
    that point with the current state, including trash. Restore selected items or the whole vault in a new commit.
    This cannot reactivate expired credentials or undo use of a recovery code.
 7. Moving an item to trash is reversible. To permanently erase a superseded version, item or vault, the owner

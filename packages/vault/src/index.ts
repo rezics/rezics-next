@@ -34,6 +34,8 @@ export async function connect(host: Platform): Promise<Client> {
   let unlocked = false,
     generation = 0;
   let api: Remote | undefined;
+  // Replacing the background link must leave explicit commands (grant, revoke, destroy) alone.
+  let connection: Remote | undefined;
   type Pairing = {
     api: Remote;
     ticket: string;
@@ -43,7 +45,7 @@ export async function connect(host: Platform): Promise<Client> {
   let pairing: Pairing | undefined;
   let working: Promise<void> | undefined;
   let requested = false;
-  let alarm: ReturnType<typeof setTimeout> | undefined;
+  let alarm: { at: number; timer: ReturnType<typeof setTimeout> } | undefined;
   let failures = 0;
   let observedSync: string | undefined;
   let transfer: State['transfer'];
@@ -126,7 +128,7 @@ export async function connect(host: Platform): Promise<Client> {
       }
     }
     if (current !== store.state) return;
-    if (api) {
+    if (connection) {
       status = current.replicas.some((r) => r.pending.length) ? 'pending' : 'synced';
       schedule(0);
     }
@@ -153,28 +155,54 @@ export async function connect(host: Platform): Promise<Client> {
   function watch(server: Remote) {
     if (api !== server) api?.controller.abort();
     api = server;
+    reconnect();
+  }
+  function clearAlarm() {
+    clearTimeout(alarm?.timer);
+    alarm = undefined;
+  }
+  function detach() {
+    clearAlarm();
+    connection?.controller.abort();
+    connection = undefined;
+    requested = false;
+  }
+  function reconnect() {
+    if (!api || !store.state.ticket) return;
+    detach();
+    const server = new Remote(api.server, api.device, api.token, host);
+    connection = server;
     failures = 0;
-    void api.listen(() => {
-      if (api === server) schedule(75);
+    void server.listen(() => {
+      if (connection === server) schedule(75);
     });
     schedule(0);
   }
   function schedule(ms: number) {
-    if (!api) return;
-    clearTimeout(alarm);
-    alarm = setTimeout(() => {
-      void client.sync().catch(() => {});
-    }, ms);
+    if (!connection) return;
+    // An event received after the directory read belongs to the next round, even when
+    // this round finishes before the event's debounce interval elapses.
+    if (working) {
+      requested = true;
+      return;
+    }
+    const at = performance.now() + ms;
+    if (alarm && alarm.at <= at) return;
+    clearAlarm();
+    alarm = {
+      at,
+      timer: setTimeout(() => void client.sync().catch(() => {}), ms),
+    };
   }
   function stop() {
-    clearTimeout(alarm);
+    detach();
     api?.controller.abort();
     api = undefined;
     devices = [];
-    requested = false;
   }
   async function cycle() {
-    const server = remote();
+    const server = connection;
+    if (!server) return;
     let source = store.state;
     status = 'syncing';
     error = undefined;
@@ -186,6 +214,7 @@ export async function connect(host: Platform): Promise<Client> {
           replicas: source.replicas.map((r) => (r.published ? r : { ...r, publishing: true })),
         };
         await persist(source, next);
+        if (connection !== server) return;
         source = next;
       }
       const result = await synchronize(
@@ -194,13 +223,13 @@ export async function connect(host: Platform): Promise<Client> {
         source,
         unlocked,
         (step) => {
-          if (api !== server) return;
+          if (connection !== server) return;
           transfer = step;
           emit();
         },
         store.checkpoints(source),
       );
-      if (api !== server) return;
+      if (connection !== server) return;
       if (store.state !== source) {
         requested = true;
         return;
@@ -213,7 +242,7 @@ export async function connect(host: Platform): Promise<Client> {
       }
       const entered = generation;
       const known = unlocked ? await readDevices(host, source.profile!, result.devices) : [];
-      if (api !== server) return;
+      if (connection !== server) return;
       if (store.state !== source) {
         requested = true;
         return;
@@ -222,6 +251,7 @@ export async function connect(host: Platform): Promise<Client> {
       if (result.dirty || store.resuming) {
         await write(source, result.next, true);
         await render();
+        if (connection !== server) return;
       }
       observedSync = result.next.lastSync;
       if (result.error) throw result.error;
@@ -232,7 +262,7 @@ export async function connect(host: Platform): Promise<Client> {
         status = 'error';
       }
     } catch (e) {
-      if (server !== api) return;
+      if (server !== connection) return;
       failures++;
       if (e instanceof Refused && (e.status === 401 || e.status === 423)) {
         stop();
@@ -257,7 +287,9 @@ export async function connect(host: Platform): Promise<Client> {
     }
   }
   async function synchronizeNow() {
-    if (!api) return;
+    if (!connection) reconnect();
+    if (!connection) return;
+    clearAlarm();
     if (working) {
       requested = true;
       return working;
@@ -267,7 +299,7 @@ export async function connect(host: Platform): Promise<Client> {
         do {
           requested = false;
           await cycle();
-        } while (requested && api);
+        } while (requested && connection);
       } finally {
         working = undefined;
         schedule(requested ? 100 : failures ? Math.min(60000, 1000 * 2 ** Math.min(6, failures)) : 60000);
@@ -287,7 +319,7 @@ export async function connect(host: Platform): Promise<Client> {
       ...source,
       replicas: source.replicas.map((r) => (r.directory.id === id ? { ...r, pending: [...r.pending, batch] } : r)),
     };
-    if (api) status = 'pending';
+    if (connection) status = 'pending';
     await persist(source, next);
     schedule(0);
   }
@@ -321,7 +353,7 @@ export async function connect(host: Platform): Promise<Client> {
       await render();
       if (entered !== generation) throw Error('Vault locked.');
       if (resumed) watch(resumed);
-      else if (api && !source.ticket) watch(api);
+      else if (api && !connection) reconnect();
       schedule(0);
     } catch (e) {
       await client.lock();
@@ -662,10 +694,30 @@ export async function connect(host: Platform): Promise<Client> {
     },
   };
   if (typeof window !== 'undefined') {
-    window.addEventListener('online', () => schedule(0));
-    window.addEventListener('focus', () => schedule(0));
+    const foreground = () => {
+      if (connection) schedule(0);
+      else if (navigator.onLine) reconnect();
+    };
+    window.addEventListener('offline', () => {
+      if (!api || !store.state.ticket) return;
+      detach();
+      status = 'offline';
+      error = 'Offline. Local changes are saved and will retry.';
+      emit();
+      // Some WebViews miss the matching online event.
+      alarm = { at: performance.now() + 60000, timer: setTimeout(reconnect, 60000) };
+    });
+    window.addEventListener('online', reconnect);
+    window.addEventListener('vault:suspend', detach);
+    window.addEventListener('vault:resume', reconnect);
+    document.addEventListener('freeze', detach);
+    document.addEventListener('resume', reconnect);
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) reconnect();
+    });
+    window.addEventListener('focus', foreground);
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) schedule(0);
+      if (!document.hidden) foreground();
     });
     channel?.addEventListener('message', () => {
       const previous = store.state;

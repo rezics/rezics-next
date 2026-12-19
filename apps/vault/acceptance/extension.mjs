@@ -1,28 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { join, resolve } from 'node:path';
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { button, click, dialog, field, onboard, secret, unlock } from './actors.mjs';
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
-import { browserOptions } from './fixture.mjs';
+import { withExtension } from './extension-host.mjs';
 
-const extension = resolve(import.meta.dirname, '../dist-extension');
-const base = resolve(import.meta.dirname, '../../../.temp');
-mkdirSync(base, { recursive: true });
-const data = mkdtempSync(join(base, 'vault-extension-'));
-let context;
-try {
-  context = await chromium.launchPersistentContext(data, {
-    ...browserOptions,
-    headless: false,
-    channel: 'chromium',
-    args: ['--ozone-platform=x11', '--disable-extensions-except=' + extension, '--load-extension=' + extension],
-  });
-  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker', { timeout: 10000 }));
-  assert.equal(new URL(worker.url()).pathname, '/open.js');
+await withExtension(async ({ context, url }) => {
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
-  const url = new URL('/index.html', worker.url()).href;
   await context.setOffline(true);
   await page.goto(url);
   await onboard(page);
@@ -84,7 +68,4 @@ try {
   console.info(
     'Passed · shortcut opens the manager, matches only the saved origin, waits for confirmation and fills without submitting',
   );
-} finally {
-  await context?.close();
-  rmSync(data, { force: true, recursive: true });
-}
+});
