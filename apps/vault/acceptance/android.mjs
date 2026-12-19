@@ -117,7 +117,7 @@ await fixture(
         const queued = await open();
         await unlock(queued);
         await row(queued, 'Phone edit 3').waitFor();
-        await shown(queued, 'Offline');
+        await shown(queued, 'Offline · 3');
         assert.equal(ctx.sql('SELECT count(*) FROM vault_commits'), '6');
         const uploads = [];
         queued.on('response', (response) => {
