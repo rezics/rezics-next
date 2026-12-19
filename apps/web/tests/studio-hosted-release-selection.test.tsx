@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import * as v from 'valibot';
@@ -279,11 +280,15 @@ test('author adds two exact pages, replays the identical lost batch and explicit
     const unlabelled = getByRole(container, 'checkbox', { name: /The quiet bay/ });
     const unavailable = getByRole(container, 'checkbox', { name: /Unavailable placement/ });
     expect(getByText(chapter.closest('li')!, 'fr')).toBeDefined();
-    expect(getByText(chapter.closest('li')!, `Pinned version: ${id(72)}`)).toBeDefined();
     expect(getByText(unlabelled.closest('li')!, copy.unlabelledLanguage)).toBeDefined();
-    expect(getByText(chapter.closest('li')!, 'Post ID')).toBeDefined();
-    expect(getByText(unlabelled.closest('li')!, 'Manuscript ID')).toBeDefined();
-    expect(getByText(unlabelled.closest('li')!, id(74))).toBeDefined();
+    const post = await openResourceDetails(chapter.closest('li')!, 'Technical details');
+    expect(getByText(post, id(72))).toBeDefined();
+    expect(getByText(post, 'Post ID')).toBeDefined();
+    await closeResourceDetails(post);
+    const manuscript = await openResourceDetails(unlabelled.closest('li')!, 'Technical details');
+    expect(getByText(manuscript, 'Manuscript ID')).toBeDefined();
+    expect(getByText(manuscript, id(74))).toBeDefined();
+    await closeResourceDetails(manuscript);
     expect(unavailable.getAttribute('aria-disabled')).toBe('true');
     expect(unavailable.closest('li')!.textContent).not.toContain(copy.defaultLanguage);
     await act(async () => user.click(chapter));

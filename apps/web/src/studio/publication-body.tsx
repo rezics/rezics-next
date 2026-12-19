@@ -252,9 +252,13 @@ export function ArticlePublicationOutcome({ state }: { state: StudioState }) {
       aria-label={m.studio_article_acknowledged({}, options)}
     >
       <h3>{m.studio_article_acknowledged({}, options)}</h3>
-      <p role="status">{m.studio_release_receipt({ revision: published.revision }, options)}</p>
-      <p>{m.studio_article_acknowledged_help({}, options)}</p>
-      <ExactVersionDetails exact={acknowledged.revision.exact} />
+      <p role="status">{m.studio_workspace_published({}, options)}</p>
+      <p className="font-medium">{acknowledged.revision.title.trim() || m.own_drafts_no_title({}, options)}</p>
+      <ResourceDetails label={m.studio_revision_exact({}, options)} className="studio-technical">
+        <p>{m.studio_release_receipt({ revision: published.revision }, options)}</p>
+        <p>{m.studio_article_acknowledged_help({}, options)}</p>
+        <ExactVersionFacts exact={acknowledged.revision.exact} />
+      </ResourceDetails>
       {later ? (
         <section className="studio-stack border-t pt-3" aria-label={m.studio_article_current({}, options)}>
           <h4>{m.studio_article_current({}, options)}</h4>

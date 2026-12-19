@@ -287,8 +287,8 @@ organization fields and their Select popups are inert. Column keeps its article 
 Navigation overflow uses public `Menu` from `@rezics/ui/menu`, sharing desktop dropdown and phone-sheet behavior.
 Book parts use controlled `Collapsible` with `keepMounted` panels so collapsing a parent retains nested disclosure
 state. Book and Column lists use context-free `SidebarMenu` and `SidebarMenuItem`; Shell alone owns the sidebar
-provider and drawer. Document and part rows compose `Button` because the same guarded navigation also works outside
-Shell. Studio keeps capped native-depth indentation, wrapping titles, touch-sized rows, current-document treatment
+provider and drawer. Post and part rows use buttons for in-place actions. Original chapter titles link to
+the [exact outline placement](manuscript-workspace.md#chapter-drafts-and-the-outline) for a fresh owner visit. Studio keeps capped native-depth indentation, wrapping titles, touch-sized rows, current-document treatment
 and visibility descriptions; shared primitives own menus, disclosure semantics and list structure.
 
 Opening organization from dirty document work uses the existing Save and switch / Discard and switch / Keep editing
@@ -343,8 +343,13 @@ Remaining exception: simple creation has no unsent body command. Shell owns the 
 handoff for Menu dismissal. Real first-save, dirty switch/cancel, preview/history, original native authoring, keyboard and phone/desktop acceptance at the original
 URLs remain separate verifier work, as do compiler, tests, build and browser/capture execution.
 
-The sticky toolbar identifies the selected document, reports save progress and offers Save, Preview or Write,
-and the current history toggle. Return to documents hides the unsent composer. New draft reopens the same form.
+The editable title leads the writing canvas. The toolbar reports save progress and offers Save, Preview or Write
+and the history toggle. It scrolls with the page on short screens. Book outline import follows the editor.
+Choosing Preview focuses the private reader. Escape from the reader or Write returns to the editor.
+When available, Publication opens and focuses the review area. It makes no selection or publication request.
+Chapters show their titles and inclusion choices. Their menus expose the exact revisions and digests.
+Publication still requires a separate review, confirmation and submit. The receipt keeps technical details
+available separately from its status. Return to documents hides the unsent composer. New draft reopens the same form.
 During creation, the submitted title, destination and replay action stay together in the form. The workspace
 retains recovery when the form is hidden. Version history is a
 secondary disclosure opened only by an explicit action; it temporarily occupies the canvas and closes back to the

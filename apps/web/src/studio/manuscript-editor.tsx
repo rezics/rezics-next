@@ -191,7 +191,7 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
     if (state.copiedFrom) copyNotice.current?.focus();
   }, [state.copiedFrom]);
   useEffect(() => {
-    (form.current?.querySelector<HTMLInputElement>('input') ?? back.current)?.focus();
+    (writing.current?.querySelector<HTMLInputElement>('input') ?? back.current)?.focus();
   }, [visit]);
   useEffect(() => {
     if (phase === 'review') {
@@ -222,11 +222,11 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
   useLayoutEffect(() => {
     if (previewing) previewPanel.current?.focus();
     else if (preview) setPreview(false);
-    else if (restore.current) {
+    else if (restore.current && !history) {
       restore.current = false;
       caret.restore();
     }
-  }, [previewing, preview]);
+  }, [previewing, preview, history]);
   function togglePreview() {
     restore.current = previewing;
     setHistory(false);
@@ -245,13 +245,28 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
   const done = phase === 'created' || phase === 'placed';
   const editable = !published && !done && !loading && phase !== 'failed-read';
   const recover = editable && !busy && dirty && stale && visit.isCurrent();
-  const canReview = saved && !dirty && !uploading && !stale && !alreadyPinned && !done;
+  const canReview = saved && !dirty && !uploading && !stale && !alreadyPinned && !done && !review && !history;
   const destination = state.created ?? owner;
   const reviewLabel = opening ? copy.visibility : placement ? copy.reviewPin : copy.reviewAddition;
+  const reviewControl = canReview ? (
+    <Button
+      className="ui-control"
+      type="button"
+      variant="outline"
+      disabled={busy || (!opening && !validManuscriptTitle(title))}
+      ref={reviewButton}
+      onClick={() => {
+        setPreview(false);
+        void visit.review(title);
+      }}
+    >
+      {reviewLabel}
+    </Button>
+  ) : null;
   return (
     <section data-slot="manuscript-editor" className="studio-stack mx-auto w-full max-w-3xl" aria-labelledby={id}>
       <div className="studio-section-heading">
-        <h2 id={id}>{heading}</h2>
+        {bookHref ? <h1 id={id} className="studio-manuscript-heading">{heading}</h1> : <h2 id={id}>{heading}</h2>}
         {selection.kind === 'create' && state.acknowledged ? (
           <a className="studio-skip" href={localizeHref('/studio?books=1', options)}>
             {m.studio_books_reopen({}, options)}
@@ -263,16 +278,19 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
         )}
       </div>
       {selection.kind === 'chapter' && owner?.item.threadId === null ? (
-        <dl className="grid min-w-0 gap-1 wrap-anywhere text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3">
+        <dl className="studio-help flex min-w-0 flex-wrap items-baseline gap-x-2 wrap-anywhere">
           {owner.item.title?.trim() ? (
             <>
-              <dt>{copy.title}</dt>
+              <dt className="sr-only">{copy.title}</dt>
               <dd>{owner.item.title}</dd>
             </>
           ) : null}
           {placement ? (
             <>
-              <dt>{m.studio_book_history_occurrence({}, options)}</dt>
+              <dt>
+                <span aria-hidden="true"> / </span>
+                <span className="sr-only">{m.studio_book_history_occurrence({}, options)}</span>
+              </dt>
               <dd>{placement.title}</dd>
             </>
           ) : null}
@@ -296,14 +314,16 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
             </NativeDisclosure>
           ) : null}
           {state.placementRevision ? <p className="studio-help">{copy.reopen}</p> : null}
-          {destination ? <BookLinks owner={destination} locale={locale} bookHref={bookHref} created={Boolean(state.created)} /> : null}
+          {destination ? (
+            <BookLinks owner={destination} locale={locale} bookHref={bookHref} created={Boolean(state.created)} />
+          ) : null}
         </div>
       ) : null}
       {editable ? (
         <form
           className="studio-stack"
           ref={form}
-          hidden={Boolean(review)}
+          hidden={Boolean(review) || history}
           aria-labelledby={id}
           onSubmit={(event) => {
             event.preventDefault();
@@ -341,6 +361,35 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
               {saveStatus()}
             </p>
           </div>
+          {placement && saved ? (
+            <p className="studio-help" role="status">{alreadyPinned ? copy.pinned : copy.olderPin}</p>
+          ) : null}
+          {canReview ? (
+            <div className="studio-action-row">
+              {reviewControl}
+              {!opening ? (
+                <NativeDisclosure label={m.studio_book_placement_title({}, options)} className="open:w-full">
+                  <Field>
+                    <FieldLabel htmlFor={id + '-placement'}>{m.studio_book_placement_title({}, options)}</FieldLabel>
+                    <Input
+                      id={id + '-placement'}
+                      value={title}
+                      maxLength={512}
+                      disabled={busy}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
+                      }}
+                      onChange={(event) => setPlacementTitle(event.target.value)}
+                    />
+                    <p className="studio-help">{m.studio_root_append_title_help({}, options)}</p>
+                  </Field>
+                </NativeDisclosure>
+              ) : null}
+              {!opening && placementDirty ? (
+                <p className="studio-help">{validManuscriptTitle(title) ? title : copy.titleLimit}</p>
+              ) : null}
+            </div>
+          ) : null}
           <div
             id={id + '-body'}
             ref={writing}
@@ -417,7 +466,7 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
               ref={previewPanel}
               tabIndex={-1}
               onKeyDown={(event) => {
-                if (event.key === 'Escape' && !event.defaultPrevented) {
+                if (event.key === 'Escape' && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
                   event.preventDefault();
                   togglePreview();
                 }
@@ -437,7 +486,7 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
           {recover ? <ManuscriptRecovery visit={visit} state={state} locale={locale} /> : null}
         </form>
       ) : null}
-      {published && !review && !done && saved && phase !== 'failed-read' ? (
+      {published && !review && !history && !done && saved && phase !== 'failed-read' ? (
         <>
           <div className="studio-action-row">
             <p role="status">{copy.published}</p>
@@ -459,12 +508,12 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
               </a>
             ) : null}
           </div>
+          {reviewControl}
           <ManuscriptReadOnly binding={binding} view={saved} current={visit.isCurrent} />
         </>
       ) : null}
       {saved && !done && !review && phase !== 'failed-read' ? (
         <>
-          {placement ? <p role="status">{alreadyPinned ? copy.pinned : copy.olderPin}</p> : null}
           <div className="studio-action-row">
             <Button
               className="ui-control"
@@ -474,12 +523,15 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
               aria-expanded={history}
               onClick={() => {
                 setPreview(false);
+                restore.current = history;
                 setHistory(!history);
               }}
             >
               {history ? workbenchCopy[locale].closeHistory : m.studio_workspace_versions({}, options)}
             </Button>
-            {owner && ((opening && state.acknowledged) || stale) ? <BookLinks owner={owner} locale={locale} bookHref={bookHref} /> : null}
+            {owner && ((opening && state.acknowledged) || stale) ? (
+              <BookLinks owner={owner} locale={locale} bookHref={bookHref} />
+            ) : null}
           </div>
           {opening && state.acknowledged ? <p className="studio-help">{copy.reopen}</p> : null}
           {history ? (
@@ -510,42 +562,6 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
               current={visit.isCurrent}
               denied={visit.dispose}
             />
-          ) : null}
-          {canReview ? (
-            <div className="studio-stack border-t pt-3">
-              {!opening ? (
-                <NativeDisclosure label={m.studio_book_placement_title({}, options)}>
-                  <Field>
-                    <FieldLabel htmlFor={id + '-placement'}>{m.studio_book_placement_title({}, options)}</FieldLabel>
-                    <Input
-                      id={id + '-placement'}
-                      value={title}
-                      maxLength={512}
-                      disabled={busy}
-                      onChange={(event) => setPlacementTitle(event.target.value)}
-                    />
-                    <p className="studio-help">{m.studio_root_append_title_help({}, options)}</p>
-                  </Field>
-                </NativeDisclosure>
-              ) : null}
-              {!opening && placementDirty ? (
-                <p className="studio-help">{validManuscriptTitle(title) ? title : copy.titleLimit}</p>
-              ) : null}
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={busy || (!opening && !validManuscriptTitle(title))}
-                ref={reviewButton}
-                onClick={() => {
-                  setPreview(false);
-                  if (selection.kind === 'opening') setHistory(false);
-                  void visit.review(title);
-                }}
-              >
-                {reviewLabel}
-              </Button>
-            </div>
           ) : null}
           <NativeDisclosure label={workbenchCopy[locale].draftActions}>
             <div className="studio-stack">
@@ -646,7 +662,9 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
                   : copy.stale
                 : error.message || m.studio_workspace_failure_unavailable({}, options)}
           </p>
-          {phase === 'failed-read' && stale && owner ? <BookLinks owner={owner} locale={locale} bookHref={bookHref} /> : null}
+          {phase === 'failed-read' && stale && owner ? (
+            <BookLinks owner={owner} locale={locale} bookHref={bookHref} />
+          ) : null}
           {phase === 'uncertain' || (phase === 'failed-read' && !stale) ? (
             <Button className="ui-control" type="button" variant="outline" onClick={() => void visit.retry()}>
               {phase === 'uncertain' ? m.studio_workspace_retry({}, options) : m.studio_workspace_reload({}, options)}

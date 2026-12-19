@@ -149,7 +149,7 @@ export function HostedReleaseSelectionView({
                         </span>
                         {item.parentId && item.availability === 'available' ? (
                           <span className="block break-words text-sm text-muted-foreground">
-                            {copy.parent} · <bdi>{parts.get(item.parentId) ?? item.parentId}</bdi>
+                            {copy.parent} · <bdi>{parts.get(item.parentId) ?? copy.part}</bdi>
                           </span>
                         ) : null}
                         {item.kind === 'chapter' && item.availability === 'available' ? (
@@ -160,11 +160,6 @@ export function HostedReleaseSelectionView({
                         ) : null}
                       </span>
                     </label>
-                    {item.kind === 'chapter' && item.availability === 'available' ? (
-                      <p className="ms-7 break-all text-sm text-muted-foreground">
-                        {m.studio_book_pinned_version({ revision: item.target.revisionId }, { locale })}
-                      </p>
-                    ) : null}
                     <ResourceDetails
                       label={m.catalogue_technical_details({}, { locale })}
                       locale={locale}
@@ -177,6 +172,8 @@ export function HostedReleaseSelectionView({
                         <dd>{item.parentId ?? copy.root}</dd>
                         {item.kind === 'chapter' && item.availability === 'available' ? (
                           <>
+                            <dt>{m.studio_book_history_pinned({}, { locale })}</dt>
+                            <dd>{item.target.revisionId}</dd>
                             <dt>
                               {'documentId' in item.target
                                 ? comparisonCopy[locale].documentId

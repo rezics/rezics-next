@@ -3,6 +3,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { ExactVersionDetails } from './revisions';
 import { bookChapterSelection, bookTocIndex, type BookChapterSelection } from './book-toc';
 import type { StudioController, StudioState } from './controller';
 import './book-publication-selection.css';
@@ -58,11 +59,11 @@ export function BookPublicationSelection({ controller, state }: { controller: St
                     : controller.selectBookChapters(placement.occurrenceId, checked)
                 }
               />
-              <p className="studio-help studio-break">
-                {target.kind === 'chapter'
-                  ? m.studio_book_pinned_version({ revision: target.document.revisionId }, options)
-                  : m.studio_book_release_count(selection, options)}
-              </p>
+              {target.kind === 'chapter' ? (
+                <ExactVersionDetails exact={target.document} />
+              ) : (
+                <p className="studio-help">{m.studio_book_release_count(selection, options)}</p>
+              )}
             </li>
           );
         })}
