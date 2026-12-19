@@ -1,3 +1,5 @@
+import { ABOUT_POST, aboutPostTarget } from '@rezics/definitions/about-post';
+import { exactRevisionHref } from '../../threads/exact-revision-href';
 import { isGameDestinationProperty } from '@rezics/definitions/contract';
 import { useContext, type ReactNode } from 'react';
 import { ReadingOverviewContext } from './reading-overview';
@@ -80,6 +82,19 @@ export function inlineValue(
     ) : (
       <span>{timeText(content, options.locale)}</span>
     );
+  if (property.id === ABOUT_POST && property.data_type === 'monolingualtext') {
+    const target = aboutPostTarget(content);
+    if (!target) return null;
+    const Link = options.link;
+    return (
+      <Link className={`${linkClass} ${linkColor} wrap-anywhere`} href={exactRevisionHref(target, options.locale)}>
+        {languageName(target.language, options.locale) ?? target.language}
+        {' · '}
+        {m.exact_revision_heading({}, { locale: options.locale as never })}{' '}
+        <bdi dir="ltr">…{target.revisionId.slice(-8)}</bdi>
+      </Link>
+    );
+  }
   if (property.data_type === 'monolingualtext' && isRecord(content) && typeof content.language === 'string') {
     const text = pageText({ [content.language]: content.text }, options.locale);
     return <span lang={text.lang}>{text.text}</span>;

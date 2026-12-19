@@ -20,7 +20,7 @@ export function subjectIntroduction(
   )
     return;
   const rows = subject.statements[ABOUT_POST];
-  if (!Array.isArray(rows) || !rows.length || rows.length > 32) return;
+  if (!Array.isArray(rows) || !rows.length) return;
   const release = subjectCatalogueTagDefinitions(subject, page.catalogue);
   const property = release?.properties[ABOUT_POST];
   if (
@@ -39,6 +39,7 @@ export function subjectIntroduction(
       (row.rank !== 'preferred' && row.rank !== 'normal') ||
       row.property?.id !== ABOUT_POST ||
       row.property.data_type !== 'monolingualtext' ||
+      translations.size >= 32 ||
       translations.has(target.language)
     )
       return;

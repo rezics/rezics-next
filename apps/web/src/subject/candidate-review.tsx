@@ -1,3 +1,5 @@
+import { ABOUT_POST } from '@rezics/definitions/about-post';
+import { introductionChoices } from './introduction-choices';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from '../features/catalogue/statement-reference-groups';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
@@ -217,10 +219,12 @@ function CandidateReviewLive({
   const choices = new Map(publicStatements.map((statement) => [statement.id, { statement, eligible: true }]));
   for (const item of current?.page?.candidates ?? [])
     choices.set(item.id, { statement: item.statement, eligible: candidateCanSelect(item) });
+  const introductions = property === ABOUT_POST ? introductionChoices(choices) : undefined;
   const valid =
     (isContextReview && mode !== 'replace') ||
     (!!draft &&
       draft.selection.length <= maximum &&
+      (!introductions || introductions.valid(draft)) &&
       draft.selection.every((entry) => choices.get(entry.candidate)?.eligible));
   const action =
     confirmation === 'reject'
@@ -506,7 +510,12 @@ function CandidateReviewLive({
 
   function edit(choice: string, rank: 'normal' | 'preferred' | null) {
     if (!work.live() || locked || !draft) return;
-    setDrafts((previous) => ({ ...previous, [property]: editCandidateDraft(previous[property]!, choice, rank) }));
+    setDrafts((previous) => ({
+      ...previous,
+      [property]: introductions && rank
+        ? introductions.select(previous[property]!, choice)
+        : editCandidateDraft(previous[property]!, choice, rank),
+    }));
   }
 
   const selectedIds = new Set(publicStatements.map((statement) => statement.id));
@@ -1233,9 +1242,11 @@ function CandidateReviewLive({
                         <p className="text-sm text-muted-foreground">
                           {isContextReview && mode !== 'replace'
                             ? m.context_empty_selection({}, options)
-                            : isContextReview || relationSlot
-                              ? m.context_replace_hint({}, options)
-                              : m.candidate_replace_hint({}, options)}
+                            : introductions
+                              ? m.subject_about_replace({}, options)
+                              : isContextReview || relationSlot
+                                ? m.context_replace_hint({}, options)
+                                : m.candidate_replace_hint({}, options)}
                         </p>
                         <p className="text-sm">{m.candidate_selection_limit({ limit: String(maximum) }, options)}</p>
                         {(!isContextReview || mode === 'replace') && (
@@ -1244,6 +1255,9 @@ function CandidateReviewLive({
                               (choice) => {
                                 const value = choices.get(choice);
                                 const entry = draft.selection.find((entry) => entry.candidate === choice);
+                                const canAdd = introductions
+                                  ? introductions.canAdd(draft, choice, maximum)
+                                  : draft.selection.length < maximum;
                                 return (
                                   <li key={choice} className="min-w-0">
                                     <ContentItemFrame as="div" className="min-w-0 space-y-2 py-3" data-candidate-choice>
@@ -1252,10 +1266,7 @@ function CandidateReviewLive({
                                           id={`include-${choice}`}
                                           className="shrink-0"
                                           checked={!!entry}
-                                          disabled={
-                                            locked ||
-                                            (!entry && (!value?.eligible || draft.selection.length >= maximum))
-                                          }
+                                          disabled={locked || (!entry && (!value?.eligible || !canAdd))}
                                           onCheckedChange={(checked) => edit(choice, checked ? 'normal' : null)}
                                         />
                                         <FieldLabel
@@ -1266,6 +1277,7 @@ function CandidateReviewLive({
                                           {value ? (
                                             <CandidateValue
                                               snak={value.statement}
+                                              {...(introductions ? { link: ConfirmationLabel } : {})}
                                               related={(current.contextReview?.reading ?? current.public).related}
                                               locale={locale}
                                               subject={id}
@@ -1276,7 +1288,7 @@ function CandidateReviewLive({
                                           )}
                                         </FieldLabel>
                                       </Field>
-                                      {entry && (
+                                      {entry && !introductions && (
                                         <Field>
                                           <FieldLabel htmlFor={`rank-${choice}`}>
                                             {m.candidate_rank({}, options)}

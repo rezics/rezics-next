@@ -800,7 +800,7 @@ export const gameIntroduction = Object.fromEntries(
   ['zh-Hant', 'zh-Hans', 'en'].map((language, index) => [
     language,
     { postId: gameId(2120 + index), revisionId: gameId(2140 + index) },
-  ]),
+  ] as const),
 );
 primary.statements['rezics:aboutPost'] = Object.entries(gameIntroduction).map(([language, target]) =>
   gameStatement('rezics:aboutPost', { language, text: `/posts/${target.postId}/revisions/${target.revisionId}` }),
