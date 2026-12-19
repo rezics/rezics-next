@@ -4,9 +4,9 @@ import ctypes
 import json
 import os
 import re
-import sys
 import secrets
 import subprocess
+import sys
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -37,8 +37,10 @@ def control(label, role, prefix=False):
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
         for item in nodes(Atspi.get_desktop(0)):
+            if item.get_role_name() != role:
+                continue
             name = item.get_name() or ""
-            if (not role or item.get_role_name() == role) and (name.startswith(label) if prefix else name == label):
+            if name == label or (prefix and name.startswith(label)):
                 return item
         time.sleep(0.2)
     raise RuntimeError("Missing control " + label)
@@ -75,7 +77,7 @@ def pairing_code():
             continue
         text = node.get_name() or ""
         if not text and node.get_role_name() == "paragraph":
-            text = node.get_text(0, -1)
+            text = Atspi.Text.get_text(node, 0, -1)
         if re.fullmatch("[A-F0-9]{12}", text.strip()):
             return text.strip()
     raise RuntimeError("Missing device code")
@@ -96,7 +98,8 @@ def pair_with_web(vault):
         fill("Title", "nativecopy", "entry")
         click("Save")
         control("nativecopy", "heading")
-        control("Synced", None)
+        # Only after Chromium sees nativecopy does it send the reply.
+        control("webreply", "button", prefix=True)
     with running(vault):
         fill("Master password", request["password"])
         click("Unlock")
