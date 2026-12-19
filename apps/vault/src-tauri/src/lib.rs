@@ -97,9 +97,13 @@ pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(mobile)]
     let builder = builder.on_window_event(|window, event| {
-        let script = match event {
-            tauri::WindowEvent::Suspended => "window.dispatchEvent(new Event('vault:suspend'))",
-            tauri::WindowEvent::Resumed => "window.dispatchEvent(new Event('vault:resume'))",
+        // Android Overview can mirror the running activity while it is still resumed.
+        // Cover it as soon as focus moves to the launcher, before the pause callback.
+        let active = match event {
+            tauri::WindowEvent::Suspended => false,
+            tauri::WindowEvent::Resumed => true,
+            #[cfg(target_os = "android")]
+            tauri::WindowEvent::Focused(focus) => *focus,
             _ => return,
         };
         if let Some(view) = window.get_webview_window(window.label()) {
@@ -107,7 +111,11 @@ pub fn run() {
             if matches!(event, tauri::WindowEvent::Resumed) {
                 protect_overview(&view);
             }
-            let _ = view.eval(script);
+            let _ = view.eval(if active {
+                "window.dispatchEvent(new Event('vault:resume'))"
+            } else {
+                "window.dispatchEvent(new Event('vault:suspend'))"
+            });
         }
     });
     builder
