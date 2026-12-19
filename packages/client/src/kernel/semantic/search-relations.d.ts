@@ -35,7 +35,7 @@ type SourceSubject = {
     id: string;
     route: number;
     type: string;
-    visibility: string;
+    visibility: string | null;
     redirect: string | null;
     currentRelease: string | null;
     securityRevision: string;

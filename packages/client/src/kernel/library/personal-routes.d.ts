@@ -3618,6 +3618,104 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                                     } | null;
                                                 }>;
                                             };
+                                            'wdt:P437': {
+                                                state: "unsupported";
+                                            } | {
+                                                state: "withheld";
+                                            } | {
+                                                state: "missing";
+                                            } | {
+                                                state: "unavailable";
+                                            } | {
+                                                state: "available";
+                                                statements: {
+                                                    id: string;
+                                                    rank: "deprecated" | "normal" | "preferred";
+                                                    property: {
+                                                        id: string;
+                                                        data_type: "document" | "external-id" | "media" | "monolingualtext" | "quantity" | "string" | "time" | "url" | "wikibase-item";
+                                                    };
+                                                    value: {
+                                                        type: "value";
+                                                        content: any;
+                                                    } | {
+                                                        type: "somevalue";
+                                                    } | {
+                                                        type: "novalue";
+                                                    };
+                                                    qualifiers: {
+                                                        property: {
+                                                            id: string;
+                                                            data_type: "document" | "external-id" | "media" | "monolingualtext" | "quantity" | "string" | "time" | "url" | "wikibase-item";
+                                                        };
+                                                        value: {
+                                                            type: "value";
+                                                            content: any;
+                                                        } | {
+                                                            type: "somevalue";
+                                                        } | {
+                                                            type: "novalue";
+                                                        };
+                                                    }[];
+                                                    references: {
+                                                        parts: {
+                                                            property: {
+                                                                id: string;
+                                                                data_type: "document" | "external-id" | "media" | "monolingualtext" | "quantity" | "string" | "time" | "url" | "wikibase-item";
+                                                            };
+                                                            value: {
+                                                                type: "value";
+                                                                content: any;
+                                                            } | {
+                                                                type: "somevalue";
+                                                            } | {
+                                                                type: "novalue";
+                                                            };
+                                                        }[];
+                                                        hash: string;
+                                                    }[];
+                                                    rezics: {
+                                                        release: string;
+                                                        revision: number;
+                                                    };
+                                                }[];
+                                                related: Record<string, {
+                                                    id: string;
+                                                    type: string;
+                                                    types: string[];
+                                                    label: {
+                                                        value: string;
+                                                        language: string;
+                                                    } | null;
+                                                    creativeWork: boolean;
+                                                    cover: {
+                                                        media: string;
+                                                        width: number;
+                                                        height: number;
+                                                        placeholder: {
+                                                            thumbhash: string;
+                                                            color: string;
+                                                        };
+                                                        variants: {
+                                                            format: "avif" | "webp";
+                                                            width: number;
+                                                        }[];
+                                                        focalPoint: {
+                                                            x: number;
+                                                            y: number;
+                                                        } | null;
+                                                        credit: {
+                                                            rightsHolder: string;
+                                                            via: {
+                                                                name: string;
+                                                                url: string;
+                                                            };
+                                                            license: string;
+                                                            obligations: string[];
+                                                        };
+                                                    } | null;
+                                                }>;
+                                            };
                                             'schema:inLanguage': {
                                                 state: "unsupported";
                                             } | {
@@ -13156,6 +13254,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
         cursor: import("typebox").TOptional<import("typebox").TString>;
         limit: import("typebox").TOptional<import("typebox").TInteger>;
         targetType: import("typebox").TOptional<import("typebox").TEnum<["collection", "realm", "realm_category", "subject", "zone"]>>;
+        accountKind: import("typebox").TOptional<import("typebox").TEnum<["actor", "organization"]>>;
     }>;
     response: {
         400: import("typebox").TObject<{
@@ -13265,7 +13364,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                 updatedAt: import("typebox").TString;
                 ownerId: import("typebox").TString;
             } & {
-                target: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+                target: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TUnion<[import("typebox").TObject<{
                     id: import("typebox").TString;
                     type: import("typebox").TString;
                     types: import("typebox").TArray<import("typebox").TString>;
@@ -13304,7 +13403,13 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     id: import("typebox").TString;
                     type: import("typebox").TString;
                     label: import("typebox").TString;
-                }>, import("typebox").TNull]>>;
+                }>, import("typebox").TNull]>, import("typebox").TUnion<[import("typebox").TObject<{
+                    id: import("typebox").TString;
+                    kind: import("typebox").TUnion<[import("typebox").TLiteral<"actor">, import("typebox").TLiteral<"organization">]>;
+                    displayName: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                }>, import("typebox").TObject<{
+                    displayName: import("typebox").TUnion<[import("typebox").TLiteral<"Deleted account">, import("typebox").TLiteral<"Deleted organization">]>;
+                }>, import("typebox").TNull]>]>>;
                 destination: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
                     kind: import("typebox").TLiteral<"realm">;
                     realmId: import("typebox").TString;
@@ -13435,6 +13540,12 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
         200: {
             follows: {
                 target?: {
+                    id: string;
+                    kind: "actor" | "organization";
+                    displayName: string | null;
+                } | {
+                    displayName: "Deleted account" | "Deleted organization";
+                } | {
                     id: string;
                     type: string;
                     types: string[];
@@ -13591,6 +13702,12 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
             follows: {
                 target?: {
                     id: string;
+                    kind: "actor" | "organization";
+                    displayName: string | null;
+                } | {
+                    displayName: "Deleted account" | "Deleted organization";
+                } | {
+                    id: string;
                     type: string;
                     types: string[];
                     label: {
@@ -13670,6 +13787,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
             cursor: import("typebox").TOptional<import("typebox").TString>;
             limit: import("typebox").TOptional<import("typebox").TInteger>;
             targetType: import("typebox").TOptional<import("typebox").TEnum<["collection", "realm", "realm_category", "subject", "zone"]>>;
+            accountKind: import("typebox").TOptional<import("typebox").TEnum<["actor", "organization"]>>;
         }>;
         response: {
             400: import("typebox").TObject<{
@@ -13779,7 +13897,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     updatedAt: import("typebox").TString;
                     ownerId: import("typebox").TString;
                 } & {
-                    target: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+                    target: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TUnion<[import("typebox").TObject<{
                         id: import("typebox").TString;
                         type: import("typebox").TString;
                         types: import("typebox").TArray<import("typebox").TString>;
@@ -13818,7 +13936,13 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                         id: import("typebox").TString;
                         type: import("typebox").TString;
                         label: import("typebox").TString;
-                    }>, import("typebox").TNull]>>;
+                    }>, import("typebox").TNull]>, import("typebox").TUnion<[import("typebox").TObject<{
+                        id: import("typebox").TString;
+                        kind: import("typebox").TUnion<[import("typebox").TLiteral<"actor">, import("typebox").TLiteral<"organization">]>;
+                        displayName: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                    }>, import("typebox").TObject<{
+                        displayName: import("typebox").TUnion<[import("typebox").TLiteral<"Deleted account">, import("typebox").TLiteral<"Deleted organization">]>;
+                    }>, import("typebox").TNull]>]>>;
                     destination: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
                         kind: import("typebox").TLiteral<"realm">;
                         realmId: import("typebox").TString;
@@ -13890,6 +14014,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
         cursor?: string;
         limit?: number;
         targetType?: "collection" | "realm" | "realm_category" | "subject" | "zone";
+        accountKind?: "actor" | "organization";
     };
     params: {};
     headers: Record<string, string | undefined>;
@@ -13911,6 +14036,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
     readonly authorize: (resource: import("../request/access.ts").Resource, permit?: import("../http/admission.ts").AdmissionYield) => Promise<import("../request/access.ts").AccessCheck>;
     readonly authorizeCommand: (resource: import("../request/access.ts").Resource, denied: () => Error) => Promise<import("../request/access.ts").AccessCommandAuthorization>;
 }) => Promise<{
+    next: string | null;
     follows: ({
         targetId: string;
         targetType: import("./follow-model.ts").FollowTargetType;
@@ -13923,14 +14049,28 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
     } & {
         destination?: import("./contract/follow-targets.ts").FollowDestination;
         actions?: import("./following-realm-contract.ts").FollowingRealmActions;
+    })[] | (Omit<{
+        targetId: string;
+        targetType: import("./follow-model.ts").FollowTargetType;
+        state: import("./follow-model.ts").FollowState;
+        reason: import("./follow-model.ts").FollowReason;
+        updatedAt: string;
+        ownerId: string;
+    } & object & {
+        target?: import("./contract/presentation.ts").LibraryTargetSummary | import("../semantic/summaries.ts").SubjectSummary | null;
+    } & {
+        destination?: import("./contract/follow-targets.ts").FollowDestination;
+        actions?: import("./following-realm-contract.ts").FollowingRealmActions;
+    }, "target"> & {
+        target: import("../access/contribution-attribution.ts").LiveContributionAttribution | null;
     })[];
-    next: string | null;
-} & object>, {
+}>, {
     query: import("typebox").TObject<{
         view: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"BASIC">, import("typebox").TLiteral<"FULL">]>>;
         cursor: import("typebox").TOptional<import("typebox").TString>;
         limit: import("typebox").TOptional<import("typebox").TInteger>;
         targetType: import("typebox").TOptional<import("typebox").TEnum<["collection", "realm", "realm_category", "subject", "zone"]>>;
+        accountKind: import("typebox").TOptional<import("typebox").TEnum<["actor", "organization"]>>;
     }>;
     response: {
         400: import("typebox").TObject<{
@@ -14040,7 +14180,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                 updatedAt: import("typebox").TString;
                 ownerId: import("typebox").TString;
             } & {
-                target: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+                target: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TUnion<[import("typebox").TObject<{
                     id: import("typebox").TString;
                     type: import("typebox").TString;
                     types: import("typebox").TArray<import("typebox").TString>;
@@ -14079,7 +14219,13 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     id: import("typebox").TString;
                     type: import("typebox").TString;
                     label: import("typebox").TString;
-                }>, import("typebox").TNull]>>;
+                }>, import("typebox").TNull]>, import("typebox").TUnion<[import("typebox").TObject<{
+                    id: import("typebox").TString;
+                    kind: import("typebox").TUnion<[import("typebox").TLiteral<"actor">, import("typebox").TLiteral<"organization">]>;
+                    displayName: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                }>, import("typebox").TObject<{
+                    displayName: import("typebox").TUnion<[import("typebox").TLiteral<"Deleted account">, import("typebox").TLiteral<"Deleted organization">]>;
+                }>, import("typebox").TNull]>]>>;
                 destination: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
                     kind: import("typebox").TLiteral<"realm">;
                     realmId: import("typebox").TString;

@@ -1,0 +1,38 @@
+import { Type, type Static } from 'typebox';
+export declare const feedEventsBySource: {
+    readonly channels: readonly ['posts', 'replies'];
+    readonly books: readonly ['releases', 'updates'];
+    readonly authors: readonly ['releases'];
+    readonly games: readonly ['releases', 'updates'];
+    readonly studios: readonly ['releases', 'updates'];
+    readonly realms: readonly ['discussions'];
+    readonly collections: readonly ['collections'];
+    readonly subjects: readonly ['discussions'];
+};
+export declare const sidebarSettingsSchema: Type.TObject<{
+    sections: Type.TArray<Type.TObject<{
+        id: Type.TString;
+        title: Type.TOptional<Type.TString>;
+        visible: Type.TBoolean;
+        collapsed: Type.TBoolean;
+        limit: Type.TInteger;
+        items: Type.TArray<Type.TString>;
+    }>>;
+    favorites: Type.TArray<Type.TString>;
+    hidden: Type.TArray<Type.TString>;
+    directories: Type.TObject<{
+        zone: Type.TOptional<Type.TString>;
+        realm: Type.TOptional<Type.TString>;
+    }>;
+    feeds: Type.TOptional<Type.TArray<Type.TObject<{
+        id: Type.TUnion<[Type.TString, Type.TUnsafe<"authors" | "books" | "channels" | "collections" | "games" | "realms" | "studios" | "subjects">]>;
+        title: Type.TString;
+        sources: Type.TArray<Type.TUnsafe<"authors" | "books" | "channels" | "collections" | "games" | "realms" | "studios" | "subjects">>;
+        events: Type.TArray<Type.TUnsafe<"collections" | "discussions" | "posts" | "releases" | "replies" | "updates">>;
+        collectionId: Type.TOptional<Type.TString>;
+        collectionSources: Type.TOptional<Type.TArray<Type.TUnsafe<"authors" | "books" | "channels" | "games" | "studios" | "subjects">>>;
+        pinned: Type.TBoolean;
+    }>>>;
+}>;
+export type SidebarSettings = Static<typeof sidebarSettingsSchema>;
+export declare function isSidebarSettings(value: unknown): value is SidebarSettings;

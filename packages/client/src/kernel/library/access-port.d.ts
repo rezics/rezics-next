@@ -16,7 +16,7 @@ import type { installResourceRoleCatalogue as NativeInstallResourceRoleCatalogue
 import type { readPublicViews as NativeReadPublicViews } from '../access/public-views.ts';
 import type { readMembershipRouteKey as NativeReadMembershipRouteKey, readMembershipWorkConfig as NativeReadMembershipWorkConfig } from '../access/membership-work-config.ts';
 import type { isAccessWorkDispatch as NativeIsAccessWorkDispatch } from '../access/work.ts';
-import type { agentContributionAttribution as NativeAgentContributionAttribution, contributionDeleted as NativeContributionDeleted, readContributionAttributions as NativeReadContributionAttributions } from '../access/public-identity.ts';
+import type { agentContributionAttribution as NativeAgentContributionAttribution, readFollowAgentAttributions as NativeReadFollowAgentAttributions, contributionDeleted as NativeContributionDeleted, readContributionAttributions as NativeReadContributionAttributions } from '../access/public-identity.ts';
 import type { collectionAuthorizationPreparationWork as NativeCollectionAuthorizationPreparationWork, collectionMutationIsConcealed as NativeCollectionMutationIsConcealed, specializeCollectionList as NativeSpecializeCollectionList } from '../access/adapters/collection-policy.ts';
 import type { readAccountDiscoverySummaries as NativeReadAccountDiscoverySummaries } from '../access/account-discovery-source.ts';
 import type { ACCESS_EVENTS as NativeAccessEvents } from '../access/events.ts';
@@ -57,6 +57,7 @@ export type LibraryAccessPorts = Readonly<{
     contributionDeleted: typeof NativeContributionDeleted;
     readContributionAttributions: typeof NativeReadContributionAttributions;
     agentContributionAttribution: typeof NativeAgentContributionAttribution;
+    readFollowAgentAttributions: typeof NativeReadFollowAgentAttributions;
     creationDeclares: typeof NativeCreationDeclares;
     specializeCollectionList: typeof NativeSpecializeCollectionList;
     collectionAuthorizationPreparationWork: typeof NativeCollectionAuthorizationPreparationWork;
@@ -112,6 +113,7 @@ export declare const readMembershipWorkConfig: LibraryAccessPorts['readMembershi
 export declare const isAccessWorkDispatch: LibraryAccessPorts['isAccessWorkDispatch'];
 export declare const contributionDeleted: LibraryAccessPorts['contributionDeleted'];
 export declare const readContributionAttributions: LibraryAccessPorts['readContributionAttributions'];
+export declare const readFollowAgentAttributions: LibraryAccessPorts['readFollowAgentAttributions'];
 export declare const agentContributionAttribution: LibraryAccessPorts['agentContributionAttribution'];
 export declare const creationDeclares: LibraryAccessPorts['creationDeclares'];
 export declare const specializeCollectionList: LibraryAccessPorts['specializeCollectionList'];

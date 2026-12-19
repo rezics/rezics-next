@@ -1229,6 +1229,7 @@ export declare function EVENT_TYPES(): Readonly<{
         subjectId: Type.TString;
     }>;
     readonly 'com.rezics.content.conversation.changed.v1': Type.TObject<{}>;
+    readonly 'com.rezics.content.benchmark.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.knowledge.notebook.created.v1': Type.TObject<{
         notebookId: Type.TString;
         subjectId: Type.TString;

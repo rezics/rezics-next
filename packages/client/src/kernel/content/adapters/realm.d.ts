@@ -22,10 +22,7 @@ export declare function createNativeContentRealmApplication(producers: NativeRea
         prepare: (dependencies: Readonly<{
             pool: Pool;
             access: import("../../request/access.ts").Access;
-        }>, input: Readonly<{
-            realmId: string;
-            candidates: readonly import("../realm-subject-disclosure.ts").RealmSubjectCandidate[];
-        }>, supplied: Readonly<{
+        }>, input: import("../realm-subject-disclosure.ts").RealmSubjectDisclosureInput, supplied: Readonly<{
             actor: import("../reads.ts").Actor;
             deadline: number;
             work: import("../../access/work.ts").AccessWorkAccounting;

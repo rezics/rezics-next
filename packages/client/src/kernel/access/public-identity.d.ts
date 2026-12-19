@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { AvatarSummary } from './contract/index.ts';
 import { contributionAttribution, contributionFromPublicIdentity, ContributionAttributionSchema, contributionDeleted, type ContributionAttribution, type ContributionIdentity, type DeletedContributionAttribution, type LiveContributionAttribution } from './contribution-attribution.ts';
 import type { PublicViews } from './public-views.ts';
+import type { AccessWorkAccounting } from './work.ts';
 export type { AvatarSummary };
 export { contributionAttribution, contributionDeleted, contributionFromPublicIdentity, ContributionAttributionSchema, type ContributionAttribution, type ContributionIdentity, type DeletedContributionAttribution, type LiveContributionAttribution, };
 type Queryable = Pick<Pool | PoolClient, 'query'>;
@@ -78,6 +79,9 @@ export declare function readPublicAccountByAgent(client: Pool, subjectId: string
  * Each native batch contains at most 100 Account anchors; errors retain the owner's normal failure semantics.
  */
 export declare function readContributionAttributions(client: Queryable, accountIds: readonly string[]): Promise<Map<string, ContributionAttribution>>;
+/** Current account identities for already admitted terminal Subject keys. An ordinary
+ * catalogue Person or Organization alone establishes no account binding. */
+export declare function readFollowAgentAttributions(client: Queryable, subjectIds: readonly string[], work?: AccessWorkAccounting): Promise<Map<string, LiveContributionAttribution>>;
 /** Resolve retained attribution through the exact bounded native owner relation.
  * Public profile absence is not deletion; only the anchored account tombstone is.
  * This does not compose avatar, biography, graph labels or account-page disclosure.

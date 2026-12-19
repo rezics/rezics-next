@@ -1,4 +1,4 @@
-import type { Json, Query } from "reylo";
+import type { Json, Query, QueryColumns } from "reylo";
 export type Params = {
     route: number;
     copy_id: string;
@@ -28,10 +28,78 @@ export type Row = {
     /** Private physical packaging observation with its exact accepting profile pin; SQL NULL means not recorded. */
     packagingCondition: Json;
 };
-export type QueryError = import("reylo").QueryError<"postgres">;
+export type QueryError = import("reylo").PostgresQueryError<{}>;
 export declare const sql: "SELECT route, copy_id AS id, account_id AS \"accountId\", subject_id AS \"subjectId\", status, location, source,\n       platform_id AS \"platformId\", external_item_id AS \"externalItemId\", platform_account AS \"platformAccount\",\n       acquired_on::text AS \"acquiredOn\", disposed_on::text AS \"disposedOn\", note, revision,\n       created_at::text AS \"createdAt\", updated_at::text AS \"updatedAt\", transaction_id AS \"transactionId\",\n       kind, COALESCE(status_profile_pin, library_profile_pin) AS \"libraryProfilePin\",\n       media_condition AS \"mediaCondition\", packaging_condition AS \"packagingCondition\"\nFROM library.copy\nWHERE deletion_id IS NULL AND route = $1 AND copy_id = $2;";
 export declare const raw: "SELECT route, copy_id AS id, account_id AS \"accountId\", subject_id AS \"subjectId\", status, location, source,\n       platform_id AS \"platformId\", external_item_id AS \"externalItemId\", platform_account AS \"platformAccount\",\n       acquired_on::text AS \"acquiredOn\", disposed_on::text AS \"disposedOn\", note, revision,\n       created_at::text AS \"createdAt\", updated_at::text AS \"updatedAt\", transaction_id AS \"transactionId\",\n       kind, COALESCE(status_profile_pin, library_profile_pin) AS \"libraryProfilePin\",\n       media_condition AS \"mediaCondition\", packaging_condition AS \"packagingCondition\"\nFROM library.copy\nWHERE deletion_id IS NULL AND route = :route AND copy_id = :copy_id;\n";
 export declare const params: readonly ["route", "copy_id"];
+export interface StandardQuery {
+    readonly query: {
+        readonly columns: readonly [{
+            readonly name: "route";
+            decode(value: string): number;
+        }, {
+            readonly name: "id";
+            decode(value: string): string;
+        }, {
+            readonly name: "accountId";
+            decode(value: string): string;
+        }, {
+            readonly name: "subjectId";
+            decode(value: string): string;
+        }, {
+            readonly name: "status";
+            decode(value: string): string;
+        }, {
+            readonly name: "location";
+            decode(value: string): string;
+        }, {
+            readonly name: "source";
+            decode(value: string): string;
+        }, {
+            readonly name: "platformId";
+            decode(value: string): string;
+        }, {
+            readonly name: "externalItemId";
+            decode(value: string): string;
+        }, {
+            readonly name: "platformAccount";
+            decode(value: string): string;
+        }, {
+            readonly name: "acquiredOn";
+            decode(value: string): string;
+        }, {
+            readonly name: "disposedOn";
+            decode(value: string): string;
+        }, {
+            readonly name: "note";
+            decode(value: string): string;
+        }, {
+            readonly name: "revision";
+            decode(value: string): number;
+        }, {
+            readonly name: "createdAt";
+            decode(value: string): string;
+        }, {
+            readonly name: "updatedAt";
+            decode(value: string): string;
+        }, {
+            readonly name: "transactionId";
+            decode(value: string): string;
+        }, {
+            readonly name: "kind";
+            decode(value: string): string;
+        }, {
+            readonly name: "libraryProfilePin";
+            decode(value: string): Json;
+        }, {
+            readonly name: "mediaCondition";
+            decode(value: string): Json;
+        }, {
+            readonly name: "packagingCondition";
+            decode(value: string): Json;
+        }];
+    };
+}
 /**
  * ```sql
  * SELECT route, copy_id AS id, account_id AS "accountId", subject_id AS "subjectId", status, location, source,
@@ -43,8 +111,10 @@ export declare const params: readonly ["route", "copy_id"];
  * FROM library.copy
  * WHERE deletion_id IS NULL AND route = :route AND copy_id = :copy_id;
  * ```
+ *
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-19
  */
-declare const query: Query<{
+declare const entryStoreCopyRead: Query<{
     route: number;
     copy_id: string;
 }, {
@@ -71,9 +141,22 @@ declare const query: Query<{
     mediaCondition: Json;
     /** Private physical packaging observation with its exact accepting profile pin; SQL NULL means not recorded. */
     packagingCondition: Json;
-}, "maybeOne", "postgres", QueryError> & {
-    readonly sql: typeof sql;
+}, "maybeOne", "postgres", QueryError> & QueryColumns<Row> & {
+    /**
+     * ```sql
+     * SELECT route, copy_id AS id, account_id AS "accountId", subject_id AS "subjectId", status, location, source,
+     *        platform_id AS "platformId", external_item_id AS "externalItemId", platform_account AS "platformAccount",
+     *        acquired_on::text AS "acquiredOn", disposed_on::text AS "disposedOn", note, revision,
+     *        created_at::text AS "createdAt", updated_at::text AS "updatedAt", transaction_id AS "transactionId",
+     *        kind, COALESCE(status_profile_pin, library_profile_pin) AS "libraryProfilePin",
+     *        media_condition AS "mediaCondition", packaging_condition AS "packagingCondition"
+     * FROM library.copy
+     * WHERE deletion_id IS NULL AND route = $1 AND copy_id = $2;
+     * ```
+     */
+    readonly sql: string;
     readonly raw: typeof raw;
     readonly source: string;
+    readonly "~standard": StandardQuery;
 };
-export default query;
+export default entryStoreCopyRead;

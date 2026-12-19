@@ -2,7 +2,18 @@ import { type KnowledgeProvenance } from './knowledge-portable.ts';
 import type { Actor } from '../request/access.ts';
 import { type CommandAuthorization } from '../command/command.ts';
 import { type KnowledgeCommandContext, type KnowledgeCreateDocumentInput, type KnowledgeCreateNotebookInput, type KnowledgeDependencies, type KnowledgeDocumentInput, type KnowledgeMovePlacementInput, type KnowledgePublicationInput, type KnowledgeRenameNotebookInput, type KnowledgeReviseDocumentInput } from './knowledge-model.ts';
+import siblings from './knowledge-siblings.sql.d.ts';
 export declare function accountUpdateAuthorization(deps: KnowledgeDependencies, actor: Actor, ownerId: string, context: KnowledgeCommandContext): Promise<CommandAuthorization>;
+type SiblingPage = Readonly<{
+    omit?: string;
+    anchor?: {
+        position: string;
+        placementId: string;
+    };
+    direction: 'before' | 'from' | 'after';
+    limit: number;
+}>;
+export declare function knowledgeSiblingQuery(parentId: string | null, input: SiblingPage): typeof siblings;
 export declare function createKnowledgeNotebook(deps: KnowledgeDependencies, actor: Actor, input: KnowledgeCreateNotebookInput, context: KnowledgeCommandContext): Promise<import("../command/command.ts").CommandOutcome<{
     notebookId: string;
     structureRevisionId: string;

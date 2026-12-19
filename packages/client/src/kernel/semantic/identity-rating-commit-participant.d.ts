@@ -7,12 +7,12 @@ export declare function IdentityRatingCommitUnavailableError(): {
     new (identityState: "absent" | "foreign-control" | "moved" | "pending" | "unavailable" | "undisclosed", home?: number | undefined): {
         readonly identityState: 'pending' | 'moved' | 'absent' | 'undisclosed' | 'unavailable' | 'foreign-control';
         readonly home?: number | undefined;
+        readonly code: "vote_review_unavailable";
+        readonly reason: 'question_observation_unavailable' | 'identity_pending' | 'identity_observation_unavailable' | 'own_vote_observation_unavailable' | 'atomic_guard_unavailable';
         name: string;
         message: string;
         stack?: string;
         cause?: unknown;
-        readonly code: "vote_review_unavailable";
-        readonly reason: 'question_observation_unavailable' | 'identity_pending' | 'identity_observation_unavailable' | 'own_vote_observation_unavailable' | 'atomic_guard_unavailable';
     };
     isError(error: unknown): error is Error;
     isError(value: unknown): value is Error;

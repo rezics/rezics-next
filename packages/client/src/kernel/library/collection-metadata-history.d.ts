@@ -95,7 +95,7 @@ export declare function pageCollectionMetadataHistory(client: Client, input: {
     revision: number;
     transactionId: string;
     recordedAt: string;
-    changedFields: (string | null)[];
+    changedFields: ("title" | "description" | "visibility" | "presentationKind" | "coverMediaId")[];
 }[]>;
 export declare function collectionMetadataHistoryFields(value: readonly (string | null)[]): CollectionMetadataField[];
 export declare function readCollectionMetadataHistoryEntry(client: Client, input: {
@@ -119,7 +119,7 @@ export declare function readCollectionMetadataHistoryEntry(client: Client, input
     revision: number;
     transactionId: string;
     recordedAt: string;
-    changedFields: (string | null)[];
+    changedFields: ("title" | "description" | "visibility" | "presentationKind" | "coverMediaId")[];
     beforeTitle: string;
     afterTitle: string;
     beforeDescription: string | null;

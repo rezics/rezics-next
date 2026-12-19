@@ -33,9 +33,5 @@ export declare function listOwnDrafts(deps: ContentReadDependencies, accountId: 
  */
 export declare function resumeOwnDraft(deps: ContentReadDependencies, accountId: string, threadId: string, postId: string, context: ReadContext): Promise<Readonly<{
     value: PostEntry | null;
-    anchor: Readonly<{
-        partition: import("../partition/partition.ts").Partition;
-        epoch: number;
-        position: bigint;
-    }>;
+    anchor: AnchoredPosition;
 }>>;

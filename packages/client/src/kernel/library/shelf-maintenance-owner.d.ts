@@ -94,7 +94,7 @@ export declare function runRead(): Readonly<{
         segment: number;
         kind: "backfill" | "counters" | "purge";
         phase: string;
-        cursor: import("reylo").Json;
+        cursor: import("reylo").Json[];
         buildGeneration: string | null;
         enqueuePending: boolean;
         cancelled: boolean;
