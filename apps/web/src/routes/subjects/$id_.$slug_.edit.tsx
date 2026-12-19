@@ -309,10 +309,19 @@ function CorrectionRoute(): ReactElement {
           title={m.facts_title()}
           identity={{ href: subjectHref({ id, label }, locale).href, label }}
         />
-        <p role="alert">{m.candidate_unavailable()}</p>
+        <p role="alert">{m.facts_public_invalid()}</p>
       </article>
     );
-  if (state === 'signed-out') {
+  const sourceReturn = statement && returnTo === 'sources' ? (
+    <a
+      className="inline-flex ui-control items-center px-4 pt-4 text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-6"
+      href={`/${locale}/subjects/${id}/${encodeURIComponent(slug)}/sources#subject-sources-heading`}
+    >
+      {m.subject_sources()}
+    </a>
+  ) : null;
+  const title = reviewProperty ? m.candidate_review() : statement ? m.correction_title() : m.facts_title();
+  if (state === 'signed-out' || state === 'unavailable') {
     const href = subjectHref({ id, label }, locale).href;
     // Keep only admitted operands on the sign-in round trip.
     const resumeQuery = new URLSearchParams();
@@ -328,8 +337,10 @@ function CorrectionRoute(): ReactElement {
     return (
       <article className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
         {publicVisitReturn}
-        <SubjectEditHeading title={property ? m.correction_title() : m.facts_title()} identity={{ href, label }}>
-          <p>{property ? m.correction_intro() : m.facts_intro()}</p>
+        {sourceReturn}
+        <SubjectEditHeading title={title} identity={{ href, label }}>
+          {state === 'unavailable' && <p role="alert">{m.correction_unavailable()}</p>}
+          <p>{reviewProperty ? m.candidate_intro() : statement ? m.correction_intro() : m.facts_intro()}</p>
         </SubjectEditHeading>
         <a
           className="inline-flex ui-control items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
@@ -340,20 +351,26 @@ function CorrectionRoute(): ReactElement {
       </article>
     );
   }
-  if (state === 'unavailable')
-    return (
-      <div className="p-6">
-        {publicVisitReturn}
-        <EditorFailure reason="unavailable" locale={locale} />
-      </div>
-    );
   if (query.isError)
     return (
-      <div className="space-y-3 p-6">
+      <div className="mx-auto max-w-4xl space-y-3 p-6">
         {publicVisitReturn}
+        {sourceReturn}
+        {correctionReturnLink}
+        <SubjectEditHeading title={title} identity={{ href: subjectHref({ id, label }, locale).href, label }} />
+        {reviewProperty && returnHref && (
+          <Link className="inline-flex ui-control items-center underline" to={returnHref as never}>
+            {returnTo === 'queue' ? m.prq_return_to_queue() : m.changes_return_to_changes()}
+          </Link>
+        )}
         <EditorFailure reason="unavailable" locale={locale} />
-        <Button className="ui-control" type="button" variant="outline" onClick={() => candidateWork.live() && void query.refetch()}>
-          {m.correction_reload()}
+        <Button
+          className="ui-control"
+          type="button"
+          variant="outline"
+          onClick={() => candidateWork.live() && void query.refetch()}
+        >
+          {m.subject_view_retry()}
         </Button>
       </div>
     );
@@ -439,14 +456,7 @@ function CorrectionRoute(): ReactElement {
     <div className="mx-auto w-full min-w-0 max-w-4xl">
       {publicVisitReturn}
       {correctionReturnLink}
-      {returnTo === 'sources' && (
-        <a
-          className="inline-flex ui-control items-center px-4 pt-4 text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring sm:px-6"
-          href={`/${locale}/subjects/${id}/${encodeURIComponent(slug)}/sources#subject-sources-heading`}
-        >
-          {m.subject_sources()}
-        </a>
-      )}
+      {sourceReturn}
       <StatementEditor
         key={visitKey}
         initial={query.data}

@@ -396,6 +396,20 @@ test('mounted entry, editorial menu and installed Facts route guard retain and r
     await navigate(`${base}?${new URLSearchParams({ returnTo: graphReturn + '&session=private' })}`);
     await waitFor(() => expect(host.textContent).toContain(m.facts_public_invalid()));
     expect(correctionReads).toHaveLength(beforeInvalidGraph);
+
+    await act(async () => {
+      client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', csrfToken: null, subject: null });
+    });
+    const review = new URLSearchParams({ reviewProperty: property, candidate: addonWorkId, context: addonWorkId });
+    await navigate(`${base}?${review}`);
+    await waitFor(() => expect(host.querySelector('h1')?.textContent).toBe(m.candidate_review()));
+    const signIn = host.querySelector<HTMLAnchorElement>('a[href*="return_to="]')!;
+    const resume = new URL(signIn.href).searchParams.get('return_to')!;
+    const target = new URL(resume, window.location.origin);
+    expect(target.searchParams.get('candidate')).toBe(addonWorkId);
+    expect(target.searchParams.get('context')).toBe(addonWorkId);
+    expect(target.searchParams.get('reviewProperty')).toBe(property);
+    expect(correctionReads).toHaveLength(beforeInvalidGraph);
   } finally {
     await act(async () => root.unmount());
     client.clear();

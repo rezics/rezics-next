@@ -77,12 +77,14 @@ function currentReviewHref(pageHref: string | undefined, address: CurrentCandida
 }
 
 function CurrentReviewLink({
+  locale,
   pageHref,
   address,
   revision,
   onReviewCandidate,
 }: {
   pageHref?: string | undefined;
+  locale: string;
   address: CurrentCandidateAddress;
   revision: number;
   onReviewCandidate?: ((address: CurrentCandidateAddress, href: string, revision: number) => boolean) | undefined;
@@ -97,7 +99,7 @@ function CurrentReviewLink({
         if (!onReviewCandidate(address, `${pageHref!.replace(/\/$/, '')}/changes`, revision)) event.preventDefault();
       }}
     >
-      {m.changes_review_current()}
+      {m.changes_review_current({}, { locale: locale as never })}
     </Link>
   );
 }
@@ -203,6 +205,11 @@ export function ChangeExplanation({
         : m.changes_aliases({}, o);
   return (
     <div className="min-w-0 space-y-3">
+      {detail.propertyLabel?.text && (
+        <p lang={detail.propertyLabel.lang} className="font-medium">
+          {detail.propertyLabel.text}
+        </p>
+      )}
       <p>
         {summary.kind === 'limited'
           ? m.changes_limited({}, o)
@@ -231,11 +238,6 @@ export function ChangeExplanation({
             </div>
           ))}
         </dl>
-      )}
-      {detail.propertyLabel?.text && (
-        <p lang={detail.propertyLabel.lang} className="font-medium">
-          {detail.propertyLabel.text}
-        </p>
       )}
       {'context' in summary && summary.context && (
         <dl className="flex min-w-0 flex-wrap gap-x-3 text-sm">
@@ -283,6 +285,7 @@ export function ChangeExplanation({
                   {m.facts_selected_value({ number: String(index + 1) }, o)} · {rank(entry.rank)}
                 </span>
                 <CurrentReviewLink
+                  locale={locale}
                   pageHref={pageHref}
                   address={{
                     subject: detail.id,
@@ -298,7 +301,6 @@ export function ChangeExplanation({
           </ol>
         </section>
       )}
-      <CurrentEntryReading detail={detail} revision={revision} locale={locale} pageHref={pageHref} />
       {pageHref &&
         onReviewCandidate &&
         (summary.kind === 'candidate' || summary.kind === 'decision') &&
@@ -306,6 +308,7 @@ export function ChangeExplanation({
         summary.property && (
           <section className="space-y-2" aria-label={m.changes_review_current({}, o)}>
             <CurrentReviewLink
+              locale={locale}
               pageHref={pageHref}
               address={{
                 subject: detail.id,
@@ -333,6 +336,7 @@ export function ChangeExplanation({
           />
         </section>
       )}
+      <CurrentEntryReading detail={detail} revision={revision} locale={locale} pageHref={pageHref} />
     </div>
   );
 }
