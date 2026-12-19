@@ -104,5 +104,25 @@ exclude private app data from phone transfers to keep the paired device identity
 queue on one installation. Export any unpublished work before changing phones.
 The browser or the user can clear browser storage. Keep an independent export even when using sync.
 
+## Master passwords across devices
+
+Changing the master password works offline. Use the new password on this device immediately.
+Save a fingerprint of the last synchronized password wrapper with the change. Leave the old
+wrapper out of local retry metadata and new exports. When the server still has that version, an
+unlocked device publishes the new wrapper with a conditional write. A matching wrapper on the
+next read acknowledges a lost response. Item history and the recovery code stay unchanged.
+
+When two devices change the password independently, keep the local password until the user
+chooses. Keep exchanging items and report their status separately. To adopt the synced password,
+verify it locally. To publish this device's password, confirm the synced password or recovery
+code, then confirm the device's password. Bind the decision to both versions. Another change
+invalidates the decision, even if it arrives between confirmation and publication.
+
+An installation that was closed during a password change can unlock offline with its last local
+password. To use the updated password immediately, approve a fresh connection to the saved server
+with the original account. Match the profile and verify the new password locally before replacing
+the saved wrapper and session in one transaction. Keep unpublished items. This path is unavailable
+while a local password change is pending. Unlock with the device's password or use recovery first.
+
 [Build the clients](../apps/vault/README.md) · [Run a sync service](../services/vault/README.md) ·
 [Account pairing](../services/vault/identity.md) · [Qualification](goals/vault.md)

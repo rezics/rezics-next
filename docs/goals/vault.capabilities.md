@@ -26,6 +26,7 @@ bun run --cwd apps/vault acceptance:transfer
 bun run --cwd apps/vault acceptance:history
 bun run --cwd apps/vault acceptance:files
 bun run --cwd apps/vault acceptance:concurrent
+bun run --cwd apps/vault acceptance:password
 bun run --cwd apps/vault acceptance:team
 bun run --cwd apps/vault acceptance:certificate
 bun run --cwd apps/vault build:extension
@@ -46,7 +47,7 @@ and choose **Import backup** through Select File. Check all three history points
 the two login versions. Remove the fixture's export, restart the second installation and
 unlock it again. Keep the two installations on separate SQLite files.
 
-For the Windows x64 cross-build on Linux, use the MinGW-w64 GCC, binutils, headers, CRT,
+For the Windows x64 cross-build on Linux, use the MinGW-w64 GCC with its C preprocessor, binutils, headers, CRT,
 libgcc and winpthreads packages. Add the Rust target with `rustup target add x86_64-pc-windows-gnu`.
 After the web build, run the following from the root.
 
@@ -122,10 +123,25 @@ environment. The same web and service builds also paired and exchanged edits wit
 directory. Moving the temporary desktop home up to the ordinary fixture location allowed
 the same binary to run.
 
-Windows source `3cc75f34f3c1f` cross-built with Rust 1.98.1, MinGW-w64 GCC 16.2.1 and binutils
-2.46. The 24 embedded frontend inputs match the web distribution from `b6af25da95e2d`.
-Both PE files target x64. The matching WebView2 loader exports both functions imported by the
-executable. This evidence covers compilation and dependency inspection only.
+Candidate `d0e8a94ea1f4a` updated the shared Rust and TypeScript client, web app, Chromium
+extension and Linux executable. The isolated host used Node 26.8.2, Bun 1.5.0, Rust 1.98.1,
+PostgreSQL 18.3 and Chromium revision 1252. The Linux build set `CARGO_PROFILE_DEV_DEBUG=0`.
+The Vite bundler warned about React client directives. The extension sync walk passed on this
+build, including the cold offline restart and live delivery of the next web edit. The browser
+journey passed from offline backup through time-based restore and post-erasure recovery.
+The Android package below predates the password changes.
+
+The Windows executable from `d0e8a94ea1f4a` cross-built with Rust 1.98.1, MinGW-w64 GCC
+16.2.1 and binutils 2.46. Both PE files target x64. The WebView2 loader exports both functions
+imported by the executable. Each desktop executable contained all 24 compressed assets. After
+Brotli decompression 23 matched the web distribution byte for byte. The HTML matched after
+normalizing whitespace between tags, doctype case, empty attributes and self-closing tags.
+Windows evidence covers compilation and dependency inspection only.
+
+The Linux driver starts its private bus inside Xvfb so activated GTK services see the display.
+During startup and unlock, a WebKit repaint could invalidate a child between enumeration and
+lookup. The driver rescans the accessibility tree on a missing node or bus error within the
+original deadline. It performs each click once. Both final runs completed without display errors.
 
 The Android debug APK used source `fa223341e93e0`. The build reused the web distribution from
 `b6af25da95e2d` with `--config '{"build":{"beforeBuildCommand":null}}'`. The APK's v2 debug
@@ -170,6 +186,9 @@ pair of disconnected recovery copies and a separate recipient.
 | Switch networks | The [resume walk](../../apps/vault/acceptance/resume.mjs) counts one read on an unchanged sync, then holds the overview until a late hint arrives and observes the next automatic read. With another overview stalled, reconnecting replaced the stream and displayed the remote edit in 81 ms in one loopback run. |
 | Return to an open editor | At 390 CSS pixels, signal suspension and verify the body and dialog are covered. A brief switch retains an edited title, remasks both secret controls and catches up. Advance the clock past five minutes and verify the locked screen before unlocking again. |
 | Hold a time selection | Select the instant after an offline save, reconnect and verify that the same draft acquires a later server timestamp. The original time selection now shows the preceding commit. |
+| Keep syncing through a password conflict | The [password walk](../../apps/vault/acceptance/password.mjs) at `b8d4baded1471` used three separate Chromium profiles. After an offline change, the export omitted the previous password wrapper. Dropping the response to a successful password change caused no duplicate write. While two passwords differed, the clients exchanged queued items. A subsequent password change reset an open review. The verified synced password reopened the mobile-sized client offline. |
+| Use an updated password after a cold start | A wrong account and an outdated password both failed. After canceling, the original password still opened the offline copy and its unpublished item. Fresh approval and the synced password delivered that item without creating a fourth device. |
+| Publish the device password instead | A correct recovery code and incorrect device password left the synced version intact. Confirming both let two peers restart offline with the chosen password and read the original secret. The three clients shared six commits with distinct recorded times. The fixture found none of the synthetic passwords or recovery code in the browser request bodies or URLs. |
 | Keep a slow download | The [transfer walk](../../apps/vault/acceptance/transfer.mjs) paces an actual changes response in three chunks across 32 seconds. A single request delivers the original secret. |
 | Publish a backlog | With 80 ms added before each upload, the [history walk](../../apps/vault/acceptance/history.mjs) took 676 ms from the first upload to Synced for 66 edits in groups of 32, 32 and 2. The earlier web build took 6,724 ms in 66 requests. All commits have distinct recorded times and separate audit events. Drop a later two-edit receipt and recover both edits from history without a second upload. |
 | Download large files | The [attachment walk](../../apps/vault/acceptance/files.mjs) recovers three files byte for byte on a mobile-sized page. The four pages used 1,400,625, 1,399,443, 2,797,543 and 1,311 bytes. The third page contains one oversized commit. An item-only reader gets the final login in one page smaller than 8 KiB. |
@@ -190,7 +209,7 @@ pair of disconnected recovery copies and a separate recipient.
 | Sync the extension | The [extension sync walk](../../apps/vault/acceptance/extension-sync.mjs) reopens the installed web app offline, then exchanges a credential with the extension. Quit Chromium, change the credential on the web, reopen the extension offline and reconnect. Verify catch-up and another live edit, with one current item across two devices. |
 | Open the Linux client | The [desktop walk](../../apps/vault/acceptance/desktop.sh) creates a local profile, exits, launches the executable again, unlocks and locks the profile. |
 | Move a local vault between Linux installations | On `b6af25da95e2d`, GTK saved and reopened the same 4,487-byte encrypted archive. None of the fixture password, vault name, login titles or secrets appeared in plaintext. The second installation recovered three local commits and both versions. With the export removed, it restarted locked, unlocked and retained the history. Both file dialogs worked despite a document portal mount warning. |
-| Sync between WebKitGTK and Chromium | The [desktop sync walk](../../apps/vault/acceptance/desktop-sync.mjs) pairs Tauri with a web-created profile, reads the original item title and saves a new item. Chromium receives it and sends a reply. Tauri receives the reply, restarts and reopens the saved item list. Two devices share four commits. |
+| Sync between WebKitGTK and Chromium | The [desktop sync walk](../../apps/vault/acceptance/desktop-sync.mjs) at `7c3ebcc34c7fa` passed twice on `d0e8a94ea1f4a`. Tauri paired, received the original web item, saved a new item, received a reply and restarted. It changed the password through native custody, published another item and restarted with that password. Chromium unlocked offline with the new password and read the original secret. Two devices shared five commits. |
 | Return to the Android editor | The [Android walk](../../apps/vault/acceptance/android.mjs) at `f57c51029371e` paired a phone with a web profile. Direct Overview covered a revealed field, remasked it on return and retained the draft. After Home, Android reported `mIsRealSnapshot=false`. While the phone was away the web client changed that same item and added another. The phone retained the draft, showed the incoming revision with secrets masked and required a choice before merging. The web client received the merge and its parent was the reviewed web revision. |
 | Restart Android twice offline | Stop the process, remove its route and save a web item. Reopen the phone offline, edit the same login three times, stop it and unlock offline again. The phone showed the latest title and three pending changes. Restoring the route delivered both sides' edits in 2,935 ms in one loopback run. A single upload carried all three phone edits. The two devices shared nine commits with nine distinct recorded times. |
 | Move between Android installations | The [transfer walk](../../apps/vault/acceptance/android-transfer.mjs) at `2b856d2955e54` exported through DocumentsUI, restored three commits on a second emulator offline and reopened them after restart. Fresh approval brought in the next edit without duplicating the archive. Across six alternating saves, the other device showed the new item in 1,588, 1,543, 1,775, 1,755, 1,460 and 1,346 ms on loopback, measured from the Save action. The replacement revoked the original and published another edit. The service recorded 11 commits and one revoked device. |

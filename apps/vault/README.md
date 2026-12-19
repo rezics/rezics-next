@@ -119,3 +119,18 @@ the screen before Vault receives the suspension signal.
 7. Moving an item to trash is reversible. To permanently erase a superseded version, item or vault, the owner
    must confirm the target and supply the vault's destruction code. Other copies and exports can survive.
    See the server guide for backup custody and recovery.
+
+## Change a master password
+
+Choose **Settings** and **Change master password**. The new password works here immediately.
+Other devices switch when they sync. Keep the password used for each older backup or its recovery code.
+
+- **Changed it elsewhere?** An offline device can still use its last password. After a cold start,
+  choose **Changed your password on another device?** on the lock screen to use the new one.
+  Approve this device again using your original account, then enter the synced password. Canceling
+  leaves the local copy intact. If you have a pending password change here, unlock with this
+  device's password or use your recovery code first.
+- **Changed it on two devices?** Items can still sync. Choose **Review master password** while
+  connected. Enter the synced password to use it here. To use this device's password everywhere,
+  confirm the synced password or recovery code, then enter this device's password. If either
+  version changes during review, choose again.
