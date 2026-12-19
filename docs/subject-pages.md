@@ -60,10 +60,12 @@ wish, review or rating supplies none of these figures.
   with the page. Keep edition and relation links with the bibliography.
 - **Film, television and animation.** Present production credits, release facts, synopsis and any admitted
   media beside the cover. Keep cast, seasons and episodes easy to scan. A clip is identified as a clip.
-- **Games and visual novels.** Put the title above a mixed gallery and a narrower column with the cover,
-  studio, public score, short description, tags and publication facts. Keep personal ratings and the invitation
-  to write a review in the shared community section. Below the tabs, preview the contents and show the
-  long introduction alongside useful platform, language and player facts. Contents owns Play, Buy and Download.
+- **Games and visual novels.** Below the title, put the cover, studio, public score, short description, tags
+  and publication facts in the narrow left column. Stack Library state above Add to collection in that column.
+  Put the mixed gallery on the right, with playing and wish-list counts in one strip directly beneath it.
+  Preserve the reader's desktop navigation setting. Keep personal ratings and the invitation to write a
+  review in the shared community section. Below the tabs, preview the contents and show the long introduction
+  with platform, language and player facts on the right. Contents owns Play, Buy and Download.
 - **Manga, series and story arcs.** Lead from the work to its volumes, chapters or members in native order.
   Keep the parent series and the return to an exact volume or chapter available.
 - **Music.** Show artists, album artwork, publication facts, editions and track order. A recording keeps its

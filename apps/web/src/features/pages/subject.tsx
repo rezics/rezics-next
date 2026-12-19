@@ -2575,6 +2575,7 @@ export function SubjectPage({
                   >
                     <div
                       data-shell-layout={software || gameOverview ? 'wide' : undefined}
+                      data-shell-navigation={software ? 'drawer' : undefined}
                       data-software-layout={software ? '' : undefined}
                       className={cn(
                         'flex w-full flex-col gap-8',

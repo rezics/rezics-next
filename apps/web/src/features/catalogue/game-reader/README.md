@@ -2,14 +2,14 @@
 
 `GameWork` places the title above a wide, shared image and video gallery. Its scrolling filmstrip selects
 the current item. The artwork inspector supports zoom, image navigation, credits, suitability, retry and focus
-return. Video playback requires a deliberate choice. Put the cover in the narrower column beside the gallery,
-or in the artwork space when the work has no gallery. Keep the studio, public score, short description, tags,
-form, platforms and first release date together. On phones the title precedes the gallery and summary.
-Above the tabs, align a single strip of current players and wish-list counts with the wide gallery column.
-Place the two [Library actions](../../../library/subject-collection-journey.md#placement-on-subject-pages)
-side by side in the narrower right column. On phones the audience strip precedes the action pair.
-The common review section owns personal
-ratings and the invitation to write a review.
+return. Video playback requires a deliberate choice. The desktop navigation keeps its usual expanded
+or collapsed state. Size the columns from the available page width after navigation.
+In the narrow left column, group the cover, studio, public score, short description, tags, form, platforms
+and first release date. Stack the two [Library actions](../../../library/subject-collection-journey.md#placement-on-subject-pages)
+below these facts, with the current state above Add to collection. The wider right column keeps the
+gallery and the single strip of current players and wish-list counts together. On narrow screens this
+media group follows the title. Omit the media column when no gallery is available.
+The common review section owns personal ratings and the invitation to write a review.
 
 The ordinary Subject overview admits Game and Visual Novel work identities through the current immutable Release.
 It reuses Game field grouping, selected ranks and released labels, preserving every selected statement's qualifiers,
@@ -199,7 +199,7 @@ preview and an accessible name. Missing artwork falls back to a text link. The r
 packages and prices. The catalogue read supplies neither bundle prices nor checkout authority.
 
 The [long introduction](../../../../../../docs/subject-pages.md#long-introductions) follows the preview.
-A narrow sidebar repeats selected facts from Details and links to the full directories.
+A narrow sidebar to the right of the preview repeats selected facts from Details and links to the full directories.
 
 The full Releases, Credits, Relations, Requirements and Details views retain their routes. In page tools the
 association inspector, release comparison and exact requirements links share the live release window.

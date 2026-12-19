@@ -8,15 +8,15 @@
 }
 
 @media (width >= 48rem) {
-  [data-slot='sidebar-wrapper']:has([data-shell-layout='wide']) [data-shell-desktop-navigation] {
+  [data-slot='sidebar-wrapper']:has([data-shell-navigation='drawer']) [data-shell-desktop-navigation] {
     display: none;
   }
 
-  [data-slot='sidebar-wrapper']:has([data-shell-layout='wide']) [data-open-navigation] {
+  [data-slot='sidebar-wrapper']:has([data-shell-navigation='drawer']) [data-open-navigation] {
     display: inline-flex;
   }
 
-  [data-slot='sidebar-wrapper']:has([data-shell-layout='wide']) [data-shell-script-free-navigation] {
+  [data-slot='sidebar-wrapper']:has([data-shell-navigation='drawer']) [data-shell-script-free-navigation] {
     display: block;
   }
 }

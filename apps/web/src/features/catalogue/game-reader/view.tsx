@@ -348,7 +348,7 @@ function GameWindow({
     </>
   );
   const overview = (
-    <div className="min-w-0 space-y-7" aria-busy={busy}>
+    <div className="@container/game min-w-0 space-y-7" aria-busy={busy}>
       {busy && !page && <p role="status">{m.candidate_loading({}, o)}</p>}
       {missingReturnTarget ? (
         <p role="status">{m.game_visit_selection_changed({}, o)}</p>
@@ -378,7 +378,7 @@ function GameWindow({
       ) : null}
       {page && !page.admitted ? <p role="status">{m.game_reader_unsupported({}, o)}</p> : null}
       {bound && embedded && (
-        <div className={gameColumns}>
+        <div className={cn(gameColumns, '@2xl/game:grid-cols-[minmax(0,1fr)_var(--game-rail)]')}>
           <div className="min-w-0 space-y-8">
             {!destinations?.contents && (
               <GameExternalLinks

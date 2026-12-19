@@ -1889,7 +1889,7 @@ function SubjectLibrarySlotView({
       ) : null}
       <div
         data-slot="library-primary-actions"
-        className={bookLayout ? 'grid min-w-0 auto-cols-fr items-start gap-3 empty:hidden' : 'contents'}
+        className={bookLayout ? 'grid min-w-0 grid-cols-1 items-start gap-3 empty:hidden' : 'contents'}
       >
         {canChooseState ? (
           <Exposure operation="library_entry.put">
