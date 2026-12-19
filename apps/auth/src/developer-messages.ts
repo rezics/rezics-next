@@ -7,7 +7,13 @@ const en = {
   runExample:
     'In a new folder with server.ts, replace app-… with your client ID and run these commands. Open the printed address and sign in as the owner.',
   saveLink: 'Create a Save to REZICS link',
-  guide: 'Sign-in setup',
+  guide: 'Developer guide',
+  readingStatus: 'Read one book’s status',
+  exportStatus:
+    'In the Library controls for a saved book or edition, choose “Export this book’s reading status”. Review the file and choose “Download JSON”.',
+  downloadStatus: 'Download the offline HTML example',
+  openStatus:
+    'Open the HTML file and choose the JSON. The preview stays on your device and needs no sign-in or permissions. Anyone can edit the file, so it cannot verify identity or reading history.',
   publicClient: 'Use the authorization code flow with PKCE (S256). Public clients have no client secret.',
   parameters: 'Generate a fresh state and nonce for each request. Each must be 22–128 base64url characters.',
   subject:
@@ -96,7 +102,13 @@ const messages: Record<Locale, DeveloperMessages> = {
     runExample:
       'Speichere server.ts in einem neuen Ordner. Ersetze app-… durch deine Client-ID und führe dort die Befehle aus. Öffne die angezeigte Adresse und melde dich als Inhaber an.',
     saveLink: 'Link für „In REZICS speichern“ erstellen',
-    guide: 'Anmeldung einrichten',
+    guide: 'Entwicklerleitfaden',
+    readingStatus: 'Lesestatus eines Buchs einlesen',
+    exportStatus:
+      'Wähle bei einem gespeicherten Buch oder einer Ausgabe im Bibliotheksmenü „Lesestatus dieses Buchs exportieren“. Prüfe den Inhalt und wähle „JSON herunterladen“.',
+    downloadStatus: 'HTML-Beispiel zur Offline-Nutzung herunterladen',
+    openStatus:
+      'Öffne die HTML-Datei und wähle die JSON-Datei aus. Die Vorschau bleibt auf deinem Gerät und erfordert weder Anmeldung noch Berechtigungen. Die Datei ist bearbeitbar und belegt weder Identität noch Leseverlauf.',
     publicClient: 'Verwende den Autorisierungscode mit PKCE (S256). Öffentliche Clients haben kein Client-Secret.',
     parameters:
       'Erzeuge state und nonce für jede Anfrage neu. Beide Werte müssen jeweils 22–128 Base64url-Zeichen enthalten.',
@@ -183,7 +195,13 @@ const messages: Record<Locale, DeveloperMessages> = {
     runExample:
       'Guarda server.ts en una carpeta nueva. Sustituye app-… por tu ID de cliente y ejecuta estos comandos allí. Abre la dirección que aparece e inicia sesión como propietario.',
     saveLink: 'Crear un enlace «Guardar en REZICS»',
-    guide: 'Configurar el inicio de sesión',
+    guide: 'Guía para desarrolladores',
+    readingStatus: 'Leer el estado de un libro',
+    exportStatus:
+      'En los controles de la Biblioteca de un libro o una edición que hayas guardado, elige «Exportar el estado de lectura de este libro». Revisa el archivo y elige «Descargar JSON».',
+    downloadStatus: 'Descargar el ejemplo HTML sin conexión',
+    openStatus:
+      'Abre el archivo HTML y elige el JSON. La vista previa se queda en tu dispositivo y no requiere inicio de sesión ni permisos. Cualquiera puede editar el archivo, así que no acredita la identidad ni el historial de lectura.',
     publicClient:
       'Usa el flujo de código de autorización con PKCE (S256). Los clientes públicos no tienen secreto de cliente.',
     parameters:
@@ -270,7 +288,13 @@ const messages: Record<Locale, DeveloperMessages> = {
     runExample:
       'Enregistrez server.ts dans un nouveau dossier. Remplacez app-… par votre identifiant client et exécutez ces commandes dans ce dossier. Ouvrez l’adresse affichée et connectez-vous avec le compte propriétaire.',
     saveLink: 'Créer un lien « Enregistrer dans REZICS »',
-    guide: 'Configurer la connexion',
+    guide: 'Guide de développement',
+    readingStatus: 'Lire le statut d’un livre',
+    exportStatus:
+      'Dans les commandes de la bibliothèque pour un livre ou une édition enregistrée, choisissez « Exporter le statut de lecture de ce livre ». Vérifiez le contenu et choisissez « Télécharger le JSON ».',
+    downloadStatus: 'Télécharger l’exemple HTML hors ligne',
+    openStatus:
+      'Ouvrez le fichier HTML et sélectionnez le JSON. L’aperçu reste sur votre appareil, sans connexion au compte ni autorisation. Le fichier est modifiable et ne prouve ni l’identité ni l’historique de lecture.',
     publicClient:
       'Utilisez le flux de code d’autorisation avec PKCE (S256). Les clients publics n’ont pas de secret client.',
     parameters:
@@ -359,7 +383,13 @@ const messages: Record<Locale, DeveloperMessages> = {
     runExample:
       '新しいフォルダに server.ts を保存し、app-… を自分のクライアント ID に置き換えて次のコマンドを実行します。表示されたアドレスを開き、所有者としてログインします。',
     saveLink: '「REZICS に保存」リンクを作成',
-    guide: 'ログインの設定',
+    guide: '開発者ガイド',
+    readingStatus: '本 1 件の読書状況を読み込む',
+    exportStatus:
+      '保存した本または版のライブラリメニューで「この本の読書状況を書き出す」を選び、内容を確認して「JSON をダウンロード」を選びます。',
+    downloadStatus: 'オフライン用 HTML サンプルをダウンロード',
+    openStatus:
+      'HTML ファイルを開き、JSON を選びます。プレビューは端末内で完結し、ログインや権限の付与は不要です。ファイルは誰でも編集できるため、本人確認や読書履歴の証明には使えません。',
     publicClient:
       'PKCE（S256）を使った認可コードフローを利用します。パブリッククライアントにクライアントシークレットはありません。',
     parameters:
@@ -444,7 +474,13 @@ const messages: Record<Locale, DeveloperMessages> = {
     runExample:
       '새 폴더에 server.ts를 저장하고 app-…을 클라이언트 ID로 바꾼 뒤 그 폴더에서 다음 명령을 실행하세요. 표시된 주소를 열고 소유자 계정으로 로그인하세요.',
     saveLink: '‘REZICS에 저장’ 링크 만들기',
-    guide: '로그인 설정',
+    guide: '개발자 가이드',
+    readingStatus: '책 한 권의 독서 상태 읽기',
+    exportStatus:
+      '저장한 책이나 판본의 서재 메뉴에서 ‘이 책의 독서 상태 내보내기’를 선택하세요. 내용을 확인하고 ‘JSON 다운로드’를 선택하세요.',
+    downloadStatus: '오프라인 HTML 예제 다운로드',
+    openStatus:
+      'HTML 파일을 열고 JSON 파일을 선택하세요. 미리 보기는 기기에서만 작동하며 로그인이나 권한 부여가 필요하지 않습니다. 누구나 파일을 수정할 수 있으므로 신원이나 독서 이력을 증명할 수 없습니다.',
     publicClient:
       'PKCE(S256)를 사용하는 인증 코드 흐름을 선택하세요. 공개 클라이언트에는 클라이언트 시크릿이 없습니다.',
     parameters: '요청할 때마다 state와 nonce를 새로 생성하세요. 각 값은 base64url 형식으로 22~128자여야 합니다.',
@@ -529,7 +565,12 @@ const messages: Record<Locale, DeveloperMessages> = {
     runExample:
       '将 server.ts 保存到新文件夹，把 app-… 换成你的客户端 ID，然后在该文件夹中运行以下命令。打开显示的网址并使用所有者账号登录。',
     saveLink: '创建“保存到 REZICS”链接',
-    guide: '配置登录',
+    guide: '开发者指南',
+    readingStatus: '读取一本书的阅读状态',
+    exportStatus: '在已收藏图书或版本的书库菜单中选择“导出这本书的阅读状态”。核对内容后，选择“下载 JSON”。',
+    downloadStatus: '下载离线 HTML 示例',
+    openStatus:
+      '打开 HTML 文件并选择 JSON 文件。预览仅在本机进行，无需登录或授权。任何人都能编辑此文件，因此它无法证明身份或阅读历史。',
     publicClient: '使用带 PKCE（S256）的授权码流程。公共客户端没有客户端密钥。',
     parameters: '每次请求都应生成新的 state 和 nonce。每个值均须使用 base64url 编码，长度为 22 至 128 个字符。',
     subject: '使用每个应用独有的 sub 值识别账号。ID 令牌不含可选字段。系统不签发刷新令牌。',
@@ -607,7 +648,12 @@ const messages: Record<Locale, DeveloperMessages> = {
     runExample:
       '將 server.ts 存入新資料夾，把 app-… 換成你的用戶端 ID，在該資料夾執行下列指令。開啟顯示的網址，使用擁有者帳號登入。',
     saveLink: '建立「儲存至 REZICS」連結',
-    guide: '設定登入',
+    guide: '開發者指南',
+    readingStatus: '讀取一本書的閱讀狀態',
+    exportStatus: '在已收藏書籍或版本的書庫選單中選擇「匯出這本書的閱讀狀態」。確認內容後，選擇「下載 JSON」。',
+    downloadStatus: '下載離線 HTML 範例',
+    openStatus:
+      '開啟 HTML 檔案並選取 JSON 檔案。預覽只在這部裝置上進行，無須登入或授權。任何人都能編輯此檔案，因此無法用來證明身分或閱讀歷史。',
     publicClient: '使用搭配 PKCE（S256）的授權碼流程。公開用戶端沒有用戶端密碼。',
     parameters: '每次要求都應產生新的 state 和 nonce。每個值都必須使用 base64url 編碼，長度為 22 至 128 個字元。',
     subject: '使用每個應用程式專屬的 sub 值識別帳號。ID 權杖不含選用欄位。系統不會核發重新整理權杖。',

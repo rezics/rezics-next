@@ -1,4 +1,43 @@
-# Sign in to a local reader with REZICS
+# REZICS reader examples
+
+## Preview a reading status offline
+
+Open [reading-status.html](reading-status.html) in a browser, or download the localized HTML example from
+`/developers#reading-status` in Auth. The file contains the whole example. It works offline without a server,
+dependencies, sign-in or app registration.
+
+1. In REZICS, open the Library controls for a saved book or edition. Choose
+   [Export this book’s reading status](../../apps/web/src/library/README.md#export-one-books-reading-status).
+   Review the contents and choose **Download JSON**.
+2. In the local HTML page, choose **Choose JSON file** and select `rezics-reading-status.json`.
+   Check the title, exact subject, recorded state and the language of the state label.
+3. Choose **Clear preview** when finished. Closing the page also clears the preview. The file remains
+   on the device until its owner deletes it.
+
+The example reads only a file the person selects. It renders text locally without uploading, logging or
+storing the record. File contents are editable. Treat them as a personal statement about this one subject.
+Never use them to identify a reader, link accounts, grant access, prove reading history or infer the
+status of another book or edition. The `state` value is opaque. Display `state_label` in its given language
+without assigning a new meaning to it.
+
+### File format
+
+Version 1 is a single UTF-8 JSON object of at most 16,384 bytes. Each field below occurs exactly once.
+Reject additional fields. Lengths are in UTF-16 code units. Text must be nonblank and exclude Unicode
+controls (`Cc`), bidirectional controls (`Bidi_Control`), line separators (`Zl`) and paragraph separators (`Zp`).
+
+| Field          | Value                                                                |
+| -------------- | -------------------------------------------------------------------- |
+| `format`       | `rezics-reading-status`                                              |
+| `version`      | Number `1`                                                           |
+| `subject_id`   | Lowercase hyphenated UUID                                            |
+| `subject_type` | `schema:Book` or `bf:Instance`                                       |
+| `title`        | Text, 1–1024                                                         |
+| `state`        | Text, 1–128                                                          |
+| `state_label`  | Text, 1–256                                                          |
+| `language`     | Up to 64 characters matching `^[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*$` |
+
+## Sign in to a local reader with REZICS
 
 Use an Auth deployment that includes [Developer console](../../apps/auth/developers.md) and Connect.
 This standalone Bun server demonstrates a public client using OpenID Connect discovery, authorization code

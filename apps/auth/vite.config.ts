@@ -11,10 +11,11 @@ import { fileURLToPath } from 'node:url';
 import { createWorkerPersistence } from '../../scripts/worker-persistence.ts';
 
 const appRoot = dirname(fileURLToPath(import.meta.url));
-// Ship the standalone public example as text, without executing the server or bundling its dependencies.
+// Package public examples as source. Neither example runs in Auth.
 const reader = resolve(appRoot, '../../examples/connect');
 const readerSample = {
   href: 'data:text/plain;charset=utf-8,' + encodeURIComponent(readFileSync(resolve(reader, 'server.ts'), 'utf8')),
+  readingSource: readFileSync(resolve(reader, 'reading-status.html'), 'utf8'),
   version: JSON.parse(readFileSync(resolve(reader, 'package.json'), 'utf8')).dependencies['openid-client'],
 };
 
