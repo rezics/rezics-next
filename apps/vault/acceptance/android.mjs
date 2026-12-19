@@ -43,6 +43,11 @@ await fixture(
       link();
       const device = devices.find((d) => d.serial() === serial);
       assert.ok(device);
+      const stop = async (page) => {
+        const closed = once(page, 'close', { signal: AbortSignal.timeout(20000) });
+        adb('shell', 'am', 'force-stop', pkg);
+        await closed;
+      };
       const open = async () => {
         launch();
         // A process closes before Android's WebView inventory drops its stale entry.
@@ -74,6 +79,8 @@ await fixture(
       });
       adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
       try {
+        await row(web, title).click();
+        await save(web, 'Desktop revision', 'Edit');
         await save(web, 'While away');
         await shown(web, 'Synced');
       } finally {
@@ -86,15 +93,26 @@ await fixture(
       await button(dialog(phone), 'Show secret').waitFor();
       assert.equal(await field(dialog(phone), 'Secret').getAttribute('type'), 'password');
       assert.equal(await field(dialog(phone), 'Title').inputValue(), 'Android draft');
-      await click(dialog(phone), 'Save');
+      const review = dialog(phone);
+      await review.getByRole('heading', { name: 'Desktop revision', exact: true }).waitFor();
+      await button(review, 'Reveal Secret').waitFor();
+      assert.ok(await button(review, 'Save draft').isDisabled());
+      await review
+        .getByRole('combobox', { name: 'How to save your draft' })
+        .selectOption({ label: 'Merge all current versions' });
+      await click(review, 'Save draft');
       await row(web, 'Android draft').waitFor();
       await shown(phone, 'Synced');
       await shown(web, 'Synced');
-      console.info('Passed · native pause and resume remasked the editor and the web peer received the draft');
+      assert.equal(
+        ctx.sql(
+          'SELECT count(*) FROM vault_revisions draft JOIN vault_revisions other ON draft.parents=ARRAY[other.id] AND draft.item=other.item WHERE draft.seq=5 AND other.seq=3',
+        ),
+        '1',
+      );
+      console.info('Passed · Android remasked and retained the open draft, then merged the reviewed web revision');
 
-      const closed = once(phone, 'close', { signal: AbortSignal.timeout(20000) });
-      adb('shell', 'am', 'force-stop', pkg);
-      await closed;
+      await stop(phone);
       unlink();
       await save(web, 'While stopped');
       await shown(web, 'Synced');
@@ -104,17 +122,37 @@ await fixture(
       await row(restarted, 'While away').waitFor();
       await shown(restarted, 'Offline');
       assert.equal(await row(restarted, 'While stopped').count(), 0);
+      await row(restarted, 'Android draft').click();
+      for (let i = 1; i <= 3; i++) await save(restarted, 'Phone edit ' + i, 'Edit');
+      await stop(restarted);
+      const queued = await open();
+      await unlock(queued);
+      await row(queued, 'Phone edit 3').waitFor();
+      await shown(queued, 'Offline');
+      assert.equal(ctx.sql('SELECT count(*) FROM vault_commits'), '6');
+      const uploads = [];
+      queued.on('response', (response) => {
+        if (response.ok() && response.request().method() === 'POST' && /\/(commits|push)$/.test(response.url()))
+          uploads.push(response.request().postDataJSON().batches?.length ?? 1);
+      });
       link();
       const start = performance.now();
-      await row(restarted, 'While stopped').waitFor();
+      await row(queued, 'While stopped').waitFor();
+      await row(web, 'Phone edit 3').waitFor();
       const elapsed = Math.round(performance.now() - start);
-      await shown(restarted, 'Synced');
+      await shown(queued, 'Synced');
+      assert.deepEqual(uploads, [3]);
       assert.equal(ctx.sql('SELECT count(*) FROM vault_devices'), '2');
-      assert.equal(ctx.sql('SELECT count(*),count(DISTINCT device) FROM vault_commits'), '5|2');
-      await click(restarted, 'Lock');
-      await field(restarted, 'Master password').waitFor();
+      assert.equal(
+        ctx.sql('SELECT count(*),count(DISTINCT device),count(DISTINCT recorded) FROM vault_commits'),
+        '9|2|9',
+      );
+      await click(queued, 'Lock');
+      await field(queued, 'Master password').waitFor();
       console.info(
-        'Passed · Android restarted locked, opened offline and caught up after reconnect in ' + elapsed + ' ms',
+        'Passed · Android reopened offline twice, sent three edits in one upload and caught up both ways in ' +
+          elapsed +
+          ' ms',
       );
     } finally {
       unlink();
