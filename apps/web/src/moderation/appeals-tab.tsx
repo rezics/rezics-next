@@ -517,7 +517,7 @@ function AppealCard({
             </blockquote>
           }
         />
-        <ModerationActionRegion title={m.moderation_queue_review()}>
+        <ModerationActionRegion title={m.moderation_appeal_review()}>
           {appeal.decision.appeal ? (
             <p className="text-sm text-muted-foreground">
               {m.moderation_queue_resolved_at()} <AppealDate value={appeal.decision.appeal.resolvedAt} />

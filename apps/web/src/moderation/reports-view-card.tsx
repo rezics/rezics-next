@@ -15,6 +15,7 @@ import { moderationTargetContent, reportedContent, reviewedModerationRevision } 
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from './reports-bulk-controls';
 import {
+  DismissReport,
   ModerationActionRegion,
   ModerationActionTarget,
   ModerationDisclosure,
@@ -431,139 +432,129 @@ export function ReportReviewCard({
           ) : null}
         </ModerationActionRegion>
       ) : canReview ? (
-        <div className="min-w-0 border-t pt-5">
-          <Collapsible>
-            <CollapsibleTrigger
-              render={<Button variant="outline" className={moderationControl} />}
-              disabled={bulkBlocked || pending}
-            >
-              {m.moderation_queue_review()}
-            </CollapsibleTrigger>
-            <CollapsibleContent keepMounted>
-              <form
-                className="max-w-2xl space-y-4 pt-5"
-                aria-label={m.moderation_queue_review()}
-                aria-busy={pending}
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const source = submitSource.current;
-                  submitSource.current = null;
-                  void act('take-down', (event.nativeEvent as SubmitEvent).submitter === source ? source : null);
+        <ReviewPanel inspection={inspection} disabled={bulkBlocked || pending}>
+          <form
+            className="max-w-2xl space-y-4"
+            aria-label={m.moderation_queue_review()}
+            aria-busy={pending}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const source = submitSource.current;
+              submitSource.current = null;
+              void act('take-down', (event.nativeEvent as SubmitEvent).submitter === source ? source : null);
+            }}
+          >
+            <ModerationActionTarget
+              kind={targetKind}
+              id={report.target.id}
+              reference={{ label: m.moderation_queue_details_report_id(), value: report.id }}
+            />
+            {!inspection || actionAdvice?.dismiss ? (
+              <DismissReport
+                disabled={blocked || actionAdvice?.dismiss === false}
+                onClick={(event) => void act('dismiss', keyboardSource(event))}
+              />
+            ) : null}
+            {takeDownTarget && showTakedownReason ? (
+              <p className="text-sm text-muted-foreground">
+                {m.rw_casework_current_revision()}{' '}
+                <code dir="ltr" className="select-text break-all">
+                  {takeDownTarget.expectedRevisionId}
+                </code>
+              </p>
+            ) : null}
+            {showTakedownReason ? (
+              <Field>
+                <FieldLabel htmlFor={`${id}-reason`}>{m.moderation_reason_label()}</FieldLabel>
+                <Textarea
+                  id={`${id}-reason`}
+                  name="reason"
+                  required
+                  maxLength={1024}
+                  rows={3}
+                  value={reason}
+                  disabled={!takeDownTarget || bulkBlocked || pending || failure === 'uncertain'}
+                  aria-invalid={message === m.moderation_queue_reason_invalid()}
+                  aria-describedby={`${id}-hint`}
+                  onChange={(event) => {
+                    setReason(event.target.value);
+                    if (message === m.moderation_queue_reason_invalid()) setMessage('');
+                    reviewAction.changed();
+                  }}
+                />
+                <FieldDescription id={`${id}-hint`}>{m.moderation_queue_reason_hint()}</FieldDescription>
+              </Field>
+            ) : null}
+            {takenDown ? (
+              <p className="text-sm text-muted-foreground">{m.moderation_queue_takedown_confirmed()}</p>
+            ) : null}
+            {showTakedownReason ? (
+              <Button
+                type="submit"
+                variant="destructive"
+                className={moderationControl}
+                disabled={!takeDownTarget || blocked || takenDown || actionAdvice?.takeDown === false}
+                onClick={(event) => {
+                  submitSource.current = keyboardSource(event);
                 }}
               >
-                <ModerationActionTarget
-                  kind={targetKind}
-                  id={report.target.id}
-                  reference={{ label: m.moderation_queue_details_report_id(), value: report.id }}
-                />
-                {takeDownTarget && showTakedownReason ? (
-                  <p className="text-sm text-muted-foreground">
-                    {m.rw_casework_current_revision()}{' '}
-                    <code dir="ltr" className="select-text break-all">
-                      {takeDownTarget.expectedRevisionId}
-                    </code>
+                {m.moderation_take_down()}
+              </Button>
+            ) : null}
+            {pending ? (
+              <p role="status" className="text-sm">
+                {m.moderation_queue_pending()}
+              </p>
+            ) : null}
+            {failure ? (
+              <div role="alert" className="space-y-3 border-l-2 border-border pl-3 text-sm">
+                {failure === 'uncertain' && reviewAction.input ? (
+                  <p className="font-medium">
+                    {reviewAction.input.action === 'dismiss' ? m.moderation_dismiss() : m.moderation_take_down()}
                   </p>
                 ) : null}
-                {showTakedownReason ? (
-                  <Field>
-                    <FieldLabel htmlFor={`${id}-reason`}>{m.moderation_reason_label()}</FieldLabel>
-                    <Textarea
-                      id={`${id}-reason`}
-                      name="reason"
-                      required
-                      maxLength={1024}
-                      rows={4}
-                      value={reason}
-                      disabled={!takeDownTarget || bulkBlocked || pending || failure === 'uncertain'}
-                      aria-describedby={`${id}-hint`}
-                      onChange={(event) => {
-                        setReason(event.target.value);
-                        reviewAction.changed();
-                      }}
-                    />
-                    <FieldDescription id={`${id}-hint`}>{m.moderation_queue_reason_hint()}</FieldDescription>
-                  </Field>
+                <p>{failureMessage}</p>
+                <p className="text-muted-foreground">
+                  {failure === 'uncertain' ? m.moderation_queue_retry_hint() : m.moderation_queue_refresh_hint()}
+                </p>
+                {failure === 'uncertain' ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={moderationControl}
+                    disabled={bulkBlocked || pending}
+                    onClick={(event) => void retry(keyboardSource(event))}
+                  >
+                    {m.moderation_queue_retry_action()}
+                  </Button>
+                ) : onRefresh ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={moderationControl}
+                    disabled={pending}
+                    onClick={() => void refresh()}
+                  >
+                    {m.moderation_queue_refresh()}
+                  </Button>
                 ) : null}
-                {takenDown ? (
-                  <p className="text-sm text-muted-foreground">{m.moderation_queue_takedown_confirmed()}</p>
+                {failure === 'sign-in' ? (
+                  <a
+                    className="inline-flex items-center underline"
+                    href={`/auth/sign-in?return_to=${encodeURIComponent(window.location.pathname + window.location.search)}`}
+                  >
+                    {m.moderation_queue_sign_in()}
+                  </a>
                 ) : null}
-                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                  {showTakedownReason ? (
-                    <Button
-                      type="submit"
-                      variant="destructive"
-                      className={moderationControl}
-                      disabled={!takeDownTarget || blocked || takenDown || actionAdvice?.takeDown === false}
-                      onClick={(event) => {
-                        submitSource.current = keyboardSource(event);
-                      }}
-                    >
-                      {m.moderation_take_down()}
-                    </Button>
-                  ) : null}
-                  {!inspection || actionAdvice?.dismiss ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className={moderationControl}
-                      disabled={blocked || actionAdvice?.dismiss === false}
-                      onClick={(event) => void act('dismiss', keyboardSource(event))}
-                    >
-                      {m.moderation_dismiss()}
-                    </Button>
-                  ) : null}
-                </div>
-                {pending ? (
-                  <p role="status" className="text-sm">
-                    {m.moderation_queue_pending()}
-                  </p>
-                ) : null}
-                {failure ? (
-                  <div role="alert" className="space-y-3 border-l-2 border-border pl-3 text-sm">
-                    <p>{failureMessage}</p>
-                    <p className="text-muted-foreground">
-                      {failure === 'uncertain' ? m.moderation_queue_retry_hint() : m.moderation_queue_refresh_hint()}
-                    </p>
-                    {failure === 'uncertain' ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className={moderationControl}
-                        disabled={bulkBlocked || pending}
-                        onClick={(event) => void retry(keyboardSource(event))}
-                      >
-                        {m.moderation_queue_retry_action()}
-                      </Button>
-                    ) : onRefresh ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className={moderationControl}
-                        disabled={pending}
-                        onClick={() => void refresh()}
-                      >
-                        {m.moderation_queue_refresh()}
-                      </Button>
-                    ) : null}
-                    {failure === 'sign-in' ? (
-                      <a
-                        className="inline-flex items-center underline"
-                        href={`/auth/sign-in?return_to=${encodeURIComponent(window.location.pathname + window.location.search)}`}
-                      >
-                        {m.moderation_queue_sign_in()}
-                      </a>
-                    ) : null}
-                  </div>
-                ) : null}
-                {message ? (
-                  <p role={message === m.moderation_queue_refreshed() ? 'status' : 'alert'} className="text-sm">
-                    {message}
-                  </p>
-                ) : null}
-              </form>
-            </CollapsibleContent>
-          </Collapsible>
-        </div>
+              </div>
+            ) : null}
+            {message ? (
+              <p role={message === m.moderation_queue_refreshed() ? 'status' : 'alert'} className="text-sm">
+                {message}
+              </p>
+            ) : null}
+          </form>
+        </ReviewPanel>
       ) : null}
       <ModerationReference
         label={m.moderation_queue_details_reference()}
@@ -574,5 +565,27 @@ export function ReportReviewCard({
         ]}
       />
     </ContentItemFrame>
+  );
+}
+
+function ReviewPanel({
+  inspection,
+  disabled,
+  children,
+}: {
+  inspection: boolean;
+  disabled: boolean;
+  children: ReactNode;
+}) {
+  if (inspection) return <ModerationActionRegion title={m.moderation_queue_review()}>{children}</ModerationActionRegion>;
+  return (
+    <Collapsible className="min-w-0 border-t pt-5">
+      <CollapsibleTrigger render={<Button variant="outline" className={moderationControl} />} disabled={disabled}>
+        {m.moderation_queue_review()}
+      </CollapsibleTrigger>
+      <CollapsibleContent className="pt-5" keepMounted>
+        {children}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

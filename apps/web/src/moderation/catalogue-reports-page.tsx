@@ -34,7 +34,7 @@ import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/au
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from './reports-bulk-controls';
 import { workbenchQueueHref, workbenchSearch, type WorkbenchSearch } from './workbench-queue/scope';
 import { ReportTime, submittedReason } from '../report/submission';
-import { ModerationDisclosure, ModerationReadNotice, moderationLink } from './presentation';
+import { DismissReport, ModerationDisclosure, ModerationReadNotice, moderationLink } from './presentation';
 
 const loading: CatalogueReportsPageState = { state: 'loading', reports: [], next: null };
 
@@ -228,9 +228,12 @@ function CatalogueReview({
   }, [page.action]);
 
   function inspect(reportId: string) {
+    if (reportId === selected?.id) {
+      detail.current?.focus();
+      return;
+    }
     const proceed = () => {
-      if (reportId === selected?.id) detail.current?.focus();
-      else focusReport.current = reportId;
+      focusReport.current = reportId;
       onSelect(reportId);
     };
     if (dirty) departure.requestNavigation(proceed);
@@ -494,15 +497,7 @@ function CatalogueReview({
                 {!locked && (canDismiss || visibilityAction) ? (
                   <div className="space-y-4 border-t pt-5">
                     {canDismiss ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className={control}
-                        disabled={appealUnresolved}
-                        onClick={() => onAct('dismiss', selected.id)}
-                      >
-                        {m.moderation_dismiss()}
-                      </Button>
+                      <DismissReport disabled={appealUnresolved} onClick={() => onAct('dismiss', selected.id)} />
                     ) : null}
                     {visibilityAction ? (
                       <Field className="min-w-0 gap-3">

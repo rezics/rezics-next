@@ -683,8 +683,12 @@ test('browsing another submission retains one uncertain command and keeps its re
   };
   const initial = await preparedPage(cache, origin, [report, other], 'next');
   const commands: Parameters<typeof sendCatalogueReportAction>[1][] = [];
+  let subjectReads = 0;
   const mounted = await mountCurrent(cache, initial, {
-    readSubject: async (subjectId) => ({ subjectId, readerOrigin: origin, result: { state: 'unavailable' } }),
+    readSubject: async (subjectId) => {
+      subjectReads++;
+      return { subjectId, readerOrigin: origin, result: { state: 'unavailable' } };
+    },
     action: async (input) => {
       commands.push(input);
       return { ok: false, state: 'uncertain' };
@@ -692,6 +696,10 @@ test('browsing another submission retains one uncertain command and keeps its re
   });
   try {
     const { host } = mounted;
+    const initialReads = subjectReads;
+    await act(async () => button(host, report.target.id)!.click());
+    expect(document.activeElement).toBe(host.querySelector('article h2'));
+    expect(subjectReads).toBe(initialReads);
     await act(async () => button(host, m.moderation_dismiss())!.click());
     expect(button(host, m.threads_next_page())?.disabled).toBe(true);
     await act(async () => button(host, other.target.id)!.click());
