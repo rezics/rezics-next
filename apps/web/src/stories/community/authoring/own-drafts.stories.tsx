@@ -509,6 +509,7 @@ const compareStructured: NonNullable<Story['play']> = async (context) => {
   await inspectStructured(context);
   const view = within(context.canvasElement);
   const browser = within(await view.findByRole('region', { name: m.own_drafts_browser_source() }));
+  await expect(view.getByRole('heading', { name: m.own_drafts_choose_body() })).toBeVisible();
   const heading = browser.getByRole('heading', { name: 'Browser field notes / 観測記録' });
   await expect(heading).toHaveAttribute('id');
   await expect(heading.id).not.toBe(view.getByRole('heading', { name: 'Server field notes / 観測記録' }).id);

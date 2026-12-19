@@ -28,6 +28,7 @@ export const Discussion = {
     await expect(writer.getByText(m.composition_destination_heading())).toBeVisible();
     await expect(writer.queryByRole('button', { name: m.composition_destination_inspect_rules() })).toBeNull();
     await expect(writer.getByRole('textbox', { name: m.thread_title_label() })).toBeEnabled();
+    await expect(writer.getByRole('link', { name: m.nav_drafts() })).toHaveAttribute('href', `/${getLocale()}/drafts`);
   },
 };
 
@@ -130,7 +131,14 @@ export const UnfinishedPoll = {
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await newThreadReady({ canvasElement });
     const view = within(canvasElement);
+    const draft = view.getByRole('checkbox', { name: m.thread_new_private_option() });
+    await userEvent.click(draft);
+    await expect(view.getByRole('button', { name: m.thread_new_private_save() })).toBeDisabled();
+    await expect(view.queryByRole('button', { name: m.thread_write_send() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.thread_poll_add() })).toBeNull();
+    await userEvent.click(draft);
     await userEvent.click(view.getByRole('button', { name: m.thread_poll_add() }));
+    await expect(view.queryByRole('checkbox', { name: m.thread_new_private_option() })).toBeNull();
     const question = view.getByLabelText(m.thread_poll_question());
     await userEvent.type(question, 'Which translation should we read together in January?');
     await expect(view.getByRole('button', { name: m.thread_write_send() })).toBeDisabled();

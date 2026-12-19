@@ -67,7 +67,8 @@ function directory(scenario: Scenario) {
       }
       const blank = scenario === 'empty' || (scenario === 'sparse' && !cursor);
       const answered = searchParams.get('questionStatus') === 'answered';
-      const threads = answered ? [otherAuthorsQuestionThread, questionThread] : blank ? [] : cursor ? second : rank ? hot : newest;
+      const ordinary = blank ? [] : cursor ? second : rank ? hot : newest;
+      const threads = answered ? [otherAuthorsQuestionThread, questionThread] : ordinary;
       return Response.json({
         placeId: PAGE_GLOBAL_CONTEXT,
         pinnedThreads: answered || blank || cursor ? [] : [conversationDiscussion],
@@ -113,8 +114,9 @@ export const NewDiscussions: Story = {
     const pins = await canvas.findByRole('region', { name: m.board_pin_section_heading() });
     await expect(within(pins).getByRole('link', { name: conversationDiscussion.title! })).toBeVisible();
     await expect(canvas.getByRole('link', { name: conversationLong.title! })).toBeVisible();
-    await expect(canvas.getByText(m.board_question_answered())).toBeVisible();
-    await expect(canvas.getByText(m.board_question_no_public_replies())).toBeVisible();
+    const rows = within(canvas.getByRole('list', { name: m.board_directory_discussion() }));
+    await expect(rows.getByText(m.board_question_answered())).toBeVisible();
+    await expect(rows.getByText(m.board_question_no_public_replies())).toBeVisible();
     await expect(canvas.getAllByRole('link', { name: 'Mira Okabe' })[0]).toHaveAttribute(
       'href',
       `/${getLocale()}/@mira`,
@@ -145,7 +147,20 @@ export const AnsweredQuestions: Story = {
 };
 export const Empty: Story = { args: { prepareFixture: directory('empty') } };
 export const Sparse: Story = { args: { prepareFixture: directory('sparse') } };
-export const Expired: Story = { args: { path: '/discussions?sort=hot&cursor=expired' } };
+export const Expired: Story = {
+  args: { path: '/discussions?sort=hot&questionStatus=answered&cursor=expired' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText(m.board_discussion_search_restart_help());
+    const filters = within(canvas.getByRole('search', { name: m.board_discussion_search_label() }));
+    await expect(filters.getByText(m.board_question_answered())).toBeVisible();
+    await expect(filters.getByRole('link', { name: m.board_discussion_reset() })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: m.board_directory_restart() })).toHaveAttribute(
+      'href',
+      expect.stringContaining('questionStatus=answered'),
+    );
+  },
+};
 export const Unavailable: Story = { args: { prepareFixture: directory('unavailable') } };
 
 export const DiscussionMenuInteraction: Story = {
