@@ -109,6 +109,7 @@ await fixture(async (ctx) => {
     console.info('Passed · Firefox refused to replace an unavailable SQLite database with a new profile');
 
     await save(narrow, incoming);
+    await click(narrow, 'Back to items');
     await row(desktop, incoming).waitFor();
     await withFirefox(true, async (page) => {
       await unlock(page);
