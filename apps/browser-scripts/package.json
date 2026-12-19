@@ -1,0 +1,35 @@
+{
+  "name": "@rezics/browser-scripts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "bun check --no-script -p tsconfig.json",
+    "test": "bun test",
+    "check": "oxfmt --check . && bun check --no-script -p tsconfig.json && bun test"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "@fontsource-variable/manrope": "5.3.2",
+    "@rezics/browser-sdk": "workspace:*",
+    "@rezics/distribution": "workspace:*",
+    "@rezics/document": "workspace:*",
+    "@rezics/ui": "workspace:*",
+    "acorn": "8.19.0",
+    "diff": "8.0.4",
+    "lucide-react": "1.94.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/bun": "1.5.0",
+    "@types/chrome": "0.3.10",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2",
+    "vite": "8.4.4"
+  }
+}

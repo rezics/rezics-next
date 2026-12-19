@@ -1,0 +1,85 @@
+import { useState } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { listSaved, type Summary } from '../library-store';
+import { getClip, listClips, type Entry, type SavedClip } from './saved';
+
+export function Related({ term }: { term: string }) {
+  const [rows, show] = useState<{ clips: Entry[]; chats: Summary[]; more: boolean }>();
+  const [clip, select] = useState<SavedClip>();
+  const [error, fail] = useState('');
+  const [busy, wait] = useState(false);
+
+  async function read(id?: string) {
+    wait(true);
+    fail('');
+    select(undefined);
+    try {
+      if (id) return select(await getClip(id));
+      const [page, saved] = await Promise.all([listClips(term, 0), listSaved()]);
+      const chats = saved.filter((r) => (r.title + ' ' + r.source).toLowerCase().includes(term.toLowerCase()));
+      show({ clips: page.entries, chats: chats.slice(0, 20), more: page.more || chats.length > 20 });
+    } catch {
+      fail('Could not read a saved item. Search again to refresh local results.');
+    } finally {
+      wait(false);
+    }
+  }
+
+  return (
+    <section className="stack">
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => void read()}>
+        {busy ? 'Reading…' : 'Search this device'}
+      </Button>
+      {error && <p role="alert">{error}</p>}
+      {rows && (
+        <>
+          <p role="status" className="clip-subtle">
+            {rows.chats.length} saved conversation titles or sources · {rows.clips.length} clips or notes
+            {rows.more && ' · Showing up to 20 of each. Narrow your search to see more.'}
+          </p>
+          {rows.chats.map((item) => (
+            <a
+              key={item.id}
+              href={chrome.runtime.getURL('index.html?workspace#saved=' + item.id)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {item.title} · {item.source} ↗
+            </a>
+          ))}
+          {rows.clips.map((item) => (
+            <article className="stack" key={item.id}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => (clip?.id === item.id ? select(undefined) : void read(item.id))}
+                aria-expanded={clip?.id === item.id}
+              >
+                {item.title}
+              </Button>
+              {clip?.id === item.id && (
+                <>
+                  <a href={clip.url} target="_blank" rel="noreferrer">
+                    {clip.site} ↗
+                  </a>
+                  {clip.markdown && (
+                    <pre tabIndex={0} className="raw box">
+                      {clip.markdown}
+                    </pre>
+                  )}
+                  {clip.note && (
+                    <div>
+                      <strong>Private annotation</strong>
+                      <pre className="raw">{clip.note}</pre>
+                    </div>
+                  )}
+                </>
+              )}
+            </article>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}

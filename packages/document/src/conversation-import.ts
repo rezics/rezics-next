@@ -5,7 +5,7 @@ import {
   type ConversationMessage,
   type ConversationParticipant,
 } from './conversation.ts';
-import { fromMarkdown } from './markdown.ts';
+import { fromConversationMarkdown } from './markdown.ts';
 import { fromPlainText, normalizeDocument, type DocumentNode, type DocumentSnapshot } from './snapshot.ts';
 
 type Row = Record<string, unknown>;
@@ -19,7 +19,8 @@ type Turn = {
   model?: unknown;
   references?: { title: string; url: string }[] | undefined;
 };
-export type ConversationImport = { conversation: Conversation; warnings: string[] };
+export type ConversationImport = { conversation: Conversation; warnings: string[]; currentId?: string };
+type ArchiveFile = (messageId: string, fileId: string) => void;
 
 function record(value: unknown): Row | undefined {
   if (value && typeof value === 'object' && !Array.isArray(value)) return value as Row;
@@ -98,7 +99,7 @@ class Transcript {
       throw new RangeError('Choose a shorter message.');
     if (this.source !== 'Telegram' && this.source !== 'Discord') {
       try {
-        return stableBody(fromMarkdown(text));
+        return stableBody(fromConversationMarkdown(text));
       } catch {
         this.warn('Some formatting or media was preserved as literal text.');
       }
@@ -171,12 +172,17 @@ function citations(metadata: Row, chat: Transcript) {
     if (!Array.isArray(source)) continue;
     for (const item of source) {
       const data = record(record(item)?.metadata) ?? record(item);
-      const url = webLink(data?.url);
-      if (!url || links.size >= 32) {
-        chat.warn('Some citations could not be imported.');
-        continue;
+      const entries = Array.isArray(data?.items) ? data.items : [data];
+      for (const entry of entries) {
+        const ref = record(entry);
+        const url = webLink(ref?.url);
+        if (!url || links.size >= 32) {
+          chat.warn('Some citations could not be imported.');
+          continue;
+        }
+        const title = label(ref?.title) ?? new URL(url).hostname;
+        links.set(url, title.slice(0, 512).replace(/[\uD800-\uDBFF]$/u, ''));
       }
-      links.set(url, (label(data?.title) ?? new URL(url).hostname).slice(0, 512));
     }
   }
   return Array.from(links, ([url, title]) => ({ url, title }));
@@ -184,8 +190,12 @@ function citations(metadata: Row, chat: Transcript) {
 
 // Walk by parent edges, independent of mapping insertion order. Invisible nodes transmit
 // ancestry only. Avoid turning two alternate answers into a single linear transcript.
-function chatGpt(root: Row, mapping: Row) {
-  const chat = new Transcript('ChatGPT', label(root.title) ?? 'ChatGPT');
+function mappedTranscript(
+  chat: Transcript,
+  mapping: Row,
+  selected: unknown,
+  append: (message: Row, parent: string | undefined) => string | undefined,
+) {
   const resolved = new Map<string, string | undefined>();
   const visiting = new Set<string>();
   const ids = Object.keys(mapping);
@@ -195,7 +205,7 @@ function chatGpt(root: Row, mapping: Row) {
     const chain: string[] = [];
     while (next && !resolved.has(next)) {
       if (visiting.has(next)) throw new TypeError('Cycle in conversation parents.');
-      if (!Object.hasOwn(mapping, next)) throw new TypeError('Missing ChatGPT parent.');
+      if (!Object.hasOwn(mapping, next)) throw new TypeError('Missing conversation parent.');
       visiting.add(next);
       chain.push(next);
       next = label(requiredRow(mapping[next]).parent);
@@ -205,38 +215,153 @@ function chatGpt(root: Row, mapping: Row) {
       const id = chain.pop()!;
       visiting.delete(id);
       const message = record(requiredRow(mapping[id]).message);
-      const metadata = record(message?.metadata) ?? {};
-      const role = record(message?.author)?.role;
-      const content = record(message?.content);
-      if (
-        message &&
-        (role === 'user' || role === 'assistant') &&
-        !metadata.is_visually_hidden_from_conversation &&
-        (!message.recipient || message.recipient === 'all') &&
-        (!message.channel || message.channel === 'final') &&
-        (content?.content_type === 'text' || content?.content_type === 'multimodal_text')
-      ) {
-        const text = partsText(content.parts, chat);
-        if (text.trim()) {
-          const speaker: Speaker =
-            role === 'user'
-              ? { key: 'user', kind: 'human', displayName: 'User' }
-              : { key: 'assistant', kind: 'agent', displayName: 'ChatGPT' };
-          parent = chat.add({
-            speaker,
-            text,
-            parent,
-            model: metadata.model_slug,
-            timestamp: message.create_time,
-            references: citations(metadata, chat),
-          });
-        } else chat.warn('Empty or unsupported messages were omitted.');
-        if (Array.isArray(metadata.attachments) && metadata.attachments.length) chat.warn('Source files were omitted.');
-      } else if (message) chat.warn('Hidden context, tools or unsupported messages were omitted.');
+      if (message) parent = append(message, parent);
       resolved.set(id, parent);
     }
   }
-  return chat.finish();
+  const result = chat.finish();
+  const current = label(selected);
+  if (current) {
+    const currentId = resolved.get(current);
+    if (currentId) result.currentId = currentId;
+    else result.warnings.push('The current branch could not be identified.');
+  }
+  return result;
+}
+
+function chatGpt(root: Row, mapping: Row, file?: ArchiveFile) {
+  const chat = new Transcript('ChatGPT', label(root.title) ?? 'ChatGPT');
+  return mappedTranscript(chat, mapping, root.current_node, (message, parent) => {
+    const metadata = record(message.metadata) ?? {};
+    const role = record(message.author)?.role;
+    const content = record(message.content);
+    if (
+      (role === 'user' || role === 'assistant') &&
+      !metadata.is_visually_hidden_from_conversation &&
+      (!message.recipient || message.recipient === 'all') &&
+      (!message.channel || message.channel === 'final') &&
+      (content?.content_type === 'text' || content?.content_type === 'multimodal_text')
+    ) {
+      const text = partsText(content.parts, chat);
+      const files = new Set<string>();
+      for (const item of Array.isArray(metadata.attachments) ? metadata.attachments : []) {
+        const id = label(record(item)?.id);
+        if (id) files.add(id);
+      }
+      for (const part of Array.isArray(content.parts) ? content.parts : []) {
+        const data = record(part);
+        if (data?.content_type === 'image_asset_pointer' || data?.content_type === 'audio_asset_pointer') {
+          const id = label(data.asset_pointer)?.match(/^(?:file-service|sediment):\/\/([^/]+)$/)?.[1];
+          if (id) files.add(id);
+        }
+      }
+      if (text.trim() || files.size) {
+        const speaker: Speaker =
+          role === 'user'
+            ? { key: 'user', kind: 'human', displayName: 'User' }
+            : { key: 'assistant', kind: 'agent', displayName: 'ChatGPT' };
+        parent = chat.add({
+          speaker,
+          text: text.trim() ? text : '[Attachment]',
+          parent,
+          model: metadata.model_slug,
+          timestamp: message.create_time,
+          references: citations(metadata, chat),
+        });
+        for (const id of files) file?.(parent, id);
+      } else chat.warn('Empty or unsupported messages were omitted.');
+      if (Array.isArray(metadata.attachments) && metadata.attachments.length)
+        chat.warn('Source files are excluded from the conversation record.');
+    } else chat.warn('Hidden context, tools or unsupported messages were omitted.');
+    return parent;
+  });
+}
+
+function deepSeek(root: Row, mapping: Row) {
+  const chat = new Transcript('DeepSeek', label(root.title) ?? 'DeepSeek');
+  return mappedTranscript(chat, mapping, root.current_node, (message, parent) => {
+    if (!Array.isArray(message.fragments) || record(message.metadata)?.is_visually_hidden_from_conversation) {
+      chat.warn('Hidden context or unsupported messages were omitted.');
+      return parent;
+    }
+    // One node may hold both a prompt and its answer. Descendants
+    // continue the final visible fragment, even if reasoning follows it.
+    const turns: { role: 'REQUEST' | 'RESPONSE'; parts: string[] }[] = [];
+    for (const raw of message.fragments) {
+      const fragment = record(raw);
+      const role = fragment?.type;
+      if ((role !== 'REQUEST' && role !== 'RESPONSE') || typeof fragment?.content !== 'string') {
+        chat.warn('Reasoning and unsupported fragments were omitted.');
+        continue;
+      }
+      const last = turns.at(-1);
+      if (last?.role === role) last.parts.push(fragment.content);
+      else turns.push({ role, parts: [fragment.content] });
+    }
+    for (const { role, parts } of turns) {
+      const text = parts.join('\n');
+      if (!text.trim()) continue;
+      const speaker: Speaker =
+        role === 'REQUEST'
+          ? { key: role, kind: 'human', displayName: 'User' }
+          : { key: role, kind: 'agent', displayName: 'DeepSeek' };
+      parent = chat.add({ speaker, text, parent, timestamp: message.inserted_at, model: message.model });
+    }
+    return parent;
+  });
+}
+
+function grok(meta: Row, responses: unknown[]) {
+  const chat = new Transcript('Grok', label(meta.title) ?? 'Grok');
+  if (responses.length > 10000) throw new RangeError('Too many source responses.');
+  const mapping: Row = Object.create(null);
+  for (const raw of responses) {
+    const response = requiredRow(requiredRow(raw).response);
+    const id = label(response._id);
+    if (!id || Object.hasOwn(mapping, id)) throw new TypeError('Missing or duplicate Grok response ID.');
+    mapping[id] = { parent: response.parent_response_id, message: response };
+  }
+  return mappedTranscript(chat, mapping, meta.leaf_response_id, (response, parent) => {
+    const sender = label(response.sender)?.toLowerCase();
+    if (
+      (sender !== 'human' && sender !== 'assistant') ||
+      typeof response.message !== 'string' ||
+      !response.message.trim()
+    ) {
+      chat.warn('Tools and empty or unsupported responses were omitted.');
+      return parent;
+    }
+    if (
+      [
+        response.thinking_trace,
+        response.agent_thinking_traces,
+        response.steps,
+        response.file_attachments,
+        response.generated_image_urls,
+      ].some((value) => (Array.isArray(value) ? value.length > 0 : Boolean(value)))
+    )
+      chat.warn('Reasoning, tool context or files were omitted.');
+    const speaker: Speaker =
+      sender === 'human'
+        ? { key: sender, kind: 'human', displayName: 'User' }
+        : { key: sender, kind: 'agent', displayName: 'Grok' };
+    const date = record(response.create_time)?.$date;
+    const millis = record(date)?.$numberLong;
+    const timestamp =
+      typeof millis === 'number' || (typeof millis === 'string' && /^-?\d+$/.test(millis))
+        ? Number(millis) / 1000
+        : (date ?? response.create_time);
+    const cited = response.cited_web_search_results;
+    const results = Array.isArray(cited) && cited.length ? cited : response.web_search_results;
+    return chat.add({
+      speaker,
+      text: response.message,
+      parent,
+      timestamp,
+      model: response.model,
+      references: sender === 'assistant' ? citations({ citations: results }, chat) : undefined,
+    });
+  });
 }
 
 function agentTranscript(root: Row, claude: boolean, rows: unknown[]) {
@@ -286,7 +411,7 @@ function gemini(root: Row, rows: unknown[]) {
       role === 'user'
         ? { key: role, kind: 'human', displayName: 'User' }
         : { key: role, kind: 'agent', displayName: 'Gemini' };
-    chat.add({ speaker, text, parent: chat.last(), model: item.modelVersion });
+    chat.add({ speaker, text, parent: chat.last(), model: item.modelVersion, timestamp: item.time });
   }
   return chat.finish();
 }
@@ -412,8 +537,19 @@ function markdownTranscript(text: string) {
   return chat.finish();
 }
 
+/** Explicitly attributed answer. Markdown headings never imply another speaker. */
+export function importPerplexityAnswer(markdown: string): ConversationImport {
+  const text = markdown.trim();
+  if (!text) throw new TypeError('Select a nonempty Markdown answer.');
+  const heading = /^#\s+([^\r\n]+)/.exec(text)?.[1]?.trim();
+  const chat = new Transcript('Perplexity', heading && heading.length <= 512 ? heading : 'Perplexity');
+  chat.add({ speaker: { key: 'assistant', kind: 'agent', displayName: 'Perplexity' }, text });
+  chat.warn('Perplexity attribution was supplied by the importer. Check the answer before sharing.');
+  return chat.finish();
+}
+
 /** Parse one user-selected conversation. No network, filesystem or account access. */
-export function importConversation(input: string): ConversationImport {
+export function importConversation(input: string, archiveFile?: ArchiveFile): ConversationImport {
   if (input.length > 8 * 1024 * 1024 || new TextEncoder().encode(input).length > 8 * 1024 * 1024)
     throw new RangeError('Select one conversation under 8 MiB.');
   const text = input.trim();
@@ -438,7 +574,14 @@ export function importConversation(input: string): ConversationImport {
   const root = requiredRow(value);
   if (root.version === 'rezics-conversation-v1') return { conversation: parseConversation(root), warnings: [] };
   const mapping = record(root.mapping);
-  if (mapping) return chatGpt(root, mapping);
+  if (mapping) {
+    const deep = Object.values(mapping).some((node) => Array.isArray(record(record(node)?.message)?.fragments));
+    return deep ? deepSeek(root, mapping) : chatGpt(root, mapping, archiveFile);
+  }
+  const entry =
+    Array.isArray(root.conversations) && root.conversations.length === 1 ? requiredRow(root.conversations[0]) : root;
+  const meta = record(entry.conversation);
+  if (meta && Array.isArray(entry.responses)) return grok(meta, entry.responses);
   if (Array.isArray(root.contents)) return gemini(root, root.contents);
   if (root.type === 'response_item') return codex(text);
   if (Array.isArray(root.chat_messages)) return agentTranscript(root, true, root.chat_messages);

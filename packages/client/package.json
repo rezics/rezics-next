@@ -23,6 +23,7 @@
     "@rezics/bounds": "workspace:*",
     "@rezics/composition": "workspace:*",
     "@rezics/definitions": "workspace:*",
+    "@rezics/conversation-export": "workspace:*",
     "@rezics/document": "workspace:*",
     "@rezics/editor": "workspace:*",
     "@rezics/filter": "workspace:*",

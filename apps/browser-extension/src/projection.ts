@@ -1,0 +1,100 @@
+import { branchIds, parseConversation, projectConversation, type Conversation } from '@rezics/document/conversation';
+import type { ConversationImport } from '@rezics/conversation-export';
+
+export const scopes = {
+  all: 'Entire conversation',
+  branch: 'Branch through message',
+  pair: 'Message and its parent',
+  single: 'One message',
+  chosen: 'Selected messages',
+};
+export type Plan = {
+  scope: keyof typeof scopes;
+  focus: string;
+  chosen: Set<string>;
+  title: string;
+  anonymous: boolean;
+  prompts: boolean;
+  answers: boolean;
+  models: boolean;
+  citations: boolean;
+  attachments: boolean;
+  replacements: Array<{ find: string; replace: string }>;
+};
+export function plan(item: ConversationImport): Plan {
+  return {
+    scope: 'all',
+    focus: item.currentId ?? item.conversation.messages.at(-1)!.id,
+    chosen: new Set(),
+    title: item.conversation.title,
+    anonymous: false,
+    prompts: true,
+    answers: true,
+    models: true,
+    citations: true,
+    attachments: true,
+    replacements: [],
+  };
+}
+
+export function project(item: ConversationImport, options: Plan): ConversationImport {
+  const input = item.conversation;
+  const { scope, focus, chosen, anonymous, title, models, citations, attachments, answers, prompts } = options;
+  const target = input.messages.find((m) => m.id === focus);
+  if (!target) throw new Error('Choose a message.');
+  const ids =
+    scope === 'all'
+      ? undefined
+      : scope === 'chosen'
+        ? chosen
+        : new Set(
+            scope === 'branch'
+              ? branchIds(input.messages, focus)
+              : scope === 'pair'
+                ? [focus, target.parentId]
+                : [focus],
+          );
+  const kind = new Map(input.participants.map((p) => [p.id, p.kind]));
+  const messageIds = input.messages
+    .filter(
+      (m) =>
+        (!ids || ids.has(m.id)) &&
+        (prompts || kind.get(m.participantId) === 'agent') &&
+        (answers || kind.get(m.participantId) !== 'agent'),
+    )
+    .map((m) => m.id);
+  if (!messageIds.length) throw new Error('Include at least one message.');
+  if (!title.trim()) throw new Error('Enter a title.');
+  const replacements = options.replacements.filter((rule) => rule.find);
+  if (
+    messageIds.length === input.messages.length &&
+    title === input.title &&
+    !anonymous &&
+    !replacements.length &&
+    models &&
+    citations &&
+    attachments
+  )
+    return item;
+  const conversation = projectConversation(input, {
+    title,
+    messageIds,
+    anonymous,
+    replacements,
+    edited: !models || !citations || !attachments || title !== input.title,
+  });
+  for (const turn of conversation.messages) {
+    if (!models) delete turn.generation;
+    if (!citations) delete turn.references;
+    if (!attachments) delete turn.attachments;
+  }
+  const visible = new Set(messageIds);
+  const media =
+    anonymous || !attachments || replacements.length ? [] : item.media?.filter((m) => visible.has(m.messageId));
+  return {
+    conversation: parseConversation(conversation),
+    warnings: item.warnings,
+    ...(!anonymous && item.currentId && visible.has(item.currentId) ? { currentId: item.currentId } : {}),
+    ...(media?.length ? { media } : {}),
+  };
+}

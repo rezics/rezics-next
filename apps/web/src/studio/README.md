@@ -15,7 +15,8 @@ public replies. For an individual Book's publication history, use Insights.
 ## Conversations
 
 Open **Conversations** in Studio to resume a private [Conversation](../../../../docs/conversations.md).
-Start with a single exported chat or write messages manually. Apply each turn to the working copy.
+Choose an exported chat, select one exchange from a local archive, or write messages manually.
+[Connect](../../../../docs/browser.md) can transfer a reviewed JSON selection to the blank import form. Apply each turn to the working copy.
 Use **Edit message and references** on an AI response to link its model, release or application.
 Keep models mentioned in the text under **Topics discussed**.
 

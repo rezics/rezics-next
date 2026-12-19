@@ -56,6 +56,13 @@ Aliases replace all participant identities. Model and application links, topic I
 survive. Local projection does not verify Subjects or grant publication rights. Preserve the
 `excerpt` and `edited` markers on subsequent edits.
 
+To export the reviewed copy, use the same writer as [Connect](../../docs/browser.md) and Studio.
+The local tool accepts `md`, `html`, `txt`, `jsonl` and `json`. It returns text and never opens a path.
+
+```sh
+jq '{conversation,format:"md"}' "$review/excerpt.json" | bun examples/conversations/cli.ts export | jq -r .text > "$review/excerpt.md"
+```
+
 ## Match a real model
 
 Set `REZICS_ORIGIN` to the Kernel's bare HTTPS origin or an HTTP loopback development origin. After a model
@@ -195,7 +202,7 @@ the working directory. The process reads newline-delimited JSON-RPC and accepts 
 The tool name is the CLI verb prefixed with `conversation_`. The import tool accepts an inline `source` string.
 Use `bun examples/conversations/cli.ts tools` for currently available input schemas.
 
-With no configured origin, only local import and projection are available. With an origin, `read` is the default. Supplying the account credentials
+With no configured origin, only local import, projection and text export are available. With an origin, `read` is the default. Supplying the account credentials
 also permits private reads and preview. Grant `draft` to save, append or update drafts, and `publish` to allow publication
 and withdrawal. A grant controls which tools the caller can invoke during that session. Use the least authority
 needed and keep publication disabled until the intended recipient and content are authorized.

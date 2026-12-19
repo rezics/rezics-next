@@ -60,6 +60,58 @@
         "vitest": "5.1.2",
       },
     },
+    "apps/browser-extension": {
+      "name": "@rezics/browser-extension",
+      "version": "0.1.0",
+      "dependencies": {
+        "@fontsource-variable/manrope": "5.3.2",
+        "@rezics/conversation-export": "workspace:*",
+        "@rezics/document": "workspace:*",
+        "@rezics/ui": "workspace:*",
+        "@rezics/web-clipper": "workspace:*",
+        "fflate": "0.8.4",
+        "lucide-react": "1.94.0",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+      },
+      "devDependencies": {
+        "@tailwindcss/vite": "4.3.5",
+        "@types/bun": "1.5.0",
+        "@types/chrome": "0.3.10",
+        "@types/react": "19.3.4",
+        "@types/react-dom": "19.3.0",
+        "tailwindcss": "4.3.5",
+        "typescript": "7.1.2",
+        "vite": "8.4.4",
+      },
+    },
+    "apps/browser-scripts": {
+      "name": "@rezics/browser-scripts",
+      "version": "0.1.0",
+      "dependencies": {
+        "@fontsource-variable/geist-mono": "5.3.1",
+        "@fontsource-variable/manrope": "5.3.2",
+        "@rezics/browser-sdk": "workspace:*",
+        "@rezics/distribution": "workspace:*",
+        "@rezics/document": "workspace:*",
+        "@rezics/ui": "workspace:*",
+        "acorn": "8.19.0",
+        "diff": "8.0.4",
+        "lucide-react": "1.94.0",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+      },
+      "devDependencies": {
+        "@tailwindcss/vite": "4.3.5",
+        "@types/bun": "1.5.0",
+        "@types/chrome": "0.3.10",
+        "@types/react": "19.3.4",
+        "@types/react-dom": "19.3.0",
+        "tailwindcss": "4.3.5",
+        "typescript": "7.1.2",
+        "vite": "8.4.4",
+      },
+    },
     "apps/desktop": {
       "name": "@rezics/desktop",
       "version": "0.1.0",
@@ -218,6 +270,7 @@
         "@rezics/auth-contract": "workspace:*",
         "@rezics/client": "workspace:*",
         "@rezics/composition": "workspace:*",
+        "@rezics/conversation-export": "workspace:*",
         "@rezics/definitions": "workspace:*",
         "@rezics/distribution": "workspace:*",
         "@rezics/document": "workspace:*",
@@ -306,6 +359,10 @@
         "@types/bun": "1.5.0",
       },
     },
+    "packages/browser-sdk": {
+      "name": "@rezics/browser-sdk",
+      "version": "0.1.0",
+    },
     "packages/client": {
       "name": "@rezics/client",
       "version": "0.1.0",
@@ -316,6 +373,7 @@
         "@rezics/auth-contract": "workspace:*",
         "@rezics/bounds": "workspace:*",
         "@rezics/composition": "workspace:*",
+        "@rezics/conversation-export": "workspace:*",
         "@rezics/definitions": "workspace:*",
         "@rezics/document": "workspace:*",
         "@rezics/editor": "workspace:*",
@@ -350,6 +408,17 @@
       "devDependencies": {
         "@types/bun": "1.5.0",
         "oxfmt": "0.83.0",
+      },
+    },
+    "packages/conversation-export": {
+      "name": "@rezics/conversation-export",
+      "dependencies": {
+        "@rezics/document": "workspace:*",
+        "fflate": "0.8.4",
+        "node-html-parser": "6.1.13",
+      },
+      "devDependencies": {
+        "@types/bun": "1.5.0",
       },
     },
     "packages/conversion": {
@@ -577,6 +646,12 @@
       "dependencies": {
         "@sqlite.org/sqlite-wasm": "3.55.0-build1",
         "@tauri-apps/api": "2.13.0",
+      },
+    },
+    "packages/web-clipper": {
+      "name": "@rezics/web-clipper",
+      "devDependencies": {
+        "@types/bun": "1.5.0",
       },
     },
     "services/auth": {
@@ -1559,9 +1634,17 @@
 
     "@rezics/bounds": ["@rezics/bounds@workspace:packages/bounds"],
 
+    "@rezics/browser-extension": ["@rezics/browser-extension@workspace:apps/browser-extension"],
+
+    "@rezics/browser-scripts": ["@rezics/browser-scripts@workspace:apps/browser-scripts"],
+
+    "@rezics/browser-sdk": ["@rezics/browser-sdk@workspace:packages/browser-sdk"],
+
     "@rezics/client": ["@rezics/client@workspace:packages/client"],
 
     "@rezics/composition": ["@rezics/composition@workspace:packages/composition"],
+
+    "@rezics/conversation-export": ["@rezics/conversation-export@workspace:packages/conversation-export"],
 
     "@rezics/conversion": ["@rezics/conversion@workspace:packages/conversion"],
 
@@ -1618,6 +1701,8 @@
     "@rezics/vault-server": ["@rezics/vault-server@workspace:services/vault"],
 
     "@rezics/web": ["@rezics/web@workspace:apps/web"],
+
+    "@rezics/web-clipper": ["@rezics/web-clipper@workspace:packages/web-clipper"],
 
     "@rolldown/binding-android-arm-eabi": ["@rolldown/binding-android-arm-eabi@1.5.1", "", { "os": "android", "cpu": "arm" }, "sha512-ZGJ1GJMeVhFHiNbnHbct7YzanG2lBXfP1hiKVck278QOe2jQhPttXQ+euA1UbwrR9QgL057bMzJZVICpFnbXAQ=="],
 

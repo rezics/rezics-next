@@ -1,4 +1,4 @@
-import type { ConversationMessage, PublishedConversation } from '@rezics/document/conversation';
+import type { PublishedConversation } from '@rezics/document/conversation';
 
 type PublicAddress = Pick<PublishedConversation, 'id' | 'revisionId'>;
 
@@ -19,12 +19,4 @@ export function forkHref(locale: string, source: PublicAddress, messageId: strin
   return studioHref(locale) + '?' + new URLSearchParams({ fork: source.id, revisionId: source.revisionId, messageId });
 }
 
-/** Parent history determines branch selection. A reply alone never includes the replied-to turn. */
-export function branchIds(messages: readonly ConversationMessage[], leafId: string) {
-  const history = new Set([leafId]);
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i]!;
-    if (history.has(message.id) && message.parentId) history.add(message.parentId);
-  }
-  return messages.filter((message) => history.has(message.id)).map((message) => message.id);
-}
+export { branchIds } from '@rezics/document/conversation';

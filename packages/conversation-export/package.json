@@ -1,0 +1,22 @@
+{
+  "name": "@rezics/conversation-export",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "oxfmt --check . && bun check --no-script -p tsconfig.json && bun test",
+    "typecheck": "bun check --no-script -p tsconfig.json"
+  },
+  "dependencies": {
+    "@rezics/document": "workspace:*",
+    "fflate": "0.8.4",
+    "node-html-parser": "6.1.13"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0"
+  }
+}
