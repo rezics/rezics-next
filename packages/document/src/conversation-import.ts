@@ -5,7 +5,7 @@ import {
   type ConversationMessage,
   type ConversationParticipant,
 } from './conversation.ts';
-import { fromMarkdown } from './markdown.ts';
+import { fromConversationMarkdown } from './markdown.ts';
 import { fromPlainText, normalizeDocument, type DocumentNode, type DocumentSnapshot } from './snapshot.ts';
 
 type Row = Record<string, unknown>;
@@ -19,7 +19,8 @@ type Turn = {
   model?: unknown;
   references?: { title: string; url: string }[] | undefined;
 };
-export type ConversationImport = { conversation: Conversation; warnings: string[] };
+export type ConversationImport = { conversation: Conversation; warnings: string[]; currentId?: string };
+type ArchiveFile = (messageId: string, fileId: string) => void;
 
 function record(value: unknown): Row | undefined {
   if (value && typeof value === 'object' && !Array.isArray(value)) return value as Row;
@@ -98,7 +99,7 @@ class Transcript {
       throw new RangeError('Choose a shorter message.');
     if (this.source !== 'Telegram' && this.source !== 'Discord') {
       try {
-        return stableBody(fromMarkdown(text));
+        return stableBody(fromConversationMarkdown(text));
       } catch {
         this.warn('Some formatting or media was preserved as literal text.');
       }
@@ -171,12 +172,17 @@ function citations(metadata: Row, chat: Transcript) {
     if (!Array.isArray(source)) continue;
     for (const item of source) {
       const data = record(record(item)?.metadata) ?? record(item);
-      const url = webLink(data?.url);
-      if (!url || links.size >= 32) {
-        chat.warn('Some citations could not be imported.');
-        continue;
+      const entries = Array.isArray(data?.items) ? data.items : [data];
+      for (const entry of entries) {
+        const ref = record(entry);
+        const url = webLink(ref?.url);
+        if (!url || links.size >= 32) {
+          chat.warn('Some citations could not be imported.');
+          continue;
+        }
+        const title = label(ref?.title) ?? new URL(url).hostname;
+        links.set(url, title.slice(0, 512).replace(/[\uD800-\uDBFF]$/u, ''));
       }
-      links.set(url, (label(data?.title) ?? new URL(url).hostname).slice(0, 512));
     }
   }
   return Array.from(links, ([url, title]) => ({ url, title }));
@@ -184,7 +190,7 @@ function citations(metadata: Row, chat: Transcript) {
 
 // Walk by parent edges, independent of mapping insertion order. Invisible nodes transmit
 // ancestry only. Avoid turning two alternate answers into a single linear transcript.
-function chatGpt(root: Row, mapping: Row) {
+function chatGpt(root: Row, mapping: Row, file?: ArchiveFile) {
   const chat = new Transcript('ChatGPT', label(root.title) ?? 'ChatGPT');
   const resolved = new Map<string, string | undefined>();
   const visiting = new Set<string>();
@@ -217,26 +223,47 @@ function chatGpt(root: Row, mapping: Row) {
         (content?.content_type === 'text' || content?.content_type === 'multimodal_text')
       ) {
         const text = partsText(content.parts, chat);
-        if (text.trim()) {
+        const files = new Set<string>();
+        for (const item of Array.isArray(metadata.attachments) ? metadata.attachments : []) {
+          const id = label(record(item)?.id);
+          if (id) files.add(id);
+        }
+        for (const part of Array.isArray(content.parts) ? content.parts : []) {
+          const data = record(part);
+          if (data?.content_type === 'image_asset_pointer' || data?.content_type === 'audio_asset_pointer') {
+            const id = label(data.asset_pointer)?.match(/^(?:file-service|sediment):\/\/([^/]+)$/)?.[1];
+            if (id) files.add(id);
+          }
+        }
+        if (text.trim() || files.size) {
           const speaker: Speaker =
             role === 'user'
               ? { key: 'user', kind: 'human', displayName: 'User' }
               : { key: 'assistant', kind: 'agent', displayName: 'ChatGPT' };
           parent = chat.add({
             speaker,
-            text,
+            text: text.trim() ? text : '[Attachment]',
             parent,
             model: metadata.model_slug,
             timestamp: message.create_time,
             references: citations(metadata, chat),
           });
+          for (const id of files) file?.(parent, id);
         } else chat.warn('Empty or unsupported messages were omitted.');
-        if (Array.isArray(metadata.attachments) && metadata.attachments.length) chat.warn('Source files were omitted.');
+        if (Array.isArray(metadata.attachments) && metadata.attachments.length)
+          chat.warn('Source files are excluded from the conversation record.');
       } else if (message) chat.warn('Hidden context, tools or unsupported messages were omitted.');
       resolved.set(id, parent);
     }
   }
-  return chat.finish();
+  const result = chat.finish();
+  const current = label(root.current_node);
+  if (current) {
+    const currentId = resolved.get(current);
+    if (currentId) result.currentId = currentId;
+    else result.warnings.push('The current branch could not be identified.');
+  }
+  return result;
 }
 
 function agentTranscript(root: Row, claude: boolean, rows: unknown[]) {
@@ -286,7 +313,7 @@ function gemini(root: Row, rows: unknown[]) {
       role === 'user'
         ? { key: role, kind: 'human', displayName: 'User' }
         : { key: role, kind: 'agent', displayName: 'Gemini' };
-    chat.add({ speaker, text, parent: chat.last(), model: item.modelVersion });
+    chat.add({ speaker, text, parent: chat.last(), model: item.modelVersion, timestamp: item.time });
   }
   return chat.finish();
 }
@@ -413,7 +440,7 @@ function markdownTranscript(text: string) {
 }
 
 /** Parse one user-selected conversation. No network, filesystem or account access. */
-export function importConversation(input: string): ConversationImport {
+export function importConversation(input: string, archiveFile?: ArchiveFile): ConversationImport {
   if (input.length > 8 * 1024 * 1024 || new TextEncoder().encode(input).length > 8 * 1024 * 1024)
     throw new RangeError('Select one conversation under 8 MiB.');
   const text = input.trim();
@@ -438,7 +465,7 @@ export function importConversation(input: string): ConversationImport {
   const root = requiredRow(value);
   if (root.version === 'rezics-conversation-v1') return { conversation: parseConversation(root), warnings: [] };
   const mapping = record(root.mapping);
-  if (mapping) return chatGpt(root, mapping);
+  if (mapping) return chatGpt(root, mapping, archiveFile);
   if (Array.isArray(root.contents)) return gemini(root, root.contents);
   if (root.type === 'response_item') return codex(text);
   if (Array.isArray(root.chat_messages)) return agentTranscript(root, true, root.chat_messages);
