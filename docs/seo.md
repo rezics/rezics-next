@@ -116,9 +116,15 @@ share PNG files. A failed image request is retryable, and the link remains avail
 contains the complete public cover or a placeholder, the current localized title, disclosed author names when
 available, cover credit when supplied, REZICS, and a QR code to the localized canonical Book overview.
 
+**Create poster** requests the self-contained SVG layout with only `image/svg+xml` in `Accept` and omits
+credentials. The browser decodes the layout as an image and uses canvas to export the PNG. If local export
+fails, the dialog requests a PNG with a fresh disclosure check. Closing the dialog cancels pending requests.
+An unsuccessful disclosure check ends the attempt.
+
 `/{locale}/cards/{subjectId}.png` serves the link preview. The Book-only
 `/{locale}/cards/{subjectId}.poster.png` serves the portrait, carries `X-Robots-Tag: noindex` and stays outside
-sitemaps. Both accept GET and HEAD and read the actual anonymous `pages.read` overview once through the existing
+sitemaps. The portrait varies on `Accept` and defaults to PNG, including for ordinary browser image requests.
+Both accept GET and HEAD and read the actual anonymous `pages.read` overview once through the existing
 loader, without Terms advice, session, Realm or extra relation reads. The title and canonical slug use the
 published page's label fallback. A Book byline uses up to three current public author statements and their
 already-disclosed related labels. Request text, slug, query, cookies and validators confer no authority.
@@ -134,12 +140,12 @@ page projection or renderer returns 503. Responses use `private, no-store`, with
 returning bytes. Independent previews and copies saved by recipients can persist. No account data, private facts,
 reader state, remote URLs or undelivered author labels are included in the publicly generated images.
 
-The Worker uses Satori 0.32.0 standalone and `@resvg/resvg-wasm` 2.6.2 with compiled WASM modules. Satori 0.32.0
-predates its dynamic HarfBuzz loading path, which is rejected by workerd. The
-compiled jSquash WebP decoder and `fast-png` normalize approved cover bytes for embedding in the SVG. A local QR
+The Worker uses Satori standalone for layout. It initializes `@resvg/resvg-wasm` only for PNG responses.
+The compiled jSquash WebP decoder and `fast-png` normalize approved cover bytes for embedding in the SVG. A local QR
 encoder uses the configured `PUBLIC_ORIGIN`. The renderer selects distinct Source Serif 4 and Noto Serif SC/TC/JP/KR
 faces by script and locale and reads CJK fonts through the Worker static assets binding. It bounds titles to 240
-code points, limits font inputs to six and 16 MiB, and returns up to 4 MiB of PNG while releasing raster allocations.
+code points and limits font inputs to six and 16 MiB. An SVG layout with embedded cover and glyph outlines may
+use up to 8 MiB. Both PNG export paths enforce a 4 MiB output limit and release raster allocations.
 [Sharing research](research/seo-sharing-posters-codex.md)
 
 ## Structured data

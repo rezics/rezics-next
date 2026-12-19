@@ -88,7 +88,7 @@ export function currentShareCardResponse(request: Request): Promise<Response> {
       });
       return readShareCardPage(client, target);
     },
-    render: async (page, format) => {
+    render: async (page, format, output) => {
       const canonical =
         format === 'poster' && page.book
           ? new URL(page.book.href, validatePublicOrigin(bindings.PUBLIC_ORIGIN, request.url)).href
@@ -108,7 +108,7 @@ export function currentShareCardResponse(request: Request): Promise<Response> {
             })
           : undefined;
       const [art, cardFonts] = await Promise.all([artPromise, fonts(page, request.url)]);
-      return render(page, { format, fonts: cardFonts, art, canonical });
+      return render(page, { format, output, fonts: cardFonts, art, canonical });
     },
   });
 }

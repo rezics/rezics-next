@@ -3,6 +3,7 @@ import { locales, type Locale } from '../paraglide/runtime.js';
 
 export const shareCardSize = { width: 1200, height: 630 } as const;
 export const bookPosterSize = { width: 1080, height: 1350 } as const;
+export const shareCardPngLimit = 4 * 1024 * 1024;
 export const shareCardTitleLimit = 240;
 export const shareCardId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export type ShareCardTarget = { id: string; locale: Locale };
@@ -34,7 +35,7 @@ export function shareCardPath({ id, locale }: ShareCardTarget, format: ShareCard
   return `/${locale}/cards/${id}${format === 'poster' ? '.poster' : ''}.png`;
 }
 
-/** Locale, identity and the fixed format are the entire public input. */
+/** Only locale, identity and the fixed format select content. */
 export function shareCardTarget(request: Request): (ShareCardTarget & { format: ShareCardFormat }) | undefined {
   const match = /^\/([^/]+)\/cards\/([^/.]+)(\.poster)?\.png$/.exec(new URL(request.url).pathname);
   const locale = locales.find((locale) => locale === match?.[1]);
@@ -46,10 +47,15 @@ export function shareCardDimensions(format: ShareCardFormat) {
   return format === 'poster' ? bookPosterSize : shareCardSize;
 }
 
-export type ShareCardRenderer = (page: ShareCardPage, format: ShareCardFormat) => Promise<Uint8Array<ArrayBuffer>>;
+export type ShareCardOutput = 'image/png' | 'image/svg+xml';
+export type ShareCardRenderer = (
+  page: ShareCardPage,
+  format: ShareCardFormat,
+  output: ShareCardOutput,
+) => Promise<Uint8Array<ArrayBuffer>>;
 
 function pngDimensions(bytes: Uint8Array, format: ShareCardFormat): boolean {
-  if (bytes.byteLength < 24 || bytes.byteLength > 4 * 1024 * 1024) return false;
+  if (bytes.byteLength < 24 || bytes.byteLength > shareCardPngLimit) return false;
   if (![137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82].every((byte, i) => bytes[i] === byte))
     return false;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -77,16 +83,27 @@ export async function shareCardResponse(
   const image = shareCardTarget(request);
   if (!image) return failure(404);
   const { id, locale, format } = image;
-  if (format === 'poster') headers.set('x-robots-tag', 'noindex');
+  if (format === 'poster') {
+    headers.set('x-robots-tag', 'noindex');
+    headers.set('vary', 'Accept');
+  }
+  // Only an explicit SVG request opts into browser rasterization. Normal image Accept lists still get PNG.
+  const output =
+    format === 'poster' && request.headers.get('accept') === 'image/svg+xml' ? 'image/svg+xml' : 'image/png';
   try {
     const result = await source.read({ id, locale });
     if (result.kind !== 'ready') return failure(result.kind === 'missing' ? 404 : 503);
     if (result.page.id !== id || result.page.locale !== locale) return failure(503);
     if (format === 'poster' && (!result.page.book || result.page.book.edition)) return failure(404);
-    // HEAD still rechecks disclosure. No page, title, PNG, ETag or 304 cache survives a request.
-    const bytes = request.method === 'HEAD' ? null : await source.render(result.page, format);
-    if (bytes && !pngDimensions(bytes, format)) return failure(503);
-    headers.set('content-type', 'image/png');
+    // HEAD still rechecks disclosure. No page, title, image, ETag or 304 cache survives a request.
+    const bytes = request.method === 'HEAD' ? null : await source.render(result.page, format, output);
+    if (output === 'image/svg+xml') {
+      // Allow for the embedded cover's base64 expansion and text outlines. Never serve an active SVG document.
+      if (bytes && (!bytes.byteLength || bytes.byteLength > 8 * 1024 * 1024)) return failure(503);
+      headers.set('content-disposition', 'attachment; filename="poster.svg"');
+      headers.set('content-security-policy', "sandbox; default-src 'none'; img-src data:");
+    } else if (bytes && !pngDimensions(bytes, format)) return failure(503);
+    headers.set('content-type', output);
     return new Response(bytes, { headers });
   } catch {
     return failure(503);
