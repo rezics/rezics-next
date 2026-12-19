@@ -29,9 +29,18 @@ await fixture(
     await click(web, 'Settings');
 
     const socket = 'tcp:' + new URL(ctx.sync).port;
-    adb('reverse', '--no-rebind', socket, socket);
+    let linked = false;
+    const link = () => {
+      adb('reverse', '--no-rebind', socket, socket);
+      linked = true;
+    };
+    const unlink = () => {
+      if (linked) adb('reverse', '--remove', socket);
+      linked = false;
+    };
     const devices = await _android.devices({ port, omitDriverInstall: true });
     try {
+      link();
       const device = devices.find((d) => d.serial() === serial);
       assert.ok(device);
       const open = async () => {
@@ -72,28 +81,33 @@ await fixture(
       assert.equal(await field(dialog(phone), 'Title').inputValue(), 'Android draft');
       await click(dialog(phone), 'Save');
       await row(web, 'Android draft').waitFor();
+      await shown(phone, 'Synced');
       await shown(web, 'Synced');
       console.info('Passed · native pause and resume remasked the editor and the web peer received the draft');
 
-      const closed = once(phone, 'close');
+      const closed = once(phone, 'close', { signal: AbortSignal.timeout(20000) });
       adb('shell', 'am', 'force-stop', pkg);
       await closed;
+      unlink();
       await save(web, 'While stopped');
       await shown(web, 'Synced');
       const restarted = await open();
       await unlock(restarted);
       await row(restarted, 'Android draft').waitFor();
       await row(restarted, 'While away').waitFor();
+      await shown(restarted, 'Offline');
+      assert.equal(await row(restarted, 'While stopped').count(), 0);
+      link();
       await row(restarted, 'While stopped').waitFor();
       await shown(restarted, 'Synced');
       assert.equal(ctx.sql('SELECT count(*) FROM vault_devices'), '2');
       assert.equal(ctx.sql('SELECT count(*),count(DISTINCT device) FROM vault_commits'), '5|2');
       await click(restarted, 'Lock');
       await field(restarted, 'Master password').waitFor();
-      console.info('Passed · Android restarted locked and caught up on two web edits without pairing again');
+      console.info('Passed · Android restarted locked, opened offline and caught up without pairing again');
     } finally {
+      unlink();
       await Promise.all(devices.map((d) => d.close()));
-      adb('reverse', '--remove', socket);
     }
   },
   undefined,
