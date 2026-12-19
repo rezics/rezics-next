@@ -23,8 +23,23 @@ export const AvailableCredit: Story = {
       <PostImageGallery images={photos} href="#post" locale="en" />
       <article id="post">
         <PostImageSources locale="en" enabled>
-          {photos.map((photo) => (
-            <NativeDocumentImage key={photo.image.id} {...photo} locale="en" />
+          {photos.map(({ image, alt }) => (
+            <NativeDocumentImage
+              key={image.id}
+              image={image}
+              alt={alt}
+              occurrence={{
+                id: image.id,
+                src: image.id,
+                mediaId: image.id,
+                alt,
+                title: null,
+                width: null,
+                height: null,
+                conceal: false,
+              }}
+              locale="en"
+            />
           ))}
         </PostImageSources>
       </article>
@@ -40,12 +55,17 @@ export const AvailableCredit: Story = {
     const sources = post.getByRole('region', { name: 'Sources' });
     await expect(within(sources).getAllByRole('link')[0]).toHaveAttribute('href', image.credit.via.url);
     const second = photos[1]!;
+    await post.findByRole('button', { name: `Inspect image — ${alt}` });
     const inspect = await post.findByRole('button', { name: `Inspect image — ${second.alt}` });
-    await userEvent.click(inspect);
+    await userEvent.click(within(inspect).getByRole('img', { name: second.alt }));
     const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
     await expect(within(dialog).getByRole('img', { name: second.alt })).toBeVisible();
     await expect(dialog).toHaveTextContent(second.image.credit.rightsHolder);
     await expect(dialog).not.toHaveTextContent(image.credit.rightsHolder);
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect(await within(dialog).findByRole('img', { name: alt })).toBeVisible();
+    await expect(dialog).toHaveTextContent(image.credit.rightsHolder);
+    await expect(dialog).not.toHaveTextContent(second.image.credit.rightsHolder);
     await userEvent.keyboard('{Escape}');
     await expect(inspect).toHaveFocus();
   },

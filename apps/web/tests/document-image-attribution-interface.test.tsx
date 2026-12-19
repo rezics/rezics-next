@@ -157,9 +157,10 @@ describe('Document image attribution interface', () => {
     expect(third).not.toBe(second);
     await act(async () => third.dispatchEvent(new window.Event('load')));
     expect(host.querySelector('figure')!.getAttribute('data-state')).toBe('ready');
+    expect(host.querySelector('img')).toBe(third);
     expect(third.closest('picture')!.hidden).toBe(false);
     expect(host.contains(retry)).toBe(false);
-    expect(host.querySelector('button')?.getAttribute('aria-label')).toBe(
+    expect(third.closest('button')?.getAttribute('aria-label')).toBe(
       `${m.document_image_inspect({}, options)} — ${alt}`,
     );
     expect(host.querySelector('a')!.getAttribute('href')).toBe(viaUrl);
