@@ -335,6 +335,7 @@ export function EditorTouchBar({
           aria-label={labels.toolbar}
           aria-orientation="horizontal"
           data-slot="editor-touch-bar"
+          data-docked={docked || undefined}
           style={
             docked
               ? {

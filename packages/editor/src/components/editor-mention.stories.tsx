@@ -144,11 +144,20 @@ export const UnknownHandle: Story = {
   render: () => <unknown.Demo />,
   async play({ canvasElement }) {
     const { view, editor } = await type(canvasElement, '@nobody');
-    await waitFor(() => expect(unknown.calls).toHaveLength(1));
-    await pause(250);
+    const retry = await view.findByRole('button', { name: 'Retry lookup' });
+    expect(view.getByRole('status')).toHaveTextContent('Mention unavailable. Kept as text.');
     expect(view.queryByRole('option')).toBeNull();
     expect(editor).toHaveTextContent('@nobody');
-    expect(unknown.latest.current.doc.content?.[0]?.content?.[0]?.type).toBe('text');
+    await waitFor(() => expect(unknown.latest.current.doc.content?.[0]?.content?.[0]?.type).toBe('text'));
+    await userEvent.keyboard('{Tab}');
+    expect(retry).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(unknown.calls.map(({ handle }) => handle)).toEqual(['nobody', 'nobody']));
+    expect(editor).toHaveFocus();
+    await view.findByRole('button', { name: 'Retry lookup' });
+    await userEvent.keyboard('{Escape}');
+    expect(view.queryByRole('button', { name: 'Retry lookup' })).toBeNull();
+    expect(editor).toHaveTextContent('@nobody');
   },
 };
 const escaped = demo();

@@ -41,6 +41,8 @@ export function localizedBehaviorLabels(): BehaviorControlLabels {
     invalidFootnote: m.editor_behavior_invalid_footnote(),
     unavailableAnnotation: m.editor_behavior_unavailable_annotation(),
     blockActions: m.editor_behavior_block_actions(),
+    mentionRetry: m.editor_behavior_mention_retry(),
+    mentionUnavailable: m.editor_behavior_mention_unavailable(),
     moveBlockUp: m.editor_behavior_move_block_up(),
     moveBlockDown: m.editor_behavior_move_block_down(),
     duplicateBlock: m.editor_behavior_duplicate_block(),
