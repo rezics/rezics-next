@@ -5,7 +5,8 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { ArrowUpRight, Search } from 'lucide-react';
 import type { SavedClip } from './saved';
 import { searchTerm, type Clipping } from '@rezics/web-clipper';
-import { readPage } from './browser';
+import { useCapture } from './services';
+import type { Candidate } from './lookup';
 import { Related } from './related';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -24,75 +25,6 @@ function resource(value: string, webOrigin: string, route: 'subjects' | 'realms'
   } catch {
     return;
   }
-}
-
-interface Candidate {
-  id: string;
-  label: string;
-  details: string;
-}
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-function label(value: unknown) {
-  if (!record(value)) return;
-  const preferred = [value.en, ...Object.values(value)].find(
-    (text): text is string => typeof text === 'string' && !!text.trim(),
-  );
-  return preferred?.slice(0, 256);
-}
-
-function candidates(value: unknown): Candidate[] {
-  if (!record(value) || !Array.isArray(value.subjects) || value.subjects.length > 5 || !record(value.types))
-    throw Error('Invalid response.');
-  const seen = new Set<string>();
-  const types = value.types;
-  return value.subjects.map((item: unknown) => {
-    if (
-      !record(item) ||
-      typeof item.id !== 'string' ||
-      !uuid.test(item.id) ||
-      seen.has(item.id.toLowerCase()) ||
-      typeof item.type !== 'string'
-    )
-      throw Error('Invalid suggestion.');
-    seen.add(item.id.toLowerCase());
-    const details = [label(types[item.type])];
-    if (record(item.facts))
-      for (const facts of Object.values(item.facts)) {
-        if (!Array.isArray(facts)) continue;
-        for (const fact of facts) {
-          if (!record(fact)) continue;
-          if (fact.kind === 'time' && Number.isInteger(fact.year)) details.push(String(fact.year));
-          if (fact.kind === 'item') details.push(label(fact.labels));
-          if (fact.kind === 'code' && typeof fact.value === 'string') details.push(fact.value.slice(0, 120));
-        }
-      }
-    return {
-      id: item.id.toLowerCase(),
-      label: label(item.labels) ?? 'Untitled Subject',
-      details: details.filter(Boolean).slice(0, 4).join(' · '),
-    };
-  });
-}
-
-async function search(web: URL, query: string, signal: AbortSignal) {
-  const permission = { origins: [web.protocol + '//' + web.hostname + '/*'] };
-  const allowed = await chrome.permissions.request(permission);
-  if (!allowed) return null;
-  signal.throwIfAborted();
-  const url = new URL('/api/search/suggestions', web);
-  url.search = new URLSearchParams({ locale: 'en', q: query, limit: '5' }).toString();
-  const response = await fetch(url, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
-    cache: 'no-store',
-    redirect: 'error',
-    referrerPolicy: 'no-referrer',
-    credentials: 'omit',
-  });
-  if (!response.ok) throw Error('Lookup unavailable.');
-  const result = candidates(await response.json());
-  return (await chrome.permissions.contains(permission)) ? result : null;
 }
 
 export function Open({ href, children }: { href: string; children: string }) {
@@ -171,6 +103,7 @@ export function Subjects({
   clip?: SavedClip;
   setId?: (id: string) => void;
 }) {
+  const { readPage, search } = useCapture();
   const [query, setQuery] = useState<string>();
   const [input, setInput] = useState(() => (clip ? (resource(clip.url, webOrigin, 'subjects') ?? '') : ''));
   const [selected, select] = useState('');

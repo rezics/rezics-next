@@ -1,9 +1,13 @@
 import { useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { listSaved, type Summary } from '../library-store';
-import { getClip, listClips, type Entry, type SavedClip } from './saved';
+import { useConversations } from '../conversation-services';
+import type { Summary } from '../library-store';
+import type { Entry, SavedClip } from './saved';
+import { useCapture } from './services';
 
 export function Related({ term }: { term: string }) {
+  const { listSaved } = useConversations();
+  const { getClip, listClips } = useCapture();
   const [rows, show] = useState<{ clips: Entry[]; chats: Summary[]; more: boolean }>();
   const [clip, select] = useState<SavedClip>();
   const [error, fail] = useState('');
@@ -38,12 +42,7 @@ export function Related({ term }: { term: string }) {
             {rows.more && ' · Showing up to 20 of each. Narrow your search to see more.'}
           </p>
           {rows.chats.map((item) => (
-            <a
-              key={item.id}
-              href={chrome.runtime.getURL('index.html?workspace#saved=' + item.id)}
-              target="_blank"
-              rel="noreferrer"
-            >
+            <a key={item.id} href={'./index.html?workspace#saved=' + item.id} target="_blank" rel="noreferrer">
               {item.title} · {item.source} ↗
             </a>
           ))}

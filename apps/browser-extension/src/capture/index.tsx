@@ -4,15 +4,20 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Bookmark, ChevronRight, FileText, RefreshCw, Search } from 'lucide-react';
 import { Choice } from '../controls';
-import { readPage } from './browser';
+import { useCapture } from './services';
 import { Editor } from './editor';
-import { draft, getClip, listClips, type SavedClip } from './saved';
+import { draft, type SavedClip } from './saved';
 import { Subjects } from './subjects';
 import { Templates } from './templates';
 import './styles.css';
 
 type View = 'new' | 'saved' | 'subjects';
-type Props = { webOrigin: string; initialAction?: CaptureMode | 'saved'; tabId?: number };
+type Props = {
+  webOrigin: string;
+  initialAction?: CaptureMode | 'saved' | 'subjects';
+  initialClip?: SavedClip;
+  tabId?: number;
+};
 
 const modes: Record<CaptureMode, string> = {
   selection: 'Selected passage',
@@ -21,10 +26,12 @@ const modes: Record<CaptureMode, string> = {
   template: 'Site template',
 };
 
-export function Capture({ webOrigin, initialAction, tabId }: Props) {
-  const [view, show] = useState<View>(initialAction === 'saved' ? 'saved' : 'new');
-  const [mode, setMode] = useState<CaptureMode>(initialAction && initialAction !== 'saved' ? initialAction : 'article');
-  const [current, open] = useState<SavedClip>();
+export function Capture({ webOrigin, initialAction = 'article', initialClip, tabId }: Props) {
+  const { readPage } = useCapture();
+  const destination = initialAction === 'saved' || initialAction === 'subjects';
+  const [view, show] = useState<View>(destination ? initialAction : 'new');
+  const [mode, setMode] = useState<CaptureMode>(destination ? 'article' : initialAction);
+  const [current, open] = useState<SavedClip | undefined>(initialClip);
   const [error, fail] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -121,6 +128,7 @@ export function Capture({ webOrigin, initialAction, tabId }: Props) {
 }
 
 function Saved({ open }: { open: (item: SavedClip) => void }) {
+  const { listClips, getClip } = useCapture();
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [version, refresh] = useState(0);
@@ -141,7 +149,7 @@ function Saved({ open }: { open: (item: SavedClip) => void }) {
     return () => {
       active = false;
     };
-  }, [query, start, version]);
+  }, [listClips, query, start, version]);
   return (
     <section className="stack">
       <div className="row justify-between">

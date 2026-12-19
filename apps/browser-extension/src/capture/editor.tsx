@@ -5,12 +5,14 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowLeft, Copy, Download, LocateFixed, Save, Share2, Trash2 } from 'lucide-react';
 import { Check } from '../controls';
-import { download } from '../files';
-import { locate } from './browser';
-import { updateClip, type SavedClip } from './saved';
+import { useConversations } from '../conversation-services';
+import { useCapture } from './services';
+import type { SavedClip } from './saved';
 import { Subjects, Open } from './subjects';
 
 export function Editor({ initial, webOrigin, close }: { initial: SavedClip; webOrigin: string; close: () => void }) {
+  const { copy: copyText, download } = useConversations();
+  const { updateClip, locate, share } = useCapture();
   const [value, set] = useState(initial);
   const [dirty, edit] = useState(!value.revision);
   const [include, includeNote] = useState(false);
@@ -47,7 +49,7 @@ export function Editor({ initial, webOrigin, close }: { initial: SavedClip; webO
   function copy(text: string) {
     void run(async () => {
       try {
-        await navigator.clipboard.writeText(text);
+        await copyText(text);
       } catch {
         throw Error('Clipboard unavailable. Select the Markdown preview to copy it.');
       }
@@ -208,14 +210,14 @@ export function Editor({ initial, webOrigin, close }: { initial: SavedClip; webO
             <Copy aria-hidden />
             Copy Markdown
           </Button>
-          {typeof navigator.share === 'function' && (
+          {share && (
             <Button
               variant="outline"
               size="sm"
               onClick={() =>
                 void run(async () => {
                   try {
-                    await navigator.share({ title: value.title, text: output });
+                    await share({ title: value.title, text: output });
                   } catch (error) {
                     if (error instanceof DOMException && error.name === 'AbortError') return 'Share cancelled.';
                     throw Error('Sharing unavailable. Copy Markdown instead.');

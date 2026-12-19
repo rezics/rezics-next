@@ -1,0 +1,97 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
+import { Website } from './website';
+
+const meta = {
+  title: 'Website integration/Web clipper',
+  component: Website,
+  args: { visit: 'passage' },
+  render: (args) => <Website key={args.visit} {...args} />,
+  argTypes: { visit: { control: false } },
+  parameters: {
+    docs: {
+      description: {
+        component:
+          'Synthetic pages and public records exercise Connect without visiting Wikipedia, Steam or REZICS. The page and panel share a temporary selection. Try selecting a different sentence, editing a note or picking a template field.',
+      },
+    },
+  },
+} satisfies Meta<typeof Website>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const WikipediaPassage: Story = { name: 'Wikipedia passage' };
+
+export const SiteTemplate: Story = {
+  args: { visit: 'template' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The saved template captures this article. Import template JSON loads a second template that selects only its lead paragraph.',
+      },
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    const option = await canvas.findByRole('option', { name: /^Coastal geography/ });
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: /^Site template/ }), option);
+  },
+};
+
+export const SteamEditions: Story = {
+  name: 'Steam editions',
+  args: { visit: 'steam' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Use this page' }));
+    await expect(canvas.getByRole('searchbox', { name: 'Subject search' })).toHaveValue('9316512');
+    await userEvent.click(canvas.getByRole('button', { name: 'Use title' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Look up' }));
+    const game = await canvas.findByRole('link', { name: /Breakwater Studio/ });
+    game.scrollIntoView({ block: 'nearest' });
+  },
+};
+
+export const PublicDiscussion: Story = {
+  args: { visit: 'discussion' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByText(/^Open linked Subject/));
+    await userEvent.click(canvas.getByText('Discuss this Subject'));
+    await userEvent.click(canvas.getByRole('button', { name: 'Read public discussions' }));
+    const passage = await canvas.findByRole('button', { name: 'Find quoted passage' });
+    passage.scrollIntoView({ block: 'center' });
+  },
+};
+
+export const AccessDenied: Story = {
+  args: { visit: 'denied' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The first request for site access was declined. Choose Look up again to allow the request for this example.',
+      },
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Use this page' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Look up' }));
+    const notice = await canvas.findByText(/^Site access is off/);
+    notice.scrollIntoView({ block: 'nearest' });
+  },
+};
+
+export const ChangedPassage: Story = {
+  args: { visit: 'changed' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Find passage' }));
+    await canvas.findByText(/passage has changed/);
+  },
+};
+
+export const MissingSelection: Story = {
+  args: { visit: 'missing' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Preview clip' }));
+    await canvas.findByText('Select a passage in the page body first.');
+  },
+};

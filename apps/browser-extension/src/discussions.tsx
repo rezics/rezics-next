@@ -1,37 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { locate } from './capture/browser';
+import { useCapture } from './capture/services';
+import type { DiscussionPage } from './capture/lookup';
 import { CopyText } from './research';
 import type { SavedClip } from './capture/saved';
-
-type Page = { entries: { id: string; title: string | null; summary: string }[]; next: string | null };
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-function admitted(page: unknown, subject: string, place: string): page is Page {
-  if (
-    !page ||
-    typeof page !== 'object' ||
-    !('subject' in page) ||
-    page.subject !== subject ||
-    !('place' in page) ||
-    page.place !== place ||
-    !('next' in page) ||
-    !(page.next === null || (typeof page.next === 'string' && page.next.length > 0 && page.next.length <= 4096)) ||
-    !('entries' in page) ||
-    !Array.isArray(page.entries) ||
-    page.entries.length > 20
-  )
-    return false;
-  return page.entries.every(
-    (x) =>
-      x &&
-      typeof x.id === 'string' &&
-      uuid.test(x.id) &&
-      (x.title === null || (typeof x.title === 'string' && x.title.length <= 4096)) &&
-      typeof x.summary === 'string' &&
-      x.summary.length <= 280,
-  );
-}
 
 // Only a complete short quotation and the exact canonical source can offer a page action.
 export function passage(summary: string, source: string) {
@@ -49,7 +22,8 @@ export function Discussions({
   place: string;
   clip?: SavedClip;
 }) {
-  const [page, set] = useState<Page>();
+  const { locate, listDiscussions } = useCapture();
+  const [page, set] = useState<DiscussionPage>();
   const [busy, wait] = useState(false);
   const [status, say] = useState('');
   const active = useRef<AbortController | null>(null);
@@ -58,28 +32,14 @@ export function Discussions({
   const excerpt = quote ? '“' + quote + '” · ' + clip?.url + ' · ' : undefined;
   const share = excerpt && excerpt.length < 276 ? excerpt + 'My reading' : undefined;
   async function read(cursor?: string) {
-    const origin = new URL(web);
-    const permission = { origins: [origin.protocol + '//' + origin.hostname + '/*'] };
     const control = new AbortController();
     active.current = control;
     wait(true);
     say('');
     set(undefined);
     try {
-      if (!(await chrome.permissions.request(permission))) throw new Error();
-      const url = new URL('/api/connect/discussions', web);
-      url.search = new URLSearchParams({ subject, place, ...(cursor ? { cursor } : {}) }).toString();
-      const response = await fetch(url, {
-        credentials: 'omit',
-        redirect: 'error',
-        referrerPolicy: 'no-referrer',
-        cache: 'no-store',
-        signal: AbortSignal.any([control.signal, AbortSignal.timeout(12000)]),
-      });
-      if (response.status === 409) return say('This page expired. Load the first page again.');
-      if (!response.ok) throw new Error();
-      const data: unknown = await response.json();
-      if (!admitted(data, subject, place) || !(await chrome.permissions.contains(permission))) throw new Error();
+      const data = await listDiscussions(new URL(web), subject, place, cursor, control.signal);
+      if (data === 'expired') return say('This page expired. Load the first page again.');
       set(data);
     } catch {
       say('Could not read this public discussion page. Check access or open the Subject.');
