@@ -1,4 +1,13 @@
-import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import { Check, Copy, Eye, EyeOff, Vault } from 'lucide-react';
 import { text } from './messages';
 import type { Client } from '@rezics/vault';
@@ -15,6 +24,19 @@ export function useClient() {
 }
 
 export { kinds, statuses } from './messages';
+
+export function observeLifecycle(signal: AbortSignal, suspend: () => void, resume?: () => void) {
+  const visible = () => (document.hidden ? suspend() : resume?.());
+  window.addEventListener('vault:suspend', suspend, { signal });
+  window.addEventListener('vault:resume', visible, { signal });
+  window.addEventListener('pagehide', suspend, { signal });
+  window.addEventListener('pageshow', visible, { signal });
+  window.addEventListener('focus', visible, { signal });
+  document.addEventListener('visibilitychange', visible, { signal });
+  document.addEventListener('freeze', suspend, { signal });
+  document.addEventListener('resume', visible, { signal });
+  if (document.hidden || document.documentElement.hasAttribute('data-vault-covered')) suspend();
+}
 
 const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
 export const date = (iso: string) => dates.format(new Date(iso));
@@ -127,18 +149,25 @@ export function CopyButton({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function Value({ label, value, secret = false }: { label: string; value: string; secret?: boolean }) {
+export function useReveal() {
   const [shown, setShown] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!shown) return;
     const hide = () => setShown(false);
     const timer = setTimeout(hide, 30000);
-    window.addEventListener('blur', hide);
+    const listeners = new AbortController();
+    window.addEventListener('blur', hide, { signal: listeners.signal });
+    observeLifecycle(listeners.signal, hide);
     return () => {
       clearTimeout(timer);
-      window.removeEventListener('blur', hide);
+      listeners.abort();
     };
   }, [shown]);
+  return [shown, setShown] as const;
+}
+
+export function Value({ label, value, secret = false }: { label: string; value: string; secret?: boolean }) {
+  const [shown, setShown] = useReveal();
   const action = shown ? text.hide(label) : text.show(label);
   return (
     <div className="flex min-w-0 items-center gap-2">
