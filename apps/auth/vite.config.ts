@@ -5,11 +5,19 @@ import { cloudflare, getLocalWorkerdCompatibilityDate } from '@cloudflare/vite-p
 import tailwindcss from '@tailwindcss/vite';
 import { messageImports } from '../web/scripts/message-imports.ts';
 import { viteNonceMarker } from './src/security/headers.ts';
+import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createWorkerPersistence } from '../../scripts/worker-persistence.ts';
 
 const appRoot = dirname(fileURLToPath(import.meta.url));
+// Ship the standalone public example as text, without executing the server or bundling its dependencies.
+const reader = resolve(appRoot, '../../examples/connect');
+const readerSample = {
+  href: 'data:text/plain;charset=utf-8,' + encodeURIComponent(readFileSync(resolve(reader, 'server.ts'), 'utf8')),
+  version: JSON.parse(readFileSync(resolve(reader, 'package.json'), 'utf8')).dependencies['openid-client'],
+};
+
 const generatedMessages = normalizePath(resolve(appRoot, 'src/paraglide'));
 
 export default defineConfig(async (context) => {
@@ -53,6 +61,7 @@ export default defineConfig(async (context) => {
     },
     define: {
       'import.meta.env.PUBLIC_ORIGIN': JSON.stringify(process.env.PUBLIC_ORIGIN ?? 'https://rezics.com'),
+      __CONNECT_READER__: JSON.stringify(readerSample),
       __AUTH_ORIGIN__: JSON.stringify(command === 'serve' ? (process.env.AUTH_ORIGIN ?? '') : ''),
       __AUTH_TEST_PAGE_ORIGIN__: JSON.stringify(testServe ? (process.env.REZICS_AUTH_TEST_PAGE_ORIGIN ?? '') : ''),
     },
