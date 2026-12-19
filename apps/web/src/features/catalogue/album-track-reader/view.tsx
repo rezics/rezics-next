@@ -322,7 +322,6 @@ export function AlbumTrackWindow({
               <span lang={type?.lang ?? undefined}>{type?.text || summary.type}</span>
             </p>
           </div>
-          <p className="text-sm text-muted-foreground">{m.album_tracks_return({}, o)}</p>
         </div>
         {selected.statement ? (
           <div className="space-y-3">
@@ -476,6 +475,11 @@ export function AlbumTrackWindow({
                 <li key={key} data-slot="album-track-row" className="min-w-0">
                   <MusicListingRow
                     kind="album"
+                    href={contextHref(
+                      subjectHref({ id: row.summary.id, label: row.summary.label?.value ?? '' }, locale).href,
+                      realm,
+                    )}
+                    onNavigate={returnFocus}
                     row={row}
                     page={page}
                     locale={locale}

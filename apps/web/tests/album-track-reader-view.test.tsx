@@ -98,6 +98,9 @@ test('native rows open one exact membership inspection and accepted navigation c
         row.summary!.label!.value,
       );
     }
+    const firstTitle = rowButtons[0]?.closest('li')?.querySelector('a');
+    expect(firstTitle?.target).toBe('_blank');
+    expect(firstTitle?.href).toContain(initial.rows[0]!.summary!.id);
     const repeated = initial.rows.filter((row) => row.summary?.id === exampleRecording);
     expect(repeated.length).toBe(2);
     const firstIndex = initial.rows.indexOf(repeated[0]!);

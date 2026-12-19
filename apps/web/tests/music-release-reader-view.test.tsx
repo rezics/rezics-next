@@ -136,7 +136,8 @@ test('select one repeated occurrence, inspect its evidence and return, retry Nex
       ),
     ).toEqual(['1', '3']);
     expect(rows[1]?.textContent).not.toContain(original.id);
-    expect(rows[1]?.querySelector('details, a')).toBeNull();
+    const direct = rows[1]?.querySelector('a');
+    expect(direct?.target).toBe('_blank');
     await mounted.select(1);
     expect(rows[1]?.querySelector('[data-slot="music-release-inspection"]')).not.toBeNull();
     const inspection = () => mounted.host.querySelector<HTMLElement>('[data-slot="music-release-inspection"]')!;
@@ -159,6 +160,7 @@ test('select one repeated occurrence, inspect its evidence and return, retry Nex
     const correction = Array.from(inspection().querySelectorAll('a')).find(
       (node) => node.textContent === m.album_tracks_correction(),
     )!;
+    expect(direct?.href).toBe(target.href);
     const targetUrl = new URL(target.href);
     expect(targetUrl.pathname).toBe(`/en/subjects/${recordingId}/harbour`);
     expect(targetUrl.searchParams.get('context')).toBe(musicAddress.context);

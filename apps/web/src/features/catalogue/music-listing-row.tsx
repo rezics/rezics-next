@@ -1,5 +1,5 @@
 import { cn } from '@rezics/ui/utils';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, ExternalLink } from 'lucide-react';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { DisclosureLabels } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -22,6 +22,8 @@ export function MusicListingRow({
   expanded,
   inspectionId,
   busy,
+  href,
+  onNavigate,
   onInspect,
   onClose,
   children,
@@ -37,6 +39,8 @@ export function MusicListingRow({
   expanded: boolean;
   inspectionId: string;
   busy: boolean;
+  href: string | undefined;
+  onNavigate: (event: MouseEvent<HTMLAnchorElement>) => void;
   onInspect: (event: MouseEvent<HTMLButtonElement>) => void;
   onClose: () => void;
   children: ReactNode;
@@ -67,8 +71,8 @@ export function MusicListingRow({
         className={cn(
           'grid min-w-0 items-center gap-x-3 sm:gap-x-4',
           positions.length
-            ? 'grid-cols-[minmax(0,2.25rem)_minmax(0,1fr)_fit-content(38%)]'
-            : 'grid-cols-[minmax(0,1fr)_fit-content(38%)]',
+            ? 'grid-cols-[2.25rem_minmax(0,1fr)] sm:grid-cols-[2.25rem_minmax(0,1fr)_fit-content(38%)]'
+            : 'grid-cols-1 sm:grid-cols-[minmax(0,1fr)_fit-content(38%)]',
         )}
       >
         <div id={description} className="contents">
@@ -83,9 +87,21 @@ export function MusicListingRow({
             </div>
           )}
           <div className="min-w-0 py-1">
-            <p className="font-medium leading-snug" lang={summary?.label?.language}>
-              {title}
-            </p>
+            {href && summary?.label?.value.trim() ? (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener"
+                onClick={onNavigate}
+                className="ui-touch-target inline-flex max-w-full items-center gap-1.5 font-medium leading-snug underline-offset-4 hover:underline"
+              >
+                <span lang={summary.label.language} className="min-w-0">{title}</span>
+                <ExternalLink aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="sr-only">{m.catalogue_context_new_tab({}, o)}</span>
+              </a>
+            ) : (
+              <p className="font-medium leading-snug" lang={summary?.label?.language}>{title}</p>
+            )}
             <div className="mt-0.5 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
               {kind === 'album' && type?.text && type.text !== summary?.type && (
                 <span lang={type.lang ?? undefined}>{type.text}</span>
@@ -105,7 +121,10 @@ export function MusicListingRow({
           type="button"
           data-slot={kind === 'album' ? 'album-track-inspect' : 'music-release-inspect'}
           variant={expanded ? 'secondary' : 'ghost'}
-          className="ui-control min-w-0 justify-self-end gap-1 px-1 text-start text-sm text-muted-foreground sm:px-2"
+          className={cn(
+            'ui-control min-w-0 justify-self-start gap-1 px-1 text-start text-sm text-muted-foreground sm:justify-self-end sm:px-2',
+            positions.length > 0 && 'max-sm:col-start-2',
+          )}
           disabled={busy}
           aria-label={`${expanded ? m.candidate_close({}, o) : inspect}: ${title}`}
           aria-describedby={description}
