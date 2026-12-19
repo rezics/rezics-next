@@ -14,6 +14,12 @@ const pkg = 'app.rezics.vault';
 const adb = (...args) =>
   execFileSync('adb', ['-P', String(port), '-s', serial, ...args], { encoding: 'utf8', timeout: 30000 }).trim();
 assert.equal(adb('shell', 'getprop', 'ro.kernel.qemu'), '1');
+const api = Number(adb('shell', 'getprop', 'ro.build.version.sdk'));
+const flags = adb('shell', 'dumpsys', 'package', pkg)
+  .match(/^\s*flags=\[([^\]]+)\]/m)?.[1]
+  ?.split(/\s+/);
+assert.ok(flags?.includes('DEBUGGABLE'), 'Install the debug APK in the disposable emulator.');
+assert.ok(!flags.includes('ALLOW_BACKUP'), 'A system backup could copy the paired device identity.');
 const launch = () => adb('shell', 'am', 'start', '-W', '-n', pkg + '/.MainActivity');
 const row = (page, name) => page.getByRole('button', { name: new RegExp(name) });
 
@@ -83,6 +89,17 @@ await fixture(
         await save(web, 'Desktop revision', 'Edit');
         await save(web, 'While away');
         await shown(web, 'Synced');
+        // Android 15's reference emulator reports the actual task snapshot that
+        // Overview retained. Checking the DOM cover alone misses early capture.
+        if (api === 35) {
+          const snapshot = adb('shell', 'dumpsys', 'window')
+            .split('\n')
+            .find(
+              (line) => line.includes('snapshot=TaskSnapshot{') && line.includes('mTopActivityComponent=' + pkg + '/'),
+            );
+          assert.ok(snapshot?.includes('mIsRealSnapshot=false'), 'Overview must use a placeholder for the editor.');
+          console.info('Passed · Android Overview retained a placeholder while the editor was suspended');
+        }
       } finally {
         launch();
       }
