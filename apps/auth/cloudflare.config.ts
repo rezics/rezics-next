@@ -3,6 +3,8 @@ const pageRoutes = [
   '/signup',
   '/consent',
   '/device',
+  '/developers',
+  '/connect/authorize',
   '/recovery',
   '/privacy-contact',
   '/security',

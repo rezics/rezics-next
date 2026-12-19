@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
-import { exportJWK, generateKeyPair } from 'jose';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createLocalJWKSet, exportJWK, generateKeyPair, jwtVerify } from 'jose';
 import { Pool } from 'pg';
 import { testDatabase } from '../scripts/database.ts';
 import { createAuthService, type AccessAccount, type AuthService } from '../src/index.ts';
@@ -291,4 +291,87 @@ test('native session account epoch consent fence and origin denial or unavailabl
       [person, web],
     );
   }
+});
+
+test('a reviewed app signs in with a pairwise subject and disconnects without retiring other sessions', async () => {
+  const post = (path: string, body: object, session = cookie) =>
+    service.handler(
+      new Request(issuer + path, { method: 'POST', headers: headers(session), body: JSON.stringify(body) }),
+    );
+  const redirect_uri = 'https://reader.example.test/callback';
+  const registration = { account_id: person, action: 'create', platform: 'web', name: 'Lumi Reader', redirect_uri };
+  expect((await post('/developer/apps', registration, otherCookie)).status).toBe(409);
+  const created = await post('/developer/apps', registration);
+  expect(created.status).toBe(200);
+  const app = (await created.json()).apps[0];
+  expect(app.status).toBe('testing');
+  const { client_id } = app;
+  const code_verifier = randomBytes(32).toString('base64url');
+  const state = randomBytes(24).toString('base64url');
+  const nonce = randomBytes(24).toString('base64url');
+  const query = new URLSearchParams({
+    client_id,
+    response_type: 'code',
+    scope: 'openid',
+    redirect_uri,
+    code_challenge_method: 'S256',
+    code_challenge: createHash('sha256').update(code_verifier).digest('base64url'),
+    state,
+    nonce,
+  }).toString();
+  expect((await post('/connect/review', { query }, otherCookie)).status).toBe(403);
+  expect((await post('/connect/review', { query: query + '&scope=openid' })).status).toBe(400);
+  expect((await post('/developer/apps', { action: 'submit', account_id: person, client_id })).status).toBe(200);
+  const queue = await service.internal.developerReviewQueue();
+  expect(queue.apps).toContainEqual({ ...app, owner: person, status: 'submitted' });
+  await service.internal.reviewDeveloperApp({ ...app, owner: person, decision: 'publish' });
+  expect((await service.internal.developerReviewQueue()).apps).toEqual([]);
+  const review = await (await post('/connect/review', { query }, otherCookie)).json();
+  const decision = { query, review: review.review, until: review.until, allow: true };
+  expect((await post('/connect/decision', decision)).status).toBe(409);
+  const refused = await post('/connect/decision', { ...decision, allow: false }, otherCookie);
+  const declined = new URL((await refused.json()).redirect);
+  expect(declined.searchParams.get('error')).toBe('access_denied');
+  expect(declined.searchParams.has('code')).toBe(false);
+  const approved = await post('/connect/decision', decision, otherCookie);
+  expect(approved.status).toBe(200);
+  const target = new URL((await approved.json()).redirect);
+  expect(target.searchParams.get('state')).toBe(state);
+  const code = target.searchParams.get('code')!;
+  const redeem = (uri: string) =>
+    service.handler(
+      new Request(issuer + '/connect/token', {
+        method: 'POST',
+        body: new URLSearchParams({
+          code,
+          grant_type: 'authorization_code',
+          code_verifier,
+          client_id,
+          redirect_uri: uri,
+        }),
+      }),
+    );
+  expect((await redeem(redirect_uri + '/other')).status).toBe(400);
+  const tokens = await redeem(redirect_uri);
+  expect(tokens.status).toBe(200);
+  const { access_token, id_token } = await tokens.json();
+  expect((await redeem(redirect_uri)).status).toBe(400);
+  const jwks = await (await request('/.well-known/jwks.json')).json();
+  const { payload } = await jwtVerify(id_token, createLocalJWKSet(jwks), {
+    issuer: issuer + '/connect',
+    audience: client_id,
+    algorithms: ['ES256'],
+  });
+  expect(payload.nonce).toBe(nonce);
+  expect(payload.sub).toBeTruthy();
+  expect(payload.sub).not.toBe(other);
+  expect(payload.email).toBeUndefined();
+  const info = () => request('/connect/userinfo', '', { authorization: 'Bearer ' + access_token });
+  expect(await (await info()).json()).toEqual({ sub: payload.sub });
+  expect((await post('/consent', { client_id, scope: [] }, otherCookie)).status).toBe(200);
+  expect((await info()).status).toBe(401);
+  expect((await request('/session', otherCookie)).status).toBe(200);
+  expect((await post('/connect/decision', decision, otherCookie)).status).toBe(409);
+  expect((await post('/developer/apps', { action: 'retire', account_id: person, client_id })).status).toBe(200);
+  expect((await post('/connect/review', { query }, otherCookie)).status).toBe(403);
 });

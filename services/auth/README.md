@@ -3864,3 +3864,55 @@ bindings keep the R2 binding. Media configuration does not expand session or con
 
 The ordinary host constructs its service through the internal service factory. The package entry point only
 re-exports that factory; deployment composition does not feed back through the package entry point.
+
+## Developer clients and Sign in with REZICS
+
+[Product behavior](../../docs/accounts.md#sign-in-with-rezics) · [Console](../../apps/auth/developers.md) ·
+[Reader example](../../examples/connect/README.md)
+
+The Connect issuer is the configured Auth origin followed by `/connect`. Discover it at
+`/connect/.well-known/openid-configuration`. The website issuer, its confidential client, the native
+Device flow and Kernel API audience are separate. Connect shares the existing signing lifecycle and public
+`/.well-known/jwks.json`. Use [OpenID Connect code flow](https://openid.net/specs/openid-connect-core-1_0.html#CodeFlowAuth)
+and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with the following supported profile.
+
+- A human signed in interactively through a first-party client uses the same-origin JSON
+  `POST /developer/apps`. Send `{action:"list"}`, or bind a mutation to the returned `account_id`.
+  Creation takes `action:"create"`, `name`, `platform`, `redirect_uri` and optionally the owner's existing
+  `app_id`. Submission and retirement take `action:"submit"` or `action:"retire"` and `client_id`.
+  Each successful response contains the current account and its bounded `apps` list. Serialize changes on
+  the owner and the selected client. A lost response requires a fresh list before another decision.
+- Before publication, a trusted operator checks the publisher, application name, control of the complete
+  callback origin and path, privacy notice and support contact. Reject misleading branding, borrowed
+  domains, endpoints that forward arbitrary destinations or callbacks containing personal data.
+  `service.internal.developerReviewQueue(after?)` pages 20 submitted clients with a one-row lookahead.
+  Pass the exact reviewed owner, app, client, platform, name and URI to
+  `service.internal.reviewDeveloperApp({...row, decision:'publish'})`. Reject to return a client to testing
+  or suspend a published client permanently. These are trusted in-process operations. No public request
+  can review or self-publish a client. No credential, secret, email or contact field is accepted at registration.
+- Start `GET /connect/authorize` with `client_id`, the exact registered `redirect_uri`, `scope=openid`,
+  `response_type=code`, fresh random base64url `state` and `nonce` (22–128 characters each),
+  `code_challenge_method=S256` and the base64url SHA-256 challenge. Auth Pages owns this document.
+  Browser review and decision POSTs require the issuer origin, cookie and JSON. Review binds the exact
+  account, session, epoch, request, application status and consent revision for five minutes. The browser
+  verifies the callback against that review. Decline returns `error=access_denied`. Both returns bind
+  the original state and issuer. Invalid requests have no external return.
+- Exchange the code within 60 seconds via form POST to `/connect/token` with `client_id`, `code`,
+  `redirect_uri`, `grant_type=authorization_code` and `code_verifier`. Verify the signed ES256 ID token,
+  issuer, audience, expiration and nonce. The access token works only for `GET /connect/userinfo`
+  with a Bearer header. Check its subject against the ID token. Both lifetimes are five minutes. There is
+  no refresh token. Keep the persistent Auth secret stable. It derives isolated keys for review, opaque
+  code and UserInfo envelopes and pairwise subjects. Changing it changes those subject identifiers.
+- Only the newest code for a user and client is outstanding. Its digest lives on the exact native consent
+  row and is consumed once under the issuance and consent locks. The encrypted envelope carries the
+  reviewed session and revision. Neither consent nor the code grants a Kernel action. Security sends the
+  existing empty replacement to disconnect. The native consent writer changes revision and clears the
+  code digest without changing other login sessions. Every UserInfo read and exchange requires the same
+  revision, live source session, active actors and admitted client. A separate site's local session can
+  outlive the connection. Never log codes, callback queries, cookies, tokens or decision bodies.
+
+Registration and ownership use the existing Auth client, coverage, user and native erasure lifecycle.
+The console returns at most 32 clients per owner, including retired clients. The shared contract bounds
+names, callbacks and platform names. Protocol reads use fixed client, consent, user and session keys.
+Browser reads use one request per review, plus one per deliberate action. Transport budgets use the same
+trusted peer and global counters as device enrollment. A retry never bypasses the current session check.

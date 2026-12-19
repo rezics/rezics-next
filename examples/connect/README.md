@@ -1,0 +1,24 @@
+# Sign in to a local reader with REZICS
+
+Use an Auth deployment that includes [Developer console](../../apps/auth/developers.md) and Connect.
+This standalone Bun server demonstrates a public client using OpenID Connect discovery, authorization code
+with S256 PKCE, signed ID token verification and a UserInfo subject check. No account API token is issued.
+
+1. Sign in to Auth and visit `/developers`. Create **Reader**, select **Web**, and register
+   `http://127.0.0.1:4317/return`. Copy its client ID. Keep the same owner signed in for testing.
+2. From this directory run the commands below. Set `REZICS_ISSUER` to the exact Auth origin followed by
+   `/connect` for a development deployment. The default is `https://auth.rezics.com/connect`.
+3. Open the printed address, choose **Continue with REZICS**, check the destination and approve.
+   Repeat and decline to see the alternate return. In Auth, open **Security** and remove the Reader connection.
+   A new visit asks for permission again.
+
+```sh
+bun install
+REZICS_CLIENT_ID='app-…' bun server.ts
+```
+
+The callback requires the same browser and expires after five minutes. Only the latest attempt in that browser
+can complete. This local demo binds to IPv4 loopback, holds attempts in memory and creates no persistent user
+records. For deployment, use a separate reviewed HTTPS callback, secure cookies and a shared one-use attempt
+store. Exclude callback URLs, cookies, codes and token bodies from logs. Treat the verified issuer and subject
+together as the account key. Disconnecting REZICS cannot delete a separate service's existing records.

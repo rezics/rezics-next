@@ -1,3 +1,4 @@
+import { developerReturn } from '@rezics/auth-contract';
 export type SignInPageViewer = { kind: 'signed-out' } | { kind: 'signed-in'; account_id: string; email: string | null };
 
 export type SignInPage = {
@@ -57,5 +58,5 @@ export function signInPage(query: string, origin: string, viewer: SignInPageView
 }
 
 function localReturnPath(returnTo: string): string {
-  return stepUpReturnPaths.find((path) => path === returnTo) ?? defaultReturnPath;
+  return developerReturn(returnTo) ?? stepUpReturnPaths.find((path) => path === returnTo) ?? defaultReturnPath;
 }

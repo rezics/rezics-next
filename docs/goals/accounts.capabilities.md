@@ -4,6 +4,23 @@ This manifest maps the accounts capabilities to native acceptance; product docum
 
 Decision: capability rows record source-backed native coverage and its evidence limits; source presence alone does not claim execution, release, promotion or browser qualification. It covers [Agents and public profiles](../scope.md), [Follows](../scope.md), [Accounts, authentication, preferences and deletion](../scope.md), [Realms and Spaces (membership and Access)](../scope.md), [Notifications (preferences)](../scope.md), and [platform gates](../scope.md).
 
+## Account centre and developer connections
+
+Accounts owns Auth, Connect and security acceptance. Web owns personal export acceptance. These are
+development source changes. No integrated browser, native database or release evidence is claimed here.
+
+- Start at Account on desktop and phone. Follow each security link through the complete, unavailable and
+  truncated states. Review a real session and disconnect a sign-in client. Check that the browser stays
+  signed in and the client loses UserInfo access. The [inventory case](../../services/auth/test/security-inventory.test.ts)
+  exercises the native owner, reviewer, visitor, consent and exchange boundaries.
+- In [Developer console](../../apps/auth/developers.md), create two clients under one application. Confirm
+  that another account cannot use a test client. Publish one reviewed HTTPS client only. Approve, decline,
+  switch accounts, disconnect, reconnect and retire. Exercise the [reader](../../examples/connect/README.md)
+  with the real issuer and verify discovery, callback and proof with an independent library.
+- Under [Download my data](../../apps/web/src/settings/README.md#download-my-data), select private categories,
+  confirm actual file contents and truncation, try a session replacement mid-read, and independently verify
+  the Library archive against its manifest.
+
 ## Launcher device authorization
 
 The [Accounts contract](../accounts.md#launcher-device-authorization) and

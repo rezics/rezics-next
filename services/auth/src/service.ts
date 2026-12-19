@@ -3,6 +3,7 @@ import {
   LAUNCHER_DEVICE_SCOPES,
   isRecoveryResponseProjection,
   isInteractiveAuthenticationMethods,
+  isDeveloperClientId,
   type AuthenticatorFloorRequest,
   recoveryAcknowledgement,
   recoveryNativeError,
@@ -51,6 +52,8 @@ import {
 import { credentialEffects } from './credential-effects.ts';
 import { revokeNativeSessions } from './native-session-revocation.ts';
 import { betterAuthOptions, credentialOwnerSchema } from './better-auth.ts';
+import { createConnect } from './connect.ts';
+import { manageApps, reviewApp, reviewQueue } from './developer-apps.ts';
 import { createSigner } from './signing.ts';
 import { signSessionAccessToken } from './session-proof-capability.ts';
 import { issuerOrigin, readOAuthForm } from './issuer.ts';
@@ -83,7 +86,7 @@ import { startNativeErasure, nativeErasurePage, redriveNativeErasure } from './e
 import { installNativeRoleProducer, installNativeRoleCoverage } from './erasure-coverage.ts';
 import { recordRecoveryCompletion } from './erasure-consumers.ts';
 import { completeCopy, eraseCopy } from './erasure-copy.ts';
-import { chargeAccountAttempt } from './rate-limit.ts';
+import { chargeAccountAttempt, chargeTransportAttempt } from './rate-limit.ts';
 import { eraseDueConsents, hasDueConsentErasure } from './consent-erasure.ts';
 import { clientAuthority } from './account-workflows.ts';
 import { createKindConsentParticipant } from './kind-consent.ts';
@@ -116,6 +119,16 @@ import type {
 
 export { WEBSITE_CLIENT_ID } from './website.ts';
 
+function isConnectRefusal(error: unknown): boolean {
+  return (
+    !!error &&
+    typeof error === 'object' &&
+    'status' in error &&
+    typeof error.status === 'number' &&
+    error.status >= 400 &&
+    error.status < 500
+  );
+}
 class StepUpRequired extends Error {
   readonly status = 401;
   readonly code = 'step_up_required';
@@ -567,10 +580,10 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
   async function clientFor(clientId: string, status = 401): Promise<Client> {
     // Cookie, actor-key and operator issuance cannot authenticate the website's
     // confidential OAuth client. Its registry identity is reserved for bootstrap.
-    if (clientId === WEBSITE_CLIENT_ID) throw new Denied(status);
+    if (clientId === WEBSITE_CLIENT_ID || isDeveloperClientId(clientId)) throw new Denied(status);
     const result = await database.query<Client>(
       `SELECT client_id, CASE WHEN display_name_writer=1 THEN display_name END AS display_name, first_party, scopes
-       FROM auth_client WHERE client_id=$1
+       FROM auth_client WHERE client_id=$1 AND disabled=false AND NOT erasure_fenced
         AND EXISTS (SELECT 1 FROM auth_client_coverage v WHERE v.client_id=auth_client.client_id AND v.ready)
         AND NOT EXISTS (SELECT 1 FROM auth_client_reduction r WHERE r.client_id=auth_client.client_id)`,
       [clientId],
@@ -1942,6 +1955,29 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     return { accountId: account.accountId, provisioningEvidence: reference };
   }
 
+  const connectIssuer = `${options.issuer}/connect`;
+  const connect = createConnect({
+    database,
+    issuer: connectIssuer,
+    secret: options.secret,
+    signer,
+    writer: kindConsent.writer,
+    withIssuance,
+    withConsent,
+    async current(accountId, epoch) {
+      const active = await activeActor(accountId);
+      if (active.automated || (epoch !== undefined && active.authnEpoch > epoch)) throw new Denied();
+    },
+  });
+  async function developerViewer(headers: Headers) {
+    const proof = await humanProof(headers);
+    if (!isInteractiveAuthenticationMethods(proof.amr) || proof.client_id === DEVICE_AUTHORIZATION_CLIENT_ID)
+      throw new Denied(403);
+    const client = await clientFor(proof.client_id);
+    if (!client.first_party) throw new Denied(403);
+    return { proof, id: proofSources.get(proof)!.id };
+  }
+
   const service: AuthService = {
     verifier: {
       issuer: options.issuer,
@@ -2741,6 +2777,11 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         if (changed.status !== 'applied') throw new Denied(503);
       },
       scrubMetadataConfiguration: (store) => scrubMetadataConfigurationPage(database, store),
+      developerReviewQueue: (after) => reviewQueue(database, after),
+      async reviewDeveloperApp(input) {
+        if (input.decision === 'publish') await activeActor(input.owner);
+        return reviewApp(database, input);
+      },
       async registerClient(input) {
         if (input.mode !== undefined && input.mode !== 'create-or-match') throw new Denied(400);
         const id = text(input.clientId);
@@ -2752,7 +2793,8 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         }
         if (typeof input.firstParty !== 'boolean') throw new Denied(400);
         const granted = scopes(input.scopes);
-        if (id === WEBSITE_CLIENT_ID || granted.includes('media:complete')) throw new Denied(400);
+        if (id === WEBSITE_CLIENT_ID || isDeveloperClientId(id) || granted.includes('media:complete'))
+          throw new Denied(400);
         const observed =
           input.mode === 'create-or-match'
             ? null
@@ -2892,12 +2934,106 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       const securityRead = url.pathname === '/security-page';
       const respond = (data: unknown, status = 200) => {
         const response = json(data, status);
-        if (inventoryRead || consentRead || identityRead || signInPageRead || recoveryPageRead || securityRead)
+        if (
+          inventoryRead ||
+          consentRead ||
+          identityRead ||
+          signInPageRead ||
+          recoveryPageRead ||
+          securityRead ||
+          url.pathname === '/developer/apps' ||
+          url.pathname.startsWith('/connect/')
+        )
           response.headers.set('cache-control', 'private, no-store');
         return response;
       };
       const deadline = Date.now() + 3000;
       try {
+        if (url.pathname.startsWith('/connect/') || url.pathname === '/developer/apps') {
+          if (url.origin !== options.issuer || url.search) throw new Denied(400);
+          const path = url.pathname;
+          if (request.method === 'GET' && path === '/connect/.well-known/openid-configuration') {
+            return json({
+              issuer: connectIssuer,
+              authorization_endpoint: `${connectIssuer}/authorize`,
+              token_endpoint: `${connectIssuer}/token`,
+              userinfo_endpoint: `${connectIssuer}/userinfo`,
+              jwks_uri: `${options.issuer}/.well-known/jwks.json`,
+              response_types_supported: ['code'],
+              grant_types_supported: ['authorization_code'],
+              code_challenge_methods_supported: ['S256'],
+              subject_types_supported: ['pairwise'],
+              scopes_supported: ['openid'],
+              token_endpoint_auth_methods_supported: ['none'],
+              id_token_signing_alg_values_supported: ['ES256'],
+              authorization_response_iss_parameter_supported: true,
+              claims_supported: ['iss', 'sub', 'aud', 'iat', 'exp', 'nonce', 'auth_time'],
+            });
+          }
+          if (
+            ['/connect/token', '/connect/userinfo', '/connect/review', '/connect/decision', '/developer/apps'].includes(
+              path,
+            ) &&
+            !(await chargeTransportAttempt(database, options.secret, options.issuer, path, 60, 120, 6000))
+          ) {
+            const response = json({ error: 'temporarily_unavailable' }, 429);
+            response.headers.set('retry-after', '60');
+            return response;
+          }
+          if (path === '/connect/token') {
+            if (request.method !== 'POST' || request.headers.has('authorization'))
+              return json({ error: 'invalid_request' }, 400);
+            try {
+              return json(await connect.exchange(request));
+            } catch (error) {
+              if (!isConnectRefusal(error)) return json({ error: 'temporarily_unavailable' }, 503);
+              return json({ error: 'invalid_grant' }, 400);
+            }
+          }
+          if (path === '/connect/userinfo' && request.method === 'GET') {
+            try {
+              return json(await connect.userInfo(request.headers.get('authorization') ?? ''));
+            } catch (error) {
+              if (!isConnectRefusal(error)) return json({ error: 'temporarily_unavailable' }, 503);
+              const response = json({ error: 'invalid_token' }, 401);
+              response.headers.set('WWW-Authenticate', 'Bearer error="invalid_token"');
+              return response;
+            }
+          }
+          if (!['/connect/review', '/connect/decision', '/developer/apps'].includes(path)) throw new Denied(404);
+          if (
+            request.method !== 'POST' ||
+            request.headers.get('origin') !== options.issuer ||
+            request.headers.get('sec-fetch-site') === 'cross-site' ||
+            request.headers.has('authorization')
+          )
+            throw new Denied(403);
+          const body = await bodyOf(request);
+          const viewer = await developerViewer(request.headers);
+          const recheck = async () => {
+            const next = await developerViewer(request.headers);
+            if (
+              viewer.id !== next.id ||
+              viewer.proof.account_id !== next.proof.account_id ||
+              viewer.proof.authn_epoch !== next.proof.authn_epoch
+            )
+              throw new Denied(409);
+          };
+          if (path === '/developer/apps') {
+            return respond(
+              await authority.withCheckout(async () => {
+                const result = await manageApps(database, viewer.proof.account_id, body, recheck);
+                await recheck();
+                return result;
+              }),
+            );
+          }
+          const decision = path === '/connect/decision';
+          fields(body, decision ? ['query', 'review', 'until', 'allow'] : ['query']);
+          const result = await connect.authorize(viewer, body, decision);
+          await recheck();
+          return respond(result);
+        }
         const deviceResponse = await device.handler(request, url, deadline);
         if (deviceResponse) return deviceResponse;
         const protocol = await website.handler(request, deadline);
@@ -3672,6 +3808,18 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               (granted.length > CONSENT_PAGE_MAX_SCOPES || reviewedScopes.length > CONSENT_PAGE_MAX_SCOPES))
           )
             throw new Denied(400);
+          if (isDeveloperClientId(clientId)) {
+            // Identity-only clients have no API sessions or refresh grants. The
+            // consent revision invalidates every outstanding code and userinfo token.
+            if (
+              granted.length ||
+              reviewedAccountId !== undefined ||
+              (reviewedScopes && !sameScopeSet(reviewedScopes, ['openid']))
+            )
+              throw new Denied(400);
+            await connect.disconnect(await developerViewer(request.headers), clientId);
+            return json({ client_id: clientId, scope: [] });
+          }
           const outcome = await withIssuance(clientId, async () => {
             const native = await getAuth().api.getSession({
               headers: request.headers,

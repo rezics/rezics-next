@@ -1,17 +1,15 @@
-import { isDeveloperClientId } from '@rezics/auth-contract';
+import {
+  isDeveloperClientId,
+  developerClientLimit as clientLimit,
+  developerPlatforms as platforms,
+  validDeveloperName as validName,
+  developerRedirectUri as redirectUri,
+  type DeveloperClient as Client,
+  type DeveloperPlatform as Platform,
+} from '@rezics/auth-contract';
 import { authPostBounded } from './api';
+export { clientLimit, platforms, validName, redirectUri, type Client, type Platform };
 
-export const clientLimit = 32;
-export const platforms = ['web', 'desktop', 'mobile'] as const;
-export type Platform = (typeof platforms)[number];
-export type Client = {
-  app_id: string;
-  client_id: string;
-  name: string;
-  platform: Platform;
-  redirect_uri: string;
-  status: 'testing' | 'submitted' | 'published' | 'retired';
-};
 export type Inventory = { account_id: string; apps: Client[] };
 export type Registration = Pick<Client, 'name' | 'platform' | 'redirect_uri'> & { app_id?: string };
 export type Change = ({ action: 'create' } & Registration) | { action: 'submit' | 'retire'; client_id: string };
@@ -20,29 +18,12 @@ export type Result =
   | { kind: 'ready'; inventory: Inventory }
   | { kind: 'signedOut' | 'denied' | 'invalid' | 'conflict' | 'limited' | 'unavailable' };
 
-export function redirectUri(value: string): string | null {
-  if (!value || value.length > 512 || /[?#]/u.test(value)) return null;
-  try {
-    const url = new URL(value);
-    const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) return null;
-    if (url.username || url.password || url.href.length > 512) return null;
-    return url.href === value || url.href === value + '/' ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 function identifier(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 128 && !/\s/u.test(value);
-}
-
-export function validName(value: string) {
-  return value.length > 0 && value.length <= 80 && value === value.trim() && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
 }
 
 function client(value: unknown): value is Client {

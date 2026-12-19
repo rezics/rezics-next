@@ -3794,6 +3794,8 @@ CREATE TABLE public.auth_client (
     erasure_role_version smallint DEFAULT 0 NOT NULL,
     erasure_role_xid bigint,
     display_name_writer integer,
+    developer_app uuid,
+    developer_status text,
     CONSTRAINT auth_client_erasure_role_version_check CHECK ((erasure_role_version = ANY (ARRAY['-1'::integer, 0, 1])))
 );
 
@@ -3892,6 +3894,7 @@ CREATE TABLE public.auth_consent (
     erasure_role_xid bigint,
     erasure_client_owner_id text,
     erasure_source_client_owner_id text,
+    connect_code_hash text,
     CONSTRAINT auth_consent_erasure_client_owner_id_check CHECK ((octet_length(erasure_client_owner_id) <= 1024)),
     CONSTRAINT auth_consent_erasure_role_version_check CHECK ((erasure_role_version = ANY (ARRAY['-1'::integer, 0, 1]))),
     CONSTRAINT auth_consent_erasure_source_client_owner_id_check CHECK ((octet_length(erasure_source_client_owner_id) <= 1024)),
@@ -6012,6 +6015,13 @@ CREATE INDEX auth_authenticator_enrollment_session ON public.auth_authenticator_
 --
 
 CREATE INDEX auth_barrier_proof_expiry ON public.auth_barrier_proof USING btree (expires_at, reference);
+
+
+--
+-- Name: auth_client_developer_queue; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_client_developer_queue ON public.auth_client USING btree (client_id) WHERE (developer_status = 'submitted'::text);
 
 
 --
