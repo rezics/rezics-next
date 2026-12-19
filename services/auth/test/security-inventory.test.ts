@@ -1,3 +1,8 @@
+import {
+  AUTH_READING_PREVIEW_CLIENT_ID,
+  AUTH_READING_PREVIEW_SCOPES,
+  type ConnectReadingPreview,
+} from '@rezics/auth-contract';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createLocalJWKSet, exportJWK, generateKeyPair, jwtVerify } from 'jose';
@@ -12,6 +17,8 @@ const web = `${prefix}-web`;
 const person = randomUUID();
 const other = randomUUID();
 const password = 'inventory fixture correct horse battery staple';
+let reviewedBook: ConnectReadingPreview | null = null;
+let bookReads = 0;
 const profiles = new Map<string, { name: string; preferred_username: string | null }>();
 const accounts = new Map<string, AccessAccount>();
 let fixture: ReturnType<typeof testDatabase> | undefined;
@@ -32,12 +39,12 @@ function request(path: string, session = cookie, additions: Record<string, strin
   for (const [key, value] of Object.entries(additions)) h.set(key, value);
   return service.handler(new Request(`${issuer}${path}`, { headers: h }));
 }
-async function signin(accountId: string) {
+async function signin(accountId: string, client_id = web, scope = ['read']) {
   const response = await service.handler(
     new Request(`${issuer}/signin`, {
       method: 'POST',
       headers: headers(''),
-      body: JSON.stringify({ account_id: accountId, password, client_id: web, scope: ['read'] }),
+      body: JSON.stringify({ account_id: accountId, password, client_id, scope }),
     }),
   );
   expect(response.status).toBe(200);
@@ -61,6 +68,12 @@ beforeAll(async () => {
       async readAccount(id) {
         if (unavailable) throw new Error('Current account authority unavailable');
         return accounts.get(id) ?? null;
+      },
+      async readConnectReadingPreview({ human, subjectId }) {
+        // Exercise the actual live-proof boundary with only one Auth pool slot.
+        await service.internal.accessTokenForProof(human);
+        bookReads++;
+        return human.account_id === person && reviewedBook?.subject_id === subjectId ? reviewedBook : null;
       },
       async readConnectProfile(id) {
         return profiles.get(id) ?? null;
@@ -759,4 +772,112 @@ test('Connect shares only reviewed values and withdraws fields without ending si
   expect(await info(last.access_token)).toEqual({ sub });
   expect((await post('/consent', { client_id, scope: [] })).status).toBe(200);
   expect((await request('/connect/userinfo', '', { authorization: 'Bearer ' + last.access_token })).status).toBe(401);
+});
+
+test('one reviewed reading snapshot needs fresh private preview, survives later edits and can be withdrawn independently', async () => {
+  await service.internal.registerClient({
+    clientId: AUTH_READING_PREVIEW_CLIENT_ID,
+    firstParty: true,
+    scopes: [...AUTH_READING_PREVIEW_SCOPES],
+  });
+  const post = (path: string, body: object, session = cookie) =>
+    service.handler(
+      new Request(issuer + path, {
+        method: 'POST',
+        headers: headers(session),
+        body: JSON.stringify(body),
+      }),
+    );
+  const redirect_uri = 'https://status.example.test/callback';
+  const create = {
+    action: 'create',
+    account_id: person,
+    name: 'Single book',
+    platform: 'web',
+    redirect_uri,
+    claims: ['email', 'reading_status'],
+  };
+  const created = await (await post('/developer/apps', create)).json();
+  const { client_id } = created.apps.find((app: { name: string }) => app.name === create.name);
+  const code_verifier = randomBytes(32).toString('base64url');
+  const subject_id = randomUUID();
+  reviewedBook = { subject_id, subject_type: 'schema:Book', title: 'Only in the review', state: 'reading' };
+  const parameters = new URLSearchParams({
+    client_id,
+    redirect_uri,
+    response_type: 'code',
+    scope: 'openid email reading_status',
+    subject_id,
+    code_challenge_method: 'S256',
+    code_challenge: createHash('sha256').update(code_verifier).digest('base64url'),
+    state: randomBytes(24).toString('base64url'),
+    nonce: randomBytes(24).toString('base64url'),
+  });
+  const query = parameters.toString();
+  parameters.delete('subject_id');
+  expect((await post('/connect/review', { query: parameters.toString() })).status).toBe(400);
+  expect((await post('/connect/review', { query: query + '&subject_id=' + subject_id })).status).toBe(400);
+  expect((await post('/connect/review', { query: query.replace('+reading_status', '') })).status).toBe(400);
+  const review = async (session: string) => (await post('/connect/review', { query }, session)).json();
+  const before = await review(cookie);
+  expect(before).toMatchObject({ reading: { subject_id, step_up: true }, claims: { reading_status: null } });
+  expect(bookReads).toBe(0);
+  const approve = (session: string, reviewed: { review: string; until: number }, claims: string[]) =>
+    post(
+      '/connect/decision',
+      {
+        query,
+        review: reviewed.review,
+        until: reviewed.until,
+        allow: true,
+        claims,
+      },
+      session,
+    );
+  expect((await approve(cookie, before, ['reading_status'])).status).toBe(400);
+  expect((await approve(cookie, before, [])).status).toBe(200);
+  const reader = await signin(person, AUTH_READING_PREVIEW_CLIENT_ID, [...AUTH_READING_PREVIEW_SCOPES]);
+  expect((await post('/token', {}, reader)).status).toBe(401);
+  const previous = await review(reader);
+  expect(previous).toMatchObject({ reading: { subject_id, step_up: false }, claims: { reading_status: reviewedBook } });
+  reviewedBook = { ...reviewedBook, state: 'finished' };
+  expect((await approve(reader, previous, ['reading_status'])).status).toBe(409);
+  const current = await review(reader);
+  const decision = await approve(reader, current, ['reading_status', 'email']);
+  const code = new URL((await decision.json()).redirect).searchParams.get('code')!;
+  const count = bookReads;
+  reviewedBook = { ...reviewedBook, state: 'started again' };
+  const tokens = await (
+    await service.handler(
+      new Request(issuer + '/connect/token', {
+        method: 'POST',
+        body: new URLSearchParams({ grant_type: 'authorization_code', code, client_id, redirect_uri, code_verifier }),
+      }),
+    )
+  ).json();
+  expect(tokens.scope).toBe('openid email reading_status');
+  const info = async () =>
+    (await request('/connect/userinfo', '', { authorization: 'Bearer ' + tokens.access_token })).json();
+  const { sub } = await info();
+  expect(await info()).toEqual({
+    sub,
+    ...current.claims.email,
+    reading_status: { subject_id, subject_type: 'schema:Book', state: 'finished' },
+  });
+  expect(bookReads).toBe(count);
+  const grants = (await (await post('/connect/sharing', { action: 'list' }, reader)).json()).grants;
+  const grant = grants.find((entry: { client_id: string }) => entry.client_id === client_id);
+  expect(grant.claims).toEqual(['email', 'reading_status']);
+  expect(JSON.stringify(grant)).not.toContain(subject_id);
+  expect(
+    (
+      await post(
+        '/connect/sharing',
+        { action: 'revoke', account_id: person, client_id, revision: grant.revision, retain: ['email'] },
+        reader,
+      )
+    ).status,
+  ).toBe(200);
+  expect(await info()).toEqual({ sub, ...current.claims.email });
+  expect(bookReads).toBe(count);
 });

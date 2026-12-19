@@ -842,6 +842,7 @@ export async function assemble(options?: {
     });
     const proofs = auth.createNativeWorkflowProofPorts({ database });
     const bindings = createNativeAccountBindings({
+      connectLibrary: kernel,
       pool: kernelPool,
       access,
       actions,

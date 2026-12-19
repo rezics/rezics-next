@@ -635,6 +635,12 @@ On `/connect/authorize`, inspect the requesting client and the exact account. Ea
 gets a separate unchecked control. A missing value is unavailable. You can still choose sign-in alone.
 The [Connect policy](../../docs/accounts.md#sign-in-with-rezics) explains when an earlier approval ends.
 
+A request for one book’s status shows its Subject ID before any verification. Choose the private preview
+to verify with password or passkey, including the account's second factor when required. Review the
+title and saved state on return. Only an explicit selection shares the book or edition ID, type and
+current state. A changed preview requires another review. An already shared snapshot stays fixed until
+access ends. Sign-in, cancellation and recovery never opt the reader in.
+
 Open `/sharing` from Account, Connected apps or a recent sharing event. Each page shows up to 20 current
 approvals, the client, selected categories and local expiry. Actual reads may stop earlier. An approval
 does not show whether a copy was fetched. Confirm the account and client before reducing the selection

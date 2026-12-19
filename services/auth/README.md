@@ -3928,7 +3928,7 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
 - A human signed in interactively through a first-party client uses the same-origin JSON
   `POST /developer/apps`. Send `{action:"list"}`, or bind a mutation to the returned `account_id`.
   Creation takes `action:"create"`, `name`, `platform`, `redirect_uri` and optionally the owner's existing
-  `app_id`. Declare a fixed `claims` array at creation, defaulting to empty. Each of `profile` and `email`
+  `app_id`. Declare a fixed `claims` array at creation, defaulting to empty. Each of `profile`, `email` and `reading_status`
   may appear once. Auth stores them in that order and compares them in operator review. The underlying
   consent and client API scope sets stay limited to `openid`. Submission, unlisting and retirement take `action:"submit"`, `action:"unlist"` or
   `action:"retire"` and `client_id`. Submit also takes `publication:{homepage,privacy,support,listed}`.
@@ -3966,7 +3966,8 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
   the app ID, name, representative platform, the three reviewed links and `organization`. The directory and
   sign-in review use the same public organization ID and handle, or null for personal apps. Testing and
   submitted clients require the personal owner or current organization membership at review, approval,
-  exchange and UserInfo. The review binds the exact publisher label. Directory reads need no viewer session. Withdrawing a listing leaves authorization intact. A sibling can still represent the app.
+  exchange and UserInfo. The review binds the exact publisher label. Directory reads need no viewer session.
+  Withdrawing a listing leaves authorization intact. A sibling can still represent the app.
 - Start `GET /connect/authorize` with `client_id`, the exact registered `redirect_uri`, `scope=openid`,
   `response_type=code`, fresh random base64url `state` and `nonce` (22–128 characters each),
   `code_challenge_method=S256` and the base64url SHA-256 challenge. Auth Pages owns this document.
@@ -3981,6 +3982,16 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
   sharing revision. The browser
   verifies the callback against that review. Decline returns `error=access_denied`. Both returns bind
   the original state and issuer. Invalid requests have no external return.
+- Request `reading_status` with one additional `subject_id`, a canonical lowercase book or edition UUID.
+  Reject a missing, duplicate or unrelated selector. The review adds `reading:{subject_id,step_up}`.
+  Its `claims.reading_status` stays null until the first-party preview can display the exact Subject ID,
+  type, title and state. A ten-minute interactive preview session uses `rezics-auth-reading-preview` with
+  exactly `library_entry:read` and `subject:read`. This profile cannot issue a browser API token at `/token`.
+  A host that supplies `readConnectReadingPreview` registers the profile and advertises the optional scope.
+  The [native binding](../kernel/src/access/connect-reading.ts) runs one mounted Library point read under
+  the live human proof before taking the consent writer. Its exact result participates in the review
+  binding, so a changed state or title between preview and approval requires a new review. The reader can
+  sign in with the status left unchecked even when no entry is available.
 - Exchange the code within 60 seconds via form POST to `/connect/token` with `client_id`, `code`,
   `redirect_uri`, `grant_type=authorization_code` and `code_verifier`. Verify the signed ES256 ID token,
   issuer, audience, expiration and nonce. The access token works only for `GET /connect/userinfo`
@@ -3993,9 +4004,11 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
   Match its `sub` before using `name`, `preferred_username`, `email` or `email_verified`. Never join accounts
   on these fields. Optional access expires five minutes from approval, even if token exchange occurred
   later. The encrypted code and access token bind the approval and keyed digests of the reviewed values.
-  A changed selection or value prevents exchange of a code that depends on it. Each UserInfo read
-  withholds unavailable, changed, expired, superseded or revoked fields. Unchanged retained fields
-  remain available. A new decision on optional scopes replaces the previous selection for this client.
+  For an approved book they additionally carry the fixed `reading_status:{subject_id,subject_type,state}`
+  statement. UserInfo can return only that snapshot. It neither reads the Library again nor returns the
+  title, revision, progress, history or notes. A changed selection or identity value prevents exchange
+  of a code that depends on it. Each UserInfo read omits changed identity fields and any field whose
+  approval expired, was replaced or was revoked. Other retained fields remain available. A new decision on optional scopes replaces the previous selection for this client.
   A plain `openid` request neither uses nor renews it.
 - Interactive, same-origin JSON `POST /connect/sharing` takes `{action:"list",after?:client_id}` and returns
   up to 20 unexpired approvals in client ID order, with only their client IDs, labels, scope names,

@@ -5,10 +5,11 @@ export const developerFeedbackKinds = ['identity', 'callback', 'privacy', 'suppo
 export type DeveloperFeedback = (typeof developerFeedbackKinds)[number];
 export type DeveloperPublication = { homepage: string; privacy: string; support: string; listed: boolean };
 
-export const developerClaims = ['profile', 'email'] as const;
+export const developerClaims = ['profile', 'email', 'reading_status'] as const;
 export type DeveloperClaim = (typeof developerClaims)[number];
 export type ConnectProfile = { name: string | null; preferred_username: string | null };
 export type ConnectClaimPreview = {
+  reading_status?: import('./reading-preview.ts').ConnectReadingPreview | null;
   profile?: ConnectProfile | null;
   email?: { email: string; email_verified: boolean } | null;
 };

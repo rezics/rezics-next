@@ -6,6 +6,7 @@ import {
   validDeveloperClaims,
   type ConnectClaimPreview,
   type ConnectProfile,
+  type ConnectReadingStatus,
   type DeveloperClaim,
 } from '@rezics/auth-contract';
 import type { Pool, PoolClient } from 'pg';
@@ -18,7 +19,11 @@ export type SharingState = {
   version: string | null;
   shared: DeveloperClaim[];
 };
-export type ClaimBinding = { approval: string; values: Partial<Record<DeveloperClaim, string>> };
+export type ClaimBinding = {
+  reading_status?: ConnectReadingStatus;
+  approval: string;
+  values: Partial<Record<DeveloperClaim, string>>;
+};
 
 export function requestedClaims(scope: string) {
   const tokens = scope.split(' ');
@@ -33,7 +38,7 @@ export async function claimPreview(
   account: string,
   requested: DeveloperClaim[],
 ) {
-  const claims: ConnectClaimPreview = {};
+  const claims: Omit<ConnectClaimPreview, 'reading_status'> = {};
   if (requested.includes('profile')) {
     const profile = await readProfile(account);
     claims.profile = validConnectProfile(profile)

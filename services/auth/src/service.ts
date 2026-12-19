@@ -10,6 +10,9 @@ import {
   recoveryResponseByteBounds,
   CONSENT_PAGE_MAX_SCOPES,
   AUTH_MANAGEMENT_CLIENT_ID,
+  AUTH_READING_PREVIEW_CLIENT_ID,
+  AUTH_READING_PREVIEW_SCOPES,
+  validConnectReadingPreview,
   AUTH_MANAGEMENT_SCOPES,
   isDeveloperOrganizationId,
   validDeveloperOrganization,
@@ -600,6 +603,11 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
   async function allowed(accountId: string, selected: Binding): Promise<Client> {
     if (
       selected.scopes.includes('media:complete') ||
+      (selected.clientId === AUTH_READING_PREVIEW_CLIENT_ID &&
+        (selected.opening ||
+          selected.method === 'private_key_jwt' ||
+          selected.method === 'operator' ||
+          !sameScopeSet(selected.scopes, [...AUTH_READING_PREVIEW_SCOPES]))) ||
       (selected.clientId === DEVICE_AUTHORIZATION_CLIENT_ID && !selected.deviceEvidence)
     )
       throw new Denied();
@@ -1990,6 +1998,26 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     writer: kindConsent.writer,
     withIssuance,
     withConsent,
+    async readReading(human, subjectId, deadline) {
+      if (!trustedAccess.readConnectReadingPreview) return { step_up: false, value: null };
+      if (
+        human.client_id !== AUTH_READING_PREVIEW_CLIENT_ID ||
+        !sameScopeSet(human.scope, [...AUTH_READING_PREVIEW_SCOPES]) ||
+        trustedNowSeconds() - human.auth_time > securityFreshAuthenticationSeconds
+      )
+        return { step_up: true, value: null };
+      // This exact live first-party proof stays inside the native composition.
+      // No Auth checkout is held while the point read is prepared.
+      const value = await withCredentialProof(
+        human,
+        () => trustedAccess.readConnectReadingPreview!({ human, subjectId, deadline }),
+        deadline,
+      );
+      return {
+        step_up: false,
+        value: validConnectReadingPreview(value) && value.subject_id === subjectId ? value : null,
+      };
+    },
     async readProfile(id) {
       return trustedAccess.readConnectProfile?.(id) ?? null;
     },
@@ -2999,7 +3027,12 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               grant_types_supported: ['authorization_code'],
               code_challenge_methods_supported: ['S256'],
               subject_types_supported: ['pairwise'],
-              scopes_supported: ['openid', 'profile', 'email'],
+              scopes_supported: [
+                'openid',
+                'profile',
+                'email',
+                ...(trustedAccess.readConnectReadingPreview ? ['reading_status'] : []),
+              ],
               token_endpoint_auth_methods_supported: ['none'],
               id_token_signing_alg_values_supported: ['ES256'],
               authorization_response_iss_parameter_supported: true,
@@ -3015,6 +3048,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                 'preferred_username',
                 'email',
                 'email_verified',
+                ...(trustedAccess.readConnectReadingPreview ? ['reading_status'] : []),
               ],
             });
           }
@@ -3151,7 +3185,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           }
           const decision = path === '/connect/decision';
           fields(body, decision ? ['query', 'review', 'until', 'allow', 'claims'] : ['query']);
-          const result = await connect.authorize(viewer, body, decision);
+          const result = await connect.authorize(viewer, body, decision, deadline);
           await recheck();
           return respond(result);
         }
@@ -3907,7 +3941,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             headers: request.headers,
             query: { disableCookieCache: true, disableRefresh: true },
           });
-          if (!native) throw new Denied();
+          if (!native || native.session.clientId === AUTH_READING_PREVIEW_CLIENT_ID) throw new Denied();
           return await withIssuance(native.session.clientId, async () => {
             const proof = await sessionProof(request.headers);
             const client = await clientFor(proof.client_id);

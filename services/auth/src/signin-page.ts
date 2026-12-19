@@ -1,4 +1,4 @@
-import { developerReturn } from '@rezics/auth-contract';
+import { developerReturn, readingStepUpReturn } from '@rezics/auth-contract';
 export type SignInPageViewer = { kind: 'signed-out' } | { kind: 'signed-in'; account_id: string; email: string | null };
 
 export type SignInPage = {
@@ -42,7 +42,8 @@ export function signInPage(query: string, origin: string, viewer: SignInPageView
   parameters.delete('account_operation');
 
   let href: string;
-  if (parameters.size) {
+  if (parameters.has('reading')) href = readingStepUpReturn(query) ?? defaultReturnPath;
+  else if (parameters.size) {
     const target = new URL('/authorize', origin);
     target.search = parameters.toString();
     href = `${target.pathname}${target.search}`;

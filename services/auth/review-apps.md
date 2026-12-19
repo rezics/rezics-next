@@ -38,7 +38,9 @@ for any external checks. The command only checks syntax and consistency.
 - **Privacy** — Confirm the privacy notice identifies the same service and explains what happens to the
   REZICS sign-in identifier, including use, sharing, retention and deletion. Check the fixed `claims`
   list. Require a clear purpose and handling terms for each optional field. Confirm the service works
-  when people decline to share their profile or email.
+  when people decline to share their profile, email or reading status. For `reading_status`, verify the
+  user can recognize the requested book and that the service describes its handling of saved status
+  copies. A reading snapshot cannot establish current progress or continuing access.
 - **Support** — Confirm the support destination offers a working way to contact the publisher about this service.
 - **Policy** — Check the service’s stated use against applicable publication requirements. Withhold approval
   if evidence is missing or inconsistent.

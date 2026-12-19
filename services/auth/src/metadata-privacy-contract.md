@@ -62,7 +62,11 @@ row. Authorization codes leave only an opaque digest on the existing party-bound
 pairwise subject is derived on demand. Optional access keeps only the latest selected scope names,
 deadline, approval and revision on that same row. Expiry prevents further disclosure even if this metadata
 remains until a replacement, disconnect or erasure. Keyed comparisons inside encrypted protocol envelopes
-bind reviewed values without copying a handle, name or email into the consent or registration. Protocol envelopes never enter the configuration store.
+bind reviewed values without copying a handle, name or email into the consent or registration. For an approved reading snapshot, the encrypted 60-second code and five-minute UserInfo token also
+carry exactly the Subject ID, type and approved state. Keep the title in the interactive preview only.
+No Library values enter application registrations, consent rows, Auth activity, alerts or Auth exports.
+The current consent revision and expiry bound each disclosure. A later book edit never refreshes a
+shared snapshot. Protocol envelopes never enter the configuration store.
 
 ### Mechanical configuration
 

@@ -21,6 +21,8 @@ import {
   type AuthErasureObligationPorts,
   AUTH_PAGE_OPERATION_CLIENT_ID,
   AUTH_PAGE_OPERATION_SCOPES,
+  AUTH_READING_PREVIEW_CLIENT_ID,
+  AUTH_READING_PREVIEW_SCOPES,
   credentialEffectNotAppliedStatuses,
   credentialEffectResponseLimits,
   isCredentialEffectApprovalReference,
@@ -434,6 +436,15 @@ export async function createAuthHost<Context = WorkflowContext>(options: AuthHos
               mode: 'create-or-match',
             });
             assertNotStopping();
+            if (options.trustedAccess.readConnectReadingPreview) {
+              await auth.internal.registerClient({
+                clientId: AUTH_READING_PREVIEW_CLIENT_ID,
+                firstParty: true,
+                scopes: [...AUTH_READING_PREVIEW_SCOPES],
+                mode: 'create-or-match',
+              });
+              assertNotStopping();
+            }
             await auth.internal.registerClient(authManagementClient);
             assertNotStopping();
           } catch (error) {

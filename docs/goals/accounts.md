@@ -10,7 +10,8 @@ exercise only the permissions they hold. Operators can open product capabilities
 - A person can check their security, manage connections and download selected private data. An app owner
   can register a test client, request publication and retire it. An independent user can approve, decline
   or disconnect [Sign in with REZICS](../accounts.md#sign-in-with-rezics) without granting private API access.
-  They can inspect and withhold optional fields and stop sharing them without ending sign-in.
+  They can inspect and withhold optional identity fields and a single book’s reading status. They can stop
+  sharing each category without ending sign-in.
 - An organization keeps its app registrations through ownership changes. Members can test private clients.
   Current owners with management authority can work together and must revisit stale decisions. People can
   identify the publishing organization before signing in.
