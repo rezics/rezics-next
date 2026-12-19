@@ -2372,13 +2372,21 @@ function InlinePostEditorContent({
           noteLiveHostInput();
       }}
       onInputCapture={captureEditorInput}
-      onKeyDownCapture={(event) => {
-        if (event.key !== 'Escape' || submittingRef.current) return;
+      onKeyDown={(event) => {
+        // Nested editor tools get the first chance to dismiss themselves.
+        if (
+          event.key !== 'Escape' ||
+          event.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          event.keyCode === 229 ||
+          submittingRef.current
+        )
+          return;
         const target = event.target;
         if (
           target instanceof HTMLElement &&
           (target.closest('[data-slot="editor-mention"]') ||
-            // Portal events reach this React capture handler before the open preview can dismiss itself.
+            // Portal events can bubble through the composer even when the dialog lives outside its DOM.
             target.closest('[role="alertdialog"][data-open], [role="dialog"][data-open]') ||
             (target.closest('[role="combobox"][aria-expanded="true"]') &&
               event.currentTarget.querySelector('[data-slot="editor-mention"]')))

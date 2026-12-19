@@ -287,6 +287,15 @@ test('real reply and inline composers retire pending copies and submissions, whi
     expect(blocked()).toBe(true);
   };
   try {
+    await mount('inline');
+    const writing = editor()!;
+    await act(async () => {
+      writing.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+      writing.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      writing.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing: true }));
+    });
+    expect(callbacks.some(({ kind }) => kind === 'cancel')).toBe(false);
+
     // Both read phases are fenced, across editor/target replacement and batched session away/back.
     for (const kind of ['reply', 'inline', 'new-thread'] as const) {
       for (const retirement of ['unmount', 'target', 'same-account', 'away-back'] as const) {
