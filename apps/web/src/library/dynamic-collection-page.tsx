@@ -123,7 +123,6 @@ function DynamicCollectionPageLifetime({
   const [current, setCurrent] = useState(page);
   const [retries, setRetries] = useState(0);
   const [retrying, setRetrying] = useState(false);
-  const [copyFailure, setCopyFailure] = useState(false);
   const [access, setAccess] = useState<'denied' | 'closed' | null>(null);
   const [observation, setObservation] = useState(0);
   const observed = useRef(0);
@@ -186,7 +185,6 @@ function DynamicCollectionPageLifetime({
       });
       focusResult.current = explicit && document.activeElement === retryButton.current;
       observed.current += 1;
-      setCopyFailure(false);
       setObservation(observed.current);
     } catch {
       if (active.current) {
@@ -199,7 +197,6 @@ function DynamicCollectionPageLifetime({
           filterStatus: undefined,
         }));
         observed.current += 1;
-        setCopyFailure(false);
         setObservation(observed.current);
       }
     } finally {
@@ -279,16 +276,6 @@ function DynamicCollectionPageLifetime({
     if (windowNavigation.move(current, target, movement, event.detail === 0 ? event.currentTarget : undefined))
       event.preventDefault();
   }
-  async function copyLink(href: string) {
-    if (!active.current) return;
-    setCopyFailure(false);
-    const source = observed.current;
-    try {
-      await navigator.clipboard.writeText(`${location.origin}${href}`);
-    } catch {
-      if (active.current && observed.current === source) setCopyFailure(true);
-    }
-  }
   const locale = getLocale();
   const saved = isOrdinarySavedQuery(current);
   const publicationAdmission = useOperationAdmission('collection.update');
@@ -346,6 +333,8 @@ function DynamicCollectionPageLifetime({
           collection={current}
           description={current.description}
           kindLabel={m.collection_presentation_dynamic()}
+          visibility={current.visibility}
+          curatorHref={current.curator?.handle ? `/${locale}/@${encodeURIComponent(current.curator.handle)}` : undefined}
           {...(current.curator ? { curator: current.curator } : {})}
           headingRef={resultsHeading}
           actions={
@@ -372,7 +361,7 @@ function DynamicCollectionPageLifetime({
                 }
                 id={current.id}
                 current={() => active.current && observed.current === observation}
-                onShare={() => copyLink(`/${locale}/collections/${encodeURIComponent(current.id)}`)}
+                shareTitle={current.visibility === 'public' || current.visibility === 'unlisted' ? current.title : undefined}
               />
               <FollowTargetControl targetId={current.id} following={current.following ?? null} />
             </>
@@ -394,7 +383,6 @@ function DynamicCollectionPageLifetime({
             }}
           />
         ) : null}
-        {copyFailure ? <p role="alert">{m.error_message()}</p> : null}
         <p ref={resultNotice} tabIndex={-1} role="status" aria-live="polite" className="outline-offset-4 empty:sr-only">
           {retrying
             ? m.library_dynamic_retry_pending()

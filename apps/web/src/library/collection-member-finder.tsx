@@ -6,7 +6,7 @@ import { useId, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
-type Destination = { position: number; title: string };
+type Destination = { position: number; title: string; note?: string | null | undefined };
 
 /** Jump within the rendered page. This never changes the membership, selection or filter. */
 export function CollectionMemberFinder({
@@ -22,13 +22,15 @@ export function CollectionMemberFinder({
   const destination = useRef<HTMLElement | undefined>(undefined);
   const id = useId();
   const locale = getLocale();
-  const needle = query.trim().toLocaleLowerCase(locale);
+  const fold = (value: string) => value.normalize().toLocaleLowerCase(locale);
+  const needle = fold(query.trim());
+  const label = items.some(({ note }) => note?.trim()) ? m.rw_collections_query() : m.rw_collections_edit_query();
   const results = open
-    ? items.flatMap(({ title, position }, index) =>
-        !needle || String(position) === needle || title.toLocaleLowerCase(locale).includes(needle)
-          ? [{ title, position, index }]
-          : [],
-      )
+    ? items.flatMap(({ title, position, note }, index) => {
+        if (needle && String(position) !== needle && !fold(title).includes(needle) && !fold(note ?? '').includes(needle))
+          return [];
+        return [{ title, position, index, note }];
+      })
     : [];
   function jump(index: number) {
     const row = target(index);
@@ -61,7 +63,7 @@ export function CollectionMemberFinder({
         open={open}
         onOpenChange={setOpen}
         title={m.rw_collections_find()}
-        description={m.rw_collections_query()}
+        description={label}
         closeLabel={m.library_collection_cancel()}
         finalFocus={() => (destination.current?.isConnected ? destination.current : (trigger.current ?? false))}
         onOpenChangeComplete={(visible) => {
@@ -71,7 +73,8 @@ export function CollectionMemberFinder({
       >
         <Input
           type="search"
-          aria-label={m.rw_collections_query()}
+          aria-label={label}
+          autoComplete="off"
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
           onKeyDown={(event) => {
@@ -82,17 +85,20 @@ export function CollectionMemberFinder({
           }}
         />
         <ul className="mt-2 max-h-[45dvh] min-w-0 divide-y overflow-y-auto overscroll-contain">
-          {results.map(({ index, title, position }) => (
+          {results.map(({ index, title, position, note }) => (
             <li key={position}>
               <Button
                 size="sm"
                 type="button"
                 variant="ghost"
-                className="ui-control-sm w-full justify-start gap-3 py-2 text-start"
+                className="ui-control h-auto w-full items-start justify-start gap-3 py-2 text-start whitespace-normal"
                 onClick={() => jump(index)}
               >
                 <span className="min-w-7 shrink-0 text-end text-muted-foreground tabular-nums">{position}</span>
-                <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
+                <span className="min-w-0 wrap-anywhere">
+                  {title}
+                  {note?.trim() && <span className="line-clamp-2 font-normal text-muted-foreground">{note}</span>}
+                </span>
               </Button>
             </li>
           ))}

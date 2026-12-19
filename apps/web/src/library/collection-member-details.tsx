@@ -76,8 +76,8 @@ export function CollectionMemberSummary({
         </div>
       ) : null}
       {note ? (
-        <p data-collection-note-available className="line-clamp-2 whitespace-pre-line [overflow-wrap:anywhere]">
-          <span className="sr-only">{m.collection_reading_note_available()} </span>
+        <p data-collection-note-available className="line-clamp-2 border-s-2 ps-2 whitespace-pre-line text-foreground wrap-anywhere">
+          <span className="sr-only">{m.collection_reading_note()} </span>
           {note}
         </p>
       ) : null}
@@ -87,11 +87,11 @@ export function CollectionMemberSummary({
 
 export function CollectionMemberNote({ note, heading: Heading = 'h4' }: { note: string; heading?: 'h3' | 'h4' }) {
   return (
-    <section className="min-w-0 space-y-2 border-t border-border pt-4">
+    <section className="min-w-0 space-y-1 border-s-2 ps-3">
       <Heading className="font-medium">{m.collection_reading_note()}</Heading>
       <p
         data-slot="collection-member-note"
-        className="min-w-0 max-w-full whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]"
+        className="min-w-0 max-w-full whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]"
       >
         {note}
       </p>
@@ -124,8 +124,7 @@ export function CollectionReferenceCopy({
   const copyLabel = m.collection_reading_copy_reference();
   const locale = getLocale();
   return (
-    <div data-collection-reference-id={id} className="min-w-0 space-y-1 py-1">
-      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{id}</p>
+    <div data-collection-reference-id={id} className="min-w-0" title={id}>
       <CollectionLinkCopy
         label={copyLabel}
         ariaLabel={`${copyLabel}: ${label} (${id})`}
@@ -175,7 +174,7 @@ function CollectionLinkCopy({
         disabled={state === 'pending'}
         data-copy-reference={referenceId}
         aria-label={ariaLabel}
-        className="ui-control justify-start text-start"
+        className="ui-control justify-start px-0 text-start text-sm"
         onClick={() => void copy()}
       >
         {label}
@@ -220,7 +219,8 @@ export function CollectionMemberOccurrenceDetails<Member extends CollectionReadM
     ? pageText(libraryTitleValue(subject.label), getLocale()).text
     : m.subject_value_unlabelled();
   return (
-    <div data-collection-member-id={member.id} className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
+    <div data-collection-member-id={member.id} className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+      {showNote && subject && member.note?.trim() ? <CollectionMemberNote note={member.note} /> : null}
       {share && shareHref ? (
         <div className="min-w-0 space-y-1">
           <CollectionLinkCopy
@@ -242,7 +242,7 @@ export function CollectionMemberOccurrenceDetails<Member extends CollectionReadM
             onReferenceNavigate={onReferenceNavigate}
             referenceActions={(reference) => <CollectionReferenceCopy key={reference.id} {...reference} />}
           />
-          <div className="min-w-0 space-y-1 border-t border-border pt-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 border-t border-border pt-2">
             <a
               href={collectionComparisonHref(subject.id, title, getLocale(), currentHref, member.id)}
               className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
@@ -256,7 +256,6 @@ export function CollectionMemberOccurrenceDetails<Member extends CollectionReadM
       ) : (
         <p>{m.library_subject_unavailable()}</p>
       )}
-      {showNote && subject && member.note ? <CollectionMemberNote note={member.note} /> : null}
     </div>
   );
 }
