@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-router';
 import { creationFixture, button, dom, fill, flush, open, send } from './creation-page-fixture';
 import { Route } from '../src/routes/login';
+import { m } from '../src/paraglide/messages.js';
 import { initializeDocumentLocale } from '../src/locale-observation';
 import * as passkeys from '../src/passkeys';
 import * as stepUp from '../src/step-up';
@@ -78,7 +79,7 @@ async function setup(initial = advice(), query = '?return_to=%2Fsecurity', suppo
       fill(p.host.querySelector<HTMLInputElement>('#login-password')!, 'private password');
     });
   const review = async (next: object | null) => {
-    await click('Review current session');
+    await click(m.auth_login_review_session());
     expect(p.host.textContent).not.toContain('a@example.test');
     await flush(() => reads.at(-1)!.resolve(next ? Response.json(next) : new Response('', { status: 503 })));
   };
@@ -95,7 +96,7 @@ test.each(['password', 'passkey'])(
       if (method === 'password') send(p.host);
       else button(p.host, 'Sign in with a passkey')!.click();
       oldSwitch.click(); // React has not rendered disabled yet.
-      button(p.host, 'Review current session')!.click();
+      button(p.host, m.auth_login_review_session())!.click();
     });
     expect(button(p.host, 'Continue')).toBeUndefined();
     expect(p.host.querySelector<HTMLInputElement>('#login-email')!.value).toBe('b@example.test');
@@ -185,7 +186,7 @@ test('review invalidates the old control, preserves exact native return encoding
   const p = await setup(advice('a', false, href), '?scope=&scope=openid%20profile&state=%2f&state=');
   const oldContinue = button(p.host, 'Continue')!;
   await flush(() => {
-    button(p.host, 'Review current session')!.click();
+    button(p.host, m.auth_login_review_session())!.click();
     oldContinue.click();
   });
   expect(p.assign).not.toHaveBeenCalled();
@@ -203,7 +204,7 @@ test('review invalidates the old control, preserves exact native return encoding
 
 test('late reviewed advice is retired by pagehide; restoration observes before exposing private controls', async () => {
   const p = await setup();
-  await p.click('Review current session');
+  await p.click(m.auth_login_review_session());
   await flush(() => window.dispatchEvent(new dom.Event('pagehide') as unknown as Event));
   await flush(() => p.reads[1]!.resolve(Response.json(advice('b'))));
   expect(p.host.textContent).not.toContain('b@example.test');

@@ -77,12 +77,12 @@ async function open(fragment = '', holdAdvice = false) {
     calls,
     reads,
     router,
-    async advice(status = 200) {
+    async advice(status = 200, limits = { minPasswordLength: 8, maxPasswordLength: 128 }) {
       const read = reads.at(-1)!;
       await flush(() =>
         read.resolve(
           status === 200
-            ? Response.json(recoveryPage(read.stage, { minPasswordLength: 8, maxPasswordLength: 128 }))
+            ? Response.json(recoveryPage(read.stage, limits))
             : new Response('', { status }),
         ),
       );
@@ -114,6 +114,22 @@ async function open(fragment = '', holdAdvice = false) {
   };
 }
 const link = '#account_id=account&token=private-token';
+test('recovery explains the supplied password range before entry and on an invalid submission', async () => {
+  const page = await open(link, true);
+  try {
+    await page.advice(200, { minPasswordLength: 12, maxPasswordLength: 96 });
+    const input = page.host.querySelector<HTMLInputElement>('[name=new_password]')!;
+    const guidance = () => document.getElementById(input.getAttribute('aria-describedby')!)?.textContent;
+    expect(guidance()).toMatch(/12.*96/);
+    await page.submit('too short');
+    expect(guidance()).toMatch(/12.*96/);
+    expect(page.host.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(page.calls).toHaveLength(0);
+  } finally {
+    await page.close();
+  }
+});
+
 test('current recovery keeps non-disclosing email results and invalid-link recovery usable', async () => {
   const page = await open();
   const assign = spyOn(window.location, 'assign').mockImplementation(() => {});

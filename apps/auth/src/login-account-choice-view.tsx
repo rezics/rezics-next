@@ -85,7 +85,13 @@ export function LoginAccountChoiceView({
       )}
       {children}
       {choice.kind !== 'loading' && choice.kind !== 'unavailable' ? (
-        <Button type="button" variant="ghost" disabled={pending} onClick={onReview}>
+        <Button
+          type="button"
+          variant={choice.kind === 'uncertain' ? 'default' : 'ghost'}
+          className={choice.kind === 'ready' ? 'justify-self-start text-muted-foreground' : ''}
+          disabled={pending}
+          onClick={onReview}
+        >
           {m.auth_login_review_session()}
         </Button>
       ) : null}

@@ -41,6 +41,7 @@ const emailId = 'recovery-email';
 const emailErrorId = 'recovery-email-error';
 const passwordId = 'recovery-password';
 const passwordErrorId = 'recovery-password-error';
+const passwordHintId = 'recovery-password-hint';
 type RecoveryControlEvent = ReactMouseEvent<HTMLElement>;
 type AdviceControl = 'retry' | 'fresh' | 'fresh-link';
 
@@ -347,9 +348,14 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
       !submission.current &&
       (passwordLength < page.requirements.password_min_length || passwordLength > page.requirements.password_max_length)
     ) {
-      const error = password ? m.auth_recovery_password_invalid() : m.auth_form_required();
+      const error = password
+        ? m.auth_signup_password_invalid({
+            minimum: String(page.requirements.password_min_length),
+            maximum: String(page.requirements.password_max_length),
+          })
+        : m.auth_form_required();
       setPasswordFieldError(error);
-      setMessage(error);
+      setMessage('');
       return;
     }
     setPasswordFieldError('');
@@ -442,6 +448,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
         {readAdvice}
         <a
           href={recoveryRestartHref(continuation)}
+          className="me-5"
           aria-disabled={reading}
           aria-busy={reading}
           onClick={(event) => {
@@ -455,6 +462,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
         >
           {m.auth_recovery_new_link()}
         </a>
+        <a href="/login">{m.auth_login_heading()}</a>
       </AuthPage>
     );
   }
@@ -503,13 +511,20 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
                 setMessage('');
               }}
               aria-invalid={passwordFieldError ? true : undefined}
-              aria-describedby={passwordFieldError ? passwordErrorId : undefined}
+              aria-describedby={passwordFieldError ? passwordErrorId : passwordHintId}
             />
             {passwordFieldError ? (
-              <FieldError id={passwordErrorId} role={message ? undefined : 'alert'}>
+              <FieldError id={passwordErrorId} role="alert">
                 {passwordFieldError}
               </FieldError>
-            ) : null}
+            ) : (
+              <p id={passwordHintId} className="text-sm text-muted-foreground">
+                {m.auth_signup_password_requirement({
+                  minimum: String(page.requirements.password_min_length),
+                  maximum: String(page.requirements.password_max_length),
+                })}
+              </p>
+            )}
           </Field>
           {message ? (
             <ErrorAlert tabIndex={-1} ref={alert}>
@@ -517,7 +532,12 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
             </ErrorAlert>
           ) : null}
           {unknown || message === failureMessage(401, 'invalid_recovery', null) ? (
-            <a href={recoveryRestartHref(continuation)}>{m.auth_recovery_new_link()}</a>
+            <a
+              className="inline-flex min-h-11 items-center underline underline-offset-4"
+              href={recoveryRestartHref(continuation)}
+            >
+              {m.auth_recovery_new_link()}
+            </a>
           ) : null}
           <Button
             type="submit"
@@ -563,6 +583,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
               const value = event.target.value;
               unsent.current = Boolean(value.trim());
               setEmail(value);
+              setNotice('');
               setEmailError('');
               setConfirmResend(false);
             }}
