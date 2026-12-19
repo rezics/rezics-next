@@ -161,6 +161,7 @@ export function RegistrationForm({
                 <Checkbox
                   id={id + '-' + claim}
                   name={claim}
+                  aria-describedby={claim === 'reading_status' && selected[claim] ? id + '-reading' : undefined}
                   checked={selected[claim] ?? false}
                   onCheckedChange={(checked) => setSelected((current) => ({ ...current, [claim]: checked }))}
                   disabled={busy}
@@ -171,6 +172,11 @@ export function RegistrationForm({
                 </FieldLabel>
               </Field>
             ))}
+            {selected.reading_status ? (
+              <FieldDescription id={id + '-reading'} role="status">
+                {t.readingRule} {t.readingChoice}
+              </FieldDescription>
+            ) : null}
           </FieldSet>
         </FormFields>
         {invalid ? <ErrorAlert>{t.invalid}</ErrorAlert> : null}

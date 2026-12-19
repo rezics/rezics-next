@@ -23,8 +23,15 @@ const en = {
     'Select only what this client needs beyond openid. Changing these choices requires a new client. People decide what to share at each sign-in.',
   profile: 'Display name, public handle or both',
   email: 'Email address and verification status',
+  reading_status: 'Saved reading status for one book or edition',
   scopeRule:
-    'Always request openid. Add profile or email only if declared for this client. People approve each separately at every sign-in.',
+    'Always request openid. Add only scopes declared for this client. People approve each separately at every sign-in.',
+  readingRule:
+    'For reading_status, include subject_id exactly once in the authorization request. Use the lowercase UUID of one book or edition.',
+  readingChoice:
+    'Readers can verify their identity to preview and share a snapshot or sign in without sharing it. The snapshot excludes account ID, title, notes, progress and live updates.',
+  readingExample:
+    'To try reading_status, declare it at registration and prefix the server command with these settings. Replace … with the book or edition UUID.',
   userInfo:
     'Read approved fields from UserInfo for up to five minutes after approval. People can revoke access sooner.',
   testingOnly: 'Only you can sign in until REZICS approves each client.',
@@ -130,8 +137,15 @@ const messages: Record<Locale, DeveloperMessages> = {
       'Wähle nur, was der Client zusätzlich zu openid benötigt. Änderungen erfordern einen neuen Client. Bei jeder Anmeldung entscheidet die Person, was sie freigibt.',
     profile: 'Anzeigename, öffentlicher Benutzername oder beides',
     email: 'E-Mail-Adresse und Bestätigungsstatus',
+    reading_status: 'Gespeicherter Lesestatus eines Buchs oder einer Ausgabe',
     scopeRule:
-      'Fordere immer openid an. Ergänze profile oder email nur, wenn der Client dafür registriert ist. Bei jeder Anmeldung ist für jeden Scope eine eigene Zustimmung nötig.',
+      'Fordere immer openid an. Ergänze nur Scopes, die für diesen Client registriert sind. Bei jeder Anmeldung ist für jeden Scope eine eigene Zustimmung nötig.',
+    readingRule:
+      'Gib für reading_status genau einmal subject_id in der Autorisierungsanfrage an. Verwende die UUID eines Buchs oder einer Ausgabe in Kleinbuchstaben.',
+    readingChoice:
+      'Lesende können ihre Identität bestätigen, den gespeicherten Stand prüfen und ihn freigeben oder sich ohne Freigabe anmelden. Konto-ID, Titel, Notizen, Fortschritt und laufende Änderungen bleiben privat.',
+    readingExample:
+      'Um reading_status zu testen, wähle diesen Scope bei der Registrierung und stelle dem Serverbefehl diese Angaben voran. Ersetze … durch die UUID des Buchs oder der Ausgabe.',
     userInfo:
       'UserInfo liefert freigegebene Felder bis zu fünf Minuten nach der Zustimmung. Die Freigabe lässt sich vorher widerrufen.',
     testingOnly: 'Bis REZICS den jeweiligen Client freigibt, kannst nur du dich damit anmelden.',
@@ -237,8 +251,15 @@ const messages: Record<Locale, DeveloperMessages> = {
       'Elige solo lo que necesita este cliente además de openid. Para cambiar la selección tendrás que registrar otro cliente. Cada persona decide qué compartir al iniciar sesión.',
     profile: 'Nombre visible, identificador público o ambos',
     email: 'Correo electrónico y estado de verificación',
+    reading_status: 'Estado de lectura guardado de un libro o una edición',
     scopeRule:
-      'Solicita siempre openid. Añade profile o email solo si los declaraste para este cliente. En cada inicio de sesión, la persona autoriza cada ámbito por separado.',
+      'Solicita siempre openid. Añade solo los ámbitos declarados para este cliente. Cada persona los autoriza por separado cada vez que inicia sesión.',
+    readingRule:
+      'Para reading_status, incluye subject_id una sola vez en la solicitud de autorización. Usa el UUID en minúsculas de un libro o una edición.',
+    readingChoice:
+      'Quien lee puede verificar su identidad para revisar y compartir el estado guardado o iniciar sesión sin compartirlo. Se excluyen el ID de cuenta, el título, las notas, el progreso y las actualizaciones en tiempo real.',
+    readingExample:
+      'Para probar reading_status, selecciónalo al registrar el cliente y añade estos valores al principio del comando del servidor. Sustituye … por el UUID del libro o de la edición.',
     userInfo:
       'UserInfo devuelve los campos autorizados hasta cinco minutos después de la aprobación. La persona puede revocar el acceso antes.',
     testingOnly: 'Solo tú puedes iniciar sesión con cada cliente hasta que REZICS lo apruebe.',
@@ -344,8 +365,15 @@ const messages: Record<Locale, DeveloperMessages> = {
       'Choisissez uniquement ce dont le client a besoin en plus de openid. Toute modification nécessite un nouveau client. À chaque connexion, la personne décide quoi partager.',
     profile: 'Nom affiché, identifiant public ou les deux',
     email: 'Adresse e-mail et état de vérification',
+    reading_status: 'Statut de lecture enregistré pour un livre ou une édition',
     scopeRule:
-      'Demandez toujours openid. Ajoutez profile ou email uniquement si vous les avez déclarés pour ce client. À chaque connexion, la personne autorise chaque portée séparément.',
+      'Demandez toujours openid. Ajoutez uniquement les portées déclarées pour ce client. À chaque connexion, la personne autorise chaque portée séparément.',
+    readingRule:
+      'Pour reading_status, indiquez subject_id une seule fois dans la demande d’autorisation. Utilisez l’UUID en minuscules d’un livre ou d’une édition.',
+    readingChoice:
+      'La personne peut vérifier son identité pour consulter et partager le statut enregistré ou se connecter sans le partager. L’identifiant du compte, le titre, les notes, la progression et les mises à jour en direct restent privés.',
+    readingExample:
+      'Pour essayer reading_status, sélectionnez cette portée à l’inscription du client et ajoutez ces paramètres au début de la commande du serveur. Remplacez … par l’UUID du livre ou de l’édition.',
     userInfo:
       'UserInfo fournit les champs autorisés pendant cinq minutes au maximum après accord. La personne peut révoquer l’accès plus tôt.',
     testingOnly: 'Vous seul pouvez vous connecter avec chaque client jusqu’à son approbation par REZICS.',
@@ -453,8 +481,15 @@ const messages: Record<Locale, DeveloperMessages> = {
       'openid に加えて必要なものだけを選んでください。変更には新しいクライアントの登録が必要です。ユーザーはログインのたびに共有する情報を選びます。',
     profile: '表示名、公開ハンドル、またはその両方',
     email: 'メールアドレスと確認状況',
+    reading_status: '本または版 1 件の保存済みの読書状況',
     scopeRule:
-      'openid は必須です。profile や email はこのクライアントの登録時に指定した場合のみ追加できます。ユーザーはログインのたびにそれぞれ個別に許可します。',
+      'openid は必須です。このクライアントの登録時に指定したスコープのみ追加できます。ユーザーはログインのたびにスコープごとに許可します。',
+    readingRule:
+      'reading_status を要求するときは、認可リクエストに subject_id を 1 つだけ指定します。本または版の UUID を小文字で入力してください。',
+    readingChoice:
+      '読者は本人確認後に保存済みの状況を確認して共有するか、共有せずにログインできます。アカウント ID、書名、メモ、進捗、その後の変更は共有されません。',
+    readingExample:
+      'reading_status を試すには、クライアント登録時に選択し、サーバーの起動コマンドの先頭に次の設定を追加してください。… は本または版の UUID に置き換えます。',
     userInfo: '許可された項目は許可後最大 5 分間、UserInfo から取得できます。ユーザーは期限前でも許可を取り消せます。',
     testingOnly: '各クライアントは、REZICS が承認するまで自分だけがログインに使用できます。',
     personal: '個人のアプリ',
@@ -554,8 +589,15 @@ const messages: Record<Locale, DeveloperMessages> = {
       'openid 외에 이 클라이언트에 필요한 범위만 선택하세요. 변경하려면 새 클라이언트를 등록해야 합니다. 사용자는 로그인할 때마다 공유할 정보를 선택합니다.',
     profile: '표시 이름, 공개 핸들 또는 둘 다',
     email: '이메일 주소 및 인증 상태',
+    reading_status: '책이나 판본 하나에 저장된 독서 상태',
     scopeRule:
-      '항상 openid를 요청하세요. profile과 email은 이 클라이언트에 등록한 경우에만 추가하세요. 사용자는 로그인할 때마다 각 범위에 따로 동의합니다.',
+      '항상 openid를 요청하세요. 이 클라이언트에 등록한 범위만 추가하세요. 사용자는 로그인할 때마다 각 범위에 따로 동의합니다.',
+    readingRule:
+      'reading_status를 요청하려면 승인 요청에 subject_id를 한 번만 포함하세요. 책이나 판본 하나의 UUID를 소문자로 입력하세요.',
+    readingChoice:
+      '독자는 본인 인증 후 저장한 상태를 미리 보고 공유하거나 공유 없이 로그인할 수 있습니다. 계정 ID, 제목, 메모, 진행률 및 실시간 변경 사항은 공유되지 않습니다.',
+    readingExample:
+      'reading_status를 사용해 보려면 클라이언트 등록 시 해당 범위를 선택하고 서버 실행 명령 앞에 다음 설정을 추가하세요. …을 책이나 판본의 UUID로 바꾸세요.',
     userInfo:
       '승인 후 최대 5분 동안 UserInfo에서 승인된 항목을 가져올 수 있습니다. 사용자는 그 전에 공유를 취소할 수 있습니다.',
     testingOnly: 'REZICS가 각 클라이언트를 승인하기 전까지는 본인만 해당 클라이언트로 로그인할 수 있습니다.',
@@ -652,8 +694,13 @@ const messages: Record<Locale, DeveloperMessages> = {
       '除了 openid，仅选择此客户端需要的权限范围。如需更改，请注册新客户端。用户每次登录时都可以选择共享哪些信息。',
     profile: '显示名称、公开用户名或两者',
     email: '电子邮箱地址及验证状态',
-    scopeRule:
-      '必须请求 openid。只有注册此客户端时声明过的 profile 或 email 才能加入请求。用户每次登录时都要逐项授权。',
+    reading_status: '一本书或某一版本已保存的阅读状态',
+    scopeRule: '必须请求 openid。只能添加此客户端注册时声明的权限范围。用户每次登录时都要逐项授权。',
+    readingRule: '请求 reading_status 时，在授权请求中仅传入一个 subject_id，值为一本书或某一版本的小写 UUID。',
+    readingChoice:
+      '读者可以验证身份后预览并共享已保存的状态快照，也可以直接登录而不共享。快照不含账号 ID、书名、笔记或进度，也不会实时更新。',
+    readingExample:
+      '如需试用 reading_status，请在注册时勾选此项，并在服务器启动命令前加上以下设置。将 … 替换为图书或版本的 UUID。',
     userInfo: '获得授权后，最多可在 5 分钟内通过 UserInfo 读取获准共享的字段。用户可以提前撤销授权。',
     testingOnly: '每个客户端在通过 REZICS 审核前，仅限你本人登录。',
     personal: '个人应用',
@@ -745,8 +792,13 @@ const messages: Record<Locale, DeveloperMessages> = {
       '除了 openid，只選擇此用戶端需要的權限範圍。如要變更，請註冊新的用戶端。使用者每次登入時都能選擇要分享哪些資訊。',
     profile: '顯示名稱、公開使用者名稱或兩者',
     email: '電子郵件地址及驗證狀態',
-    scopeRule:
-      '必須要求 openid。只有註冊此用戶端時宣告過的 profile 或 email 才能加入要求。使用者每次登入時都要逐項授權。',
+    reading_status: '一本書或某一版本已儲存的閱讀狀態',
+    scopeRule: '必須要求 openid。只能加入此用戶端註冊時宣告的權限範圍。使用者每次登入時都要逐項授權。',
+    readingRule: '要求 reading_status 時，請在授權要求中只傳入一個 subject_id，值為一本書或某一版本的小寫 UUID。',
+    readingChoice:
+      '讀者可在驗證身分後預覽並分享已儲存的狀態快照，也可以直接登入而不分享。快照不含帳號 ID、書名、筆記或進度，也不會即時更新。',
+    readingExample:
+      '若要試用 reading_status，請在註冊時勾選此項，並在伺服器啟動指令前加上以下設定。將 … 換成書籍或版本的 UUID。',
     userInfo: '獲得授權後，最多可在 5 分鐘內透過 UserInfo 讀取獲准分享的欄位。使用者可以提前撤銷授權。',
     testingOnly: '每個用戶端在通過 REZICS 審核前，僅限你本人登入。',
     personal: '個人應用程式',

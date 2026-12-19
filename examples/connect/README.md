@@ -57,14 +57,38 @@ bun install
 REZICS_CLIENT_ID='app-…' bun server.ts
 ```
 
-To try optional data, create a separate test client with the profile and email options selected.
-Set `REZICS_SCOPE='openid profile email'` alongside its client ID. Approve only the profile and confirm
-the callback shows only the profile category. Repeat with neither selected. Both choices allow sign-in.
-The example checks the UserInfo subject and prints only category names. No optional data is required
-or stored. In Auth, visit `/sharing` to review or narrow a five-minute approval.
+Select any optional scopes you want to test **when registering the client**. The example accepts `openid`
+followed by any declared subset of `profile`, `email` and `reading_status` in that order. For example, set
+`REZICS_SCOPE='openid profile email'` alongside the client ID. Approve only the profile and confirm the
+callback shows only the profile category. Repeat with neither selected. Both choices allow sign-in.
+The example checks the UserInfo subject and shows only category names. No optional data is required or stored.
+In Auth, visit `/sharing` to review or narrow a five-minute approval.
 
 The callback requires the same browser and expires after five minutes. Only the latest attempt in that browser
 can complete. This local demo binds to IPv4 loopback, holds attempts in memory and creates no persistent user
 records. For deployment, use a separate reviewed HTTPS callback, secure cookies and a shared one-use attempt
 store. Exclude callback URLs, cookies, codes and token bodies from logs. Treat the verified issuer and subject
 together as the account key. Disconnecting REZICS cannot delete a separate service's existing records.
+
+### Try a reading status request
+
+Use a client registered for `reading_status` and a book or edition saved in the test reader’s Library.
+Start the example with the client ID and that subject’s lowercase, hyphenated UUID (RFC variant, versions
+1–8). Replace both placeholders before running the command.
+
+```sh
+REZICS_CLIENT_ID='app-…' REZICS_SCOPE='openid reading_status' REZICS_BOOK_ID='…' bun server.ts
+```
+
+1. Start sign-in. The example sends exactly one `subject_id` on the authorization request. A request without
+   `reading_status` must omit `REZICS_BOOK_ID`.
+2. Continue without selecting the reading status. Sign-in can still complete. Try again and choose to preview
+   the saved state. Verify your identity when prompted. Review the book or edition, then choose whether to share.
+3. After approval the callback can show the category `reading_status`. It never displays the book ID or status
+   value. UserInfo may return the approved snapshot for up to five minutes from approval. No later Library
+   changes flow into this snapshot.
+
+The only fields in the UserInfo `reading_status` object are the requested `subject_id`, its `subject_type`
+(`schema:Book` or `bf:Instance`) and the opaque `state` string. A different ID, malformed data or a status
+in the ID token fails verification. The app receives no account ID, title, notes or progress from this
+choice. The [offline file example](#preview-a-reading-status-offline) is independent of this sign-in flow.

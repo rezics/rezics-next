@@ -53,6 +53,10 @@ export function DeveloperGuide() {
                 <code>{`bun add openid-client@${reader.version}\nREZICS_CLIENT_ID='app-…' REZICS_ISSUER='${issuer}' bun server.ts`}</code>
               </pre>
             ) : null}
+            <p>{t.readingExample}</p>
+            <pre dir="ltr" className="rounded-lg bg-background p-3 text-xs/relaxed whitespace-pre-wrap wrap-anywhere">
+              <code>REZICS_SCOPE='openid reading_status' REZICS_BOOK_ID='…'</code>
+            </pre>
           </div>
         </NativeDisclosure>
       ) : null}
@@ -103,7 +107,17 @@ export function DeveloperGuide() {
                 <code>email</code>, <code>email_verified</code>
               </dd>
             </div>
+            <div>
+              <dt className="font-medium">
+                <code dir="ltr">reading_status</code> · {t.reading_status}
+              </dt>
+              <dd dir="ltr" className="text-muted-foreground">
+                <code>subject_id</code>, <code>subject_type</code>, <code>state</code>
+              </dd>
+            </div>
           </dl>
+          <p>{t.readingRule}</p>
+          <p>{t.readingChoice}</p>
           <p>{t.userInfo}</p>
           <a href="/sharing" className={'w-fit underline underline-offset-4 ' + authFocusClass}>
             {connectClaimMessages(locale).sharing}

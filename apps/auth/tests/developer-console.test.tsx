@@ -124,7 +124,7 @@ test('return during review submission clears client details and ignores the late
 
 test('each new registration starts with sign-in alone and sends only its own optional scopes in canonical order', async () => {
   const calls: Command[] = [];
-  const firstClient: Client = { ...client, claims: ['profile', 'email'] };
+  const firstClient: Client = { ...client, claims: ['profile', 'email', 'reading_status'] };
   const secondClient: Client = {
     ...client,
     client_id: 'app-d26277e0-d93e-4574-b510-3a2b878cd02a',
@@ -142,23 +142,26 @@ test('each new registration starts with sign-in alone and sends only its own opt
   await click(messages.newApp);
   field('name').value = client.name;
   field('redirect_uri').value = client.redirect_uri;
+  await tick(() => field('reading_status').click());
+  expect(field('reading_status').form?.textContent).toContain(messages.readingRule);
   await tick(() => field('email').click());
   await tick(() => field('profile').click());
   await click(messages.create);
-  expect(text()).toContain('openid profile email');
+  expect(text()).toContain('openid profile email reading_status');
   await click(messages.add);
   field('redirect_uri').value = secondClient.redirect_uri;
   await click(messages.register);
   const base = { action: 'create', name: client.name, platform: client.platform, account_id: 'owner' };
   expect(calls).toEqual([
     { action: 'list' },
-    { ...base, redirect_uri: client.redirect_uri, claims: ['profile', 'email'] },
+    { ...base, redirect_uri: client.redirect_uri, claims: ['profile', 'email', 'reading_status'] },
     { ...base, app_id: client.app_id, redirect_uri: secondClient.redirect_uri, claims: [] },
   ]);
   const secondRow = [...host.querySelectorAll('li')].find((row) => row.textContent?.includes(secondClient.client_id));
   expect(secondRow?.textContent).toContain('openid');
   expect(secondRow?.textContent).not.toContain('profile');
   expect(secondRow?.textContent).not.toContain('email');
+  expect(secondRow?.textContent).not.toContain('reading_status');
 });
 
 test('adding a client must match the exact app and a new testing client, even when names and redirects coincide', () => {

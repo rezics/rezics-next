@@ -13,7 +13,7 @@ const publication = {
 
 const first: Client = {
   publication,
-  claims: ['profile', 'email'],
+  claims: ['profile', 'email', 'reading_status'],
   feedback: null,
   app_id: '224d88ef-8a7c-4582-bfe7-66a0771bc511',
   client_id: 'app-99f83def-1c42-4cde-b34e-c3f965feef35',
@@ -38,7 +38,7 @@ const clients: Client[] = [
     ...first,
     client_id: 'app-10dc1265-8b91-42a1-93b5-44c5839e7030',
     platform: 'mobile',
-    claims: ['profile'],
+    claims: ['reading_status'],
     redirect_uri: 'https://reader.example.com/sign-in/mobile',
     status: 'submitted',
   },

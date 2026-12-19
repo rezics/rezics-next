@@ -49,16 +49,17 @@ The reader gets no Connect permissions and makes no UserInfo request.
 ## Choose optional scopes
 
 Every sign-in request must include `openid`. This is enough to identify the account by its app-specific
-`sub`. **New app** and **Add client** start with both optional scopes off. Declare only what each client needs.
+`sub`. **New app** and **Add client** start with all optional scopes off. Declare only what each client needs.
 These choices are permanent for that client. Register another client to change them.
 
-| Optional scope | Fields available from UserInfo after approval                       |
-| -------------- | ------------------------------------------------------------------- |
-| `profile`      | Display name (`name`), public handle (`preferred_username`) or both |
-| `email`        | Email address (`email`) and verification status (`email_verified`)  |
+| Optional scope   | Fields available from UserInfo after approval                                   |
+| ---------------- | ------------------------------------------------------------------------------- |
+| `profile`        | Display name (`name`), public handle (`preferred_username`) or both             |
+| `email`          | Email address (`email`) and verification status (`email_verified`)              |
+| `reading_status` | A snapshot of one saved book or edition (`subject_id`, `subject_type`, `state`) |
 
-**Configured scopes** shows everything the client can request. For example, a client registered for both
-options can request `scope=openid profile` when it only needs a display name. Each person can allow or decline
+**Configured scopes** shows everything the client can request. A client registered for all three options
+can request `scope=openid profile` when it only needs a display name. Each person can allow or decline
 each requested option separately at every sign-in. Handle missing fields even after a successful sign-in.
 
 Read approved fields from `GET /connect/userinfo` for up to five minutes from approval. People can revoke
@@ -66,8 +67,22 @@ access earlier at `/sharing`. The ID token omits optional fields. REZICS issues 
 
 Below your personal client list, open **Download sign-in and app data** at `/data` and choose
 **Developer registrations**. This file excludes organization clients.
-Each client’s `claims` array lists the optional scopes it can request, with `profile` before `email` when both
-are present. An empty array means sign-in alone. This file excludes personal values shared during sign-in.
+Each client’s `claims` array lists its optional scopes in `profile`, `email`, `reading_status` order.
+An empty array means sign-in alone. This file excludes personal values shared during sign-in.
+
+### Request one saved reading status
+
+Declare `reading_status` when registering the client. For each authorization request containing that scope,
+send exactly one `subject_id` with the lowercase UUID of a book or edition. Omit the parameter for requests
+without `reading_status`. The [local reader example](../../examples/connect/README.md#try-a-reading-status-request)
+uses `REZICS_BOOK_ID` to select one subject.
+
+The reader can sign in without sharing a status. To preview the saved state, the reader verifies their
+identity. Sharing requires a separate choice. After approval, UserInfo may include a `reading_status`
+object for up to five minutes. Check its `subject_id` against the requested UUID, accept only `schema:Book`
+or `bf:Instance` for `subject_type`, and treat `state` as an opaque value. The snapshot excludes the account
+ID, title, notes and progress. It does not follow later changes. The [offline file](#read-one-books-status-offline)
+has a separate format and requires a deliberate file selection.
 
 ## Publish a client
 
