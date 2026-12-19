@@ -16,7 +16,7 @@ import { Publish } from './publish';
 import { Version } from './version';
 import { help, href, link, row, type Send } from './shared';
 
-type Address = Omit<BenchmarkQuery, 'cursor'> & { publish?: '1' };
+type Address = Omit<BenchmarkQuery, 'cursor'> & { publish?: '1'; compare?: string };
 type Intent = { command: BenchmarkCommand; key: string; confirmed?: (() => void) | undefined };
 
 function failure(reason: Failure) {
@@ -92,7 +92,7 @@ function Workspace({
   accountId: string | null;
   viewer: Viewer | null;
 }) {
-  const { publish, ...filter } = search;
+  const { publish, compare, ...filter } = search;
   const [history, setHistory] = useState<string[]>([]);
   const cursor = history.at(-1);
   const query = { ...filter, ...(cursor ? { cursor } : {}) };
@@ -223,7 +223,7 @@ function Workspace({
           locked={locked}
         />
       ) : (
-        <Directory page={page} query={filter} accountId={accountId} canPublish={!!viewer} />
+        <Directory initialComparison={compare} page={page} query={filter} accountId={accountId} canPublish={!!viewer} />
       )}
       {!publish && (
         <nav className={row} aria-label={m.benchmark_title()}>

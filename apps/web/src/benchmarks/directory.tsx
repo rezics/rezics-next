@@ -17,9 +17,9 @@ import { PageHeading } from '../shell/page-heading';
 import { SubjectLink, useSubjectLabels } from '../subject/public-labels';
 import { readBenchmarks } from './api';
 import { Identity } from './evidence';
+import { readSelection, type Selection } from './selection';
 import { columns, date, heading, help, href, link, modes, number, row, SubjectField, Text } from './shared';
 
-type Selection = { id: string; weight: string };
 type Comparison = { detail: BenchmarkDetail; weight: number };
 
 function Index({ selection }: { selection: Comparison[] }) {
@@ -112,6 +112,44 @@ function Index({ selection }: { selection: Comparison[] }) {
   );
 }
 
+function ShareIndex({ address }: { address: string }) {
+  const [copied, setCopied] = useState(false);
+  const [fallback, setFallback] = useState('');
+  async function copy() {
+    const url = new URL(address, window.location.origin).href;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setFallback('');
+    } catch {
+      setFallback(url);
+      setCopied(false);
+    }
+  }
+  return (
+    <div className="grid gap-2 justify-items-start">
+      <Button variant="outline" size="sm" onClick={copy}>
+        {m.thread_content_copy_link()}
+      </Button>
+      {copied && (
+        <span role="status" className={help}>
+          {m.board_feed_link_copied()}
+        </span>
+      )}
+      {fallback && (
+        <div className="w-full">
+          <Text
+            label={m.following_reading_copy_failed()}
+            value={fallback}
+            readOnly
+            onFocus={(e) => e.currentTarget.select()}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CompareVersions({
   selected,
   accountId,
@@ -135,9 +173,12 @@ function CompareVersions({
     .flatMap((result, index) => {
       const detail = result.data?.ok && result.data.value.detail;
       const weight = Number(selected[index]!.weight);
-      return detail && weight > 0 && weight <= 100 ? [{ detail, weight }] : [];
+      return detail && detail.mode !== 'reported' && Number.isInteger(weight) && weight > 0 && weight <= 100
+        ? [{ detail, weight }]
+        : [];
     })
     .toSorted((a, b) => a.detail.createdAt.localeCompare(b.detail.createdAt));
+  const address = href({ compare: selection.map(({ detail, weight }) => detail.id + '~' + weight).join(',') });
   return (
     <section className="grid min-w-0 gap-3 border-t pt-5">
       <h2 className={heading}>{m.benchmark_index()}</h2>
@@ -147,7 +188,7 @@ function CompareVersions({
         const detail = result.data?.ok && result.data.value.detail;
         return (
           <div key={item.id} className={row}>
-            {detail ? (
+            {detail && detail.mode !== 'reported' ? (
               <>
                 <a className={link + ' grow'} href={href({ id: detail.id })}>
                   {detail.title} · {detail.version} · {detail.publisher}
@@ -181,17 +222,26 @@ function CompareVersions({
           </div>
         );
       })}
-      {selection.length > 1 && selection.length === selected.length && <Index selection={selection} />}
+      {selection.length > 1 && selection.length === selected.length && (
+        <>
+          {selection.every(({ detail }) => detail.visibility === 'public') && (
+            <ShareIndex key={address} address={address} />
+          )}
+          <Index selection={selection} />
+        </>
+      )}
     </section>
   );
 }
 
 export function Directory({
+  initialComparison,
   page,
   query,
   canPublish,
   accountId,
 }: {
+  initialComparison: string | undefined;
   page: BenchmarkPage;
   query: BenchmarkQuery;
   canPublish: boolean;
@@ -200,16 +250,17 @@ export function Directory({
   const locale = getLocale();
   const selected = query.subjectId ?? query.releaseId;
   const labels = useSubjectLabels(selected ? [selected] : []);
-  const [comparison, update] = useState<Selection[]>([]);
+  const [comparison, update] = useState<Selection[]>(() => readSelection(initialComparison ?? ''));
   return (
     <>
-      {!selected && (
+      {!selected && !initialComparison && (
         <section className="grid gap-3 border-s-4 border-primary ps-5 py-2">
           <h2 className={heading}>{m.benchmark_judgment()}</h2>
           <p className="max-w-2xl text-base leading-relaxed">{m.benchmark_judgment_question()}</p>
           <p className={help}>{m.benchmark_judgment_intro()}</p>
         </section>
       )}
+      {initialComparison && <PageHeading>{m.benchmark_title()}</PageHeading>}
       {selected && (
         <div>
           <PageHeading>{query.subjectId ? m.benchmark_versions() : m.search_results()}</PageHeading>

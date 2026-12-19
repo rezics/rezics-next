@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import * as v from 'valibot';
+import { readSelection } from '../benchmarks/selection';
 import { Benchmarks } from '../benchmarks/workspace';
 import { preparePrivatePage } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
@@ -11,6 +12,12 @@ import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
 
 const id = v.pipe(v.string(), v.uuid());
 const address = v.union([
+  v.strictObject({
+    compare: v.pipe(
+      v.string(),
+      v.check((value) => readSelection(value).length > 0),
+    ),
+  }),
   v.strictObject({ id, releaseId: v.exactOptional(id) }),
   v.strictObject({ releaseId: id }),
   v.strictObject({ subjectId: v.exactOptional(id), publish: v.exactOptional(v.literal('1')) }),

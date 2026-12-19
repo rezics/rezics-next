@@ -21,6 +21,9 @@ for that release. Arena comparisons always use the unfiltered version.
   Each selection loads one detail page. The weighted index uses complete task coverage and keeps
   model release, provider, origin and settings together. Scores in publication order link back to
   the evidence. Deltas describe adjacent versions of one publisher, Subject and scoring method.
+  Choose **Copy link** for a public comparison. The link carries only the selected version IDs and
+  integer weights from 1 to 100. Each recipient sees current results under their own access grants.
+  Withdrawn or inaccessible versions prevent a partial index from replacing the requested one.
 
 The workspace reads through session-bound server functions. A command with an uncertain result keeps
 the same payload and request key for retry. Changing account, locale or address retires the local
@@ -28,7 +31,8 @@ workspace. No tasks or reader responses are persisted in browser storage.
 
 Sort rankings by score, coverage, mean cost, duration or throughput. Filter by evidence origin and
 set a cost or latency ceiling to exclude unmeasured rows. These controls affect only the visible
-table. The weighted index always uses the underlying version data.
+table. **Best value by budget** filters to the price frontier within each evidence source.
+The weighted index always uses the underlying version data.
 
 Use **Export JSON** on selected answers or a revealed pair. The [Conversation](../../../../docs/conversations.md)
 file preserves the common input as a parent turn, each reply's release and available token and time

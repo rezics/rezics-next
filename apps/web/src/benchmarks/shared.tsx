@@ -21,7 +21,9 @@ export const link =
   'ui-touch-target inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline';
 export const prose = 'whitespace-pre-wrap text-sm leading-relaxed wrap-anywhere';
 
-export function href(query: { subjectId?: string; releaseId?: string; id?: string; publish?: string } = {}) {
+export function href(
+  query: { subjectId?: string; releaseId?: string; id?: string; publish?: string; compare?: string } = {},
+) {
   const search = new URLSearchParams(query).toString();
   return '/' + getLocale() + '/benchmarks' + (search ? '?' + search : '');
 }
