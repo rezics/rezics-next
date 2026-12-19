@@ -7,6 +7,8 @@ import type { CommunityVisitApplication } from '../src/community/contract/visit'
 import type { RealmPageData } from '../src/community/realm-page-model';
 import type { CommunityModerationAdvice } from '../src/moderation/community/admission';
 import type { Section } from '../src/community/realm-management/address';
+import type { RealmAppsCommand } from '../src/community/realm-management/apps-command';
+import type { RealmAppQuery } from '../src/community/realm-app-directory-data';
 
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/one/manage' });
@@ -17,7 +19,7 @@ const restoreDomGlobals = installLayoutGlobals(window, {
 });
 
 const sessionQuery = { queryKey: ['session'] as const };
-const session = { state: 'signed-in' as const, subject: 'operator', csrfToken: 'test' };
+const session = { state: 'signed-in' as const, subject: '0192f3a0-6c1e-7b2a-9d4e-000000000040', csrfToken: 'test' };
 const realmId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
 const target = { kind: 'realm' as const, id: realmId };
 const none = { targets: [], banRealmId: null };
@@ -25,6 +27,31 @@ let advice: CommunityModerationAdvice = none;
 let setupReads = 0;
 let appearanceVisits = 0;
 
+const unavailable = '00000000-0000-4000-8000-000000000001';
+const listed = '00000000-0000-4000-8000-000000000002';
+const head = realmContinuity(realmId, catalogueContext).headRevisionId;
+const appReads: RealmAppQuery[] = [];
+const appWrites: { data: RealmAppsCommand; headers: Record<string, string> }[] = [];
+mock.module('../src/community/realm-app-directory', () => ({
+  readRealmApps: async ({ data }: { data: RealmAppQuery }) => {
+    appReads.push(data);
+    return {
+      issuer: 'https://auth.test',
+      apps:
+        data.after === unavailable || data.appIds?.includes(listed)
+          ? [{ app_id: listed, name: 'Reading list', organization: null, homepage: 'https://books.test/' }]
+          : [],
+      next: data.appIds || data.after ? null : unavailable,
+    };
+  },
+}));
+mock.module('../src/community/realm-management/apps-action', () => ({
+  saveRealmApps: async (input: (typeof appWrites)[number]) => {
+    appWrites.push(structuredClone(input));
+    if (appWrites.length === 1) throw new Error('Response lost');
+    return { kind: 'saved', head: '0192f3a0-6c1e-7b2a-9d4e-000000000003' };
+  },
+}));
 let namedRealmId = realmId;
 const readerOrigin = { kind: 'signed-in', subject: session.subject };
 mock.module('../src/community/realm-actions', () => ({
@@ -81,6 +108,7 @@ const { RealmManagementEntry } = await import('../src/community/realm-management
 const { bindRealmPageResult, captureRealmPageAdmission, RealmPageLifetimeHost, releaseRealmPageSessionSource } =
   await import('../src/community/realm-page-lifetime');
 const { m } = await import('../src/paraglide/messages.js');
+const { appCopy } = await import('../src/community/realm-management/apps-messages');
 
 const app: CommunityVisitApplication = {
   session,
@@ -107,7 +135,7 @@ const router = createRouter({
 await router.load();
 const cache = new QueryClient();
 let root: ReturnType<typeof createRoot> | undefined;
-function read(manage: boolean, contextId: string | null = catalogueContext) {
+function read(manage: boolean, contextId: string | null = catalogueContext, appIds?: string[]) {
   cache.setQueryData(sessionQuery.queryKey, session);
   const page: RealmPageData = {
     realm: {
@@ -120,6 +148,17 @@ function read(manage: boolean, contextId: string | null = catalogueContext) {
       published: [],
       viewer: null,
       credentialMode: 'session',
+      ...(appIds
+        ? {
+            nativeSource: {
+              realm: {
+                headRevisionId: head,
+                appIds,
+                presentation: { avatarMediaId: null, bannerMediaId: null, rules: null },
+              },
+            },
+          }
+        : {}),
       nativeObservation: {
         viewer: { state: 'member', membership: 'none' },
         actions: {
@@ -164,6 +203,7 @@ afterEach(async () => {
   namedRealmId = realmId;
   advice = none;
   setupReads = appearanceVisits = 0;
+  appReads.length = appWrites.length = 0;
 });
 afterAll(async () => {
   router.history.destroy();
@@ -278,6 +318,50 @@ test('a manager keeps a draft across sections but loses it on an equal session r
   await show(read(false), 'appearance');
   expect(host.textContent).toContain(m.access_denied());
   expect(host.querySelector('input')).toBeNull();
+});
+
+test('only Settings resolves stored IDs, confirms a replacement across sparse pages and replays one lost save', async () => {
+  const label = appCopy();
+  const click = async (text: string) => {
+    const control = [...host.querySelectorAll('button')].find((button) => button.textContent?.trim() === text);
+    expect(control).toBeDefined();
+    await act(async () => control!.click());
+  };
+  await show(read(false, catalogueContext, [unavailable]), 'settings');
+  expect(host.textContent).not.toContain(label.title);
+  const source = read(true, catalogueContext, [unavailable]);
+  await show(source, 'overview');
+  expect(appReads).toEqual([]);
+  await show(source, 'settings');
+  expect(appReads).toEqual([{ appIds: [unavailable] }]);
+  expect(host.textContent).toContain(label.unlisted);
+  expect(host.textContent).toContain(unavailable);
+  await click(label.remove + ' 1');
+  await click(label.browse);
+  await click(label.next);
+  expect(appReads).toEqual([{ appIds: [unavailable] }, {}, { after: unavailable }]);
+  const detail = host.querySelector('a[href="https://auth.test/apps?app_id=' + listed + '"]');
+  expect(detail?.getAttribute('referrerpolicy')).toBe('no-referrer');
+  await click(label.add + ' Reading list');
+  await click(label.review);
+  expect(host.textContent).toContain(label.removed);
+  expect(host.textContent).toContain(unavailable);
+  expect(appWrites).toHaveLength(0);
+  await click(label.confirm);
+  expect(appWrites[0]).toMatchObject({
+    data: { realmId, head, subject: session.subject, key: expect.any(String), appIds: [listed] },
+    headers: { 'X-CSRF-Token': session.csrfToken },
+  });
+  expect(host.textContent).toContain(label.unknown);
+  await show(source, 'overview');
+  await show(source, 'settings');
+  await click(m.realm_setup_retry());
+  expect(appWrites).toEqual([appWrites[0]!, appWrites[0]!]);
+  expect(host.textContent).toContain(label.saved);
+  await act(async () => {
+    cache.setQueryData(sessionQuery.queryKey, { ...session });
+  });
+  expect(host.textContent).not.toContain(label.title);
 });
 
 test('removal retires drafts and navigation while retaining the lifecycle receipt', async () => {

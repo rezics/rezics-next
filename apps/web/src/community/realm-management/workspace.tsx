@@ -32,6 +32,7 @@ import { ReadingScheduleEditor } from '../reading-schedule-view';
 import { RealmBansPanel } from '../realm-bans-panel';
 import { RealmDiscussionSlowMode } from '../realm-community/publication-controls';
 import { RetainedPanel } from './retained-panel';
+import { RealmAppsEditor } from './apps-editor';
 import { realmViewHref } from '../realm-community/views';
 import { useRealmPageLifetime } from '../realm-page-lifetime';
 import type { RealmPageData } from '../realm-page-model';
@@ -288,15 +289,13 @@ export function RealmManagement({
             />
             <div className="min-w-0">
               <p className="font-semibold leading-snug">{realm.title}</p>
-              {selected === 'bans' ? (
-                sectionLink('overview', undefined, 'return')
-              ) : (
-                allowed.length > 0 && (
-                  <p className="mt-0.5 hidden text-xs font-medium text-muted-foreground md:block">
-                    {m.rw_realm_manage()}
-                  </p>
-                )
-              )}
+              {selected === 'bans'
+                ? sectionLink('overview', undefined, 'return')
+                : allowed.length > 0 && (
+                    <p className="mt-0.5 hidden text-xs font-medium text-muted-foreground md:block">
+                      {m.rw_realm_manage()}
+                    </p>
+                  )}
             </div>
           </div>
           {restriction !== 'removed' && (
@@ -489,6 +488,20 @@ export function RealmManagement({
         </div>
       )}
       <Departure>
+        {manage && session.subject && session.csrfToken && head && (
+          <RetainedPanel active={selected === 'settings'}>
+            <RealmAppsEditor
+              key={JSON.stringify([lifetime?.scopeKey, realm.id, head, session.subject])}
+              active={selected === 'settings'}
+              isCurrent={authority.isCurrent}
+              subject={session.subject}
+              csrfToken={session.csrfToken}
+              realmId={realm.id}
+              head={head}
+              appIds={realm.nativeSource?.realm.appIds ?? []}
+            />
+          </RetainedPanel>
+        )}
         {manage && session.subject && (
           <RetainedPanel active={selected === 'community'}>
             {selected === 'community' && (

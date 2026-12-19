@@ -10,6 +10,7 @@ import {
   realmReportsReaderId,
   realmSettingsOwnerId,
 } from '../../../kernel/fake/realm-home-interface-settings';
+import { appCopy } from '../../../community/realm-management/apps-messages';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory, pageReady } from '../../page';
@@ -202,11 +203,13 @@ export const Member: Story = {
 };
 
 export const Settings: Story = {
-  name: 'Edit the address or choose appearance and rules',
+  name: 'Edit the address, choose appearance and manage app links',
   render: render(`${manage}?section=settings`, realmSettingsOwnerId),
   play: async ({ canvasElement }) => {
     const view = await workspace(canvasElement, m.realm_view_settings());
     await expect(view.getByText(interfaceRealmAddress)).toBeVisible();
+    const apps = within(view.getByRole('region', { name: appCopy().title }));
+    await expect(apps.getByRole('button', { name: appCopy().browse })).toHaveAttribute('aria-expanded', 'false');
     await expect(await view.findByRole('link', { name: m.realm_setup_entry() })).toHaveAttribute(
       'href',
       expect.stringContaining(`realmId=${interfaceRealmId}`),
