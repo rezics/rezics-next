@@ -489,7 +489,7 @@ export const Reviews: Story = {
     await expect(row).not.toHaveTextContent('License');
     const second = canvas.getByRole('link', { name: 'The conversations between the poems' }).closest('article')!;
     await expect(second).toHaveTextContent('Gwen Field');
-    await expect(canvas.getByRole('link', { name: m.subject_community_more() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: m.work_reviews_more() })).toHaveAttribute(
       'href',
       expect.stringContaining('cursor='),
     );
@@ -611,7 +611,7 @@ export const ExpandReview: Story = {
     await atView(context, 'reviews');
     const firstPage = context.canvasElement.querySelectorAll('[data-slot="review-list"] article').length;
     const laterTitle = chamberReviewExamples[firstPage - 1]!.title;
-    await userEvent.click(canvas.getByRole('link', { name: m.subject_community_more() }));
+    await userEvent.click(canvas.getByRole('link', { name: m.work_reviews_more() }));
     await expect(await canvas.findByRole('link', { name: laterTitle })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: 'A family seen from inside its household' })).toBeNull();
   },

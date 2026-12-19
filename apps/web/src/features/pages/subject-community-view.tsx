@@ -337,20 +337,24 @@ function ReviewRatings({
 }
 
 /** The dedicated Reviews route shares the public rating cache with the Overview. */
-function ReviewPageRatings({ subjectId, ...props }: ReviewRatingsProps & { subjectId: string }) {
-  const figure = useQuery(subjectRatingQuery(subjectId, props.locale, 'figure'));
-  const global = useQuery(subjectRatingQuery(subjectId, props.locale, 'global'));
-  const question = useQuery(subjectRatingQuery(subjectId, props.locale, 'question'));
+function ReviewPageSearch(props: ReviewSearchProps & { subjectId: string }) {
+  const { subjectId, locale } = props;
+  const figure = useQuery(subjectRatingQuery(subjectId, locale, 'figure'));
+  const global = useQuery(subjectRatingQuery(subjectId, locale, 'global'));
+  const question = useQuery(subjectRatingQuery(subjectId, locale, 'question'));
   const queries = { figure, global, question };
-  const idle = { kind: 'idle' } as const;
+  const fallback = (error: boolean) => error ? ({ kind: 'failed' } as const) : ({ kind: 'idle' } as const);
+  const current = question.data?.question;
   return (
-    <ReviewRatings
+    <ReviewSearch
       {...props}
-      subjectId={subjectId}
+      question={current?.kind === 'ready'
+        ? current.value.lifecycle?.state !== 'retired' ? current.value : undefined
+        : props.question}
       sources={{
-        figure: figure.data?.figure ?? idle,
-        global: global.data?.global ?? idle,
-        question: question.data?.question ?? idle,
+        figure: figure.data?.figure ?? fallback(figure.isError),
+        global: global.data?.global ?? fallback(global.isError),
+        question: current ?? fallback(question.isError),
       }}
       retryPage={(source) => {
         void queries[source].refetch({ cancelRefetch: false });
@@ -436,16 +440,7 @@ function WriteReviewLink({
   );
 }
 
-function ReviewSearch({
-  href,
-  currentHref,
-  request,
-  question,
-  locale,
-  paged,
-  reviewTotal,
-  sources,
-}: {
+type ReviewSearchProps = {
   href: string;
   currentHref: string | undefined;
   request: CommunityRegion['request'];
@@ -453,11 +448,28 @@ function ReviewSearch({
   locale: string;
   paged: boolean;
   reviewTotal: number | undefined;
-  sources: RatingSources | null | undefined;
-}) {
+  sources: ReviewRatingSourcesProps['sources'];
+  retryPage?: (source: ReviewRatingSource) => void;
+};
+
+function ReviewControls(props: ReviewSearchProps) {
   const queryClient = useContext(QueryClientContext);
-  const router = useRouter({ warn: false });
   const page = useContext(OverviewContext);
+  if (
+    props.paged &&
+    page?.readingView === 'reviews' &&
+    queryClient &&
+    props.sources === undefined &&
+    props.request?.place === PAGE_GLOBAL_CONTEXT
+  )
+    return <ReviewPageSearch {...props} subjectId={props.request.id} />;
+  return <ReviewSearch {...props} />;
+}
+
+function ReviewSearch({
+  href, currentHref, request, question, locale, paged, reviewTotal, sources, retryPage,
+}: ReviewSearchProps) {
+  const router = useRouter({ warn: false });
   const base = new URL(href, 'https://rezics.invalid');
   const current = new URL(currentHref ?? href, base);
   const params = new URLSearchParams();
@@ -470,14 +482,19 @@ function ReviewSearch({
   const withCriterion = new URLSearchParams(params);
   if (active?.ratingQuestionId) withCriterion.set('ratingQuestionId', active.ratingQuestionId);
   if (active?.stars !== undefined) withCriterion.set('stars', String(active.stars));
+  const firstPage = new URLSearchParams(withCriterion);
+  if (active?.q) firstPage.set('q', active.q);
   const unfiltered = new URLSearchParams(params);
   if (active?.q) unfiltered.set('q', active.q);
   const filtered = new URLSearchParams(unfiltered);
   if (question) filtered.set('ratingQuestionId', question.id);
+  if (question?.id === BOOK_REVIEW_QUESTION_ID && active?.stars !== undefined)
+    filtered.set('stars', String(active.stars));
   const clearStars = new URLSearchParams(unfiltered);
   if (active?.ratingQuestionId) clearStars.set('ratingQuestionId', active.ratingQuestionId);
   const starHref = (stars: BookReviewStarBand) => {
     const next = new URLSearchParams(unfiltered);
+    if (active?.ratingQuestionId === BOOK_REVIEW_QUESTION_ID) next.set('ratingQuestionId', active.ratingQuestionId);
     next.set('stars', String(stars));
     return queryHref(next);
   };
@@ -494,18 +511,15 @@ function ReviewSearch({
   };
   const options = { locale: locale as never };
   const label = m.subject_book_review_search({}, options);
-  const ratings =
-    request?.place === PAGE_GLOBAL_CONTEXT &&
-    (paged && page?.readingView === 'reviews' && queryClient && sources === undefined ? (
-      <ReviewPageRatings {...ratingProps} subjectId={request.id} />
-    ) : (
-      <ReviewRatings
-        {...ratingProps}
-        subjectId={request.id}
-        sources={sources}
-        overviewHref={paged ? undefined : href}
-      />
-    ));
+  const ratings = request?.place === PAGE_GLOBAL_CONTEXT && (
+    <ReviewRatings
+      {...ratingProps}
+      subjectId={request.id}
+      sources={sources}
+      overviewHref={paged ? undefined : href}
+      {...(retryPage ? { retryPage } : {})}
+    />
+  );
   if (!paged) return ratings;
   return (
     <>
@@ -556,7 +570,7 @@ function ReviewSearch({
               <SlidersHorizontal aria-hidden="true" />
               {m.search_filters({}, options)}
             </DisclosureSummary>
-            <ul className="mt-2 grid gap-2 pe-1 text-sm">
+            <ul className="mt-2 grid gap-1 pe-1 text-sm [&_a]:min-h-10 [&_a[aria-current=true]]:underline">
               <li>
                 <a
                   className={actionClass}
@@ -606,13 +620,32 @@ function ReviewSearch({
             </ul>
           </details>
         )}
-        {active?.stars !== undefined && (
-          <p data-slot="book-review-active-stars" className="basis-full flex flex-wrap items-baseline gap-x-2 text-sm">
-            <span>{bookReviewBandLabel(active.stars, locale)}</span>
-            <a className={actionClass} href={queryHref(clearStars)} onClick={followFilter}>
-              {m.subject_book_review_all_stars({}, options)}
-            </a>
-          </p>
+        {(active?.stars !== undefined || active?.ratingQuestionId || request?.cursor) && (
+          <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-4 text-sm [&_a]:min-h-10">
+            {active?.ratingQuestionId && (
+              <span className="font-medium wrap-anywhere">
+                {question && active.ratingQuestionId === question.id ? question.label : m.subject_book_review_filtered({}, options)}
+              </span>
+            )}
+            {active?.stars !== undefined && (
+              <span data-slot="book-review-active-stars" className="flex flex-wrap items-center gap-x-2">
+                <strong>{bookReviewBandLabel(active.stars, locale)}</strong>
+                <a className={actionClass} href={queryHref(clearStars)} onClick={followFilter}>
+                  {m.subject_book_review_all_stars({}, options)}
+                </a>
+              </span>
+            )}
+            {request?.cursor && (
+              <a className={actionClass} href={queryHref(firstPage)} onClick={followFilter}>
+                {m.subject_book_review_first({}, options)}
+              </a>
+            )}
+            {(active?.ratingQuestionId || (active?.q && active.stars !== undefined)) && (
+              <a className={actionClass} href={queryHref(params)} onClick={followFilter}>
+                {m.subject_book_review_reset({}, options)}
+              </a>
+            )}
+          </div>
         )}
       </div>
     </>
@@ -727,7 +760,7 @@ export function SubjectCommunityRegion({
   }, [reading.key, reading.available]);
   useLayoutEffect(() => {
     if (!subjectReviews || !currentHref || !section.current || !heading.current || !reading.isCurrent()) return;
-    if (!paged && !currentHref.endsWith('#' + section.current.id)) return;
+    if (region.state === 'loading' || updatingReading) return;
     const target = restoreBookReviewReturn(currentHref, section.current, heading.current);
     if (!target || !router) return;
     const stop = router.subscribe('onRendered', ({ toLocation }) => {
@@ -736,7 +769,7 @@ export function SubjectCommunityRegion({
       if (reading.isCurrent()) revealBookReviewReturn(target);
     });
     return stop;
-  }, [subjectReviews, paged, currentHref, reading.key, reading.available, router]);
+  }, [subjectReviews, region.state, updatingReading, currentHref, reading.key, reading.available, router]);
   // One invitation belongs beside the rating on Overview or beside the heading on full Reviews.
   const literary = useLiteraryReviews();
   const personal = control?.subjectId === subject.id && control.locale === locale ? control : undefined;
@@ -838,7 +871,7 @@ export function SubjectCommunityRegion({
           event.stopPropagation();
           return;
         }
-        if (subjectReviews && paged && currentHref && isDomElement(target)) {
+        if (subjectReviews && currentHref && isDomElement(target)) {
           const link = target.closest<HTMLAnchorElement>('a[data-book-review-return][href]');
           if (link) rememberBookReviewReturn(currentHref, link, event.nativeEvent);
         }
@@ -866,7 +899,7 @@ export function SubjectCommunityRegion({
         )}
       </div>
       {subjectReviews && region.state === 'ready' && (
-        <ReviewSearch
+        <ReviewControls
           key={region.request?.reviewQuery?.q ?? ''}
           href={href}
           currentHref={currentHref}
@@ -879,7 +912,7 @@ export function SubjectCommunityRegion({
         />
       )}
       {subjectReviews && count && (
-        <p data-slot="book-review-window" className="text-sm text-muted-foreground tabular-nums">
+        <p data-slot="book-review-window" role="status" className="text-sm text-muted-foreground tabular-nums">
           {(literary ? m.subject_book_review_window : m.work_review_window)(
             {
               first: new Intl.NumberFormat(locale).format(1),
@@ -949,15 +982,17 @@ export function SubjectCommunityRegion({
         </div>
       )}
       {empty && (
-        <div className="space-y-2 text-sm text-muted-foreground">
+        <div role="status" className="space-y-2 text-sm text-muted-foreground">
           <p>
             {next
               ? m.subject_community_continue({}, options)
-              : subjectReviews && region.request?.reviewQuery
-                ? m.search_no_results({}, options)
-                : review
-                  ? m.subject_reviews_empty({}, options)
-                  : m.subject_threads_empty({}, options)}
+              : subjectReviews && region.request?.cursor
+                ? m.subject_book_review_end({}, options)
+                : subjectReviews && region.request?.reviewQuery
+                  ? m.search_no_results({}, options)
+                  : review
+                    ? m.subject_reviews_empty({}, options)
+                    : m.subject_threads_empty({}, options)}
           </p>
         </div>
       )}
@@ -1100,7 +1135,7 @@ export function SubjectCommunityRegion({
           href={nextHref}
           onClick={subjectReviews ? (event) => followReviewLink(router, !paged, event) : undefined}
         >
-          {m.subject_community_more({}, options)}
+          {subjectReviews ? m.work_reviews_more({}, options) : m.subject_community_more({}, options)}
         </a>
       )}
     </section>

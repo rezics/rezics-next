@@ -1,7 +1,8 @@
 import { saveReadingEntry } from '../../shell/reading-history';
 
 const historyKey = 'rezicsBookReviewReturn';
-const titleLink = 'a[data-book-review-return][href]';
+// A truncated passage may link to the same thread inside a collapsed disclosure.
+const titleLink = 'a[data-book-review-return=""][href]';
 
 function entryState(window: Window): Record<string, unknown> {
   const state: unknown = window.history.state;
@@ -33,7 +34,8 @@ export function rememberBookReviewReturn(address: string, link: HTMLAnchorElemen
     link.hasAttribute('download')
   )
     return;
-  replaceEntry(window, { ...entryState(window), [historyKey]: { address, href } });
+  const region = link.closest('section[data-slot="review-list"]')?.id;
+  replaceEntry(window, { ...entryState(window), [historyKey]: { address, href, region } });
 }
 
 /** A composer returns to the named section. A review detail returns to its exact opener in the same window. */
@@ -43,6 +45,7 @@ export function restoreBookReviewReturn(address: string, section: HTMLElement, h
   if (!window) return;
   const { [historyKey]: saved, ...state } = entryState(window);
   const opener = saved && typeof saved === 'object' && 'address' in saved && saved.address === address ? saved : null;
+  if (opener && 'region' in opener && opener.region && opener.region !== section.id) return;
   if (opener) replaceEntry(window, state);
   else if (!section.id || !address.endsWith('#' + section.id)) return;
 
