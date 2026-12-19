@@ -189,6 +189,7 @@ export function Fields({ view, row, groups, follow, canSpend = false, historical
         <div className="grid gap-2">
           <span>{file.name}</span>
           <Button
+            type="button"
             variant="outline"
             disabled={pending}
             className="ui-control justify-self-start"

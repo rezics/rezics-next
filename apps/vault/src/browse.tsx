@@ -223,6 +223,7 @@ export function Browse({
       {draft && !stale && (
         <Editor
           view={view}
+          groups={groups}
           draft={draft}
           close={() => setDraft(undefined)}
           done={(id) => {

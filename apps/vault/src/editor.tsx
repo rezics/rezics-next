@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { defaultOtp } from './authenticator';
 import { SetupPreview } from './authenticator-setup';
 import type { Content, Entry, Kind, View } from '@rezics/vault';
-import { FormActions, FormFields } from '@rezics/ui/form-layout';
+import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -14,7 +14,8 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Plus, X } from 'lucide-react';
 import { Field, Failure, Prompt, kinds, useClient, useReveal, useTask } from './ui';
 import { readAttachment } from './files';
-import { password } from './model';
+import { Fields } from './details';
+import { password, type Groups } from './model';
 import { items, setup, text } from './messages';
 
 export type Draft = { item: string; value: Content; parents: string[] };
@@ -71,17 +72,78 @@ function Relations({
 
 type Otp = NonNullable<Content['otp']>;
 
-export function Editor({
-  view,
-  draft,
-  done,
-  close,
-}: {
+type EditorProps = {
   view: View;
+  groups: Groups;
   draft: Draft;
   done: (id: string) => void;
   close: () => void;
-}) {
+};
+
+function sameVersions(rows: Entry[], ids: string[]) {
+  return rows.length === ids.length && rows.every((row) => ids.includes(row.id));
+}
+
+function SaveOptions({
+  view,
+  groups,
+  draft,
+  close,
+  disabled,
+  review,
+}: Omit<EditorProps, 'done'> & { disabled: boolean; review?: Entry[] }) {
+  const [choice, setChoice] = useState('');
+  return (
+    <>
+      {review && (
+        <FormSection title={items.currentVersions} description={<p role="alert">{items.changed}</p>}>
+          {review.map((row, index) => (
+            <section key={row.id} className="grid min-w-0 gap-3 rounded-xl border p-4">
+              <header>
+                <p className="text-xs text-muted-foreground">
+                  {items.version(index + 1)} · {draft.parents.includes(row.id) ? items.original : items.arrived}
+                </p>
+                <h3 className="font-semibold">{row.value.title}</h3>
+                <p className="text-xs text-muted-foreground">
+                  {kinds[row.value.kind]}
+                  {row.deleted && ' · ' + items.deleted}
+                </p>
+              </header>
+              <Fields view={view} row={row} groups={groups} historical />
+            </section>
+          ))}
+          <Label className="grid gap-2">
+            {items.resolution}
+            <NativeSelect
+              className="w-full"
+              name="resolution"
+              required
+              value={choice}
+              onChange={(event) => setChoice(event.target.value)}
+            >
+              <option disabled value="">
+                {items.chooseResolution}
+              </option>
+              <option value="separate">{items.separate}</option>
+              {!review.some((row) => row.redacted) && <option value="merge">{items.mergeAll}</option>}
+            </NativeSelect>
+          </Label>
+          {choice && <p className="text-sm">{choice === 'merge' ? items.mergeAllHelp : items.separateHelp}</p>}
+        </FormSection>
+      )}
+      <FormActions>
+        <Button type="submit" disabled={disabled || (!!review && !choice)}>
+          {review ? items.saveDraft : draft.parents.length > 1 ? items.resolve : text.save}
+        </Button>
+        <Button variant="ghost" type="button" onClick={close}>
+          {text.cancel}
+        </Button>
+      </FormActions>
+    </>
+  );
+}
+
+export function Editor({ view, groups, draft, done, close }: EditorProps) {
   const client = useClient();
   const [value, setValue] = useState(draft.value);
   const [show, setShow] = useReveal();
@@ -103,6 +165,9 @@ export function Editor({
   const secretLabel = kind === 'totp' ? items.seed : kind === 'recovery' ? items.multi : items.secret;
   const merging = draft.parents.length > 1;
   const title = merging ? items.merge : draft.parents.length ? items.editItem : items.new;
+  const current = groups.get(draft.item) ?? [];
+  const changed = !sameVersions(current, draft.parents);
+  const versions = current.map((row) => row.id);
   return (
     <Prompt title={title} description={merging ? items.mergeHelp : items.warning} close={close}>
       <form
@@ -112,8 +177,14 @@ export function Editor({
         onSubmit={(event) => {
           event.preventDefault();
           if (importing) return;
-          const file = new FormData(event.currentTarget).get('file');
+          const data = new FormData(event.currentTarget);
+          const file = data.get('file');
+          const choice = data.get('resolution');
           run(async () => {
+            if (changed && ((choice !== 'merge' && choice !== 'separate') || !draft.parents.length || !current.length))
+              throw Error(items.changed);
+            // Keeping a late edit separate names only the original parents, even if they are now historical.
+            const parents = choice === 'merge' ? versions : draft.parents;
             const content = { ...value, title: value.title.trim(), otp: kind === 'totp' ? otp : undefined };
             if (simple && !draft.parents.length) {
               delete content.secret;
@@ -127,14 +198,8 @@ export function Editor({
               .snapshot()
               .vaults.find((v) => v.directory.id === view.directory.id)
               ?.heads.filter((row) => row.item === draft.item);
-            if (
-              !heads ||
-              heads.length !== draft.parents.length ||
-              heads.some((row) => !draft.parents.includes(row.id))
-            ) {
-              throw Error(items.changed);
-            }
-            await client.save(view.directory.id, [{ ...draft, value: content }]);
+            if (!heads || !sameVersions(heads, versions)) throw Error(items.changed);
+            await client.save(view.directory.id, [{ item: draft.item, parents, value: content }]);
             done(draft.item);
           });
         }}
@@ -381,14 +446,16 @@ export function Editor({
           required={kind === 'attachment' && !value.file}
         />
         <Failure message={error} />
-        <FormActions>
-          <Button type="submit" disabled={pending || importing}>
-            {merging ? items.resolve : text.save}
-          </Button>
-          <Button variant="ghost" type="button" onClick={close}>
-            {text.cancel}
-          </Button>
-        </FormActions>
+        {/* A new revision invalidates the choice and remasks the review without remounting the draft. */}
+        <SaveOptions
+          key={[...versions].sort().join(':')}
+          view={view}
+          groups={groups}
+          draft={draft}
+          close={close}
+          disabled={pending || importing}
+          review={changed ? current : undefined}
+        />
       </form>
     </Prompt>
   );
