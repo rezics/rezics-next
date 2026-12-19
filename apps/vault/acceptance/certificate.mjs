@@ -68,7 +68,7 @@ async function inspectVersion(scope, cert, now, issuer) {
   assert.equal(await rows.count(), issuer ? 2 : 1);
   assert.equal(await leaf.locator('time').getAttribute('datetime'), new Date(cert.validTo).toISOString());
   const days = Math.ceil((Date.parse(cert.validTo) - now) / 86400000);
-  assert.ok((await leaf.innerText()).includes(days < 0 ? 'Expired' : 'Expires in ' + days + ' days'));
+  assert.ok((await leaf.innerText()).includes(now > Date.parse(cert.validTo) ? 'Expired' : 'Expires in ' + days + ' days'));
   await leaf.getByText('Certificate details', { exact: true }).click();
   await leaf.getByText(cert.fingerprint256, { exact: true }).waitFor();
   await leaf.getByText(publicKeyFingerprint(cert), { exact: true }).waitFor();
