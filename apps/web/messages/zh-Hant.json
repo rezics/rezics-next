@@ -11059,7 +11059,7 @@
   "profile_contribution_actions_retired": "這些操作已失效。請返回目前頁面重新檢查。",
   "profile_contribution_actions_sign_in": "登入以查看貢獻內容目前可用的操作",
   "profile_contribution_actions_unavailable": "私人操作暫時無法使用。你仍可開啟各筆貢獻內容。",
-  "profile_contribution_context_unavailable": "原始脈絡無法使用。請開啟這則貢獻，以閱讀目前的脈絡。",
+  "profile_contribution_context_unavailable": "無法顯示撰寫評論時的脈絡。",
   "profile_contribution_historical_citation": "此引用記錄的是發布時的評分，不是目前的評分。",
   "profile_contribution_open_post": "開啟「{title}」中的貼文",
   "profile_contribution_open_thread": "開啟討論「{title}」",

@@ -11059,7 +11059,7 @@
   "profile_contribution_actions_retired": "这些操作已过期。请返回当前页面再检查。",
   "profile_contribution_actions_sign_in": "登录以检查当前的贡献操作",
   "profile_contribution_actions_unavailable": "私人操作不可用。你仍可打开每条贡献。",
-  "profile_contribution_context_unavailable": "原始上下文不可用。请打开该贡献，以查看其当前上下文。",
+  "profile_contribution_context_unavailable": "无法显示撰写评论时的上下文。",
   "profile_contribution_historical_citation": "此引用记录发布时的评分，并非当前评分。",
   "profile_contribution_open_post": "打开“{title}”中的帖子",
   "profile_contribution_open_thread": "打开讨论“{title}”",

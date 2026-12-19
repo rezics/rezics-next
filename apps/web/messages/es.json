@@ -11059,7 +11059,7 @@
   "profile_contribution_actions_retired": "Estas acciones han caducado. Vuelve a la página actual para consultarlas de nuevo.",
   "profile_contribution_actions_sign_in": "Inicia sesión para consultar las acciones actuales de las contribuciones",
   "profile_contribution_actions_unavailable": "Las acciones privadas no están disponibles. Puedes seguir abriendo cada contribución.",
-  "profile_contribution_context_unavailable": "El contexto original no está disponible. Abre la contribución para leer su contexto actual.",
+  "profile_contribution_context_unavailable": "El contexto original de la reseña no está disponible.",
   "profile_contribution_historical_citation": "Esta cita conserva la valoración al publicarse; no es una valoración actual.",
   "profile_contribution_open_post": "Abrir la publicación en «{title}»",
   "profile_contribution_open_thread": "Abrir el hilo «{title}»",

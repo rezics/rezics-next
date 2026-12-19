@@ -11059,7 +11059,7 @@
   "profile_contribution_actions_retired": "Ces actions ont expiré. Revenez à la page actuelle pour les vérifier à nouveau.",
   "profile_contribution_actions_sign_in": "Connectez-vous pour consulter les actions actuelles des contributions",
   "profile_contribution_actions_unavailable": "Les actions privées sont indisponibles. Vous pouvez toujours ouvrir chaque contribution.",
-  "profile_contribution_context_unavailable": "Le contexte d’origine est indisponible. Ouvrez la contribution pour lire son contexte actuel.",
+  "profile_contribution_context_unavailable": "Le contexte initial de la critique est indisponible.",
   "profile_contribution_historical_citation": "Cette citation conserve la note au moment de la publication ; ce n’est pas une note actuelle.",
   "profile_contribution_open_post": "Ouvrir le message dans « {title} »",
   "profile_contribution_open_thread": "Ouvrir la discussion « {title} »",

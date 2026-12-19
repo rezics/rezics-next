@@ -11059,7 +11059,7 @@
   "profile_contribution_actions_retired": "These actions have expired. Return to the current page to check again.",
   "profile_contribution_actions_sign_in": "Sign in to check current contribution actions",
   "profile_contribution_actions_unavailable": "Private actions are unavailable. You can still open each contribution.",
-  "profile_contribution_context_unavailable": "Original context is unavailable. Open the contribution to read its current context.",
+  "profile_contribution_context_unavailable": "Original review context unavailable.",
   "profile_contribution_historical_citation": "This citation records the rating at publication; it is not a current rating.",
   "profile_contribution_open_post": "Open post in {title}",
   "profile_contribution_open_thread": "Open thread {title}",
