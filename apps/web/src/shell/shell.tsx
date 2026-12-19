@@ -339,9 +339,9 @@ export function AccountMenu({
   const canOpenFollowing = useOperation('follow.list');
   const canOpenFavorites = useOperation('content_favorite.list');
   useEffect(() => {
-    if (session !== 'signed-in') return;
+    if (session !== 'signed-in' || !menuOpen || security?.lifecycle === lifecycle) return;
     return resolveAccountSecurity(readIssuer, (href) => setSecurity({ lifecycle, href }));
-  }, [session, lifecycle, readIssuer]);
+  }, [session, lifecycle, readIssuer, menuOpen, security]);
   const settingsLink = (
     <ShellPathLink path="/settings" href={`/${locale}/settings`} className="ui-menu-row">
       <Settings aria-hidden="true" />
@@ -467,7 +467,13 @@ export function AccountMenu({
                   <ShieldCheck aria-hidden="true" />
                   {m.account_security_unavailable()}
                 </span>
-              ) : null}
+              ) : (
+                <span role="status" aria-busy="true" className="ui-menu-row text-muted-foreground">
+                  <ShieldCheck aria-hidden="true" />
+                  {m.account_security_settings()}
+                  <span className="sr-only">{m.candidate_loading()}</span>
+                </span>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-1 border-y border-border py-1">
               {compactZone && <MessagesLink pathname={location.pathname} className="ui-menu-row" />}

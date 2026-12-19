@@ -151,6 +151,8 @@ The account menu opens with Profile, Settings, Accounts and security. Studio, Dr
 appear alongside the reader’s personal destinations. Library tools groups admitted Library history, assessments,
 imports and recovery. Account tools holds the remaining contributions, including moderation and creator tools.
 Settings owns personal preferences. Account switching and sign-out follow display preferences.
+Only an opened member menu reads its security destination. While that read is pending, the row has no link.
+A settled result belongs to that menu and session. A change of reader retires it.
 
 The declaration portals its children from the consumer's React tree; the shell stores only live owner identities
 and the admitted host, never navigation elements, callbacks carrying private data or copied reader state. The
@@ -237,7 +239,7 @@ The member header and phone Create menus use the same site navigation entries. T
 supplies Create collection once. Global discussion always opens the Global composer with a verified Global
 list return, even inside a Realm. The local Realm composer stays with that Realm. A write session also offers
 the private draft form in Studio. These links never preload the composer or submit a command.
-The phone menu shows progress during session preparation, sign-in for guests
+The phone menu shows progress during session preparation, sign-in and registration for guests
 and recovery when session preparation fails. A signed-in reader sees only actions admitted for that visit.
 Shell sign-in links receive the router's existing
 localized public URL, including its admitted query and excluding its fragment; they do not rebuild it from pathname.
