@@ -511,14 +511,32 @@ export const GalleryNavigation: Story = {
     const first = strip.getByRole('button', { name: gameGallery[0]!.title });
     first.focus();
     await userEvent.keyboard('{ArrowRight}');
-    await expect(gallery.getByRole('button', { name: m.subject_gallery_load() })).toBeVisible();
+    const expectTrailer = (container: HTMLElement) =>
+      waitFor(async () => {
+        const src = container.querySelector('iframe')?.src;
+        await expect(src).toContain('https://www.youtube-nocookie.com/embed/');
+        await expect(src).not.toContain('autoplay=1');
+      });
+    await expectTrailer(region);
+    const expand = gallery.getByRole('button', { name: m.subject_gallery_expand() });
+    await userEvent.click(expand);
+    const viewer = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    await expectTrailer(viewer);
     await expect(region.querySelector('iframe')).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(expand).toHaveFocus());
+    strip.getAllByRole('button')[1]!.focus();
     await userEvent.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(region.querySelector('iframe')).toBeNull());
     await userEvent.click(
       await gallery.findByRole('button', { name: m.document_image_inspect() }, { timeout: 15_000 }),
     );
     const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: gameGallery[0]!.title });
     await userEvent.click(within(dialog).getByRole('button', { name: m.subject_gallery_next() }));
+    await expectTrailer(dialog);
+    await expect(region.querySelector('iframe')).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: m.subject_gallery_next() }));
+    await waitFor(() => expect(dialog.querySelector('iframe')).toBeNull());
     const second = gameGallery[1]!.title;
     await expect(
       await within(dialog).findByRole(

@@ -99,7 +99,8 @@ function GalleryPlayer({
       messages={messages}
       navigation={filmstrip ? 'filmstrip' : carousel ? 'carousel' : imagesOnly ? 'numbered' : 'select'}
       captionAction={filmstrip?.captionAction}
-      closeInspector={m.document_image_inspection_close({}, { locale: locale as never })}
+      closeInspector={m.subject_gallery_close({}, { locale: locale as never })}
+      expandVideo={m.subject_gallery_expand({}, { locale: locale as never })}
       renderThumbnail={(entry) => {
         const exact = byId.get(entry.id);
         return canRead && reader.suitability === 'show' && exact?.kind === 'image' ? (

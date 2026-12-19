@@ -42,8 +42,8 @@ a specific edition. Show words for books, chapters for manga, runtime for films 
 counts for television series and seasons, and disclosed membership counts for series. Omit missing values.
 Keep the byline and rating together and avoid repeating these facts above the synopsis.
 
-Center the stacked [Library actions](../apps/web/src/library/subject-collection-journey.md#placement-on-subject-pages)
-within their column. Keep the state and collection controls equally wide when the column expands.
+Let the stacked [Library actions](../apps/web/src/library/subject-collection-journey.md#placement-on-subject-pages)
+fill their column. Keep the state and collection controls equally wide when the column expands.
 Selecting a new status saves it immediately. The status menu links to the reader’s private
 [management page](../apps/web/src/library/README.md#manage-one-subjects-status). Keep personal status
 history, export and removal there. Public Subject tabs describe the work.
@@ -2246,8 +2246,8 @@ Decision: render the existing composition-owned header and primary actions once 
 1. **Identity and next action.** Cover; title in the reader's language with the original title quietly beside it;
    type and date; principal creators, linked; the headline score with its population and count; the reader's own
    status, progress and rating with one primary action (Continue, Start, Add). On phones the cover is a thumbnail
-   beside the title. The primary action area follows that row on phones. Keep the common width limit on the
-   two Library controls. The collection chooser includes progress and copies. Follow and Contribute retain
+   beside the title. The primary action area follows that row on phones. Both Library controls fill the
+   available column width. The collection chooser includes progress and copies. Follow and Contribute retain
    their own controls. On larger screens the header's top right holds the reaction cluster (like, love, laugh, insightful and sad, each with its count; a
    subject has no upvote or downvote because its score is its rating) and an overflow menu that carries copy link
    and report. One reaction per reader; choosing another kind replaces it. Signed-out readers see the counts and a
@@ -2435,10 +2435,15 @@ view takes precedence over the built-in document. Each built-in view has its own
 Gallery collects explicitly selected images and external videos. Screenshots use the image role and trailers use the
 video role. Game, screen and software subjects share the same Gallery. The selector applies the reader's spoiler
 setting before showing entries. Selecting an image uses the existing native Artwork read, its suitability reveal and
-its image credit. Selecting a video shows its disclosed caption and attribution. Choosing Load video opens the
-privacy-enhanced YouTube player for supported addresses. A provider error or timeout leaves a retry and a labeled
-link to the source. Other admitted HTTPS sources open through their labeled outbound link. Gallery retains one
-selected image or player and releases it when the selection changes.
+its image credit. Selecting a supported YouTube video, including the initial selection, connects to the
+privacy-enhanced player. Playback starts when the reader presses Play. A provider error or timeout leaves a retry
+and a labeled link to the source. Other admitted HTTPS sources open through their labeled outbound link.
+
+The game filmstrip keeps one ordered selection across the inline and expanded views. Readers can move between
+screenshots and trailers without closing the viewer. The thumbnail rail scrolls horizontally and follows the
+selected item. Only the current video mounts a player. Expansion and navigation controls sit outside the video.
+The shared [media viewer](../packages/ui/README.md#gallery) also enlarges
+[photos in a post](../apps/web/src/threads/README.md#document-image-inspection) within that post's own disclosure.
 
 An exact Game release supplies its own minimum and recommended requirements for each named platform. Each statement
 carries its component facts and citation together. The release view filters by platform. A Game or add-on work

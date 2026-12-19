@@ -184,7 +184,7 @@ function DocumentImageDisclosure({
           >
             {picture}
           </a>
-        ) : inspectable ? (
+        ) : inspectable && !decorative ? (
           <DocumentImageInspector
             image={image}
             alt={alt}

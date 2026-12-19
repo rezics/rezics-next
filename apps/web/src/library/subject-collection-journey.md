@@ -7,8 +7,8 @@ managers, discovery feeds and publication remain their own journeys.
 
 ## Placement on Subject pages
 
-The shared Library slot groups the state control with Add to collection. On Subject overviews center the
-two stacked controls at the same width, up to 15rem. A Read or Resume link and its attached state dropdown
+The shared Library slot groups the state control with Add to collection. On Subject overviews the two
+stacked controls fill the width of their column. A Read or Resume link and its attached state dropdown
 share that width. The surrounding column and collection chooser size independently.
 
 Activating a different status saves once and shows a brief confirmation. Choosing the saved status sends

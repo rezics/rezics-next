@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from 'react';
-import { DocumentImageCredit } from '../../../threads/document-image-credit';
+import { DocumentImageCredit } from '../../../threads/document-image-credit-text';
 import type { DocumentImagePresentation } from '../../../threads/document-media';
 
 type Source = { label: string; credit: NonNullable<DocumentImagePresentation['credit']> };

@@ -698,9 +698,15 @@ For a mixed preview, set `navigation="filmstrip"` and supply `renderThumbnail`. 
 or failed images. Video tiles use a play symbol and make no provider request. The strip keeps a draggable horizontal
 scrollbar visible while it overflows. Arrow keys, Home and End select media and bring the active tile into view.
 An optional `captionAction` links to the complete gallery. Renderers that handle image inspection can supply
-`closeInspector`, use the shared `DialogTrigger` and portal the current image, credit or recovery controls into
-`inspection.panel` when mounted. In this dialog navigation skips videos. Closing returns focus to the opener or the
-current thumbnail if the selection changed.
+`closeInspector` and `expandVideo`, use the shared `DialogTrigger` and portal the current image, credit or recovery
+controls into `inspection.panel` when mounted. The dialog and the filmstrip follow the same mixed sequence.
+Closing returns focus to the opener or the current thumbnail if the selection changed.
+
+Use `MediaStage` and `MediaViewerDialog` from `@rezics/ui/media-viewer` for inline and expanded media.
+[Yet Another React Lightbox](https://yet-another-react-lightbox.com/) supplies inline navigation, gestures,
+image zoom and HTML video playback. A caller can supply an admitted image or video slide, or render its own
+reader or provider frame as the current slide. Other positions carry no addresses. The host owns disclosure,
+attribution, failure recovery and selection. Keep provider frames separate from navigation controls.
 
 ## Entity picker
 

@@ -101,7 +101,9 @@ const view: Story['play'] = async ({ canvasElement }) => {
 };
 const inspect: Story['play'] = async (context) => {
   await view(context);
-  const trigger = await within(context.canvasElement).findByRole('button', { name: m.document_image_inspect() });
+  const trigger = await within(context.canvasElement).findByRole('button', {
+    name: (name) => name.startsWith(m.document_image_inspect()),
+  });
   trigger.focus();
   await userEvent.keyboard('{Enter}');
   await expect(within(context.canvasElement.ownerDocument.body).getByRole('dialog')).toBeVisible();

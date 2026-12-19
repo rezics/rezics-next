@@ -6,6 +6,7 @@ import { preparedPostReading } from '../src/stories/community/post-reading-fixtu
 import { m } from '../src/paraglide/messages.js';
 import { setLocale } from '../src/paraglide/runtime.js';
 import type { DocumentImagePresentation } from '../src/threads/document-media';
+import { PostImageSources } from '../src/threads/document-image-credit';
 import { NativeDocumentImage } from '../src/threads/document-media-image';
 import { selectDocumentImageInspectionVariant } from '../src/threads/document-image-inspection';
 import { ThreadPostReadingBody } from '../src/threads/post-reading-body';
@@ -76,9 +77,7 @@ test('disclosure, inspection, retry and reader replacement stay in one current i
       doc: {
         ...supplied.post.body.doc,
         content: supplied.post.body.doc.content!.map((node) =>
-          node.type === 'image'
-            ? { ...node, attrs: { ...node.attrs, alt: longAlt, conceal: true } }
-            : node,
+          node.type === 'image' ? { ...node, attrs: { ...node.attrs, alt: longAlt, conceal: true } } : node,
         ),
       },
     },
@@ -105,7 +104,7 @@ test('disclosure, inspection, retry and reader replacement stay in one current i
     [...rootElement.querySelectorAll('button')].find(
       (element) => element.textContent?.trim() === label || element.getAttribute('aria-label') === label,
     ) ?? null;
-  const inspectLabel = m.document_image_inspect();
+  const inspectLabel = `${m.document_image_inspect()} — ${longAlt}`;
   const closeLabel = m.document_image_inspection_close();
   try {
     await act(async () => root.render(<Reader />));
@@ -140,9 +139,9 @@ test('disclosure, inspection, retry and reader replacement stay in one current i
     await act(async () => user.click(button(dialog, m.document_image_inspection_actual())!));
     const stage = dialog.querySelector<HTMLElement>('[data-slot="document-image-inspection-stage"]')!;
     expect(stage.getAttribute('data-scale')).toBe('actual');
-    expect(inspected.style.width).toBe(`${largestDelivered.width}px`);
-    expect(inspected.style.height).toBe(`${largestDelivered.height}px`);
-    expect(stage.tabIndex).toBe(0);
+    expect(button(dialog, m.document_image_inspection_actual())?.getAttribute('aria-pressed')).toBe('true');
+    await act(async () => user.click(button(dialog, m.document_image_inspection_fit())!));
+    expect(stage.getAttribute('data-scale')).toBe('fit');
 
     await act(async () => user.click(button(dialog, closeLabel)!));
     expect(window.document.activeElement).toBe(inspect);
@@ -284,21 +283,21 @@ test('1, 8 and 32 images mount one selected derivative surface and retain lazy i
     for (const count of [1, 8, 32]) {
       await act(async () =>
         root.render(
-          <div key={count}>
+          <PostImageSources key={count} locale="en" enabled={false}>
             {images.slice(0, count).map((image) => (
               <NativeDocumentImage key={image.id} image={image} alt={`Image ${image.id}`} locale="en" />
             ))}
-          </div>,
+          </PostImageSources>,
         ),
       );
       const inline = [...host.querySelectorAll('img')];
       expect(inline).toHaveLength(count);
       await act(async () => {
-        for (const image of inline) image.dispatchEvent(new window.Event('load'));
+        for (const image of [...inline].reverse()) image.dispatchEvent(new window.Event('load'));
       });
       const chosen = Math.floor(count / 2);
-      const triggers = [...host.querySelectorAll('button')].filter(
-        (button) => button.textContent?.trim() === inspectLabel,
+      const triggers = [...host.querySelectorAll('button')].filter((button) =>
+        button.getAttribute('aria-label')?.startsWith(`${inspectLabel} — `),
       );
       expect(triggers).toHaveLength(count);
       await act(async () => user.click(triggers[chosen]!));
@@ -310,28 +309,30 @@ test('1, 8 and 32 images mount one selected derivative surface and retain lazy i
       expect(active[0]!.getAttribute('src')).toBe(largest.src);
       expect(inline.every((image) => image.loading === 'lazy')).toBe(true);
       expect(dialog.querySelectorAll('img')).toHaveLength(1);
+      if (count > 1) {
+        await act(async () => user.keyboard('{ArrowRight}'));
+        expect(dialog.querySelector('img')?.alt).toBe(`Image ${images[chosen + 1]!.id}`);
+        expect(dialog.querySelectorAll('img')).toHaveLength(1);
+        await act(async () => active[0]!.dispatchEvent(new window.Event('error')));
+        expect(dialog.querySelector('img')?.alt).toBe(`Image ${images[chosen + 1]!.id}`);
+      }
       await act(async () => user.click(dialog.querySelector(`button[aria-label="${closeLabel}"]`)!));
+      expect(window.document.activeElement).toBe(triggers[chosen]!);
       expect(window.document.body.querySelector('[data-slot="dialog-content"]')).toBeNull();
     }
     for (const index of [0, 1, 2, 3]) {
-      const trigger = [...host.querySelectorAll('button')].filter(
-        (button) => button.textContent?.trim() === inspectLabel,
+      const trigger = [...host.querySelectorAll('button')].filter((button) =>
+        button.getAttribute('aria-label')?.startsWith(`${inspectLabel} — `),
       )[index]!;
       await act(async () => user.click(trigger));
       const dialog = window.document.body.querySelector<HTMLElement>('[data-slot="dialog-content"]')!;
       const stage = dialog.querySelector<HTMLElement>('[data-slot="document-image-inspection-stage"]')!;
       const active = stage.querySelector<HTMLImageElement>('img')!;
       const delivered = selectDocumentImageInspectionVariant(images[index]!)!;
-      expect(active.width).toBe(delivered.width);
-      expect(active.height).toBe(delivered.height);
-      expect(active.style.objectFit).toBe('contain');
-      if (index === 0) expect(delivered.width).toBeLessThan(32);
-      if (index === 1) expect(delivered.height).toBeGreaterThan(delivered.width);
-      if (index === 2) expect(delivered.width).toBeGreaterThan(delivered.height);
-      if (index === 3) expect(delivered.height).toBeGreaterThan(delivered.width * 100);
-      await act(async () => user.click(button(dialog, m.document_image_inspection_actual())!));
-      expect(active.style.width).toBe(`${delivered.width}px`);
-      expect(active.style.height).toBe(`${delivered.height}px`);
+      expect(active.getAttribute('src')).toBe(delivered.src);
+      expect(dialog.textContent).toContain(
+        m.document_image_inspection_size({ width: delivered.width, height: delivered.height }),
+      );
       await act(async () => user.click(button(dialog, closeLabel)!));
     }
     expect(network).not.toHaveBeenCalled();

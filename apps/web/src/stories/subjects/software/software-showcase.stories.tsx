@@ -184,7 +184,7 @@ export const GalleryAndAbout: Story = {
     inspect.focus();
     await userEvent.keyboard('{Enter}');
     const page = within(context.canvasElement.ownerDocument.body);
-    const dialog = await page.findByRole('dialog', { name: m.document_image_inspection_title() });
+    const dialog = await page.findByRole('dialog', { name: second.caption });
     await expect(dialog.querySelector('img')).toHaveAttribute('src', `/media/${second.id}/webp-960`);
     await expect(within(dialog).getByRole('link', { name: second.caption })).toBeVisible();
     await userEvent.keyboard('{Escape}');
@@ -193,7 +193,7 @@ export const GalleryAndAbout: Story = {
     const archive = await media.findByRole('img', { name: /Notebook archive/ });
     await expect(archive).toBeVisible();
     await userEvent.click(archive);
-    await expect(await page.findByRole('dialog', { name: m.document_image_inspection_title() })).toBeVisible();
+    await expect(await page.findByRole('dialog', { name: fieldnotesScreenshots[2]!.caption })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(archive.closest('button')).toHaveFocus());
 
