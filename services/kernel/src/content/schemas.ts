@@ -1,3 +1,4 @@
+import { ReportTriageSchema, TriageNotesSchema } from './report-triage-schemas.ts';
 import { memoizedValue } from '../memoized.ts';
 import { CommunityPollInputSchema } from './community-poll-schemas.ts';
 import { SUBJECT_REVIEW_TITLE_LIMIT, ZONE_IMAGE_PURPOSES } from '@rezics/composition';
@@ -225,6 +226,7 @@ const ModeratorReportResponseSchema = t.Object(
           resolvedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
           createdAt: t.String({ format: 'date-time' }),
           transactionId: t.String({ format: 'uuid' }),
+          triage: t.Optional(ReportTriageSchema),
         },
         closed,
       ),
@@ -303,6 +305,7 @@ export const ReportResponseSchema = t.Object(
               closed,
             ),
             viewer: t.Object({ canDismiss: t.Boolean(), canTakeDown: t.Boolean() }, closed),
+            notes: t.Optional(TriageNotesSchema),
             relatedCases: t.Optional(
               t.Array(
                 t.Object(
@@ -2222,6 +2225,7 @@ export const ReportPageQuerySchema = t.Object(
         t.Literal('realm'),
       ]),
     ),
+    triage: t.Optional(t.Union([t.Literal('urgent'), t.Literal('mine'), t.Literal('unassigned')])),
     order: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
   },
   closed,

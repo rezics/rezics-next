@@ -91,6 +91,40 @@ describe('report outcomes through HTTP and committed effects', () => {
       await effect!.run(event);
     }
   }
+  test('a transfer offer grants no access and requires the current recipient to accept the observed revision', async () => {
+    const thread = await create();
+    const resource = { route: routeOf(thread.id)!, id: thread.id };
+    const id = await report({ kind: 'thread', id: thread.id });
+    const act = (account: string, command: unknown, key = randomUUID()) =>
+      call('POST', `/v1/reports/${id}:triage`, command, key, account);
+    const tasks = () => call('GET', '/v1/me/moderation-tasks', undefined, undefined, fixture.recipient);
+    await fixture.grant(fixture.principal, 'moderation:read_reports', resource);
+    await fixture.grant(fixture.principal, 'moderation:takedown', resource);
+    expect((await act(fixture.principal, { revision: 0, action: 'claim' })).body).toEqual({ reportId: id, revision: 1 });
+    const note = { revision: 1, action: 'note', text: 'Private handoff' };
+    const key = randomUUID();
+    expect((await act(fixture.principal, note, key)).body.revision).toBe(2);
+    expect((await act(fixture.principal, note, key)).body.revision).toBe(2);
+    expect((await act(fixture.principal, { revision: 2, action: 'offer', accountId: fixture.recipient })).body.revision).toBe(3);
+    await deliver('content_report_assignment', id);
+    expect((await tasks()).body.entries).toEqual([]);
+    const reporter = await call('GET', `/v1/reports/${id}?view=reporter`);
+    expect(reporter.body.report).not.toHaveProperty('triage');
+    expect(reporter.body).not.toHaveProperty('inspection');
+    await fixture.grant(fixture.recipient, 'moderation:read_reports', resource);
+    await fixture.grant(fixture.recipient, 'moderation:read_reports', { route: 0, id: GLOBAL_CONTEXT });
+    await fixture.grant(fixture.recipient, 'moderation:takedown', resource);
+    expect((await tasks()).body.entries).toMatchObject([{ reportId: id, triage: { assigneeId: fixture.principal, offeredTo: fixture.recipient } }]);
+    expect((await act(fixture.recipient, { revision: 2, action: 'claim' })).response.status).toBe(409);
+    expect((await act(fixture.recipient, { revision: 3, action: 'claim' })).body.revision).toBe(4);
+    expect((await act(fixture.principal, { revision: 4, action: 'release' })).response.status).toBe(409);
+    const read = await call('GET', `/v1/reports/${id}`, undefined, undefined, fixture.recipient);
+    expect(read.body.inspection.notes).toMatchObject([{ text: note.text, actorId: fixture.principal }]);
+    expect(read.body.report.triage.assigneeId).toBe(fixture.recipient);
+    await call('POST', `/v1/reports/${id}:dismiss`, undefined, undefined, fixture.recipient);
+    expect((await tasks()).body.entries).toEqual([]);
+    expect((await act(fixture.recipient, { revision: 4, action: 'release' })).response.status).toBe(409);
+  });
   test('a takedown marks every open report of its target actioned in bounded pages and sends each signed-in reporter the outcome once', async () => {
     const boardPartition = partitionOf(routeOf(boardId)!);
     let key = randomUUID();

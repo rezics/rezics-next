@@ -103,6 +103,52 @@ async function report(pool: Pool, id: string, deadline?: number) {
   return atPartition(pool, route, false, (client) => read.run(client, { route, report_id: id }), deadline);
 }
 
+/** Triage and dismissal share the exact target, human reviewer gate and command scope. */
+export async function reportModeratorAuthorization(
+  deps: ReportDependencies,
+  actor: Actor,
+  reference: { target_id: string; target_kind: string },
+  route: number,
+  context: RequestContext,
+) {
+  const targetRoute = routeOf(reference.target_id)!;
+  const nativeTarget =
+    reference.target_kind === 'realm' ? ({ kind: reference.target_kind, id: reference.target_id } as const) : null;
+  const nativeRead = nativeTarget
+    ? await communityReportReadCheck(deps, nativeTarget, { actor, deadline: context.deadline })
+    : null;
+  return resourceAuthorization({
+    access: deps.access,
+    actor,
+    action: 'moderation:takedown',
+    anchor:
+      reference.target_kind === 'account'
+        ? {
+            ...globalContextAnchor,
+            async validate(client, time) {
+              return (
+                (await globalContextAnchor.validate(client, time)) && (await accountReportHumanReviewer(client, actor))
+              );
+            },
+          }
+        : reference.target_kind === 'subject' || reference.target_kind === 'manuscript'
+          ? globalContextAnchor
+          : {
+              resource: { route: targetRoute, id: reference.target_id },
+              async validate(client) {
+                const partition = await readPartition(client, partitionOf(targetRoute));
+                return (
+                  !!partition &&
+                  partition.writeState !== 'moved' &&
+                  (!nativeTarget ||
+                    (!!(await communityReportTargetFacts(client, nativeTarget)) && (await nativeRead!(client))))
+                );
+              },
+            },
+    context: { pool: deps.pool, partition: partitionOf(route), deadline: context.deadline },
+  });
+}
+
 /** The immutable resolution and native event are committed together. A replay
  * after a recipient failure can safely retry the separate notice transaction. */
 async function notify(pool: Pool, id: string) {
@@ -142,42 +188,7 @@ export async function dismissReport(deps: ReportDependencies, actor: Actor, id: 
   const reference = await report(deps.pool, id, context.deadline);
   if (!reference) throw new ReportUnavailableError();
   const route = routeOf(id)!;
-  const targetRoute = routeOf(reference.target_id)!;
-  const nativeTarget =
-    reference.target_kind === 'realm' ? ({ kind: reference.target_kind, id: reference.target_id } as const) : null;
-  const nativeRead = nativeTarget
-    ? await communityReportReadCheck(deps, nativeTarget, { actor, deadline: context.deadline })
-    : null;
-  const authorization = resourceAuthorization({
-    access: deps.access,
-    actor,
-    action: 'moderation:takedown',
-    anchor:
-      reference.target_kind === 'account'
-        ? {
-            ...globalContextAnchor,
-            async validate(client, time) {
-              return (
-                (await globalContextAnchor.validate(client, time)) && (await accountReportHumanReviewer(client, actor))
-              );
-            },
-          }
-        : reference.target_kind === 'subject' || reference.target_kind === 'manuscript'
-          ? globalContextAnchor
-          : {
-              resource: { route: targetRoute, id: reference.target_id },
-              async validate(client) {
-                const partition = await readPartition(client, partitionOf(targetRoute));
-                return (
-                  !!partition &&
-                  partition.writeState !== 'moved' &&
-                  (!nativeTarget ||
-                    (!!(await communityReportTargetFacts(client, nativeTarget)) && (await nativeRead!(client))))
-                );
-              },
-            },
-    context: { pool: deps.pool, partition: partitionOf(route), deadline: context.deadline },
-  });
+  const authorization = await reportModeratorAuthorization(deps, actor, reference, route, context);
   const result = await runCommand(
     deps.pool,
     {

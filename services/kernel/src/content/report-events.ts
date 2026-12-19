@@ -21,6 +21,11 @@ export const REPORT_EVENTS = {
     { additionalProperties: false },
   ),
   'com.rezics.content.catalogue-report.projected.v1': Type.Object({ reportId: UUID }, { additionalProperties: false }),
+  'com.rezics.content.report.triaged.v1': Type.Object(
+    { reportId: UUID, revision: Type.Integer({ minimum: 1, maximum: 2147483647 }) },
+    { additionalProperties: false },
+  ),
+  'com.rezics.content.report-assignment.projected.v1': Type.Object({ reportId: UUID }, { additionalProperties: false }),
   'com.rezics.content.report.resolved.v1': Type.Object({ reportId: UUID }, { additionalProperties: false }),
   'com.rezics.content.report.withdrawn.v1': Type.Object({ reportId: UUID }, { additionalProperties: false }),
   'com.rezics.content.report.created.v1': Type.Object(
