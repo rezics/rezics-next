@@ -86,12 +86,16 @@ export class Remote {
       const message = await mutationMessage(this.device, method, '/v1' + path, body);
       headers.set('X-Vault-Proof', await this.signer.attest(message));
     }
-    const attempt = timedRequest(this.controller.signal, 30000);
+    const payload = JSON.stringify(body);
+    // Fetch exposes no upload progress. Allow a 32 KiB/s uplink plus ten seconds
+    // for the receipt. Base64 dominates large requests and is one byte per character.
+    const seconds = 10 + Math.ceil((payload?.length ?? 0) / (32 * 1024));
+    const attempt = timedRequest(this.controller.signal, Math.max(30, seconds) * 1000);
     try {
       const res = await fetch(this.server + '/v1' + path, {
         method,
         headers,
-        body: JSON.stringify(body),
+        body: payload,
         credentials: 'omit',
         cache: 'no-store',
         redirect: 'error',

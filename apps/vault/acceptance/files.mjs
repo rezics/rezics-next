@@ -1,7 +1,21 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { account, click, dialog, field, onboard, pair, pass, restored, save, shown, title, unlock } from './actors.mjs';
+import {
+  account,
+  attach,
+  click,
+  dialog,
+  field,
+  onboard,
+  pair,
+  pass,
+  restored,
+  save,
+  shown,
+  title,
+  unlock,
+} from './actors.mjs';
 import { fixture } from './fixture.mjs';
 
 function downloads(page) {
@@ -31,22 +45,7 @@ await fixture(async (ctx) => {
     name: 'Sample ' + (index + 1),
     buffer: randomBytes(kib * 1024),
   }));
-  for (const { name, buffer } of files) {
-    await click(owner, 'New item');
-    const form = dialog(owner);
-    await form
-      .locator('select')
-      .filter({ has: owner.locator('option[value="attachment"]') })
-      .selectOption('attachment');
-    await field(form, 'Title').fill(name);
-    await field(form, 'Attach file').setInputFiles({
-      name: name + '.bin',
-      mimeType: 'application/octet-stream',
-      buffer,
-    });
-    await click(form, 'Save');
-    await owner.getByRole('heading', { name, exact: true }).waitFor();
-  }
+  for (const { name, buffer } of files) await attach(owner, name, buffer);
   await save(owner, title);
   await click(owner, 'Settings');
   const echoed = downloads(owner);
