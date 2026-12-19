@@ -1,6 +1,12 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { developerRedirectUri, isDeveloperClientId } from '@rezics/auth-contract';
+import {
+  developerRedirectUri,
+  developerPublication,
+  isDeveloperClientId,
+  type DeveloperPublication,
+} from '@rezics/auth-contract';
+import { appDirectoryMessages } from '../app-directory-messages';
 import { AuthActions, AuthNotice, AuthTask, AuthTaskSection } from '../auth-task-view';
 import { AuthButton, authLinkClass } from '../button';
 import { AuthPage } from '../frame';
@@ -44,6 +50,7 @@ type Review = {
   email: string | null;
   redirect_uri: string;
   testing: boolean;
+  publication: DeveloperPublication | null;
   connected: boolean;
   until: number;
   review: string;
@@ -71,7 +78,9 @@ function parse(value: unknown, query: string): Review {
   )
     throw new Error();
   if (developerRedirectUri(item.redirect_uri) !== item.redirect_uri) throw new Error();
-  return item as Review;
+  const publication = item.testing ? null : developerPublication(item.publication, item.redirect_uri);
+  if (item.testing ? item.publication !== null : !publication) throw new Error();
+  return { ...item, publication } as Review;
 }
 
 async function send(path: string, body: object, signal: AbortSignal) {
@@ -238,6 +247,8 @@ function ConnectRequest({ query }: { query: string }) {
       </AuthTask>
     );
   const [privacy, test] = explanation[locale];
+  const labels = appDirectoryMessages(locale);
+  const publication = state.publication;
   return (
     <AuthTask>
       <AuthTaskSection>
@@ -245,6 +256,27 @@ function ConnectRequest({ query }: { query: string }) {
         <h2>
           <bdi className="wrap-anywhere">{state.name}</bdi>
         </h2>
+        {publication ? (
+          <div className="grid min-w-0 gap-1">
+            <bdi dir="ltr" className="wrap-anywhere text-sm font-semibold">
+              {new URL(publication.homepage).hostname}
+            </bdi>
+            <div className="flex flex-wrap gap-x-4">
+              {(['homepage', 'privacy', 'support'] as const).map((key) => (
+                <a
+                  key={key}
+                  className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+                  href={publication[key]}
+                  referrerPolicy="no-referrer"
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  {labels[key]}
+                </a>
+              ))}
+            </div>
+          </div>
+        ) : null}
         <p dir="ltr" className="wrap-anywhere font-mono text-sm">
           {state.redirect_uri}
         </p>

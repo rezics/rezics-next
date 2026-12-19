@@ -321,12 +321,83 @@ test('a reviewed app signs in with a pairwise subject and disconnects without re
   }).toString();
   expect((await post('/connect/review', { query }, otherCookie)).status).toBe(403);
   expect((await post('/connect/review', { query: query + '&scope=openid' })).status).toBe(400);
-  expect((await post('/developer/apps', { action: 'submit', account_id: person, client_id })).status).toBe(200);
-  const queue = await service.internal.developerReviewQueue();
-  expect(queue.apps).toContainEqual({ ...app, owner: person, status: 'submitted' });
-  await service.internal.reviewDeveloperApp({ ...app, owner: person, decision: 'publish' });
+  const publication = {
+    homepage: 'https://reader.example.test/',
+    privacy: 'https://reader.example.test/privacy',
+    support: 'https://reader.example.test/help',
+    listed: true,
+  };
+  const submit = { action: 'submit', account_id: person, client_id, publication };
+  const directory = async () => (await request('/connect/apps', '')).json();
+  expect(
+    (
+      await post('/developer/apps', {
+        ...submit,
+        publication: { ...publication, support: 'https://another.example.test/help' },
+      })
+    ).status,
+  ).toBe(400);
+  expect((await post('/developer/apps', submit)).status).toBe(200);
+  expect(await directory()).toEqual({ apps: [], next: null });
+  const pending = (await service.internal.developerReviewQueue()).apps[0]!;
+  expect(pending).toMatchObject({ ...app, owner: person, status: 'submitted', publication });
+  await service.internal.reviewDeveloperApp({ ...pending, decision: 'reject', reason: 'identity' });
+  const changes = await (await post('/developer/apps', { action: 'list' })).json();
+  expect(changes.apps[0]).toMatchObject({ status: 'testing', feedback: 'identity', publication: { listed: false } });
+  expect((await post('/developer/apps', submit)).status).toBe(200);
+  await expect(service.internal.reviewDeveloperApp({ ...pending, decision: 'publish' })).rejects.toMatchObject({
+    status: 409,
+  });
+  const current = (await service.internal.developerReviewQueue()).apps[0]!;
+  await expect(
+    service.internal.reviewDeveloperApp({
+      ...current,
+      publication: { ...publication, listed: false },
+      decision: 'publish',
+    }),
+  ).rejects.toMatchObject({ status: 409 });
+  await service.internal.reviewDeveloperApp({ ...current, decision: 'publish' });
   expect((await service.internal.developerReviewQueue()).apps).toEqual([]);
+  expect(await directory()).toEqual({
+    apps: [
+      {
+        app_id: app.app_id,
+        name: app.name,
+        platform: 'web',
+        homepage: publication.homepage,
+        privacy: publication.privacy,
+        support: publication.support,
+      },
+    ],
+    next: null,
+  });
+  const publisher = accounts.get(person)!;
+  publisher.state = 'suspended';
+  try {
+    expect(await directory()).toEqual({ apps: [], next: null });
+  } finally {
+    publisher.state = 'active';
+  }
+  const oldReview = await (await post('/connect/review', { query }, otherCookie)).json();
+  expect(oldReview.publication).toEqual(publication);
+  expect((await post('/developer/apps', { action: 'unlist', client_id, account_id: person })).status).toBe(200);
+  expect(await directory()).toEqual({ apps: [], next: null });
+  expect(
+    (
+      await post(
+        '/connect/decision',
+        {
+          query,
+          review: oldReview.review,
+          until: oldReview.until,
+          allow: true,
+        },
+        otherCookie,
+      )
+    ).status,
+  ).toBe(409);
   const review = await (await post('/connect/review', { query }, otherCookie)).json();
+  expect(review.publication).toEqual({ ...publication, listed: false });
   const decision = { query, review: review.review, until: review.until, allow: true };
   expect((await post('/connect/decision', decision)).status).toBe(409);
   const refused = await post('/connect/decision', { ...decision, allow: false }, otherCookie);
@@ -394,8 +465,10 @@ test('a reviewed app signs in with a pairwise subject and disconnects without re
     });
     const client = (await registered.json()).apps.find((row: { redirect_uri: string }) => row.redirect_uri === uri);
     expect(client).toBeTruthy();
-    await post('/developer/apps', { action: 'submit', account_id: person, client_id: client.client_id });
-    await service.internal.reviewDeveloperApp({ ...client, owner: person, decision: 'publish' });
+    await post('/developer/apps', { ...submit, client_id: client.client_id });
+    const inspected = (await service.internal.developerReviewQueue()).apps[0]!;
+    expect(inspected.client_id).toBe(client.client_id);
+    await service.internal.reviewDeveloperApp({ ...inspected, decision: 'publish' });
     const params = new URLSearchParams(query);
     params.set('client_id', client.client_id);
     params.set('redirect_uri', uri);
@@ -438,6 +511,17 @@ test('a reviewed app signs in with a pairwise subject and disconnects without re
   const different = await signInToClient('Lumi Notes', 'notes');
   expect(different).toBeTruthy();
   expect(different).not.toBe(payload.sub);
+  expect((await directory()).apps).toHaveLength(2);
+  // A suspended client cannot remain a directory representative or sign in.
+  const listing = await (await post('/developer/apps', { action: 'list' })).json();
+  const mobile = listing.apps.find(
+    (row: { platform: string; app_id: string }) => row.platform === 'mobile' && row.app_id === app.app_id,
+  );
+  const { reviewCandidate } = await import('../src/developer-apps.ts');
+  const inspected = await reviewCandidate(database, mobile.client_id);
+  await service.internal.reviewDeveloperApp({ ...inspected, decision: 'suspend', reason: 'policy' });
+  expect((await directory()).apps).toHaveLength(1);
+  expect((await post('/developer/apps', { ...submit, client_id: mobile.client_id })).status).toBe(409);
   expect((await post('/developer/apps', { action: 'retire', account_id: person, client_id })).status).toBe(200);
   expect((await post('/connect/review', { query }, otherCookie)).status).toBe(403);
 });

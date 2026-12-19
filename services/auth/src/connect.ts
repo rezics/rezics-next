@@ -213,7 +213,8 @@ export function createConnect(ports: Ports) {
       const before = await consent(database, account, client);
       if (before.pending) refused(409);
       const reviewed = selected(viewer, client, before.revision);
-      const review = (until: number) => mac('review', [reviewed, request, app.name, app.status, until]);
+      const publication = app.status === 'published' ? app.publication : null;
+      const review = (until: number) => mac('review', [reviewed, request, app.name, app.status, publication, until]);
       const now = Math.floor(Date.now() / 1000);
       if (!decision) {
         const until = now + 300;
@@ -225,6 +226,7 @@ export function createConnect(ports: Ports) {
           email: identity.email,
           account_id: account,
           testing: app.status !== 'published',
+          publication,
           connected: before.granted,
           until,
           review: review(until),

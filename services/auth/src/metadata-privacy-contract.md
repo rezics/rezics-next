@@ -46,10 +46,12 @@ not permit scanning arbitrary metadata, old verification bodies or ciphertext to
 ### Developer sign-in registrations
 
 [Connect](../README.md#developer-clients-and-sign-in-with-rezics) admits a distinct owner-bound producer.
-It writes only a public application label, exact public callback, platform, server-selected identifiers,
-status and fixed protocol fields. Its human creator and owner are the same current actor. The producer
+Registration records a public application label, exact public callback, platform, server-selected identifiers,
+status and fixed protocol fields. A submission stores only the current three public same-origin service links,
+a listing choice and a fresh submission UUID. Only an operator can assign a closed review feedback category.
+No free text, document copies, contact person, credential or review history enters this record. Its human creator and owner are the same current actor. The producer
 cannot assign a contact, organization, operator, other creator or delegate. The app grouping is a UUID
-on that same owned row. The owner cannot transfer it or replace individual fields. Publication requires
+on that same owned row. The owner cannot transfer it, change the callback or edit published links in place. Publication requires
 an independent trusted operator to review the complete label and endpoint. Private data and references
 to other people are outside this input contract. The native owner fence and client drain cover the whole
 row. Authorization codes leave only an opaque digest on the existing party-bound consent row. The

@@ -533,7 +533,7 @@ export interface AuthService {
         | { original: NativeSessionRevocationBinding; deadline: number },
     ): Promise<void>;
     developerReviewQueue(after?: string): Promise<{
-      apps: (import('@rezics/auth-contract').DeveloperClient & { owner: string })[];
+      apps: import('./developer-apps.ts').ReviewClient[];
       next: string | null;
     }>;
     reviewDeveloperApp(input: import('./developer-apps.ts').AppReview): Promise<void>;

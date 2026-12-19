@@ -3894,22 +3894,33 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
 - A human signed in interactively through a first-party client uses the same-origin JSON
   `POST /developer/apps`. Send `{action:"list"}`, or bind a mutation to the returned `account_id`.
   Creation takes `action:"create"`, `name`, `platform`, `redirect_uri` and optionally the owner's existing
-  `app_id`. Submission and retirement take `action:"submit"` or `action:"retire"` and `client_id`.
+  `app_id`. Submission, unlisting and retirement take `action:"submit"`, `action:"unlist"` or
+  `action:"retire"` and `client_id`. Submit also takes `publication:{homepage,privacy,support,listed}`.
+  All three URLs must be public HTTPS URLs on the callback origin, each at most 256 characters, with no
+  credentials, query or fragment. An IP address or local development host cannot be a publisher origin.
+  Each submission gets a new private UUID, including a re-submission of identical data after rejection.
   Each successful response contains the current account and its bounded `apps` list. Serialize changes on
   the owner and the selected client. A lost response requires a fresh list before another decision.
 - Before publication, a trusted operator checks the publisher, application name, control of the complete
   callback origin and path, privacy notice and support contact. Reject misleading branding, borrowed
   domains, endpoints that forward arbitrary destinations or callbacks containing personal data.
   `service.internal.developerReviewQueue(after?)` pages 20 submitted clients with a one-row lookahead.
-  Pass the exact reviewed owner, app, client, platform, name and URI to
-  `service.internal.reviewDeveloperApp({...row, decision:'publish'})`. Reject to return a client to testing
-  or suspend a published client permanently. These are trusted in-process operations. No public request
-  can review or self-publish a client. No credential, secret, email or contact field is accepted at registration.
+  Use the [operator command](review-apps.md) or pass the exact reviewed result including publication and
+  submission ID to `service.internal.reviewDeveloperApp({...row, decision:'publish'})`. Rejection returns a
+  client to testing. Suspension retires a published client permanently. Both require a fixed feedback category
+  and clear listing consent. Resubmission, retirement or a listing change invalidates earlier snapshots.
+  Public requests cannot approve clients or write operator feedback.
+- Public `GET /connect/apps` accepts only the optional UUID `after`. The partial directory index orders opted-in
+  published clients by app and client. Read the first eligible client per app in UUID order with one extra app
+  for lookahead. Bound each page to 20 apps, recheck each distinct publisher through Access and skip inactive
+  owners. The cursor follows the last scanned app, so even an empty page may allow continuation. Return only
+  the app ID, name, representative platform and the three reviewed links. No viewer session or personalization
+  participates. Withdrawing a listing leaves authorization intact. A sibling can still represent the app.
 - Start `GET /connect/authorize` with `client_id`, the exact registered `redirect_uri`, `scope=openid`,
   `response_type=code`, fresh random base64url `state` and `nonce` (22–128 characters each),
   `code_challenge_method=S256` and the base64url SHA-256 challenge. Auth Pages owns this document.
   Browser review and decision POSTs require the issuer origin, cookie and JSON. Review binds the exact
-  account, session, epoch, request, application status and consent revision for five minutes. The browser
+  account, session, epoch, request, application status, approved links and consent revision for five minutes. The browser
   verifies the callback against that review. Decline returns `error=access_denied`. Both returns bind
   the original state and issuer. Invalid requests have no external return.
 - Exchange the code within 60 seconds via form POST to `/connect/token` with `client_id`, `code`,

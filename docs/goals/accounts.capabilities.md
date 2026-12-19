@@ -17,6 +17,10 @@ development source changes. No integrated browser, native database or release ev
   that another account cannot use a test client. Publish one reviewed HTTPS client only. Approve, decline,
   switch accounts, disconnect, reconnect and retire. Exercise the [reader](../../examples/connect/README.md)
   with the real issuer and verify discovery, callback and proof with an independent library.
+- Run the [review command](../../services/auth/review-apps.md) against a disposable Auth deployment.
+  Reject a publication, resubmit the same links, refuse the earlier approval and publish only the new
+  submission. Check the exact links from the public directory and authorization page. Confirm unlisting
+  leaves sign-in working, a suspended owner disappears and suspension of a client retires it permanently.
 - Under [Download my data](../../apps/web/src/settings/README.md#download-my-data), select private categories,
   confirm actual file contents and truncation, try a session replacement mid-read, and independently verify
   the Library archive against its manifest.

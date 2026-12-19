@@ -1,7 +1,13 @@
 export const developerClientLimit = 32;
 export const developerPlatforms = ['web', 'desktop', 'mobile'] as const;
 export type DeveloperPlatform = (typeof developerPlatforms)[number];
+export const developerFeedbackKinds = ['identity', 'callback', 'privacy', 'support', 'policy'] as const;
+export type DeveloperFeedback = (typeof developerFeedbackKinds)[number];
+export type DeveloperPublication = { homepage: string; privacy: string; support: string; listed: boolean };
+
 export type DeveloperClient = {
+  publication: DeveloperPublication | null;
+  feedback: DeveloperFeedback | null;
   app_id: string;
   client_id: string;
   name: string;
@@ -20,6 +26,44 @@ export function developerRedirectUri(value: string): string | null {
   } catch {
     return null;
   }
+}
+
+export type DirectoryApp = Pick<DeveloperClient, 'app_id' | 'name' | 'platform'> & Omit<DeveloperPublication, 'listed'>;
+
+/** Only the operator can establish publisher control. These are syntax and same-origin checks. */
+export function developerPublicUrl(value: unknown, redirectUri?: string): string | null {
+  if (typeof value !== 'string' || value.length > 256) return null;
+  const canonical = developerRedirectUri(value);
+  if (!canonical || !canonical.startsWith('https://') || canonical.length > 256) return null;
+  const { hostname, origin } = new URL(canonical);
+  if (
+    !hostname.includes('.') ||
+    hostname.endsWith('.localhost') ||
+    !/^[a-z0-9.-]+\.[a-z][a-z0-9-]*$/u.test(hostname) ||
+    hostname.split('.').some((label) => !label || label.length > 63 || label.startsWith('-') || label.endsWith('-'))
+  )
+    return null;
+  if (redirectUri !== undefined) {
+    if (developerRedirectUri(redirectUri) !== redirectUri || new URL(redirectUri).origin !== origin) return null;
+  }
+  return canonical;
+}
+
+export function developerPublication(value: unknown, redirectUri?: string): DeveloperPublication | null {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    Object.keys(value).sort().join(',') !== 'homepage,listed,privacy,support'
+  )
+    return null;
+  const fields = value as Record<string, unknown>;
+  const homepage = developerPublicUrl(fields.homepage, redirectUri);
+  if (!homepage || typeof fields.listed !== 'boolean') return null;
+  const privacy = developerPublicUrl(fields.privacy, homepage);
+  const support = developerPublicUrl(fields.support, homepage);
+  if (!privacy || !support) return null;
+  return { homepage, privacy, support, listed: fields.listed };
 }
 
 export function validDeveloperName(value: string) {

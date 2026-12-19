@@ -53,7 +53,7 @@ import { credentialEffects } from './credential-effects.ts';
 import { revokeNativeSessions } from './native-session-revocation.ts';
 import { betterAuthOptions, credentialOwnerSchema } from './better-auth.ts';
 import { createConnect } from './connect.ts';
-import { manageApps, reviewApp, reviewQueue } from './developer-apps.ts';
+import { appDirectory, manageApps, reviewApp, reviewQueue } from './developer-apps.ts';
 import { createSigner } from './signing.ts';
 import { signSessionAccessToken } from './session-proof-capability.ts';
 import { issuerOrigin, readOAuthForm } from './issuer.ts';
@@ -2953,8 +2953,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       const deadline = Date.now() + 3000;
       try {
         if (url.pathname.startsWith('/connect/') || url.pathname === '/developer/apps') {
-          if (url.origin !== options.issuer || url.search) throw new Denied(400);
           const path = url.pathname;
+          const directory = path === '/connect/apps' && request.method === 'GET';
+          if (url.origin !== options.issuer || (url.search && !directory)) throw new Denied(400);
           if (request.method === 'GET' && path === '/connect/.well-known/openid-configuration') {
             return json({
               issuer: connectIssuer,
@@ -2974,14 +2975,34 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             });
           }
           if (
-            ['/connect/token', '/connect/userinfo', '/connect/review', '/connect/decision', '/developer/apps'].includes(
-              path,
-            ) &&
+            [
+              '/connect/apps',
+              '/connect/token',
+              '/connect/userinfo',
+              '/connect/review',
+              '/connect/decision',
+              '/developer/apps',
+            ].includes(path) &&
             !(await chargeTransportAttempt(database, options.secret, options.issuer, path, 60, 120, 6000))
           ) {
             const response = json({ error: 'temporarily_unavailable' }, 429);
             response.headers.set('retry-after', '60');
             return response;
+          }
+          if (directory) {
+            const after = url.searchParams.get('after');
+            if (url.searchParams.size !== (after === null ? 0 : 1)) throw new Denied(400);
+            return json(
+              await appDirectory(database, after, async (owner) => {
+                if (Date.now() >= deadline || request.signal.aborted) throw new Denied(503);
+                try {
+                  return !(await activeActor(owner)).automated;
+                } catch (error) {
+                  if (error instanceof Denied && error.status === 401) return false;
+                  throw error;
+                }
+              }),
+            );
           }
           if (path === '/connect/token') {
             if (request.method !== 'POST' || request.headers.has('authorization'))

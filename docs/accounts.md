@@ -464,6 +464,15 @@ client. The shared name is a publisher label. A name, a catalogue entry or a lin
 establishes control of a publisher or a callback. Owners must register public service endpoints and
 labels only. No third-party contact or personal data belongs in either field.
 
+For publication, supply a public homepage, privacy policy and support page on the exact HTTPS callback
+origin. [Operator review](../services/auth/review-apps.md) checks control and the complete submission. A
+rejected client returns to testing with a reason. Only a fresh submission can then be approved. Published
+clients show the reviewed links during sign-in. Suspension permanently retires that client.
+
+The public [app directory](../apps/auth/README.md#app-directory) is opt-in for each published client.
+Opening a service homepage grants no permissions. Unlisting one client leaves sign-in and existing connections
+intact. The app remains visible if another eligible client is still listed.
+
 A person can use REZICS to sign in to a service that uses no other REZICS product. A separate review shows
 the account, app, callback, test status and existing access. On approval the service receives a pairwise
 subject shared across clients of that app. It receives no REZICS account ID, email, public profile,

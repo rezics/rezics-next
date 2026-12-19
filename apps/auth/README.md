@@ -4,7 +4,7 @@ For the complete loopback stack, generated keys, persona and reset command, see
 [Local development stack](../../docs/development/local-stack.md). Run `task dev:infra` then `task dev` from the repository root.
 
 Auth is a TanStack Start app on Cloudflare Workers. Its page frame is served at unprefixed paths including /,
-/login, /signup, /consent, /device, /recovery, /privacy-contact, /security, /developers, /activity, /connect/authorize and
+/login, /signup, /consent, /device, /recovery, /privacy-contact, /security, /developers, /apps, /activity, /connect/authorize and
 /step-up. Each page contains the REZICS
 brand header and a localized heading.
 Paraglide supplies the eight launch locales.
@@ -604,6 +604,15 @@ Together, `/clients`, `/consents`, `/session`, `/security-page`, both `/passkeys
 use native C-independent budgets, while inventory and session retain the same trusted C composition. Sign-in keeps
 its native 16,384-byte allowance, five-second full-call bound and request count: zero extra requests. Browser
 parsing/migration and native journey qualification remain separate work.
+
+## App directory
+
+The Account home and [developer console](developers.md) link to `/apps`. Anyone can browse reviewed
+[Sign in with REZICS](../../docs/accounts.md#sign-in-with-rezics) apps that opted into publication. Read
+one page of up to 20 public apps at a time from `GET /connect/apps`. Follow the returned cursor even
+if no publisher on this page is eligible. No account or consent read is needed. Each app appears once,
+with a representative platform, the service origin, homepage, privacy policy and support. External links
+send no referrer. A visit leaves account permissions unchanged. Personal connections remain in Security.
 
 ## Recent security activity
 
@@ -1569,7 +1578,7 @@ X-Frame-Options: DENY.
 
 ## Production routes
 
-The Worker is attached to auth.rezics.com for `/`, `/login`, `/signup`, `/consent`, `/device`, `/developers`, `/activity`,
+The Worker is attached to auth.rezics.com for `/`, `/login`, `/signup`, `/consent`, `/device`, `/developers`, `/apps`, `/activity`,
 `/connect/authorize`, `/recovery`, `/privacy-contact`,
 `/security`, `/step-up`, `/account/delete`, `/account/rename`, `/organizations/new`, `/automated/new`, `/automated/open`,
 `/organizations/delete`, `/organizations/members`, `/operators/transfer` and the `/auth-assets/*` static asset

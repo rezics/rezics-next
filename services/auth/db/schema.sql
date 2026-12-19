@@ -3856,6 +3856,9 @@ CREATE TABLE public.auth_client (
     display_name_writer integer,
     developer_app uuid,
     developer_status text,
+    developer_publication jsonb,
+    developer_submission uuid,
+    developer_feedback text,
     CONSTRAINT auth_client_erasure_role_version_check CHECK ((erasure_role_version = ANY (ARRAY['-1'::integer, 0, 1])))
 );
 
@@ -6095,6 +6098,13 @@ CREATE INDEX auth_authenticator_enrollment_session ON public.auth_authenticator_
 --
 
 CREATE INDEX auth_barrier_proof_expiry ON public.auth_barrier_proof USING btree (expires_at, reference);
+
+
+--
+-- Name: auth_client_developer_directory; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_client_developer_directory ON public.auth_client USING btree (developer_app, client_id) WHERE ((developer_status = 'published'::text) AND ((developer_publication ->> 'listed'::text) = 'true'::text) AND (NOT disabled) AND (NOT erasure_fenced));
 
 
 --
