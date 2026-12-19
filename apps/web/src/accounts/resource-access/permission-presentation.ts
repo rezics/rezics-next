@@ -67,6 +67,7 @@ const actionCopy: Record<string, Copy> = {
   'source_fence:read': m.access_permission_source_fence_read,
   'source_fence:takedown': m.access_permission_source_fence_takedown,
   'source_statistic:write': m.access_permission_source_statistic_write,
+  'staff:read_audit': m.staff_audit_permission,
   'statement:propose': m.access_permission_statement_propose,
   'subject:batch_write': m.access_permission_subject_batch_write,
   'subject:create': m.access_permission_subject_create,

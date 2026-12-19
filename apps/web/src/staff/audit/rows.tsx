@@ -1,0 +1,169 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Badge } from '@rezics/ui/shadcn/badge';
+import { routedId } from '../../accounts/resource-access/data';
+import { rolePresentation } from '../../accounts/resource-access/permission-presentation';
+import { m } from '../../paraglide/messages.js';
+import { getLocale, localizeHref } from '../../paraglide/runtime.js';
+import { useStaffDuty } from '../workspace';
+import type { Activity } from './data';
+import { actions, icons, results } from './labels';
+
+const linkClass = 'rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-ring';
+const account = (id: string) => `/platform/staff?view=accounts&q=${encodeURIComponent(id)}`;
+
+function Reference({ id, handle, href }: { id: string; handle: string | null; href: string | null }) {
+  const label = handle ? `@${handle}` : id === 'active_accounts' ? m.access_active_accounts() : id;
+  const text = <bdi className={routedId(label) ? 'font-mono text-xs' : 'font-medium'}>{label}</bdi>;
+  return href ? (
+    <a className={linkClass} href={localizeHref(href)}>
+      {text}
+    </a>
+  ) : (
+    text
+  );
+}
+
+function ChangeDetails({ item, review }: { item: Activity; review: boolean }) {
+  return (
+    <details className="mt-1 min-w-0">
+      <NativeDisclosureSummary className="w-fit text-sm text-muted-foreground hover:text-foreground">
+        {m.staff_audit_details()}
+      </NativeDisclosureSummary>
+      <dl className="mt-2 grid gap-2 border-s-2 ps-3 text-sm">
+        {item.reason && (
+          <div>
+            <dt className="text-muted-foreground">{m.av_reason()}</dt>
+            <dd dir="auto" className="whitespace-pre-wrap">
+              {item.reason}
+            </dd>
+          </div>
+        )}
+        {item.role && (
+          <div>
+            <dt className="text-muted-foreground">{m.access_role()}</dt>
+            <dd>
+              {rolePresentation(item.role).label} <code>{item.role}</code>
+            </dd>
+          </div>
+        )}
+        {item.permissions.length > 0 && (
+          <div>
+            <dt className="text-muted-foreground">{m.access_grant_actions()}</dt>
+            <dd className="flex flex-wrap gap-2">
+              {item.permissions.map((action) => (
+                <code key={action}>{action}</code>
+              ))}
+              {item.omitted > 0 && m.staff_audit_more({ count: item.omitted })}
+            </dd>
+          </div>
+        )}
+        {item.tier && (
+          <div>
+            <dt className="text-muted-foreground">{m.staff_audit_rate()}</dt>
+            <dd>
+              <code>{item.tier}</code>
+            </dd>
+          </div>
+        )}
+        {item.revision && (
+          <div>
+            <dt className="text-muted-foreground">{m.staff_audit_version()}</dt>
+            <dd>{item.revision}</dd>
+          </div>
+        )}
+        <div>
+          <dt className="text-muted-foreground">{m.staff_audit_actor_id()}</dt>
+          <dd>
+            <code>{item.actorId}</code>
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">{m.staff_audit_target_id()}</dt>
+          <dd>
+            <code>{item.targetId}</code>
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">{m.moderation_workbench_triage_exact_time()}</dt>
+          <dd>
+            <time dateTime={item.at}>{item.at}</time>
+          </dd>
+        </div>
+      </dl>
+      {review && (
+        <a className={linkClass} href={localizeHref('/review/account-verifications')}>
+          {m.av_review_title()}
+        </a>
+      )}
+    </details>
+  );
+}
+
+export function ActivityRows({ items, compact }: { items: Activity[]; compact: boolean }) {
+  const accounts = useStaffDuty('accounts');
+  const verification = useStaffDuty('verification');
+  const exposure = useStaffDuty('exposure');
+  const formatter = new Intl.DateTimeFormat(getLocale(), {
+    dateStyle: 'medium',
+    timeStyle: compact ? 'short' : 'medium',
+  });
+  return (
+    <ol className="divide-y text-sm">
+      {items.map((item, index) => {
+        const [category, label] = Object.hasOwn(actions, item.action)
+          ? actions[item.action]!
+          : (['moderation' as const, () => item.action] as const);
+        const Icon = icons[category];
+        const targetHref =
+          category === 'exposure'
+            ? exposure
+              ? '/platform/exposure'
+              : null
+            : category !== 'moderation' &&
+                category !== 'catalogue' &&
+                !item.subjectRole &&
+                accounts &&
+                routedId(item.targetId)
+              ? account(item.targetId)
+              : null;
+        return (
+          <li
+            key={JSON.stringify([item.at, item.action, item.targetId, index])}
+            className="flex min-w-0 items-start gap-3 py-3 wrap-anywhere"
+          >
+            <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span className="font-semibold">{label()}</span>
+                {(!compact || item.result !== 'recorded') && (
+                  <Badge variant="secondary">{results[item.result]()}</Badge>
+                )}
+                <time className="text-xs text-muted-foreground tabular-nums @md:ms-auto" dateTime={item.at}>
+                  {formatter.format(new Date(item.at))}
+                </time>
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                <span>
+                  <span className="text-muted-foreground">{m.staff_audit_actor()} </span>
+                  <Reference
+                    id={item.actorId}
+                    handle={item.actorHandle}
+                    href={accounts ? account(item.actorId) : null}
+                  />
+                </span>
+                <span>
+                  <span className="text-muted-foreground">{m.staff_audit_target()} </span>
+                  <Reference id={item.targetId} handle={item.targetHandle} href={targetHref} />
+                  {item.subjectRole && (
+                    <span> · {item.subjectRole === 'owner' ? m.access_org_owners() : m.access_org_members()}</span>
+                  )}
+                </span>
+              </div>
+              {!compact && <ChangeDetails item={item} review={category === 'verification' && verification} />}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

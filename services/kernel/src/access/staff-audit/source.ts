@@ -28,6 +28,10 @@ type Candidate = AuditKey & {
   revision: string | null;
 };
 
+function candidateDecision(action: string | undefined) {
+  return action === 'subject.accept_candidate' || action === 'subject.reject_candidate';
+}
+
 // One seek on the co-located receipt directory. Pick one indexed prefix before
 // LIMIT and narrow the materialized window in memory for compound selections.
 function candidates(query: StaffAuditQuery, after: AuditKey | null, window: number, showReasons: boolean) {
@@ -37,7 +41,8 @@ function candidates(query: StaffAuditQuery, after: AuditKey | null, window: numb
   ];
   if (query.targetId) where.push(pg`core.staff_audit_target(command_kind, response) = ${query.targetId}`);
   else if (query.actorId) where.push(pg`principal_id = ${query.actorId}::uuid`);
-  else if (query.action) where.push(pg`command_kind = ${query.action}`);
+  else if (query.action)
+    where.push(pg`command_kind = ${candidateDecision(query.action) ? 'subject.decide' : query.action}`);
   if (query.from) where.push(pg`created_at >= ${query.from}::timestamptz`);
   if (query.until) where.push(pg`created_at < ${query.until}::timestamptz`);
   if (after)
@@ -52,9 +57,14 @@ function candidates(query: StaffAuditQuery, after: AuditKey | null, window: numb
     )
     SELECT to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at,
            transaction_id AS transaction, partition_no AS partition,
-           principal_id AS "actorId", command_kind AS action,
+           principal_id AS "actorId",
+           CASE WHEN command_kind = 'subject.decide'
+                THEN 'subject.' || (response#>>'{acceptance,decision}') || '_candidate'
+                ELSE command_kind END AS action,
            core.staff_audit_target(command_kind, response) AS "targetId",
-           CASE WHEN response->'changed'='false'::jsonb THEN 'unchanged'
+           CASE WHEN response->'changed'='false'::jsonb OR response->'created'='false'::jsonb THEN 'unchanged'
+                WHEN command_kind = 'definition_catalogues.activate' AND response->'head'='null'::jsonb
+                  THEN 'accepted'
                 WHEN command_kind IN ('access.agent-verification.approve', 'access.agent-verification.revoked')
                   THEN 'accepted'
                 ELSE 'recorded' END AS result,
@@ -67,7 +77,7 @@ function candidates(query: StaffAuditQuery, after: AuditKey | null, window: numb
                  FROM generate_series(0, least(8, coalesce(jsonb_array_length(response->'actions'), 0)) - 1) i
                  ORDER BY i) AS permissions,
            greatest(0, jsonb_array_length(response->'actions') - 8) AS omitted,
-           response->>'tier' AS tier, response->>'securityRevision' AS revision
+           response->>'tier' AS tier, coalesce(response->>'securityRevision',response->>'revision',response->>'head') AS revision
     FROM candidates ORDER BY created_at DESC, transaction_id DESC, partition_no DESC`.compile();
 }
 
@@ -78,7 +88,8 @@ export async function staffAuditPage(
   showReasons: boolean,
 ) {
   const limit = query.limit ?? 20;
-  const compound = [query.actorId, query.targetId, query.action].filter(Boolean).length > 1;
+  const compound =
+    candidateDecision(query.action) || [query.actorId, query.targetId, query.action].filter(Boolean).length > 1;
   const window = compound ? 100 : limit;
   const { rows } = await client.query<Candidate>(candidates(query, after, window, showReasons));
   const selected: Candidate[] = [];
@@ -86,7 +97,7 @@ export async function staffAuditPage(
   for (const candidate of rows) {
     if (inspected === window || selected.length === limit) break;
     inspected++;
-    if (query.actorId && query.actorId !== candidate.actorId) continue;
+    if (query.actorId && query.actorId.toLowerCase() !== candidate.actorId) continue;
     if (query.action && query.action !== candidate.action) continue;
     selected.push(candidate);
   }
