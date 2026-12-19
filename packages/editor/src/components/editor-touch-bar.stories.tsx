@@ -149,7 +149,11 @@ export const KeepsFocus: Story = {
     const toolbar = within(element);
     const undo = toolbar.getByRole('button', { name: 'Undo' });
     const italic = toolbar.getByRole('button', { name: 'Italic' });
-    expect(italic.getBoundingClientRect().top).toBeGreaterThan(undo.getBoundingClientRect().bottom);
+    const insert = toolbar.getByRole('button', { name: 'Insert' });
+    const bounds = element.getBoundingClientRect();
+    expect(italic.getBoundingClientRect().top).toBeCloseTo(undo.getBoundingClientRect().top, 0);
+    expect(insert.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
+    expect(insert.getBoundingClientRect().left).toBeGreaterThanOrEqual(bounds.left);
     const { textbox } = await selectText(canvasElement);
     await waitFor(() => {
       expect(element).toHaveStyle({ position: 'fixed' });
@@ -189,6 +193,16 @@ export const KeepsFocus: Story = {
     await waitFor(() => expect(checked(keepsFocus.latest.current)?.content?.[0]?.marks?.[0]?.type).toBe('italic'));
     expect(textbox).toHaveFocus();
     expect(window.getSelection()?.toString()).toBe('Touch formatting');
+    await userEvent.click(toolbar.getByRole('button', { name: 'Insert' }));
+    const menu = within(await within(document.body).findByRole('dialog', { name: 'Insert' }));
+    expect(menu.queryByRole('combobox')).toBeNull();
+    expect(menu.queryByRole('button', { name: 'Image' })).toBeNull();
+    expect(menu.getByRole('button', { name: 'Table' })).toBeVisible();
+    await userEvent.click(menu.getByRole('button', { name: 'Divider' }));
+    await waitFor(() => {
+      expect(keepsFocus.latest.current.doc.content?.[1]?.type).toBe('horizontalRule');
+      expect(textbox).toHaveFocus();
+    });
   },
 };
 

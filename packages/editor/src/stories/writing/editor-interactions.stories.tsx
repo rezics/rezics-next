@@ -160,6 +160,10 @@ export const Settings: Story = {
     expect(editorFor(textbox)).toBe(instance);
     await waitFor(() => expect(window.getComputedStyle(textbox).fontSize).toBe('20px'));
     await expect(canvas.queryByRole('toolbar', { name: 'Formatting toolbar' })).not.toBeInTheDocument();
+    await keyboard.keyboard('{Alt>}{F10}{/Alt}');
+    await waitForFocus(canvas.getByRole('button', { name: 'Commands' }));
+    await keyboard.keyboard('{Escape}');
+    await waitForFocus(textbox);
     await keyboard.keyboard('{Control>}z{/Control}');
     await waitFor(() => expect(textbox).not.toHaveTextContent('A new sentence.'));
     expect(editorFor(textbox)).toBe(instance);
@@ -172,7 +176,7 @@ export const Knowledge: Story = {
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     await canvas.findByRole('textbox', { name: 'Chapter draft' });
-    await userEvent.click(canvas.getByText('More tools', { exact: true }));
+    await userEvent.click(canvas.getByRole('button', { name: 'More tools' }));
     await expect(canvas.getByRole('group', { name: 'Annotations' })).toBeVisible();
     await expect(canvas.getByRole('button', { name: /^Block actions\b/ })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Commands' }));

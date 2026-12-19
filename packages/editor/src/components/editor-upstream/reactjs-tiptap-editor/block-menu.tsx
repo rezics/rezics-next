@@ -1,6 +1,7 @@
 'use client';
 
 // The adopted slash command groups also supply the explicit block picker. See README.md and LICENSE.
+import { Button } from '@rezics/ui/shadcn/button';
 import { Command, CommandInput, CommandList } from '@rezics/ui/shadcn/command';
 import type { Editor } from '@tiptap/core';
 import {
@@ -13,9 +14,9 @@ import {
   type ReactElement,
 } from 'react';
 import type { EditorCommand } from '../../editor-commands.ts';
-import type { RichTextEditorLabels } from '../../editor-labels.ts';
+import { editorCommandLabel, type RichTextEditorLabels } from '../../editor-labels.ts';
 import { Menu, dismissMenuForNavigation } from '@rezics/ui/menu';
-import { CommandListItems, filterCommandGroups } from './command-list.tsx';
+import { blockCommandIcons, CommandListItems, filterCommandGroups } from './command-list.tsx';
 import { productControlLabels } from './control-labels.ts';
 import { observeCommandActiveDescendants } from '../../editor-command-aria.ts';
 
@@ -25,6 +26,7 @@ interface BlockMenuProps {
   title: string;
   trigger: ReactElement;
   commands: readonly EditorCommand[];
+  insertion?: boolean;
   selectedBlock?: string | undefined;
   isCurrent: () => boolean;
   onSelect: (command: EditorCommand) => void;
@@ -36,6 +38,7 @@ function BlockMenuContent({
   labels,
   title,
   commands,
+  insertion,
   selectedBlock,
   isCurrent,
   onSelect,
@@ -51,7 +54,7 @@ function BlockMenuContent({
   const choices = filterCommandGroups(commands, labels, query).flatMap((group) => group.commands);
   useLayoutEffect(() => {
     const host = root.current;
-    const stopObserving = host ? observeCommandActiveDescendants(host) : undefined;
+    const stopObserving = host && !insertion ? observeCommandActiveDescendants(host) : undefined;
     latestOpenChange.current(true);
     return () => {
       stopObserving?.();
@@ -65,7 +68,36 @@ function BlockMenuContent({
             editor.view.focus();
         });
     };
-  }, [editor]);
+  }, [editor, insertion]);
+
+  function select(command: EditorCommand) {
+    if (!isCurrent() || editor.isDestroyed || !editor.isEditable || editor.view.composing) return;
+    if (editor.state.doc !== admitted.current.doc || !editor.state.selection.eq(admitted.current.selection)) return;
+    dismissMenuForNavigation(root.current);
+    onSelect(command);
+  }
+
+  // Insertion offers at most three choices. Keep the keyboard closed until an action needs text.
+  if (insertion)
+    return (
+      <div ref={root} className="grid w-56 max-w-full gap-1">
+        {commands.map((command) => {
+          const Icon = blockCommandIcons[command.id as keyof typeof blockCommandIcons];
+          return (
+            <Button
+              key={command.id}
+              type="button"
+              variant="ghost"
+              className="h-auto min-h-10 min-w-0 justify-start text-start whitespace-normal pointer-coarse:min-h-11"
+              onClick={() => select(command)}
+            >
+              {Icon ? <Icon aria-hidden="true" /> : null}
+              {editorCommandLabel(labels, command.label)}
+            </Button>
+          );
+        })}
+      </div>
+    );
 
   return (
     <Command
@@ -90,13 +122,7 @@ function BlockMenuContent({
             commands={choices}
             labels={labels}
             selectedBlock={selectedBlock}
-            onSelect={(command) => {
-              if (!isCurrent() || editor.isDestroyed || !editor.isEditable || editor.view.composing) return;
-              if (editor.state.doc !== admitted.current.doc || !editor.state.selection.eq(admitted.current.selection))
-                return;
-              dismissMenuForNavigation(root.current);
-              onSelect(command);
-            }}
+            onSelect={select}
           />
         ) : (
           <p className="p-3 text-sm text-muted-foreground">{labels.slashEmpty}</p>

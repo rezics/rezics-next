@@ -18,7 +18,7 @@ import type { EditorPreset } from '../../components/editor-workbench.tsx';
 export const editorSampleChapter = fromMarkdown('# A voyage\n\nThe sea is quiet. The sea carries our story.', 'blocks');
 
 /** Contract-shaped synthetic compact reply. */
-const reply = fromPlainText('A compact reply for this visit.', 'blocks');
+const reply = fromPlainText('Does the last ferry still stop at the lighthouse in winter?', 'blocks');
 
 /** Contract-shaped synthetic knowledge notes with blocks and a table. */
 const knowledgeNotes = normalizeDocument({
@@ -30,18 +30,18 @@ const knowledgeNotes = normalizeDocument({
       { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Harbour notes' }] },
       {
         type: 'paragraph',
-        content: [{ type: 'text', text: 'Block and table operations stay on this visit.' }],
+        content: [{ type: 'text', text: 'Check the two accounts of the crossing against the ferry log.' }],
       },
       {
         type: 'bulletList',
         content: [
           {
             type: 'listItem',
-            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'First observation' }] }],
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'The keeper saw a light at dusk.' }] }],
           },
           {
             type: 'listItem',
-            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Second observation' }] }],
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'The last ferry left before sunset.' }] }],
           },
         ],
       },
@@ -66,11 +66,11 @@ const knowledgeNotes = normalizeDocument({
             content: [
               {
                 type: 'tableCell',
-                content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Draft' }] }],
+                content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Harbour log, 14 Dec' }] }],
               },
               {
                 type: 'tableCell',
-                content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Open' }] }],
+                content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Check departure time' }] }],
               },
             ],
           },
