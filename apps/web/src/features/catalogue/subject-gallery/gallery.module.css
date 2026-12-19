@@ -1,0 +1,19 @@
+.filmstrip [data-slot='document-image'] img {
+  border-radius: var(--radius-xl);
+}
+
+.filmstrip [data-slot='document-image'][data-state='unavailable'] {
+  overflow: auto;
+}
+
+.filmstrip [data-slot='subject-artwork'] > p {
+  padding-inline: 1rem;
+  text-align: center;
+}
+
+.filmstrip [data-slot='subject-artwork']:has(picture) > button {
+  position: absolute;
+  inset-inline-start: 0.5rem;
+  inset-block-end: 0.5rem;
+  background: var(--background);
+}

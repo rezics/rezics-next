@@ -77,6 +77,13 @@ export const ImageAndTrailer: Story = {
   },
 };
 
+export const Filmstrip: Story = {
+  args: {
+    navigation: 'filmstrip',
+    renderThumbnail: () => <img src={observatory} alt="" />,
+  },
+};
+
 export const SingleVideo: Story = { args: { entries: [trailer] } };
 export const Empty: Story = { args: { entries: [] } };
 

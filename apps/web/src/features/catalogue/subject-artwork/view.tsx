@@ -9,6 +9,8 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { createPortal } from 'react-dom';
+import { DocumentImageGallery } from '../../../threads/document-image-inspector';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
@@ -31,6 +33,11 @@ const ArtworkContext = createContext<{
   retire?: ((key: string) => void) | undefined;
   fallback?: RefObject<HTMLDivElement | null> | undefined;
 }>({});
+
+export function useArtworkVisit() {
+  const { incarnation, canRead } = useContext(ArtworkContext);
+  return { incarnation, canRead };
+}
 
 /** One caller incarnation and one explicitly selected media window; A → B → A never restores state. */
 export function SubjectArtworkBoundary({
@@ -242,6 +249,7 @@ function ArtworkFact({
   stage: boolean;
 }) {
   const { reading, select, retire, fallback, canRead } = useContext(ArtworkContext);
+  const gallery = useContext(DocumentImageGallery);
   const [disclosure, setDisclosure] = useState<'default' | 'revealed' | 'hidden'>('default');
   const revealed = disclosure === 'revealed' || (disclosure === 'default' && suitability === 'show');
   useLayoutEffect(() => () => retire?.(identity), [identity, retire]);
@@ -271,7 +279,7 @@ function ArtworkFact({
     select?.({ key: identity, id: content });
   };
   const alt = m.subject_artwork_alt({ title, property: propertyLabel }, options);
-  return (
+  const display = (
     <div
       data-slot="subject-artwork"
       data-statement={statement.id}
@@ -324,6 +332,7 @@ function ArtworkFact({
       ) : null}
     </div>
   );
+  return gallery?.panel && (!revealed || result?.kind !== 'ready') ? createPortal(display, gallery.panel) : display;
 }
 
 function ArtworkImage({
@@ -350,7 +359,9 @@ function ArtworkImage({
         dialog &&
         [...dialog.querySelectorAll('img')].some((img) => img.getAttribute('src')?.startsWith(`/media/${image.id}/`))
       )
-        queueMicrotask(() => fallback?.current?.focus());
+        queueMicrotask(() => {
+          if (!dialog.isConnected && document.activeElement === document.body) fallback?.current?.focus();
+        });
     },
     [fallback, image.id],
   );

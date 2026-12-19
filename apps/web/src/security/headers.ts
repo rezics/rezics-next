@@ -25,8 +25,10 @@ export function securityHeaders(request: Request, nonce: string, issuer: string,
   const styleSource = allowsInlineStyles(url.pathname)
     ? "style-src 'self' 'unsafe-inline'"
     : `style-src 'self' 'nonce-${nonce}'`;
-  // Gallery tabs are document links. The player is mounted only after the reader chooses to load it.
-  const gallery = /^\/(?:[^/]+\/)?subjects\/[^/]+\/[^/]+\/gallery\/?$/u.test(url.pathname);
+  // Subject overviews and their Gallery tabs can host the consented player.
+  const gallery = /^\/(?:(?:de|en|es|fr|ja|ko|zh-Hans|zh-Hant)\/)?subjects\/[^/]+\/[^/]+(?:\/gallery)?\/?$/u.test(
+    url.pathname,
+  );
   const paymentMethods = /^\/(?:(?:de|en|es|fr|ja|ko|zh-Hans|zh-Hant)\/)?settings\/payment-methods\/?$/u.test(
     url.pathname,
   );

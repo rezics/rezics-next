@@ -9,6 +9,7 @@ import {
   game,
   gameSparse,
   gameSeries,
+  gameGallery,
   gameAddon,
   gameAddOns,
   gameRelated,
@@ -464,6 +465,40 @@ export const Releases: Story = {
 };
 export const Gallery: Story = { args: { view: 'gallery' } };
 export const GalleryFailure: Story = { args: { view: 'gallery', state: 'gallery-failure' } };
+export const GalleryNavigation: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const region = await within(canvasElement).findByRole('region', { name: m.subject_gallery() }, { timeout: 15_000 });
+    const gallery = within(region);
+    await gallery.findByRole('button', { name: m.document_image_inspect() }, { timeout: 15_000 });
+    const strip = within(gallery.getByRole('group', { name: m.subject_gallery_choose() }));
+    await waitFor(() => expect(region.querySelector('[data-slot="scroll-area-thumb"]')).toBeVisible());
+    const first = strip.getByRole('button', { name: gameGallery[0]!.title });
+    first.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(gallery.getByRole('button', { name: m.subject_gallery_load() })).toBeVisible();
+    await expect(region.querySelector('iframe')).toBeNull();
+    await userEvent.keyboard('{ArrowLeft}');
+    await userEvent.click(
+      await gallery.findByRole('button', { name: m.document_image_inspect() }, { timeout: 15_000 }),
+    );
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: gameGallery[0]!.title });
+    await userEvent.click(within(dialog).getByRole('button', { name: m.subject_gallery_next() }));
+    const second = gameGallery[1]!.title;
+    await expect(
+      await within(dialog).findByRole(
+        'img',
+        {
+          name: m.subject_artwork_alt({ property: m.subject_gallery_screenshot(), title: second }),
+        },
+        { timeout: 15_000 },
+      ),
+    ).toBeVisible();
+    await expect(within(dialog).getByText('REZICS Harbour Lights fixture')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(strip.getByRole('button', { name: second })).toHaveFocus());
+  },
+};
 export const Requirements: Story = { args: { view: 'requirements' } };
 export const SparseReleaseRequirements: Story = { args: { entry: 'release', view: 'requirements' } };
 export const GameRelease: Story = {

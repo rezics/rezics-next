@@ -5,9 +5,11 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../utils';
 import { Button } from '../shadcn/button';
 import { NativeSelect, NativeSelectOption } from '../shadcn/native-select';
+import { GalleryFilmstrip, type GalleryFilmstripOptions, type GalleryInspection } from './gallery-filmstrip';
 import { GalleryVideoPlayer, type GalleryVideoMessages } from './gallery-video-player';
 import { galleryVideoKey, type GalleryVideoSource } from './gallery-video';
 
+export type { GalleryInspection } from './gallery-filmstrip';
 export { galleryVideoAddresses, galleryVideoKey, parseGalleryVideo } from './gallery-video';
 
 type MediaEntry = {
@@ -33,12 +35,13 @@ export function Gallery({
   messages,
   renderImage,
   navigation = 'select',
-}: {
+  ...filmstrip
+}: GalleryFilmstripOptions & {
   entries: readonly GalleryEntry[];
   messages: GalleryMessages;
-  navigation?: 'select' | 'numbered' | 'carousel';
+  navigation?: 'select' | 'numbered' | 'carousel' | 'filmstrip';
   /** Mount only the selected image, through the caller's admitted media reader. */
-  renderImage: (entry: Extract<GalleryEntry, { kind: 'image' }>) => ReactNode;
+  renderImage: (entry: Extract<GalleryEntry, { kind: 'image' }>, inspection?: GalleryInspection) => ReactNode;
 }) {
   const [selected, setSelected] = useState<string>();
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -51,9 +54,9 @@ export function Gallery({
   const entry = entries[index];
 
   if (!entry) return <p className="text-sm text-muted-foreground">{messages.empty}</p>;
-  const media =
+  const renderMedia = (inspection?: GalleryInspection) =>
     entry.kind === 'image' ? (
-      renderImage(entry)
+      renderImage(entry, inspection)
     ) : (
       <GalleryVideoPlayer
         key={galleryVideoKey(entry.source)}
@@ -63,6 +66,19 @@ export function Gallery({
         credit={entry.credit}
       />
     );
+  if (navigation === 'filmstrip') {
+    return (
+      <GalleryFilmstrip
+        entries={entries}
+        index={index}
+        messages={messages}
+        select={setSelected}
+        renderMedia={renderMedia}
+        options={filmstrip}
+      />
+    );
+  }
+  const media = renderMedia();
   const numbered = navigation === 'numbered';
   if (navigation === 'carousel') {
     const selectOffset = (offset: number) =>
@@ -91,7 +107,7 @@ export function Gallery({
             const y = touch.clientY - start.y;
             if (Math.abs(x) < 44 || Math.abs(x) <= Math.abs(y)) return;
             const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
-            selectOffset((x < 0) !== rtl ? 1 : -1);
+            selectOffset(x < 0 !== rtl ? 1 : -1);
           }}
           onTouchCancel={() => {
             touchStart.current = null;
