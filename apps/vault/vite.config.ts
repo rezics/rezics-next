@@ -11,7 +11,7 @@ function offline(): Plugin {
     writeBundle(options) {
       if (!options.dir) return;
       const dir = options.dir;
-      const assets = readdirSync(dir, { recursive: true })
+      const assets = readdirSync(dir, { recursive: true, encoding: 'utf8' })
         .filter((asset) => asset === 'index.html' || /^assets[\\/].+/.test(asset))
         .map((asset) => asset.replaceAll('\\', '/'))
         .sort();

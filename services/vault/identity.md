@@ -45,3 +45,18 @@ The cookie binds one authorization redirect to its pending ticket, PKCE verifier
 Returning from another browser or restarting the Vault API interrupts that handoff. Reopen the
 approval page and enter the code again if it is still pending. Canceling a valid code or denying
 consent ends the pending request. Choose **Start again** in Vault for a new one.
+
+## Recovery and delegated sessions
+
+An account password reset by email must keep the original account subject. The same mailbox on a
+new subject cannot retrieve the original Vault. Only a client with local key material can proceed.
+The service permits a newly paired account to start a ten-minute recovery request and cancel its
+own request. The approval is bound to the exact device, profile, deadline, ephemeral key and pairing
+session. A second, previously enrolled installation signs the encrypted delivery after a local
+passphrase check. A password change or device revocation invalidates conflicting deliveries.
+
+A completed takeover uses the contact's own pairing flow. The optional delegation ID selects
+one live grant. Every request rechecks the contact, grant and owner device. The returned subject
+continues to identify the contact. A delegation cannot grant a Website session, create profiles,
+access the recovery inbox, enroll devices or assign new emergency contacts. Ending the arrangement
+stops new deliveries. The owner should review ordinary shares and replace credentials already released.

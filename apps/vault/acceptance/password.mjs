@@ -51,8 +51,8 @@ await fixture(async (ctx) => {
   const c = await ctx.browser.newPage();
   const secrets = [pass, first, later, local, third, final];
   let disclosed = false;
-  let recovery;
-  for (const page of [a, b, c]) {
+  let recovery, destroy;
+  async function visit(page) {
     page.setDefaultTimeout(18000);
     page.on('request', (request) => {
       const body = request.postData() ?? '';
@@ -60,9 +60,12 @@ await fixture(async (ctx) => {
     });
     await page.goto(ctx.url);
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  }
+  for (const page of [a, b, c]) {
+    await visit(page);
     if (page === a) {
-      ({ recovery } = await onboard(a));
-      secrets.push(recovery);
+      ({ recovery, destroy } = await onboard(a));
+      secrets.push(recovery, destroy);
       await save(a, title);
       await click(a, 'Settings');
     }
@@ -185,8 +188,56 @@ await fixture(async (ctx) => {
     await restored(page);
   }
   assert.equal(ctx.sql('SELECT count(*),count(DISTINCT recorded) FROM vault_commits'), '6|6');
-  assert.equal(disclosed, false);
   console.info(
     'Passed · recovery and device password confirmed the replacement, both peers reopened offline and retained the original secret',
   );
+
+  // None of the old installations can help. Approval must still leave the profile locked.
+  for (const page of [a, b, c]) await page.context().close();
+  const replacement = await ctx.browser.newPage();
+  await visit(replacement);
+  const action = 'Recover synced Vault';
+  const reset = 'Reset master password';
+  const recovered = fresh();
+  const offlineReset = fresh();
+  const wrong = 'RV1-' + randomBytes(32).toString('base64url');
+  secrets.push(recovered, offlineReset, wrong);
+  const prior = wrapped();
+  await pair(replacement, ctx, 'unrelated@example.invalid', action);
+  await replacement.getByRole('alert').waitFor();
+  assert.equal(await field(replacement, 'Recovery code').count(), 0);
+  await click(replacement, 'Cancel');
+  await pair(replacement, ctx, account, action);
+  const code = field(replacement, 'Recovery code');
+  await code.fill(destroy);
+  await field(replacement, 'New master password').fill(recovered);
+  await field(replacement, 'Repeat master password').fill(recovered);
+  await click(replacement, reset);
+  await replacement.getByRole('alert').waitFor();
+  await code.fill(wrong);
+  await click(replacement, reset);
+  await shown(replacement, failed);
+  assert.equal(await row(replacement, 'After review').count(), 0);
+  assert.ok(wrapped() === prior);
+  await code.fill(recovery);
+  await click(replacement, reset);
+  await row(replacement, 'After review').waitFor();
+  await shown(replacement, 'Synced');
+  assert.ok(wrapped() !== prior);
+  await restored(replacement);
+  await offline(replacement);
+  await reopen(replacement, recovered);
+  console.info('Passed · original account and recovery code restored the latest sync with no other device');
+
+  await click(replacement, 'Lock');
+  await click(replacement, 'Use a recovery code');
+  await code.fill(recovery);
+  await field(replacement, 'New master password').fill(offlineReset);
+  await field(replacement, 'Repeat master password').fill(offlineReset);
+  await click(replacement, reset);
+  await row(replacement, 'After review').waitFor();
+  await reopen(replacement, offlineReset);
+  await restored(replacement);
+  assert.equal(disclosed, false);
+  console.info('Passed · resetting a locked local profile offline preserved its contents across restart');
 });

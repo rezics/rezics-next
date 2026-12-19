@@ -1,4 +1,5 @@
 import { labelDevice, readDevices } from './devices';
+import { prepareTakeover, takeOver } from './takeover';
 import { verifyDirectory } from './attestation';
 import { authorization, checksum, type Destruction, type Directory, type Identity, type Revision } from './protocol';
 import { choosePassword, sameProfile } from './password';
@@ -10,6 +11,16 @@ import { ExternalChange, Store, fresh, type Disk } from './storage';
 import { endpoint, path, Refused, Remote, synchronize } from './sync';
 import { project, at } from './history';
 import { encryptEdits, makeGrant, purgeLocal, restorePlan } from './operations';
+import { identifier } from './content';
+import {
+  askDevice,
+  approveDevice,
+  cancelRequest,
+  getApproval,
+  receiveDevice,
+  trustDevice,
+  type Assistance,
+} from './trusted';
 export * from './client';
 export { Refused } from './sync';
 export { restorable } from './operations';
@@ -41,10 +52,15 @@ export async function connect(host: Platform): Promise<Client> {
     api: Remote;
     ticket: string;
     refresh?: Disk;
+    assist?: boolean;
+    delegation?: string;
     approved?: { account: string; server: Remote };
     checking?: ReturnType<Client['finishLogin']>;
   };
   let pairing: Pairing | undefined;
+  let assistance: Assistance | undefined;
+  let recovery: State['recovery'];
+  let completing = false;
   let working: Promise<void> | undefined;
   let requested = false;
   let alarm: { at: number; timer: ReturnType<typeof setTimeout> } | undefined;
@@ -59,7 +75,9 @@ export async function connect(host: Platform): Promise<Client> {
   let state: State;
   function refreshServer() {
     const d = store.state;
-    return !unlocked && !api && d.account && d.profile && !d.passwordChange ? d.server : undefined;
+    return !unlocked && (!api || d.trust?.server === d.server) && d.account && d.profile && !d.passwordChange
+      ? d.server
+      : undefined;
   }
   function emit() {
     const { device, profile, server, lastSync, replicas, passwordChange } = store.state;
@@ -85,6 +103,13 @@ export async function connect(host: Platform): Promise<Client> {
       transfer: status === 'syncing' ? transfer : undefined,
       signedIn: !!api || !!store.state.ticket,
       devices: unlocked ? devices : [],
+      recovery: unlocked ? recovery : undefined,
+      delegation: store.state.delegation,
+      enrolled: store.state.trust?.server === server ? store.state.trust?.id : undefined,
+      assistance: assistance
+        ? { code: assistance.code, expires: assistance.request.expires, device, server: assistance.server.server }
+        : undefined,
+      emergency: unlocked ? store.state.emergency : undefined,
       pending: server ? pending : 0,
       status,
       error,
@@ -212,6 +237,7 @@ export async function connect(host: Platform): Promise<Client> {
     api?.controller.abort();
     api = undefined;
     devices = [];
+    recovery = undefined;
   }
   async function cycle() {
     const server = connection;
@@ -241,6 +267,15 @@ export async function connect(host: Platform): Promise<Client> {
           emit();
         },
         store.checkpoints(source),
+        async (emergency) => {
+          if (connection !== server || source !== store.state) return;
+          const next = { ...source, emergency };
+          await write(source, next);
+          source = next;
+          emit();
+          // Checkpoints compare against the disk object that owns the current manifest.
+          return store.checkpoints(source);
+        },
       );
       if (connection !== server) return;
       if (store.state !== source) {
@@ -260,7 +295,10 @@ export async function connect(host: Platform): Promise<Client> {
         requested = true;
         return;
       }
-      if (entered === generation) devices = known;
+      if (entered === generation) {
+        devices = known;
+        recovery = unlocked ? result.recovery : undefined;
+      }
       if (result.dirty || store.resuming) {
         await write(source, result.next, true);
         await render();
@@ -282,7 +320,12 @@ export async function connect(host: Platform): Promise<Client> {
         status = 'sign-in';
         const d = store.state;
         // A fresh identity still requires an explicit browser approval. Never reuse a revoked ID.
-        await persist(d, { ...d, ticket: undefined, device: e.status === 423 ? crypto.randomUUID() : d.device });
+        await persist(d, {
+          ...d,
+          ticket: undefined,
+          trust: e.status === 423 ? undefined : d.trust,
+          device: e.status === 423 ? crypto.randomUUID() : d.device,
+        });
       } else if (e instanceof Refused && e.status === 409 && failures === 1) {
         requested = true;
         return;
@@ -344,7 +387,7 @@ export async function connect(host: Platform): Promise<Client> {
         : undefined;
     return { ...source, profile: { ...profile, wrappedKey: await host.rewrap(password) }, passwordChange };
   }
-  async function open(password: string, recovery: boolean, newPassword?: string, refresh?: Pairing) {
+  async function open(password: string, recovery: boolean, newPassword?: string, refresh?: Pairing, useDevice = false) {
     const source = store.state;
     if (!source.profile) throw Error('Create or connect a profile first.');
     if (newPassword !== undefined) checkPassword(newPassword);
@@ -360,7 +403,15 @@ export async function connect(host: Platform): Promise<Client> {
     }
     const entered = ++generation;
     try {
-      await host.unlock(profile, password, recovery);
+      if (useDevice) {
+        const trust = source.trust;
+        if (!trust || !approved || trust.server !== approved.server || source.delegation)
+          throw Error('Sign in on your enrolled device.');
+        const { unlock } = await approved.request<{ unlock: string }>('/recovery/trust/' + trust.id);
+        if (entered !== generation || refresh !== pairing || source !== store.state)
+          throw Error('Approve this device again.');
+        await host.unlockDevice(profile, source.device, trust.id, password, trust.protected, unlock);
+      } else await host.unlock(profile, password, recovery);
       for (const r of source.replicas) await verifyDirectory(host, source.profile, r.directory);
       if ((await host.signingKey()) !== source.profile.signingKey) throw Error('Invalid profile signing key.');
       const next = newPassword !== undefined ? await changePassword(source, newPassword) : { ...source, profile };
@@ -414,7 +465,7 @@ export async function connect(host: Platform): Promise<Client> {
       const info = await attempt.api.request<{ pending: true } | { account: string; token: string }>(
         '/login/finish',
         'POST',
-        { ticket: attempt.ticket },
+        { ticket: attempt.ticket, delegation: attempt.delegation },
       );
       if ('pending' in info) return 'pending';
       const server = new Remote(attempt.api.server, attempt.api.device, info.token, host);
@@ -437,11 +488,12 @@ export async function connect(host: Platform): Promise<Client> {
     } catch (e) {
       if (e instanceof Refused && e.status === 423 && attempt === pairing) {
         client.cancelLogin();
-        await persist(source, { ...source, device: crypto.randomUUID(), ticket: undefined });
+        await persist(source, { ...source, trust: undefined, device: crypto.randomUUID(), ticket: undefined });
       }
       if (!(e instanceof Refused && e.status === 404)) throw e;
       if (pairing !== attempt || source !== store.state) throw Error('Start sign-in again.');
-      if (!source.profile) throw Error('This account has no Vault yet. Create a local profile, then connect it.');
+      if (!source.profile || attempt.assist || attempt.delegation)
+        throw Error('No synced Vault found. Check the server and sign in with the original account.');
       if (source.replicas.some((r) => r.published))
         throw Error('The original server profile is missing. Your local copy is safe.');
       await server.request('/profile', 'PUT', active());
@@ -451,9 +503,24 @@ export async function connect(host: Platform): Promise<Client> {
     if (account !== approvedAccount || (source.profile && !sameProfile(source.profile, profile)))
       throw Error('This account has a different Vault profile. Back up the local profile before switching.');
 
+    if (attempt.assist) {
+      if (unlocked || source.passwordChange || source.delegation || store.state !== source || pairing !== attempt)
+        throw Error('Start recovery again.');
+      const activeRequest = await askDevice(host, server, account, profile);
+      if (unlocked || store.state !== source || pairing !== attempt) {
+        void cancelRequest(activeRequest).catch(() => {});
+        throw Error('Start recovery again.');
+      }
+      detach();
+      pairing = undefined;
+      assistance = activeRequest;
+      emit();
+      return 'unlock';
+    }
     const next: Disk = {
       ...source,
       account,
+      delegation: attempt.delegation,
       profile: source.profile ?? profile,
       server: server.server,
       ticket: undefined,
@@ -497,10 +564,10 @@ export async function connect(host: Platform): Promise<Client> {
       }
     },
     unlock: (password) => open(password, false),
-    async unlockSynced(password) {
+    async unlockSynced(password, useDevice) {
       if (!pairing?.refresh || !pairing.approved || pairing.approved.account !== store.state.account)
         throw Error('Approve this device first.');
-      await open(password, false, undefined, pairing);
+      await open(password, false, undefined, pairing, useDevice);
     },
     recover: (code, password) => open(code, true, password),
     async setPassword(old, password) {
@@ -529,6 +596,8 @@ export async function connect(host: Platform): Promise<Client> {
     async lock() {
       generation++;
       client.cancelLogin();
+      client.cancelAssistance();
+      recovery = undefined;
       unlocked = false;
       cache = new WeakMap();
       views = [];
@@ -552,16 +621,28 @@ export async function connect(host: Platform): Promise<Client> {
       emit();
       if (prior) void new Remote(prior.server, prior.device, prior.token).request('/login/end', 'POST').catch(() => {});
     },
-    async startLogin(address, purpose) {
+    async startLogin(address, purpose, delegation) {
       client.cancelLogin();
       const url = endpoint(address);
+      const d = store.state;
+      if (delegation && (!identifier(delegation) || d.profile || purpose))
+        throw Error('Enter the delegation ID on an empty installation.');
+      if (purpose === 'assist' && (unlocked || d.delegation || d.passwordChange || assistance || completing))
+        throw Error('Use your local password or recovery code before requesting help.');
       if (store.state.server && store.state.server !== url) throw Error('Disconnect the current server first.');
       const refresh = purpose === 'refresh' ? store.state : undefined;
       if (refresh) {
         if (url !== refreshServer()) throw Error('Use the original server to refresh this device.');
-      } else if (store.state.profile) active();
+      } else if (store.state.profile && purpose !== 'assist') active();
+      if (refresh || purpose === 'assist') detach();
       const starter = new Remote(url, store.state.device);
-      pairing = { api: starter, ticket: '', refresh };
+      pairing = {
+        api: starter,
+        ticket: '',
+        refresh,
+        assist: purpose === 'assist',
+        delegation: d.delegation ?? delegation,
+      };
       const {
         url: approval,
         code,
@@ -576,6 +657,7 @@ export async function connect(host: Platform): Promise<Client> {
       pairing = undefined;
       attempt?.api.controller.abort();
       if (attempt?.approved) releaseApproval(attempt.approved.server);
+      if (attempt && !connection && !assistance) reconnect();
     },
     async finishLogin() {
       if (!pairing?.ticket) throw Error('Start sign-in again.');
@@ -584,6 +666,107 @@ export async function connect(host: Platform): Promise<Client> {
         delete attempt.checking;
       }));
     },
+    async enroll(master, passphrase) {
+      active();
+      checkPassword(passphrase);
+      const source = store.state,
+        server = remote(),
+        started = generation;
+      const trust = await trustDevice(host, server, source, master, passphrase);
+      try {
+        if (
+          started !== generation ||
+          server !== api ||
+          store.state.device !== source.device ||
+          store.state.profile?.id !== source.profile?.id
+        )
+          throw Error('The active installation changed. Enroll again.');
+        await persist(store.state, { ...store.state, trust });
+      } catch (error) {
+        await server.request('/recovery/trust/' + trust.id, 'DELETE').catch(() => {});
+        throw error;
+      }
+      await synchronizeNow();
+    },
+    async disableTrust(id) {
+      active();
+      await remote().request('/recovery/trust/' + encodeURIComponent(id), 'DELETE');
+      if (store.state.trust?.id === id) await persist(store.state, { ...store.state, trust: undefined });
+      await synchronizeNow();
+    },
+    async approveRequest(id, code, passphrase) {
+      active();
+      if (!recovery) throw Error('Sync and try again.');
+      await approveDevice(host, remote(), store.state, recovery, id, code, passphrase);
+      await synchronizeNow();
+    },
+    async denyRequest(id) {
+      active();
+      await remote().request('/recovery/request/' + encodeURIComponent(id), 'DELETE');
+      await synchronizeNow();
+    },
+    async checkAssistance() {
+      if (!assistance) throw Error('Start recovery again.');
+      return !!(await getApproval(assistance));
+    },
+    cancelAssistance() {
+      const a = assistance;
+      if (!a) return;
+      assistance = undefined;
+      error = undefined;
+      void host.endTransfer().catch(() => {});
+      void cancelRequest(a)
+        .catch(() => {})
+        .finally(() => releaseApproval(a.server));
+      emit();
+      reconnect();
+    },
+    async finishAssistance(password) {
+      checkPassword(password);
+      const a = assistance,
+        before = store.state;
+      if (!a || unlocked || completing || before.passwordChange) throw Error('Start recovery again.');
+      completing = true;
+      const started = ++generation;
+      const valid = () => assistance === a && generation === started && store.state === before && !unlocked;
+      try {
+        const delivery = await getApproval(a);
+        if (!delivery) throw Error('Wait for approval on the other device.');
+        const profile = await receiveDevice(host, a, delivery, password, valid);
+        if (!valid()) throw Error('Vault changed. Sign in with the new password.');
+        for (const r of before.replicas) await verifyDirectory(host, profile, r.directory);
+        const next: Disk = { ...before, profile, account: a.account, server: a.server.server };
+        await saveTicket(a.server, next);
+        if (!valid()) throw Error('Vault changed. Sign in with the new password.');
+        await write(before, next);
+        if (generation !== started || assistance !== a) throw Error('Unlock with the new password.');
+        assistance = undefined;
+        unlocked = true;
+        await render();
+        if (generation === started) watch(a.server);
+      } catch (e) {
+        if (started === generation && unlocked) await client.lock();
+        else if (started === generation) {
+          await host.lock();
+          if (assistance === a) {
+            // The response can disappear after committing the new password. Keep
+            // the recovery screen mounted so the caller can explain what to do.
+            error = 'Recovery stopped. Try the new password after reconnecting.';
+            emit();
+          }
+        }
+        throw e;
+      } finally {
+        completing = false;
+      }
+    },
+    async takeOver(id, owner, current, next) {
+      checkPassword(next);
+      if (current === next) throw Error('Choose a different password for the recovered profile.');
+      const outcome = await takeOver(host, remote(), active(), id, owner, current, next);
+      await synchronizeNow();
+      return outcome;
+    },
     async disconnect() {
       const prior = api;
       stop();
@@ -591,7 +774,7 @@ export async function connect(host: Platform): Promise<Client> {
       observedSync = undefined;
       status = 'local';
       error = undefined;
-      await persist(d, { ...d, ticket: undefined, server: undefined, lastSync: undefined });
+      await persist(d, { ...d, ticket: undefined, server: undefined, lastSync: undefined, emergency: undefined });
       if (prior)
         await new Remote(prior.server, prior.device, prior.token).request('/login/end', 'POST').catch(() => {
           throw Error('Disconnected locally. Revoke this device from another signed-in device to end server access.');
@@ -698,6 +881,44 @@ export async function connect(host: Platform): Promise<Client> {
       active();
       return remote().request<Recipient>('/people/' + encodeURIComponent(id));
     },
+    async inviteEmergency(contact, terms) {
+      active();
+      if (terms.vault && !owned(terms.vault).published) throw Error('Sync this vault first.');
+      await remote().request('/emergency', 'POST', { action: 'invite', id: crypto.randomUUID(), contact, ...terms });
+      schedule(0);
+    },
+    async emergency(row, action, password) {
+      const profile = active();
+      const entered = generation;
+      const server = remote();
+      const { id, version, vault, peer } = row;
+      const current = store.state.emergency?.find((entry) => entry.id === id);
+      if (!current || current.version !== version) throw Error('Review the latest emergency access details.');
+      let grant, transfer;
+      if (action === 'confirm') {
+        if (profile.id !== row.owner || row.contact !== peer.id || !password)
+          throw Error('Confirm with your master password.');
+        await host.confirm(profile, password, false);
+        if (vault) {
+          const r = owned(vault);
+          if (!r.published || view(vault).history.some((m) => m.entries.some((e) => e.invalid)))
+            throw Error('Sync and verify the vault before sharing.');
+          grant = await makeGrant(host, r, { ...peer, emergency: id, item: null, write: false, history: false });
+        } else transfer = await prepareTakeover(host, id, profile, peer);
+      }
+      if (generation !== entered || remote() !== server) throw Error('Vault locked.');
+      try {
+        await server.request('/emergency', 'POST', { id, version, action, grant, transfer });
+      } finally {
+        schedule(0);
+      }
+    },
+    async emergencyAudit(before) {
+      active();
+      return remote().request<import('./client').EmergencyEvent[]>(
+        '/emergency/audit' + (before ? '?before=' + before : ''),
+      );
+    },
     async grant(id, member) {
       const r = owned(id);
       if (!r.published) throw Error('Sync this vault first.');
@@ -746,11 +967,13 @@ export async function connect(host: Platform): Promise<Client> {
       active();
       return backup(host, store.state);
     },
-    async importBackup(json, password, recovery = false) {
+    async importBackup(json, passwordOrCode, newPassword) {
       const source = store.state;
       if (source.profile) throw Error('Import into an empty profile.');
+      if (newPassword !== undefined) checkPassword(newPassword);
       try {
-        const next = await recoverCopy(host, json, password, recovery);
+        const copy = await recoverCopy(host, json, passwordOrCode, newPassword !== undefined);
+        const next = newPassword === undefined ? copy : await changePassword(copy, newPassword);
         await write(source, next);
         unlocked = true;
         await render();

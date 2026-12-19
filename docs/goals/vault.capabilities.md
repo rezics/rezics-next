@@ -36,6 +36,9 @@ bun run --cwd apps/vault acceptance:history
 bun run --cwd apps/vault acceptance:files
 bun run --cwd apps/vault acceptance:concurrent
 bun run --cwd apps/vault acceptance:password
+bun run --cwd apps/vault acceptance:recovery
+bun run --cwd apps/vault acceptance:emergency
+bun run --cwd apps/vault acceptance:backups
 bun run --cwd apps/vault acceptance:team
 bun run --cwd apps/vault acceptance:certificate
 bun run --cwd apps/vault build:extension
@@ -112,6 +115,42 @@ and leaves the test archive in both Downloads folders. Retire both emulators aft
 The Website and Auth integration uses the placed Auth database lane. Run
 `bun apps/web/scripts/check.ts --auth-binding-host --test-name-pattern=Vault` from the root with a
 configured Web check host. The Vault app exposes this selection as `acceptance:account`.
+
+## Private recovery qualification
+
+Use disposable profiles and storage. The [password walk](../../apps/vault/acceptance/password.mjs)
+at `8b916815995a0` recovered the latest sync on a fresh device with an original account approval and
+the saved code, including rejection of incorrect credentials. The [offline walk](../../apps/vault/acceptance/vault.mjs)
+restored an encrypted export with the code, set a new password and reopened the local copy.
+Pairing uses the isolated approval fixture. Real provider mail delivery was outside this exercise.
+
+The [device and takeover walk](../../apps/vault/acceptance/recovery.mjs) at `79a10cfbc6f16`
+reopened a locked enrolled installation, rejected incorrect comparison codes and approval passphrases,
+denied a request, approved another, rewrapped a synced profile and revoked enrollment. A contact then
+claimed a timed takeover, reset the owner password and connected through a separate installation
+using the contact's own identity. Removing the arrangement stopped subsequent sync. A loopback relay
+received owner alerts. A database restore from the waiting period invalidated the restored contact,
+queued alerts, pending transfer and device enrollment before serving traffic.
+
+The [read-only walk](../../apps/vault/acceptance/emergency.mjs) at the same revision checked offline
+notices, cancellation, refusal, premature claim rejection, a concurrent ordinary item share,
+superseded data, later edits and withdrawal. Both emergency walks check actual interval lengths
+and move the disposable deadline into the past to exercise the release transaction.
+
+The [automatic backup walk](../../apps/vault/acceptance/backups.mjs) at `8c872cd4d3b5a` substituted
+a disposable browser directory at the picker boundary. File commits, readback, permission loss,
+failed writes, restart, catch-up, disabling and import of an unsynced edit used the real client.
+Provider replication and retention require separate evidence. On Android and iOS, check picker
+cancellation, a retained grant after restart, permission withdrawal and a second independent copy.
+The Android transfer walk covers a writable DocumentsUI folder. The Android folder plugin at
+`8b916815995a0` compiled against API 36 with the Tauri bindings. Rust compiled for the x86-64 Android
+emulator. Gradle dependency downloads timed out before packaging, so picker and restart behavior
+remain unverified. iOS requires a signed Apple build.
+
+At `79a10cfbc6f16` the Linux Tauri build created a local profile, confirmed the saved code,
+restarted and unlocked in the isolated desktop session. The driver reads WebKit's section text for
+the code. Native folder dialogs and physical devices remain separate checks. The web and Chromium
+extension builds completed. The operator relay used no real mailbox or external service.
 
 ## Boundaries and results
 

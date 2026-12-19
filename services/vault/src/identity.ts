@@ -15,15 +15,15 @@ const { VAULT_WEBSITE, VAULT_PAIRING_SECRET, VAULT_ISSUER, VAULT_CLIENT_ID, VAUL
 const deviceId = (req: Request) => req.headers.get('X-Vault-Device') ?? '';
 const validDevice = (id: string) => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id);
 
-export async function authenticate(request: Request): Promise<{ account: string; device: string } | null> {
+export async function authenticate(request: Request) {
   const bearer = /^Bearer ([a-zA-Z0-9_-]{43})$/.exec(request.headers.get('authorization') ?? '');
   const device = deviceId(request);
   if (!bearer || !validDevice(device)) return null;
-  const { rows } = await pool.query<{ account: string }>(
-    `SELECT account FROM vault_sessions WHERE digest=$1 AND device=$2 AND expires>now()`,
+  const { rows } = await pool.query<{ account: string; delegation: string | null; digest: string }>(
+    `SELECT account,delegation,digest FROM vault_sessions WHERE digest=$1 AND device=$2 AND expires>now()`,
     [digest(bearer[1]!), device],
   );
-  return rows[0] ? { account: rows[0].account, device } : null;
+  return rows[0] ? { ...rows[0], device } : null;
 }
 
 function website() {
@@ -264,14 +264,16 @@ export const identityRoutes = new Elysia({ name: 'vault-identity' })
   .post('/v1/login/finish', async ({ request, body }) => {
     const device = deviceId(request),
       ticket = (body as { ticket?: string })?.ticket;
+    const delegation = (body as { delegation?: string })?.delegation;
+    if (delegation !== undefined && (typeof delegation !== 'string' || !validDevice(delegation))) return reject();
     if (!validDevice(device) || typeof ticket !== 'string') return reject();
     const session = token();
     const inserted = await pool.query(
       `WITH approved AS (
      DELETE FROM vault_pairing WHERE ticket=$1 AND device=$2 AND expires>now() AND account IS NOT NULL
      RETURNING account,device
-   ) INSERT INTO vault_sessions(digest,account,device) SELECT $3,account,device FROM approved RETURNING account`,
-      [digest(ticket), device, digest(session)],
+   ) INSERT INTO vault_sessions(digest,account,device,delegation) SELECT $3,account,device,$4 FROM approved RETURNING account`,
+      [digest(ticket), device, digest(session), delegation ?? null],
     );
     if (inserted.rowCount) return { token: session, account: inserted.rows[0].account };
     const pending = await pool.query('SELECT 1 FROM vault_pairing WHERE ticket=$1 AND device=$2 AND expires>now()', [

@@ -13,6 +13,12 @@ can grant one item or the vault without disclosing prior history. Removing acces
 Historical views show a consistent commit, including relationships and deleted items. Restoring a selection
 or the whole vault leaves later history intact. Independent destruction survives retries and disaster recovery.
 
+A user can restore a separately saved archive with the recovery code offline or pair the original
+account to recover synced data. Enrolled devices can assist a locked requester. Emergency contacts
+receive only the confirmed scope after the selected delay. Denial, withdrawal and service recovery
+invalidate outstanding grants. Scheduled copies survive the loss of the original installation when
+the user chooses independent storage.
+
 ## Scope
 
 Standalone open-source clients and server for private use and self-hosting. No change to

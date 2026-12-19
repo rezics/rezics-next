@@ -5,7 +5,7 @@ import { Refused } from '@rezics/vault/view';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import { CopyButton, Failure, Field, observeLifecycle, useClient, useTask } from './ui';
-import { text } from './messages';
+import { text, recovery as words } from './messages';
 
 type Challenge = { url: string; code: string; expires: number };
 const lifetime = 10 * 60 * 1000;
@@ -37,7 +37,7 @@ function Approval({
   restart,
 }: {
   request: Challenge;
-  done: (confirm: boolean) => void;
+  done: (result: 'unlock' | 'connected' | 'password') => void;
   restart: () => void;
 }) {
   const client = useClient();
@@ -89,7 +89,7 @@ function Approval({
         if (stopped) return;
         if (result !== 'pending') {
           stopped = true;
-          complete(result === 'password');
+          complete(result);
           return;
         }
         delay = pollInterval;
@@ -184,27 +184,46 @@ function Approval({
 
 export function SignIn({
   server,
-  refresh = false,
+  mode = 'connect',
   headingLevel = 2,
   done,
 }: {
   server?: string;
-  refresh?: boolean;
+  mode?: 'assist' | 'trusted' | 'takeover' | 'connect' | 'refresh' | 'restore';
   headingLevel?: 1 | 2;
   done: () => void;
 }) {
   const client = useClient();
+  const trusted = mode === 'trusted';
+  const refresh = mode === 'refresh' || trusted;
+  const recovering = mode === 'restore' || mode === 'assist' || trusted;
   const [address, setAddress] = useState(server ?? '');
   const [request, setRequest] = useState<Challenge>();
   const [confirm, setConfirm] = useState(false);
   const { pending, error, run } = useTask();
 
   useEffect(() => () => client.cancelLogin(), [client]);
+  const title = {
+    assist: words.ask,
+    trusted: words.own,
+    takeover: words.enter,
+    connect: text.connect,
+    refresh: text.refreshTitle,
+    restore: text.recoverSynced,
+  };
+  const help = {
+    assist: words.askHelp,
+    trusted: words.ownHelp,
+    takeover: words.enterHelp,
+    connect: text.serverHelp,
+    refresh: text.refreshHelp,
+    restore: text.recoverServer,
+  };
   return (
     <FormSection
       headingLevel={headingLevel}
-      title={refresh ? text.refreshTitle : text.connect}
-      description={confirm ? text.refreshApproved : request ? undefined : refresh ? text.refreshHelp : text.serverHelp}
+      title={title[mode]}
+      description={confirm ? (trusted ? words.ownApproved : text.refreshApproved) : request ? undefined : help[mode]}
     >
       {confirm ? (
         <form
@@ -213,10 +232,10 @@ export function SignIn({
           onSubmit={(event) => {
             event.preventDefault();
             const password = String(new FormData(event.currentTarget).get('password'));
-            run(() => client.unlockSynced(password));
+            run(() => client.unlockSynced(password, trusted));
           }}
         >
-          <Field name="password" type="password" label={text.password} required />
+          <Field name="password" type="password" label={trusted ? words.passphrase : text.password} required />
           <Failure message={error} />
           <Button type="submit" disabled={pending}>
             {text.unlock}
@@ -225,7 +244,11 @@ export function SignIn({
       ) : request ? (
         <Approval
           request={request}
-          done={(password) => (password ? setConfirm(true) : done())}
+          done={(result) => {
+            if (result === 'password') setConfirm(true);
+            else if (result === 'connected') done();
+            // For 'unlock', Gate follows the newly installed profile to the chosen local form.
+          }}
           restart={() => setRequest(undefined)}
         />
       ) : (
@@ -233,8 +256,15 @@ export function SignIn({
           className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
+            const id =
+              mode === 'takeover' ? String(new FormData(event.currentTarget).get('delegation')).trim() : undefined;
             run(async () => {
-              const challenge = await client.startLogin(trustedUrl(address), refresh ? 'refresh' : undefined);
+              if (mode === 'takeover' && !id) throw Error(words.enterHelp);
+              const challenge = await client.startLogin(
+                trustedUrl(address),
+                refresh ? 'refresh' : mode === 'assist' ? 'assist' : undefined,
+                id,
+              );
               try {
                 if (typeof challenge.code !== 'string' || !/^[A-F0-9]{12}$/i.test(challenge.code))
                   throw Error(text.pairingUnavailable);
@@ -251,18 +281,20 @@ export function SignIn({
             name="server"
             type="url"
             value={address}
-            readOnly={refresh}
+            readOnly={refresh || (mode === 'assist' && !!server)}
             onChange={(event) => setAddress(event.currentTarget.value)}
             disabled={pending}
             placeholder="https://vault.example.org"
             required
           />
+          {mode === 'takeover' && <Field label={words.delegation} name="delegation" required disabled={pending} />}
           <Failure message={error} />
           <Button type="submit" disabled={pending}>
             {text.continue}
           </Button>
         </form>
       )}
+      {recovering && <p className="text-sm text-muted-foreground">{text.recoverAccount}</p>}
       <FormActions>
         <Button variant="ghost" disabled={pending} onClick={done}>
           {text.cancel}

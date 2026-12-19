@@ -29,19 +29,41 @@ export const text = {
   recovery: 'Recovery code',
   recover: 'Reset master password',
   useRecovery: 'Use a recovery code',
+  returning: 'Already have a Vault?',
+  recoverSynced: 'Recover synced Vault',
+  recoverServer:
+    'Use your original sync server. Approve this device with the account you used for sync. Then enter your saved Vault recovery code here and choose a new master password.',
+  recoverAccount:
+    'Lost access to your REZICS Account? Choose “Forgot your password?” at sign-in and follow the email link. Return to the approval page and sign in again. Email alone cannot unlock Vault.',
+  approved: 'Device approved. Use your Vault master password or recovery code to download your latest synced items.',
+  recoverApproved:
+    'Device approved. Reset your Vault master password here to download your latest synced items. Your account password stays the same.',
+  recoverLocal:
+    'Reset the master password on this device, even offline. If you use sync, other devices will update when they reconnect.',
+  whichCode:
+    'Use the RV1- code saved when you created your profile. A device approval or destruction code cannot unlock Vault.',
+  invalidRecovery: 'Your Vault recovery code starts with RV1- and is case-sensitive.',
   keepRecovery: 'Save your recovery code',
   recoveryHelp:
-    'You’ll need this code to reset a forgotten password. Store it separately from the device and the encrypted backup.',
+    'Store this code away from this device and your encrypted backup. It can reset your Vault master password. Email cannot replace it. You’ll need to confirm your copy now.',
+  checkRecovery: 'Check your recovery code',
+  checkHelp: 'Use your saved copy. Letters are case-sensitive. Once confirmed, the code won’t appear again.',
+  lastFour: 'Last four characters',
+  codeMismatch: 'Those characters don’t match. Check your saved copy or show the code again.',
+  showAgain: 'Show code again',
+  confirmRecovery: 'Confirm recovery code',
   destructionCode: 'Destruction code',
   keepDestruction: 'Save the destruction code for this vault',
   destructionHelp:
-    'This code authorizes permanent erasure. Keep it separate from your recovery code. You won’t see it again.',
+    'This DV1- code authorizes permanent erasure for this vault. It cannot unlock Vault. Store it separately from your recovery code. You won’t see it again.',
   kept: 'I saved the code',
   backup: 'Encrypted backup',
   backupDetail:
     'Save an encrypted copy with history outside this device. To restore it, open Vault on an empty device and choose Import backup.',
   export: 'Export backup',
   import: 'Import backup',
+  importHelp:
+    'Restore offline with the master password used at export. If you forgot it, use your Vault recovery code and set a new master password for this copy.',
   connect: 'Connect to a server',
   server: 'Vault server URL',
   serverHelp: 'Enter the address of a Vault server you trust. You’ll sign in to your account in a browser.',
@@ -54,7 +76,7 @@ export const text = {
   refreshApproved: 'Enter the new master password. Vault checks it on this device before updating your local copy.',
   waiting: 'Waiting for approval…',
   pairingInstructions: 'Enter this code only on the approval page at',
-  pairingReturn: 'Return to Vault after approving this device.',
+  pairingReturn: 'Return here after approval. Only enter your master password or Vault recovery code in this app.',
   pairingChecking: 'Checking approval…',
   pairingExpires: 'Expires at',
   pairingOffline: 'You’re offline. Vault will check for approval when you reconnect.',
@@ -101,6 +123,38 @@ export const text = {
   failure: 'Could not finish. Please try again.',
 };
 
+export const automatic = {
+  title: 'Automatic backups',
+  detail:
+    'Choose a private local, mounted network or synced folder. Vault saves a copy now and on schedule while open, visible and unlocked. It catches up on return and keeps earlier encrypted copies.',
+  unsupported:
+    'Automatic folder backups are unavailable here. Use Export backup to save an encrypted copy outside the app.',
+  attention: 'Review automatic backups',
+  interval: 'Backup interval',
+  intervals: [
+    [1, 'Hourly'],
+    [6, 'Every 6 hours'],
+    [24, 'Daily'],
+    [168, 'Weekly'],
+  ] as const,
+  enable: 'Choose folder and enable',
+  choose: 'Change folder',
+  allow: 'Choose folder again',
+  now: 'Back up now',
+  stop: 'Turn off automatic backups',
+  saved: 'Last automatic backup',
+  next: 'Next backup',
+  retry: 'Next retry',
+  none: 'No backup saved in this folder yet.',
+  busy: 'Updating backup…',
+  settings: 'Could not confirm the schedule. Check local storage and retry. Use Export backup for a separate copy.',
+  picker: 'Choose a writable folder outside Vault’s app data or use Export backup.',
+  permission: 'Access to the backup folder expired. Choose the folder again to allow writes.',
+  archive: 'Could not prepare an encrypted backup. Lock and unlock Vault, then try again.',
+  write:
+    'Could not save the backup. Check free space and write access, then retry. If the problem persists, choose another folder or use Export backup.',
+};
+
 export const access = {
   manage: 'Access and activity',
   sharing: 'Share access',
@@ -137,6 +191,76 @@ export const access = {
   destroyDetail: 'This cannot be undone. Removing data here cannot erase copies other people already saved.',
   understood: 'I understand this is permanent',
   targetChanged: 'The vault changed. Close this window and review the latest version.',
+};
+
+export const emergency = {
+  title: 'Emergency access',
+  introduction:
+    'Optional. Choose someone on this server, wait for them to accept, then confirm with your master password.',
+  inactive: 'No emergency contacts set up.',
+  offline: 'Connect to the same server as your contact to manage emergency access.',
+  notice: 'Vault shows requests here when you sync. Check this app regularly. Disconnecting won’t stop the timer.',
+  invite: 'Invite emergency contact',
+  recipient: 'Contact profile ID',
+  owner: 'Owner profile ID',
+  self: 'Choose someone other than yourself.',
+  role: 'Emergency role',
+  read: 'Read one vault',
+  takeover: 'Take over entire profile',
+  delay: 'Waiting period',
+  days: (n: number) => n + ' days',
+  select: 'Choose a vault you own',
+  review: 'Review invitation',
+  send: 'Send invitation',
+  compare: 'Compare both keys with the other person through a separate channel.',
+  caution: {
+    read: 'After release, the contact can view and copy current and future items in this vault. Emergency access gives no editing rights. Other shares stay in effect.',
+    takeover:
+      'After release, the contact can reset the master password and act as the owner across the entire synced profile. This includes private vaults, shared items and history. Revocation cannot recall a released profile key.',
+  },
+  status: {
+    invited: 'Awaiting acceptance',
+    accepted: 'Awaiting owner confirmation',
+    confirmed: 'Ready for requests',
+    requested: 'Access requested',
+    granted: 'Access granted',
+  },
+  action: {
+    accept: 'Accept invitation',
+    confirm: 'Confirm contact',
+    request: 'Request access',
+    cancel: 'Cancel request',
+    deny: 'Deny request',
+    claim: 'Claim access',
+    revoke: 'Revoke emergency access',
+    decline: 'Decline invitation',
+  },
+  help: {
+    accept: 'The owner must confirm before you can request access.',
+    confirm:
+      'This enables requests. The server holds encrypted keys until the contact claims access after the waiting period.',
+    request: 'The owner will see your request in Vault and can deny it or revoke access.',
+    cancel: 'This stops the timer. A new request starts a full waiting period.',
+    deny: 'This stops the timer. Revoke emergency access to prevent a new request.',
+    claim: 'This releases access now. The owner will see the change in Vault.',
+    revoke:
+      'This ends the arrangement and stops future delivery through it. Anything already copied stays with the contact.',
+    decline: 'This removes the arrangement. Only a new invitation can start it again.',
+  },
+  leave: 'Remove myself',
+  requested: 'Requested',
+  available: 'Earliest release',
+  ready: 'Ready to claim',
+  open: 'Open vault',
+  pending: 'Emergency access requested',
+  granted: 'Emergency access granted',
+  takeoverGranted: 'A contact can now take over your entire profile.',
+  invitation: 'Emergency contact invitation',
+  accepted: 'Confirm your emergency contact',
+  manage: 'Review emergency access',
+  log: 'Emergency activity',
+  load: 'Load emergency activity',
+  settings: 'Emergency access · Manage in Settings',
 };
 
 export const items = {
@@ -341,4 +465,53 @@ export const setup = {
   algorithm: 'Choose a link using SHA1, SHA256 or SHA512.',
   digits: 'Choose a link using 6 or 8 digits.',
   period: 'The period must be a positive whole number of seconds.',
+};
+
+export const recovery = {
+  ask: 'Ask a trusted device',
+  askHelp:
+    'Approve this installation with your original REZICS account. Then use a different device you enrolled earlier to authorize a new master password.',
+  waiting: 'Waiting for your trusted device',
+  waitHelp:
+    'On the other device, open Settings and review the recovery request. Enter the comparison code shown here only if both devices are yours.',
+  compare: 'Comparison code',
+  expires: 'Expires',
+  unavailable: 'This request expired or was declined. Cancel to start again.',
+  offline: 'Could not check the request. Retrying…',
+  resetHelp:
+    'Your trusted device approved this installation. Choose a new master password for the synced profile. Your recovery code still works.',
+  devices: 'Trusted recovery devices',
+  details:
+    'Enroll a device you control. Anyone with this installation, its approval passphrase and a fresh account approval can open your synced Vault.',
+  enroll: 'Trust this device',
+  enrollHelp:
+    'Use a separate passphrase with at least 12 characters. Keep it outside Vault. A backup cannot reproduce this enrollment.',
+  passphrase: 'Approval passphrase',
+  confirm: 'Repeat approval passphrase',
+  revoke: 'Remove trust',
+  revokeHelp:
+    'This stops future approvals and device unlocks. Existing local data and completed recoveries are unaffected.',
+  own: 'Unlock with this trusted device',
+  ownHelp:
+    'Approve this device again with your original account. Then enter the approval passphrase saved for this installation.',
+  ownApproved: 'Use this device’s independent approval passphrase to open your synced Vault.',
+  request: 'Review recovery request',
+  approve: 'Approve recovery',
+  approveHelp:
+    'Only approve your own device. Read the code directly from its Vault screen. This lets it reset your master password and read every synced vault.',
+  deny: 'Deny recovery',
+  failed:
+    'Recovery stopped. If the connection dropped while saving, try your new master password before starting again.',
+  delegation: 'Delegation ID',
+  delegated: 'Delegated Vault access',
+  enter: 'Open a delegated profile',
+  enterHelp:
+    'Use the delegation ID from Emergency contacts. Sign in with your own REZICS account and unlock with the new master password you set for the owner.',
+  take: 'Set owner’s master password',
+  caution:
+    'This changes the password for the owner’s entire synced Vault. Their recovery code remains valid. Their REZICS account stays separate.',
+  current: 'Your own master password',
+  done: 'The owner’s master password has been set. On a separate, empty installation choose “Open a delegated profile”. Use this ID, your own account and the new master password.',
+  completed: 'Your emergency contact reset the synced Vault master password.',
+  signed: 'Use your own REZICS account to reconnect. This Vault belongs to the person who granted you access.',
 };

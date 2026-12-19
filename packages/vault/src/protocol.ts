@@ -3,6 +3,7 @@
 export type Profile = { signingKey: string; id: string; publicKey: string; wrappedKey: string; recovery: string };
 export type Identity = Profile & { account: string };
 export type Member = {
+  emergency?: string;
   signingKey: string;
   proof?: string;
   id: string;
@@ -17,6 +18,8 @@ export type Directory = {
   epoch: number;
   head: number;
   members: Member[];
+  // Writers include these owner-signed recipients when sealing future edits. They have no access yet.
+  standby?: Member[];
   destroyKey: string;
 };
 export type Envelope = { recipient: string; box: string };
@@ -47,10 +50,62 @@ export const authorization = (d: Destruction) =>
   JSON.stringify(['rezics-vault-destroy-v1', d.id, d.vault, d.head, d.kind, d.target]);
 export type DeviceLabel = { ciphertext: string; box: string };
 export type Device = { id: string; lastSeen: string; revoked: boolean; label: DeviceLabel | null };
-export type SyncOverview = { profile: Identity; directories: Directory[]; devices: Device[] };
+export type KeyTransfer = { box: string; proof: string };
+export type Trust = { id: string; device: string; verifier: string; proof: string };
+export type DeviceRequest = { id: string; device: string; publicKey: string; expires: string };
+export type RecoveryInbox = { trusted: Trust[]; requests: DeviceRequest[] };
+export type DeviceDelivery = { recipient: DeviceRequest; authority: Trust; transfer: KeyTransfer };
+export type Delegation = { owner: Profile; transfer: KeyTransfer };
+type Keys = Pick<Profile, 'id' | 'publicKey' | 'signingKey'>;
+const identityKeys = (p: Keys) => [p.id, p.publicKey, p.signingKey];
+export const takeoverContext = (id: string, owner: Keys, contact: Keys) =>
+  JSON.stringify(['rezics-vault-takeover-v1', id, identityKeys(owner), identityKeys(contact)]);
+export const delegationProof = (context: string, box: string) =>
+  JSON.stringify(['rezics-vault-delegation-v1', context, box]);
+export const replacementProof = (context: string, previous: string, next: string) =>
+  JSON.stringify(['rezics-vault-replace-v1', context, previous, next]);
+export const trustProof = (profile: Keys, t: Omit<Trust, 'proof'>) =>
+  JSON.stringify(['rezics-vault-commit-v1', 'enroll', identityKeys(profile), t.device, t.id, t.verifier]);
+export const deviceContext = (profile: Keys, r: DeviceRequest) =>
+  JSON.stringify(['rezics-vault-device-v1', identityKeys(profile), r.id, r.device, r.publicKey, r.expires]);
+export const approvalProof = (context: string, box: string) =>
+  JSON.stringify(['rezics-vault-approval-v1', context, box]);
+export type EmergencyTerms = {
+  role: 'read' | 'takeover';
+  vault: string | null;
+  delay: number;
+};
+export type Emergency = EmergencyTerms & {
+  id: string;
+  owner: string;
+  contact: string;
+  peer: Pick<Profile, 'id' | 'publicKey' | 'signingKey'>;
+  status: 'invited' | 'accepted' | 'confirmed' | 'requested' | 'granted';
+  version: number;
+  requested: string | null;
+  deadline: string | null;
+  ready: boolean;
+  completed?: boolean;
+};
+export type EmergencyAction = 'accept' | 'confirm' | 'request' | 'cancel' | 'deny' | 'claim' | 'revoke' | 'decline';
+export type EmergencyEvent = Pick<Emergency, 'owner' | 'contact' | 'delay' | 'vault'> & {
+  seq: number;
+  emergency: string;
+  action: string;
+  actor: string | null;
+  device: string | null;
+  recorded: string;
+};
+export type SyncOverview = {
+  profile: Identity;
+  directories: Directory[];
+  devices: Device[];
+  recovery: RecoveryInbox;
+  emergency: Emergency[];
+};
 export function grantMessage(vault: string, owner: Pick<Profile, 'id' | 'publicKey' | 'signingKey'>, member: Member) {
   return JSON.stringify([
-    'rezics-vault-grant-v1',
+    ...(member.emergency ? ['rezics-vault-emergency-grant-v1', member.emergency] : ['rezics-vault-grant-v1']),
     vault,
     owner.id,
     owner.publicKey,

@@ -37,8 +37,16 @@ fn main() {
         println!("cargo:rustc-link-arg-cdylib=-Wl,--exclude-all-symbols");
     }
 
-    let manifest =
-        tauri_build::AppManifest::new().commands(&["vault_request", "vault_read", "vault_swap"]);
+    let manifest = tauri_build::AppManifest::new().commands(&[
+        "vault_request",
+        "vault_read",
+        "vault_swap",
+        "vault_supports_backup_folders",
+        "vault_pick_backup_folder",
+        "vault_backup_plan",
+        "vault_set_backup_plan",
+        "vault_write_backup",
+    ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("failed to prepare REZICS Vault");
 }

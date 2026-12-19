@@ -6,6 +6,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ClientContext, Failure } from './ui';
 import { Center } from './onboarding';
 import { Session } from './session';
+import { startBackups } from './backups';
 import { security, text } from './messages';
 import './styles.css';
 
@@ -35,7 +36,7 @@ function App() {
   return (
     <ClientContext value={client}>
       {offlineError && <Failure message={security.offline} />}
-      <Session />
+      <Session backups={startBackups} />
     </ClientContext>
   );
 }

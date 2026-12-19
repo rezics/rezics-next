@@ -25,8 +25,12 @@ import { Access } from './access';
 import { Browse, type Filter } from './browse';
 import { History } from './history';
 import { PasswordNotice, Settings } from './settings';
+import { WaitingForDevice } from './trusted';
+import { recovery as words } from './messages';
+import { EmergencyNotice } from './emergency';
 import { group } from './model';
-import { access, items, syncLabel, text, timeline } from './messages';
+import { access, automatic, items, syncLabel, text, timeline } from './messages';
+import type { BackupStatus, StartBackups } from './backups';
 
 export type Page = Filter | 'history' | 'access' | 'settings';
 type Created = { id: string; code: string };
@@ -56,8 +60,10 @@ function NewVault({ recover, close, done }: { recover: boolean; close: () => voi
   );
 }
 
-function Manager({ state, initialPage }: { state: State; initialPage: Page }) {
+function Manager({ state, initialPage, backups }: { state: State; initialPage: Page; backups?: StartBackups }) {
   const client = useClient();
+  const [backup, setBackup] = useState<BackupStatus | undefined | null>(backups ? null : undefined);
+  useEffect(() => backups?.(client, setBackup), [client, backups, state.device]);
   const [vault, setVault] = useState('');
   const [create, setCreate] = useState<'new' | 'recover'>();
   const [page, setPage] = useState<Page>(initialPage);
@@ -141,7 +147,37 @@ function Manager({ state, initialPage }: { state: State; initialPage: Page }) {
           </div>
         </div>
         <Failure message={state.error || error} />
+        {backup?.error && page !== 'settings' && (
+          <Button
+            variant="outline"
+            className="mt-2"
+            onClick={() => {
+              flushSync(() => setPage('settings'));
+              document.getElementById('automatic-backups')?.focus();
+            }}
+          >
+            {automatic.attention}
+          </Button>
+        )}
         {state.passwordChange && <PasswordNotice state={state} />}
+        {!!state.recovery?.requests.length && state.enrolled && (
+          <Button
+            variant="outline"
+            className="mt-2"
+            onClick={() => {
+              flushSync(() => setPage('settings'));
+              document.getElementById('trusted-devices')?.focus();
+            }}
+          >
+            {words.request}
+          </Button>
+        )}
+        {state.delegation && (
+          <p className="mt-2 text-sm">
+            {words.delegated} · {words.signed}
+          </p>
+        )}
+        <EmergencyNotice state={state} settings={() => setPage('settings')} />
         <Autofill state={state} />
       </header>
       <div className="grid min-h-0 min-w-0 lg:grid-cols-[14rem_minmax(0,1fr)]">
@@ -206,7 +242,7 @@ function Manager({ state, initialPage }: { state: State; initialPage: Page }) {
         </aside>
         <main key={view?.directory.id} className="min-h-0 min-w-0 lg:overflow-y-auto">
           {active === 'settings' ? (
-            <Settings state={state} />
+            <Settings state={state} openVault={switchVault} backupStatus={backup} />
           ) : !view && state.signedIn && !state.lastSync ? (
             <EmptyState
               title={state.status === 'syncing' ? text.initialSync : text.awaitingSync}
@@ -318,7 +354,7 @@ function useIdleLock(client: Client, locked: boolean) {
   }, [client, locked]);
 }
 
-export function Session({ initialPage = 'all' }: { initialPage?: Page }) {
+export function Session({ initialPage = 'all', backups }: { initialPage?: Page; backups?: StartBackups }) {
   const client = useClient();
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
   const [recovery, setRecovery] = useState('');
@@ -326,15 +362,18 @@ export function Session({ initialPage = 'all' }: { initialPage?: Page }) {
   useEffect(() => {
     if (state.locked) setRecovery('');
   }, [state.locked]);
+  if (state.assistance) return <WaitingForDevice request={state.assistance} />;
   if (state.locked || !state.profileId)
     return (
       <Gate
-        key={state.profileId ?? 'empty'}
-        existing={!!state.profileId}
+        profileId={state.profileId}
+        trusted={!!state.enrolled && !state.delegation}
+        assistServer={!state.delegation ? state.server : undefined}
+        approved={state.signedIn && !state.lastSync}
         refreshServer={state.refreshServer}
         onCode={setRecovery}
       />
     );
   if (recovery) return <SaveCode code={recovery} recovery done={() => setRecovery('')} />;
-  return <Manager key={state.profileId} state={state} initialPage={initialPage} />;
+  return <Manager key={state.profileId} state={state} initialPage={initialPage} backups={backups} />;
 }

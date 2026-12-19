@@ -1,5 +1,5 @@
-import type { Device, Directory, Member } from './protocol';
-import type { Profile } from './protocol';
+import type { Device, Directory, Emergency, EmergencyAction, EmergencyEvent, EmergencyTerms, Member } from './protocol';
+import type { Profile, RecoveryInbox } from './protocol';
 export * from './protocol';
 export type Recipient = Pick<Profile, 'id' | 'publicKey' | 'signingKey'>;
 export const itemKinds = [
@@ -89,6 +89,11 @@ export type State = {
   transfer?: Transfer;
   pending: number;
   devices: KnownDevice[];
+  recovery?: RecoveryInbox;
+  enrolled?: string;
+  delegation?: string;
+  assistance?: { code: string; expires: string; device: string; server: string };
+  emergency?: Emergency[];
 };
 export type Edit = { item: string; value: Content; deleted?: boolean; parents: string[] };
 export interface Client {
@@ -97,14 +102,26 @@ export interface Client {
   // returns independent recovery code, auto-unlocks. create a vault separately.
   create(password: string): Promise<string>;
   unlock(password: string): Promise<void>;
-  unlockSynced(password: string): Promise<void>;
+  unlockSynced(password: string, useDevice?: boolean): Promise<void>;
   recover(code: string, newPassword: string): Promise<void>;
   setPassword(currentPassword: string, newPassword: string): Promise<void>;
   resolvePassword(review: string, choice: PasswordChoice): Promise<void>;
   forget(password: string): Promise<void>;
   lock(): Promise<void>;
   // sign in by opening returned URL in system browser, poll with finishLogin while user approves
-  startLogin(server: string, purpose?: 'refresh'): Promise<{ url: string; code: string }>;
+  startLogin(
+    server: string,
+    purpose?: 'refresh' | 'assist',
+    delegation?: string,
+  ): Promise<{ url: string; code: string }>;
+  enroll(master: string, passphrase: string): Promise<void>;
+  disableTrust(id: string): Promise<void>;
+  approveRequest(id: string, comparison: string, passphrase: string): Promise<void>;
+  denyRequest(id: string): Promise<void>;
+  checkAssistance(): Promise<boolean>;
+  finishAssistance(newPassword: string): Promise<void>;
+  cancelAssistance(): void;
+  takeOver(id: string, owner: string, current: string, next: string): Promise<'reset' | 'already-reset'>;
   cancelLogin(): void;
   finishLogin(): Promise<'pending' | 'unlock' | 'connected' | 'password'>;
   disconnect(): Promise<void>;
@@ -121,13 +138,17 @@ export interface Client {
   // undefined items -> restore entire vault. pass observed current head ids for stale preview guard
   restore(vault: string, momentId: string, expected: string[], items?: string[]): Promise<void>;
   person(id: string): Promise<Recipient>;
+  inviteEmergency(contact: Recipient, terms: EmergencyTerms): Promise<void>;
+  emergency(row: Emergency, action: EmergencyAction, password?: string): Promise<void>;
+  emergencyAudit(before?: number): Promise<EmergencyEvent[]>;
   grant(vault: string, member: Member): Promise<void>;
   revoke(vault: string, recipient: string, item: string | null): Promise<void>;
   destroy(vault: string, kind: 'revision' | 'item' | 'vault', target: string, code: string): Promise<void>;
   otp(value: Content): Promise<string>;
   backup(): Promise<string>;
   // import into empty client only
-  importBackup(json: string, password: string, recovery?: boolean): Promise<void>;
+  // Supplying a new password selects recovery-code import. Verify the original before rewrapping.
+  importBackup(json: string, passwordOrCode: string, newPassword?: string): Promise<void>;
 }
 export type AuditPage = {
   events: {

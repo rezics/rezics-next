@@ -32,7 +32,14 @@ export class Query {
   }
 }
 
-export type Session = { tx: Query; actor: string; device: string; changed: Set<string>; revokedDevice?: string };
+export type Session = {
+  tx: Query;
+  actor: string;
+  device: string;
+  changed: Set<string>;
+  revokedDevice?: string;
+  delegated?: boolean;
+};
 export type Vault = Pick<Directory, 'id' | 'owner' | 'head' | 'epoch' | 'destroyKey'> & { destroyed: boolean };
 
 export async function enter(tx: Query, account: string, device: string, profile?: Profile) {
@@ -85,6 +92,7 @@ export async function rewrap({ tx, actor, changed }: Session, previous: string, 
     next,
   );
   requireThat(result, 409);
+  await tx.rows('DELETE FROM vault_recovery_requests WHERE profile=$1', actor);
   changed.add(actor);
   return { ok: true };
 }
@@ -95,6 +103,13 @@ export async function revokeDevice(s: Session, target: string) {
   requireThat(
     await tx.first('UPDATE vault_devices SET revoked=true WHERE profile=$1 AND id=$2 RETURNING id', actor, target),
     404,
+  );
+  await tx.rows('UPDATE vault_trust SET disabled=true,device_wrap=NULL WHERE profile=$1 AND device=$2', actor, target);
+  await tx.rows(
+    `DELETE FROM vault_recovery_requests WHERE profile=$1 AND (device=$2 OR authority IN
+    (SELECT id FROM vault_trust WHERE profile=$1 AND device=$2))`,
+    actor,
+    target,
   );
   await tx.rows(
     'DELETE FROM vault_pairing WHERE device=$1 AND account=(SELECT account FROM vault_profiles WHERE id=$2)',
@@ -119,10 +134,18 @@ export function directories({ tx, actor }: Session, vault: string | null = null)
   return tx.rows<Directory>(
     `SELECT v.id, v.owner, v.head::float8, v.epoch::float8, v.destroy_key AS "destroyKey",
             jsonb_agg(jsonb_build_object('id', g.recipient, 'publicKey', p.public_key, 'signingKey', p.signing_key, 'item', g.item,
-              'write', g.writable, 'history', g.history) || CASE WHEN g.proof IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('proof',g.proof) END ORDER BY g.id) AS members
-     FROM vaults v JOIN vault_grants g ON g.vault=v.id JOIN vault_profiles p ON p.id=g.recipient
+              'write', g.writable, 'history', g.history) || jsonb_strip_nulls(
+                jsonb_build_object('proof',g.proof,'emergency',g.emergency)) ORDER BY g.id) AS members,
+            COALESCE((
+              SELECT jsonb_agg(jsonb_build_object('id', k.recipient, 'publicKey', q.public_key, 'signingKey', q.signing_key,
+                'item', null, 'write', false, 'history', false, 'proof', k.proof, 'emergency', k.emergency) ORDER BY k.id)
+              FROM vault_grants k JOIN vault_emergency e ON e.id=k.emergency JOIN vault_profiles q ON q.id=k.recipient
+              WHERE k.vault=v.id AND e.status<>'granted' AND EXISTS (
+                SELECT 1 FROM vault_access a WHERE a.vault=v.id AND a.recipient=$1 AND a.writable)
+            ),'[]'::jsonb) AS standby
+     FROM vaults v JOIN vault_access g ON g.vault=v.id JOIN vault_profiles p ON p.id=g.recipient
      WHERE NOT v.destroyed AND ($2::uuid IS NULL OR v.id=$2)
-       AND EXISTS (SELECT 1 FROM vault_grants mine WHERE mine.vault=v.id AND mine.recipient=$1
+       AND EXISTS (SELECT 1 FROM vault_access mine WHERE mine.vault=v.id AND mine.recipient=$1
          AND (mine.item IS NULL OR g.item IS NULL OR g.item=mine.item))
      GROUP BY v.id ORDER BY v.id`,
     actor,
@@ -144,7 +167,7 @@ export async function lockVault(s: Session, id: string, mode: 'read' | 'write' |
   requireThat(v, 404);
   if (mode !== 'destroy') requireThat(!v.destroyed, 410);
   if (v.owner !== s.actor) {
-    requireThat(await s.tx.first('SELECT 1 FROM vault_grants WHERE vault=$1 AND recipient=$2', id, s.actor), 403);
+    requireThat(await s.tx.first('SELECT 1 FROM vault_access WHERE vault=$1 AND recipient=$2', id, s.actor), 403);
   }
   return v;
 }
@@ -160,7 +183,7 @@ export async function audit(s: Session, vault: string, action: string, target?: 
     item,
   );
   const recipients = await s.tx.rows<{ recipient: string }>(
-    'SELECT DISTINCT recipient FROM vault_grants WHERE vault=$1',
+    'SELECT DISTINCT recipient FROM vault_access WHERE vault=$1',
     vault,
   );
   for (const { recipient } of recipients) s.changed.add(recipient);

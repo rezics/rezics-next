@@ -2897,11 +2897,14 @@ version = "0.1.0"
 dependencies = [
  "rezics-vault-core",
  "rusqlite",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-fs",
  "tauri-plugin-opener",
+ "tauri-plugin-vault-folders",
+ "tempfile",
 ]
 
 [[package]]
@@ -3738,6 +3741,15 @@ dependencies = [
  "url",
  "windows",
  "zbus",
+]
+
+[[package]]
+name = "tauri-plugin-vault-folders"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tauri",
+ "tauri-plugin",
 ]
 
 [[package]]

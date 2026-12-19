@@ -2,6 +2,11 @@ import type { Client, Content, Edit, Entry, Member, Moment, State, View } from '
 import { at, heads, restorePlan, safeContent } from '@rezics/vault/view';
 
 export type Scenario =
+  | 'recovery'
+  | 'assist'
+  | 'assisted'
+  | 'takeover'
+  | 'emergency'
   | 'studio'
   | 'offline'
   | 'downloading'
@@ -11,6 +16,7 @@ export type Scenario =
   | 'conflict'
   | 'reader'
   | 'locked'
+  | 'approved'
   | 'empty'
   | 'new';
 const id = (n: number) => n.toString(16).padStart(8, '0') + '-15ce-4000-8000-000000000000';
@@ -118,6 +124,38 @@ function studio(scenario: Scenario): View {
 }
 
 function initial(scenario: Scenario): State {
+  if (scenario === 'approved')
+    return {
+      ...initial('locked'),
+      lastSync: undefined,
+      refreshServer: undefined,
+      vaults: [],
+      devices: [],
+      status: 'local',
+    };
+  const expires = new Date(Date.now() + 600000).toISOString();
+  if (scenario === 'assist' || scenario === 'assisted')
+    return { ...initial('new'), assistance: { server, device: desktop, expires, code: '145EC2AA814C' } };
+  if (scenario === 'takeover')
+    return {
+      ...initial('studio'),
+      emergency: [
+        {
+          id: id(40),
+          owner: reader,
+          contact: profile,
+          peer: identity(reader),
+          role: 'takeover',
+          vault: null,
+          status: 'granted',
+          version: 5,
+          delay: 30,
+          requested: stamp(-800),
+          deadline: stamp(-80),
+          ready: false,
+        },
+      ],
+    };
   const local = scenario === 'new' || scenario === 'empty';
   const loading = scenario === 'downloading' || scenario === 'interrupted';
   const member = scenario === 'reader' ? reader : profile;
@@ -135,6 +173,47 @@ function initial(scenario: Scenario): State {
     refreshServer: scenario === 'locked' ? server : undefined,
     lastSync: loading || local ? undefined : stamp(scenario === 'offline' ? 15 : 19),
     pending: scenario === 'offline' ? 2 : 0,
+    recovery:
+      scenario === 'recovery'
+        ? {
+            trusted: [{ id: id(37), device: desktop, verifier: 'preview', proof: 'preview' }],
+            requests: [{ id: id(38), device: phone, expires, publicKey: 'preview' }],
+          }
+        : { trusted: [], requests: [] },
+    enrolled: scenario === 'recovery' ? id(37) : undefined,
+    emergency:
+      scenario === 'emergency'
+        ? [
+            {
+              id: id(31),
+              owner: profile,
+              contact: reader,
+              peer: identity(reader),
+              role: 'takeover',
+              vault: null,
+              status: 'requested',
+              version: 4,
+              delay: 7,
+              requested: stamp(17),
+              deadline: stamp(17 + 7 * 24),
+              ready: false,
+            },
+            {
+              id: id(32),
+              owner: id(33),
+              contact: profile,
+              peer: identity(id(33)),
+              role: 'read',
+              vault: id(34),
+              status: 'invited',
+              version: 1,
+              delay: 14,
+              requested: null,
+              deadline: null,
+              ready: false,
+            },
+          ]
+        : [],
     passwordChange: scenario === 'password' ? { review: 'preview' } : undefined,
     transfer: scenario === 'downloading' ? { phase: 'download', completed: 64, total: 103 } : undefined,
     status: local
@@ -235,7 +314,7 @@ export function previewClient(scenario: Scenario): Client {
           },
         ],
       });
-      return { id: key, code: 'PREVIEW-ONLY' };
+      return { id: key, code: 'DV1-PREVIEW-ONLY' };
     },
     async lock() {
       publish({ locked: true });
@@ -301,6 +380,36 @@ export function previewClient(scenario: Scenario): Client {
     async person(key) {
       return identity(key.toLowerCase());
     },
+    async enroll() {
+      publish({
+        enrolled: id(37),
+        recovery: { requests: [], trusted: [{ id: id(37), device: desktop, verifier: 'preview', proof: 'preview' }] },
+      });
+    },
+    async disableTrust() {
+      publish({ enrolled: undefined, recovery: { trusted: [], requests: [] } });
+    },
+    async approveRequest() {
+      publish({ recovery: { trusted: state.recovery!.trusted, requests: [] } });
+    },
+    async denyRequest() {
+      publish({ recovery: { trusted: state.recovery!.trusted, requests: [] } });
+    },
+    async checkAssistance() {
+      return scenario === 'assisted';
+    },
+    async finishAssistance() {
+      publish({ ...initial('studio'), assistance: undefined });
+    },
+    cancelAssistance() {
+      publish({ assistance: undefined });
+    },
+    async takeOver() {
+      return 'reset';
+    },
+    inviteEmergency: unavailable,
+    emergencyAudit: unavailable,
+    emergency: unavailable,
     async grant(key, member) {
       members(key, (list) => [...list.filter((m) => m.item !== member.item || m.id !== member.id), member]);
     },

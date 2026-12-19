@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture } from './fixture.mjs';
@@ -13,6 +14,7 @@ import {
   dialog,
   title,
   account,
+  createProfile,
   onboard,
   unlock,
   save,
@@ -66,16 +68,22 @@ await fixture(async (ctx) => {
   const archive = readFileSync(file, 'utf8');
   assert.ok(![title, secret, pass, destroy, recovery].some((value) => archive.includes(value)));
   assert.equal(await backend(a), 'sqlite');
+  const recovered = randomBytes(24).toString('hex');
   const copy = await device(fallback(url));
   await copy.context().setOffline(true);
   await click(copy, 'Import backup');
   await copy.locator('input[type=file]').setInputFiles(file);
   await copy.getByRole('checkbox').click();
   await field(copy, 'Recovery code').fill(recovery);
+  await field(copy, 'New master password').fill(recovered);
+  await field(copy, 'Repeat master password').fill(recovered);
   await click(copy, 'Import backup');
   await restored(copy);
   await copy.reload();
-  await unlock(copy);
+  await field(copy, 'Master password').fill(pass);
+  await click(copy, 'Unlock');
+  await copy.getByRole('alert').waitFor();
+  await unlock(copy, recovered);
   assert.equal(await backend(copy), 'indexeddb');
   await restored(copy);
   await click(copy, 'Settings');
@@ -88,11 +96,11 @@ await fixture(async (ctx) => {
   await returned.context().setOffline(true);
   await click(returned, 'Import backup');
   await returned.locator('input[type=file]').setInputFiles(back);
-  await field(returned, 'Master password').fill(pass);
+  await field(returned, 'Master password').fill(recovered);
   await click(returned, 'Import backup');
   await restored(returned);
   await returned.reload();
-  await unlock(returned);
+  await unlock(returned, recovered);
   assert.equal(await backend(returned), 'sqlite');
   await restored(returned);
   await returned.context().close();
@@ -195,10 +203,7 @@ await fixture(async (ctx) => {
     await hints.promise;
     await route.continue();
   });
-  await field(c, 'New master password').fill(pass);
-  await field(c, 'Repeat master password').fill(pass);
-  await click(c, 'Create a local profile');
-  await click(c, 'I saved the code');
+  await createProfile(c);
   await click(c, 'Settings');
   const recipient = 'member@example.invalid';
   await pair(c, ctx, recipient);

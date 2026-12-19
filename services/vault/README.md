@@ -107,6 +107,21 @@ key envelopes, retaining tombstones and audit metadata. PostgreSQL backups, WAL 
 can retain old bytes until retired under the operator's retention policy. A previously downloaded or
 exported copy remains outside the service's control.
 
+### Emergency notifications
+
+Owner alerts appear in Vault on sync. For notifications when the app is closed, optionally configure
+`VAULT_ALERT_URL` with an operator-controlled HTTPS endpoint and `VAULT_ALERT_SECRET` with a dedicated
+random 32-byte base64url secret. Never reuse the pairing secret. Leave both empty to disable.
+The relay must authenticate the bearer secret, map the account subject to a verified destination
+and deduplicate by the `Idempotency-Key` header. The POST body contains only the event ID, owner's
+account subject, event kind, role and UTC deadline. Treat those identifiers as private.
+
+A request queues a notice immediately and a reminder 24 hours before the deadline. Claim and reset
+replace pending notices. Denial, cancellation and revocation remove unsent alerts. Delivery already
+in progress may finish. Return 2xx after accepting delivery. Failures retry after 30 seconds with
+exponential backoff up to 32 minutes. The relay cannot approve or refuse access. Direct recipients
+to open Vault and never ask for codes. Rehearse mail or push delivery before relying on it.
+
 ### Create a database backup
 
 Use the deployment's managed PostgreSQL backup system or run the [backup command](scripts/backup.sh)
@@ -122,7 +137,7 @@ services/vault/scripts/backup.sh postgres "$BACKUP_DIRECTORY"
 ```
 
 Each invocation creates a distinct private directory and prints its path on success. The command
-excludes session and pairing records, checks for the expected tables, decodes the dump without
+excludes sessions, pairing tickets, temporary recovery requests and queued alerts, checks for the expected tables, decodes the dump without
 applying it, then publishes `SHA256SUMS`. Treat a missing checksum file as an incomplete backup.
 Protect the directory, including its inventory, from disclosure or substitution. Checksums detect
 accidental damage. Store the backup off the database host. Keep replicating the independent erasure
@@ -149,10 +164,11 @@ For disaster recovery, keep the proxy closed throughout the following procedure.
 2. Start the database with `vault_compose up -d database`. Run
    `vault_compose run --rm -e VAULT_RECOVER=1 api`. This one-shot process checks the installation and
    receipt signatures, replays missing erasures, clears restored sessions and pending approvals, removes
-   all non-owner grants and advances access epochs. It exits without listening. On failure, preserve both
+   all non-owner grants, clears emergency arrangements and delegated transfers, disables trusted
+   device recovery and advances access epochs. It exits without listening. On failure, preserve both
    stores and resolve the discrepancy before continuing.
 3. Check the recovered data against the backup inventory. A snapshot can predate edits, password changes
    and spending of recovery codes. Reconcile those changes with the owners and issuing services. Keep
    newer device copies intact. A client may reject a directory whose sequence has moved backwards.
 4. Start the API, verify health and reopen the proxy. Pair devices again and have owners review access
-   before issuing fresh grants.
+   before issuing fresh grants. Enroll trusted devices and confirm emergency contacts again.

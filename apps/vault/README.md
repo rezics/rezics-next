@@ -49,6 +49,7 @@ Use fictional input only. Each story runs the actual manager against an in-memor
 Compare two offline edits, resolve competing versions or restore the login at commit 8.
 Switching stories or reloading resets changes. The copy buttons use your clipboard.
 The stories never open the Vault database, install its offline shell or contact a sync service.
+The automatic backup previews use a fictional folder in memory. They never open a file picker or write files.
 
 ## Run a client
 
@@ -128,17 +129,18 @@ the screen before Vault receives the suspension signal.
 
 ## Use and recover a vault
 
-1. Create a local profile and store the recovery code separately. Create a vault and save its independent
-   destruction code. Each code appears once. Lock from the header when leaving. Vault also locks after
-   five minutes without interaction.
+1. Create a local profile. Save the **RV1-** recovery code away from this device and your backups.
+   Confirm the last four characters from your saved copy. Use **Show code again** if you need to
+   correct the copy. After confirmation you cannot display the code again. Create a vault and store
+   its separate **DV1-** destruction code. It authorizes permanent erasure and cannot unlock Vault.
+   Lock from the header when leaving. Vault also locks after five minutes without interaction.
 2. Add items. Use folders, tag records and related items to organize them. For an authenticator, enter the Base32
    key manually or choose **Import setup link** and paste an `otpauth://totp/` link. Review the account,
    issuer, algorithm, digits and period locally before saving. Treat the link like a password. Store
    recovery codes one per line and mark each used code.
    Keep private keys separate from certificate chains. Exported attachments and copied values are plaintext.
-3. Open **Settings** to export an encrypted backup containing history. On an empty installation choose
-   **Import backup** with the password used at export or the recovery code. Use **Reset master password**
-   on a locked profile to recover access. **Remove local copy** deletes unsynced work on this installation.
+3. Open **Settings** to export an encrypted backup containing history. Keep it outside the app for
+   [offline recovery](#recover-access). **Remove local copy** deletes unsynced work on this installation.
 4. For optional sync, enter the trusted API origin under **Settings**. Open the approval site and
    enter the 12 characters shown on your device before the displayed expiry time. Check the server
    and account before approving. Never approve someone else's code. To pair another empty installation,
@@ -165,6 +167,87 @@ the screen before Vault receives the suspension signal.
 7. Moving an item to trash is reversible. To permanently erase a superseded version, item or vault, the owner
    must confirm the target and supply the vault's destruction code. Other copies and exports can survive.
    See the server guide for backup custody and recovery.
+
+## Recover access
+
+**Lost all devices after syncing?** On an empty installation, choose **Recover synced Vault**.
+Enter your original Vault server URL. Follow **Continue in browser** and approve this device
+with the same REZICS Account you used for sync. If you cannot sign in, choose **Forgot your password?**
+at account sign-in and follow the link sent by email. Return to the approval page and check the account
+and server. If the approval code expired, choose **Start again** in Vault. Self-hosted deployments
+use their configured sign-in provider.
+
+Only enter the 12-character device verification code on the approval page. Email recovery restores
+website access and cannot unlock Vault. Return to the Vault app, enter your saved **RV1-** recovery
+code and choose a new master password. Vault checks the code locally and downloads the latest synced
+items. If interrupted, choose **Resume sync**. Check your items and revoke lost devices in **Settings**.
+Changes that never reached the server require a local copy or backup containing them.
+
+**Still have the locked profile?** Choose **Use a recovery code** on the lock screen, enter the
+**RV1-** code and set a new master password. This works offline. A connected profile publishes
+the change on sync. Your recovery code stays the same.
+
+**Have an encrypted backup?** Choose **Import backup** on an empty installation and select the file.
+Enter the master password used at export, or choose **Use a recovery code** and set a new master
+password for the restored copy. Both paths work offline. The original file is unchanged. Reconnect
+in **Settings** to resume sync.
+
+## Trusted devices
+
+1. On a synced installation you control, open **Settings → Trusted recovery devices → Trust this device**.
+   Confirm the master password and choose a separate approval passphrase of at least 12 characters.
+   Store it outside Vault. This is a powerful recovery credential for this installation.
+2. On a new or locked device, choose **Ask a trusted device** and approve the original account
+   in the browser. Keep the Vault screen showing the **Comparison code** open. That code belongs
+   in the other Vault app, never on a website or in a message.
+3. On the enrolled device open **Review recovery request**. If locked, you can use **Unlock with
+   this trusted device**, approve your original account again and enter its approval passphrase.
+   Check the requesting installation and expiry, then type the comparison code directly from that
+   screen and confirm with the approval passphrase. Deny unfamiliar requests.
+4. Set a new master password on the requesting device within ten minutes. If delivery was interrupted
+   during the reset, try the new password before starting again. Check the synced data and local edits.
+   Remove lost devices in **Settings**. **Remove trust** turns off recovery authority for one installation.
+
+If you chose an [emergency contact](EMERGENCY.md), they can request the access you previously confirmed.
+Keep checking notices in Vault during the waiting period. No one can provision these paths after all
+your keys and usable copies have been lost.
+
+## Automatic encrypted backups
+
+Under **Settings** choose an hourly, six-hour, daily or weekly **Backup interval**. Daily is the default.
+Select **Choose folder and enable** to save the first copy. Use a private folder outside Vault,
+including a mounted NAS or a folder maintained by a sync provider. Keep the password or recovery
+code separately. Each copy contains all locally available vaults and history, including unpublished
+edits. As with **Export backup**, restore the JSON file with **Import backup** on an empty installation.
+
+This schedule starts off on each installation. It runs independently of Vault sync while the
+manager is open, visible and unlocked. An overdue backup runs once on return or unlock.
+**Back up now** starts a new interval. **Turn off automatic backups** removes the local schedule.
+Earlier files remain in the folder, including after password changes or permanent erasure.
+Manage retention and free space there. Periodically test an import on an empty installation.
+
+- The desktop app stores the selected folder and schedule locally. It flushes a temporary file
+  in that directory and publishes a new dated JSON file without replacing an earlier version.
+- Browsers and extension pages with a directory picker, IndexedDB and Web Locks can remember a
+  directory handle. Vault closes the write and reads it back before reporting success. An
+  interrupted browser write can leave an empty file. Choose a completed copy for recovery.
+- On Android, select a directory in the [system file picker](https://developer.android.com/training/data-storage/shared/documents-files)
+  and allow access. Vault retains a grant for this folder. The provider must let Vault create,
+  read back and rename a file. A private subfolder in Documents is a good starting point.
+- On iOS, select a folder outside Vault in Files. Vault saves a
+  [directory bookmark](https://developer.apple.com/documentation/uikit/providing-access-to-directories)
+  and opens it only while saving. Choose a provider that supports writing and moving files.
+
+Both phone apps use the same foreground schedule as desktop. Leave room for a temporary encrypted
+copy on the phone. On interruption, ignore unfinished `.part` files in the chosen folder.
+If the device, browser or provider cannot retain access or publish a completed copy, choose
+another destination or use **Export backup** each time.
+
+**Review automatic backups** opens the schedule after a failure. Check the last successful save,
+reconnect an unavailable drive or free space, then retry. Vault checks again after five minutes
+while active. If folder access expires, use **Choose folder again**. Scheduled
+work never opens a picker. A successful local save cannot confirm that a separate sync provider
+uploaded the file or that a network drive will retain it.
 
 ## Change a master password
 

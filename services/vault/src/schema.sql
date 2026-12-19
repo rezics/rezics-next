@@ -24,6 +24,40 @@ CREATE TABLE IF NOT EXISTS vaults (
     recorded timestamptz(3),
     destroyed boolean NOT NULL DEFAULT false
 );
+CREATE TABLE IF NOT EXISTS vault_emergency (
+    id uuid PRIMARY KEY,
+    owner uuid NOT NULL REFERENCES vault_profiles,
+    contact uuid NOT NULL REFERENCES vault_profiles CHECK (contact<>owner),
+    role text NOT NULL CHECK (role IN ('read','takeover')),
+    vault uuid REFERENCES vaults,
+    delay integer NOT NULL CHECK (delay IN (7,14,30)),
+    status text NOT NULL DEFAULT 'invited' CHECK (status IN ('invited','accepted','confirmed','requested','granted')),
+    version integer NOT NULL DEFAULT 1,
+    requested timestamptz,
+    deadline timestamptz,
+    CHECK ((role='read') = (vault IS NOT NULL)),
+    CHECK ((status IN ('requested','granted')) = (requested IS NOT NULL)),
+    CHECK ((requested IS NULL) = (deadline IS NULL)),
+    UNIQUE NULLS NOT DISTINCT (owner, contact, vault),
+    UNIQUE (id, vault, contact)
+);
+CREATE INDEX IF NOT EXISTS vault_emergency_inbox ON vault_emergency (contact);
+-- Preserve the identity of withdrawn invitations without keeping their key envelopes alive.
+CREATE TABLE IF NOT EXISTS vault_emergency_audit (
+    seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    recorded timestamptz NOT NULL DEFAULT clock_timestamp(),
+    emergency uuid NOT NULL,
+    owner uuid NOT NULL,
+    contact uuid NOT NULL,
+    vault uuid,
+    delay integer NOT NULL,
+    action text NOT NULL,
+    actor uuid,
+    device uuid
+);
+CREATE UNIQUE INDEX IF NOT EXISTS vault_invitation_id ON vault_emergency_audit (emergency) WHERE action='invite';
+CREATE INDEX IF NOT EXISTS vault_emergency_owner_events ON vault_emergency_audit (owner, seq);
+CREATE INDEX IF NOT EXISTS vault_emergency_contact_events ON vault_emergency_audit (contact, seq);
 CREATE TABLE IF NOT EXISTS vault_grants (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     vault uuid NOT NULL REFERENCES vaults,
@@ -32,10 +66,18 @@ CREATE TABLE IF NOT EXISTS vault_grants (
     writable boolean NOT NULL,
     history boolean NOT NULL,
     proof text,
-    UNIQUE NULLS NOT DISTINCT (vault, recipient, item),
+    emergency uuid UNIQUE,
+    FOREIGN KEY (emergency, vault, recipient) REFERENCES vault_emergency (id, vault, contact) ON DELETE CASCADE,
+    CHECK (emergency IS NULL OR (item IS NULL AND NOT writable AND NOT history AND proof IS NOT NULL)),
+    UNIQUE NULLS NOT DISTINCT (vault, recipient, item, emergency),
     UNIQUE (vault, id)
 );
 CREATE INDEX IF NOT EXISTS vault_membership ON vault_grants (recipient, vault);
+-- Only encryption and envelope storage need to include standby recipients.
+CREATE OR REPLACE VIEW vault_access AS
+    SELECT g.* FROM vault_grants g WHERE g.emergency IS NULL OR EXISTS (
+        SELECT 1 FROM vault_emergency e WHERE e.id=g.emergency AND e.status='granted'
+    );
 CREATE TABLE IF NOT EXISTS vault_commits (
     vault uuid NOT NULL REFERENCES vaults,
     seq bigint NOT NULL,
@@ -105,3 +147,38 @@ CREATE TABLE IF NOT EXISTS vault_journal (
     singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
     installation uuid NOT NULL
 );
+
+-- Disabled ids remain spent. An old enrollment cannot reactivate after a revocation.
+CREATE TABLE IF NOT EXISTS vault_trust (
+    id uuid PRIMARY KEY,
+    profile uuid NOT NULL,
+    device uuid NOT NULL,
+    verifier text NOT NULL,
+    device_wrap text,
+    proof text NOT NULL,
+    disabled boolean NOT NULL DEFAULT false,
+    CHECK (disabled = (device_wrap IS NULL)),
+    FOREIGN KEY (profile, device) REFERENCES vault_devices,
+    UNIQUE (profile, id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS vault_one_trust ON vault_trust(profile,device) WHERE NOT disabled;
+
+-- The emergency invitation owns the transfer. Deleting it revokes future delegation.
+CREATE TABLE IF NOT EXISTS vault_takeovers (
+    emergency uuid PRIMARY KEY REFERENCES vault_emergency ON DELETE CASCADE,
+    envelope text,
+    proof text,
+    completed timestamptz,
+    CHECK ((completed IS NULL) = (envelope IS NOT NULL) AND (envelope IS NULL) = (proof IS NULL))
+);
+
+-- Pending notifications are disposable. A canceled request loses its reminders.
+CREATE TABLE IF NOT EXISTS vault_emergency_alerts (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    emergency uuid NOT NULL REFERENCES vault_emergency ON DELETE CASCADE,
+    kind text NOT NULL CHECK (kind IN ('request','reminder','claim','takeover')),
+    due timestamptz NOT NULL,
+    attempts integer NOT NULL DEFAULT 0,
+    UNIQUE (emergency, kind)
+);
+CREATE INDEX IF NOT EXISTS vault_emergency_alert_due ON vault_emergency_alerts (due);

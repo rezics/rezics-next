@@ -2,7 +2,7 @@ use rusqlite::{Connection, OptionalExtension, Result, TransactionBehavior};
 use std::{path::Path, time::Duration};
 
 pub type Records = Vec<(String, String)>;
-pub struct Storage(Connection);
+pub struct Storage(pub(crate) Connection);
 
 impl Storage {
     pub fn open(path: &Path) -> Result<Self> {
@@ -13,6 +13,9 @@ impl Storage {
              PRAGMA secure_delete=ON;
              CREATE TABLE IF NOT EXISTS vault_records (
                  slot TEXT PRIMARY KEY NOT NULL, record TEXT NOT NULL
+             ) STRICT;
+             CREATE TABLE IF NOT EXISTS backup_folder (
+                 device TEXT PRIMARY KEY NOT NULL, path TEXT NOT NULL, plan TEXT NOT NULL
              ) STRICT;",
         )?;
         Ok(Self(db))
@@ -32,7 +35,7 @@ impl Storage {
         manifest: &str,
         records: &[(String, String)],
         remove: &[String],
-    ) -> Result<bool> {
+    ) -> Result<(bool, Option<String>)> {
         // Acquire the writer before checking the manifest, including across app processes.
         let tx = self
             .0
@@ -45,7 +48,7 @@ impl Storage {
             )
             .optional()?;
         if current.as_deref() != expected {
-            return Ok(false);
+            return Ok((false, None));
         }
         if !remove.is_empty() {
             let mut delete = tx.prepare("DELETE FROM vault_records WHERE slot = ?1")?;
@@ -63,7 +66,12 @@ impl Storage {
             }
             put.execute(["manifest", manifest])?;
         }
+        // Forget the directory with the local installation. Exports live outside this database.
+        let removed = tx.query_row(
+            "DELETE FROM backup_folder WHERE device IS NOT json_extract(?1, '$.device') RETURNING path",
+            [manifest], |row| row.get(0),
+        ).optional()?;
         tx.commit()?;
-        Ok(true)
+        Ok((true, removed))
     }
 }

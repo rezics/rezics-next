@@ -36,6 +36,46 @@ enum Request {
     Rewrap {
         password: Sensitive,
     },
+    Enroll {
+        device: String,
+        id: String,
+        password: Sensitive,
+    },
+    UnlockDevice {
+        owner: Recipient,
+        device: String,
+        id: String,
+        password: Sensitive,
+        protected: String,
+        unlock: String,
+    },
+    Approve {
+        device: String,
+        id: String,
+        password: Sensitive,
+        protected: String,
+        context: String,
+        recipient: Recipient,
+    },
+    BeginTransfer {
+        id: String,
+    },
+    EndTransfer,
+    AcceptTransfer {
+        context: String,
+        envelope: String,
+        owner: Recipient,
+    },
+    Delegate {
+        context: String,
+        recipient: Recipient,
+    },
+    TakeOver {
+        context: String,
+        envelope: String,
+        profile: Profile,
+        password: Sensitive,
+    },
     Lock,
     Seal {
         context: String,
@@ -112,11 +152,13 @@ fn otp(seed: &str, time_ms: u64, algorithm: &str, digits: usize, period: u64) ->
 #[derive(Default)]
 pub struct Vault {
     session: Option<Session>,
+    transfer: Option<Session>,
 }
 
 impl Vault {
     pub fn lock(&mut self) {
         self.session = None;
+        self.transfer = None;
     }
 
     fn active(&self) -> Result<&Session> {
@@ -156,6 +198,82 @@ impl Vault {
                 json!(null)
             }
             Request::Rewrap { password } => json!(self.active()?.rewrap(&password)?),
+            Request::Enroll {
+                device,
+                id,
+                password,
+            } => {
+                let (verifier, protected, unlock) =
+                    self.active()?.enroll(&device, &id, &password)?;
+                json!({ "verifier":verifier, "protected":protected,"unlock":unlock })
+            }
+            Request::UnlockDevice {
+                owner,
+                device,
+                id,
+                password,
+                protected,
+                unlock,
+            } => {
+                self.lock();
+                self.session = Some(Session::unlock_device(
+                    owner, &device, &id, &password, &protected, &unlock,
+                )?);
+                json!(null)
+            }
+            Request::Approve {
+                device,
+                id,
+                password,
+                protected,
+                context,
+                recipient,
+            } => {
+                let (sealed, proof) = self
+                    .active()?
+                    .approve(&device, &id, &password, &protected, &context, recipient)?;
+                json!({"box":sealed,"proof":proof})
+            }
+            Request::BeginTransfer { id } => {
+                if self.session.is_some() {
+                    return Err("Lock before requesting assistance.");
+                }
+                let transfer = Session::temporary(id);
+                let address = json!(transfer.address());
+                self.transfer = Some(transfer);
+                address
+            }
+            Request::EndTransfer => {
+                self.transfer = None;
+                json!(null)
+            }
+            Request::AcceptTransfer {
+                context,
+                envelope,
+                owner,
+            } => {
+                let transfer = self.transfer.take().ok_or("Start recovery again.")?;
+                if self.session.is_some() {
+                    return Err("This profile is already open.");
+                }
+                self.session = Some(transfer.accept(&context, &envelope, owner)?);
+                json!(null)
+            }
+            Request::Delegate { context, recipient } => {
+                let (sealed, proof) = self.active()?.delegate(&context, recipient)?;
+                json!({"box":sealed,"proof":proof})
+            }
+            Request::TakeOver {
+                context,
+                envelope,
+                profile,
+                password,
+            } => {
+                let (wrapped, proof) = self
+                    .active()?
+                    .take_over(&context, &envelope, profile, &password)?;
+                json!({"wrappedKey":wrapped,"proof":proof})
+            }
             Request::Seal {
                 context,
                 plaintext,

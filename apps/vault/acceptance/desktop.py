@@ -47,7 +47,7 @@ def find_accessible(label, roles, matches):
                 if role not in roles:
                     continue
                 name = item.get_name() or ""
-                if not name and role in ("paragraph", "static", "status bar") and item.get_text_iface():
+                if not name and role in ("paragraph", "static", "status bar", "section", "text") and item.get_text_iface():
                     name = Atspi.Text.get_text(item, 0, -1) or ""
                 if matches(name):
                     return item, name
@@ -70,14 +70,16 @@ def fill(label, value, role="password text"):
     if not field.grab_focus():
         raise RuntimeError("Could not focus " + label)
     time.sleep(0.2)
+    shift = x11.XKeysymToKeycode(display, 0xffe1)
     for char in value:
-        if char == ":":
-            shift = x11.XKeysymToKeycode(display, 0xffe1)
+        shifted = char.isupper() or char in ":_"
+        if shifted:
             keys.XTestFakeKeyEvent(display, shift, 1, 0)
-        key = x11.XKeysymToKeycode(display, ord(char))
+        base = {":": ";", "_": "-"}.get(char, char.lower())
+        key = x11.XKeysymToKeycode(display, ord(base))
         keys.XTestFakeKeyEvent(display, key, 1, 0)
         keys.XTestFakeKeyEvent(display, key, 0, 0)
-        if char == ":":
+        if shifted:
             keys.XTestFakeKeyEvent(display, shift, 0, 0)
         x11.XFlush(display)
         time.sleep(0.015)
@@ -184,7 +186,12 @@ if __name__ == "__main__":
             fill("New master password", password)
             fill("Repeat master password", password)
             click("Create a local profile")
+            _, recovery = find_accessible(
+                "recovery code", ("static", "paragraph", "text", "section"), lambda text: text.strip().startswith("RV1-")
+            )
             click("I saved the code")
+            fill("Last four characters", recovery.strip()[-4:])
+            click("Confirm recovery code")
             control("Create your first vault", "heading")
         with running(vault):
             fill("Master password", password)

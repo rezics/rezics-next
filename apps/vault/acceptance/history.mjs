@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fixture } from './fixture.mjs';
-import { account, button, click, dialog, field, onboard, pair, pass, save, shown, unlock } from './actors.mjs';
+import { account, button, click, createProfile, dialog, field, onboard, pair, save, shown, unlock } from './actors.mjs';
 
 async function interrupt(page) {
   const requests = [];
@@ -106,10 +106,7 @@ await fixture(async (ctx) => {
   console.info('Passed · after reload only the missing page is requested and all 66 commits appear together');
 
   const c = await device();
-  await field(c, 'New master password').fill(pass);
-  await field(c, 'Repeat master password').fill(pass);
-  await click(c, 'Create a local profile');
-  await click(c, 'I saved the code');
+  await createProfile(c);
   await click(c, 'Settings');
   await pair(c, ctx, 'member@example.invalid');
   await shown(c, 'Synced');
