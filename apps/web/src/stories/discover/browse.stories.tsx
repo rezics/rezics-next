@@ -17,6 +17,11 @@ export const Home: Story = {
     await pageReady(context);
     const view = within(within(context.canvasElement).getByRole('main'));
     await view.findByRole('heading', { name: m.discover_by_type() });
+    expect(view.getByRole('link', { name: m.rw_home_books() })).toHaveAttribute('href', `/${getLocale()}/books`);
+    expect(view.getByRole('link', { name: m.discover_games() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/search?type=schema%3AVideoGame`,
+    );
     for (const [name, path] of [
       [m.zone_directory_heading(), '/zones'],
       [m.realm_directory_heading(), '/realms/directory'],

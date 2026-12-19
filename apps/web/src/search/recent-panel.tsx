@@ -86,6 +86,14 @@ export function RecentPanel({
             <h2 className="font-semibold wrap-anywhere">
               {all ? m.header_search_history({}, options) : m.header_search_recent({}, options)}
             </h2>
+            {all && (
+              <a
+                href={`/${locales.find((locale) => locale === language) ?? 'en'}/search/history`}
+                className={buttonVariants({ variant: 'link', size: 'sm', className: 'ui-touch-target' })}
+              >
+                {m.search_history_manage({}, options)}
+              </a>
+            )}
             <Button
               type="button"
               variant="ghost"
@@ -196,7 +204,7 @@ export function RecentPanel({
                 );
               })}
             </ul>
-          ) : (
+          ) : status ? null : (
             <p className="px-3 py-4 text-sm text-muted-foreground">{m.header_search_recent_empty({}, options)}</p>
           )}
           <p className="sr-only" role="status" aria-live="polite">

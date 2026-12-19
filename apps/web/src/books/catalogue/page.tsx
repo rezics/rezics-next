@@ -38,13 +38,13 @@ function BookSearch({ locale, choices }: { locale: string; choices: readonly Nam
       target="_blank"
       rel="noopener"
       data-slot="book-catalogue-search"
-      className="flex min-w-0 flex-col flex-wrap gap-3 sm:flex-row sm:items-end"
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)_auto] sm:gap-3"
     >
-      <Field className="min-w-0 sm:flex-1 sm:basis-60">
-        <FieldLabel htmlFor={queryId}>{m.search_heading({}, options)}</FieldLabel>
+      <Field className="col-span-2 min-w-0 gap-1 sm:col-span-1">
+        <FieldLabel htmlFor={queryId}>{m.book_curate_search({}, options)}</FieldLabel>
         <Input id={queryId} name="q" type="search" />
       </Field>
-      <Field className="min-w-0 sm:basis-44">
+      <Field className="min-w-0 gap-1">
         <FieldLabel htmlFor={typeId}>{m.books_catalogue_kind({}, options)}</FieldLabel>
         <Select
           name="type"
@@ -54,7 +54,7 @@ function BookSearch({ locale, choices }: { locale: string; choices: readonly Nam
             label: <span lang={choice.language ?? undefined}>{choice.label}</span>,
           }))}
         >
-          <SelectTrigger id={typeId} className="w-full">
+          <SelectTrigger id={typeId} className="ui-touch-target w-full min-w-0">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -68,7 +68,7 @@ function BookSearch({ locale, choices }: { locale: string; choices: readonly Nam
           </SelectContent>
         </Select>
       </Field>
-      <Button className="ui-control w-full min-w-0 sm:w-auto" type="submit">
+      <Button className="ui-control min-w-0" type="submit">
         {m.nav_search({}, options)}
         <span className="sr-only"> — {m.books_catalogue_new_tab({}, options)}</span>
       </Button>
@@ -81,19 +81,16 @@ function TypeRow({ locale, choice }: { locale: string; choice: NamedChoice }) {
   const { Icon } = bookKinds[choice.type];
   return (
     <li
-      className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 py-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:gap-x-4"
+      className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3 sm:gap-x-4"
       data-book-type={choice.type}
     >
-      <span className="row-span-2 grid size-10 place-items-center rounded-lg bg-muted text-muted-foreground sm:row-span-1">
+      <span className="grid size-9 place-items-center rounded-lg bg-muted text-muted-foreground">
         <Icon className="size-5" strokeWidth={1.6} aria-hidden="true" />
       </span>
-      <div className="min-w-0 space-y-1">
-        <h2
-          className="text-lg font-semibold tracking-tight [overflow-wrap:anywhere]"
-          lang={choice.language ?? undefined}
-        >
-          {choice.label}
-        </h2>
+      <h2 className="min-w-0 font-semibold wrap-anywhere" lang={choice.language ?? undefined}>
+        {choice.label}
+      </h2>
+      <div className="col-span-2 col-start-2 row-start-2 min-w-0 empty:hidden">
         {choice.state === 'ready' ? (
           choice.description ? (
             <p
@@ -113,12 +110,12 @@ function TypeRow({ locale, choice }: { locale: string; choice: NamedChoice }) {
       </div>
       {choice.state === 'ready' ? (
         <a
-          className={cn(browseClass, 'col-start-2 justify-self-start sm:col-start-3')}
+          className={cn(browseClass, 'col-start-3 row-start-1 h-auto max-w-32 px-2 whitespace-normal wrap-anywhere sm:max-w-none sm:px-4')}
           href={bookDiscoveryHref(locale, choice.type)}
           target="_blank"
           rel="noopener"
         >
-          {m.books_catalogue_browse({}, options)} <ArrowUpRight aria-hidden="true" />
+          {m.library_browse({}, options)} <ArrowUpRight aria-hidden="true" />
           <span className="sr-only">
             <bdi lang={choice.language ?? undefined}>{choice.label}</bdi> — {m.books_catalogue_new_tab({}, options)}
           </span>
@@ -146,7 +143,7 @@ export function BookCataloguePage({
   const ready = named.filter((choice) => choice.state === 'ready');
   const isbnLocale = locales.find((candidate) => candidate === locale);
   return (
-    <section className="mx-auto min-w-0 max-w-3xl space-y-5" data-slot="book-catalogue">
+    <section className="mx-auto min-w-0 max-w-3xl space-y-4" data-slot="book-catalogue">
       <PageHeading>{m.books_catalogue_title({}, options)}</PageHeading>
       {ready.length > 0 && <BookSearch key={ready.map(({ type }) => type).join('|')} locale={locale} choices={ready} />}
       {readIsbn && isbnLocale && <BookIsbnIntake locale={isbnLocale} read={readIsbn} />}
