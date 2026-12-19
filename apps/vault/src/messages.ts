@@ -148,10 +148,11 @@ export const automatic = {
   none: 'No backup saved in this folder yet.',
   busy: 'Updating backup…',
   settings: 'Could not confirm the schedule. Check local storage and retry. Use Export backup for a separate copy.',
-  picker: 'Choose a writable folder outside Vault’s app data.',
+  picker: 'Choose a writable folder outside Vault’s app data or use Export backup.',
   permission: 'Access to the backup folder expired. Choose the folder again to allow writes.',
   archive: 'Could not prepare an encrypted backup. Lock and unlock Vault, then try again.',
-  write: 'Could not save the backup. Reconnect the folder, check free space and write access, then try again.',
+  write:
+    'Could not save the backup. Check free space and write access, then retry. If the problem persists, choose another folder or use Export backup.',
 };
 
 export const access = {

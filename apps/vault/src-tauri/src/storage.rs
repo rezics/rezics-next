@@ -35,7 +35,7 @@ impl Storage {
         manifest: &str,
         records: &[(String, String)],
         remove: &[String],
-    ) -> Result<bool> {
+    ) -> Result<(bool, Option<String>)> {
         // Acquire the writer before checking the manifest, including across app processes.
         let tx = self
             .0
@@ -48,7 +48,7 @@ impl Storage {
             )
             .optional()?;
         if current.as_deref() != expected {
-            return Ok(false);
+            return Ok((false, None));
         }
         if !remove.is_empty() {
             let mut delete = tx.prepare("DELETE FROM vault_records WHERE slot = ?1")?;
@@ -67,11 +67,11 @@ impl Storage {
             put.execute(["manifest", manifest])?;
         }
         // Forget the directory with the local installation. Exports live outside this database.
-        tx.execute(
-            "DELETE FROM backup_folder WHERE device IS NOT json_extract(?1, '$.device')",
-            [manifest],
-        )?;
+        let removed = tx.query_row(
+            "DELETE FROM backup_folder WHERE device IS NOT json_extract(?1, '$.device') RETURNING path",
+            [manifest], |row| row.get(0),
+        ).optional()?;
         tx.commit()?;
-        Ok(true)
+        Ok((true, removed))
     }
 }
