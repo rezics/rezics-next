@@ -10,7 +10,7 @@
     "build:extension": "bun run --cwd ../../packages/vault wasm && vite build --mode extension",
     "tauri": "tauri",
     "acceptance": "node acceptance/vault.mjs",
-    "acceptance:account": "node acceptance/account.mjs",
+    "acceptance:account": "bun acceptance/account.mjs",
     "acceptance:oidc": "node acceptance/oidc.mjs",
     "acceptance:history": "node acceptance/history.mjs",
     "acceptance:team": "node acceptance/team.mjs",
