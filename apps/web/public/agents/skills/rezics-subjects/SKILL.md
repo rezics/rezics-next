@@ -1,6 +1,6 @@
 ---
 name: rezics-subjects
-description: Find and disambiguate REZICS Catalogue Subjects, create a reviewed public identity or propose a cited Wiki fact. Use when linking a model, work, person or topic to a real REZICS ID.
+description: Find and disambiguate REZICS Catalogue Subjects, create a reviewed public identity or propose a cited Wiki fact. Use when linking a benchmark, model, work, person or topic to a real REZICS ID.
 ---
 
 # Find the right Subject
@@ -26,6 +26,14 @@ For an AI answer, distinguish `schema:SoftwareApplication`, `rezics:AIModelFamil
 `rezics:AIModel` and `rezics:AIModelRelease`. Check the release's `rezics:releaseOfAIModel`
 and `rezics:versionLabel` against the provider record. A model's `rezics:modelInFamily` gives
 the family. An application name alone cannot identify which model answered.
+
+For a benchmark, call `subject_search` with `typeId` set to `rezics:Benchmark`. Compare the
+published specification, authors, `rezics:benchmarkMethod` and `rezics:benchmarkMetric` using
+`subject_inspect`. Check an edition’s `rezics:versionOfBenchmark` and `rezics:versionLabel`.
+Follow `rezics:includesBenchmark` from a suite to its components. Keep the method’s Subject UUID,
+the publisher’s runnable version and the tested model release distinct. A label alone cannot
+identify a run. Use the Catalogue editor to cite language-tagged method descriptions. Never include
+private cases, answer keys or individual reader responses in a public fact or its source URL.
 
 ## Read the vocabulary
 

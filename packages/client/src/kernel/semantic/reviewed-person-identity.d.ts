@@ -48,13 +48,13 @@ export declare function validReviewedPersonExpectation(subjects: readonly string
 export declare function ReviewedPersonGuardUnavailableError(): {
     new (partition: number): {
         readonly code: "atomic_guard_unavailable";
+        readonly reason: 'fenced' | 'moved' | 'contention' | 'deadline' | 'overloaded';
+        readonly partition: number;
+        readonly movedTo: string | null;
         name: string;
         message: string;
         stack?: string;
         cause?: unknown;
-        readonly reason: 'fenced' | 'moved' | 'contention' | 'deadline' | 'overloaded';
-        readonly partition: number;
-        readonly movedTo: string | null;
     };
     isError(error: unknown): error is Error;
     isError(value: unknown): value is Error;

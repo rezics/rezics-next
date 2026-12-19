@@ -1,6 +1,6 @@
 id: https://rezics.com/catalogue/rezics
 name: rezics
-version: 1.0.29
+version: 1.0.30
 description: The bundled REZICS definition catalogue.
 prefixes:
   linkml: https://w3id.org/linkml/
@@ -26,3 +26,4 @@ imports:
   - classification
   - asset
   - ai
+  - benchmark

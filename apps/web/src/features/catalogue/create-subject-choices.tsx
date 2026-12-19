@@ -27,12 +27,13 @@ export function CreateSubjectChoices({
   const typeGroups = [
     { title: m.rw_catalogue_assets({}, o), icon: Boxes, choices: assets },
     {
-      title: m.discover_ai_models({}, o),
+      title: m.rw_catalogue_models_benchmarks({}, o),
       icon: BrainCircuit,
       choices: [
         ['rezics:AIModelFamily', m.rw_catalogue_ai_family({}, o)],
         ['rezics:AIModel', m.rw_catalogue_ai_model({}, o)],
         ['rezics:AIModelRelease', m.rw_catalogue_ai_release({}, o)],
+        ['rezics:Benchmark', m.rw_catalogue_benchmark({}, o)],
       ],
     },
   ] as const;

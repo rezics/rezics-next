@@ -20,7 +20,8 @@ remains available. Review current shell navigation in [App Shell](https://storyb
 ## Global sidebar
 
 The desktop rail and phone drawer share Home, signed-in Feeds and Library, More and the reader’s sections.
-More keeps Browse by type, Discussions, admitted Templates, Atlases and the encyclopedia reachable.
+More keeps Browse by type, Discussions, admitted Templates, Atlases, [Benchmarks](../benchmarks/README.md)
+and the encyclopedia reachable.
 The top bar owns Search and Create. Inbox stays in the top bar and phone navigation.
 A current workspace can replace global links and sections together.
 

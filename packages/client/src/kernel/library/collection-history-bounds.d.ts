@@ -88,16 +88,16 @@ export declare function executeCollectionMetadataHistoryInitialize(client: Query
 } | null>;
 export declare function executeCollectionMetadataHistoryOwner(client: QueryClient, plan: CollectionMetadataHistorySqlPlan): Promise<{
     collectionId: string;
-}[]>;
+} | null>;
 export declare function executeCollectionMetadataHistoryAppend(client: QueryClient, plan: CollectionMetadataHistorySqlPlan): Promise<{
     revision: number;
-}[]>;
+} | null>;
 export declare function executeCollectionMetadataHistoryPrune(client: QueryClient, plan: CollectionMetadataHistorySqlPlan): Promise<{
     revision: number;
-}[]>;
+} | null>;
 export declare function executeCollectionMetadataHistoryPruned(client: QueryClient, plan: CollectionMetadataHistorySqlPlan): Promise<{
     collectionId: string;
-}[]>;
+} | null>;
 export declare function executeCollectionMetadataHistoryState(client: QueryClient, plan: CollectionMetadataHistorySqlPlan): Promise<{
     coverage: "complete" | "partial" | "unknown";
     knownFromRevision: number;
@@ -107,13 +107,13 @@ export declare function executeCollectionMetadataHistoryPage(client: QueryClient
     revision: number;
     transactionId: string;
     recordedAt: string;
-    changedFields: (string | null)[];
+    changedFields: ("title" | "description" | "visibility" | "presentationKind" | "coverMediaId")[];
 }[]>;
 export declare function executeCollectionMetadataHistoryEntry(client: QueryClient, plan: CollectionMetadataHistorySqlPlan): Promise<{
     revision: number;
     transactionId: string;
     recordedAt: string;
-    changedFields: (string | null)[];
+    changedFields: ("title" | "description" | "visibility" | "presentationKind" | "coverMediaId")[];
     beforeTitle: string;
     afterTitle: string;
     beforeDescription: string | null;

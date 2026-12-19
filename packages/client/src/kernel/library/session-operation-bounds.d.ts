@@ -63,9 +63,9 @@ export declare const sessionInsertPlan: (input: Input<typeof sessionInsert>) => 
         time: string;
         last_changed_at: string;
         transaction_id: string;
-        library_profile_pin?: import("reylo").Json;
-        additional_measures: import("reylo").Json;
-        hosted_source?: import("reylo").Json;
+        library_profile_pin?: import("reylo").JsonInput;
+        additional_measures: import("reylo").JsonInput;
+        hosted_source?: import("reylo").JsonInput;
     }>;
     total: Bound;
     run(client: Client): Promise<{
@@ -125,7 +125,7 @@ export declare const sessionUpdatePlan: (input: Input<typeof sessionUpdate>) => 
         amount?: string | null;
         locator?: string | null;
         position?: string | null;
-        additional_measures: import("reylo").Json;
+        additional_measures: import("reylo").JsonInput;
         completed_unit_count: number;
         state: "active" | "completed" | "abandoned" | "retired";
         completed_at?: string | null;
@@ -289,7 +289,7 @@ export declare const sessionChangeAppendPlan: (input: Input<typeof changeAppend>
         route: number;
         session_id: string;
         change_no: number;
-        intent: import("reylo").Json;
+        intent: import("reylo").JsonInput;
         time: string;
         transaction_id: string;
     }>;

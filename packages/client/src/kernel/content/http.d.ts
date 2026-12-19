@@ -1,3 +1,4 @@
+import { benchmarkRoutes } from './benchmarks/routes.ts';
 import type { Dependencies as ContentDependencies } from './routes.ts';
 import { contentRoutes, subjectReactionRoutes } from './routes.ts';
 import type { Dependencies as NoticeDependencies } from './notice-routes.ts';
@@ -3518,6 +3519,104 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                             }>;
                                             fields: {
                                                 'schema:gamePlatform': {
+                                                    state: "unsupported";
+                                                } | {
+                                                    state: "withheld";
+                                                } | {
+                                                    state: "missing";
+                                                } | {
+                                                    state: "unavailable";
+                                                } | {
+                                                    state: "available";
+                                                    statements: {
+                                                        id: string;
+                                                        rank: "deprecated" | "normal" | "preferred";
+                                                        property: {
+                                                            id: string;
+                                                            data_type: "document" | "external-id" | "media" | "monolingualtext" | "quantity" | "string" | "time" | "url" | "wikibase-item";
+                                                        };
+                                                        value: {
+                                                            type: "value";
+                                                            content: any;
+                                                        } | {
+                                                            type: "somevalue";
+                                                        } | {
+                                                            type: "novalue";
+                                                        };
+                                                        qualifiers: {
+                                                            property: {
+                                                                id: string;
+                                                                data_type: "document" | "external-id" | "media" | "monolingualtext" | "quantity" | "string" | "time" | "url" | "wikibase-item";
+                                                            };
+                                                            value: {
+                                                                type: "value";
+                                                                content: any;
+                                                            } | {
+                                                                type: "somevalue";
+                                                            } | {
+                                                                type: "novalue";
+                                                            };
+                                                        }[];
+                                                        references: {
+                                                            parts: {
+                                                                property: {
+                                                                    id: string;
+                                                                    data_type: "document" | "external-id" | "media" | "monolingualtext" | "quantity" | "string" | "time" | "url" | "wikibase-item";
+                                                                };
+                                                                value: {
+                                                                    type: "value";
+                                                                    content: any;
+                                                                } | {
+                                                                    type: "somevalue";
+                                                                } | {
+                                                                    type: "novalue";
+                                                                };
+                                                            }[];
+                                                            hash: string;
+                                                        }[];
+                                                        rezics: {
+                                                            release: string;
+                                                            revision: number;
+                                                        };
+                                                    }[];
+                                                    related: Record<string, {
+                                                        id: string;
+                                                        type: string;
+                                                        types: string[];
+                                                        label: {
+                                                            value: string;
+                                                            language: string;
+                                                        } | null;
+                                                        creativeWork: boolean;
+                                                        cover: {
+                                                            media: string;
+                                                            width: number;
+                                                            height: number;
+                                                            placeholder: {
+                                                                thumbhash: string;
+                                                                color: string;
+                                                            };
+                                                            variants: {
+                                                                format: "avif" | "webp";
+                                                                width: number;
+                                                            }[];
+                                                            focalPoint: {
+                                                                x: number;
+                                                                y: number;
+                                                            } | null;
+                                                            credit: {
+                                                                rightsHolder: string;
+                                                                via: {
+                                                                    name: string;
+                                                                    url: string;
+                                                                };
+                                                                license: string;
+                                                                obligations: string[];
+                                                            };
+                                                        } | null;
+                                                    }>;
+                                                };
+                                                'wdt:P437': {
                                                     state: "unsupported";
                                                 } | {
                                                     state: "withheld";
@@ -27509,6 +27608,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 cursor?: string;
                                 limit?: string;
                                 includeTitle?: "1";
+                                includeLatestChapter?: "1";
                             };
                             headers: unknown;
                             response: {
@@ -27521,6 +27621,21 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         sourceRevisionId: string | null;
                                         threadId: string | null;
                                         title?: string;
+                                        latestChapter?: {
+                                            title: string;
+                                            releasedAt: string;
+                                            occurrenceId: string;
+                                            language: string | null;
+                                            body: {
+                                                revisionId: string;
+                                                sha256: string;
+                                                postId: string;
+                                            } | {
+                                                revisionId: string;
+                                                sha256: string;
+                                                documentId: string;
+                                            };
+                                        };
                                     }[];
                                     nextCursor: string | null;
                                 };
@@ -37662,6 +37777,104 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                                         } | null;
                                                     }>;
                                                 };
+                                                'wdt:P437': {
+                                                    state: "unsupported";
+                                                } | {
+                                                    state: "withheld";
+                                                } | {
+                                                    state: "missing";
+                                                } | {
+                                                    state: "unavailable";
+                                                } | {
+                                                    state: "available";
+                                                    statements: {
+                                                        id: string;
+                                                        rank: "deprecated" | "normal" | "preferred";
+                                                        property: {
+                                                            id: string;
+                                                            data_type: "document" | "external-id" | "media" | "monolingualtext" | "quantity" | "string" | "time" | "url" | "wikibase-item";
+                                                        };
+                                                        value: {
+                                                            type: "value";
+                                                            content: any;
+                                                        } | {
+                                                            type: "somevalue";
+                                                        } | {
+                                                            type: "novalue";
+                                                        };
+                                                        qualifiers: {
+                                                            property: {
+                                                                id: string;
+                                                                data_type: "document" | "external-id" | "media" | "monolingualtext" | "quantity" | "string" | "time" | "url" | "wikibase-item";
+                                                            };
+                                                            value: {
+                                                                type: "value";
+                                                                content: any;
+                                                            } | {
+                                                                type: "somevalue";
+                                                            } | {
+                                                                type: "novalue";
+                                                            };
+                                                        }[];
+                                                        references: {
+                                                            parts: {
+                                                                property: {
+                                                                    id: string;
+                                                                    data_type: "document" | "external-id" | "media" | "monolingualtext" | "quantity" | "string" | "time" | "url" | "wikibase-item";
+                                                                };
+                                                                value: {
+                                                                    type: "value";
+                                                                    content: any;
+                                                                } | {
+                                                                    type: "somevalue";
+                                                                } | {
+                                                                    type: "novalue";
+                                                                };
+                                                            }[];
+                                                            hash: string;
+                                                        }[];
+                                                        rezics: {
+                                                            release: string;
+                                                            revision: number;
+                                                        };
+                                                    }[];
+                                                    related: Record<string, {
+                                                        id: string;
+                                                        type: string;
+                                                        types: string[];
+                                                        label: {
+                                                            value: string;
+                                                            language: string;
+                                                        } | null;
+                                                        creativeWork: boolean;
+                                                        cover: {
+                                                            media: string;
+                                                            width: number;
+                                                            height: number;
+                                                            placeholder: {
+                                                                thumbhash: string;
+                                                                color: string;
+                                                            };
+                                                            variants: {
+                                                                format: "avif" | "webp";
+                                                                width: number;
+                                                            }[];
+                                                            focalPoint: {
+                                                                x: number;
+                                                                y: number;
+                                                            } | null;
+                                                            credit: {
+                                                                rightsHolder: string;
+                                                                via: {
+                                                                    name: string;
+                                                                    url: string;
+                                                                };
+                                                                license: string;
+                                                                obligations: string[];
+                                                            };
+                                                        } | null;
+                                                    }>;
+                                                };
                                                 'schema:inLanguage': {
                                                     state: "unsupported";
                                                 } | {
@@ -43642,7 +43855,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
     }>;
 };
 /** The route surface Content contributes to the kernel's composed type. */
-export type ContentHttpRoutes = ReturnType<typeof contentRoutes> & ReturnType<typeof communityPollDirectoryRoutes> & ReturnType<typeof hostedChapterRoutes> & ReturnType<typeof favoriteRoutes> & ReturnType<typeof revisionDisclosureRoutes> & ReturnType<typeof knowledgeRoutes> & ReturnType<typeof knowledgeCollaborationRoutes> & ReturnType<typeof conversationRoutes> & ReturnType<typeof noticeRoutes> & ReturnType<typeof subjectReactionRoutes> & ReturnType<typeof mediaRoutes>;
+export type ContentHttpRoutes = ReturnType<typeof contentRoutes> & ReturnType<typeof communityPollDirectoryRoutes> & ReturnType<typeof hostedChapterRoutes> & ReturnType<typeof favoriteRoutes> & ReturnType<typeof revisionDisclosureRoutes> & ReturnType<typeof knowledgeRoutes> & ReturnType<typeof knowledgeCollaborationRoutes> & ReturnType<typeof benchmarkRoutes> & ReturnType<typeof conversationRoutes> & ReturnType<typeof noticeRoutes> & ReturnType<typeof subjectReactionRoutes> & ReturnType<typeof mediaRoutes>;
 export { prepareContentHttpValidators } from './routes.ts';
 /** HTTP composition reads the same declaration as the worker: events, operations, permissions, work,
  * effects, plus the mount function this module owns. */

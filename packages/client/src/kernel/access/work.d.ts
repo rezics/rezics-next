@@ -39,11 +39,11 @@ export type AccessWorkResult<T> = Readonly<{
 export declare function AccessWorkUnavailableError(): {
     new (dependency: string): {
         readonly dependency: string;
+        readonly reason: 'deadline' | 'overloaded' | 'contention';
         name: string;
         message: string;
         stack?: string;
         cause?: unknown;
-        readonly reason: 'deadline' | 'overloaded' | 'contention';
     };
     isError(error: unknown): error is Error;
     isError(value: unknown): value is Error;

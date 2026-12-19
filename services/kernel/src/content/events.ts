@@ -96,6 +96,7 @@ export function CONTENT_EVENTS() {
           { additionalProperties: false },
         ),
         'com.rezics.content.conversation.changed.v1': Type.Object({}, { additionalProperties: false }),
+        'com.rezics.content.benchmark.changed.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.knowledge.notebook.created.v1': Type.Object(
           { notebookId: UUID, subjectId: UUID, structureRevisionId: UUID },
           { additionalProperties: false },

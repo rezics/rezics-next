@@ -110,6 +110,46 @@ test('software history keeps its opaque cursor on the current Subject view and i
   expect(html).toContain(`${current}?node=software-releases&amp;cursor=fixture-next`);
 });
 
+function render(current: SubjectPageData) {
+  return renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <SubjectPage page={current} locale="en" messages={subjectPageMessages('en')} renderJsonLd={false} />
+    </QueryClientProvider>,
+  );
+}
+
+test('the overview shows the public benchmark method and scopes results to an exact release', () => {
+  const { sparse } = softwareReleaseExample();
+  const benchmark: SubjectRead = {
+    ...sparse,
+    subject: {
+      ...sparse.subject,
+      type: 'rezics:Benchmark',
+      labels: { en: 'Harbor latency' },
+      statements: {
+        'rezics:benchmarkMethod': [
+          {
+            id: '7d4360c6-45a1-4811-959a-7b634386a0e5',
+            property: { id: 'rezics:benchmarkMethod', data_type: 'monolingualtext' },
+            value: { type: 'value', content: { language: 'en', text: 'Read a block after each cache reset.' } },
+            rank: 'normal',
+            qualifiers: [],
+            references: [],
+            rezics: { release: bundledDigest, revision: 1 },
+          },
+        ],
+      },
+    },
+  };
+  const overview = render(page(benchmark, 'overview'));
+  expect(overview).toContain('Read a block after each cache reset.');
+  expect(overview).toContain(`href="/en/benchmarks?subjectId=${benchmark.subject.id}"`);
+  const model = (type: string) =>
+    render(page({ ...sparse, subject: { ...sparse.subject, type, labels: { en: 'Drift' } } }, 'overview'));
+  expect(model('rezics:AIModelRelease')).toContain(`href="/en/benchmarks?releaseId=${sparse.subject.id}"`);
+  expect(model('rezics:AIModel')).not.toContain('/benchmarks?');
+});
+
 test('the application Overview and an exact old release render each owner’s own cited license', async () => {
   const { application, older, newer } = softwareReleaseExample();
   const client = createKernelClient('https://kernel.example', {
@@ -117,12 +157,6 @@ test('the application Overview and an exact old release render each owner’s ow
   });
   const app = page(application, 'overview');
   app.softwareCurrent = await readSoftwareCurrentRelease(client, application, bundledRelease, 'en');
-  const render = (current: SubjectPageData) =>
-    renderToStaticMarkup(
-      <QueryClientProvider client={new QueryClient()}>
-        <SubjectPage page={current} locale="en" messages={subjectPageMessages('en')} />
-      </QueryClientProvider>,
-    );
   const overview = render(app);
   expect(overview).toContain('data-slot="software-application-facts"');
   expect(overview).toContain('/drift-ledger/releases');

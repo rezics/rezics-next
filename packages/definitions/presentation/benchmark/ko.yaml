@@ -1,0 +1,19 @@
+types:
+  rezics:Benchmark: 벤치마크
+properties:
+  rezics:benchmarkScope: 평가 범위
+  rezics:benchmarkMethod: 평가 방법
+  rezics:benchmarkMetric: 평가 지표
+  rezics:versionOfBenchmark: 원본 벤치마크
+  rezics:includesBenchmark: 구성 벤치마크
+inverseProperties:
+  rezics:versionOfBenchmark: 벤치마크 버전
+  rezics:includesBenchmark: 이 벤치마크를 포함하는 모음
+typeDescriptions:
+  rezics:Benchmark: 이름이 있고 반복해서 사용할 수 있는 평가 방법이나 테스트 모음입니다. 개별 실행과 점수는 별도로 기록하세요.
+propertyDescriptions:
+  rezics:benchmarkScope: 측정 대상과 이 방법을 적용할 수 있는 상황을 설명하세요.
+  rezics:benchmarkMethod: 공개된 절차와 조건을 설명하세요. 비공개 입력과 정답은 제외하세요.
+  rezics:benchmarkMetric: 한 가지 지표의 이름과 단위, 해석 방법을 적으세요.
+  rezics:versionOfBenchmark: 이 버전의 원본 벤치마크를 선택하세요. 공개된 버전 명칭과 출처는 별도로 기록하세요.
+  rezics:includesBenchmark: 모음에 포함된 벤치마크를 선택하세요. 출처가 버전을 명시하면 해당 버전을 선택하세요.

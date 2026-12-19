@@ -29,8 +29,8 @@ test('released CreativeWork descendants carry only their current bounded tag and
   }
 });
 
-test('released Recipe and SoftwareApplication join catalogue page metadata without CreativeWork ancestry', () => {
-  for (const type of ['schema:Recipe', 'schema:SoftwareApplication'] as const) {
+test('standalone catalogue readers receive their released fields without CreativeWork ancestry', () => {
+  for (const type of ['schema:Recipe', 'schema:SoftwareApplication', 'rezics:Benchmark', 'rezics:AIModelRelease']) {
     const page = cataloguePageMetadata(bundledRelease, bundledDigest, type);
     expect(page).toMatchObject({ state: 'released', type, digest: bundledDigest });
     expect(page?.definitions?.types[type]).toBeDefined();

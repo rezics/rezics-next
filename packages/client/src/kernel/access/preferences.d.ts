@@ -2,6 +2,7 @@ import { type EditorPreferences, type EditorPreferencePatch } from '@rezics/edit
 import type { Pool, PoolClient } from 'pg';
 import type { Access, AccessContext, Actor } from '../request/access.ts';
 import { type NotificationKind, type Notifications, type NotificationsPatch } from './notification-kinds.ts';
+import { type SidebarSettings } from './sidebar-settings.ts';
 export declare const SHELF_LAYOUTS: readonly ['grid', 'list', 'table'];
 export declare const SHELF_TABS: readonly ['in_progress', 'planned', 'completed', 'paused', 'dropped', 'all'];
 export declare const SHELF_SORT_FIELDS: readonly ['last_activity', 'added', 'finished', 'title', 'rating', 'release_date', 'progress'];
@@ -56,6 +57,7 @@ export type AccountPreferences = {
     suitability: 'blur' | 'show';
     shelf: Shelf;
     editor: EditorPreferences;
+    sidebar: SidebarSettings | null;
     notifications: Notifications;
     version: number;
 };
@@ -126,6 +128,7 @@ export type PreferenceChange = {
     suitability?: 'blur' | 'show';
     shelf?: ShelfPatch | null;
     editor?: EditorPreferencePatch | null;
+    sidebar?: SidebarSettings | null;
     notifications?: NotificationsPatch | null;
 };
 /** In-memory catalogue projection. Edit and reset advice comes from the current update observation. */
@@ -173,6 +176,31 @@ export declare function createPreferenceCommands(config: {
         suitability: "blur" | "show";
         shelf: Shelf;
         editor: EditorPreferences;
+        sidebar: {
+            sections: {
+                id: string;
+                title?: string;
+                visible: boolean;
+                collapsed: boolean;
+                limit: number;
+                items: string[];
+            }[];
+            favorites: string[];
+            hidden: string[];
+            directories: {
+                zone?: string;
+                realm?: string;
+            };
+            feeds?: {
+                id: string;
+                title: string;
+                sources: ("authors" | "books" | "channels" | "collections" | "games" | "realms" | "studios" | "subjects")[];
+                events: ("collections" | "discussions" | "posts" | "releases" | "replies" | "updates")[];
+                collectionId?: string;
+                collectionSources?: ("authors" | "books" | "channels" | "games" | "studios" | "subjects")[];
+                pinned: boolean;
+            }[];
+        } | null;
         notifications: Notifications;
     }>>;
 };

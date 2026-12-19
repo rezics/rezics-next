@@ -102,6 +102,28 @@ function CompanionLink({ href, label, describedBy }: { href: string; label: stri
   );
 }
 
+/** Only an exact model release can identify the origin of a measured result. */
+export function SubjectBenchmarkEntry({
+  subjectId,
+  subjectType,
+  locale,
+}: {
+  subjectId: string;
+  subjectType: string;
+  locale: string;
+}) {
+  if (subjectType !== 'rezics:Benchmark' && subjectType !== 'rezics:AIModelRelease') return null;
+  const o = { locale: locale as never };
+  const benchmark = subjectType === 'rezics:Benchmark';
+  const search = new URLSearchParams({ [benchmark ? 'subjectId' : 'releaseId']: subjectId });
+  return (
+    <CompanionLink
+      href={`/${encodeURIComponent(locale)}/benchmarks?${search}`}
+      label={benchmark ? m.rw_benchmark_versions({}, o) : m.rw_benchmark_results({}, o)}
+    />
+  );
+}
+
 function quotationOrigin(value: string, subjectId: string, locale: string, context?: string): string | null {
   if (value.length > 2048 || new TextEncoder().encode(value).byteLength > 2048) return null;
   const accepted = subjectVisitReturn(value, locale);
@@ -134,7 +156,7 @@ function quotationUnsupportedText(reason: 'realm' | 'context' | 'origin' | 'addr
   return m.quotation_entry_address_unsupported({}, o);
 }
 
-/** Additive graph / quotation / concept / music-context companions; View enum stays unchanged. */
+/** Independent destinations for this Subject share the Explore section. */
 export function SubjectExploreSlot({
   subjectId,
   subjectType,
@@ -215,6 +237,7 @@ export function SubjectExploreSlot({
         href={`/${locale}/conversations?subjectId=${encodeURIComponent(subjectId)}${subjectType === 'rezics:AIModel' || subjectType === 'rezics:AIModelRelease' ? '&role=generatedBy' : ''}`}
         label={m.conversation_title({}, o)}
       />
+      <SubjectBenchmarkEntry subjectId={subjectId} subjectType={subjectType} locale={locale} />
       {quotations && 'href' in quotations ? (
         <CompanionLink href={quotations.href} label={quotations.label} />
       ) : quotations ? (

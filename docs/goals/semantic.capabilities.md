@@ -221,6 +221,12 @@ the exact snapshot through the family and model. A same-named application fails 
 The [creation matrix](../catalogue-editing.md#creation-regression-matrix) owns the localized shortcuts
 and exact-target review. [Conversation](../conversations.md) owns how a message identifies its model.
 
+For [benchmarks](../../packages/definitions/README.md#benchmarks), a reader can follow the exact
+edition in a suite to its original protocol and see the sourced method. A same-named software release
+cannot replace that edition. The [native fixture](../../services/kernel/test/semantic/software-release.test.ts)
+covers both directions and the rejected substitution. [Benchmark publication](../benchmarks.md) owns
+the separate runnable version and its evidence.
+
 ## Editorial adoption, Contexts and provenance
 
 Job: Editor proposes cited competing claims; acceptor accepts/rejects and adopts with ranks, disputes, suppression and revision preconditions; readers see selected public facts.

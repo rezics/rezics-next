@@ -1,3 +1,4 @@
+import { type HostedSubjectCatalogueRow } from './hosted-catalogue-subject.ts';
 import { type HostedDependencies, type HostedChapterRole } from './hosted-chapters-model.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 /** Server-owned, already admitted Work and optional exact Edition.
@@ -49,3 +50,27 @@ export declare function listHostedChapterReleases(deps: HostedDependencies, quer
     value: HostedChapterReleasePage;
     anchors: AnchoredPosition[];
 }>;
+/** Use the discovered association as the stream key, including for an exact Edition.
+ * A different current release cannot supply a chapter for this discovery row. */
+export declare function latestHostedChapter(deps: HostedDependencies, subjectId: string, publication: HostedSubjectCatalogueRow, context: ReadContext): Promise<{
+    value: {
+        title: string;
+        releasedAt: string;
+        occurrenceId: string;
+        language: string | null;
+        body: {
+            revisionId: string;
+            sha256: string;
+            postId: string;
+        } | {
+            revisionId: string;
+            sha256: string;
+            documentId: string;
+        };
+    };
+    anchors: Readonly<{
+        partition: import("../partition/partition.ts").Partition;
+        epoch: number;
+        position: bigint;
+    }>[];
+} | null>;

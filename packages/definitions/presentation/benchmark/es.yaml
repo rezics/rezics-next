@@ -1,0 +1,19 @@
+types:
+  rezics:Benchmark: Prueba de referencia
+properties:
+  rezics:benchmarkScope: Ámbito de aplicación
+  rezics:benchmarkMethod: Método de evaluación
+  rezics:benchmarkMetric: Métrica
+  rezics:versionOfBenchmark: Versión de
+  rezics:includesBenchmark: Pruebas incluidas
+inverseProperties:
+  rezics:versionOfBenchmark: Ediciones de la prueba
+  rezics:includesBenchmark: Conjuntos que incluyen esta prueba
+typeDescriptions:
+  rezics:Benchmark: Método o conjunto de pruebas con nombre propio que permite repetir una evaluación. Registra las ejecuciones y puntuaciones por separado.
+propertyDescriptions:
+  rezics:benchmarkScope: ¿Qué mide la prueba y en qué situaciones se aplica?
+  rezics:benchmarkMethod: Describe el procedimiento público y sus condiciones. Omite los datos privados y las claves de respuesta.
+  rezics:benchmarkMetric: Indica el nombre de una métrica y explica su unidad y cómo interpretarla.
+  rezics:versionOfBenchmark: Elige la prueba original de esta edición. Registra por separado la versión publicada y su fuente.
+  rezics:includesBenchmark: Elige una prueba de este conjunto. Si la fuente especifica una edición, elige esa edición.

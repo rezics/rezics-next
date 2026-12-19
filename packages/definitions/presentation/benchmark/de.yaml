@@ -1,0 +1,19 @@
+types:
+  rezics:Benchmark: Benchmark
+properties:
+  rezics:benchmarkScope: Anwendungsbereich
+  rezics:benchmarkMethod: Prüfverfahren
+  rezics:benchmarkMetric: Messgröße
+  rezics:versionOfBenchmark: Version von
+  rezics:includesBenchmark: Enthaltene Benchmarks
+inverseProperties:
+  rezics:versionOfBenchmark: Ausgaben des Benchmarks
+  rezics:includesBenchmark: Enthalten in Testsammlungen
+typeDescriptions:
+  rezics:Benchmark: Ein benanntes Verfahren oder eine Testsammlung für wiederholbare Messungen. Einzelne Durchläufe und Ergebnisse werden separat erfasst.
+propertyDescriptions:
+  rezics:benchmarkScope: Was misst der Benchmark und wo lässt er sich anwenden?
+  rezics:benchmarkMethod: Beschreibe den öffentlichen Ablauf und die Bedingungen. Lass private Eingaben und Lösungsschlüssel weg.
+  rezics:benchmarkMetric: Nenne eine Messgröße und erkläre ihre Einheit und Bedeutung.
+  rezics:versionOfBenchmark: Wähle den ursprünglichen Benchmark dieser Ausgabe. Erfasse die veröffentlichte Versionsbezeichnung mit Quelle separat.
+  rezics:includesBenchmark: Wähle einen Benchmark dieser Sammlung. Gibt die Quelle eine Ausgabe an, wähle genau diese.

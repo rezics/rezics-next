@@ -89,7 +89,7 @@ export declare function copyInsertStatementPlan(input: Parameters<typeof copyIns
     kind: string;
     input: Readonly<{
         time: string;
-        library_profile_pin?: import("reylo").Json;
+        library_profile_pin?: import("reylo").JsonInput;
         route: number;
         copy_id: string;
         account_id: string;
@@ -102,8 +102,8 @@ export declare function copyInsertStatementPlan(input: Parameters<typeof copyIns
         note?: string | null;
         transaction_id: string;
         kind?: string | null;
-        media_condition?: import("reylo").Json;
-        packaging_condition?: import("reylo").Json;
+        media_condition?: import("reylo").JsonInput;
+        packaging_condition?: import("reylo").JsonInput;
         platform_id?: string | null;
         external_item_id?: string | null;
         platform_account?: string | null;
@@ -130,7 +130,7 @@ export declare function copyInsertStatementPlan(input: Parameters<typeof copyIns
         transactionId: string;
         mediaCondition: import("reylo").Json;
         packagingCondition: import("reylo").Json;
-    }[]>;
+    }>;
 }>;
 export declare function copyReadStatementPlan(input: Parameters<typeof copyRead.run>[1]): Readonly<{
     kind: string;
@@ -177,9 +177,9 @@ export declare function copyUpdateStatementPlan(input: Parameters<typeof copyUpd
         note?: string | null;
         time: string;
         transaction_id: string;
-        library_profile_pin?: import("reylo").Json;
-        media_condition?: import("reylo").Json;
-        packaging_condition?: import("reylo").Json;
+        library_profile_pin?: import("reylo").JsonInput;
+        media_condition?: import("reylo").JsonInput;
+        packaging_condition?: import("reylo").JsonInput;
         route: number;
         copy_id: string;
         revision: number;
@@ -237,7 +237,7 @@ export declare function copyDeleteStatementPlan(input: Parameters<typeof copyDel
         createdAt: string;
         updatedAt: string;
         transactionId: string;
-    }[]>;
+    } | null>;
 }>;
 export declare function copyDetailReadStatementPlan(input: Parameters<typeof copyDetailRead.run>[1]): Readonly<{
     kind: string;
@@ -320,7 +320,7 @@ export declare function copyRetentionRestoreStatementPlan(input: Parameters<type
     bound: Bound;
     run(client: import("reylo").PostgresClient): Promise<{
         id: string;
-    }[]>;
+    } | null>;
 }>;
 export type CopyPrivateReadInput = {
     route: number;
