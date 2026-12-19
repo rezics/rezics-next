@@ -876,6 +876,8 @@ Canonical Game entries for the existing publisher:
 - `pages-library-games--main` opens the populated **Subjects → Games → Works** overview.
   Its player and wish-list counts, included items and prices are synthetic. The linked titles lead to
   actual REZICS routes. No fixture grants ownership or starts checkout.
+- `pages-library-games--contents` opens the same Contents panel directly, with Play and Buy channels,
+  content editions, a bundle, add-ons and authored parts. The Main story also selects a localized About Post.
 - `pages-library-games--releases` opens the separate, filterable catalogue of all six releases.
 - `pages-library-games--series`, `--game-release` and `--expansion` open the series, exact release and add-on.
 - `pages-library-visual-novel-detail--main` shows the same layout for a visual novel.

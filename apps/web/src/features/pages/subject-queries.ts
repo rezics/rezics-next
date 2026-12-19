@@ -20,6 +20,8 @@ import {
   validateViewCursor,
 } from './view-cursor';
 import { loadSubjectPage, PageReadError } from './subject-page-load';
+import { gameReleaseWindow } from './game-overview';
+import { gameReaderEntry } from '../catalogue/game-reader/model';
 import { subjectBody, subjectRead } from './subject-read';
 import { composedSubjectRead } from '../catalogue/music-reader';
 import { readSoftwareCurrentRelease, softwareApplicationType } from '../catalogue/software-releases/model';
@@ -399,6 +401,14 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
               authorization,
               signal,
             );
+      if (data.view === 'contents' && page.subject === overview.subject && page.context?.id === overview.context?.id) {
+        const work = subjectBody(overview);
+        if (work && !work.account && !overview.account && gameReaderEntry(work.subject.type, work.summary?.types)) {
+          const releases = gameReleaseWindow(overview);
+          if (releases) page.gameReleaseWindow = releases;
+          if (!page.catalogue && overview.catalogue) page.catalogue = overview.catalogue;
+        }
+      }
       const enriched = { ...loaded, page, overview };
       const shareCard =
         data.realm === undefined && authorization === undefined && cardLocale !== undefined

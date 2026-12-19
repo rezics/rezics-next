@@ -688,7 +688,7 @@ function subjectHeader(
           tags={detail.tags}
           audience={detail.audience}
           rating={rating}
-          actions={actions}
+          actions={detail.showLibrary && headerActions}
         />
       );
     const square = ['music', 'organization', 'platform', 'software'].includes(detail.family);

@@ -30,6 +30,8 @@ export type SubjectPageData = {
   streams?: SubjectStreams | undefined;
   community?: SubjectCommunity;
   softwareCurrent?: SoftwareCurrent;
+  /** A Game Contents visit reuses the matched overview's inverse release window. */
+  gameReleaseWindow?: { status: number; body: unknown };
   profile: string;
   template: { scope: 'base' | 'generic' | 'route' | 'type'; key: string | null };
   document: PageDocument;

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
@@ -221,6 +221,7 @@ export function ExactRevisionCaller({
   loading,
   onRetry,
   historyReturnToken,
+  render,
 }: {
   visit: ExactRevisionVisit;
   identity: ExactRevisionIdentity;
@@ -229,6 +230,7 @@ export function ExactRevisionCaller({
   loading: boolean;
   onRetry: () => void;
   historyReturnToken?: string;
+  render?: (page: ExactRevisionState, current: () => boolean, retry: () => void) => ReactNode;
 }) {
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -318,6 +320,12 @@ export function ExactRevisionCaller({
 
   const ready =
     page.state === 'ready' && admissionMatches && ownsConnection(visit, generation) && !retiredVisits.has(visit);
+  const isReadingCurrent = () =>
+    active.current?.visit === visit &&
+    !retiredVisits.has(visit) &&
+    ownsConnection(visit, generation) &&
+    historicalBindingCurrent(source, visit.admission.binding);
+  if (render) return render(page, isReadingCurrent, retry);
   const historyReturn = resolveHistoryReturnTarget(historyReturnToken, identity, locale, credentialMode, source);
   return (
     <>
@@ -327,12 +335,7 @@ export function ExactRevisionCaller({
         {...(historyReturnToken ? { historyReturn: historyReturn ?? null } : {})}
         onRetry={retry}
         readingIdentity={visit}
-        isReadingCurrent={() =>
-          active.current?.visit === visit &&
-          !retiredVisits.has(visit) &&
-          ownsConnection(visit, generation) &&
-          historicalBindingCurrent(source, visit.admission.binding)
-        }
+        isReadingCurrent={isReadingCurrent}
       />
       {ready ? <EditionCreateEntry identity={identity} /> : null}
     </>

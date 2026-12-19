@@ -56,6 +56,7 @@ test('the mounted lead lists independently linked companies and leaves hidden or
       },
     );
     const editions = '/en/subjects/game/harbour-game/editions?realm=games';
+    const contents = '/en/subjects/game/harbour-game/contents?realm=games';
     const lead = (
       <header>
         <h1>Harbour game</h1>
@@ -64,7 +65,7 @@ test('the mounted lead lists independently linked companies and leaves hidden or
       </header>
     );
     const about = <div data-test-game-about="">Longer About reading</div>;
-    const props = { compact: true, lead, about, locale: 'en', reader: null, destinations: { editions } };
+    const props = { compact: true, lead, about, locale: 'en', reader: null, destinations: { editions, contents } };
     const initial = await fixture.read();
     await mounted.render({ ...fixture.address, ...props, source: fixture, transport: fixture.read, initial });
     const facts = mounted.host.querySelector('[data-slot="game-lead-facts"]')!;
@@ -76,9 +77,12 @@ test('the mounted lead lists independently linked companies and leaves hidden or
     expect(mounted.host.querySelector<HTMLTimeElement>('[data-slot="work-publication"] time')?.dateTime).toBe(
       '2024-05',
     );
-    const options = mounted.host.querySelector('[data-slot="game-release-options"]')!;
-    expect(options.querySelector('a')?.getAttribute('href')).toBe(editions);
-    expect(options.previousElementSibling?.hasAttribute('data-test-game-about')).toBe(true);
+    const options = mounted.host.querySelector('[data-slot="game-content"]')!;
+    expect(options.querySelector('a')?.getAttribute('href')).toBe(contents);
+    expect(options.nextElementSibling?.hasAttribute('data-test-game-about')).toBe(true);
+    expect(mounted.host.querySelector('[data-slot="game-sidebar"] a[href*="/editions"]')?.getAttribute('href')).toBe(
+      editions,
+    );
     expect(fixture.calls).toHaveLength(2);
     const sparse = gameExample('empty');
     await mounted.render({
@@ -712,10 +716,9 @@ test('edition and requirement links preserve the Realm on the exact public relea
       />
     );
     await mounted.renderContent(reader);
-    const preview = mounted.host.querySelector('[data-slot="game-edition-preview"] a');
-    expect(preview?.getAttribute('href')).toBe(`${path}?realm=${realm}`);
+    // An inverse release alone does not establish an edition or its included content.
+    expect(mounted.host.querySelector('[data-slot="game-edition-preview"]')).toBeNull();
     expect(mounted.host.querySelector(`a[href="${path}/release?realm=${realm}"]`)).not.toBeNull();
-    expect(mounted.host.querySelector('[data-slot="game-edition-preview"] a[href*="/requirements"]')).toBeNull();
     const requirements = mounted.host.querySelector('[data-slot="game-release-destination"] a[href*="/requirements"]');
     expect(requirements?.getAttribute('href')).toContain(`${path}/requirements?realm=${realm}`);
   } finally {

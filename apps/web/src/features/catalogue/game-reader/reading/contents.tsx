@@ -1,0 +1,279 @@
+import { createContext, useContext } from 'react';
+import { ResourcePreview } from '@rezics/ui/resource-preview';
+import { ChevronRight } from 'lucide-react';
+import { pickText } from '@rezics/composition';
+import { Cover, type CoverSummary } from '@rezics/ui/cover';
+import { coverSrc } from '../../../../media/cover-src';
+import { m } from '../../../../paraglide/messages.js';
+import { subjectHref } from '../../../../subject/subject-href';
+import { contextHref } from '../../../pages/context-navigation';
+import { spoilerLevel } from '../../../pages/shared';
+import { useSubjectCommunityReading } from '../../../pages/subject-community-lifetime';
+import { GameExternalLinks } from './external';
+import { readGameRequirementEditions } from '../../game-requirements/read';
+import type { GameReaderReady } from '../model';
+import { GameDestination } from './presentation';
+
+/** Package contents must be declared explicitly. A related add-on alone never establishes inclusion. */
+export type GameContentOption = {
+  id: string;
+  kind: 'edition' | 'bundle';
+  title: Record<string, string>;
+  description: Record<string, string>;
+  /** Optional exact catalogue destination. Multiple offers can use the same release. */
+  release?: string;
+  items: readonly string[];
+  price?: { currency: string; amount: number; original?: number };
+};
+type Selection = { work: string; context: string; packages: readonly GameContentOption[] };
+const GamePackages = createContext<Selection | undefined>(undefined);
+export const GamePackagesProvider = GamePackages.Provider;
+
+type Item = {
+  id: string;
+  description?: string;
+  label: string;
+  language: string | undefined;
+  cover?: CoverSummary | null | undefined;
+};
+
+function packageItems(page: GameReaderReady, locale: string, spoiler: number) {
+  const { subject, summary, related } = page.public;
+  const items = new Map<string, Item>();
+  const base = pickText(subject.labels, locale);
+  if (base.text)
+    items.set(subject.id, {
+      id: subject.id,
+      label: base.text,
+      language: base.lang ?? undefined,
+      cover: summary?.cover,
+      description: pickText(subject.descriptions, locale).text,
+    });
+  const expansions = page.groups
+    .find(({ id }) => id === 'relations')
+    ?.fields.find(({ property }) => property === 'rezics:expansionCounterpart');
+  for (const row of expansions?.statements ?? []) {
+    if (row.value.type !== 'value' || typeof row.value.content !== 'string' || spoilerLevel(row) > spoiler) continue;
+    const id = row.value.content;
+    const target = Object.hasOwn(related, id) ? related[id] : undefined;
+    if (!target || target.redirect || target.type !== 'wd:Q209163') continue;
+    const label = pickText(target.labels, locale);
+    if (label.text) items.set(id, { id, label: label.text, language: label.lang ?? undefined, cover: target.cover });
+  }
+  return items;
+}
+
+function EditionPrice({ price, locale }: { price: NonNullable<GameContentOption['price']>; locale: string }) {
+  const { currency, amount, original } = price;
+  const money = new Intl.NumberFormat(locale, { style: 'currency', currency });
+  return (
+    <span className="ms-auto flex flex-wrap items-center justify-end gap-2 tabular-nums">
+      {original !== undefined && original > amount && (
+        <>
+          <span className="rounded bg-primary/10 px-1.5 py-0.5 text-sm font-medium text-primary">
+            {new Intl.NumberFormat(locale, { style: 'percent' }).format(amount / original - 1)}
+          </span>
+          <s className="text-sm text-muted-foreground">{money.format(original)}</s>
+        </>
+      )}
+      <strong className="text-lg font-semibold">{money.format(amount)}</strong>
+    </span>
+  );
+}
+
+function Thumbnail({ item }: { item: Item }) {
+  if (!item.cover || item.cover.withheld) return null;
+  return (
+    <span className={item.cover.width < item.cover.height ? 'block w-10 shrink-0' : 'block w-20 shrink-0 sm:w-28'}>
+      <Cover
+        inline
+        subject={{ id: item.id, title: item.label, types: [] }}
+        cover={item.cover}
+        size="fill"
+        src={coverSrc}
+        ratio={
+          item.cover.width / item.cover.height > 2 ? '15:7' : item.cover.width < item.cover.height ? '5:7' : '16:9'
+        }
+        decorative
+      />
+    </span>
+  );
+}
+
+const linkClass = 'rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
+
+function ItemLink({
+  item,
+  locale,
+  realm,
+  compact,
+}: {
+  item: Item;
+  locale: string;
+  realm?: string | undefined;
+  compact?: boolean;
+}) {
+  const visual = item.cover && !item.cover.withheld ? <Thumbnail item={item} /> : null;
+  return (
+    <ResourcePreview title={item.label} lang={item.language} description={item.description} visual={visual}>
+      <a
+        className={linkClass + ' inline-flex min-h-10 max-w-full items-center gap-3'}
+        href={contextHref(subjectHref(item, locale).href, realm)}
+        lang={item.language}
+      >
+        {visual}
+        <span className={compact && visual ? 'sr-only' : 'wrap-anywhere'}>{item.label}</span>
+      </a>
+    </ResourcePreview>
+  );
+}
+
+type Props = {
+  page: GameReaderReady;
+  locale: string;
+  realm?: string | undefined;
+  spoiler: number;
+};
+
+export function GameContent({
+  page,
+  locale,
+  realm,
+  spoiler,
+  preview,
+  href,
+}: Props & {
+  preview?: boolean;
+  href?: string | undefined;
+}) {
+  const source = useContext(GamePackages);
+  const o = { locale: locale as never };
+  const { subject } = page.public;
+  const packages = source?.work === subject.id && source.context === subject.context ? source.packages : [];
+  const items = packageItems(page, locale, spoiler);
+  const extras = Array.from(items.values()).filter(({ id }) => id !== subject.id);
+  const releases = readGameRequirementEditions(page);
+  const options = packages.flatMap((option) => {
+    const release = releases.find(({ id }) => id === option.release);
+    if (option.release && !release) return [];
+    const included = option.items.flatMap((id) => items.get(id) ?? []);
+    const title = pickText(option.title, locale);
+    const description = pickText(option.description, locale);
+    if (!title.text || !included.length || included.length !== option.items.length) return [];
+    return [{ option, release, included, title, description }];
+  });
+  if (!options.length && !extras.length && !href) return null;
+  return (
+    <section data-slot="game-content" className="min-w-0 space-y-4">
+      {preview && (
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
+          <h2 className="text-2xl font-semibold">{m.subject_contents({}, o)}</h2>
+          {href && (
+            <GameDestination href={href} className="min-h-9 gap-1 font-medium">
+              {m.subject_view_all({ label: m.subject_contents({}, o) }, o)}
+            </GameDestination>
+          )}
+        </div>
+      )}
+      {options.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-lg font-semibold">{m.game_overview_editions({}, o)}</h3>
+          <ul className="divide-y divide-border" data-slot="game-edition-preview">
+            {options
+              .slice(0, preview && href ? 3 : undefined)
+              .map(({ option, release, included, title, description }) => (
+                <li key={option.id} data-content-kind={option.kind} className="min-w-0 space-y-2.5 py-4 wrap-anywhere">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+                    <h4 className="min-w-0 text-base font-semibold" lang={title.lang ?? undefined}>
+                      {release ? (
+                        <a href={contextHref(subjectHref(release, locale).href, realm)} className={linkClass}>
+                          {title.text}
+                          <ChevronRight
+                            aria-hidden="true"
+                            className="ms-1 inline size-4 text-muted-foreground rtl:rotate-180"
+                          />
+                        </a>
+                      ) : (
+                        title.text
+                      )}
+                    </h4>
+                    {release?.platforms.map(({ id, language, label }) => (
+                      <span className="text-sm text-muted-foreground" key={id} lang={language ?? undefined}>
+                        {label}
+                      </span>
+                    ))}
+                    {option.price && <EditionPrice price={option.price} locale={locale} />}
+                  </div>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {description.text && (
+                      <>
+                        <span lang={description.lang ?? undefined}>{description.text}</span>
+                        {' · '}
+                      </>
+                    )}
+                    <span className="inline-block">
+                      {included.length === 1
+                        ? m.game_overview_includes_one({}, o)
+                        : m.game_overview_includes({ count: new Intl.NumberFormat(locale).format(included.length) }, o)}
+                    </span>
+                  </p>
+                  <ul className="flex min-w-0 flex-wrap items-end gap-2">
+                    {included.map((item) => (
+                      <li key={item.id} className="min-w-0 text-sm">
+                        <ItemLink item={item} locale={locale} realm={realm} compact />
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
+      {extras.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-lg font-semibold">{m.game_additional_content({}, o)}</h3>
+          <ul className="grid min-w-0 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
+            {extras.slice(0, preview && href ? 4 : undefined).map((item) => (
+              <li key={item.id} className="min-w-0 py-1">
+                <ItemLink item={item} locale={locale} realm={realm} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Local tab and direct Contents visits share the same work, release links and reader lifetime. */
+export function GameContents({ source, reader, ...props }: Props & { source: object; reader: string | null }) {
+  const { page, locale, realm, spoiler } = props;
+  const { subject, related } = page.public;
+  const reading = useSubjectCommunityReading({
+    source,
+    reader,
+    spoiler,
+    descriptor: JSON.stringify([
+      subject.id,
+      subject.context,
+      subject.release,
+      subject.revision,
+      page.digest,
+      realm,
+      locale,
+    ]),
+  });
+  if (!reading.available || !page.admitted || page.public.account) return null;
+  return (
+    <div key={reading.key} className="min-w-0 space-y-6">
+      <GameExternalLinks
+        subject={subject}
+        locale={locale}
+        fields={page.destinationFields ?? []}
+        current={reading.isCurrent}
+        contents={{ spoiler, related }}
+      />
+      <GameContent {...props} />
+    </div>
+  );
+}

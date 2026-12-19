@@ -15,6 +15,7 @@ import { relationPreviewCount } from './subject-relations-preview';
 import { communityWindowCount, type SubjectCommunity } from './subject-community';
 import type { ProfileBound } from '../catalogue/music-reader';
 import { m } from '../../paraglide/messages.js';
+import { gameReaderEntry } from '../catalogue/game-reader/model';
 import { literaryReaderType } from '../catalogue/literary-reader/model';
 
 /** A finite reading vocabulary, independent of the number of properties, kinds or populations. */
@@ -423,6 +424,7 @@ export function subjectTabs(page: {
   });
   let literary = false;
   let manga = false;
+  let game = false;
   let readingOverview = false;
   if (!page.account) {
     for (const [key, planned] of Object.entries(plan.reads)) {
@@ -444,6 +446,7 @@ export function subjectTabs(page: {
           ? summary.types.filter((value): value is string => typeof value === 'string')
           : undefined;
       literary = literaryReaderType(type, types);
+      game = gameReaderEntry(type, types);
       manga = type === 'schema:ComicSeries' || type === 'schema:PublicationVolume';
       readingOverview =
         literary ||
@@ -536,6 +539,8 @@ export function subjectTabs(page: {
     if (readingOverview && view === 'relations') return [{ view }];
     if (ALWAYS.has(view) && !driven.has(view)) return [{ view }];
     const sum = sums.get(view);
+    // The acts stream cannot count content editions, add-ons or access channels.
+    if (view === 'contents' && game) return [{ view }];
     // Hosted catalogues can exist independently of the Semantic membership preview.
     if (view === 'contents' && (literary || manga)) {
       const count = sum && navigationCount(sum.lists.values());

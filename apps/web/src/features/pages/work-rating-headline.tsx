@@ -1,7 +1,7 @@
 import { useContext, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { OverviewContext } from './overview-context';
-import { SubjectDetailContext } from './reading-overview';
+import { ReadingDomainContext, SubjectDetailContext } from './reading-overview';
 import { BookRatingAverage } from './book-rating-stars';
 import { hasPublicMean, suppliedRatingSources } from './subject-ratings';
 import { RatingsContext, RatingsPreviewContext } from './subject-ratings-view';
@@ -19,6 +19,7 @@ export function WorkRatingHeadline({
   const preview = useContext(RatingsPreviewContext);
   const page = useContext(OverviewContext);
   const domain = useContext(SubjectDetailContext);
+  const game = useContext(ReadingDomainContext) === 'game';
   const data = preview === undefined ? route : preview;
   if (!domain || !data || page?.context?.population.kind === 'realm') return null;
 
@@ -45,8 +46,8 @@ export function WorkRatingHeadline({
       }}
       className="-mx-2 inline-flex min-h-8 max-w-[calc(100%+1rem)] flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg px-2 text-sm text-foreground transition-colors hover:bg-muted hover:no-underline focus-visible:outline-2 focus-visible:outline-ring"
     >
-      <BookRatingAverage mean={figure.mean} locale={locale} />
-      <span className="text-muted-foreground">
+      <BookRatingAverage mean={figure.mean} locale={locale} compact={game} />
+      <span className="text-muted-foreground text-pretty">
         {m.work_rating_count({ count: number.format(figure.count) }, options)}
         {reviewCount}
       </span>

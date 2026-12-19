@@ -14,6 +14,9 @@ import { GameOverview } from './work-reading-binding';
 import { gameDestinationFields, gameReleaseType } from '../catalogue/game-reader/external';
 import { GameReleaseLinks } from '../catalogue/game-reader/reading/external';
 import { gameOverviewMedia } from '../catalogue/game-reader/reading/gallery';
+import { GameContents } from '../catalogue/game-reader/reading/contents';
+import { AboutPost } from '../../about-post';
+import { DescriptionPassage } from './subject-passage';
 import { gameOverviewInitial } from './game-overview';
 import type { GameReaderRead, GameStatement } from '../catalogue/game-reader/model';
 import { EditorialEntry } from '../catalogue/editorial-entry';
@@ -961,14 +964,20 @@ export function SubjectPage({
     read && !software
       ? agentPublicationReading(read.subject, releasedDefinitions, locale, publicationReader)
       : undefined;
+  const gameRead = view === 'contents' ? bookRead : read;
   const gameInitial =
-    read && !read.account && !page.account && releasedDefinitions && page.catalogue?.digest
+    gameRead &&
+    !gameRead.account &&
+    !page.account &&
+    releasedDefinitions &&
+    page.catalogue?.type === gameRead.subject.type &&
+    page.catalogue.digest
       ? gameOverviewInitial(
           page,
           gamePageInitial(
-            read.subject,
-            read.related,
-            read.summary,
+            gameRead.subject,
+            gameRead.related,
+            gameRead.summary,
             releasedDefinitions,
             page.catalogue.digest,
             locale,
@@ -1684,6 +1693,7 @@ export function SubjectPage({
       ) : null}
     </>
   );
+  const gameDescription = readingDomain === 'game' && read ? pageText(read.subject.descriptions, locale) : undefined;
   const detailLead =
     detailTop && read && !bookTop
       ? {
@@ -1716,7 +1726,9 @@ export function SubjectPage({
               coverReport={catalogueCoverReport(read.subject, read.summary?.cover)}
             />
           ),
-          summary: peopleFamily ? (
+          summary: gameDescription?.text ? (
+            <DescriptionPassage book text={gameDescription.text} language={gameDescription.lang} locale={locale} />
+          ) : peopleFamily ? (
             <PeopleProfileContext
               descriptions={read.subject.descriptions}
               locale={locale}
@@ -1784,6 +1796,10 @@ export function SubjectPage({
       ) : null}
     </>
   );
+  const aboutOwner =
+    detailTop && read && !page.account && !read.account
+      ? { kind: 'subject' as const, id: read.subject.id, context: read.subject.context }
+      : undefined;
   const gameGalleryHref = viewHref('gallery');
   const gameOverview =
     readingDomain === 'game' && read && semanticProfiles?.gameReader ? (
@@ -1801,7 +1817,22 @@ export function SubjectPage({
         {...(gameInitial ? { initial: gameInitial } : {})}
         lead={overviewHeader}
         panel={renderDetailPanels}
-        about={detailTop ? null : readingLead}
+        about={
+          !aboutOwner ? (
+            readingLead
+          ) : (
+            <AboutPost owner={aboutOwner} title={m.game_reader_overview_title({}, { locale: locale as never })}>
+              {gameDescription?.text && read.subject.statements['schema:abstract']?.length ? (
+                <section data-slot="game-about" className="min-w-0 space-y-3">
+                  <h2 className="text-2xl font-semibold">
+                    {m.game_reader_overview_title({}, { locale: locale as never })}
+                  </h2>
+                  {readingLead}
+                </section>
+              ) : null}
+            </AboutPost>
+          )
+        }
         community={readingCommunity}
         visitHref={currentHref}
         media={
@@ -1816,6 +1847,7 @@ export function SubjectPage({
             : null
         }
         destinations={{
+          contents: viewHref('contents'),
           editions: viewHref('editions'),
           credits: viewHref('credits'),
           relations: viewHref('relations'),
@@ -1975,6 +2007,12 @@ export function SubjectPage({
         )}
       >
         {gameBody}
+        {aboutOwner && !gameBody && (
+          <AboutPost
+            owner={aboutOwner}
+            title={m.subject_about_article({ title: subjectPageTitle(page, locale) }, { locale: locale as never })}
+          />
+        )}
         {!header && gameBody && (
           <>
             {bar}
@@ -2010,6 +2048,16 @@ export function SubjectPage({
               {heading.label}
             </h1>
           </header>
+        )}
+        {view === 'contents' && gameInitial?.ok && gameInitial.admitted && !page.continuation && (
+          <GameContents
+            page={gameInitial}
+            source={page}
+            reader={page.requestedReader ?? null}
+            locale={locale}
+            realm={realm}
+            spoiler={publicationReader.spoilerLevel}
+          />
         )}
         {view === 'contents' && bookRead && (literarySubject || mangaSubject) ? (
           <BookContentsFormats

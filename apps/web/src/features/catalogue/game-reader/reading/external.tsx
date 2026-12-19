@@ -1,5 +1,7 @@
 import type { SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
+import { Menu } from '@rezics/ui/menu';
+import { ButtonGroup } from '@rezics/ui/shadcn/button-group';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { cn } from '@rezics/ui/utils';
@@ -10,6 +12,8 @@ import { GameStoreContext, type PurchaseChannel } from '../../../../subject/purc
 import { m } from '../../../../paraglide/messages.js';
 import { useSubjectCommunityReading } from '../../../pages/subject-community-lifetime';
 import { gameDestinationFields, gameExternalReading, gameReleaseType } from '../external';
+import { SubjectPurchaseSlot } from '../../../pages/subject-slots';
+import { subjectPurchaseChannels } from '../../../pages/subject-purchase-channels';
 import { GamePlayContext } from './lead';
 import { action } from './controls';
 import { useReaderFocus } from './focus';
@@ -72,7 +76,13 @@ export function GameExternalLinks({
   current,
   children,
   inLead = false,
-}: Props & { fields: readonly string[]; current: () => boolean; inLead?: boolean }) {
+  contents,
+}: Props & {
+  fields: readonly string[];
+  current: () => boolean;
+  inLead?: boolean;
+  contents?: { spoiler: number; related: SubjectRead['related'] };
+}) {
   const reading = gameExternalReading(subject, fields);
   const { subjectPurchase } = useFeatureSlots();
   const group = useRef<HTMLDivElement>(null);
@@ -80,7 +90,7 @@ export function GameExternalLinks({
   const stores: PurchaseChannel[] = [];
   const links = reading.links.filter(({ property, url, sources, path, ordinal }) => {
     // Only a mounted purchase control can group identical store listings with other channels.
-    if (!children || !subjectPurchase?.publicRegion || property !== 'rezics:gameStoreUrl') return true;
+    if ((!children && !contents) || !subjectPurchase?.publicRegion || property !== 'rezics:gameStoreUrl') return true;
     stores.push({
       platform: m.game_reader_external_store({}, { locale: locale as never }),
       url: url.href,
@@ -88,6 +98,36 @@ export function GameExternalLinks({
     });
     return false;
   });
+  if (contents) {
+    const channels = subjectPurchaseChannels(
+      subject.statements['rezics:distributedOn'] ?? [],
+      contents.related,
+      locale,
+      contents.spoiler,
+    );
+    return (
+      <div className="flex min-w-0 flex-wrap items-start gap-3 empty:hidden" data-slot="game-access">
+        <GameStoreContext value={{ subjectId: subject.id, stores }}>
+          <SubjectPurchaseSlot
+            region="public"
+            context={{ subjectId: subject.id, subjectType: subject.type, locale, channels }}
+          />
+        </GameStoreContext>
+        {links.length > 0 && (
+          <div ref={group} data-slot="game-external-links" tabIndex={-1} className="flex min-w-0 flex-wrap gap-3">
+            {(['rezics:gamePlayUrl', 'schema:downloadUrl', 'rezics:gameStoreUrl'] as const).map((property) => (
+              <GameChannel
+                key={property}
+                links={links.filter((link) => link.property === property)}
+                locale={locale}
+                navigate={focus.navigate}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
   const actions =
     links.length || reading.version ? (
       <GameActions
@@ -265,5 +305,97 @@ function GameActions({
         </>
       )}
     </div>
+  );
+}
+
+/** Each action owns its own ordered channels. A download can never become the default Play URL. */
+function GameChannel({
+  links,
+  locale,
+  navigate,
+}: {
+  links: ReturnType<typeof gameExternalReading>['links'];
+  locale: string;
+  navigate: MouseEventHandler<HTMLAnchorElement>;
+}) {
+  const first = links[0];
+  if (!first) return null;
+  const o = { locale: locale as never };
+  const play = first.property === 'rezics:gamePlayUrl';
+  const store = first.property === 'rezics:gameStoreUrl';
+  const Icon = play ? Play : store ? Store : Download;
+  const label = play
+    ? m.game_reader_external_play({}, o)
+    : store
+      ? m.offer_buy({}, o)
+      : m.game_reader_external_download({}, o);
+  const title = play
+    ? m.game_play_channels({}, o)
+    : store
+      ? m.subject_purchase_channels({}, o)
+      : m.game_download_channels({}, o);
+  const external = { target: '_blank', rel: 'noopener noreferrer nofollow', onClick: navigate, onAuxClick: navigate };
+  const variant = store ? 'default' : 'outline';
+  return (
+    <ButtonGroup aria-label={title} className="w-44 max-w-full">
+      <a
+        {...external}
+        href={first.url.href}
+        data-slot="button"
+        className={cn(buttonVariants({ variant, size: 'lg' }), 'ui-control-lg min-w-0 flex-1')}
+      >
+        <Icon aria-hidden="true" className={play ? 'fill-current' : undefined} />
+        {label}
+        <bdi className="sr-only" dir="ltr">
+          {first.url.host}
+          {first.path}
+          {first.ordinal && ' (' + first.ordinal + ')'}
+        </bdi>
+      </a>
+      {(links.length > 1 || first.sources.length > 0) && (
+        <Menu
+          title={title}
+          closeOnNavigation
+          trigger={
+            <Button
+              type="button"
+              variant={variant}
+              size="icon-lg"
+              aria-label={title}
+              className="ui-touch-target relative h-auto shrink-0 before:absolute before:inset-y-2 before:start-0 before:w-px before:bg-current/25"
+            >
+              <ChevronDown aria-hidden="true" />
+            </Button>
+          }
+          content={
+            <div className="ui-menu-list grid min-w-0 divide-y wrap-anywhere">
+              {links.map(({ id, url, path, ordinal, sources }) => (
+                <div key={id} className="min-w-0">
+                  <a {...external} className="ui-menu-row" href={url.href}>
+                    <bdi dir="ltr">
+                      {url.host}
+                      {path}
+                      {ordinal && ' (' + ordinal + ')'}
+                    </bdi>
+                    <ExternalLink aria-hidden="true" className="size-4 shrink-0" />
+                  </a>
+                  {sources.map((source) => (
+                    <a
+                      {...external}
+                      key={source.href}
+                      className="ui-menu-row justify-start text-xs text-primary"
+                      href={source.href}
+                    >
+                      {m.subject_source({}, o)} <bdi dir="ltr">{source.host}</bdi>
+                    </a>
+                  ))}
+                </div>
+              ))}
+              <p className="max-w-xs p-3 text-xs text-muted-foreground">{m.game_reader_external_notice({}, o)}</p>
+            </div>
+          }
+        />
+      )}
+    </ButtonGroup>
   );
 }

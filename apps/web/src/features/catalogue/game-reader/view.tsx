@@ -23,12 +23,12 @@ import { GameExternalLinks } from './reading/external';
 import { useReaderFocus } from './reading/focus';
 import { RetiredReading, SafeNavigation } from './reading/recovery';
 import { gameReaderReturnMessage, resolveGameReaderReturn } from './reading/return';
-import { GameLeadMediaContext } from './reading/lead';
+import { GameLeadMediaContext, gameColumns } from './reading/lead';
 import { GameWorkFacts } from './reading/facts';
 import { GameReleases } from './reading/releases';
-import { GameEditions } from './reading/editions';
+import { GameContent } from './reading/contents';
 import type { GameClassificationReturn } from '../game-current-visit-descriptor';
-import { GameLeadContext, type GameDestinations } from './reading/presentation';
+import { GameLeadContext, GameSidebar, type GameDestinations } from './reading/presentation';
 
 type Props = GameReaderAddress & {
   locale: string;
@@ -141,7 +141,6 @@ export function GameWork({ compact = false, ...props }: Props) {
     <div className="min-w-0 space-y-6">
       {props.returnSelection ? <p role="status">{m.game_visit_selection_unavailable({}, o)}</p> : null}
       <RetiredReading {...props} />
-      {props.about}
       {props.community}
     </div>
   );
@@ -299,9 +298,15 @@ function GameWindow({
         </button>
       </div>
     ) : null;
+  const bound =
+    page?.admitted &&
+    !page.public.account &&
+    page.public.subject.id === id &&
+    page.public.subject.context === context &&
+    page.public.subject.type === type;
   const header = lead ? (
-    <GameLeadMediaContext value={page?.admitted ? media : null}>
-      <GameLeadContext value={page?.admitted ? { page, locale, spoiler, link: Link, destinations } : null}>
+    <GameLeadMediaContext value={bound ? media : null}>
+      <GameLeadContext value={bound ? { page, locale, spoiler, link: Link, destinations } : null}>
         {lead}
       </GameLeadContext>
     </GameLeadMediaContext>
@@ -372,9 +377,32 @@ function GameWindow({
         <p role="status">{m.game_reader_advice_unavailable({}, o)}</p>
       ) : null}
       {page && !page.admitted ? <p role="status">{m.game_reader_unsupported({}, o)}</p> : null}
-      {(embedded || page?.admitted) && about}
-      {page?.admitted && embedded && !busy && !failure && (
-        <GameEditions page={page} locale={locale} realm={realm} spoiler={spoiler} href={destinations?.editions} />
+      {bound && embedded && (
+        <div className={gameColumns}>
+          <div className="min-w-0 space-y-8">
+            {!destinations?.contents && (
+              <GameExternalLinks
+                subject={page.public.subject}
+                fields={page.destinationFields ?? []}
+                locale={locale}
+                current={current}
+                contents={{ spoiler, related: page.public.related }}
+              />
+            )}
+            {!busy && !failure && (
+              <GameContent
+                page={page}
+                locale={locale}
+                realm={realm}
+                spoiler={spoiler}
+                preview
+                href={destinations?.contents}
+              />
+            )}
+            {about}
+          </div>
+          <GameSidebar page={page} locale={locale} spoiler={spoiler} link={Link} destinations={destinations} />
+        </div>
       )}
       {!panel && inspection}
       {(!panel || selection) && facts}
@@ -383,23 +411,14 @@ function GameWindow({
   );
   return (
     <div className="min-w-0 space-y-6">
-      {page?.admitted &&
-      page.destinationFields?.length &&
-      !page.public.account &&
-      page.public.subject.id === id &&
-      page.public.subject.context === context &&
-      page.public.subject.type === type ? (
+      {header}
+      {!embedded && bound && !!page.destinationFields?.length && (
         <GameExternalLinks
           subject={page.public.subject}
-          fields={page.destinationFields}
+          fields={page.destinationFields ?? []}
           locale={locale}
           current={current}
-          inLead={!!lead}
-        >
-          {header}
-        </GameExternalLinks>
-      ) : (
-        header
+        />
       )}
       {detailHeading}
       {panel ? panel(overview, tools) : overview}

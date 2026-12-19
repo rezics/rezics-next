@@ -60,10 +60,10 @@ wish, review or rating supplies none of these figures.
   with the page. Keep edition and relation links with the bibliography.
 - **Film, television and animation.** Present production credits, release facts, synopsis and any admitted
   media beside the cover. Keep cast, seasons and episodes easy to scan. A clip is identified as a clip.
-- **Games and visual novels.** Pair the gallery with title, developer or author, score, synopsis and tags.
-  Group the form, platforms and release date below the tags. On phones place Play or Download before the prose.
-  Below the tabs, lead with a few editions and their included items. Link each title to the exact REZICS release.
-  Keep the full release catalogue, requirements, credits and technical facts in their own views.
+- **Games and visual novels.** Put the title above a mixed gallery and a narrower column with the cover,
+  studio, public score, short description, tags and publication facts. Keep personal ratings and the invitation
+  to write a review in the shared community section. Below the tabs, preview the contents and show the
+  long introduction alongside useful platform, language and player facts. Contents owns Play, Buy and Download.
 - **Manga, series and story arcs.** Lead from the work to its volumes, chapters or members in native order.
   Keep the parent series and the return to an exact volume or chapter available.
 - **Music.** Show artists, album artwork, publication facts, editions and track order. A recording keeps its
@@ -342,6 +342,26 @@ constrained relations that would lose their meaning when flattened. Only the pub
 image URL. The Harbour Lights stories illustrate a reusable lantern revision and a lighting kit with
 a model, effect, UI and runtime dependency.
 
+## Long introductions
+
+Keep the localized description short enough for the lead and linked previews. A synopsis can still describe
+the work in more detail. A separate About article can introduce the world of a novel, show how software works
+or illustrate the gameplay. A Realm can use the same reader on its About tab.
+
+**Proposed selection model.** The host selects one published Post revision per language. The key is a Subject
+and its Context, or a Realm. Store the Post ID, revision ID and language together. Resolve the language once
+for the visit. An ordinary subject mention cannot select an introduction. An edit to the Post leaves the
+selected revision in place until the host deliberately adopts another revision.
+
+Keep authorship, attribution, licence, media and links to the exact revision with Posts. Apply ordinary
+disclosure on every read. A Subject introduction must name that Subject. When the selection or its
+revision is unavailable, retain the existing introduction. Treat each translation as an independent selection.
+
+The Web reader accepts an explicit selection. Harbour Lights demonstrates it in Storybook. Kernel persistence,
+selection history and editing permissions remain open design decisions. A candidate policy would use reviewed
+catalogue changes for Subjects and presentation management for Realms, with each adoption recorded separately
+from permission to edit the Post.
+
 ## Read a game work and its editions
 
 Decision: Comparison cards retain the native inverse-link order of the current bounded release page.
@@ -355,6 +375,12 @@ language or status configuration stays unsupported, with existing generic Detail
 source codes remain provenance; no platform/language product creates releases and no public fact establishes
 ownership, private progress or provider authentication. Existing Game correction, personal import and scoring stay
 with their current owners.
+
+Contents (`/contents`) groups content editions, bundles, add-ons and authored parts. A content edition
+defines the included material, such as the base game with an extra chapter. A bundle groups independently
+identified items. A software release identifies a particular distribution, such as a Switch game card.
+Its version string describes that release. Preserve these distinct identities even when the names coincide.
+The Releases directory (`/editions`) and release comparison retain the distribution records.
 
 Only the current disclosed, bounded inverse work-link window offers actual software-release destinations. Its exact
 holder, assertion, work target and summary must agree; no per-target hydration occurs. Qualifiers, references,

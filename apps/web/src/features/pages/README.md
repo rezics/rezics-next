@@ -127,9 +127,9 @@ verifier obligations.
 
 ## Subject purchase entry slot
 
-The ordinary and Zone Subject overviews share the same **Buy** control in the primary actions. A Book
-or edition keeps it under the cover, with private records in reading tools. Games and software keep it
-next to their own actions. Buy appears only when the current Subject has an actionable destination.
+Ordinary and Zone Subject pages share the same **Buy** control. A Book or edition keeps it under the
+cover, with private records in reading tools. Games pair it with Play in Contents. Software keeps it
+next to its own actions. Buy appears only when the current Subject has an actionable destination.
 
 - One actionable REZICS offer opens its localized `/offers/{id}` checkout review. When there are several,
   Buy first asks which REZICS offer to review. The arrow lists REZICS offers first, then external stores.

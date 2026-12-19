@@ -58,11 +58,7 @@ export function ExactRevisionView({
   const threadReturn =
     page.state === 'ready' && returnHref ? (
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm">
-        <a
-          className={returnLink}
-          href={returnHref}
-          aria-describedby={page.thread.title ? threadTitleId : undefined}
-        >
+        <a className={returnLink} href={returnHref} aria-describedby={page.thread.title ? threadTitleId : undefined}>
           <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
           {m.exact_revision_back()}
         </a>
@@ -120,12 +116,7 @@ export function ExactRevisionView({
         <div className="space-y-3">
           <p role="alert">{m.exact_revision_problem()}</p>
           {onRetry ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control text-start"
-              onClick={onRetry}
-            >
+            <Button type="button" variant="outline" className="ui-control text-start" onClick={onRetry}>
               {m.exact_revision_retry()}
             </Button>
           ) : null}
@@ -133,42 +124,12 @@ export function ExactRevisionView({
       ) : null}
       {page.state === 'ready' ? (
         <section className="min-w-0 space-y-5" aria-label={m.exact_revision_heading()}>
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-y py-3">
-            <Byline
-              author={page.authors?.[page.revision.authorId]}
-              createdAt={page.revision.revisedAt ?? page.revision.createdAt}
-              now={page.now}
-              className="min-w-0 [&_.truncate]:overflow-visible [&_.truncate]:text-clip [&_.truncate]:whitespace-normal"
-            />
-            <p className="max-w-full text-xs text-muted-foreground">
-              {m.thread_history_licence()}{' '}
-              <span className="select-text font-medium text-foreground">{page.revision.licence}</span>
-            </p>
-          </div>
-          <PreviewScope identity={readingIdentity ?? page.revision}>
-            <PreviewImages.Provider value={(id) => revisionDocumentImage(page.documentMedia, page.revision, id)}>
-              <PostImageSources locale={locale} enabled={page.revision.mediaIds.length > 0} headingLevel={2}>
-                <PostReadingBody
-                  renderExtension={(occurrence) => renderSubjectExtension(occurrence, { ...identity, immutable: true })}
-                  key={`${page.revision.id}:${page.revision.revisionId}`}
-                  readerIdentity={readingIdentity ?? page.revision}
-                  {...(isReadingCurrent ? { isReaderCurrent: isReadingCurrent } : {})}
-                  wideVisitKey={`immutable-revision:${identity.postId}:${identity.revisionId}`}
-                  document={page.revision.body}
-                  mentions={page.mentions}
-                  locale={locale}
-                  renderImage={(occurrence) => (
-                    <NativeDocumentImage
-                      image={revisionDocumentImage(page.documentMedia, page.revision, occurrence.mediaId)}
-                      occurrence={occurrence}
-                      alt={occurrence.alt}
-                      locale={locale}
-                    />
-                  )}
-                />
-              </PostImageSources>
-            </PreviewImages.Provider>
-          </PreviewScope>
+          <RevisionArticle
+            page={page}
+            identity={identity}
+            readingIdentity={readingIdentity}
+            isReadingCurrent={isReadingCurrent}
+          />
           <footer className="space-y-1 border-t pt-3 text-sm">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <p className="min-w-0 grow basis-56 text-muted-foreground">{m.exact_revision_permalink_hint()}</p>
@@ -215,5 +176,63 @@ export function ExactRevisionView({
         </p>
       )}
     </ContentItemFrame>
+  );
+}
+
+/** Shared reading body for an immutable revision and its editorial placements. */
+export function RevisionArticle({
+  page,
+  identity,
+  readingIdentity,
+  isReadingCurrent,
+  language,
+}: {
+  page: Extract<ExactRevisionState, { state: 'ready' }>;
+  identity: ExactRevisionIdentity;
+  readingIdentity?: unknown;
+  isReadingCurrent?: (() => boolean) | undefined;
+  language?: string;
+}) {
+  const locale = getLocale();
+  return (
+    <>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-y py-3">
+        <Byline
+          author={page.authors?.[page.revision.authorId]}
+          createdAt={page.revision.revisedAt ?? page.revision.createdAt}
+          now={page.now}
+          className="min-w-0 [&_.truncate]:overflow-visible [&_.truncate]:text-clip [&_.truncate]:whitespace-normal"
+        />
+        <p className="max-w-full text-xs text-muted-foreground">
+          {m.thread_history_licence()}{' '}
+          <span className="select-text font-medium text-foreground">{page.revision.licence}</span>
+        </p>
+      </div>
+      <PreviewScope identity={readingIdentity ?? page.revision}>
+        <PreviewImages.Provider value={(id) => revisionDocumentImage(page.documentMedia, page.revision, id)}>
+          <PostImageSources locale={locale} enabled={page.revision.mediaIds.length > 0} headingLevel={2}>
+            <PostReadingBody
+              renderExtension={(occurrence) => renderSubjectExtension(occurrence, { ...identity, immutable: true })}
+              key={`${page.revision.id}:${page.revision.revisionId}`}
+              readerIdentity={readingIdentity ?? page.revision}
+              {...(isReadingCurrent ? { isReaderCurrent: isReadingCurrent } : {})}
+              wideVisitKey={`immutable-revision:${identity.postId}:${identity.revisionId}`}
+              {...(language ? { documentLanguage: language, pinDocumentTools: false } : {})}
+              document={page.revision.body}
+              mentions={page.mentions}
+              locale={locale}
+              renderImage={(occurrence) => (
+                <NativeDocumentImage
+                  image={revisionDocumentImage(page.documentMedia, page.revision, occurrence.mediaId)}
+                  occurrence={occurrence}
+                  alt={occurrence.alt}
+                  locale={locale}
+                />
+              )}
+            />
+          </PostImageSources>
+        </PreviewImages.Provider>
+      </PreviewScope>
+    </>
   );
 }

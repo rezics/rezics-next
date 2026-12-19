@@ -3,6 +3,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { coverSource } from '../media/summary';
 import { ImageSources } from '../shell/cover-credit';
+import { AboutPost } from '../about-post';
 import { realmRulesAnchor } from './realm-destination';
 import type { RealmHome } from './realm-page-model';
 import {
@@ -107,6 +108,7 @@ export function RealmHomeDetails({ realm, about = false }: { realm: RealmHome; a
       {about && description ? (
         <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{description}</p>
       ) : null}
+      {about && <AboutPost owner={{ kind: 'realm', id: realm.id }} />}
       <section
         className="min-w-0 space-y-3 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal"
         aria-labelledby={rulesHeadingId}

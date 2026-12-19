@@ -28,7 +28,9 @@ import {
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { PAGE_GLOBAL_CONTEXT, type View } from '@rezics/composition';
-import { GamePackagesProvider } from '../../../features/catalogue/game-reader/reading/editions';
+import { GamePackagesProvider, type GameContentOption } from '../../../features/catalogue/game-reader/reading/contents';
+import { AboutPostProvider } from '../../../about-post';
+import { gameAbout } from '../../../kernel/fake/game-about';
 import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
 import { harbourShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
@@ -39,18 +41,46 @@ const harbourPackages = {
   work: game.id,
   context: PAGE_GLOBAL_CONTEXT,
   packages: [
-    { edition: gameReleases[0]!.id, items: [game.id], price: { currency: 'USD', amount: 14.99 } },
     {
-      edition: gameReleases[3]!.id,
+      id: gameId(2150),
+      kind: 'edition',
+      release: gameReleases[0]!.id,
+      title: { en: 'Standard Edition', 'zh-Hant': '標準版', 'zh-Hans': '标准版' },
+      description: {
+        en: 'Play the complete lighthouse story',
+        'zh-Hant': '完整收錄燈塔守的故事',
+        'zh-Hans': '完整收录守塔人的故事',
+      },
+      items: [game.id],
+      price: { currency: 'USD', amount: 14.99 },
+    },
+    {
+      id: gameId(2151),
+      kind: 'edition',
+      release: gameReleases[3]!.id,
+      title: { en: 'Deluxe Edition', 'zh-Hant': '豪華版', 'zh-Hans': '豪华版' },
+      description: {
+        en: 'Continue the story on the winter ferry route',
+        'zh-Hant': '登上冬季渡輪，繼續北碼頭的故事',
+        'zh-Hans': '登上冬季渡轮，继续北码头的故事',
+      },
       items: [game.id, gameAddon.id],
       price: { currency: 'USD', amount: 19.99, original: 24.99 },
     },
     {
-      edition: gameReleases[1]!.id,
+      id: gameId(2152),
+      kind: 'bundle',
+      release: gameReleases[1]!.id,
+      title: { en: 'North Quay Bundle', 'zh-Hant': '北碼頭組合包', 'zh-Hans': '北码头组合包' },
+      description: {
+        en: 'Explore the harbour with The Last Ferry and Jetty Field Notes',
+        'zh-Hant': '帶著《棧橋手記》搭上末班渡輪',
+        'zh-Hans': '带着《栈桥手记》搭上末班渡轮',
+      },
       items: [game.id, gameAddon.id, gameAddOns[1]!.id],
       price: { currency: 'USD', amount: 26.99, original: 29.99 },
     },
-  ],
+  ] satisfies GameContentOption[],
 };
 
 function GameShowcase({
@@ -120,23 +150,25 @@ function GameShowcase({
     [state, signedIn, artwork],
   );
   const page = (
-    <GamePackagesProvider value={state === 'rich' ? harbourPackages : undefined}>
-      <PageStory
-        key={`${state}:${entry}:${view}:${locale}`}
-        visitor={signedIn ? 'Signed In' : 'Signed Out'}
-        {...(signedIn ? { accountId: accounts.accounts[0]!.id } : {})}
-        credentialMode={signedIn ? 'session' : 'anonymous'}
-        previewNewTabs
-        path={
-          entry === 'release' && view === 'overview'
-            ? subjectUrlForView(address, 'release')
-            : subjectUrlForView(address, view)
-        }
-        audienceFixture={state === 'rich' ? 'game' : undefined}
-        ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
-        prepareFixture={configure}
-      />
-    </GamePackagesProvider>
+    <AboutPostProvider value={state === 'rich' ? gameAbout(locale) : undefined}>
+      <GamePackagesProvider value={state === 'rich' ? harbourPackages : undefined}>
+        <PageStory
+          key={`${state}:${entry}:${view}:${locale}`}
+          visitor={signedIn ? 'Signed In' : 'Signed Out'}
+          {...(signedIn ? { accountId: accounts.accounts[0]!.id } : {})}
+          credentialMode={signedIn ? 'session' : 'anonymous'}
+          previewNewTabs
+          path={
+            entry === 'release' && view === 'overview'
+              ? subjectUrlForView(address, 'release')
+              : subjectUrlForView(address, view)
+          }
+          audienceFixture={state === 'rich' ? 'game' : undefined}
+          ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
+          prepareFixture={configure}
+        />
+      </GamePackagesProvider>
+    </AboutPostProvider>
   );
   return state === 'rich' && entry === 'work' ? (
     <SubjectReviewProfileStory
@@ -214,24 +246,30 @@ export const Main: Story = {
       },
       { timeout: 15_000 },
     );
-    const play = await lead.findByRole('link', { name: /play\.north-quay\.example/ }, { timeout: 15_000 });
-    await expect(play).toHaveAttribute('href', 'https://play.north-quay.example/harbour');
-    await expect(play).toHaveAttribute('target', '_blank');
-    await expect(play).toHaveTextContent(m.game_reader_external_play());
+    await expect(lead.queryByRole('link', { name: /play\.north-quay\.example/ })).toBeNull();
+    await expect(canvasElement.querySelector('[data-slot="game-cover"]')).toBeVisible();
     await expect(lead.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(lead.getByRole('list', { name: m.work_audience_playing_status() })).toHaveTextContent(
       m.work_audience_wishlist({ count: new Intl.NumberFormat(getLocale()).format(38210) }),
     );
     const packages = await within(canvasElement).findByRole('heading', { name: m.game_overview_editions() });
     const section = packages.closest('section')!;
-    await expect(within(section).getByText(m.game_overview_includes({ count: '3' }))).toBeVisible();
+    await expect(
+      within(section).getByText(m.game_overview_includes({ count: new Intl.NumberFormat(getLocale()).format(3) })),
+    ).toBeVisible();
+    await expect(
+      within(section).getByRole('link', { name: m.subject_view_all({ label: m.subject_contents() }) }),
+    ).toHaveAttribute('href', expect.stringContaining('/contents'));
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="about-post"]')).toBeVisible(), {
+      timeout: 15000,
+    });
     await expect(section.querySelector('a[href*="/requirements"]')).toBeNull();
   },
   parameters: {
     docs: {
       description: {
         story:
-          'Compare fictional package contents and prices. Each title opens its REZICS release. See all releases for the full catalogue or use More for system requirements.',
+          'Browse the selected article, content editions, bundle and add-ons. Open Contents to play or buy through a disclosed channel. Exact releases and system requirements have their own destinations.',
       },
     },
   },
@@ -394,6 +432,30 @@ export const Credits: Story = {
     );
     const voice = canvas.getByRole('region', { name: 'Iona, the lighthouse keeper' });
     await expect(within(voice).getByRole('link', { name: 'Sam Rivera' })).toBeVisible();
+  },
+};
+export const Contents: Story = { name: 'All content and channels', args: { view: 'contents' } };
+export const PlayChannels: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByRole('tab', { name: m.subject_contents() }, { timeout: 15000 }));
+    const play = await page.findByRole('link', { name: /play\.north-quay\.example/ }, { timeout: 15000 });
+    await expect(play).toHaveAttribute('href', 'https://play.north-quay.example/harbour');
+    await expect(play).toHaveAttribute('target', '_blank');
+    await expect(play).toHaveTextContent(m.game_reader_external_play());
+    await expect(page.getByRole('button', { name: m.offer_buy() })).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: m.game_play_channels() }));
+    const menu = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await expect(menu.getByRole('link', { name: /play\.north-quay\.example/ })).toHaveAttribute(
+      'href',
+      play.getAttribute('href'),
+    );
+    await expect(menu.getByRole('link', { name: /cloud\.breakwater\.example/ })).toHaveAttribute(
+      'href',
+      'https://cloud.breakwater.example/harbour',
+    );
+    await expect(menu.queryByRole('link', { name: /store\.north-quay\.example/ })).toBeNull();
   },
 };
 export const Releases: Story = {

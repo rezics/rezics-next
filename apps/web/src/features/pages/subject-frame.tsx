@@ -7,6 +7,7 @@ import { isMangaReaderType } from '../catalogue/manga-reader/model';
 import { literaryReaderType } from '../catalogue/literary-reader/model';
 import { SubjectStreamDirectory } from './subject-streams';
 import { LiteraryProfileEntry } from '../catalogue/literary-profile-entry';
+import { gameReaderEntry } from '../catalogue/game-reader/model';
 import { GameProfileEntry } from '../catalogue/game-profile-entry';
 import { EditorialEntry } from '../catalogue/editorial-entry';
 import { AddonProfileEntry } from '../catalogue/addon-profile-entry';
@@ -514,6 +515,8 @@ export function SubjectViewPage({
     ? streams.filter(({ props }) => props.id === page.page.streams?.selected)
     : streams;
   const type = page.detailIdentity?.subject.type;
+  const gameContents =
+    page.view === 'contents' && type !== undefined && gameReaderEntry(type, page.detailIdentity?.summary?.types);
   const bookContents =
     page.view === 'contents' &&
     type !== undefined &&
@@ -531,7 +534,8 @@ export function SubjectViewPage({
     (streams.length > 0
       ? visibleStreams.every(({ props }) => emptyRoles.has(String(props.id)))
       : !page.page.document.content.length);
-  const ownHeading = !credits && visibleStreams.length === 1 && !bookContents && !literaryEditions && !catalogueDetail;
+  const ownHeading =
+    !credits && visibleStreams.length === 1 && !bookContents && !gameContents && !literaryEditions && !catalogueDetail;
   const ownContinuation = streams.length > 0 && catalogueDetail !== 'requirements';
   return (
     <div className="flex w-full min-w-0 flex-col gap-8">

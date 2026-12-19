@@ -10,6 +10,7 @@ import type { GameReaderField, GameReaderReady } from '../model';
 import { GameFactValue } from './evidence';
 
 export type GameDestinations = {
+  contents?: string | undefined;
   editions?: string | undefined;
   credits?: string | undefined;
   relations?: string | undefined;
@@ -141,5 +142,61 @@ export function GameDestination({ className, children, ...props }: ComponentProp
       {children}
       <ChevronRight className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
     </a>
+  );
+}
+
+/** Repeat selected, useful facts here so readers can judge fit while browsing the work. */
+export function GameSidebar(props: PreviewProps) {
+  const { destinations, locale } = props;
+  const o = { locale: locale as never };
+  const fields = previewFields(props, [
+    'schema:numberOfPlayers',
+    'schema:gamePlatform',
+    'schema:inLanguage',
+    'schema:contentRating',
+    'wdt:P2899',
+    'wdt:P408',
+    'wdt:P178',
+    'schema:publisher',
+    'schema:datePublished',
+  ]).filter((field) => field.label.text);
+  const links = [
+    [destinations?.requirements, m.subject_requirements({}, o)],
+    [destinations?.editions, m.subject_releases({}, o)],
+    [destinations?.credits, m.subject_credits({}, o)],
+    [destinations?.details, m.subject_details({}, o)],
+  ] as const;
+  if (!fields.length && !links.some(([href]) => href)) return null;
+  return (
+    <aside data-slot="game-sidebar" aria-label={m.subject_details({}, o)} className="min-w-0 space-y-3">
+      <h2 className="text-xl font-semibold">{m.subject_details({}, o)}</h2>
+      <dl className="divide-y divide-border/70 text-sm">
+        {fields.map((field) => (
+          <div key={field.property} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] gap-3 py-2.5">
+            <dt className="pt-0.5 text-muted-foreground" lang={field.label.lang ?? undefined}>
+              {field.label.text}
+            </dt>
+            <dd className="min-w-0">
+              <PreviewValues
+                {...props}
+                field={field}
+                limit={field.property === 'schema:inLanguage' ? 5 : 3}
+                href={destinations?.details}
+              />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="divide-y divide-border/70 border-y border-border/70 empty:hidden">
+        {links.map(
+          ([href, label]) =>
+            href && (
+              <GameDestination key={href} href={href}>
+                {label}
+              </GameDestination>
+            ),
+        )}
+      </div>
+    </aside>
   );
 }

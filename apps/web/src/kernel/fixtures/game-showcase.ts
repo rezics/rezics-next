@@ -270,7 +270,7 @@ primary.statements['rezics:sameSetting'] = [gameStatement('rezics:sameSetting', 
 /** Dates belong to distinct authored release identities, never platform/language cross products. */
 const releaseSpecs = [
   {
-    name: 'Standard Edition',
+    name: 'Windows digital release',
     platform: 20,
     languages: ['en', 'ja'],
     date: gameDate('2023-10-12'),
@@ -279,7 +279,7 @@ const releaseSpecs = [
     format: 29,
   },
   {
-    name: 'North Quay Bundle',
+    name: 'Nintendo Switch game card',
     platform: 21,
     languages: ['en', 'ja', 'zh-Hant'],
     date: gameDate('2025-05-23'),
@@ -297,7 +297,7 @@ const releaseSpecs = [
     format: 29,
   },
   {
-    name: 'Deluxe Edition',
+    name: 'Windows digital reissue',
     platform: 20,
     languages: ['en', 'ja', 'zh-Hant'],
     date: gameDate('2025-02-20'),
@@ -390,11 +390,16 @@ export const gameReleases = releaseSpecs.map((spec, index) => {
 // Synthetic destinations belong to their individual holders. No work URL supplies a release download.
 primary.statements['rezics:gamePlayUrl'] = [
   gameStatement('rezics:gamePlayUrl', 'https://play.north-quay.example/harbour'),
+  gameStatement('rezics:gamePlayUrl', 'https://cloud.breakwater.example/harbour'),
+];
+primary.statements['rezics:gameStoreUrl'] = [
+  gameStatement('rezics:gameStoreUrl', 'https://store.north-quay.example/harbour'),
+  gameStatement('rezics:gameStoreUrl', 'https://shop.paper-lantern.example/harbour'),
 ];
 for (const [index, traditional, simplified] of [
-  [0, '標準版', '标准版'],
-  [3, '豪華版', '豪华版'],
-  [1, '北碼頭組合包', '北码头捆绑包'],
+  [0, 'Windows 數位發行', 'Windows 数字发行'],
+  [3, 'Windows 數位再版', 'Windows 数字再版'],
+  [1, 'Nintendo Switch 遊戲卡', 'Nintendo Switch 游戏卡'],
 ] as const) {
   const release = gameReleases[index]!;
   release.labels['zh-Hant'] = `港灣燈火 · ${traditional}`;

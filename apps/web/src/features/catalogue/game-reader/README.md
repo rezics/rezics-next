@@ -1,11 +1,12 @@
 # Game and visual novel works
 
-`GameWork` pairs artwork with the title, studio or author, rating, synopsis and tags. The type, platforms and
-first release date follow the tags. The play or download action and available player and wish-list counts
-remain above the tabs. A supplied cover fills the artwork space when
-there is no admitted gallery. On phones the title comes first, followed by the selected image and media chooser.
-The shared artwork inspector owns zoom, credits, suitability, retry and focus return. The route supplies the
-synopsis, tags, menu, library and rating controls and selects the body below this lead.
+`GameWork` places the title above a wide, shared image and video gallery. Its scrolling filmstrip selects
+the current item. The artwork inspector supports zoom, image navigation, credits, suitability, retry and focus
+return. Video playback requires a deliberate choice. Put the cover in the narrower column beside the gallery,
+or in the artwork space when the work has no gallery. Keep the studio, public score, short description, tags,
+form, platforms and first release date together. On phones the title precedes the gallery and summary.
+Library actions and public audience figures stay above the tabs. The common review section owns personal
+ratings and the invitation to write a review.
 
 The ordinary Subject overview admits Game and Visual Novel work identities through the current immutable Release.
 It reuses Game field grouping, selected ranks and released labels, preserving every selected statement's qualifiers,
@@ -55,13 +56,13 @@ the neutral Store label and their actual hosts. A matching structured channel ke
 the Store statement's source links. Standalone details and the release companion retain direct Store links.
 Play and Download stay separate from Buy.
 
-The first admitted Play or Download action appears with its destination host in the lead. Its adjacent popover
-keeps additional choices, sources and the external-site notice available. With no purchase control a Store may
-also supply this action. The exact release keeps its version and download choices together. Primary edition cards open the public release overview in the same locale
-and Realm. The explicit correction link keeps the signed-in release companion and its curated installation review.
-Both read only the release's own statements and show one unambiguous version when supplied.
-Each action displays its destination host
-and any distinct HTTPS source hosts from the same statement. When an action has multiple choices on one host,
+On the work, Contents presents Buy alongside Play and Download. The first admitted Play destination
+is the default. Its menu shows all play channels including that default, their hosts and sources. Download
+has a separate list. A work without a Contents destination keeps these actions in its overview body.
+An exact release keeps its own version and download choices together. A content option may link to the
+public release overview in the same locale and Realm. Correction retains the signed-in release companion
+and its curated installation review. Each release reads only its own statements.
+Show the destination host and any distinct HTTPS source hosts in the chooser. When an action has multiple choices on one host,
 show their paths. Number identical paths in reading order, keeping queries and fragments out of the label.
 No edition hydration, network probe, in-page execution, account grant or copy change occurs.
 
@@ -186,12 +187,16 @@ Game identities and media use a UUID namespace distinct from the other routed fi
 Original CC0 cover illustrations and their WebP variants live in `.storybook/media/`; no provider recording is claimed.
 All installed tabs remain reachable. Native references use the reserved `north-quay.example` catalogue address.
 
-The overview shows up to three edition cards. Each title leads to its exact REZICS release and the
-all-releases link opens the filterable `/editions` page. Explicit package selections match the current work,
-Context and admitted release. Show a package only when every included item is visible. An expansion relationship
-alone cannot imply inclusion. Without that selection, show admitted releases in native order, with their own
-platforms and artwork. The routed fixture supplies example contents and prices. The catalogue read supplies
-neither bundle prices nor checkout authority.
+The overview previews up to three content options and four add-ons. View all content opens `/contents`
+with every disclosed option, add-on and the original authored parts. Direct visits and local tabs share the
+matching overview's release window. Each option has its own identity and explicit membership. Require the
+current work and Context, all included items and any linked release to be disclosed. An expansion relationship
+alone cannot imply inclusion. Keep the item count with the description. Linked covers use the shared resource
+preview and an accessible name. Missing artwork falls back to a text link. The routed fixture supplies example
+packages and prices. The catalogue read supplies neither bundle prices nor checkout authority.
+
+The [long introduction](../../../../../../docs/subject-pages.md#long-introductions) follows the preview.
+A narrow sidebar repeats selected facts from Details and links to the full directories.
 
 The full Releases, Credits, Relations, Requirements and Details views retain their routes. In page tools the
 association inspector, release comparison and exact requirements links share the live release window.
@@ -230,8 +235,8 @@ Earlier checks do not establish acceptance of later promoted source; source comp
 
 [Game Work Page](../../../../src/stories/subjects/games/game-showcase.stories.tsx) exercises the ordinary subject,
 Gallery, Requirements and release routes with the original Harbour Lights fixture. The admitted screenshot chooser, per-image credit and independent edition actions use the same native projections
-for signed-in and signed-out visits. Eleven synthetic screenshots, six game releases, 58 related add-ons,
-eleven languages and 4,257 deterministic reviews exercise bounded previews and their full destinations.
+for signed-in and signed-out visits. Eleven synthetic screenshots, one external video, six game releases, 58 related add-ons,
+eleven languages, 4,257 ratings and 128 reviews exercise bounded previews and their full destinations.
 The PC requirements example covers minimum and recommended tiers. The Switch example exercises missing
 requirements. Short About, Sparse and Artwork Consent cover description, cover and permission fallbacks.
 
