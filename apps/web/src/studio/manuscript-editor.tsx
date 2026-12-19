@@ -6,6 +6,10 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
+import { previewBookAtlas } from '../books/reader/atlas';
+import { DocumentBody } from '../document-body';
+import { StudioDraftPreview } from './draft-preview';
+import { useAuthoringSelection } from './workbench-region';
 import { hostedBookHref } from '../books/reader/address';
 import { PreferredRichTextEditor } from '../editor/preferred-rich-text-editor';
 import { m } from '../paraglide/messages.js';
@@ -97,6 +101,11 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
   const id = useId();
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const { phase, saved, working, snapshot, error, review, dirty, uploading } = state;
+  const [preview, setPreview] = useState(false);
+  const writing = useRef<HTMLDivElement>(null);
+  const caret = useAuthoringSelection(writing, id);
+  const restore = useRef(false);
+  const previewPanel = useRef<HTMLDivElement>(null);
   const [history, setHistory] = useState(false);
   const [placementTitle, setPlacementTitle] = useState<string>();
   const labels = useMemo(() => workspaceEditorLabels(locale), [locale]);
@@ -171,7 +180,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
     if (state.copiedFrom) copyNotice.current?.focus();
   }, [state.copiedFrom]);
   useEffect(() => {
-    back.current?.focus();
+    (form.current?.querySelector<HTMLInputElement>('input') ?? back.current)?.focus();
   }, [visit]);
   useEffect(() => {
     if (phase === 'review') {
@@ -183,6 +192,35 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
     }
     if (phase === 'created' || phase === 'placed') completion.current?.focus();
   }, [phase]);
+  const hasBody = hasDocumentContent(working.body);
+  function saveStatus() {
+    if (busy) return null;
+    if (uploading) return m.studio_workspace_upload_pending({}, options);
+    if (snapshot === 'pending') return m.studio_workspace_snapshot_pending({}, options);
+    if (snapshot === 'invalid') return m.studio_workspace_snapshot_error({}, options);
+    if (!working.title.trim() || !hasBody) return copy.required;
+    if (!working.licence.trim()) return m.studio_native_metadata({}, options);
+    if (dirty) return m.studio_workspace_unsaved({}, options);
+    if (stale) return null;
+    return state.acknowledged && saved
+      ? m.studio_workspace_saved({}, options)
+      : m.studio_workspace_private_draft({}, options);
+  }
+  const canPreview = !busy && snapshot === 'ready' && !uploading && hasBody;
+  const previewing = preview && canPreview;
+  useLayoutEffect(() => {
+    if (previewing) previewPanel.current?.focus();
+    else if (preview) setPreview(false);
+    else if (restore.current) {
+      restore.current = false;
+      caret.restore();
+    }
+  }, [previewing, preview]);
+  function togglePreview() {
+    restore.current = previewing;
+    setHistory(false);
+    setPreview(!previewing);
+  }
   if (phase === 'ended') return <ManuscriptEnded locale={locale} />;
   const heading =
     selection.kind === 'create'
@@ -198,7 +236,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
   const recover = editable && !busy && dirty && stale && visit.isCurrent();
   const canReview = saved && !dirty && !uploading && !stale && !alreadyPinned && !done;
   const destination = state.created ?? owner;
-  const reviewLabel = opening ? copy.visibility : placement ? copy.reviewPin : m.studio_root_append_review({}, options);
+  const reviewLabel = opening ? copy.visibility : placement ? copy.reviewPin : copy.reviewAddition;
   return (
     <section data-slot="manuscript-editor" className="studio-stack mx-auto w-full max-w-3xl" aria-labelledby={id}>
       <div className="studio-section-heading">
@@ -242,7 +280,9 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
           </p>
           {state.created ? <h3>{state.created.item.title}</h3> : null}
           {state.placementRevision ? (
-            <p className="studio-help">{m.studio_draft_point_head({ revisionId: state.placementRevision }, options)}</p>
+            <NativeDisclosure label={m.studio_book_outline_heading({}, options)}>
+              {m.studio_draft_point_head({ revisionId: state.placementRevision }, options)}
+            </NativeDisclosure>
           ) : null}
           {state.placementRevision ? <p className="studio-help">{copy.reopen}</p> : null}
           {destination ? <BookLinks owner={destination} locale={locale} /> : null}
@@ -256,6 +296,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
           aria-labelledby={id}
           onSubmit={(event) => {
             event.preventDefault();
+            setPreview(false);
             void visit.save();
           }}
           onInvalidCapture={(event) => {
@@ -269,92 +310,119 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
               {!stale ? <ManuscriptVersions head={saved} source={state.copiedFrom} locale={locale} /> : null}
             </div>
           ) : null}
-          <p className="studio-help">{opening ? m.studio_workspace_private_help({}, options) : copy.saveHelp}</p>
-          <Field>
-            <FieldLabel htmlFor={id + '-title'}>
-              {opening ? copy.title : m.studio_workspace_title({}, options)}
-            </FieldLabel>
-            <Input
-              id={id + '-title'}
-              required
-              maxLength={512}
-              value={working.title}
-              disabled={busy}
-              aria-invalid={working.title.length > 0 && !validManuscriptTitle(working.title)}
-              onChange={(event) => visit.edit({ title: event.target.value })}
-            />
-            {working.title.length && !validManuscriptTitle(working.title) ? (
-              <p role="alert">{copy.titleLimit}</p>
-            ) : null}
-          </Field>
-          <PreferredRichTextEditor
-            {...atlasEditor}
-            className="studio-rich-text"
-            toolbar="auto"
-            lang={locale}
-            labels={labels}
-            label={opening ? m.studio_account_body({}, options) : copy.chapterText}
-            value={working.body}
-            disabled={busy}
-            renderImage={renderImage}
-            mediaVisitKey={imageSource?.revisionId}
-            {...imageUploads}
-            onUploadState={(value) => visit.uploadState(value !== 'ready')}
-            onSnapshotPending={() => visit.edit({}, 'pending')}
-            onSnapshotError={(raw) => visit.edit({}, 'invalid', raw)}
-            onChange={(body) => visit.edit({ body }, 'ready')}
-            onSave={() => form.current?.requestSubmit()}
-          />
-          <NativeDisclosure label={m.studio_native_metadata({}, options)}>
-            <div className="studio-stack">
-              <Field>
-                <FieldLabel htmlFor={id + '-licence'}>{m.own_drafts_licence({}, options)}</FieldLabel>
-                <Input
-                  id={id + '-licence'}
-                  required
-                  maxLength={128}
-                  value={working.licence}
-                  disabled={busy}
-                  onChange={(event) => visit.edit({ licence: event.target.value })}
-                />
-              </Field>
-              <Field aria-labelledby={id + '-subjects'}>
-                <FieldTitle id={id + '-subjects'}>{m.own_drafts_subjects({}, options)}</FieldTitle>
-                <ManuscriptSubjects
-                  key={imageSource?.revisionId ?? 'new'}
-                  subjectIds={working.subjectIds}
-                  locale={locale}
-                  current={visit.isCurrent}
-                  disabled={busy}
-                  onChange={(subjectIds) => {
-                    if (visit.snapshot().working.subjectIds === working.subjectIds) visit.edit({ subjectIds });
-                  }}
-                />
-              </Field>
+          <div className="studio-document-toolbar studio-manuscript-toolbar">
+            <div className="studio-action-row">
+              <Button
+                className="ui-control"
+                type="button"
+                variant="outline"
+                aria-controls={id + '-body'}
+                disabled={!canPreview}
+                onClick={togglePreview}
+              >
+                {previewing ? m.studio_workspace_write({}, options) : m.studio_workspace_preview({}, options)}
+              </Button>
+              <Button className="ui-control" type="submit" disabled={!visit.canSave()}>
+                {selection.kind === 'create' ? copy.create : m.studio_workspace_save({}, options)}
+              </Button>
             </div>
-          </NativeDisclosure>
-          <div className="studio-action-row">
-            <Button className="ui-control" type="submit" disabled={!visit.canSave()}>
-              {selection.kind === 'create' ? copy.create : m.studio_workspace_save({}, options)}
-            </Button>
             <p role="status" className="studio-help">
-              {uploading
-                ? m.studio_workspace_upload_pending({}, options)
-                : snapshot === 'pending'
-                  ? m.studio_workspace_snapshot_pending({}, options)
-                  : snapshot === 'invalid'
-                    ? m.studio_workspace_snapshot_error({}, options)
-                    : !working.title.trim() || !hasDocumentContent(working.body)
-                      ? copy.required
-                      : dirty
-                        ? m.studio_workspace_unsaved({}, options)
-                        : stale
-                          ? null
-                          : state.acknowledged && saved && !busy
-                            ? m.studio_workspace_saved({}, options)
-                            : m.studio_workspace_private_draft({}, options)}
+              {saveStatus()}
             </p>
           </div>
+          <div
+            id={id + '-body'}
+            ref={writing}
+            className="studio-stack"
+            hidden={previewing}
+            onBlurCapture={(event) => caret.remember(event.target)}
+          >
+            <Field>
+              <FieldLabel htmlFor={id + '-title'}>
+                {opening ? copy.title : m.studio_workspace_title({}, options)}
+              </FieldLabel>
+              <Input
+                id={id + '-title'}
+                required
+                maxLength={512}
+                value={working.title}
+                disabled={busy}
+                aria-invalid={working.title.length > 0 && !validManuscriptTitle(working.title)}
+                onChange={(event) => visit.edit({ title: event.target.value })}
+              />
+              {working.title.length && !validManuscriptTitle(working.title) ? (
+                <p role="alert">{copy.titleLimit}</p>
+              ) : null}
+            </Field>
+            <PreferredRichTextEditor
+              {...atlasEditor}
+              className="studio-rich-text"
+              toolbar="auto"
+              lang={locale}
+              labels={labels}
+              label={opening ? m.studio_account_body({}, options) : copy.chapterText}
+              value={working.body}
+              disabled={busy}
+              renderImage={renderImage}
+              mediaVisitKey={imageSource?.revisionId}
+              {...imageUploads}
+              onUploadState={(value) => visit.uploadState(value !== 'ready')}
+              onSnapshotPending={() => visit.edit({}, 'pending')}
+              onSnapshotError={(raw) => visit.edit({}, 'invalid', raw)}
+              onChange={(body) => visit.edit({ body }, 'ready')}
+              onSave={() => form.current?.requestSubmit()}
+            />
+            <NativeDisclosure label={m.studio_native_metadata({}, options)}>
+              <div className="studio-stack">
+                <Field>
+                  <FieldLabel htmlFor={id + '-licence'}>{m.own_drafts_licence({}, options)}</FieldLabel>
+                  <Input
+                    id={id + '-licence'}
+                    required
+                    maxLength={128}
+                    value={working.licence}
+                    disabled={busy}
+                    onChange={(event) => visit.edit({ licence: event.target.value })}
+                  />
+                </Field>
+                <Field aria-labelledby={id + '-subjects'}>
+                  <FieldTitle id={id + '-subjects'}>{m.own_drafts_subjects({}, options)}</FieldTitle>
+                  <ManuscriptSubjects
+                    key={imageSource?.revisionId ?? 'new'}
+                    subjectIds={working.subjectIds}
+                    locale={locale}
+                    current={visit.isCurrent}
+                    disabled={busy}
+                    onChange={(subjectIds) => {
+                      if (visit.snapshot().working.subjectIds === working.subjectIds) visit.edit({ subjectIds });
+                    }}
+                  />
+                </Field>
+              </div>
+            </NativeDisclosure>
+          </div>
+          {previewing ? (
+            <div
+              ref={previewPanel}
+              tabIndex={-1}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && !event.defaultPrevented) {
+                  event.preventDefault();
+                  togglePreview();
+                }
+              }}
+            >
+              <StudioDraftPreview heading="h3" title={working.title.trim() || heading} unsaved={dirty} locale={locale}>
+                <DocumentBody
+                  renderExtension={previewBookAtlas}
+                  document={working.body}
+                  renderImage={renderImage}
+                  locale={locale}
+                  visitKey={id}
+                />
+              </StudioDraftPreview>
+            </div>
+          ) : null}
           {recover ? <ManuscriptRecovery visit={visit} state={state} locale={locale} /> : null}
         </form>
       ) : null}
@@ -385,15 +453,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
       ) : null}
       {saved && !done && !review && phase !== 'failed-read' ? (
         <>
-          {!published && !alreadyPinned ? (
-            <p className="studio-help">{m.studio_book_history_version_value({ revision: saved.revisionId }, options)}</p>
-          ) : null}
-          {placement ? (
-            <div className="studio-stack">
-              <p>{m.studio_book_pinned_version({ revision: placement.target.revisionId }, options)}</p>
-              {!alreadyPinned ? <p role="status">{copy.olderPin}</p> : null}
-            </div>
-          ) : null}
+          {placement ? <p role="status">{alreadyPinned ? copy.pinned : copy.olderPin}</p> : null}
           <div className="studio-action-row">
             <Button
               className="ui-control"
@@ -401,13 +461,13 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
               variant="outline"
               disabled={busy}
               aria-expanded={history}
-              onClick={() => setHistory(!history)}
+              onClick={() => {
+                setPreview(false);
+                setHistory(!history);
+              }}
             >
               {history ? workbenchCopy[locale].closeHistory : m.studio_workspace_versions({}, options)}
             </Button>
-            {currentDocument && !placementDirty && visit.canCopyVersion() ? (
-              <ManuscriptPaste key={saved.revisionId} visit={visit} state={state} locale={locale} />
-            ) : null}
             {owner && ((opening && state.acknowledged) || stale) ? <BookLinks owner={owner} locale={locale} /> : null}
           </div>
           {opening && state.acknowledged ? <p className="studio-help">{copy.reopen}</p> : null}
@@ -443,17 +503,22 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
           {canReview ? (
             <div className="studio-stack border-t pt-3">
               {!opening ? (
-                <Field>
-                  <FieldLabel htmlFor={id + '-placement'}>{m.studio_book_placement_title({}, options)}</FieldLabel>
-                  <Input
-                    id={id + '-placement'}
-                    value={title}
-                    maxLength={512}
-                    disabled={busy}
-                    onChange={(event) => setPlacementTitle(event.target.value)}
-                  />
-                  <p className="studio-help">{m.studio_root_append_title_help({}, options)}</p>
-                </Field>
+                <NativeDisclosure label={m.studio_book_placement_title({}, options)}>
+                  <Field>
+                    <FieldLabel htmlFor={id + '-placement'}>{m.studio_book_placement_title({}, options)}</FieldLabel>
+                    <Input
+                      id={id + '-placement'}
+                      value={title}
+                      maxLength={512}
+                      disabled={busy}
+                      onChange={(event) => setPlacementTitle(event.target.value)}
+                    />
+                    <p className="studio-help">{m.studio_root_append_title_help({}, options)}</p>
+                  </Field>
+                </NativeDisclosure>
+              ) : null}
+              {!opening && placementDirty ? (
+                <p className="studio-help">{validManuscriptTitle(title) ? title : copy.titleLimit}</p>
               ) : null}
               <Button
                 className="ui-control"
@@ -462,6 +527,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
                 disabled={busy || (!opening && !validManuscriptTitle(title))}
                 ref={reviewButton}
                 onClick={() => {
+                  setPreview(false);
                   if (selection.kind === 'opening') setHistory(false);
                   void visit.review(title);
                 }}
@@ -470,20 +536,31 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
               </Button>
             </div>
           ) : null}
-          {currentDocument && owner && !placement && snapshot === 'ready' ? (
-            <a
-              className="ui-control inline-flex w-fit items-center text-sm text-destructive underline underline-offset-4"
-              href={localizeHref(
-                `${hostedOwnerBookHref(owner.item, owner.viewer)}&eraseDocument=${saved.documentId}&eraseRevision=${saved.revisionId}`,
-                options,
-              )}
-              onClick={(event) => {
-                if (!visit.isCurrent() || visit.snapshot() !== state) event.preventDefault();
-              }}
-            >
-              {opening ? m.arc_erase_book_review({}, options) : m.arc_erase_chapter_review({}, options)}
-            </a>
-          ) : null}
+          <NativeDisclosure label={workbenchCopy[locale].draftActions}>
+            <div className="studio-stack">
+              <p>{m.studio_book_history_version_value({ revision: saved.revisionId }, options)}</p>
+              {placement ? (
+                <p>{m.studio_book_pinned_version({ revision: placement.target.revisionId }, options)}</p>
+              ) : null}
+              {currentDocument && !placementDirty && visit.canCopyVersion() ? (
+                <ManuscriptPaste key={saved.revisionId} visit={visit} state={state} locale={locale} />
+              ) : null}
+              {currentDocument && owner && !placement && snapshot === 'ready' ? (
+                <a
+                  className="ui-control inline-flex w-fit items-center text-sm text-destructive underline underline-offset-4"
+                  href={localizeHref(
+                    `${hostedOwnerBookHref(owner.item, owner.viewer)}&eraseDocument=${saved.documentId}&eraseRevision=${saved.revisionId}`,
+                    options,
+                  )}
+                  onClick={(event) => {
+                    if (!visit.isCurrent() || visit.snapshot() !== state) event.preventDefault();
+                  }}
+                >
+                  {opening ? m.arc_erase_book_review({}, options) : m.arc_erase_chapter_review({}, options)}
+                </a>
+              ) : null}
+            </div>
+          </NativeDisclosure>
         </>
       ) : null}
       {review ? (
@@ -493,19 +570,22 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
             <p>{review.visibility === 'published' ? copy.publishHelp : copy.withdrawHelp}</p>
           ) : (
             <>
-              <p>
-                {review.kind === 'append'
-                  ? m.studio_root_append_intent({ title: review.title, revisionId: review.expectedRevisionId }, options)
-                  : m.studio_point_update_selected({ title: review.title }, options)}
-              </p>
-              {placement ? (
-                <dl className="grid min-w-0 gap-1 wrap-anywhere text-sm">
-                  <dt>{m.studio_draft_point_occurrence({}, options)}</dt>
-                  <dd>{review.occurrenceId}</dd>
-                  <dt>{m.studio_book_history_pinned({}, options)}</dt>
-                  <dd>{placement.target.revisionId}</dd>
-                </dl>
-              ) : null}
+              {review.kind === 'append' ? (
+                <p>{copy.appendEnd} · <strong>{review.title}</strong></p>
+              ) : (
+                <p>{m.studio_point_update_selected({ title: review.title }, options)}</p>
+              )}
+              <NativeDisclosure label={m.studio_book_outline_heading({}, options)}>
+                <p>{m.studio_draft_point_head({ revisionId: review.expectedRevisionId }, options)}</p>
+                {placement ? (
+                  <dl className="grid min-w-0 gap-1 wrap-anywhere text-sm">
+                    <dt>{m.studio_draft_point_occurrence({}, options)}</dt>
+                    <dd>{review.occurrenceId}</dd>
+                    <dt>{m.studio_book_history_pinned({}, options)}</dt>
+                    <dd>{placement.target.revisionId}</dd>
+                  </dl>
+                ) : null}
+              </NativeDisclosure>
               <p className="studio-help">{copy.pinHelp}</p>
             </>
           )}

@@ -15,8 +15,9 @@ const en = {
   chapterText: 'Chapter text',
   chapters: 'Chapter drafts',
   close: 'Close editor',
-  saveHelp:
-    'Saving keeps your draft private. Choose a saved version for the outline, then review a release separately.',
+  reviewAddition: 'Review addition to outline',
+  appendEnd: 'Add a new chapter at the end of the table of contents',
+  pinned: 'The outline uses this saved version.',
   listHelp:
     'All saved chapters appear here, including drafts you haven’t added to the outline. To update an existing pin, edit the chapter from the outline.',
   visibility: 'Review visibility',
@@ -52,7 +53,9 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     chapterText: '章節正文',
     chapters: '章節草稿',
     close: '關閉編輯器',
-    saveHelp: '儲存後，草稿仍為私人內容。請選擇已儲存的版本放入大綱，再另行審閱發行內容。',
+    reviewAddition: '檢視要加入目錄的章節',
+    appendEnd: '在目錄末尾新增章節',
+    pinned: '目錄使用的是這個已儲存版本。',
     listHelp: '這裡列出所有已儲存的章節，包括尚未加入大綱的草稿。若要更新已選定的版本，請從大綱編輯該章節。',
     visibility: '檢視公開設定',
     published: '開篇已公開。請先撤下，再進行編輯。',
@@ -82,7 +85,9 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     chapterText: '章节正文',
     chapters: '章节草稿',
     close: '关闭编辑器',
-    saveHelp: '保存后，草稿仍为私人内容。请选择已保存的版本加入大纲，再单独审核发行内容。',
+    reviewAddition: '核对要加入目录的章节',
+    appendEnd: '在目录末尾新增章节',
+    pinned: '目录采用的是这个已保存版本。',
     listHelp: '这里列出所有已保存的章节，包括尚未加入大纲的草稿。要更新已选定的版本，请从大纲编辑该章节。',
     visibility: '查看公开设置',
     published: '开篇已公开。请先撤下，再进行编辑。',
@@ -112,7 +117,9 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     chapterText: '章の本文',
     chapters: '章の下書き',
     close: 'エディターを閉じる',
-    saveHelp: '下書きは非公開で保存されます。保存した版を目次に指定し、公開する版は別途確認してください。',
+    reviewAddition: '目次への追加を確認',
+    appendEnd: '目次の末尾に章を追加',
+    pinned: '目次ではこの保存済みの版を使っています。',
     listHelp:
       '目次に追加していない下書きも含め、保存したすべての章が表示されます。指定済みの版を変更するには目次から章を編集してください。',
     visibility: '公開範囲を確認',
@@ -144,7 +151,9 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     chapterText: '장 본문',
     chapters: '장 초안',
     close: '편집기 닫기',
-    saveHelp: '초안은 비공개로 저장됩니다. 저장한 버전을 목차에 지정하고 출간할 버전은 별도로 검토하세요.',
+    reviewAddition: '목차에 추가할 장 검토',
+    appendEnd: '목차 끝에 새 장 추가',
+    pinned: '목차에서 이 저장된 버전을 사용하고 있습니다.',
     listHelp:
       '목차에 추가하지 않은 초안을 포함해 저장된 모든 장이 표시됩니다. 지정된 버전을 바꾸려면 목차에서 장을 편집하세요.',
     visibility: '공개 설정 검토',
@@ -177,8 +186,9 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     chapterText: 'Kapiteltext',
     chapters: 'Kapitelentwürfe',
     close: 'Editor schließen',
-    saveHelp:
-      'Gespeicherte Entwürfe bleiben privat. Wähle eine Fassung für die Gliederung und prüfe die Veröffentlichung separat.',
+    reviewAddition: 'Ergänzung des Inhaltsverzeichnisses prüfen',
+    appendEnd: 'Neues Kapitel am Ende des Inhaltsverzeichnisses hinzufügen',
+    pinned: 'Das Inhaltsverzeichnis verwendet diese gespeicherte Fassung.',
     listHelp:
       'Hier stehen alle gespeicherten Kapitel, auch Entwürfe außerhalb der Gliederung. Um eine festgelegte Fassung zu ändern, bearbeite das Kapitel in der Gliederung.',
     visibility: 'Sichtbarkeit prüfen',
@@ -212,8 +222,9 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     chapterText: 'Texte du chapitre',
     chapters: 'Brouillons de chapitres',
     close: 'Fermer l’éditeur',
-    saveHelp:
-      'Les brouillons enregistrés restent privés. Choisissez une version pour le plan, puis vérifiez la publication séparément.',
+    reviewAddition: 'Vérifier l’ajout au sommaire',
+    appendEnd: 'Ajouter un chapitre à la fin du sommaire',
+    pinned: 'Le sommaire utilise cette version enregistrée.',
     listHelp:
       'Tous les chapitres enregistrés figurent ici, y compris ceux qui ne sont pas dans le plan. Pour changer une version épinglée, modifiez le chapitre depuis le plan.',
     visibility: 'Vérifier la visibilité',
@@ -246,8 +257,9 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     chapterText: 'Texto del capítulo',
     chapters: 'Borradores de capítulos',
     close: 'Cerrar editor',
-    saveHelp:
-      'Los borradores guardados siguen siendo privados. Elige una versión para el índice y revisa la publicación por separado.',
+    reviewAddition: 'Revisar incorporación al índice',
+    appendEnd: 'Añadir un capítulo al final del índice',
+    pinned: 'El índice usa esta versión guardada.',
     listHelp:
       'Aquí están todos los capítulos guardados, incluidos los que aún no están en el índice. Para cambiar una versión fijada, edita el capítulo desde el índice.',
     visibility: 'Revisar visibilidad',
