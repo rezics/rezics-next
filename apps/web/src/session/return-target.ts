@@ -28,6 +28,8 @@ export function websiteSignUpHref(destination: string): string {
 }
 
 export function accountSwitchReturnTarget(destination: string | null, origin: string): string {
+  // The code stays out of the URL. Only the empty pairing form can reopen after switching.
+  if (destination === '/auth/vault') return destination;
   // The recovery check screens the route. The switch also preserves its query and fragment.
   return safeRecoveryReturn(destination, origin) ? returnTarget(destination, origin) : '/';
 }

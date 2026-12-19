@@ -1,3 +1,4 @@
+import { trustedAuthUrl } from '../settings/account-safety-links';
 import { prepareSession, requestCsrfToken, sessionSubject } from './request';
 import type { SessionEnv } from './client';
 import { websiteSignInHref } from './return-target';
@@ -7,46 +8,37 @@ export async function vaultPairing(request: Request, env: Partial<SessionEnv>) {
   const { VAULT_ORIGIN, VAULT_PAIRING_SECRET } = env;
   if (!VAULT_ORIGIN || !VAULT_PAIRING_SECRET || VAULT_PAIRING_SECRET.length < 43)
     return new Response(null, { status: 404 });
-  const target = new URL(VAULT_ORIGIN);
-  if (
-    target.origin !== VAULT_ORIGIN ||
-    (target.protocol !== 'https:' && !['127.0.0.1', 'localhost'].includes(target.hostname))
-  )
-    return new Response(null, { status: 503 });
+  const target = trustedAuthUrl(VAULT_ORIGIN);
+  if (!target || target.origin !== VAULT_ORIGIN) return new Response(null, { status: 503 });
   if (!['GET', 'POST'].includes(request.method)) return new Response(null, { status: 405 });
   await prepareSession(request, env);
   const account = sessionSubject(request),
     csrf = requestCsrfToken(request);
   if (!account || !csrf)
     return new Response(null, { status: 303, headers: { location: websiteSignInHref('/auth/vault') } });
-  const page = (body: string, status = 200) =>
-    new Response(
-      '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect REZICS Vault</title><main><h1>Connect REZICS Vault</h1>' +
-        body +
-        '</main></html>',
-      {
-        status,
-        headers: {
-          'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'no-store',
-          'Referrer-Policy': 'no-referrer',
-          'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
-        },
-      },
-    );
-  if (request.method === 'GET')
-    return page(`<p>Pair a device with your signed-in REZICS account. Only enter a code displayed by your own Vault app. Never approve a code someone sent you.</p>
-    <form method="post"><input type="hidden" name="csrf_token" value="${csrf}"><label>Device code <input required name="code" maxlength="12" autocomplete="off" pattern="[A-Fa-f0-9]{12}"></label> <button>Approve device</button></form>`);
-  const code = (await request.formData()).get('code');
-  if (typeof code !== 'string' || !/^[a-f0-9]{12}$/i.test(code)) return page('<p>Invalid pairing code.</p>', 400);
-  const response = await fetch(new URL('/v1/login/approve', target), {
-    method: 'POST',
-    redirect: 'error',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + VAULT_PAIRING_SECRET },
-    body: JSON.stringify({ code: code.toUpperCase(), account }),
-    signal: AbortSignal.timeout(6000),
-  });
-  return response.ok
-    ? page('<p>Device approved. Return to Vault to unlock your data.</p>')
-    : page('<p>This code is invalid or has expired. Start again in Vault.</p>', 400);
+  const { pairingPage } = await import('./vault-page');
+  const page = (status?: number, error?: string) =>
+    pairingPage({ account, csrf, origin: target.origin, status, error });
+  if (request.method === 'GET') return page();
+  const values = (await request.formData()).getAll('code');
+  const raw = values.length === 1 ? values[0] : undefined;
+  if (typeof raw !== 'string' || raw.length > 32 || !/^[a-fA-F0-9 -]+$/.test(raw))
+    return page(400, 'Enter the 12 characters shown in Vault.');
+  const code = raw.replace(/[ -]/g, '').toUpperCase();
+  if (code.length !== 12) return page(400, 'Enter the 12 characters shown in Vault.');
+  try {
+    const response = await fetch(new URL('/v1/login/approve', target), {
+      method: 'POST',
+      redirect: 'error',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + VAULT_PAIRING_SECRET },
+      body: JSON.stringify({ code, account }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (response.ok && ((await response.json()) as { approved?: boolean })?.approved === true) return page(200);
+    if (response.status === 403 || response.status === 410)
+      return page(400, 'Check the code in Vault. If it expired or was already used, request a new code.');
+  } catch {
+    // The server may have accepted the code before its reply was interrupted.
+  }
+  return page(503, 'Could not confirm approval. Check Vault first, then retry if it is still waiting.');
 }

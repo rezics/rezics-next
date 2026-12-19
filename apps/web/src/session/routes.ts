@@ -306,9 +306,9 @@ export async function authRequest(
   let response: Response;
   try {
     if (!configured(env)) throw dependencyUnavailable(503);
-    if (path === '/auth/vault') return await vaultPairing(request, env);
     const method = path === '/auth/sign-out' || path === nativeHandoffCompletePath ? 'POST' : 'GET';
-    if (request.method !== method) {
+    if (path === '/auth/vault') response = await vaultPairing(request, env);
+    else if (request.method !== method) {
       response = problemResponse(problem(405, 'invalid_request', 'Invalid Request'), { allow: method });
     } else if (path === '/auth/sign-in') response = await signIn(request, env);
     else if (path === '/auth/callback') response = await callback(request, env);
