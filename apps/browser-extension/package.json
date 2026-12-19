@@ -5,6 +5,8 @@
   "version": "0.1.0",
   "license": "AGPL-3.0-only",
   "scripts": {
+    "storybook": "bun ../web/scripts/storybook-dev.ts --browser --port 6011",
+    "build-storybook": "storybook build --output-dir .temp/storybook-static",
     "build": "vite build",
     "typecheck": "bun check --no-script -p tsconfig.json",
     "check": "oxfmt --check . && bun check --no-script -p tsconfig.json && bun test"
@@ -21,11 +23,16 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@storybook/addon-a11y": "11.0.7",
+    "@storybook/addon-docs": "11.0.7",
+    "@storybook/addon-mcp": "11.0.7",
+    "@storybook/react-vite": "11.0.7",
     "@tailwindcss/vite": "4.3.5",
     "@types/bun": "1.5.0",
     "@types/chrome": "0.3.10",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "storybook": "11.0.7",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
     "vite": "8.4.4"

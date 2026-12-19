@@ -5,6 +5,10 @@ the bundled catalogue or exchange a single UTF-8 `.user.js` file. The toolbar op
 Local use needs no account. **Community** can search public REZICS releases on request.
 Scripts never downloads or upgrades script code automatically.
 
+Review the manager, permission changes and in-page SDK controls in the shared
+[Browser Extensions Storybook](../browser-extension/README.md#storybook). The
+[stories](src/stories/) model installation in memory and keep script source inert.
+
 ## Scope and cost
 
 - The catalogue contains the bundled examples and up to 48 saved releases. A file is at most 64 KiB,

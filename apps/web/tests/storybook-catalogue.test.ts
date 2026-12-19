@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { loadCsf } from 'storybook/internal/csf-tools';
+import { catalogueSources } from '../.storybook/catalogues.ts';
 import en from '../messages/en.json';
 import { observeStorybook, settle } from '../scripts/screenshots.ts';
 import { webStoryViewports, type StoryViewport } from '../scripts/storybook-viewports.ts';
@@ -12,11 +13,13 @@ const output = resolve(root, 'apps/web/storybook-static');
 
 type Entry = { id: string; title: string; name: string; type: 'story' | 'docs'; importPath: string; tags: string[] };
 type Index = Record<string, Entry>;
+let indexes: Record<(typeof catalogueSources)[number]['id'], Index>;
 let web: Index;
 let ui: Index;
 let launcher: Index;
 let vault: Index;
 let account: Index;
+let extensions: Index;
 let browser: Browser;
 let server: ReturnType<typeof Bun.serve>;
 
@@ -31,11 +34,10 @@ beforeAll(async () => {
     stderr: 'inherit',
   });
   expect(build.exitCode).toBe(0);
-  web = readIndex('index.json');
-  ui = readIndex('ui/index.json');
-  launcher = readIndex('launcher/index.json');
-  vault = readIndex('vault/index.json');
-  account = readIndex('account/index.json');
+  indexes = Object.fromEntries(
+    catalogueSources.map(({ id }) => [id, readIndex(id === 'web' ? 'index.json' : `${id}/index.json`)]),
+  ) as typeof indexes;
+  ({ web, ui, launcher, vault, account, browser: extensions } = indexes);
   browser = await chromium.launch({ headless: true });
   server = Bun.serve({
     hostname: '127.0.0.1',
@@ -94,17 +96,13 @@ function visibleStories(index: Index) {
 
 describe('Storybook catalogue', () => {
   test('publishes only the public trees with every authored outcome and its admission tags', () => {
-    for (const child of ['ui', 'launcher', 'vault', 'account'])
-      expect(existsSync(resolve(output, child, 'index.html')), child).toBe(true);
     const files = new Bun.Glob('**/{*.stories.tsx,*.mdx}');
-    for (const { index, directory, sources } of [
-      { index: web, directory: 'apps/web', sources: ['apps/web/src'] },
-      { index: account, directory: 'apps/auth', sources: ['apps/auth/src'] },
-      { index: ui, directory: 'packages/ui', sources: ['packages/ui/src', 'packages/editor/src'] },
-      { index: launcher, directory: 'apps/launcher', sources: ['apps/launcher/src'] },
-      { index: vault, directory: 'apps/vault', sources: ['apps/vault/src'] },
-    ]) {
-      const authored = sources.flatMap((source) => [...files.scanSync({ cwd: resolve(root, source), absolute: true })]);
+    for (const { id, workspace: directory, sources } of catalogueSources) {
+      const index = indexes[id];
+      expect(existsSync(resolve(output, id === 'web' ? '.' : id, 'index.html')), id).toBe(true);
+      const authored = sources.flatMap((source) => [
+        ...files.scanSync({ cwd: resolve(root, source, 'src'), absolute: true }),
+      ]);
       const entries = Object.values(index);
       const owners = new Set(entries.map((entry) => resolve(root, directory, entry.importPath)));
       expect([...owners].sort(), directory).toEqual(authored.sort());
@@ -174,7 +172,7 @@ describe('Storybook catalogue', () => {
     // Phone can also refer to a credential device. Match sizes on the outcome, not the product area.
     const sizeAlias = /(?:^|[-\s])(?:phone|desktop|tablet|mobile|narrow)(?:[-\s]?\d{3,4}(?:px)?)?$/i;
     const width = /^\d{3,4}(?:px)?$|(?:^|[-\s])\d{3,4}px(?:$|[-\s])/i;
-    for (const entry of [web, ui, launcher, vault, account].flatMap((index) => Object.values(index))) {
+    for (const entry of Object.values(indexes).flatMap((index) => Object.values(index))) {
       const outcome = entry.id.split('--').at(-1)!;
       for (const label of [outcome, entry.name]) {
         expect(label, entry.id).not.toMatch(sizeAlias);
@@ -213,6 +211,7 @@ describe('Storybook catalogue', () => {
     expect(first.get('Zones/Encyclopedia/The Siltglass Meridian')?.id).toBe('zones-work-encyclopedia--home');
     expect(visibleStories(launcher)[0]?.id).toBe('library-installed-games--returning-player');
     expect(visibleStories(account)[0]?.id).toBe('account-site-home--signed-in');
+    expect(visibleStories(extensions)[0]?.id).toBe('connect-side-panel--saved-conversations');
     expect(visibleStories(vault)[0]?.id).toBe('everyday--studio-accounts');
     for (const [title, entry] of first) {
       if (/^Zones\/(Discovery|Encyclopedia)\//.test(title)) expect(entry.name, title).toBe('Home');
@@ -272,9 +271,9 @@ describe('Storybook catalogue', () => {
       for (const { path, target } of links) {
         expect(target, path).toBe('_parent');
         const [, type, id] = path.split('/');
-        const children: Record<string, Index> = { ui, launcher, vault, account };
         const prefix = id!.indexOf('_');
-        const entry = prefix < 0 ? web[id!] : children[id!.slice(0, prefix)]?.[id!.slice(prefix + 1)];
+        const catalogue = prefix < 0 ? web : indexes[id!.slice(0, prefix) as keyof typeof indexes];
+        const entry = catalogue?.[id!.slice(prefix + 1)];
         expect(entry?.type, path).toBe(type);
         expect(entry?.tags, path).toContain('dev');
       }
@@ -293,6 +292,10 @@ describe('Storybook catalogue', () => {
         '/story/launcher_hosts-launcher-package-install-review--changes-ready',
         '/docs/account_overview--docs',
         '/story/account_account-site-home--signed-in',
+        '/docs/browser_overview--docs',
+        '/story/browser_connect-side-panel--saved-conversations',
+        '/story/browser_scripts-manager--catalogue',
+        '/story/browser_website-integration-web-clipper--wikipedia-passage',
         '/docs/vault_overview--docs',
         '/story/vault_everyday--studio-accounts',
         '/story/vault_sync--two-conflicting-edits',

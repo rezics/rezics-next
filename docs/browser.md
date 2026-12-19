@@ -5,6 +5,9 @@
 [Vault](vault.md) keeps separate storage, grants, runtime and credentials. These Chromium clients
 do not share account authority. [Goal and acceptance](goals/browser.md)
 
+Explore the [Browser Extensions Storybook](../apps/browser-extension/README.md#storybook) with
+sample conversations, web pages and scripts before installing either client. No account is required.
+
 ## Install
 
 Use Chrome 138 or newer. From the repository root run the following commands.

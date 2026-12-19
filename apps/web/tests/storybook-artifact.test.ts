@@ -62,6 +62,9 @@ test.each([
   'apps/auth/.storybook/main.ts',
   'apps/auth/src/stories/account/account-site/account-home.stories.tsx',
   'apps/auth/messages/en.json',
+  'apps/browser-extension/.storybook/main.ts',
+  'apps/browser-scripts/src/scripts-manager.tsx',
+  'apps/browser-scripts/examples/quotation.user.js',
   'scripts/storybook/toolbar.ts',
   'apps/web/scripts/storybook-publication.ts',
   'apps/web/scripts/storybook-metadata.ts',
@@ -95,6 +98,7 @@ test.each([
       input.startsWith('apps/launcher/') ||
       input.startsWith('apps/vault/') ||
       input.startsWith('apps/auth/') ||
+      input.startsWith('apps/browser-') ||
       input.endsWith('storybook-publication.ts') ||
       input.endsWith('storybook-metadata.ts')
     )

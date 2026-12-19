@@ -1,0 +1,98 @@
+import { useLayoutEffect, useMemo, useState, type MouseEvent } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import mark from '../../../web/public/favicon.svg?url';
+import { Connect, type ConnectProps, type Intent } from '../connect';
+import { CaptureProvider, type CaptureServices } from '../capture/services';
+import { ConversationProvider, type ConversationServices } from '../conversation-services';
+import { createCapture } from './capture/runtime';
+import { createConversations } from './conversations/runtime';
+import { useRecord } from './record';
+
+type Props = Pick<ConnectProps, 'workspace' | 'section' | 'library' | 'capture'> & {
+  captureServices?: CaptureServices;
+  conversations?: ConversationServices;
+  pending?: Intent['action'];
+};
+
+function idle() {}
+
+function Workspace({ device, id, close }: { device: ConversationServices; id?: string; close: () => void }) {
+  const [services] = useState(() => ({
+    ...device,
+    takeSavedId() {
+      const requested = id;
+      id = undefined;
+      return requested;
+    },
+  }));
+  useLayoutEffect(() => {
+    const position = window.scrollY;
+    window.scrollTo(0, 0);
+    return () => window.scrollTo(0, position);
+  }, []);
+  return (
+    <ConversationProvider value={services}>
+      <div className="demo-workspace">
+        <Button variant="outline" size="sm" onClick={close} autoFocus>
+          <ArrowLeft /> Back to side panel
+        </Button>
+      </div>
+      <Connect workspace mark={mark} openWorkspace={idle} />
+    </ConversationProvider>
+  );
+}
+
+/** Share saved records across two views without copying temporary imports into the workspace. */
+export function ConnectStory({ captureServices, conversations, pending, ...props }: Props) {
+  const record = useRecord();
+  const device = useMemo(() => conversations ?? createConversations(record), [conversations, record]);
+  const tab = useMemo(() => captureServices ?? createCapture(record), [captureServices, record]);
+  const [workspace, show] = useState<{ id?: string; from: Element | null }>();
+  const subscribe = useMemo<ConnectProps['subscribe']>(() => {
+    if (!pending) return;
+    return (receive) => {
+      receive({ tabId: 1, action: pending, time: 1 });
+      return idle;
+    };
+  }, [pending]);
+
+  function openSaved(event: MouseEvent) {
+    const link = event.target instanceof Element ? event.target.closest('a') : null;
+    const id = /^\.\/index\.html\?workspace#saved=([a-f0-9]{64})$/.exec(link?.getAttribute('href') ?? '')?.[1];
+    if (!id) return;
+    event.preventDefault();
+    show({ id, from: link });
+  }
+
+  return (
+    <ConversationProvider value={device}>
+      <CaptureProvider value={tab}>
+        <div
+          className={props.workspace ? undefined : 'demo-side-panel'}
+          hidden={!!workspace}
+          onClick={openSaved}
+          onAuxClick={openSaved}
+        >
+          <Connect
+            {...props}
+            mark={mark}
+            openWorkspace={() => show({ from: document.activeElement })}
+            subscribe={subscribe}
+          />
+        </div>
+        {workspace && (
+          <Workspace
+            device={device}
+            id={workspace.id}
+            close={() => {
+              show(undefined);
+              const origin = workspace.from;
+              if (origin instanceof HTMLElement) requestAnimationFrame(() => origin.focus());
+            }}
+          />
+        )}
+      </CaptureProvider>
+    </ConversationProvider>
+  );
+}

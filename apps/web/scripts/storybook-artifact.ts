@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { childCatalogues, staticCatalogueUrls } from '../.storybook/catalogues.ts';
+import { catalogueSources, childCatalogues, staticCatalogueUrls } from '../.storybook/catalogues.ts';
 
 const artifactSchema = 1;
 const artifactLimit = 2;
@@ -200,7 +200,12 @@ export async function readStorybookArtifactIdentity(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): Promise<string> {
   const files = new Map<string, Uint8Array>();
-  const childApps = mode === 'full' ? childCatalogues.filter(({ workspace }) => workspace.startsWith('apps/')) : [];
+  const childApps =
+    mode === 'full'
+      ? catalogueSources
+          .flatMap(({ sources }) => [...sources])
+          .filter((workspace) => workspace !== 'apps/web' && workspace.startsWith('apps/'))
+      : [];
   for (const path of [
     'package.json',
     'bun.lock',
@@ -210,8 +215,8 @@ export async function readStorybookArtifactIdentity(
     'apps/web/public',
     'fixtures/literature',
     'scripts/storybook',
-    ...childApps.flatMap(({ workspace }) => [`${workspace}/src`, `${workspace}/.storybook`]),
-    ...(mode === 'full' ? ['apps/launcher/assets'] : []),
+    ...childApps.flatMap((workspace) => [`${workspace}/src`, `${workspace}/.storybook`]),
+    ...(mode === 'full' ? ['apps/launcher/assets', 'apps/browser-scripts/examples'] : []),
   ]) {
     const absolute = join(root, path);
     if (path.includes('/')) await collectTree(root, absolute, files);
@@ -225,7 +230,7 @@ export async function readStorybookArtifactIdentity(
   }
 
   const manifests: string[] = [];
-  for (const workspace of ['apps/web', ...childApps.map(({ workspace }) => workspace)]) {
+  for (const workspace of ['apps/web', ...childApps]) {
     await collectRootConfig(root, join(root, workspace), files);
     manifests.push(`${workspace}/package.json`);
     if (workspace !== 'apps/web' && workspace !== 'apps/auth') continue;

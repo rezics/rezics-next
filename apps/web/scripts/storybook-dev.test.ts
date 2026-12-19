@@ -14,6 +14,7 @@ const roots = {
   launcher: '/work/apps/launcher',
   vault: '/work/apps/vault',
   account: '/work/apps/auth',
+  browser: '/work/apps/browser-extension',
 };
 
 test('interrupted Web preparation settles an ignored TERM and its descendant before returning', async () => {
@@ -105,14 +106,17 @@ test('starts Web Storybook on the requested port and a loopback host', () => {
   });
 });
 
-test.each(['ui', 'launcher', 'vault', 'account'] as const)('runs the %s catalogue from its own workspace', (name) => {
-  expect(storybookLaunchPlan([`--${name}`, '--host', '::1', '--port', '16498'], {}, roots)).toEqual({
-    kind: 'storybook',
-    command: 'storybook',
-    cwd: roots[name],
-    args: ['dev', '--config-dir', '.storybook', '--host', '::1', '--port', '16498'],
-  });
-});
+test.each(['ui', 'launcher', 'vault', 'account', 'browser'] as const)(
+  'runs the %s catalogue from its own workspace',
+  (name) => {
+    expect(storybookLaunchPlan([`--${name}`, '--host', '::1', '--port', '16498'], {}, roots)).toEqual({
+      kind: 'storybook',
+      command: 'storybook',
+      cwd: roots[name],
+      args: ['dev', '--config-dir', '.storybook', '--host', '::1', '--port', '16498'],
+    });
+  },
+);
 
 test('preserves finite Web Vite execution and rejects its entry outside test runtime', () => {
   expect(storybookLaunchPlan(['--web', '--port', '5000'], { REZICS_TEST_RUNTIME: '1' }, roots)).toEqual({

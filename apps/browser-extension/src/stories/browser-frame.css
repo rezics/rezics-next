@@ -1,0 +1,86 @@
+.example-browser {
+  container-type: inline-size;
+}
+.example-chrome {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 16px;
+  background: var(--demo-paper);
+  border-bottom: 1px solid var(--demo-rule);
+}
+.example-address {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  background: var(--demo-face);
+  border-radius: 18px;
+  color: var(--demo-muted);
+  font-size: 13px;
+}
+.example-address,
+.example-content > * {
+  min-width: 0;
+}
+.example-address svg {
+  flex: none;
+}
+.example-address span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.example-address strong {
+  color: var(--demo-ink);
+  font-weight: 650;
+}
+.example-site {
+  position: relative;
+  isolation: isolate;
+  overflow: auto;
+  min-height: calc(100dvh - 52px);
+  background: var(--demo-face);
+}
+.example-content[data-paired='true'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 32cqi, 480px);
+}
+.example-content[data-paired='true'] .example-site {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+}
+.example-panel {
+  border-inline-start: 1px solid var(--demo-rule);
+}
+@container (width < 760px) {
+  .example-content[data-paired='true'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .example-content[data-paired='true'] .example-site {
+    position: relative;
+    min-height: 0;
+    height: clamp(14rem, 36dvh, 24rem);
+    border-bottom: 1px solid var(--demo-rule);
+  }
+  .example-panel {
+    border-inline-start: 0;
+  }
+}
+
+/* Expanding a conversation opens a workspace across the whole preview. */
+.example-browser:has(.demo-workspace) {
+  .example-chrome,
+  .example-site {
+    display: none;
+  }
+  .example-content {
+    display: block;
+  }
+  .example-panel {
+    border: 0;
+  }
+}

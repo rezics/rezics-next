@@ -5,6 +5,32 @@ Only the panel can request capture. The extension background records a short-liv
 the invoking window. It never reads the page or stores a transcript. See [Scripts](../browser-scripts/README.md)
 for the independently installed user script manager.
 
+## Storybook
+
+Run `task storybook:browser` from the repository root and open the
+[Browser Extensions guide](http://127.0.0.1:6011/?path=/docs/overview--docs). The [Web manager](../web/.storybook/README.md)
+also lists this catalogue under **Browser Extensions**. Standalone links use local story IDs. Web adds
+`browser_` to the same IDs. The published catalogue lives at `/browser/`.
+
+- **Connect** starts with [saved conversations](http://127.0.0.1:6011/?path=/story/connect-side-panel--saved-conversations).
+  Try a selection request, open the workspace, import a sample archive, inspect a branch or preview a handoff.
+  Choose 320, 390 or 480 pixels for the side panel and 1280 or 1440 pixels for the workspace.
+- **Website integration** pairs a local article or store page with the clipper. Select text, change the site
+  template, find a quotation or compare editions. The user script examples mount the SDK controls with fixed
+  callbacks on the same sample article.
+- **Scripts** opens the [manager](http://127.0.0.1:6011/?path=/story/scripts-manager--catalogue).
+  Compare releases, limit access to selected hosts, inspect a failed registration or edit a draft.
+
+Use fictional inputs. A story keeps its device in memory. Reload to restore the fixture. The preview records
+external actions without opening tabs, sending data, invoking Chrome permissions or running user scripts.
+The toolbar controls the theme and available width. The extensions currently use English interface copy.
+
+Keep the [Connect shell](src/connect.tsx) and [Scripts manager](../browser-scripts/src/scripts-manager.tsx)
+shared with the installed clients. Inject host operations through their service interfaces. Keep sample
+devices in [Connect stories](src/stories/) and [Scripts stories](../browser-scripts/src/stories/).
+Use the [catalogue config](.storybook/main.ts) for review and the extension manifests for packaging.
+Check actual browser grants, workers, isolated worlds and external handoffs with the installed clients.
+
 ## Ownership
 
 | Change | Entry |

@@ -1,0 +1,47 @@
+@import '@rezics/ui/styles.css';
+@import '../src/appearance.css';
+@import '../../browser-scripts/src/appearance.css';
+@source '../../../packages/ui/src/**/*.{ts,tsx}';
+@source '../../browser-scripts/src';
+@source '../src';
+
+.browser-demo {
+  --demo-ink: light-dark(#172d32, #e4f3f2);
+  --demo-paper: light-dark(#edf2f1, #101c1b);
+  --demo-face: light-dark(#fff, #132322);
+  --demo-muted: light-dark(#465e64, #afc6c5);
+  --demo-rule: light-dark(#cddbd9, #344a49);
+  color: var(--demo-ink);
+  background: var(--demo-paper);
+  font-family: var(--font-interface);
+  min-height: 100dvh;
+  overflow-wrap: anywhere;
+}
+.demo-receipt {
+  position: fixed;
+  z-index: 90;
+  inset: auto 12px 12px;
+  max-width: 35rem;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--demo-ink);
+  color: var(--demo-face);
+  font-size: 13px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 14px;
+  box-shadow: 0 4px 20px #1232;
+}
+.demo-receipt:empty {
+  display: none;
+}
+.demo-workspace {
+  padding: 8px 12px;
+  background: var(--demo-paper);
+}
+.demo-side-panel {
+  max-width: 480px;
+  margin-inline: auto;
+}

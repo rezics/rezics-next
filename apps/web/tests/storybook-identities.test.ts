@@ -2,24 +2,19 @@ import { beforeAll, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { loadCsf } from 'storybook/internal/csf-tools';
+import { catalogueSources } from '../.storybook/catalogues.ts';
 
 const root = resolve(import.meta.dir, '../../..');
-const directories = [
-  'apps/web/src',
-  'apps/auth/src',
-  'apps/launcher/src',
-  'apps/vault/src',
-  'packages/ui/src',
-  'packages/editor/src',
-];
 function readCatalogues() {
-  return directories.flatMap((directory) =>
-    [...new Bun.Glob('**/*.stories.tsx').scanSync(resolve(root, directory))].map((relative) => {
-      const file = `${directory}/${relative}`;
-      const source = readFileSync(resolve(root, file), 'utf8');
-      const csf = loadCsf(source, { fileName: file, makeTitle: (title) => title }).parse();
-      return { file, source, csf };
-    }),
+  return catalogueSources.flatMap(({ id: catalogue, sources }) =>
+    sources.flatMap((workspace) =>
+      [...new Bun.Glob('**/*.stories.tsx').scanSync(resolve(root, workspace, 'src'))].map((relative) => {
+        const file = `${workspace}/src/${relative}`;
+        const source = readFileSync(resolve(root, file), 'utf8');
+        const csf = loadCsf(source, { fileName: file, makeTitle: (title) => title }).parse();
+        return { catalogue, file, source, csf };
+      }),
+    ),
   );
 }
 
@@ -40,8 +35,7 @@ function webOutcome(id: string) {
 
 test('each catalogue has one owner per leaf, metadata ID and story URL', () => {
   const namespaces = new Map<string, Map<string, string>>();
-  for (const { file, csf } of catalogues) {
-    const catalogue = file.startsWith('packages/') ? 'ui' : file.split('/')[1]!;
+  for (const { file, csf, catalogue } of catalogues) {
     const owned = namespaces.get(catalogue) ?? new Map<string, string>();
     namespaces.set(catalogue, owned);
     const register = (kind: string, value?: string) => {
@@ -68,7 +62,11 @@ test('canonical fixtures leave viewport and theme selection to the toolbar', () 
 test('the coverage map links live routes and real CSF exports or records a gap', () => {
   const stories = new Map(catalogues.map(({ file, csf }) => [file, csf._stories]));
   const ledger = readFileSync(resolve(root, 'docs/development/page-stories.md'), 'utf8');
-  const references = [...ledger.matchAll(/(apps\/(?:web|auth|launcher|vault)\/src\/[\w/.-]+\.stories\.tsx)#(\w+)/g)];
+  const references = [
+    ...ledger.matchAll(
+      /(apps\/(?:web|auth|launcher|vault|browser-extension|browser-scripts)\/src\/[\w/.-]+\.stories\.tsx)#(\w+)/g,
+    ),
+  ];
   expect(references.length).toBeGreaterThan(0);
   for (const [reference, file, name] of references) expect(stories.get(file!)?.[name!], reference).toBeDefined();
   const routes = new Set<string>();

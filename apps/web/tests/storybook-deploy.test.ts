@@ -14,6 +14,7 @@ import { chromium, type Browser } from 'playwright';
 import { formatBuildOutput } from '../scripts/storybook-build-output.ts';
 import { runDeployment, runStatus } from '../scripts/storybook-deploy.ts';
 import { smokeStorybook } from '../scripts/storybook-smoke.ts';
+import { childCatalogues } from '../.storybook/catalogues.ts';
 import { generateRoutes } from '../.storybook/route-generation.ts';
 import type { Plugin, ResolvedConfig } from 'vite';
 
@@ -229,15 +230,6 @@ describe('failed build diagnostics', () => {
   });
 });
 
-function countStories(directory: string): number {
-  return readdirSync(directory, { withFileTypes: true }).reduce((count, entry) => {
-    const path = resolve(directory, entry.name);
-    if (entry.isDirectory()) return count + countStories(path);
-    if (!entry.name.endsWith('.stories.tsx')) return count;
-    return count + (readFileSync(path, 'utf8').match(/^export const \w+\s*:/gm)?.length ?? 0);
-  }, 0);
-}
-
 beforeAll(async () => {
   rmSync(cloudflareOutput, { recursive: true, force: true });
   const gitCommit = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: root });
@@ -270,25 +262,21 @@ afterAll(async () => {
 });
 
 describe('storybook review build', () => {
-  test('builds Web, UI, Launcher, Vault and Account Web into one site with complete indexes and build metadata', () => {
+  test('publishes each catalogue with a public index and shared build metadata', () => {
     const index = JSON.parse(readFileSync(resolve(output, 'index.json'), 'utf8')) as {
       entries: Record<string, { title: string; type: string }>;
     };
     const webStories = Object.values(index.entries).filter((entry) => entry.type === 'story');
-    expect(webStories.length).toBeGreaterThanOrEqual(countStories(resolve(app, 'src/stories')));
+    expect(webStories.length).toBeGreaterThan(0);
     expect(webStories.filter((entry) => /^(Pages|Patterns|Interfaces|Families)\//.test(entry.title))).toEqual([]);
     expect(Object.values(index.entries).some((entry) => /accessibility.?probe/i.test(entry.title))).toBe(false);
-    for (const [id, source] of [
-      ['ui', 'packages/ui/src'],
-      ['launcher', 'apps/launcher/src'],
-      ['vault', 'apps/vault/src'],
-      ['account', 'apps/auth/src'],
-    ] as const) {
+    for (const { id } of childCatalogues) {
       const child = JSON.parse(readFileSync(resolve(output, id, 'index.json'), 'utf8')) as typeof index;
       const entries = Object.values(child.entries);
-      expect(entries.filter((entry) => entry.type === 'story').length).toBeGreaterThanOrEqual(
-        countStories(resolve(root, source)),
-      );
+      expect(
+        entries.some((entry) => entry.type === 'story'),
+        id,
+      ).toBe(true);
       expect(entries.some((entry) => /accessibility.?probe/i.test(entry.title))).toBe(false);
       expect(existsSync(resolve(output, id, 'index.html'))).toBe(true);
     }

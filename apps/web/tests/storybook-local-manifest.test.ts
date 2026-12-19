@@ -46,7 +46,7 @@ async function unusedPort() {
   return address.port;
 }
 
-test('Standalone Web, UI, Launcher, Vault and Account Web catalogues supply local MCP docs and story examples', async () => {
+test('Standalone catalogues supply local MCP docs and story examples', async () => {
   for (const { workspace, title, source, overviewHeading, prop, port } of [
     {
       workspace: 'packages/ui',
@@ -78,6 +78,14 @@ test('Standalone Web, UI, Launcher, Vault and Account Web catalogues supply loca
       source: '/stories/account/account-site/account-home.stories.tsx',
       overviewHeading: 'Explore Account Web',
       prop: 'identity',
+      port: await unusedPort(),
+    },
+    {
+      workspace: 'apps/browser-extension',
+      title: 'Connect/Side panel',
+      source: '/stories/side-panel.stories.tsx',
+      overviewHeading: 'Explore Browser Extensions',
+      prop: 'entry',
       port: await unusedPort(),
     },
     {
