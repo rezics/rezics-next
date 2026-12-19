@@ -7,7 +7,7 @@ import { request } from 'node:http';
 import { createServer } from 'node:https';
 import { join } from 'node:path';
 import { Provider } from 'oidc-provider';
-import { account, button, click, field, onboard, save, shown, title } from './actors.mjs';
+import { account, button, click, field, onboard, restored, save, shown, title, unlock } from './actors.mjs';
 import { fixture } from './fixture.mjs';
 
 function localTls(workspace, env) {
@@ -153,6 +153,18 @@ async function signIn(page, { sync, authority }) {
   return tab;
 }
 
+async function approve(page, ctx) {
+  const tab = await signIn(page, ctx);
+  await tab.locator('input[name="login"]').fill(account);
+  await tab.locator('input[name="password"]').fill(randomBytes(24).toString('hex'));
+  await click(tab, 'Sign-in');
+  await click(tab, 'Continue');
+  await shown(tab, 'Device approved');
+  assert.equal(new URL(tab.url()).origin, ctx.authority.approval);
+  await tab.close();
+  await page.bringToFront();
+}
+
 await fixture(async (ctx) => {
   const { browser, url, sql, authority } = ctx;
   const page = await browser.newPage();
@@ -174,18 +186,37 @@ await fixture(async (ctx) => {
   console.info('Canceled · identity provider denied approval and the app offered a fresh code');
 
   await click(page, 'Start again');
-  const tab = await signIn(page, ctx);
-  await tab.locator('input[name="login"]').fill(account);
-  await tab.locator('input[name="password"]').fill(randomBytes(24).toString('hex'));
-  await click(tab, 'Sign-in');
-  await click(tab, 'Continue');
-  await shown(tab, 'Device approved');
-  assert.equal(new URL(tab.url()).origin, authority.approval);
-  await tab.close();
-  await page.bringToFront();
+  await approve(page, ctx);
   await shown(page, 'Synced');
   assert.equal(sql('SELECT account FROM vault_sessions'), JSON.stringify([authority.issuer, account]));
   assert.equal(sql('SELECT count(*) FROM vault_pairing'), '0');
   assert.equal(sql('SELECT count(*) FROM vault_commits'), '2');
   console.info('Synced · approved the device through self-hosted OpenID Connect and uploaded two encrypted commits');
+
+  const second = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  second.context().setDefaultTimeout(25000);
+  await second.goto(url);
+  await click(second, 'Connect to a server');
+  // The approval was consumed before this read failed. Never exchange the ticket a second time.
+  let interrupted = false;
+  let repeated = false;
+  second.on('request', (request) => {
+    if (interrupted && new URL(request.url()).pathname === '/v1/login/finish') repeated = true;
+  });
+  await second.route('**/v1/profile', async (route) => {
+    if (interrupted || route.request().method() !== 'GET') return route.continue();
+    interrupted = true;
+    await route.abort();
+  });
+  await approve(second, ctx);
+  await unlock(second);
+  await restored(second);
+  await shown(second, 'Synced');
+  assert.ok(interrupted);
+  assert.ok(!repeated);
+  assert.equal(sql('SELECT count(*) FROM vault_profiles'), '1');
+  assert.equal(sql('SELECT count(*) FROM vault_devices'), '2');
+  assert.equal(sql('SELECT count(*) FROM vault_sessions'), '2');
+  assert.equal(sql('SELECT count(*) FROM vault_pairing'), '0');
+  console.info('Resumed · second device recovered the original secret after an interrupted profile read');
 }, startAuthority);

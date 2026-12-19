@@ -181,11 +181,17 @@ export async function fixture(run, startAuthority) {
       authority,
     });
   } finally {
-    await browser?.close();
-    site?.close();
-    await stop();
-    await authority?.close();
-    if (database) exec('pg_ctl', '-D', data, '-m', 'fast', '-w', 'stop');
-    rmSync(workspace, { recursive: true, force: true });
+    try {
+      await browser?.close();
+    } finally {
+      site?.close();
+      try {
+        await stop();
+        await authority?.close();
+      } finally {
+        if (database) exec('pg_ctl', '-D', data, '-m', 'fast', '-w', 'stop');
+        rmSync(workspace, { recursive: true, force: true });
+      }
+    }
   }
 }
