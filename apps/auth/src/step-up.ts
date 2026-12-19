@@ -12,9 +12,17 @@ import {
   pendingAccountOperationMatches,
 } from './account-operation-step-up';
 import { passkeySignInFailure, signInWithPasskey } from './passkeys';
-import { SIGN_IN_CLIENT_ID, SIGN_IN_SCOPE, signInTarget, signInResult, type SignInResult } from './sign-in';
+import {
+  organizationAppsStepUp,
+  READING_PREVIEW_PROFILE,
+  SIGN_IN_CLIENT_ID,
+  SIGN_IN_SCOPE,
+  signInTarget,
+  signInResult,
+  type SignInResult,
+} from './sign-in';
 import { submitSignIn, submitSignInFactor, type SignInChallenge } from './sign-in-transport';
-import type { SignInProfile } from '@rezics/auth-contract';
+import { readingStepUpReturn, type SignInProfile } from '@rezics/auth-contract';
 import type { AuthenticatorMethod } from './authenticator-code-field';
 import { m } from './paraglide/messages.js';
 import {
@@ -65,6 +73,9 @@ async function renameReviewReturn(
 }
 
 export function selectStepUp(query: string) {
+  if (new URLSearchParams(query).has('reading')) {
+    return readingStepUpReturn(query) ? { kind: 'reading' as const } : { kind: 'invalid' as const };
+  }
   const organization = selectOrganizationDeleteStepUp(query);
   return organization.kind === 'ordinary' ? selectAccountOperationStepUp(query) : organization;
 }
@@ -191,7 +202,8 @@ export function stepUpFailure(result: Exclude<SignInResult, { ok: true }>): stri
   return failureMessage(503, 'unavailable', null);
 }
 
-function securityStepUp(query: string): boolean {
+function accountManagementStepUp(query: string): boolean {
+  if (organizationAppsStepUp(query)) return true;
   const targets = new URLSearchParams(query).getAll('return_to');
   return targets.length === 1 && targets[0] === '/security' && signInTarget(query) === '/security';
 }
@@ -255,11 +267,13 @@ async function authenticateStepUp(
   const selection = selectStepUp(query);
   if (selection.kind === 'invalid') return { ok: false, message: m.auth_account_operation_failure() };
   const profile =
-    selection.kind === 'operation' || selection.kind === 'organization-delete'
-      ? accountOperationProfile(selection.kind === 'organization-delete' ? 'delete' : selection.pending.kind)
-      : securityStepUp(query)
-        ? managementOperationProfile('security')
-        : { client_id: SIGN_IN_CLIENT_ID, scope: SIGN_IN_SCOPE };
+    selection.kind === 'reading'
+      ? READING_PREVIEW_PROFILE
+      : selection.kind === 'operation' || selection.kind === 'organization-delete'
+        ? accountOperationProfile(selection.kind === 'organization-delete' ? 'delete' : selection.pending.kind)
+        : accountManagementStepUp(query)
+          ? managementOperationProfile('security')
+          : { client_id: SIGN_IN_CLIENT_ID, scope: SIGN_IN_SCOPE };
   notify(observer?.onDispatch);
   const result = await authenticate(profile);
   if (!isCurrent()) return { ok: false, message: null };
@@ -305,15 +319,17 @@ export async function confirmStepUpWithPasskey(
   if (selection.kind === 'invalid') return { ok: false, message: m.auth_account_operation_failure() };
   const current = passkeyCurrentCheck(isCurrent, observer);
   const result =
-    selection.kind === 'organization-delete' || selection.kind === 'operation'
-      ? await signInWithPasskey({
-          operation: selection.kind === 'organization-delete' ? 'delete' : selection.pending.kind,
-          isCurrent: current,
-        })
-      : await signInWithPasskey({
-          ...(securityStepUp(query) ? { management: 'security' } : {}),
-          isCurrent: current,
-        });
+    selection.kind === 'reading'
+      ? await signInWithPasskey({ readingPreview: true, isCurrent: current })
+      : selection.kind === 'organization-delete' || selection.kind === 'operation'
+        ? await signInWithPasskey({
+            operation: selection.kind === 'organization-delete' ? 'delete' : selection.pending.kind,
+            isCurrent: current,
+          })
+        : await signInWithPasskey({
+            ...(accountManagementStepUp(query) ? { management: 'security' } : {}),
+            isCurrent: current,
+          });
   if (!isCurrent()) return { ok: false, message: null };
   observeResult(result, observer);
   if (result.ok) {

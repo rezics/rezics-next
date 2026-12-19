@@ -1,4 +1,4 @@
-import type { DeveloperClaim } from '@rezics/auth-contract';
+import { readingStepUpTarget, type DeveloperClaim } from '@rezics/auth-contract';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { AuthTask } from './auth-task-view';
@@ -21,8 +21,8 @@ async function send(path: '/connect/review' | '/connect/decision', body: object,
     body: JSON.stringify(body),
     signal,
   });
-  // Review can include a full profile preview and two copies of the account email.
-  const limit = path === '/connect/review' ? 16 * 1024 : 8 * 1024;
+  // Review can include a profile, two copies of the account email and a book title and status.
+  const limit = path === '/connect/review' ? 24 * 1024 : 8 * 1024;
   return { status: response.status, value: response.ok ? await readJsonBounded(response, limit, signal) : null };
 }
 
@@ -171,12 +171,16 @@ export function ConnectRequest({ query }: { query: string }) {
         ) : null}
       </AuthTask>
     );
+  const stepUpHref = state.reading?.step_up
+    ? readingStepUpTarget(query.startsWith('?') ? query.slice(1) : query)
+    : undefined;
   return (
     <ConnectApproval
       key={state.review}
       review={state}
       busy={busy}
       login={login}
+      stepUpHref={stepUpHref === '/security' ? undefined : stepUpHref}
       decide={(allow, choices) => void decide(state, allow, choices)}
     />
   );

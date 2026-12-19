@@ -1,6 +1,13 @@
 import type { Pool, PoolClient } from 'pg';
-import type { AuthSessionPort, SessionProof } from '@rezics/auth-contract';
-import { AUTH_MANAGEMENT_CLIENT_ID, AUTH_MANAGEMENT_SCOPES } from '@rezics/auth-contract';
+import { readAccount, readOrganizationRole } from './account-data.ts';
+import {
+  validDeveloperOrganization,
+  type TrustedAccessPorts,
+  type AuthSessionPort,
+  type SessionProof,
+  AUTH_MANAGEMENT_CLIENT_ID,
+  AUTH_MANAGEMENT_SCOPES,
+} from '@rezics/auth-contract';
 import { accessCheck, type Access, type Actor } from './check.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { mintReadTime, authoritativeTimeValue, releaseOperationalTime } from '../command/command.ts';
@@ -29,11 +36,21 @@ export interface ManagementMembershipAccess {
  * Cost: fixed exact account/member/slot points plus the installed formula's
  * bounded actor/principal neighborhood. No list, inverse enumeration or profile.
  */
-export async function readOrganizationMembershipCommandState(
+export function readOrganizationMembershipCommandState(
   deps: { pool: Pool; access: Access; clock?: () => Date },
   actor: Actor,
   selection: OrganizationMembershipSelection,
   context: { deadline: number },
+) {
+  return currentMembership(deps, actor, selection, context, 'organization:membership');
+}
+
+async function currentMembership(
+  deps: { pool: Pool; access: Access; clock?: () => Date },
+  actor: Actor,
+  selection: OrganizationMembershipSelection,
+  context: { deadline: number },
+  action: 'account:manage' | 'organization:membership',
 ): Promise<OrganizationMembershipCommandState> {
   const { pool, access } = deps;
   const { organizationId, memberAccountId } = selection;
@@ -66,7 +83,7 @@ export async function readOrganizationMembershipCommandState(
       const check = await accessCheck(
         access,
         actor,
-        'organization:membership',
+        action,
         { route: route!, id: organizationId },
         {
           pool,
@@ -151,23 +168,84 @@ export function createManagementMembershipAccess(deps: {
   access: Access;
   clock?: () => Date;
   accessTokenForProof: AuthSessionPort['internal']['accessTokenForProof'];
-}): ManagementMembershipAccess {
+}): ManagementMembershipAccess &
+  Required<Pick<TrustedAccessPorts, 'readDeveloperOrganization' | 'withDeveloperOrganization'>> {
+  async function managementActor(human: SessionProof, deadline: number, scopes: readonly string[]) {
+    const actor = await deps.access.authenticate(await deps.accessTokenForProof(human), {
+      pool: deps.pool,
+      deadline,
+    });
+    if (
+      human.client_id !== AUTH_MANAGEMENT_CLIENT_ID ||
+      JSON.stringify(human.scope) !== JSON.stringify(scopes) ||
+      actor.accountId !== human.account_id ||
+      actor.clientId !== human.client_id ||
+      actor.authnEpoch !== human.authn_epoch ||
+      actor.requestedBy !== null ||
+      JSON.stringify(actor.scopes) !== JSON.stringify(human.scope)
+    )
+      throw new AuthBindingDeniedError();
+    return actor;
+  }
+  async function readDeveloperOrganization({
+    organizationId,
+    memberAccountId,
+    deadline,
+  }: Parameters<NonNullable<TrustedAccessPorts['readDeveloperOrganization']>>[0]) {
+    const route = routeOf(organizationId);
+    if (route === null) return null;
+    return withBoundedReadConnection(
+      deps.pool,
+      deadline,
+      async (client) => {
+        const org = await readAccount(client, route, organizationId);
+        if (!org || org.kind !== 'organization' || org.state !== 'active' || org.fenced) return null;
+        const label = { organization_id: organizationId, handle: org.handle };
+        if (!validDeveloperOrganization(label)) return null;
+        if (memberAccountId !== undefined) {
+          const time = await mintReadTime(client, deps.clock ?? accessClock(deps.access));
+          try {
+            const role = await readOrganizationRole(
+              client,
+              route,
+              organizationId,
+              memberAccountId,
+              new Date(authoritativeTimeValue(time)),
+            );
+            if (role !== 'member' && role !== 'owner') return null;
+          } finally {
+            releaseOperationalTime(time);
+          }
+        }
+        requireAccessDeadline(deadline);
+        return label;
+      },
+      { deadlineError: () => new AccessUnavailableError('deadline') },
+    );
+  }
   return {
-    async readOrganizationMembershipCommandState({ human, deadline, ...selection }) {
-      const actor = await deps.access.authenticate(await deps.accessTokenForProof(human), {
-        pool: deps.pool,
-        deadline,
+    readDeveloperOrganization,
+    async withDeveloperOrganization({ human, organizationId, deadline }, work) {
+      // Authenticate once before Auth checks out the client writer. Re-evaluate the
+      // complete owner relation and management formula with that exact actor.
+      const actor = await managementActor(human, deadline, AUTH_MANAGEMENT_SCOPES.security);
+      const selection = { organizationId, memberAccountId: actor.accountId };
+      async function owner() {
+        const { membership } = await currentMembership(deps, actor, selection, { deadline }, 'account:manage');
+        if (membership?.role !== 'owner') throw new AuthBindingDeniedError();
+        const label = await readDeveloperOrganization({ organizationId, deadline });
+        if (!label) throw new AuthBindingDeniedError();
+        return { label, reservationId: membership.reservationId };
+      }
+      const original = await owner();
+      return work(original.label, async () => {
+        const next = await owner();
+        if (next.reservationId !== original.reservationId || next.label.handle !== original.label.handle)
+          throw new AuthBindingDeniedError();
       });
-      if (
-        human.client_id !== AUTH_MANAGEMENT_CLIENT_ID ||
-        JSON.stringify(human.scope) !== JSON.stringify(AUTH_MANAGEMENT_SCOPES.membership) ||
-        actor.accountId !== human.account_id ||
-        actor.clientId !== human.client_id ||
-        actor.authnEpoch !== human.authn_epoch ||
-        actor.requestedBy !== null ||
-        JSON.stringify(actor.scopes) !== JSON.stringify(human.scope)
-      )
-        throw new AuthBindingDeniedError();
+    },
+    async readOrganizationMembershipCommandState({ human, deadline, ...selection }) {
+      const actor = await managementActor(human, deadline, AUTH_MANAGEMENT_SCOPES.membership);
       return readOrganizationMembershipCommandState(deps, actor, selection, { deadline });
     },
   };

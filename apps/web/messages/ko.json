@@ -9822,6 +9822,7 @@
   "managed_actions_delete": "조직 삭제",
   "managed_actions_denied": "현재 권한으로는 이 작업을 수행할 수 없습니다.",
   "managed_actions_loading": "현재 관리 권한 확인 중…",
+  "managed_actions_apps": "조직 앱 관리",
   "managed_actions_members": "조직 구성원 관리",
   "managed_actions_profile": "프로필 편집",
   "managed_actions_rename": "계정 이름 변경",

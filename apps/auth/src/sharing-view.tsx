@@ -1,7 +1,7 @@
 import { EmptyState } from '@rezics/ui/empty-state';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Item, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
-import { ArrowLeft, LockKeyhole, Mail, Share2, UserRound } from 'lucide-react';
+import { ArrowLeft, BookOpen, LockKeyhole, Mail, Share2, UserRound } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
 import { AuthActions, authFocusClass, AuthNotice, AuthTask } from './auth-task-view';
 import { AuthButton, authLinkClass } from './button';
@@ -14,6 +14,7 @@ import { useSharing } from './sharing-session';
 import './sharing-view.css';
 
 const login = '/login?return_to=%2Fsharing';
+const claimIcons = { profile: UserRound, email: Mail, reading_status: BookOpen };
 
 export function Sharing({ transport }: { transport?: SharingTransport }) {
   const locale = useInterfaceLocale();
@@ -32,7 +33,9 @@ export function Sharing({ transport }: { transport?: SharingTransport }) {
           </a>
           {!restricted ? (
             <AuthButton variant="outline" size="sm" disabled={!!review || view.kind === 'loading'} onClick={reload}>
-              {view.kind === 'ready' && view.position.at(-1) ? m.auth_connected_first_page() : m.auth_inventory_reload()}
+              {view.kind === 'ready' && view.position.at(-1)
+                ? m.auth_connected_first_page()
+                : m.auth_inventory_reload()}
             </AuthButton>
           ) : null}
         </nav>
@@ -121,6 +124,7 @@ function Grant({
   t: ReturnType<typeof sharingMessages>;
 }) {
   const { select, review, confirm, cancel } = session;
+  const stopLabels = { profile: t.stopProfile, email: t.stopEmail, reading_status: t.stopReading };
   const selected = review?.client_id === grant.client_id;
   const trigger = useRef<HTMLElement | null>(null);
   const summary = useRef<HTMLHeadingElement>(null);
@@ -148,7 +152,7 @@ function Grant({
         </div>
         <ul className="grid gap-3">
           {grant.claims.map((claim) => {
-            const Icon = claim === 'profile' ? UserRound : Mail;
+            const Icon = claimIcons[claim];
             return (
               <li key={claim} className="flex flex-wrap items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-sm">
@@ -166,7 +170,7 @@ function Grant({
                       select(grant, claim);
                     }}
                   >
-                    {claim === 'profile' ? t.stopProfile : t.stopEmail}
+                    {stopLabels[claim]}
                   </AuthButton>
                 ) : null}
               </li>

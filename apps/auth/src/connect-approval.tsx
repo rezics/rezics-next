@@ -5,23 +5,27 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { ArrowUpRight } from 'lucide-react';
 import { useId, useState } from 'react';
 import { appDirectoryMessages } from './app-directory-messages';
+import { AppPublisher } from './app-directory-publisher';
 import { AuthActions, authFocusClass, AuthNotice, AuthTask, AuthTaskSection } from './auth-task-view';
 import { AuthButton, authLinkClass } from './button';
 import { connectClaimMessages } from './connect-claim-messages';
+import { ReadingDetails } from './connect-reading';
 import type { ConnectReview } from './connect-review';
 import { useInterfaceLocale } from './locale-observation';
 import { m } from './paraglide/messages.js';
+import { sharingMessages } from './sharing-messages';
 
 type Props = {
   review: ConnectReview;
   busy: boolean;
   login: string;
+  stepUpHref?: string | undefined;
   decide: (allow: boolean, choices: DeveloperClaim[]) => void;
 };
 
 const linkClass = authFocusClass + ' inline-flex min-h-11 items-center gap-1 text-sm underline underline-offset-4';
 
-function Details({ claim, claims }: { claim: DeveloperClaim; claims: ConnectClaimPreview }) {
+function Details({ claim, claims }: { claim: 'profile' | 'email'; claims: ConnectClaimPreview }) {
   const t = connectClaimMessages();
   const { profile, email } = claims;
   if (claim === 'profile' && profile)
@@ -54,10 +58,15 @@ function Details({ claim, claims }: { claim: DeveloperClaim; claims: ConnectClai
 }
 
 /** Selection lives only for this reviewed account, client and request. */
-export function ConnectApproval({ review, busy, login, decide }: Props) {
+export function ConnectApproval({ review, busy, login, stepUpHref, decide }: Props) {
   const locale = useInterfaceLocale();
   const t = connectClaimMessages(locale);
   const labels = appDirectoryMessages(locale);
+  const titles: Record<DeveloperClaim, string> = {
+    profile: t.profile,
+    email: m.auth_login_email(),
+    reading_status: sharingMessages(locale).reading_status,
+  };
   const { publication, claims } = review;
   const id = useId();
   const [checked, setChecked] = useState<Partial<Record<DeveloperClaim, boolean>>>({});
@@ -71,6 +80,7 @@ export function ConnectApproval({ review, busy, login, decide }: Props) {
         <h2>
           <bdi className="wrap-anywhere">{review.name}</bdi>
         </h2>
+        <AppPublisher organization={review.organization} locale={locale} />
         {publication ? (
           <>
             <bdi dir="ltr" className="wrap-anywhere text-sm font-semibold">
@@ -96,7 +106,9 @@ export function ConnectApproval({ review, busy, login, decide }: Props) {
         <p dir="ltr" className="wrap-anywhere font-mono text-sm">
           {review.redirect_uri}
         </p>
-        {review.testing ? <p className="text-sm font-medium">{t.test}</p> : null}
+        {review.testing ? (
+          <p className="text-sm font-medium">{review.organization ? t.organizationTest : t.test}</p>
+        ) : null}
       </AuthTaskSection>
 
       <AuthNotice className="gap-1">
@@ -142,11 +154,15 @@ export function ConnectApproval({ review, busy, login, decide }: Props) {
                     }}
                   />
                   <FieldLabel htmlFor={key} className="min-h-11 flex-1 items-center font-semibold">
-                    {claim === 'profile' ? t.profile : m.auth_login_email()}
+                    {titles[claim]}
                   </FieldLabel>
                 </div>
                 <div id={key + '-details'} className="ps-7 text-sm/relaxed wrap-anywhere">
-                  <Details claim={claim} claims={claims} />
+                  {claim === 'reading_status' ? (
+                    <ReadingDetails review={review} stepUpHref={stepUpHref} busy={busy} />
+                  ) : (
+                    <Details claim={claim} claims={claims} />
+                  )}
                 </div>
               </Field>
             );

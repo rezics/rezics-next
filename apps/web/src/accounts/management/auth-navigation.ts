@@ -1,15 +1,10 @@
 import * as v from 'valibot';
+import { authManagementPageHref, type AuthManagementPagePath } from '../../session/auth-page-routes';
 
 const id = v.pipe(v.string(), v.uuid());
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const resourceId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-export type AuthManagementPath =
-  | '/account/rename'
-  | '/organizations/members'
-  | '/operators/transfer'
-  | '/organizations/delete';
-export type AuthActionName = 'rename' | 'members' | 'transfer' | 'delete';
+export type AuthActionName = 'rename' | 'members' | 'apps' | 'transfer' | 'delete';
 type Availability = { state: 'denied' } | { state: 'unavailable'; owner: string };
 type AuthAvailability = Availability | { state: 'available'; href: string };
 export type ManagedAuthNavigation = {
@@ -20,17 +15,12 @@ export type ManagedAuthNavigation = {
 export type ManagedAuthTarget = {
   account: { id: string; kind: 'actor' | 'organization' };
   self: boolean;
+  role: 'owner' | 'member' | null;
   operator: { id: string } | null;
   relation: { operatorAccountId: string } | null;
 };
 type AuthManagementEnv = Readonly<{ AUTH_ISSUER?: string; AUTH_MANAGEMENT_PAGE_ROUTES?: string }>;
 
-const paths: readonly AuthManagementPath[] = [
-  '/account/rename',
-  '/organizations/members',
-  '/operators/transfer',
-  '/organizations/delete',
-];
 const authActionsSchema = v.variant('state', [
   v.strictObject({ state: v.literal('unavailable') }),
   v.strictObject({
@@ -41,6 +31,7 @@ const authActionsSchema = v.variant('state', [
           operationId: v.picklist([
             'auth.account.rename',
             'auth.organization.membership',
+            'auth.organization.apps',
             'auth.operator.transfer',
             'auth.organization.delete',
           ]),
@@ -51,7 +42,7 @@ const authActionsSchema = v.variant('state', [
           }),
         }),
       ),
-      v.maxLength(4),
+      v.maxLength(5),
       v.check((entries) => new Set(entries.map((entry) => entry.operationId)).size === entries.length),
     ),
   }),
@@ -64,68 +55,23 @@ const authBindings = [
     action: 'organization:membership',
     path: '/organizations/members',
   },
+  { operationId: 'auth.organization.apps', name: 'apps', action: 'account:manage', path: '/developers' },
   { operationId: 'auth.operator.transfer', name: 'transfer', action: 'account:manage', path: '/operators/transfer' },
   { operationId: 'auth.organization.delete', name: 'delete', action: 'account:delete', path: '/organizations/delete' },
 ] as const satisfies readonly {
   operationId:
     | 'auth.account.rename'
     | 'auth.organization.membership'
+    | 'auth.organization.apps'
     | 'auth.operator.transfer'
     | 'auth.organization.delete';
   name: AuthActionName;
   action: string;
-  path: AuthManagementPath;
+  path: AuthManagementPagePath;
 }[];
 
 function unavailable(owner: string): Extract<Availability, { state: 'unavailable' }> {
   return { state: 'unavailable', owner };
-}
-
-function trustedIssuer(value: string | undefined): URL | null {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    if (
-      url.protocol !== 'https:' &&
-      !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
-    )
-      return null;
-    if (url.username || url.password || url.search || url.hash) return null;
-    return url;
-  } catch {
-    return null;
-  }
-}
-
-/** Trusted deployment configuration only; an issuer alone never advertises a deployed page. */
-export function managementAuthHref(env: AuthManagementEnv, path: AuthManagementPath, targetId?: string): string | null {
-  const raw = env.AUTH_MANAGEMENT_PAGE_ROUTES;
-  if (typeof raw !== 'string' || raw.length > 1024 || new TextEncoder().encode(raw).byteLength > 1024) return null;
-  let routes: unknown;
-  try {
-    routes = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (
-    !Array.isArray(routes) ||
-    routes.length > 4 ||
-    new Set(routes).size !== routes.length ||
-    routes.some((route) => !paths.includes(route)) ||
-    !paths.includes(path) ||
-    !routes.includes(path)
-  )
-    return null;
-  const issuer = trustedIssuer(env.AUTH_ISSUER);
-  if (!issuer) return null;
-  const href = new URL(path, issuer.origin);
-  if (path === '/account/rename') {
-    if (targetId !== undefined) return null;
-  } else {
-    if (typeof targetId !== 'string' || !uuid.test(targetId)) return null;
-    href.searchParams.set(path === '/operators/transfer' ? 'accountId' : 'organizationId', targetId);
-  }
-  return href.href;
 }
 
 /** Settings query selector for the current management target; not an admission check. */
@@ -149,6 +95,7 @@ export function projectManagedAuthNavigation(
     actions: {
       rename: unavailable('Accounts authActions'),
       members: unavailable('Accounts authActions'),
+      apps: unavailable('Accounts authActions'),
       transfer: unavailable('Accounts authActions'),
       delete: unavailable('Accounts authActions'),
     },
@@ -174,12 +121,14 @@ export function projectManagedAuthNavigation(
         ? detail.self && detail.account.id === viewerId && detail.account.kind === 'actor' && detail.relation === null
         : binding.name === 'transfer'
           ? detail.account.kind === 'actor' && detail.relation !== null && sourceId !== detail.account.id
-          : detail.account.kind === 'organization';
+          : detail.account.kind === 'organization' &&
+            (binding.name !== 'apps' ||
+              (detail.role === 'owner' && !detail.self && detail.account.id !== viewerId && resourceId.test(viewerId)));
     if (!entry || !applicable) {
       navigation.actions[binding.name] = { state: 'denied' };
       continue;
     }
-    const href = managementAuthHref(env, binding.path, binding.name === 'rename' ? undefined : detail.account.id);
+    const href = authManagementPageHref(env, binding.path, binding.name === 'rename' ? undefined : detail.account.id);
     navigation.actions[binding.name] = href
       ? { state: 'available', href }
       : unavailable('accounts/management/auth-navigation.ts');

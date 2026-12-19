@@ -461,9 +461,20 @@ from Account. Profile, privacy choices, personal and Library downloads and the a
 with Web. Developer console is a separate destination for creating and managing apps.
 
 An **app** is a developer product with a stable ID and one or more registered **clients**. Each client
-identifies one platform and exact callback. Its owner can test it, submit it for operator review or retire
-it. Testing and submitted clients accept only their owner. Publishing one HTTPS client opens only that
-client. The shared name is a publisher label. A name, a catalogue entry or a link to a Subject never
+identifies one platform and exact callback. Choose the publisher when registering the first client.
+A personal app belongs to the signed-in human. An organization app stays with the organization when
+owners change. A client keeps its publisher throughout its lifetime.
+
+For a team, open the organization from **Manage accounts** and choose **Manage organization apps**.
+Each current owner needs a recent personal sign-in and `account:manage` on the organization to register,
+submit, unlist or retire clients. Review the latest list after another owner or the reviewer changes it.
+Personal downloads exclude team registrations. The directory and sign-in review show the publishing
+organization’s live public handle and profile link without identifying its managers.
+
+Before publication, only the personal owner or current members of the publishing organization can test
+the client. Leaving the organization ends test access, including outstanding exchanges and UserInfo.
+Former members can still disconnect. Publishing one HTTPS client opens only that client.
+The shared name is a publisher label. A name, a catalogue entry or a link to a Subject never
 establishes control of a publisher or a callback. Owners must register public service endpoints and
 labels only. No third-party contact or personal data belongs in either field.
 
@@ -478,20 +489,26 @@ intact. The app remains visible if another eligible client is still listed.
 
 A person can use REZICS to sign in to a service that uses no other REZICS product. A separate review shows
 the account, app, callback, test status and existing access. On approval the service receives a pairwise
-subject shared across clients of that app. It receives no native account ID, membership, Library data or
-authority to speak as the person. Changing the selected account requires another review.
+subject shared across clients of that app. Sign-in alone discloses no native account ID, membership,
+Library data or authority to speak as the person. Changing the selected account requires another review.
 
-Each client can declare two optional requests at registration. **Profile** shares the current display name
+Each client can declare optional requests at registration. **Profile** shares the current display name
 and public handle where present. **Email** shares the sign-in address and whether it is verified. Either
 can identify the person across services. Each starts unchecked on every request. Show the exact values,
 including unverified status, before asking. Anyone can continue with sign-in alone.
 
+**Reading status** shares a snapshot for one specified Book or edition. The reader can verify their
+identity to preview the saved state, check the title and decide whether to share. Only the Subject ID,
+type and reviewed state are sent. The title, notes, progress, history and later edits stay private. An
+unavailable, missing or different item cannot be substituted. A changed preview requires a new decision.
+Reading status never grants permission to browse or edit the Library.
+
 An approval involving optional requests replaces the previous selection for that client. A sign-in
 requesting nothing extra leaves earlier approvals unchanged. Declining changes nothing. A service can
-read only unchanged approved values for up to five minutes from approval. At
-[Manage sharing](../apps/auth/README.md#manage-sharing), stop either or both without signing out.
+read the approved snapshot and unchanged identity fields for up to five minutes from approval. At
+[Manage sharing](../apps/auth/README.md#manage-sharing), stop any category without signing out.
 Stopping access cannot recall a service’s saved copies. Removing the connection in Security also invalidates
-its outstanding code and UserInfo capability. Connect never issues a Kernel bearer or changes the
+its outstanding code and UserInfo capability. Connect never gives apps a Kernel bearer or changes the
 authentication floor. Other account-wide reductions keep the barrier rules below. [Protocol and review](../services/auth/README.md#developer-clients-and-sign-in-with-rezics)
 
 Public identity, personal data access, installation into an organization or Realm and autonomous operation

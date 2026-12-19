@@ -296,3 +296,30 @@ test('current native inventory and detail DTOs retain viewer and navigation and 
   expect(target).toContain(`http://127.0.0.1:4200/operators/transfer?accountId=${automation.id}`);
   expect(target).not.toContain('account:read');
 });
+
+test('an organization owner needs the exact native management action on that organization to open its console', async () => {
+  const { projectManagedAuthNavigation } = await import('../src/accounts/management/auth-navigation');
+  const env = { AUTH_ISSUER: 'https://auth.test', AUTH_MANAGEMENT_PAGE_ROUTES: '["/developers"]' };
+  const entry = {
+    operationId: 'auth.organization.apps',
+    action: 'account:manage',
+    resource: { id: organization.id, route: 0 },
+  };
+  const owner = detailExample(organization.id);
+  const project = (operations: unknown[], detail = owner, deployment = env) =>
+    projectManagedAuthNavigation({ state: 'ready', operations }, detail, human.id, deployment).actions.apps;
+  expect(project([entry])).toEqual({
+    state: 'available',
+    href: `https://auth.test/developers?organization_id=${organization.id}`,
+  });
+  expect(project([entry], { ...owner, role: 'member' }).state).toBe('denied');
+  expect(project([entry], owner, { ...env, AUTH_MANAGEMENT_PAGE_ROUTES: '[]' }).state).toBe('unavailable');
+  for (const operations of [
+    [],
+    [entry, entry],
+    [{ ...entry, action: 'organization:membership' }],
+    [{ ...entry, operationId: 'auth.operator.transfer' }],
+    [{ ...entry, resource: { id: human.id, route: 0 } }],
+    [{ ...entry, resource: { id: organization.id, route: 1 } }],
+  ]) expect(project(operations).state).not.toBe('available');
+});

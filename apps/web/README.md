@@ -584,6 +584,17 @@ native authorization before execution. The fixed organization/deletion page prof
 is an owner port, not implemented or proved by the Web entry; native rename, integration and visual acceptance
 remain separate. Former handles forward for 30 days and remain permanently unavailable to other accounts.
 
+On the private `/{locale}/organizations/{organizationId}` management page, the current owner can open
+**Manage organization apps** beside the organization settings. The link requires a matching signed-in Web
+viewer, the selected organization's native `auth.organization.apps` entry with `account:manage` on that exact
+resource, and a deployed `/developers` route. A role label alone cannot enable it. Settings accepts the same
+management response and leaves console navigation to the organization page.
+
+The link suppresses the referrer and sends only the selected UUID to
+`<AUTH_ISSUER origin>/developers?organization_id={organizationId}`. Auth verifies its own session, current
+ownership and management permission. When verification is required, the console's step-up link returns to
+that exact local organization. Opening the console authorizes no third-party app and submits no registration.
+
 The header offers a sign-in document link returning to the current path and query, or an account menu with a security
 settings link at `<AUTH_ISSUER origin>/security` and a sign-out form that revokes the session and ends it at Auth. The
 menu and form appear after hydration. Without JavaScript, an Account link opens the server-checked settings page.
@@ -599,18 +610,17 @@ Configure these variables in the environment of `bun run dev`:
   (`127.0.0.1`, `localhost`, or `[::1]`).
 - `GAME_SAVE_APPS` optionally registers dedicated external HTTPS games for [player-approved saves](../../docs/launcher/player-services.md#enroll-a-browser-game).
   Omit it for an empty registry. Registration and live account admission are independent.
-- `AUTH_MANAGEMENT_PAGE_ROUTES`: optional trusted website deployment configuration, a JSON string array of at most
-  four unique literal paths and at most 1024 UTF-8 bytes: `/account/rename`, `/organizations/members`,
-  `/operators/transfer`, `/organizations/delete`. Missing, malformed, unknown or duplicate entries make all these
-  new management pages unavailable; there is no wildcard, default or inferred availability. The deployment owner
-  lists only pages actually deployed with production triggers and real native transport. This change enables none.
-  `session/auth-page-routes.ts` exports `AuthManagementPagePath` and `authManagementPageHref(env, path, targetId?)`:
-  server callers receive a nullable href on the validated issuer's origin. Rename accepts no target; members and
-  organization deletion require a UUID as `organizationId`, and transfer requires a UUID as `accountId`. A target
-  selects a resource and supplies no authority. The server passes nullable hrefs to the UI; request, browser and
-  route parameters and issuer claims never supply this configuration. Availability grants no permission or native
-  outcome proof; current native capabilities, consent, gates and Auth final route/step-up validation still apply.
-  Existing `/security` and `/account/delete` links retain their behavior.
+- `AUTH_MANAGEMENT_PAGE_ROUTES` optionally lists the deployed Auth management pages in a JSON string array
+  of up to five unique paths and at most 1024 UTF-8 bytes. The accepted paths are `/account/rename`,
+  `/organizations/members`, `/operators/transfer`, `/organizations/delete` and `/developers`. A missing or malformed
+  declaration, duplicate paths or unknown paths disable all five links. A valid list enables only the declared
+  destinations. List only pages with installed native transport. Existing `/security` and `/account/delete` links
+  work independently.
+  Server callers use `authManagementPageHref(env, path, targetId?)` from `session/auth-page-routes.ts` to build a
+  nullable href on the validated issuer origin. Rename accepts no target. Members and organization deletion use
+  `organizationId`, transfer uses `accountId` and the organization console requires a canonical lowercase UUID
+  as `organization_id`. The server takes route availability only from trusted deployment configuration. Auth
+  checks current access and any required verification before carrying out an operation.
 - `API_RESOURCE`: the API's RFC 8707 resource identifier and access token audience, exactly `https://api.rezics.com`
   in production, with no trailing slash. Tests use `https://api.rezics.test`.
 - `WEBSITE_SCOPES`: exact canonical scopes emitted by trusted mounted-operation registration, including

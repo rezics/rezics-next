@@ -1,11 +1,26 @@
 # Developer console
 
-On [Account](README.md#account-home), open **Developer console** or visit `/developers`. Sign-in returns to that
-fixed page without an app selector. The current account owns the registrations shown. The technical account ID
-lets a developer check the owner before creating an app. The [developer guide](src/developer-guide.tsx) at
+On [Account](README.md#account-home), open **Developer console** or visit `/developers` for **Personal apps**.
+Check the technical account ID before registering a client. The [developer guide](src/developer-guide.tsx) at
 `/developers#guide` stays available while signed out. Open **Try a local sign-in** to download the standalone
 `server.ts` example, with the callback and Bun commands beside it. The build packages the example as
 public text. No session data, application identifier or deployment secret is embedded in that file.
+
+## Choose a publisher
+
+Personal apps belong to the signed-in account. To register apps for an organization, choose **Manage accounts**
+and open **Manage organization apps** on the website. You can also expand **Organization apps** in the console,
+enter the organization’s lowercase, hyphenated UUID and choose **Open organization**. The organization URL is
+`/developers?organization_id=<uuid>`. It selects one organization without granting access. An invalid or
+ambiguous selection shows the ID form and loads no apps. **Personal apps** returns to your own registrations.
+
+Management requires a current organization owner signed in recently with `account:manage`. If prompted, verify
+your identity and review the organization again. Check its handle and ID and expand **Signed-in account** to see
+which person will make the change. Each registration stays with its original publisher. Organization apps remain
+with the organization when the person who registered them leaves. Current members can test the organization’s
+clients before publication. The sign-in review and public directory identify the publishing organization.
+
+## Register a client
 
 **New app** registers the first public client. **Add client** keeps the app ID and name and registers another
 web, desktop or mobile client with its own redirect URI. Group by app ID even when names coincide. Repeated
@@ -34,29 +49,46 @@ The reader gets no Connect permissions and makes no UserInfo request.
 ## Choose optional scopes
 
 Every sign-in request must include `openid`. This is enough to identify the account by its app-specific
-`sub`. **New app** and **Add client** start with both optional scopes off. Declare only what each client needs.
+`sub`. **New app** and **Add client** start with all optional scopes off. Declare only what each client needs.
 These choices are permanent for that client. Register another client to change them.
 
-| Optional scope | Fields available from UserInfo after approval                       |
-| -------------- | ------------------------------------------------------------------- |
-| `profile`      | Display name (`name`), public handle (`preferred_username`) or both |
-| `email`        | Email address (`email`) and verification status (`email_verified`)  |
+| Optional scope   | Fields available from UserInfo after approval                                   |
+| ---------------- | ------------------------------------------------------------------------------- |
+| `profile`        | Display name (`name`), public handle (`preferred_username`) or both             |
+| `email`          | Email address (`email`) and verification status (`email_verified`)              |
+| `reading_status` | A snapshot of one saved book or edition (`subject_id`, `subject_type`, `state`) |
 
-**Configured scopes** shows everything the client can request. For example, a client registered for both
-options can request `scope=openid profile` when it only needs a display name. Each person can allow or decline
+**Configured scopes** shows everything the client can request. A client registered for all three options
+can request `scope=openid profile` when it only needs a display name. Each person can allow or decline
 each requested option separately at every sign-in. Handle missing fields even after a successful sign-in.
 
 Read approved fields from `GET /connect/userinfo` for up to five minutes from approval. People can revoke
 access earlier at `/sharing`. The ID token omits optional fields. REZICS issues no refresh token.
 
-Below the client list, open **Download sign-in and app data** at `/data` and choose **Developer registrations**.
-Each client’s `claims` array lists the optional scopes it can request, with `profile` before `email` when both
-are present. An empty array means sign-in alone. This file excludes personal values shared during sign-in.
+Below your personal client list, open **Download sign-in and app data** at `/data` and choose
+**Developer registrations**. This file excludes organization clients.
+Each client’s `claims` array lists its optional scopes in `profile`, `email`, `reading_status` order.
+An empty array means sign-in alone. This file excludes personal values shared during sign-in.
+
+### Request one saved reading status
+
+Declare `reading_status` when registering the client. For each authorization request containing that scope,
+send exactly one `subject_id` with the lowercase UUID of a book or edition. Omit the parameter for requests
+without `reading_status`. The [local reader example](../../examples/connect/README.md#try-a-reading-status-request)
+uses `REZICS_BOOK_ID` to select one subject.
+
+The reader can sign in without sharing a status. To preview the saved state, the reader verifies their
+identity. Sharing requires a separate choice. After approval, UserInfo may include a `reading_status`
+object for up to five minutes. Check its `subject_id` against the requested UUID, accept only `schema:Book`
+or `bf:Instance` for `subject_type`, and treat `state` as an opaque value. The snapshot excludes the account
+ID, title, notes and progress. It does not follow later changes. The [offline file](#read-one-books-status-offline)
+has a separate format and requires a deliberate file selection.
 
 ## Publish a client
 
-Only the owner can test a new client. To open sign-in to others, register an HTTPS redirect on a public domain
-you control. Loopback addresses, IP addresses and local hostnames are for testing only.
+Until approval, testing is limited to the personal owner or the publishing organization’s current members.
+To open sign-in to others, register an HTTPS redirect on a public domain you control. Loopback addresses,
+IP addresses and local hostnames are for testing only.
 
 1. Choose **Submit for review** on the client. Provide a homepage, privacy policy and support page. Each URL
    must use the exact HTTPS origin of the redirect, including the port. Use canonical URLs without credentials,
@@ -72,8 +104,8 @@ must change. Suspension permanently retires a published client and leaves the re
 
 **Remove listing** keeps the published client available for sign-in. Another listed client can keep the same app
 visible in the directory. **Retire client** permanently stops new sign-ins. Both actions require confirmation.
-Retired clients still count toward the account limit of 32. Registration grants no access to another account.
-Review personal grants in [Security](README.md#security). Team and key management are outside this console.
+Retired clients still count toward the publisher’s limit of 32. Registration grants no access to another account.
+Review personal grants in [Security](README.md#security). Manage organization membership on the website.
 
 ## Returning to a sign-in review
 
@@ -88,6 +120,10 @@ requesting service when needed.
   persisted page return or explicit refresh. Each creation, submission, listing removal or retirement sends
   one POST bound to that account. Its response includes the updated list. The browser waits at most five
   seconds through the bounded 96 KiB reply, with no polling, automatic resubmission or per-client reads.
+- Organization requests include `organization_id`. Each change sends the signed-in person’s `account_id`
+  and the exact `revision` from the reviewed list. Success must return the same person, organization ID and
+  handle with a fresh revision. After a conflict, reload and review the current list before acting. Verification
+  and reload never repeat a change. Personal requests omit `organization_id` and `revision`.
 - A mutation acknowledgement must identify the reviewed account and the matching client in the expected
   state, including the declared scopes, exact links, listing preference and cleared feedback. An ambiguous,
   lost or malformed response leaves an unknown result. Clear the private view, offer a fresh list read and

@@ -186,7 +186,13 @@ export function developmentWebsiteBindings(
     AUTH_ISSUER: origins.issuer,
     AUTH_MANAGEMENT_PAGE_ROUTES:
       deployment.AUTH_MANAGEMENT_PAGE_ROUTES ??
-      JSON.stringify(['/account/rename', '/organizations/members', '/operators/transfer', '/organizations/delete']),
+      JSON.stringify([
+        '/account/rename',
+        '/organizations/members',
+        '/operators/transfer',
+        '/organizations/delete',
+        '/developers',
+      ]),
     API_RESOURCE: origins.audience,
     WEBSITE_CLIENT_ID: 'rezics-website',
     WEBSITE_CLIENT_KEY: JSON.stringify(keys.website),
@@ -836,6 +842,7 @@ export async function assemble(options?: {
     });
     const proofs = auth.createNativeWorkflowProofPorts({ database });
     const bindings = createNativeAccountBindings({
+      connectLibrary: kernel,
       pool: kernelPool,
       access,
       actions,

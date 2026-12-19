@@ -13,7 +13,7 @@ const publication = {
 
 const first: Client = {
   publication,
-  claims: ['profile', 'email'],
+  claims: ['profile', 'email', 'reading_status'],
   feedback: null,
   app_id: '224d88ef-8a7c-4582-bfe7-66a0771bc511',
   client_id: 'app-99f83def-1c42-4cde-b34e-c3f965feef35',
@@ -38,7 +38,7 @@ const clients: Client[] = [
     ...first,
     client_id: 'app-10dc1265-8b91-42a1-93b5-44c5839e7030',
     platform: 'mobile',
-    claims: ['profile'],
+    claims: ['reading_status'],
     redirect_uri: 'https://reader.example.com/sign-in/mobile',
     status: 'submitted',
   },
@@ -66,12 +66,30 @@ const reviewed: Client[] = [
   },
 ];
 
-type Scenario = 'ready' | 'empty' | 'signedOut' | 'lost' | 'feedback';
+const organization = { organization_id: '6a5b9812-eafa-44ba-91c4-7b8e95d971ab', handle: 'reader-studio' };
+type Scenario =
+  | 'ready'
+  | 'empty'
+  | 'signedOut'
+  | 'lost'
+  | 'feedback'
+  | 'organization'
+  | 'verify'
+  | 'denied'
+  | 'conflict';
 function Example({ scenario }: { scenario: Scenario }) {
+  const team = ['organization', 'verify', 'denied', 'conflict'].includes(scenario);
   const request = useMemo<typeof developerRequest>(() => {
+    let version = 1;
     let apps = scenario === 'empty' ? [] : scenario === 'feedback' ? reviewed : clients;
     return async (command) => {
-      if (scenario === 'signedOut') return { kind: 'signedOut' };
+      if (scenario === 'signedOut' || scenario === 'verify') return { kind: 'signedOut' };
+      if (scenario === 'denied') return { kind: 'denied' };
+      if (team && command.action !== 'list') {
+        if (scenario === 'conflict' || command.revision !== String(version).padStart(43, '0'))
+          return { kind: 'conflict' };
+        version++;
+      }
       if (command.action === 'create') {
         apps = [
           ...apps,
@@ -104,12 +122,16 @@ function Example({ scenario }: { scenario: Scenario }) {
         );
       }
       if (scenario === 'lost' && command.action !== 'list') return { kind: 'unavailable' };
-      return { kind: 'ready', inventory: { account_id: 'story-account', apps } };
+      const inventory = { account_id: 'story-account', apps };
+      return {
+        kind: 'ready',
+        inventory: team ? { ...inventory, organization, revision: String(version).padStart(43, '0') } : inventory,
+      };
     };
-  }, [scenario]);
+  }, [scenario, team]);
   return (
     <AuthShell>
-      <DeveloperConsole request={request} />
+      <DeveloperConsole request={request} organizationId={team ? organization.organization_id : undefined} />
     </AuthShell>
   );
 }
@@ -127,3 +149,8 @@ export const FirstApp = { args: { scenario: 'empty' } };
 export const SignedOut = { args: { scenario: 'signedOut' } };
 export const ChangeWithLostReply = { args: { scenario: 'lost' } };
 export const ReviewFeedback = { args: { scenario: 'feedback' } };
+
+export const OrganizationOwner = { args: { scenario: 'organization' } };
+export const OrganizationVerification = { args: { scenario: 'verify' } };
+export const OrganizationAccessDenied = { args: { scenario: 'denied' } };
+export const OrganizationChangedDuringReview = { args: { scenario: 'conflict' } };

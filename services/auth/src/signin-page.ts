@@ -1,4 +1,4 @@
-import { developerReturn } from '@rezics/auth-contract';
+import { developerReturn, readingStepUpReturn } from '@rezics/auth-contract';
 export type SignInPageViewer = { kind: 'signed-out' } | { kind: 'signed-in'; account_id: string; email: string | null };
 
 export type SignInPage = {
@@ -30,7 +30,8 @@ const encoder = new TextEncoder();
 export function signInPage(query: string, origin: string, viewer: SignInPageViewer): SignInPage | null {
   if (encoder.encode(query).byteLength > SIGN_IN_PAGE_QUERY_LIMIT_BYTES) return null;
   const parameters = new URLSearchParams(query);
-  const returnTo = parameters.get('return_to');
+  const returns = parameters.getAll('return_to');
+  const returnTo = returns.length === 1 ? returns[0]! : null;
   const requiresSignIn =
     parameters.getAll('prompt').some((value) => {
       const prompts = value.trim().split(/\s+/u);
@@ -41,7 +42,8 @@ export function signInPage(query: string, origin: string, viewer: SignInPageView
   parameters.delete('account_operation');
 
   let href: string;
-  if (parameters.size) {
+  if (parameters.has('reading')) href = readingStepUpReturn(query) ?? defaultReturnPath;
+  else if (parameters.size) {
     const target = new URL('/authorize', origin);
     target.search = parameters.toString();
     href = `${target.pathname}${target.search}`;

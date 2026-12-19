@@ -2,7 +2,8 @@ import { expect, spyOn, test } from 'bun:test';
 import { recoveryPage } from '../../../services/auth/src/recovery-page';
 import { creationFixture } from './creation-page-fixture';
 import { managementOperationStepUpUrl, storePendingRenameReviewStepUp } from '../src/management-operation-step-up';
-import { managementOperationProfile } from '@rezics/auth-contract';
+import { managementOperationProfile, type SignInProfile } from '@rezics/auth-contract';
+import { readingProfile, readingQuery, readingReview } from './step-up-reading-fixture';
 
 creationFixture();
 // Bind the server-function handlers after the fixture installs Start's test bridge.
@@ -28,7 +29,9 @@ test(returnCostTest, async () => {
   }
 
   const accountId = '00000000-0000-4000-8000-000000000031';
-  const profile = managementOperationProfile('rename');
+  let profile: SignInProfile = managementOperationProfile('rename');
+  let age = 0;
+  let sessionAccount = accountId;
   const calls: { url: string; method: string; body: unknown; cookie: string | null }[] = [];
   using request = spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
     const url = String(input);
@@ -55,11 +58,11 @@ test(returnCostTest, async () => {
     if (url === 'https://auth.test/session')
       return Promise.resolve(
         Response.json({
-          account_id: accountId,
+          account_id: sessionAccount,
           client_id: profile.client_id,
           scope: profile.scope,
           authn_epoch: 1,
-          auth_time: Math.floor(Date.now() / 1000),
+          auth_time: Math.floor(Date.now() / 1000) - age,
           amr: ['pwd'],
         }),
       );
@@ -85,6 +88,32 @@ test(returnCostTest, async () => {
     { url: 'https://auth.test/session', method: 'GET', body: null, cookie: 'auth_session=original' },
   ]);
   expect(retained).toEqual({ kind: 'continue', target: 'https://auth.test/account/rename' });
+
+  const target = '/developers?organization_id=01a1a000-0000-7000-8000-000000000102';
+  const checkReturn = async (search: string) => {
+    calls.length = 0;
+    const review = await recheckStepUpReturn(search, 'https://auth.test', new AbortController().signal, () => true);
+    expect(calls.map((call) => call.url)).toEqual(['/recovery/page', 'https://auth.test/session']);
+    return review;
+  };
+  const consoleQuery = '?return_to=' + encodeURIComponent(target);
+  expect(await checkReturn(consoleQuery)).toEqual({ kind: 'account-changed' });
+  profile = managementOperationProfile('security');
+  expect(await checkReturn(consoleQuery)).toEqual({ kind: 'continue', target: 'https://auth.test' + target });
+  expect(await checkReturn(readingQuery)).toEqual({ kind: 'account-changed' });
+  sessionAccount = '00000000-0000-4000-8000-000000000032';
+  expect(await checkReturn(consoleQuery)).toEqual({ kind: 'account-changed' });
+
+  profile = readingProfile;
+  expect(await checkReturn(readingQuery)).toEqual({ kind: 'account-changed' });
+  sessionAccount = accountId;
+  age = 601;
+  expect(await checkReturn(readingQuery)).toEqual({ kind: 'account-changed' });
+  age = 300;
+  profile = { ...readingProfile, scope: [...readingProfile.scope, 'account:manage'] };
+  expect(await checkReturn(readingQuery)).toEqual({ kind: 'account-changed' });
+  profile = readingProfile;
+  expect(await checkReturn(readingQuery)).toEqual({ kind: 'continue', target: 'https://auth.test' + readingReview });
 });
 
 test.each([

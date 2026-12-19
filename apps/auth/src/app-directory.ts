@@ -1,4 +1,10 @@
-import { developerPlatforms, developerPublication, validDeveloperName, type DirectoryApp } from '@rezics/auth-contract';
+import {
+  developerPlatforms,
+  developerPublication,
+  validDeveloperName,
+  validDeveloperOrganization,
+  type DirectoryApp,
+} from '@rezics/auth-contract';
 import { readJsonBounded } from './private-auth-json';
 import { privateAuthRead } from './private-auth-read';
 
@@ -24,8 +30,8 @@ function directoryPage(body: unknown, after: string | null): DirectoryPage | 'un
   if (next !== null && (!appId(next) || next <= previous)) return 'unavailable';
   const apps: DirectoryApp[] = [];
   for (const row of body.apps) {
-    if (!record(row, 6)) return 'unavailable';
-    const { app_id, name, homepage, privacy, support } = row;
+    if (!record(row, 7)) return 'unavailable';
+    const { app_id, name, homepage, privacy, support, organization } = row;
     const platform = developerPlatforms.find((key) => key === row.platform);
     const links = developerPublication({ homepage, privacy, support, listed: true });
     if (
@@ -34,6 +40,7 @@ function directoryPage(body: unknown, after: string | null): DirectoryPage | 'un
       (next !== null && app_id > next) ||
       typeof name !== 'string' ||
       !validDeveloperName(name) ||
+      (organization !== null && !validDeveloperOrganization(organization)) ||
       !platform ||
       !links ||
       links.homepage !== homepage ||
@@ -41,7 +48,15 @@ function directoryPage(body: unknown, after: string | null): DirectoryPage | 'un
       links.support !== support
     )
       return 'unavailable';
-    apps.push({ app_id, name, platform, homepage: links.homepage, privacy: links.privacy, support: links.support });
+    apps.push({
+      app_id,
+      name,
+      platform,
+      organization,
+      homepage: links.homepage,
+      privacy: links.privacy,
+      support: links.support,
+    });
     previous = app_id;
   }
   return { apps, next };

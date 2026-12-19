@@ -453,6 +453,7 @@ test('generated Web bindings preserve literal JWK JSON and the selected deployme
       '/organizations/members',
       '/operators/transfer',
       '/organizations/delete',
+      '/developers',
     ]);
     expect(developmentWebsiteBindings({ website: key }, selected, {}).AUTH_MANAGEMENT_PAGE_ROUTES).toBe(routes);
     expect(

@@ -71,6 +71,7 @@ const managedAuthOperationId = t.Union([
   t.Literal('auth.organization.membership'),
   t.Literal('auth.operator.transfer'),
   t.Literal('auth.organization.delete'),
+  t.Literal('auth.organization.apps'),
 ]);
 export type ManagedAuthOperationId = Static<typeof managedAuthOperationId>;
 const managedAuthActions = t.Union([

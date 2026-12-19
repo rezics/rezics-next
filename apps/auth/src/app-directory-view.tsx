@@ -21,6 +21,7 @@ import {
 import { loadDirectory, type DirectorySource } from './app-directory';
 import { appDirectoryMessages } from './app-directory-messages';
 import { useDirectory } from './app-directory-paging';
+import { AppPublisher } from './app-directory-publisher';
 import { authFocusClass, AuthNotice } from './auth-task-view';
 import { AuthButton } from './button';
 import { developerMessages } from './developer-messages';
@@ -166,6 +167,7 @@ function AppListing({ app, locale }: { app: DirectoryApp; locale: Locale }) {
             {developerMessages(locale)[app.platform]}
           </Badge>
         </div>
+        <AppPublisher organization={app.organization} locale={locale} />
         <bdi dir="ltr" className="mb-3 select-all font-mono text-sm text-muted-foreground">
           {host}
         </bdi>

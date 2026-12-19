@@ -5,6 +5,7 @@ import type { ReviewClient } from '../src/developer-apps.ts';
 const client = 'app-122e7260-8e02-47b3-b254-23575a22b7a1';
 const submitted = {
   owner: 'publisher',
+  owner_kind: 'actor',
   app_id: '4d0f03e1-e0fc-4f9e-a97b-c218bea2f790',
   client_id: client,
   submission_id: 'aa81106e-b571-412a-9688-28f5960fd87b',
@@ -61,6 +62,8 @@ test('operator input cannot smuggle a second value, an extra decision or an over
     text.replace('"status":', '"status":"published","status":'),
     JSON.stringify({ ...submitted, claims: ['email', 'email'] }),
     JSON.stringify({ ...submitted, claims: ['library'] }),
+    JSON.stringify({ ...submitted, owner_kind: 'organization' }),
+    JSON.stringify({ ...submitted, owner_kind: undefined }),
     JSON.stringify({ ...submitted, decision: 'publish' }),
     text.replace('books.example.test/privacy', 'other.example.test/privacy'),
     text.padEnd(8192, ' '), // Fits in UTF-16 units but exceeds the byte budget.

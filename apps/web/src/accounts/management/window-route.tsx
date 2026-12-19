@@ -216,6 +216,7 @@ export function useManagementWindow<T extends Inventory | Detail>({
   };
   return {
     page,
+    viewerId: accepted && snapshot.state === 'signed-in' ? snapshot.observation.subject : undefined,
     navigation,
     retry: (event?: MouseEvent<HTMLElement>) => {
       if (!visit.attached || !current()) return;

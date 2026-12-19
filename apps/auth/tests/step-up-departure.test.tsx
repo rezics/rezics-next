@@ -1,8 +1,10 @@
+import { managementOperationProfile } from '@rezics/auth-contract';
 import { recoveryPage } from '../../../services/auth/src/recovery-page';
 import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
 import { creationFixture, button, dom, fill, flush, open as mount, send } from './creation-page-fixture';
 import type { PasskeySignInResult } from '../src/passkeys';
-import { nativeSignInProof } from './sign-in-fixture';
+import { nativeSignInOptions, nativeSignInProof } from './sign-in-fixture';
+import { readingProfile, readingQuery, readingReview } from './step-up-reading-fixture';
 import { m } from '../src/paraglide/messages.js';
 
 creationFixture();
@@ -63,6 +65,7 @@ async function setup(query = signInQuery) {
     ...page,
     router,
     ceremony,
+    signInWithPasskey,
     cancel,
     assign,
     navigate,
@@ -148,7 +151,7 @@ test('successful confirmation releases a blocked departure and continues to its 
   expect(page.unload()).toBe(false);
 });
 
-const { confirmStepUp, confirmStepUpWithPasskey } = await import('../src/step-up');
+const { completeStepUpFactor, confirmStepUp, confirmStepUpWithPasskey } = await import('../src/step-up');
 const { accountOperationProfile } = await import('../src/account-operation-step-up');
 const accountId = '11111111-1111-4111-8111-111111111111';
 const organizationId = '22222222-2222-4222-8222-222222222222';
@@ -277,5 +280,153 @@ test('step-up removes old account advice during refresh and rejects late viewer 
     expect(page.host.querySelector<HTMLButtonElement>('[type=submit]')!.disabled).toBe(true);
   } finally {
     request.mockRestore();
+  }
+});
+
+const orgApps = '/developers?organization_id=01a1a000-0000-7000-8000-000000000102';
+const appsQuery = '?return_to=' + encodeURIComponent(orgApps);
+const issuer = 'https://auth.test';
+
+test('organization console passkey verification shows the organization and preserves the exact local target', async () => {
+  const page = await setup(appsQuery);
+  expect(page.host.textContent).toContain(m.auth_step_up_organization_apps());
+  expect(page.host.textContent).toContain('01a1a000-0000-7000-8000-000000000102');
+  await flush(() => button(page.host, 'Verify with a passkey')!.click());
+  expect(page.signInWithPasskey.mock.calls[0]?.[0]).toMatchObject({ management: 'security' });
+  page.ceremony.resolve({ ok: true });
+  await flush(() => Promise.resolve());
+  expect(page.assign).toHaveBeenCalledWith(issuer + orgApps);
+});
+
+test('password and second-factor completion bind the management profile to the organization console return', async () => {
+  const profile = managementOperationProfile('security');
+  const proof = nativeSignInProof(profile);
+  const id = 'C'.repeat(43);
+  const request = spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({ status: 'second_factor_required', challenge_id: id }, { status: 202 }))
+    .mockResolvedValueOnce(Response.json({ ...proof, amr: ['pwd', 'otp', 'mfa'] }));
+  try {
+    const first = await confirmStepUp('person@example.test', 'password', appsQuery, issuer);
+    if (first.ok || !first.challenge) throw new Error('Expected a second factor');
+    expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({
+      email: 'person@example.test',
+      password: 'password',
+      ...profile,
+    });
+    expect(await completeStepUpFactor(first.challenge, 'totp', '123456', appsQuery, issuer, () => true)).toEqual({
+      ok: true,
+      target: issuer + orgApps,
+    });
+    expect(request.mock.calls.map(([path]) => path)).toEqual(['/signin', '/signin/authenticator']);
+  } finally {
+    request.mockRestore();
+  }
+});
+
+test('extra or malformed organization selectors cannot request the management profile', async () => {
+  const request = spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json(nativeSignInProof({ client_id: 'login', scope: [] })),
+  );
+  const ceremony = spyOn(passkeys, 'signInWithPasskey').mockResolvedValue({ ok: true });
+  try {
+    for (const query of [
+      appsQuery + '&prompt=login',
+      appsQuery + '&return_to=%2Fsecurity',
+      appsQuery + '&client_id=external',
+      '?return_to=%2Fdevelopers',
+      '?return_to=' + encodeURIComponent(orgApps + '&scope=openid'),
+      '?return_to=' + encodeURIComponent(orgApps.replace('01a1', '01A1')),
+      '?return_to=' + encodeURIComponent(orgApps.replace('01a1a000', 'invalid')),
+    ]) {
+      const password = await confirmStepUp('person@example.test', 'password', query, issuer);
+      expect(password.ok).toBe(true);
+      expect(JSON.parse(String(request.mock.calls.at(-1)?.[1]?.body))).toMatchObject({ client_id: 'login', scope: [] });
+      await confirmStepUpWithPasskey(query, issuer);
+      expect(ceremony.mock.calls.at(-1)?.[0]).not.toHaveProperty('management');
+    }
+  } finally {
+    request.mockRestore();
+    ceremony.mockRestore();
+  }
+});
+
+test('reading preview explains privacy and resumes the original review only after the matching second factor', async () => {
+  const page = await setup(readingQuery);
+  expect(page.host.textContent).toContain(m.auth_step_up_reading_preview());
+  expect(page.host.textContent).not.toContain('subject_id');
+  await flush(() => {
+    fill(page.host.querySelector('[name=email]')!, 'reader@example.test');
+    fill(page.host.querySelector('[name=password]')!, 'private password');
+    send(page.host);
+  });
+  expect(page.calls[0]?.body).toEqual({
+    email: 'reader@example.test',
+    password: 'private password',
+    ...readingProfile,
+  });
+  const id = 'C'.repeat(43);
+  await flush(() =>
+    page.calls[0]!.resolve(Response.json({ status: 'second_factor_required', challenge_id: id }, { status: 202 })),
+  );
+  expect(page.assign).not.toHaveBeenCalled();
+  expect(page.host.textContent).toContain(m.auth_step_up_reading_preview());
+  await flush(() => fill(page.host.querySelector<HTMLInputElement>('[data-auth-factor-challenge] input')!, '123456'));
+  await flush(() => send(page.host));
+  expect(page.calls[1]).toMatchObject({
+    path: '/signin/authenticator',
+    body: { challenge_id: id, method: 'totp', code: '123456' },
+  });
+  const proof = {
+    ...nativeSignInProof(readingProfile),
+    auth_time: Math.floor(Date.now() / 1000),
+    amr: ['pwd', 'otp', 'mfa'],
+  };
+  await flush(() => page.calls[1]!.resolve(Response.json(proof)));
+  expect(page.assign).toHaveBeenCalledWith(issuer + readingReview);
+  expect(page.calls).toHaveLength(2);
+});
+
+test('a deliberate reading passkey sends the preview profile and returns locally without sharing a book', async () => {
+  const browser = await import('@simplewebauthn/browser');
+  const prompt = spyOn(browser, 'startAuthentication').mockResolvedValue({ id: 'assertion' } as never);
+  const request = spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json(nativeSignInOptions()))
+    .mockResolvedValueOnce(
+      Response.json({ ...nativeSignInProof(readingProfile, 'pop'), auth_time: Math.floor(Date.now() / 1000) }),
+    );
+  try {
+    expect(await confirmStepUpWithPasskey(readingQuery, issuer)).toEqual({ ok: true, target: issuer + readingReview });
+    expect(request.mock.calls.map(([url]) => url)).toEqual(['/signin/passkey/options', '/signin/passkey']);
+    expect(JSON.parse(String(request.mock.calls[1]?.[1]?.body))).toEqual({
+      response: { id: 'assertion' },
+      ...readingProfile,
+    });
+  } finally {
+    request.mockRestore();
+    prompt.mockRestore();
+  }
+});
+
+test('a malformed reading marker cannot submit a credential or become an OAuth authorization request', async () => {
+  const { signInTarget } = await import('../src/sign-in');
+  const request = spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 403 }));
+  const ceremony = spyOn(passkeys, 'signInWithPasskey').mockResolvedValue({ ok: true });
+  try {
+    for (const query of [
+      readingQuery + '&reading=1',
+      readingQuery + '&return_to=%2Fsecurity',
+      readingQuery + '&prompt=login',
+      readingQuery.replace('reading_status', 'profile'),
+      '?reading=1&return_to=%2Fsecurity',
+    ]) {
+      expect(signInTarget(query)).toBe('/security');
+      expect((await confirmStepUp('reader@example.test', 'password', query, issuer)).ok).toBe(false);
+      expect((await confirmStepUpWithPasskey(query, issuer)).ok).toBe(false);
+    }
+    expect(request).not.toHaveBeenCalled();
+    expect(ceremony).not.toHaveBeenCalled();
+  } finally {
+    request.mockRestore();
+    ceremony.mockRestore();
   }
 });

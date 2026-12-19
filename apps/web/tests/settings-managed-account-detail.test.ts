@@ -312,7 +312,7 @@ test('the existing localized settings account region selects only an immutable I
 test('Connect exact native Auth entries to deployed management destinations preserving the current native and draft/recovery contracts', async () => {
   const env = {
     AUTH_ISSUER: 'https://auth.test',
-    AUTH_MANAGEMENT_PAGE_ROUTES: '["/organizations/members","/organizations/delete"]',
+    AUTH_MANAGEMENT_PAGE_ROUTES: '["/organizations/members","/organizations/delete","/developers"]',
   };
   const operations = [
     {
@@ -321,6 +321,7 @@ test('Connect exact native Auth entries to deployed management destinations pres
       resource: { route: 0, id: accountId },
     },
     { operationId: 'auth.organization.delete', action: 'account:delete', resource: { route: 0, id: accountId } },
+    { operationId: 'auth.organization.apps', action: 'account:manage', resource: { route: 0, id: accountId } },
   ];
   let body: unknown = detail();
   const requests: Request[] = [];
@@ -352,6 +353,7 @@ test('Connect exact native Auth entries to deployed management destinations pres
     href: `https://auth.test/organizations/members?organizationId=${accountId}`,
   });
   expect(positive.ok && positive.authNavigation?.actions.delete.state).toBe('available');
+  expect(positive.ok && positive.authNavigation?.actions).not.toHaveProperty('apps');
   expect(positive.ok && positive.value).not.toHaveProperty('authActions');
   expect(requests).toHaveLength(5); // Exactly the existing management GET per requested observation.
   for (const request of requests) {

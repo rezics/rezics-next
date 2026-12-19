@@ -4,11 +4,18 @@ import type { DirectorySource } from '../../../app-directory';
 import { AuthShell } from '../../../frame';
 import { authLocale, reviewParameters } from '../../support/auth-story';
 
-function listing(app_id: string, name: string, platform: DirectoryApp['platform'], host: string): DirectoryApp {
+function listing(
+  app_id: string,
+  name: string,
+  platform: DirectoryApp['platform'],
+  host: string,
+  organization: DirectoryApp['organization'] = null,
+): DirectoryApp {
   return {
     app_id,
     name,
     platform,
+    organization,
     homepage: `https://${host}/`,
     privacy: `https://${host}/privacy`,
     support: `https://${host}/support`,
@@ -17,7 +24,10 @@ function listing(app_id: string, name: string, platform: DirectoryApp['platform'
 
 const apps = [
   listing('322d80a7-e56a-4090-a028-f9376eb1983f', 'Night Train', 'mobile', 'night-train.example.com'),
-  listing('6450b173-12ac-4d52-bdc3-997a2c6548fe', 'Reading companion', 'web', 'reader.example.com'),
+  listing('6450b173-12ac-4d52-bdc3-997a2c6548fe', 'Reading companion', 'web', 'reader.example.com', {
+    organization_id: '6a5b9812-eafa-44ba-91c4-7b8e95d971ab',
+    handle: 'reader-studio',
+  }),
   listing('755a8a62-b8a5-44a2-b7be-0109afc52de1', 'Manuscript workshop', 'desktop', 'workshop.example.com'),
   listing('9304f208-ac30-4321-af44-37b49e73def2', '書架と読書ノート', 'mobile', 'reading-notes.example.com'),
   listing(
@@ -25,6 +35,10 @@ const apps = [
     'The independent bookshop and library map',
     'web',
     'discover-independent-bookshops-and-local-libraries.example.com',
+    {
+      organization_id: '49a32581-62b2-47e1-81e8-fc6fd128c9c9',
+      handle: 'coalition-of-independent-booksellers-and-local-libraries',
+    },
   ),
 ];
 

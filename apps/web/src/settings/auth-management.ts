@@ -1,3 +1,4 @@
+import { developerOrganizationTarget, isDeveloperOrganizationId } from '@rezics/auth-contract';
 import { trustedAuthUrl } from './account-safety-links';
 
 export { securityHrefFromIssuer, trustedAuthUrl } from './account-safety-links';
@@ -6,13 +7,15 @@ export type AuthManagementPagePath =
   | '/account/rename'
   | '/organizations/members'
   | '/operators/transfer'
-  | '/organizations/delete';
+  | '/organizations/delete'
+  | '/developers';
 
 const paths: readonly AuthManagementPagePath[] = [
   '/account/rename',
   '/organizations/members',
   '/operators/transfer',
   '/organizations/delete',
+  '/developers',
 ];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -32,7 +35,7 @@ export function authManagementPageHref(
   }
   if (
     !Array.isArray(routes) ||
-    routes.length > 4 ||
+    routes.length > paths.length ||
     new Set(routes).size !== routes.length ||
     routes.some((route) => !paths.includes(route)) ||
     !paths.includes(path) ||
@@ -41,6 +44,10 @@ export function authManagementPageHref(
     return null;
   const issuer = trustedAuthUrl(env.AUTH_ISSUER);
   if (!issuer) return null;
+  if (path === '/developers') {
+    if (!isDeveloperOrganizationId(targetId)) return null;
+    return new URL(developerOrganizationTarget(targetId), issuer.origin).href;
+  }
   const href = new URL(path, issuer.origin);
   if (path === '/account/rename') {
     if (targetId !== undefined) return null;

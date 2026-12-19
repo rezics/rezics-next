@@ -1,3 +1,4 @@
+import { connectReadingPreview, type ConnectLibrary } from './connect-reading.ts';
 import { createAccountDeletionPageAccess, type AccountDeletionPageAccess } from './account-deletion-page-source.ts';
 import { createOperatorOpeningPageAccess, type OperatorOpeningPageAccess } from './operator-opening-page-source.ts';
 import {
@@ -105,6 +106,8 @@ export type NativeAccountBindingProofs = {
 };
 
 export type NativeAccountBindingsConfig = {
+  /** Exact in-process Library request via the ordinary mounted Kernel. */
+  connectLibrary?: ConnectLibrary;
   /** Borrowed kernel pool; its lifetime belongs to the caller. */
   pool: Pool;
   access: Access;
@@ -313,6 +316,13 @@ export function createNativeAccountBindings(config: NativeAccountBindingsConfig)
     AccountDeletionPageAccess &
     OperatorOpeningPageAccess &
     OperatorTransferPageAccess = {
+    ...(config.connectLibrary
+      ? {
+          readConnectReadingPreview: connectReadingPreview(config.connectLibrary, (proof) =>
+            config.auth().internal.accessTokenForProof(proof),
+          ),
+        }
+      : {}),
     ...createAccountDeletionPageAccess({
       pool,
       access,

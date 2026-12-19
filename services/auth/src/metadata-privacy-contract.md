@@ -49,16 +49,24 @@ not permit scanning arbitrary metadata, old verification bodies or ciphertext to
 Registration records a public application label, exact public callback, platform, server-selected identifiers,
 status, optional scope names and fixed protocol fields. A submission stores only the current three public same-origin service links,
 a listing choice and a fresh submission UUID. Only an operator can assign a closed review feedback category.
-No free text, document copies, contact person, credential or review history enters this record. Its human creator and owner are the same current actor. The producer
-cannot assign a contact, organization, operator, other creator or delegate. The app grouping is a UUID
-on that same owned row. The owner cannot transfer it, change the callback or edit published links in place. Publication requires
+No free text, document copies, contact person, credential or review history enters this record. A personal registration uses the
+current human as owner. An organization registration stores only its organization as owner, plus a private
+version UUID that rotates on every transition. Access checks the human owner and management grant live.
+Auth stores no personal manager reference, member list or organization handle in the registration. The
+organization's empty user anchor has no credential or email. Its owner key feeds the existing erasure
+index and client drain. The public organization ID and current handle come from Access at disclosure.
+The app grouping is a UUID on that same owned row. The owner cannot transfer it, change the callback or edit published links in place. Publication requires
 an independent trusted operator to review the complete label and endpoint. Private data and references
 to other people are outside this input contract. The native owner fence and client drain cover the whole
 row. Authorization codes leave only an opaque digest on the existing party-bound consent row. The
 pairwise subject is derived on demand. Optional access keeps only the latest selected scope names,
 deadline, approval and revision on that same row. Expiry prevents further disclosure even if this metadata
 remains until a replacement, disconnect or erasure. Keyed comparisons inside encrypted protocol envelopes
-bind reviewed values without copying a handle, name or email into the consent or registration. Protocol envelopes never enter the configuration store.
+bind reviewed values without copying a handle, name or email into the consent or registration. For an approved reading snapshot, the encrypted 60-second code and five-minute UserInfo token also
+carry exactly the Subject ID, type and approved state. Keep the title in the interactive preview only.
+No Library values enter application registrations, consent rows, Auth activity, alerts or Auth exports.
+The current consent revision and expiry bound each disclosure. A later book edit never refreshes a
+shared snapshot. Protocol envelopes never enter the configuration store.
 
 ### Mechanical configuration
 

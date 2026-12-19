@@ -33,7 +33,7 @@ function membersFixture() {
   const previous = Object.getOwnPropertyDescriptor(env, 'AUTH_MANAGEMENT_PAGE_ROUTES');
   Object.defineProperty(env, 'AUTH_MANAGEMENT_PAGE_ROUTES', {
     configurable: true,
-    value: '["/organizations/members"]',
+    value: '["/organizations/members","/developers"]',
   });
   globalThis.fetch = (async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
@@ -55,6 +55,11 @@ function membersFixture() {
       authActions: {
         state: 'ready',
         operations: [
+          {
+            operationId: 'auth.organization.apps',
+            action: 'account:manage',
+            resource: { id: organization.id, route: 0 },
+          },
           {
             operationId: 'auth.organization.membership',
             action: 'organization:membership',
@@ -111,6 +116,9 @@ export const Owner: Story = {
     );
     await inspectOptions(context.canvasElement, 'owner');
     const canvas = within(context.canvasElement);
+    const apps = canvas.getByRole('link', { name: m.managed_actions_apps() });
+    await expect(apps).toHaveAttribute('href', `https://auth.example.test/developers?organization_id=${organization.id}`);
+    await expect(apps).toHaveAttribute('referrerpolicy', 'no-referrer');
     const back = canvas.getByRole('link', { name: m.managed_back() });
     await expect(back).toHaveAttribute(
       'href',
@@ -173,6 +181,7 @@ export const Member: Story = {
       'href',
       `/${getLocale()}/settings?managedAccount=${encodeURIComponent(organization.id)}#account`,
     );
+    await expect(view.queryByRole('link', { name: m.managed_actions_apps() })).toBeNull();
     await inspectOptions(context.canvasElement, 'member');
     await expect(view.getByRole('link', { name: m.managed_back() })).toHaveAttribute('href', `/${getLocale()}/accounts`);
   },

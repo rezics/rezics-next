@@ -7,6 +7,10 @@ import {
   validDeveloperClaims,
   type DeveloperClaim,
   type ConnectClaimPreview,
+  type ConnectReadingPreview,
+  type ConnectReadingStatus,
+  validConnectReadingStatus,
+  isConnectBookId,
 } from '@rezics/auth-contract';
 import {
   approveSharing,
@@ -23,7 +27,7 @@ import type { KindConsentWriter } from './kind-consent.ts';
 import type { createSigner } from './signing.ts';
 import { readOAuthForm } from './issuer.ts';
 import { readNativeAccountIdentity } from './account-identity.ts';
-import { connectClient, refused } from './developer-apps.ts';
+import { connectClient, refused, type Publisher } from './developer-apps.ts';
 
 type Viewer = { id: string; proof: SessionProof };
 type Ports = {
@@ -32,6 +36,12 @@ type Ports = {
   secret: string;
   writer: KindConsentWriter;
   readProfile: ConnectProfileReader;
+  readReading(
+    human: SessionProof,
+    subjectId: string,
+    deadline: number,
+  ): Promise<{ step_up: boolean; value: ConnectReadingPreview | null }>;
+  publisher: Publisher;
   signer: Pick<Awaited<ReturnType<typeof createSigner>>, 'signProtocol'>;
   current(accountId: string, epoch?: number): Promise<void>;
   withIssuance<T>(clientId: string, action: () => Promise<T>): Promise<T>;
@@ -57,7 +67,12 @@ function parameters(form: URLSearchParams, names: string[]) {
 
 function authorization(query: unknown) {
   if (typeof query !== 'string' || query.length > 2048) refused();
-  const get = parameters(new URLSearchParams(query), authKeys);
+  const params = new URLSearchParams(query);
+  const claims = requestedClaims(params.get('scope') ?? '');
+  const reading = claims.includes('reading_status');
+  const get = parameters(params, reading ? [...authKeys, 'subject_id'] : authKeys);
+  const subjectId = reading ? get('subject_id') : null;
+  if (reading && !isConnectBookId(subjectId)) refused();
   if (
     get('response_type') !== 'code' ||
     get('code_challenge_method') !== 'S256' ||
@@ -68,7 +83,8 @@ function authorization(query: unknown) {
   )
     refused();
   return {
-    claims: requestedClaims(get('scope')),
+    claims,
+    subjectId,
     client: get('client_id'),
     redirect: get('redirect_uri'),
     nonce: get('nonce'),
@@ -156,7 +172,14 @@ export function createConnect(ports: Ports) {
         const value = Reflect.get(binding.values, name);
         if (typeof value === 'string') values[name] = value;
       }
-      grant.binding = { approval: binding.approval, values };
+      const reading = Reflect.get(binding, 'reading_status');
+      if (values.reading_status !== undefined) {
+        if (!validConnectReadingStatus(reading)) refused();
+        grant.binding = { approval: binding.approval, values, reading_status: reading };
+      } else {
+        if (reading !== undefined) refused();
+        grant.binding = { approval: binding.approval, values };
+      }
     }
     return { grant, payload };
   }
@@ -192,7 +215,7 @@ export function createConnect(ports: Ports) {
         }
         try {
           await liveSession(db, grant);
-          if (allow) await connectClient(db, client, account);
+          if (allow) await connectClient(db, client, account, ports.publisher);
         } catch (error) {
           if (
             error &&
@@ -231,10 +254,9 @@ export function createConnect(ports: Ports) {
     const { client, account } = grant;
     return ports.withIssuance(client, () =>
       ports.withConsent(account, client, async (db) => {
-        const app = await connectClient(db, client, account);
+        const app = await connectClient(db, client, account, ports.publisher);
         const state = await consent(db, account, client);
         if (!state.granted || state.pending || state.revision !== grant.revision) refused(403);
-        await ports.current(app.owner);
         const { authTime, seed } = await liveSession(db, grant);
         // The account seed survives key rotation and is erased with the native user.
         const sub = createHmac('sha256', seed)
@@ -244,17 +266,21 @@ export function createConnect(ports: Ports) {
       }),
     );
   }
-  function claimTag(approval: string, name: DeveloperClaim, preview: ConnectClaimPreview) {
+  type Disclosure = Omit<ConnectClaimPreview, 'reading_status'> & { reading_status?: ConnectReadingStatus };
+  function claimTag(approval: string, name: DeveloperClaim, preview: Disclosure) {
     return mac('claim', [approval, name, preview[name]]);
   }
   async function disclosed(db: PoolClient, grant: Grant, ceiling: DeveloperClaim[], state: Consent) {
     const binding = grant.binding;
-    const result: ConnectClaimPreview = {};
+    const result: Disclosure = {};
     if (!binding || binding.approval !== state.approval || !validDeveloperClaims(state.shared)) return result;
     const names = developerClaims.filter(
       (name) => binding.values[name] && state.shared.includes(name) && ceiling.includes(name),
     );
-    const current = await claimPreview(db, ports.readProfile, grant.account, names);
+    const current: Disclosure = await claimPreview(db, ports.readProfile, grant.account, names);
+    // The reader approved one fixed statement. No subsequent Library read or
+    // authority is delegated to a third-party client.
+    if (names.includes('reading_status') && binding.reading_status) current.reading_status = binding.reading_status;
     // A profile read may have waited on Access across the end of the window.
     if ((await consent(db, grant.account, grant.client)).approval !== binding.approval) return result;
     for (const name of names) {
@@ -282,33 +308,38 @@ export function createConnect(ports: Ports) {
     },
     async disconnect(viewer: Viewer, client: string) {
       const account = viewer.proof.account_id;
-      await connectClient(database, client, account);
+      // A former tester may still withdraw their own grant after leaving.
+      if (!isDeveloperClientId(client)) refused();
       const state = await consent(database, account, client);
       if (state.pending) refused(409);
       if (state.granted) await change(selected(viewer, client, state.revision), false);
       const current = await consent(database, account, client);
       if (current.granted || current.pending) refused(409);
     },
-    async authorize(viewer: Viewer, body: Record<string, unknown>, decision: boolean) {
+    async authorize(viewer: Viewer, body: Record<string, unknown>, decision: boolean, deadline: number) {
       const request = authorization(body.query);
       const { client, redirect, nonce, state } = request;
       const account = viewer.proof.account_id;
-      const app = await connectClient(database, client, account);
+      const app = await connectClient(database, client, account, ports.publisher);
       if (app.redirect_uri !== redirect || request.claims.some((name) => !app.claims.includes(name))) refused();
-      await ports.current(app.owner);
       const before = await consent(database, account, client);
       if (before.pending) refused(409);
       const reviewed = selected(viewer, client, before.revision);
       const publication = app.status === 'published' ? app.publication : null;
-      const claims = await claimPreview(database, ports.readProfile, account, request.claims);
+      const claims: ConnectClaimPreview = await claimPreview(database, ports.readProfile, account, request.claims);
+      const preview = request.subjectId ? await ports.readReading(viewer.proof, request.subjectId, deadline) : null;
+      if (preview) claims.reading_status = preview.value;
+      const reading = preview ? { subject_id: request.subjectId!, step_up: preview.step_up } : null;
       const review = (until: number) =>
         mac('review', [
           reviewed,
           request,
           app.name,
+          app.organization,
           app.status,
           publication,
           app.claims,
+          reading,
           claims,
           request.claims.length ? before.version : null,
           until,
@@ -323,8 +354,10 @@ export function createConnect(ports: Ports) {
         return {
           client_id: client,
           name: app.name,
+          organization: app.organization,
           redirect_uri: redirect,
           email,
+          ...(reading ? { reading } : {}),
           claims,
           account_id: account,
           testing: app.status !== 'published',
@@ -360,6 +393,8 @@ export function createConnect(ports: Ports) {
         if (
           latest.redirect_uri !== redirect ||
           latest.status !== app.status ||
+          latest.organization?.organization_id !== app.organization?.organization_id ||
+          latest.organization?.handle !== app.organization?.handle ||
           JSON.stringify(latest.publication) !== JSON.stringify(app.publication) ||
           JSON.stringify(latest.claims) !== JSON.stringify(app.claims)
         )
@@ -369,8 +404,15 @@ export function createConnect(ports: Ports) {
           const approved = developerClaims.filter((key) => choice.includes(key));
           const approval = await approveSharing(db, account, client, approved, current);
           if (approved.length) {
-            const values = Object.fromEntries(approved.map((name) => [name, claimTag(approval, name, claims)]));
-            grant.binding = { approval, values };
+            // Title is private review context only. Never copy it into either envelope.
+            const { reading_status: book, ...identity } = claims;
+            const snapshot =
+              book && approved.includes('reading_status')
+                ? { subject_id: book.subject_id, subject_type: book.subject_type, state: book.state }
+                : undefined;
+            const disclosure: Disclosure = snapshot ? { ...identity, reading_status: snapshot } : identity;
+            const values = Object.fromEntries(approved.map((name) => [name, claimTag(approval, name, disclosure)]));
+            grant.binding = snapshot ? { approval, values, reading_status: snapshot } : { approval, values };
           }
         }
         const code = await seal('code', grant, { nonce, challenge: request.challenge, redirect });
@@ -435,12 +477,13 @@ export function createConnect(ports: Ports) {
       if (!header.startsWith('Bearer ')) refused(401);
       const { grant } = await open('userinfo', header.slice(7));
       return admitted(grant, async (db, sub, _time, app, current) => {
-        const { profile, email } = await disclosed(db, grant, app.claims, current);
+        const { profile, email, reading_status } = await disclosed(db, grant, app.claims, current);
         return {
           sub,
           ...(profile?.name ? { name: profile.name } : {}),
           ...(profile?.preferred_username ? { preferred_username: profile.preferred_username } : {}),
           ...email,
+          ...(reading_status ? { reading_status } : {}),
         };
       });
     },

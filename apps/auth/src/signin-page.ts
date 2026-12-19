@@ -1,3 +1,5 @@
+import { developerReturn } from '@rezics/auth-contract';
+import { signInTarget } from './sign-in';
 import { privateAuthRead } from './private-auth-read';
 import { readJsonBounded } from './private-auth-json';
 
@@ -52,7 +54,18 @@ export async function loadSignInPage(query: string, origin: string, caller?: Abo
         signal,
       });
       if (response.status !== 200) return null;
-      return parseSignInPage(await readJsonBounded(response, maxResponseBytes, signal), origin);
+      const page = parseSignInPage(await readJsonBounded(response, maxResponseBytes, signal), origin);
+      if (!page) return null;
+      const expected = signInTarget(query);
+      const actual = page.continuation.href;
+      if (
+        actual !== expected &&
+        (new URLSearchParams(query).has('reading') ||
+          expected.startsWith('/developers?') ||
+          actual.startsWith('/developers?'))
+      )
+        return null;
+      return page;
     }, caller);
     return page ? { kind: 'ready', page } : { kind: 'unavailable' };
   } catch {
@@ -105,7 +118,8 @@ export function parseSignInPage(value: unknown, origin: string): SignInPage | nu
     safeContinuation.username ||
     safeContinuation.password ||
     safeContinuation.hash ||
-    !continuationPaths.has(safeContinuation.pathname)
+    !continuationPaths.has(safeContinuation.pathname) ||
+    (safeContinuation.pathname === '/developers' && developerReturn(continuation.href) !== continuation.href)
   )
     return null;
 

@@ -3885,7 +3885,7 @@ with `account_id`, `exported_at`, `category`, `items` and `has_more`. Each categ
   transport bound under the installed scope ceiling and security response budgets. Only this category
   accepts `cursor`, copied from the previous response's `next`. Use the signed-in viewer's original
   consent cursor, bound to session, account, scopes, epoch and page size. Each part reflects a fresh read.
-- `apps` returns up to 32 developer registrations, including retired clients, public service links and
+- `apps` returns up to 32 personal developer registrations, including retired clients, public service links and
   feedback. Omit operator submission IDs, provider metadata and credentials.
 
 There is no server-side archive, background job, email delivery, token export or durable cursor copy.
@@ -3928,7 +3928,7 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
 - A human signed in interactively through a first-party client uses the same-origin JSON
   `POST /developer/apps`. Send `{action:"list"}`, or bind a mutation to the returned `account_id`.
   Creation takes `action:"create"`, `name`, `platform`, `redirect_uri` and optionally the owner's existing
-  `app_id`. Declare a fixed `claims` array at creation, defaulting to empty. Each of `profile` and `email`
+  `app_id`. Declare a fixed `claims` array at creation, defaulting to empty. Each of `profile`, `email` and `reading_status`
   may appear once. Auth stores them in that order and compares them in operator review. The underlying
   consent and client API scope sets stay limited to `openid`. Submission, unlisting and retirement take `action:"submit"`, `action:"unlist"` or
   `action:"retire"` and `client_id`. Submit also takes `publication:{homepage,privacy,support,listed}`.
@@ -3937,12 +3937,25 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
   Each submission gets a new private UUID, including a re-submission of identical data after rejection.
   Each successful response contains the current account and its bounded `apps` list. Serialize changes on
   the owner and the selected client. A lost response requires a fresh list before another decision.
+- Open `/developers?organization_id=<uuid>` for a team. Include `organization_id` on every team request.
+  Auth requires the management client, exactly `account:manage` and an interactive human authenticated
+  within ten minutes. A missing or stale management session requires step-up. Access checks the direct
+  owner's current role, reservation and management permission on that organization. The response keeps
+  the human `account_id` and adds `organization:{organization_id,handle}` and an opaque `revision`.
+  Send the human ID and revision with every change. Under the owner lock Auth compares the human, label
+  and ordered client versions. Each client transition rotates its private organization revision UUID,
+  including operator decisions and resubmissions. On conflict reload the list and review again.
+  Recheck session, owner, label and permission before commit and before releasing the inventory.
+- Team clients use the organization's own native erasure anchor. Its first registration creates an
+  empty Auth user row without email or credentials. No creator identifier is copied to the registration.
+  Removing a human leaves the team inventory intact. Organization erasure drains its clients and their
+  dependent records. Personal exports and client inventories always select the signed-in human.
 - Before publication, a trusted operator checks the publisher, application name, control of the complete
   callback origin and path, privacy notice and support contact. Reject misleading branding, borrowed
   domains, endpoints that forward arbitrary destinations or callbacks containing personal data.
   `service.internal.developerReviewQueue(after?)` pages 20 submitted clients with a one-row lookahead.
-  Use the [operator command](review-apps.md) or pass the exact reviewed result including publication and
-  submission ID to `service.internal.reviewDeveloperApp({...row, decision:'publish'})`. Rejection returns a
+  Use the [operator command](review-apps.md) or pass the exact reviewed result including publication,
+  `owner_kind` and submission ID to `service.internal.reviewDeveloperApp({...row, decision:'publish'})`. Rejection returns a
   client to testing. Suspension retires a published client permanently. Both require a fixed feedback category
   and clear listing consent. Resubmission, retirement or a listing change invalidates earlier snapshots.
   Public requests cannot approve clients or write operator feedback.
@@ -3950,8 +3963,11 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
   published clients by app and client. Read the first eligible client per app in UUID order with one extra app
   for lookahead. Bound each page to 20 apps, recheck each distinct publisher through Access and skip inactive
   owners. The cursor follows the last scanned app, so even an empty page may allow continuation. Return only
-  the app ID, name, representative platform and the three reviewed links. No viewer session or personalization
-  participates. Withdrawing a listing leaves authorization intact. A sibling can still represent the app.
+  the app ID, name, representative platform, the three reviewed links and `organization`. The directory and
+  sign-in review use the same public organization ID and handle, or null for personal apps. Testing and
+  submitted clients require the personal owner or current organization membership at review, approval,
+  exchange and UserInfo. The review binds the exact publisher label. Directory reads need no viewer session.
+  Withdrawing a listing leaves authorization intact. A sibling can still represent the app.
 - Start `GET /connect/authorize` with `client_id`, the exact registered `redirect_uri`, `scope=openid`,
   `response_type=code`, fresh random base64url `state` and `nonce` (22–128 characters each),
   `code_challenge_method=S256` and the base64url SHA-256 challenge. Auth Pages owns this document.
@@ -3966,6 +3982,16 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
   sharing revision. The browser
   verifies the callback against that review. Decline returns `error=access_denied`. Both returns bind
   the original state and issuer. Invalid requests have no external return.
+- Request `reading_status` with one additional `subject_id`, a canonical lowercase book or edition UUID.
+  Reject a missing, duplicate or unrelated selector. The review adds `reading:{subject_id,step_up}`.
+  Its `claims.reading_status` stays null until the first-party preview can display the exact Subject ID,
+  type, title and state. A ten-minute interactive preview session uses `rezics-auth-reading-preview` with
+  exactly `library_entry:read` and `subject:read`. This profile cannot issue a browser API token at `/token`.
+  A host that supplies `readConnectReadingPreview` registers the profile and advertises the optional scope.
+  The [native binding](../kernel/src/access/connect-reading.ts) runs one mounted Library point read under
+  the live human proof before taking the consent writer. Its exact result participates in the review
+  binding, so a changed state or title between preview and approval requires a new review. The reader can
+  sign in with the status left unchecked even when no entry is available.
 - Exchange the code within 60 seconds via form POST to `/connect/token` with `client_id`, `code`,
   `redirect_uri`, `grant_type=authorization_code` and `code_verifier`. Verify the signed ES256 ID token,
   issuer, audience, expiration and nonce. The access token works only for `GET /connect/userinfo`
@@ -3978,9 +4004,11 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
   Match its `sub` before using `name`, `preferred_username`, `email` or `email_verified`. Never join accounts
   on these fields. Optional access expires five minutes from approval, even if token exchange occurred
   later. The encrypted code and access token bind the approval and keyed digests of the reviewed values.
-  A changed selection or value prevents exchange of a code that depends on it. Each UserInfo read
-  withholds unavailable, changed, expired, superseded or revoked fields. Unchanged retained fields
-  remain available. A new decision on optional scopes replaces the previous selection for this client.
+  For an approved book they additionally carry the fixed `reading_status:{subject_id,subject_type,state}`
+  statement. UserInfo can return only that snapshot. It neither reads the Library again nor returns the
+  title, revision, progress, history or notes. A changed selection or identity value prevents exchange
+  of a code that depends on it. Each UserInfo read omits changed identity fields and any field whose
+  approval expired, was replaced or was revoked. Other retained fields remain available. A new decision on optional scopes replaces the previous selection for this client.
   A plain `openid` request neither uses nor renews it.
 - Interactive, same-origin JSON `POST /connect/sharing` takes `{action:"list",after?:client_id}` and returns
   up to 20 unexpired approvals in client ID order, with only their client IDs, labels, scope names,
@@ -3994,7 +4022,7 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
   reviewed session and revision. Neither consent nor the code grants a Kernel action. Security sends the
   existing empty replacement to disconnect. The native consent writer changes revision and clears the
   code digest without changing other login sessions. Every UserInfo read and exchange requires the same
-  revision, live source session, active actors and admitted client. A separate site's local session can
+  revision, live source session, active human, eligible publisher and admitted client. A separate site's local session can
   outlive the connection. Never log codes, callback queries, cookies, tokens or decision bodies.
 
 Registration and ownership use the existing Auth client, coverage, user and native erasure lifecycle.

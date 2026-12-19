@@ -624,14 +624,22 @@ The Account home and [developer console](developers.md) link to `/apps`. Anyone 
 [Sign in with REZICS](../../docs/accounts.md#sign-in-with-rezics) apps that opted into publication. Read
 one page of up to 20 public apps at a time from `GET /connect/apps`. Follow the returned cursor even
 if no publisher on this page is eligible. No account or consent read is needed. Each app appears once,
-with a representative platform, the service origin, homepage, privacy policy and support. External links
-send no referrer. A visit leaves account permissions unchanged. Personal connections remain in Security.
+with a representative platform, the service origin, homepage, privacy policy and support. A team listing
+also links to the publishing organization’s public handle. The same attribution appears on sign-in review.
+Current organization members can try a team client before publication. Personal testing is owner-only.
+External links send no referrer. A visit leaves account permissions unchanged. Personal connections remain in Security.
 
 ## Manage sharing
 
 On `/connect/authorize`, inspect the requesting client and the exact account. Each requested optional scope
 gets a separate unchecked control. A missing value is unavailable. You can still choose sign-in alone.
 The [Connect policy](../../docs/accounts.md#sign-in-with-rezics) explains when an earlier approval ends.
+
+A request for one book’s status shows its Subject ID before any verification. Choose the private preview
+to verify with password or passkey, including the account's second factor when required. Review the
+title and saved state on return. Only an explicit selection shares the book or edition ID, type and
+current state. A changed preview requires another review. An already shared snapshot stays fixed until
+access ends. Sign-in, cancellation and recovery never opt the reader in.
 
 Open `/sharing` from Account, Connected apps or a recent sharing event. Each page shows up to 20 current
 approvals, the client, selected categories and local expiry. Actual reads may stop earlier. An approval

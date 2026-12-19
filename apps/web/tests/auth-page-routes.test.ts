@@ -10,6 +10,7 @@ const routes: AuthManagementPagePath[] = [
   '/organizations/members',
   '/operators/transfer',
   '/organizations/delete',
+  '/developers',
 ];
 const env = { AUTH_ISSUER: issuer, AUTH_MANAGEMENT_PAGE_ROUTES: JSON.stringify(routes) };
 
@@ -69,11 +70,14 @@ test('management hrefs use only a trusted issuer origin with the existing loopba
 test('each management route accepts only its fixed target query and a real UUID', () => {
   expect(authManagementPageHref(env, '/account/rename', target)).toBeNull();
   expect(authManagementPageHref(env, '/account/rename', '')).toBeNull();
+  expect(authManagementPageHref(env, '/developers', target.toUpperCase())).toBeNull();
   for (const path of routes.slice(1)) {
     const href = new URL(authManagementPageHref(env, path, target)!);
     expect(href.origin).toBe('https://auth.example.test');
     expect(href.pathname).toBe(path);
-    expect([...href.searchParams]).toEqual([[path === '/operators/transfer' ? 'accountId' : 'organizationId', target]]);
+    const key =
+      path === '/developers' ? 'organization_id' : path === '/operators/transfer' ? 'accountId' : 'organizationId';
+    expect([...href.searchParams]).toEqual([[key, target]]);
     expect(href.hash).toBe('');
     for (const invalid of [
       undefined,

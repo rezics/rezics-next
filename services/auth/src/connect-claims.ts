@@ -6,6 +6,7 @@ import {
   validDeveloperClaims,
   type ConnectClaimPreview,
   type ConnectProfile,
+  type ConnectReadingStatus,
   type DeveloperClaim,
 } from '@rezics/auth-contract';
 import type { Pool, PoolClient } from 'pg';
@@ -18,7 +19,11 @@ export type SharingState = {
   version: string | null;
   shared: DeveloperClaim[];
 };
-export type ClaimBinding = { approval: string; values: Partial<Record<DeveloperClaim, string>> };
+export type ClaimBinding = {
+  reading_status?: ConnectReadingStatus;
+  approval: string;
+  values: Partial<Record<DeveloperClaim, string>>;
+};
 
 export function requestedClaims(scope: string) {
   const tokens = scope.split(' ');
@@ -33,7 +38,7 @@ export async function claimPreview(
   account: string,
   requested: DeveloperClaim[],
 ) {
-  const claims: ConnectClaimPreview = {};
+  const claims: Omit<ConnectClaimPreview, 'reading_status'> = {};
   if (requested.includes('profile')) {
     const profile = await readProfile(account);
     claims.profile = validConnectProfile(profile)
@@ -101,7 +106,7 @@ export async function listSharing(db: Pool, account: string, after: unknown) {
        AND a.scopes=ARRAY['openid']::text[] AND a.pending_reference IS NULL
        AND NOT c.disabled AND NOT c.erasure_fenced AND NOT c.first_party AND c.display_name_writer=1
        AND c.developer_app IS NOT NULL AND (c.developer_status='published' OR
-         (c."userId"=$1 AND c.developer_status IN ('testing','submitted')))
+         ((c."userId"=$1 OR c.developer_organization_revision IS NOT NULL) AND c.developer_status IN ('testing','submitted')))
      ORDER BY a.client_id LIMIT 21`,
     [account, after ?? ''],
   );

@@ -11,7 +11,7 @@ import { m } from './paraglide/messages.js';
 import { securityDevice, type SecurityPasskey } from './security';
 import { performSecurityAction, type SecurityActionResult } from './security-reconciliation';
 import { accountOperationProfile, type AccountOperationStepUpKind } from './account-operation-step-up';
-import { SIGN_IN_CLIENT_ID, SIGN_IN_SCOPE, signInResult, type SignInResult } from './sign-in';
+import { READING_PREVIEW_PROFILE, SIGN_IN_CLIENT_ID, SIGN_IN_SCOPE, signInResult, type SignInResult } from './sign-in';
 import { receiveSignInOptions, submitSignIn } from './sign-in-transport';
 import {
   managementOperationProfile,
@@ -63,16 +63,19 @@ export async function signInWithPasskey({
   autofill = false,
   operation,
   management,
+  readingPreview,
   isCurrent = () => true,
   onPhase,
 }: {
   autofill?: boolean;
   operation?: AccountOperationStepUpKind;
   management?: ManagementOperationKind | 'security';
+  readingPreview?: true;
   isCurrent?: () => boolean;
   onPhase?: LoginPhaseObserver;
 } = {}): Promise<PasskeySignInResult> {
-  if (operation && management) return { ok: false, reason: 'unavailable' };
+  if ((operation && management) || (readingPreview && (autofill || operation || management)))
+    return { ok: false, reason: 'unavailable' };
   const observe = (phase: Parameters<LoginPhaseObserver>[0]) => observeLogin(onPhase, phase);
   observe('options');
   const fetched = await signInOptions();
@@ -93,11 +96,13 @@ export async function signInWithPasskey({
   if (!isCurrent()) return { ok: false, reason: 'cancelled' };
   // The challenge is spent once the response is sent.
   held = null;
-  const profile = management
-    ? managementOperationProfile(management)
-    : operation
-      ? accountOperationProfile(operation)
-      : { client_id: SIGN_IN_CLIENT_ID, scope: SIGN_IN_SCOPE };
+  const profile = readingPreview
+    ? READING_PREVIEW_PROFILE
+    : management
+      ? managementOperationProfile(management)
+      : operation
+        ? accountOperationProfile(operation)
+        : { client_id: SIGN_IN_CLIENT_ID, scope: SIGN_IN_SCOPE };
   observe('dispatched');
   const result = signInResult(await submitSignIn('/signin/passkey', { response, ...profile }, profile));
   observe(loginResultPhase(result));

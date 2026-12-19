@@ -5,6 +5,7 @@ import {
   developerRequest,
   type Change,
   type Client,
+  type Command,
   type Inventory,
   type Result,
 } from './developer-apps';
@@ -25,7 +26,14 @@ type Ready = {
 type Page = Ready | Exclude<Result, { kind: 'ready' }> | { kind: 'loading' | 'review' };
 const loading: Page = { kind: 'loading' };
 
-export function useDeveloperSession(request: typeof developerRequest) {
+function commandFor(change: Change, inventory: Inventory): Command {
+  const command = { ...change, account_id: inventory.account_id };
+  return inventory.organization
+    ? { ...command, organization_id: inventory.organization.organization_id, revision: inventory.revision }
+    : command;
+}
+
+export function useDeveloperSession(request: typeof developerRequest, organizationId?: string) {
   const [page, setPage] = useState<Page>(loading);
   const [uncertainty, setUncertainty] = useState<'none' | 'shown' | 'dismissed'>('none');
   const current = useRef<Page>(loading);
@@ -47,10 +55,13 @@ export function useDeveloperSession(request: typeof developerRequest) {
       active.current = controller;
       show(before.kind === 'ready' ? { ...before, busy: true, invalid: false } : loading);
 
-      const result = await request(
-        change && before.kind === 'ready' ? { ...change, account_id: before.inventory.account_id } : { action: 'list' },
-        controller.signal,
-      ).catch((): Result => ({ kind: 'unavailable' }));
+      const command: Command =
+        change && before.kind === 'ready'
+          ? commandFor(change, before.inventory)
+          : organizationId === undefined
+            ? { action: 'list' }
+            : { action: 'list', organization_id: organizationId };
+      const result = await request(command, controller.signal).catch((): Result => ({ kind: 'unavailable' }));
       if (active.current !== controller) return;
       active.current = null;
 
@@ -74,9 +85,13 @@ export function useDeveloperSession(request: typeof developerRequest) {
           return;
         }
       }
+      if (result.kind === 'ready' && result.inventory.organization?.organization_id !== organizationId) {
+        show({ kind: 'unavailable' });
+        return;
+      }
       show(result);
     },
-    [request, show],
+    [request, show, organizationId],
   );
 
   useLayoutEffect(() => {

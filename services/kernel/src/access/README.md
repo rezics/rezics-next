@@ -3407,13 +3407,14 @@ The detail DTO adds optional `authActions`: `{state: "ready", operations: [...]}
 missing or unavailable metadata supplies no entry. Known denial or inapplicability omits the operation from
 `ready.operations`. Unavailable action dependencies do not block independently admitted read-only detail.
 
-The closed native identities reuse the original workflow approval descriptors:
+Each native entry identifies its operation and exact permission target.
 
 | Operation ID                   | Domain restriction                                                                          | Action and exact authority resource             |
 | ------------------------------ | ------------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | `auth.account.rename`          | Selected self, active unfenced human without an operator                                    | `account:update` on that human                  |
 | `auth.organization.membership` | Selected active unfenced organization and current native membership                         | `organization:membership` on that organization  |
 | `auth.operator.transfer`       | Active native operated actor with the genuine current slot, reservation and version         | `account:manage` on its current source operator |
+| `auth.organization.apps`       | Direct human owner of an active unfenced organization with a public handle                 | `account:manage` on that organization           |
 | `auth.organization.delete`     | Selected active unfenced organization, actual current human/principal and native membership | `account:delete` on that organization           |
 
 These restrictions only narrow candidates. Each positive runs the installed native action-general Access formula
@@ -3461,8 +3462,23 @@ deduplicated partition seek and two full-key actor seeks; they admit at most one
 Access check. The action observation retains its existing `O((1 + K) log N)` Access preparation/formula cost and the
 request deadline. No account listing, handle lookup, workflow inventory, approval or new policy table is introduced.
 
-Cost: a fixed set of at most four native entry action checks on known exact targets (this surface currently selects
-one self, two organization or one transfer entry), plus bounded before/final account, assignment, operator slot,
+The [Connect reading preview](connect-reading.ts) makes one in-process request to the installed
+`GET /v1/libraryEntries/:subjectId?view=FULL` handler after verifying an interactive preview profile.
+The signed first-party proof remains inside the native host. The ordinary personal Library gate,
+own-account permission, Subject visibility and request deadline apply. Return only the exact Book or
+edition identity, title and stored state. Missing labels and redirected or mismatched IDs are unavailable.
+The point read incurs the existing single-entry and embedded Subject cost once per preview or decision.
+No shelf, history, other account, or follow-up reader is involved.
+
+For [developer registrations](../../../../docs/accounts.md#sign-in-with-rezics), Auth establishes the
+interactive human before checking out its writer. `management-membership-source.ts` authenticates the exact
+management client and scope and observes the owner twice with the current account floor, membership
+reservation, inverse and native management check. Each recheck compares the same reservation and public
+label. Public publisher attribution uses one exact active organization read. A private test additionally
+reads one current role on the organization at the native read time. Neither path enumerates holders.
+
+Cost: a fixed set of at most three native entry action checks on known exact targets (one self, up to
+three organization or one transfer entry), plus bounded before/final account, assignment, operator slot,
 membership and home point reads. Each action retains the existing O((1 + K) log N) permission preparation/formula
 cost and membership cap. Foreign preparation holds no source connection, and final validation uses one bounded
 snapshot with no second checkout. No holder, account or private-list scan or per-row HTTP is added. Existing

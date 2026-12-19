@@ -18,6 +18,16 @@ development source changes. No integrated browser, native database or release ev
   that another account cannot use a test client. Publish one reviewed HTTPS client only. Approve, decline,
   switch accounts, disconnect, reconnect and retire. Exercise the [reader](../../examples/connect/README.md)
   with the real issuer and verify discovery, callback and proof with an independent library.
+- Open a published organization profile from a listing and consent review. As two direct owners, submit
+  from one console and verify the earlier review in the other becomes stale. Check member testing, removal
+  before exchange, owner departure during publication, and exclusion from personal downloads. Exercise the
+  [native organization journey](../../services/kernel/test/access/organization-management-grants.test.ts).
+- In the [reader](../../examples/connect/README.md), request one known Book or edition. Sign in alone, then
+  preview, change the saved state and confirm a new review is required. Approve the current snapshot and
+  email, edit the book and confirm UserInfo still returns only the reviewed state, ID and type alongside
+  the chosen email fields and pairwise subject. Withdraw reading access without ending email sharing or
+  sign-in. Cover [point read projection](../../services/kernel/test/access/connect-reading.test.ts), absent
+  Library permission and unavailable titles. Verify the preview session cannot issue an HTTP API token.
 - Register with and without optional scopes. Check unavailable fields, switched accounts, changed values,
   sign-in alone and independent choices. Confirm the ID token omits optional data and UserInfo
   returns only approved fields. Narrow access in [Manage sharing](../../apps/auth/README.md#manage-sharing),

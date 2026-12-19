@@ -5,6 +5,10 @@ import { AuthActions, AuthHelp, AuthNotice, AuthTask, AuthTaskSection } from './
 import { m } from './paraglide/messages.js';
 import type { StepUpHistory, StepUpReturnState } from './step-up-return';
 
+export function StepUpReadingNotice() {
+  return <AuthNotice className="mt-4">{m.auth_step_up_reading_preview()}</AuthNotice>;
+}
+
 export function StepUpHistoryNotice({ history }: { history: StepUpHistory }) {
   const message =
     history === 'unknown'

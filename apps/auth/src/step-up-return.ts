@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadAccountSession } from './account-operations';
 import { accountOperationSessionMatches } from './account-operation-step-up';
 import {
+  freshProfileSessionMatches,
   loadManagementSession,
+  managementOperationProfile,
   managementProfileSessionMatches,
   managementSessionMatches,
 } from './management-operations';
@@ -13,7 +15,7 @@ import {
   markRenameReviewReturned,
   selectManagementOperationStepUp,
 } from './management-operation-step-up';
-import { signInTarget } from './sign-in';
+import { organizationAppsStepUp, READING_PREVIEW_PROFILE, signInTarget } from './sign-in';
 import {
   managementStepUpSelectionMatches,
   retainedSelectionMatches,
@@ -146,9 +148,16 @@ export async function inspectStepUpReturn(
     return matches ? { kind: 'continue', target: targetForRetained(origin, retained) } : { kind: 'account-changed' };
   }
 
-  return advice.page.viewer.kind === 'signed-in'
-    ? { kind: 'continue', target: signInTarget(query, origin) }
-    : { kind: 'none' };
+  if (advice.page.viewer.kind !== 'signed-in') return { kind: 'none' };
+  if (selection.kind === 'reading' || organizationAppsStepUp(query)) {
+    const profile = selection.kind === 'reading' ? READING_PREVIEW_PROFILE : managementOperationProfile('security');
+    const session = await loadManagementSession(signal);
+    if (signal.aborted || !isCurrent()) return null;
+    if (session.kind === 'unavailable') return { kind: 'unavailable' };
+    if (session.kind !== 'ready' || !freshProfileSessionMatches(session, profile, advice.page.viewer.account_id))
+      return { kind: 'account-changed' };
+  }
+  return { kind: 'continue', target: signInTarget(query, origin) };
 }
 
 export async function recheckStepUpReturn(

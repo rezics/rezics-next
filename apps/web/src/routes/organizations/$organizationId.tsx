@@ -43,5 +43,13 @@ function OrganizationRoute() {
     (page.value.account.kind !== 'organization' || page.value.account.id !== organizationId || !page.value.role)
       ? { state: 'missing' as const }
       : page;
-  return <AccountManagementPage page={current} cursors={cursors} navigation={window.navigation} retry={window.retry} />;
+  return (
+    <AccountManagementPage
+      page={current}
+      organizationViewerId={window.viewerId}
+      cursors={cursors}
+      navigation={window.navigation}
+      retry={window.retry}
+    />
+  );
 }

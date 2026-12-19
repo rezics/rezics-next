@@ -212,6 +212,7 @@ test('directory, organization, account and recovery retain independent phone con
     expect(host.innerHTML).not.toContain('01a1a000-0000-7000-8000-000000000199');
     expect(host.querySelector('a[href*="/organizations/members"]')).toBeNull();
     const membersHref = `https://auth.example.test/organizations/members?organizationId=${organization.id}`;
+    const appsHref = `https://auth.example.test/developers?organization_id=${organization.id}`;
     const projected = (accountId: string, value: Detail): Page<Detail> => ({
       ...ready(value),
       authNavigation: {
@@ -219,12 +220,21 @@ test('directory, organization, account and recovery retain independent phone con
         viewerId: human.id,
         actions: {
           members: { state: 'available', href: membersHref },
+          apps: { state: 'available', href: appsHref },
           transfer: { state: 'denied' },
           rename: { state: 'denied' },
           delete: { state: 'denied' },
         },
       },
     });
+    const owner = projected(organization.id, detail);
+    await mount(<AccountManagementPage page={owner} retry={retry} />);
+    expect(host.querySelector('a[href*="/developers"]')).toBeNull();
+    await mount(<AccountManagementPage page={owner} organizationViewerId={automation.id} retry={retry} />);
+    expect(host.querySelector('a[href*="/developers"]')).toBeNull();
+    await mount(<AccountManagementPage page={owner} organizationViewerId={human.id} retry={retry} />);
+    expect(link(appsHref).getAttribute('referrerpolicy')).toBe('no-referrer');
+    assertControls();
     const restricted: Detail = {
       ...detail,
       role: 'member',
@@ -234,6 +244,7 @@ test('directory, organization, account and recovery retain independent phone con
     await mount(
       <AccountManagementPage
         page={projected(organization.id, restricted)}
+        organizationViewerId={human.id}
         cursors={{ fromOrganizations: 'groups-2', fromOperators: 'ops-2', membersCursor: 'private' }}
         retry={retry}
       />,
@@ -242,6 +253,7 @@ test('directory, organization, account and recovery retain independent phone con
     link('/en/accounts?organizationsCursor=groups-2&operatorsCursor=ops-2');
     const members = host.querySelector('[data-management-feed="membersCursor"]')!;
     expect(members.contains(link(membersHref))).toBe(true);
+    expect(host.querySelector('a[href*="/developers"]')).toBeNull();
     expect(members.querySelector('input, li, nav')).toBeNull();
     expect(members.textContent).toContain(m.managed_holders_denied());
     expect(members.textContent).not.toContain(human.displayName);

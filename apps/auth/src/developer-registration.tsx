@@ -14,6 +14,7 @@ import { m } from './paraglide/messages.js';
 export function RegistrationForm({
   app,
   clients,
+  testing,
   busy,
   invalid,
   submit,
@@ -21,6 +22,7 @@ export function RegistrationForm({
 }: {
   app: Client | undefined;
   clients: Client[];
+  testing: string;
   busy: boolean;
   invalid: boolean;
   submit: (change: Change) => void;
@@ -76,7 +78,7 @@ export function RegistrationForm({
       <FormSection
         title={app ? t.add : t.newApp}
         headingLevel={app ? 4 : 3}
-        description={t.testingOnly}
+        description={testing}
         className="rounded-2xl bg-muted/50 p-4 sm:p-5"
       >
         <FormFields>
@@ -159,6 +161,7 @@ export function RegistrationForm({
                 <Checkbox
                   id={id + '-' + claim}
                   name={claim}
+                  aria-describedby={claim === 'reading_status' && selected[claim] ? id + '-reading' : undefined}
                   checked={selected[claim] ?? false}
                   onCheckedChange={(checked) => setSelected((current) => ({ ...current, [claim]: checked }))}
                   disabled={busy}
@@ -169,6 +172,11 @@ export function RegistrationForm({
                 </FieldLabel>
               </Field>
             ))}
+            {selected.reading_status ? (
+              <FieldDescription id={id + '-reading'} role="status">
+                {t.readingRule} {t.readingChoice}
+              </FieldDescription>
+            ) : null}
           </FieldSet>
         </FormFields>
         {invalid ? <ErrorAlert>{t.invalid}</ErrorAlert> : null}
