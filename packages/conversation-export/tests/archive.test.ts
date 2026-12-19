@@ -115,7 +115,7 @@ test('Takeout groups only linked activities and never includes unrelated account
 });
 
 test('native JSON and JSONL batch media stay inside the selected folder and visible turns', async () => {
-  const { conversation } = importConversation('## User\nA question');
+  const { conversation } = importConversation('# conversations\n## User\nA question');
   const manifest = strToU8(
     JSON.stringify([
       { messageId: 'm1', name: 'media-1.png', type: 'image/png' },
@@ -171,4 +171,98 @@ test('portable views preserve headings, code, tables, formulas and references wi
   expect(doc).toContain('<w:tbl>');
   expect(doc).toContain('&lt;img');
   expect(doc).toContain('https://example.org/source');
+});
+
+test('DeepSeek continues the last visible fragment and skips reasoning-only nodes', async () => {
+  const source = {
+    title: 'Roads',
+    mapping: {
+      root: { parent: null, message: null },
+      pair: {
+        parent: 'root',
+        message: {
+          model: 'deepseek-chat',
+          inserted_at: '2025-01-01T08:00:00+08:00',
+          fragments: [
+            { type: 'REQUEST', content: 'Which road?' },
+            { type: 'THINK', content: 'Private trace' },
+            { type: 'RESPONSE', content: 'North' },
+          ],
+        },
+      },
+      trace: { parent: 'pair', message: { fragments: [{ type: 'THINK', content: 'Private plan' }] } },
+      next: { parent: 'trace', message: { fragments: [{ type: 'REQUEST', content: 'Why?' }] } },
+    },
+  };
+  const { items } = await readConversations([
+    zip({ 'deepseek_data/conversations.json': strToU8(JSON.stringify([source])) }),
+  ]);
+  const { conversation } = items[0]!;
+  expect(conversation.source).toBe('DeepSeek');
+  expect(conversation.messages.map((m) => [documentText(m.body), m.parentId, m.generation?.sourceModelName])).toEqual([
+    ['Which road?', undefined, undefined],
+    ['North', 'm1', 'deepseek-chat'],
+    ['Why?', 'm2', undefined],
+  ]);
+  expect(JSON.stringify(items)).not.toContain('Private');
+});
+
+test('Grok response links restore branch order and isolate unrelated export data', async () => {
+  const item = {
+    conversation: { title: 'Lakes', leaf_response_id: 'west' },
+    responses: [
+      {
+        response: {
+          _id: 'west',
+          parent_response_id: 'ask',
+          sender: 'ASSISTANT',
+          message: 'West',
+          model: 'model-A',
+          thinking_trace: 'Private trace',
+          web_search_results: [{ title: 'Map', url: 'https://example.org/map' }],
+        },
+      },
+      { response: { _id: 'east', parent_response_id: 'ask', sender: 'assistant', message: 'East' } },
+      {
+        response: {
+          _id: 'ask',
+          sender: 'human',
+          message: 'Which shore?',
+          create_time: { $date: { $numberLong: '1700000000123' } },
+        },
+      },
+    ],
+  };
+  const archive = {
+    projects: [{ conversations: [{ ...item, conversation: { title: 'Private project' } }] }],
+    conversations: [{ responses: [] }, item],
+  };
+  const { items, warnings } = await readConversations([
+    zip({ 'ttl/30d/export_data/user/prod-grok-backend.json': strToU8(JSON.stringify(archive)) }),
+  ]);
+  expect(items).toHaveLength(1);
+  const { conversation, currentId } = items[0]!;
+  expect(conversation.source).toBe('Grok');
+  expect(currentId).toBe('m2');
+  expect(conversation.messages.map((m) => [documentText(m.body), m.parentId])).toEqual([
+    ['Which shore?', undefined],
+    ['West', 'm1'],
+    ['East', 'm1'],
+  ]);
+  expect(conversation.messages[0]?.createdAt).toBe('2023-11-14T22:13:20.123Z');
+  expect(conversation.messages[1]?.references?.[0]?.title).toBe('Map');
+  expect(JSON.stringify(items)).not.toContain('Private');
+  expect(warnings.length).toBeGreaterThan(0);
+});
+
+test('explicit Perplexity Markdown keeps apparent speaker headings in one answer', async () => {
+  const file = new File(['# Summary\n## User\nExample\n## Assistant\nResponse'], 'answer.md');
+  const { items } = await readConversations([file], { provider: 'perplexity' });
+  const { conversation } = items[0]!;
+  expect(conversation.source).toBe('Perplexity');
+  expect(conversation.messages).toHaveLength(1);
+  expect(conversation.participants[0]?.kind).toBe('agent');
+  expect(conversation.messages[0]?.generation).toBeUndefined();
+  expect(documentText(conversation.messages[0]!.body)).toContain('Example');
+  expect((await readConversations([file])).items[0]?.conversation.source).toBe('Markdown');
 });

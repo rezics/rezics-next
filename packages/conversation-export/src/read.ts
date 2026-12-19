@@ -1,4 +1,4 @@
-import { importConversation } from '@rezics/document/conversation-import';
+import { importConversation, importPerplexityAnswer } from '@rezics/document/conversation-import';
 import { attachMedia, mediaIndex, type ConversationImport, type Reference } from './media.ts';
 import { activityCells, activityGroups, exchange, product, takeoutHtml, takeoutJson } from './takeout.ts';
 import { MiB, utf8, zipEntries, type Entry } from './zip.ts';
@@ -6,6 +6,7 @@ import { MiB, utf8, zipEntries, type Entry } from './zip.ts';
 const encoder = new TextEncoder();
 const byNumber = new Intl.Collator('en', { numeric: true });
 const conversationFile = /(?:^|\/)conversations?(?:[-_. ]?\d+)?\.(?:json|jsonl)$/i;
+const grokFile = /(?:^|\/)prod-grok-backend\.json$/i;
 const activityFile = /(?:^|\/)(?:My\s*Activity|我的活動|我的活动(?:记录)?)(?:[-_. ]?\d+)?\.(?:json|html?)$/i;
 
 function selected(entries: Entry[]) {
@@ -13,6 +14,7 @@ function selected(entries: Entry[]) {
     .filter(
       (entry) =>
         conversationFile.test(entry.name) ||
+        grokFile.test(entry.name) ||
         (activityFile.test(entry.name) && (!entry.name.includes('/') || product.test(entry.name.split('/').at(-2)!))),
     )
     .sort((a, b) => byNumber.compare(a.name, b.name));
@@ -20,12 +22,8 @@ function selected(entries: Entry[]) {
 
 // Split only at top-level delimiters. Keep a single record in memory while
 // parsing and recover intact siblings of an invalid or oversized record.
-function* records(source: string) {
-  if (!source.startsWith('[')) {
-    yield source;
-    return;
-  }
-  if (!source.endsWith(']')) throw new TypeError('Truncated array.');
+function* members(source: string) {
+  if (!source.endsWith(source[0] === '[' ? ']' : '}')) throw new TypeError('Truncated export.');
   let start = 1;
   let depth = 0;
   let string = false;
@@ -48,6 +46,16 @@ function* records(source: string) {
   if (last || start > 1) yield last;
 }
 
+// Grok also exports projects, tasks and other account data. Only inspect
+// the top-level conversations member and require the response schema there.
+function grokList(source: string) {
+  if (!source.startsWith('{') || !/"conversations"\s*:\s*\[/.test(source)) return;
+  for (const field of members(source)) {
+    if (/^"conversations"\s*:\s*\[/.test(field)) return field.slice(field.indexOf('['));
+  }
+  return;
+}
+
 function jsonLines(source: string) {
   const end = source.indexOf('\n');
   if (end < 0 || !source.startsWith('{')) return source;
@@ -63,7 +71,11 @@ function jsonLines(source: string) {
   return JSON.stringify({ ...header, messages: lines.map((line) => JSON.parse(line)) });
 }
 
-export async function readConversations(files: readonly File[]) {
+export interface ReadOptions {
+  provider?: 'auto' | 'perplexity';
+}
+
+export async function readConversations(files: readonly File[], options: ReadOptions = {}) {
   const items: ConversationImport[] = [];
   const warnings: string[] = [];
   function warn(message: string) {
@@ -78,6 +90,10 @@ export async function readConversations(files: readonly File[]) {
     if (exhausted()) break;
     const fileNumber = 'File ' + (i + 1);
     const zip = /\.zip$/i.test(file.name) || file.type === 'application/zip';
+    if (options.provider === 'perplexity' && (zip || !/\.(?:md|markdown|txt)$/i.test(file.name))) {
+      warn(fileNumber + ' · Choose a Markdown answer or use automatic detection for other formats.');
+      continue;
+    }
     let entries: Entry[];
     try {
       entries = zip
@@ -123,6 +139,15 @@ export async function readConversations(files: readonly File[]) {
         warn(context + ' · Unable to read this entry. Check the encoding, encryption or ZIP integrity.');
         continue;
       }
+      if (options.provider === 'perplexity') {
+        budget.records--;
+        try {
+          await add(importPerplexityAnswer(source), [], entry);
+        } catch {
+          warn(context + ' · Empty, invalid or oversized Perplexity answer.');
+        }
+        continue;
+      }
       const activities: NonNullable<ReturnType<typeof takeoutJson>>[] = [];
       let number = 0;
       let skipped = 0;
@@ -140,13 +165,22 @@ export async function readConversations(files: readonly File[]) {
             }
           }
         } else {
-          for (let raw of records(source)) {
+          const list = /\.jsonl$/i.test(entry.name) ? undefined : grokList(source);
+          const grok = list !== undefined || grokFile.test(entry.name);
+          const data = list ?? source;
+          const records = data.startsWith('[') ? members(data) : [data];
+          for (let raw of records) {
             if (budget.records-- <= 0 || budget.output <= 0) break;
             number++;
             try {
               if (raw.length > 8 * MiB || encoder.encode(raw).length > 8 * MiB) throw new RangeError();
               let native = false;
-              if (raw.startsWith('{')) {
+              if (grok) {
+                const value = JSON.parse(raw);
+                if (!value?.conversation || !Array.isArray(value.responses))
+                  throw new TypeError('Invalid Grok conversation.');
+                raw = JSON.stringify({ conversation: value.conversation, responses: value.responses });
+              } else if (raw.startsWith('{')) {
                 raw = jsonLines(raw);
                 let value;
                 try {
