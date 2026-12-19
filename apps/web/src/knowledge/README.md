@@ -30,7 +30,8 @@ The adjacent add action requires a permitted placement and opens the exact child
 growing after four levels so both controls fit the phone and the rail. Collaboration has its own owner admission.
 Closing the collaborator list clears its account selection and returns focus to its opener. A review or uncertain
 change must be resolved first. Rename, trash, backup and restore live under Manage notebook. Structure commands and
-history remain a separate disclosure.
+history remain a separate disclosure. Move review names the note, old and new paths and position.
+Placement identifiers remain in details for checking duplicate titles. A confirmed move offers a fresh outline read.
 
 An admitted document provides a notebook return link in the main canvas even with navigation collapsed. Directory
 and notebook links match their exact routes. Keyboard return to an outline marks the selected document as current
@@ -61,6 +62,10 @@ access to a specific head, and local draft preview separate from reviewing a sav
 with the editor outside it.
 
 ## Public reading and return
+
+Publication review leads with the saved public projection or withdrawal consequences. The writer can inspect
+associated Subjects and exact version details before confirming. The public reading links keep their published
+revision separate from the private saved version. Neither opening a review nor following a link publishes a draft.
 
 Publication reading links retain one ephemeral return coordinate in the current QueryClient lifetime. Ordinary
 clicks use the installed public route; modified clicks carry no private origin. Session or exposure replacement,
