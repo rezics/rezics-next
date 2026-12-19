@@ -441,7 +441,7 @@ export async function connect(host: Platform): Promise<Client> {
       }
       if (!(e instanceof Refused && e.status === 404)) throw e;
       if (pairing !== attempt || source !== store.state) throw Error('Start sign-in again.');
-      if (!source.profile) throw Error('This account has no Vault yet. Create a local profile, then connect it.');
+      if (!source.profile) throw Error('No synced Vault found. Check the server and sign in with the original account.');
       if (source.replicas.some((r) => r.published))
         throw Error('The original server profile is missing. Your local copy is safe.');
       await server.request('/profile', 'PUT', active());
@@ -746,11 +746,13 @@ export async function connect(host: Platform): Promise<Client> {
       active();
       return backup(host, store.state);
     },
-    async importBackup(json, password, recovery = false) {
+    async importBackup(json, passwordOrCode, newPassword) {
       const source = store.state;
       if (source.profile) throw Error('Import into an empty profile.');
+      if (newPassword !== undefined) checkPassword(newPassword);
       try {
-        const next = await recoverCopy(host, json, password, recovery);
+        const copy = await recoverCopy(host, json, passwordOrCode, newPassword !== undefined);
+        const next = newPassword === undefined ? copy : await changePassword(copy, newPassword);
         await write(source, next);
         unlocked = true;
         await render();

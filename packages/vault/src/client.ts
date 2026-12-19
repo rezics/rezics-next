@@ -127,7 +127,8 @@ export interface Client {
   otp(value: Content): Promise<string>;
   backup(): Promise<string>;
   // import into empty client only
-  importBackup(json: string, password: string, recovery?: boolean): Promise<void>;
+  // Supplying a new password selects recovery-code import. Verify the original before rewrapping.
+  importBackup(json: string, passwordOrCode: string, newPassword?: string): Promise<void>;
 }
 export type AuditPage = {
   events: {
