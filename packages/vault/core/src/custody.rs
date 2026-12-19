@@ -242,6 +242,7 @@ impl Session {
 
     pub fn attest(&self, message: &str) -> Result<String> {
         if !message.starts_with("[\"rezics-vault-grant-v1\",")
+            && !message.starts_with("[\"rezics-vault-emergency-grant-v1\",")
             && !message.starts_with("[\"rezics-vault-commit-v1\",")
         {
             return Err("Expected a vault grant or commit.");
