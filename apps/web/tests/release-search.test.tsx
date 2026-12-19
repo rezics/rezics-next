@@ -841,7 +841,7 @@ test('grouped responses retain current cards and render independent work expansi
     const html = renderToStaticMarkup(
       createElement(ReleaseSearchPage, { locale, parsed, state: { status: 'ready', page: page! } }),
     );
-    expect(html.match(/<details(?:\s|>)/g)).toHaveLength(2);
+    expect(html.match(/data-release-work="[^"]+"[^>]*><details/g)).toHaveLength(2);
     expect(html).toContain(`data-release-work="${workId}"`);
     expect(html).toContain(`data-release-work="${otherWorkId}"`);
     expect(html).toContain(m.release_search_related_releases({}, { locale }));

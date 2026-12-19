@@ -409,6 +409,15 @@ export function ReleaseSearchFormView({
   const summary = useRef<HTMLDivElement>(null);
   const current = parseReleaseSearchDraft(draftInput(draft), types, locale);
   const controls = current.controls;
+  const orders = [
+    { value: 'name', label: m.release_search_sort_name({}, options) },
+    { value: 'relevance', label: m.release_search_sort_relevance({}, options) },
+  ];
+  const thresholds = [
+    { value: '0', label: m.release_search_spoilers_0({}, options) },
+    { value: '1', label: m.release_search_spoilers_1({}, options) },
+    { value: '2', label: m.release_search_spoilers_2({}, options) },
+  ];
   const blocked: (keyof ReleaseSearchForm)[] = [];
   if (draft.form.platform && !controls?.platform) blocked.push('platform');
   if (
@@ -679,6 +688,7 @@ export function ReleaseSearchFormView({
             <FieldLabel htmlFor="release-search-subtype">{m.release_search_subtype({}, options)}</FieldLabel>
             <Select
               name="subtype"
+              items={types.map(({ id, label }) => ({ value: id, label }))}
               value={draft.form.subtype === '' ? null : draft.form.subtype}
               onValueChange={(nextSelectValue) => changeSubtype(nextSelectValue ?? '')}
             >
@@ -746,7 +756,7 @@ export function ReleaseSearchFormView({
                     aria-invalid={errors.includes('ageUnit') || undefined}
                     aria-describedby={errors.includes('ageUnit') ? issueId('ageUnit') : undefined}
                   >
-                    <SelectValue />
+                    <SelectValue>{draft.form.ageUnit ? unitLabel(draft.form.ageUnit, locale) : '—'}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
@@ -847,6 +857,7 @@ export function ReleaseSearchFormView({
             <FieldLabel htmlFor="release-search-sort">{m.release_search_sort({}, options)}</FieldLabel>
             <Select
               name="sort"
+              items={orders}
               value={draft.form.sort === '' ? null : draft.form.sort}
               onValueChange={(nextSelectValue) => setField('sort', nextSelectValue ?? '')}
             >
@@ -863,8 +874,9 @@ export function ReleaseSearchFormView({
                   {!['name', 'relevance'].includes(draft.form.sort) && (
                     <SelectItem value={draft.form.sort}>{draft.form.sort}</SelectItem>
                   )}
-                  <SelectItem value="name">{m.release_search_sort_name({}, options)}</SelectItem>
-                  <SelectItem value="relevance">{m.release_search_sort_relevance({}, options)}</SelectItem>
+                  {orders.map(({ value, label }) => (
+                    <SelectItem key={value} value={value}>{label}</SelectItem>
+                  ))}
                 </SelectGroup>
               </SelectContent>
             </Select>
@@ -874,6 +886,7 @@ export function ReleaseSearchFormView({
             <FieldLabel htmlFor="release-search-threshold">{m.release_search_spoilers({}, options)}</FieldLabel>
             <Select
               name="threshold"
+              items={thresholds}
               value={draft.form.threshold === '' ? null : draft.form.threshold}
               onValueChange={(nextSelectValue) => setField('threshold', nextSelectValue ?? '')}
             >
@@ -890,9 +903,9 @@ export function ReleaseSearchFormView({
                   {!['0', '1', '2'].includes(draft.form.threshold) && (
                     <SelectItem value={draft.form.threshold}>{draft.form.threshold}</SelectItem>
                   )}
-                  <SelectItem value="0">{m.release_search_spoilers_0({}, options)}</SelectItem>
-                  <SelectItem value="1">{m.release_search_spoilers_1({}, options)}</SelectItem>
-                  <SelectItem value="2">{m.release_search_spoilers_2({}, options)}</SelectItem>
+                  {thresholds.map(({ value, label }) => (
+                    <SelectItem key={value} value={value}>{label}</SelectItem>
+                  ))}
                 </SelectGroup>
               </SelectContent>
             </Select>

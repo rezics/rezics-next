@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
@@ -62,6 +63,14 @@ function searchForm(search: CharacterPersonSearch): CharacterPersonFormState {
   };
 }
 
+function modeChoices(options: ReturnType<typeof messageOptions>) {
+  return [
+    { value: 'characters', label: m.character_person_characters({}, options) },
+    { value: 'people', label: m.character_person_people({}, options) },
+    { value: 'works', label: m.character_person_credited_works({}, options) },
+  ];
+}
+
 function CharacterPersonForm({
   form,
   locale,
@@ -82,6 +91,16 @@ function CharacterPersonForm({
   onReady(ready: boolean): void;
 }) {
   const options = messageOptions(locale);
+  const modes = modeChoices(options);
+  const thresholds = [
+    { value: '0', label: m.character_person_threshold_0({}, options) },
+    { value: '1', label: m.character_person_threshold_1({}, options) },
+    { value: '2', label: m.character_person_threshold_2({}, options) },
+  ];
+  const orders = [
+    { value: 'name', label: m.character_person_sort_name({}, options) },
+    { value: 'relevance', label: m.character_person_sort_relevance({}, options) },
+  ];
   const [mode, setMode] = useState(formMode(form.mode));
   const [languages, setLanguages] = useState(form.languages);
   const [threshold, setThreshold] = useState(form.threshold);
@@ -124,10 +143,11 @@ function CharacterPersonForm({
         if (!canApply || !reader.current()) event.preventDefault();
       }}
     >
-      <label className="grid gap-1 text-sm">
+      <label className="grid min-w-0 gap-1 text-sm">
         <span className="font-medium">{m.character_person_mode({}, options)}</span>
         <Select
           name="mode"
+          items={modes}
           value={mode}
           onValueChange={(nextSelectValue) => {
             const next = formMode(nextSelectValue ?? '');
@@ -137,26 +157,28 @@ function CharacterPersonForm({
             changeSelection(next === 'works' ? { ...edited, works: [] } : edited);
           }}
         >
-          <SelectTrigger className="w-full">
+          <SelectTrigger className="ui-touch-target w-full min-w-0">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value="characters">{m.character_person_characters({}, options)}</SelectItem>
-              <SelectItem value="people">{m.character_person_people({}, options)}</SelectItem>
-              <SelectItem value="works">{m.character_person_credited_works({}, options)}</SelectItem>
+              {modes.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
+              ))}
             </SelectGroup>
           </SelectContent>
         </Select>
       </label>
-      <label className="grid gap-1 text-sm">
-        <span className="font-medium">{m.character_person_name({}, options)}</span>
-        <Input name="name" defaultValue={form.name} />
+      <div className="grid min-w-0 gap-1 text-sm">
+        <label className="grid gap-1 font-medium">
+          {m.character_person_name({}, options)}
+          <Input name="name" defaultValue={form.name} />
+        </label>
         <label className="inline-flex items-center gap-2">
           <input type="checkbox" name="syntax" value="advanced" defaultChecked={form.syntax === 'advanced'} />
           {m.search_text_operators({}, options)}
         </label>
-      </label>
+      </div>
       <CharacterPersonSelectionFields
         key={JSON.stringify([selection, mode, languages, reader.identity, usableMetadata?.release])}
         value={selection}
@@ -170,7 +192,7 @@ function CharacterPersonForm({
         retryMetadata={retryMetadata}
         onReady={markReady}
       />
-      <label className="grid gap-1 text-sm">
+      <label className="grid min-w-0 gap-1 text-sm">
         <span className="font-medium">{m.character_person_languages({}, options)}</span>
         <Input
           name="language"
@@ -181,35 +203,45 @@ function CharacterPersonForm({
           }}
         />
       </label>
-      <label className="grid gap-1 text-sm">
+      <label className="grid min-w-0 gap-1 text-sm">
         <span className="font-medium">{m.character_person_threshold({}, options)}</span>
         <Select
           name="threshold"
+          items={thresholds}
           value={threshold === '' ? null : threshold}
-          onValueChange={(nextSelectValue) => setThreshold(nextSelectValue ?? '')}
+          onValueChange={(value) => {
+            setThreshold(value ?? '');
+            onDraftChange();
+          }}
         >
-          <SelectTrigger className="w-full">
+          <SelectTrigger className="ui-touch-target w-full min-w-0">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value="0">{m.character_person_threshold_0({}, options)}</SelectItem>
-              <SelectItem value="1">{m.character_person_threshold_1({}, options)}</SelectItem>
-              <SelectItem value="2">{m.character_person_threshold_2({}, options)}</SelectItem>
+              {thresholds.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
+              ))}
             </SelectGroup>
           </SelectContent>
         </Select>
       </label>
-      <label className="grid gap-1 text-sm">
+      <label className="grid min-w-0 gap-1 text-sm">
         <span className="font-medium">{m.character_person_sort({}, options)}</span>
-        <Select name="sort" defaultValue={form.sort === '' ? null : form.sort}>
-          <SelectTrigger className="w-full">
+        <Select
+          name="sort"
+          items={orders}
+          onValueChange={onDraftChange}
+          defaultValue={form.sort === '' ? null : form.sort}
+        >
+          <SelectTrigger className="ui-touch-target w-full min-w-0">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value="name">{m.character_person_sort_name({}, options)}</SelectItem>
-              <SelectItem value="relevance">{m.character_person_sort_relevance({}, options)}</SelectItem>
+              {orders.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
+              ))}
             </SelectGroup>
           </SelectContent>
         </Select>
@@ -337,23 +369,48 @@ export function CharacterPersonSearchPage({
   const next = state.status === 'ready' ? state.page.next : null;
   const sparse = state.status === 'ready' && state.page.hits.length === 0 && next !== null;
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
-      <PageHeading>{m.character_person_heading({}, options)}</PageHeading>
-      <a className="text-sm underline" href={`/${encodeURIComponent(locale)}/search`}>
-        {m.character_person_mixed_search({}, options)}
-      </a>
-      <CharacterPersonForm
-        form={parsed.form ?? searchForm(parsed.search)}
-        locale={locale}
-        reader={reader}
-        metadata={currentMetadata}
-        preparing={metadata.isFetching}
-        retryMetadata={() => {
-          void metadata.refetch();
-        }}
-        onDraftChange={markDirty}
-        onReady={setSelectionReady}
-      />
+    <main className="mx-auto max-w-5xl space-y-3 px-4 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <PageHeading>{m.character_person_heading({}, options)}</PageHeading>
+        <a className="ui-touch-target content-center text-sm underline" href={`/${encodeURIComponent(locale)}/search`}>
+          {m.character_person_mixed_search({}, options)}
+        </a>
+      </div>
+      <NativeDisclosure
+        open={Boolean(parsed.error || !parsed.search.name || selected || dirty)}
+        label={
+          <>
+            {m.search_edit_criteria({}, options)}
+            {!parsed.error && (
+              <span className="text-muted-foreground">
+                {' · '}{modeChoices(options).find(({ value }) => value === parsed.search.mode)?.label}
+                {parsed.search.name && <> · <bdi>{parsed.search.name}</bdi></>}
+                {parsed.search.threshold > 0 && (
+                  <>
+                    {' · '}
+                    {parsed.search.threshold === 1
+                      ? m.release_search_spoilers_1({}, options)
+                      : m.release_search_spoilers_2({}, options)}
+                  </>
+                )}
+              </span>
+            )}
+          </>
+        }
+      >
+        <CharacterPersonForm
+          form={parsed.form ?? searchForm(parsed.search)}
+          locale={locale}
+          reader={reader}
+          metadata={currentMetadata}
+          preparing={metadata.isFetching}
+          retryMetadata={() => {
+            void metadata.refetch();
+          }}
+          onDraftChange={markDirty}
+          onReady={setSelectionReady}
+        />
+      </NativeDisclosure>
       {parsed.search.mode === 'works' && !dirty && state.status === 'ready' && (
         <form action={searchPath(locale)} method="get" className="min-w-0">
           <input type="hidden" name="mode" value="works" />
@@ -407,7 +464,7 @@ export function CharacterPersonSearchPage({
         data-character-person-results
         data-search-recovery={state.status === 'ready' ? undefined : state.status}
         tabIndex={-1}
-        aria-busy={state.status === 'loading'}
+        aria-busy={!dirty && state.status === 'loading'}
         className="space-y-4"
       >
         {dirty ? (

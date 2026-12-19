@@ -340,7 +340,9 @@ delay every first result, including queries without kind selections.
 
 General Search owns `/{locale}/search`. A direct visit, reload or browser traversal parses that page's
 bounded query string before starting a result read. Invalid addresses offer local repair. Specialized
-search routes retain their own addresses. Realm and Collection scope use the existing `filter` tree as one
+search routes retain their own addresses. Keep the release and character editors mounted inside Edit search.
+The summary follows the applied address while edits are pending. Invalid criteria open the editor, as do
+character work or role selections that need label resolution before a read. Realm and Collection scope use the existing `filter` tree as one
 request-only native leaf, `{realm:{id:UUID}}` or `{collection:{id:UUID}}`.
 Search addresses use the existing filter grammar's
 single resource leaf for scope; display labels never enter native authority. The ID is the only operand sent to

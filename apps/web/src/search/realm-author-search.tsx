@@ -4,6 +4,7 @@ import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-selec
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Search } from 'lucide-react';
+import { PageHeading } from '../shell/page-heading';
 import { m } from '../paraglide/messages.js';
 import { locales, type Locale } from '../paraglide/runtime.js';
 import { browserSessionOwner, type BrowserSession } from '../session/browser-state';
@@ -54,14 +55,15 @@ export function RealmAuthorSearchPage({
   const showError =
     active && (session.state === 'unavailable' || (owner && (rows.isError || rows.data?.state === 'unavailable')));
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-8 px-4 py-8 sm:px-8">
-      <h1 className="text-3xl font-semibold tracking-tight">{m.search_realm_author_title({}, options)}</h1>
+    <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-4 sm:px-8">
+      <PageHeading>{m.search_realm_author_title({}, options)}</PageHeading>
       <form
+        key={JSON.stringify([locale, fields.realm, fields.author, fields.kind])}
         action={realmAuthorHref(locale)}
         method="get"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto] lg:items-end"
+        className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto]"
       >
-        <label className="text-sm font-medium">
+        <label className="col-span-2 min-w-0 text-sm font-medium sm:col-span-1">
           {m.search_realm_author_realm({}, options)}
           <Input
             className="ui-touch-target mt-1 block"
@@ -73,7 +75,7 @@ export function RealmAuthorSearchPage({
             spellCheck={false}
           />
         </label>
-        <label className="text-sm font-medium">
+        <label className="col-span-2 min-w-0 text-sm font-medium sm:col-span-1">
           {m.draft_preview_account({}, options)}
           <Input
             className="ui-touch-target mt-1 block"
@@ -85,7 +87,7 @@ export function RealmAuthorSearchPage({
             spellCheck={false}
           />
         </label>
-        <label className="text-sm font-medium">
+        <label className="min-w-0 text-sm font-medium">
           {m.search_result_kind({}, options)}
           <NativeSelect className="mt-1 w-full [&>select]:ui-touch-target" name="kind" defaultValue={fields.kind}>
             <NativeSelectOption value="discussion">{m.board_directory_discussion({}, options)}</NativeSelectOption>
