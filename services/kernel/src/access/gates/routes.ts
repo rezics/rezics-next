@@ -13,6 +13,7 @@ import { PLATFORM_RESOURCE } from '../bootstrap-governance.ts';
 import { createExposureCommands, requiresExplicitExposureGrant } from './catalogue.ts';
 import { openApiRoutes } from './openapi-route.ts';
 import { admittedGroupsRoutes } from './admitted-groups-route.ts';
+import { staffAuditRoutes } from '../staff-audit/routes.ts';
 import { exposureManagementRoutes } from './management-route.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
 
@@ -80,7 +81,8 @@ export function exposureRoutes(
     response: { 200: success, ...failures() },
     detail: detail(operation),
   });
-  const discovered = admittedGroupsRoutes(app, dependencies);
+  const audit = staffAuditRoutes(app, dependencies);
+  const discovered = admittedGroupsRoutes(audit as unknown as ReturnType<typeof definitionRoutes>, dependencies);
   const managed = exposureManagementRoutes(discovered as unknown as ReturnType<typeof definitionRoutes>, dependencies);
   const routed = managed
     .post(
@@ -124,5 +126,5 @@ export function exposureRoutes(
   // composition root type, so the cast keeps that helper callable and the intersection keeps
   // both the exposure commands and the document route on the returned contract.
   const documented = openApiRoutes(routed as unknown as ReturnType<typeof definitionRoutes>, dependencies);
-  return documented as typeof documented & typeof routed & typeof discovered;
+  return documented as typeof documented & typeof routed & typeof discovered & typeof audit;
 }

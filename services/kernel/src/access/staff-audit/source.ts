@@ -1,0 +1,120 @@
+import { and, pg } from '../../database/pg-fragment.ts';
+import type { AccessClient } from '../../request/access.ts';
+import { routeOf } from '../../route/route.ts';
+import { readPublicIdentities } from '../account-data.ts';
+
+export type StaffAuditQuery = {
+  limit?: number;
+  cursor?: string;
+  actorId?: string;
+  targetId?: string;
+  action?: string;
+  from?: string;
+  until?: string;
+};
+export type AuditKey = { at: string; transaction: string; partition: number };
+
+type Candidate = AuditKey & {
+  actorId: string;
+  targetId: string;
+  action: string;
+  result: 'recorded' | 'unchanged' | 'accepted';
+  reason: string | null;
+  subjectRole: 'member' | 'owner' | null;
+  role: string | null;
+  permissions: string[];
+  omitted: number;
+  tier: string | null;
+  revision: string | null;
+};
+
+// One seek on the co-located receipt directory. Pick one indexed prefix before
+// LIMIT and narrow the materialized window in memory for compound selections.
+function candidates(query: StaffAuditQuery, after: AuditKey | null, window: number, showReasons: boolean) {
+  const where = [
+    pg`principal_kind='account' AND payload_state='present'
+       AND core.staff_audit_target(command_kind, response) IS NOT NULL`,
+  ];
+  if (query.targetId) where.push(pg`core.staff_audit_target(command_kind, response) = ${query.targetId}`);
+  else if (query.actorId) where.push(pg`principal_id = ${query.actorId}::uuid`);
+  else if (query.action) where.push(pg`command_kind = ${query.action}`);
+  if (query.from) where.push(pg`created_at >= ${query.from}::timestamptz`);
+  if (query.until) where.push(pg`created_at < ${query.until}::timestamptz`);
+  if (after)
+    where.push(pg`(created_at, transaction_id, partition_no) <
+      (${after.at}::timestamptz, ${after.transaction}::uuid, ${after.partition}::integer)`);
+
+  return pg`
+    WITH candidates AS MATERIALIZED (
+      SELECT created_at, transaction_id, partition_no, principal_id, command_kind, response
+      FROM core.receipt WHERE ${and(where)}
+      ORDER BY created_at DESC, transaction_id DESC, partition_no DESC LIMIT ${window + 1}
+    )
+    SELECT to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at,
+           transaction_id AS transaction, partition_no AS partition,
+           principal_id AS "actorId", command_kind AS action,
+           core.staff_audit_target(command_kind, response) AS "targetId",
+           CASE WHEN response->'changed'='false'::jsonb THEN 'unchanged'
+                WHEN command_kind IN ('access.agent-verification.approve', 'access.agent-verification.revoked')
+                  THEN 'accepted'
+                ELSE 'recorded' END AS result,
+           CASE WHEN ${showReasons}::boolean AND command_kind IN
+                ('access.agent-verification.approve', 'access.agent-verification.reject', 'access.agent-verification.revoked')
+                THEN left(response->>'reason', 500) END AS reason,
+           nullif(coalesce(response#>>'{subject,role}', response->>'subjectRole'), '') AS "subjectRole",
+           left(response->>'role', 128) AS role,
+           ARRAY(SELECT left(response->'actions'->>i, 128)
+                 FROM generate_series(0, least(8, coalesce(jsonb_array_length(response->'actions'), 0)) - 1) i
+                 ORDER BY i) AS permissions,
+           greatest(0, jsonb_array_length(response->'actions') - 8) AS omitted,
+           response->>'tier' AS tier, response->>'securityRevision' AS revision
+    FROM candidates ORDER BY created_at DESC, transaction_id DESC, partition_no DESC`.compile();
+}
+
+export async function staffAuditPage(
+  client: AccessClient,
+  query: StaffAuditQuery,
+  after: AuditKey | null,
+  showReasons: boolean,
+) {
+  const limit = query.limit ?? 20;
+  const compound = [query.actorId, query.targetId, query.action].filter(Boolean).length > 1;
+  const window = compound ? 100 : limit;
+  const { rows } = await client.query<Candidate>(candidates(query, after, window, showReasons));
+  const selected: Candidate[] = [];
+  let inspected = 0;
+  for (const candidate of rows) {
+    if (inspected === window || selected.length === limit) break;
+    inspected++;
+    if (query.actorId && query.actorId !== candidate.actorId) continue;
+    if (query.action && query.action !== candidate.action) continue;
+    selected.push(candidate);
+  }
+  const last = rows[inspected - 1];
+  const continuation = last && rows.length > inspected ? [last.at, last.transaction, last.partition] : null;
+  const ids = [
+    ...new Set(
+      selected.flatMap(({ action, actorId, targetId }) =>
+        action.startsWith('access.') && !action.startsWith('access.exposure.') && routeOf(targetId) !== null
+          ? [actorId, targetId]
+          : [actorId],
+      ),
+    ),
+  ];
+  const identities = await readPublicIdentities(
+    client,
+    ids.map((id) => routeOf(id)!),
+    ids,
+  );
+  const handles = new Map(
+    identities.flatMap((entry) =>
+      entry.state === 'active' && entry.handle ? [[entry.id, entry.handle] as const] : [],
+    ),
+  );
+  const items = selected.map(({ transaction: _transaction, partition: _partition, ...item }) => ({
+    ...item,
+    actorHandle: handles.get(item.actorId) ?? null,
+    targetHandle: handles.get(item.targetId) ?? null,
+  }));
+  return { items, continuation };
+}
