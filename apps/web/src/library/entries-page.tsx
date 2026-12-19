@@ -412,7 +412,7 @@ export function PersonalLibraryPage({
             <h2 tabIndex={-1} id="tracked-entries-heading" className="text-lg font-semibold tracking-tight">
               {heading}
             </h2>
-            {summary && !page.state ? <ShelfSummaryCount page={summary.page} locale={locale} /> : null}
+            {summary && !page.state && !firstUse ? <ShelfSummaryCount page={summary.page} locale={locale} /> : null}
           </div>
           {!emptyPage ? (
             <SortControls

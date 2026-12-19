@@ -328,6 +328,28 @@ test('prepared viewer mismatch and sign-out stop before connecting; admitted rea
   expect(connections).toBe(1);
 });
 
+test('the Library omits exhausted previews but keeps sparse saved chapters reachable through Continue', () => {
+  const preview = (nextCursor: string | null) =>
+    renderToStaticMarkup(
+      <HostedCheckpointBooksView
+        preview
+        locale="en"
+        bookHref={hostedBookHref}
+        snapshot={{
+          result: { state: 'loaded', items: [], nextCursor },
+          busy: false,
+          cursor: null,
+          previous: false,
+          first: false,
+        }}
+      />,
+    );
+  expect(preview(null)).toBe('');
+  const sparse = preview('sparse-next');
+  expect(sparse).toContain('href="/en/library/continue"');
+  expect(sparse).not.toContain('sparse-next');
+});
+
 test('compact presentation lists disclosed chapter titles and keeps withheld targets without open actions', () => {
   const result = presentHostedCheckpoints({
     items: [{ ...row(2), metadata: { availability: 'unavailable', occurrenceId: id(302), kind: 'unknown' } }],
