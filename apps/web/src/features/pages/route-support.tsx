@@ -20,20 +20,11 @@ function subjectAddress(href: string) {
 }
 
 /** A link to a subject page navigates in the client; any other address is a plain anchor. */
-export function SubjectLink({ href, lang, className, children }: LinkProps) {
+export function SubjectLink({ href, ...props }: LinkProps) {
   const address = subjectAddress(href);
-  if (!address)
-    return (
-      <PlainLink href={href} lang={lang} className={className}>
-        {children}
-      </PlainLink>
-    );
+  if (!address) return <PlainLink href={href} {...props} />;
   const target = subjectHref({ id: address.id, label: address.slug }, address.locale);
-  return (
-    <Link to={target.to} params={target.params} lang={lang} className={className}>
-      {children}
-    </Link>
-  );
+  return <Link to={target.to} params={target.params} {...props} />;
 }
 
 /** The words a subject page needs from the site's messages. Ordinary routes keep the ambient locale. */

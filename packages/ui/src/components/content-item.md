@@ -38,6 +38,11 @@ name while the visible heading remains unchanged. The supplied name must include
 not add secrets, action labels or fabricated facts. Empty or whitespace-only values use the default title name. Without
 `href`, no primary link or hidden announcement is rendered.
 
+For [resource previews](../../../../docs/development/feature-design.md#resource-link-previews), supply
+`linkPreview` to `ContentItem`, `ContentItemTitleLink` or `SearchResultRow`. `CoverCard` uses a supplied cover and
+byline automatically. Custom link components forward anchor props and the ref to their final link.
+Use `ResourcePreview` from `@rezics/ui/resource-preview` directly around a standalone anchor.
+
 ## Independent controls in content slots
 
 `visual`, `context`, `metadata` and `preview` stay in ordinary flow. When they contain a native link, button, disclosure summary or

@@ -157,7 +157,7 @@ function zoneSubjectHref(locale: string, zoneId: string, subjectId: string, view
   return view && view !== 'overview' ? `${base}/${encodeURIComponent(view)}` : base;
 }
 
-export function ZoneSubjectLink({ href, lang, className, children }: LinkProps) {
+export function ZoneSubjectLink({ href, ...props }: LinkProps) {
   const destinations = useContext(ZoneDestinationsContext);
   const match = zoneSubject.exec(href);
   if (match) {
@@ -167,26 +167,14 @@ export function ZoneSubjectLink({ href, lang, className, children }: LinkProps) 
       const subjectId = decodeURIComponent(match[3]!);
       const view = match[4] ? decodeURIComponent(match[4]) : undefined;
       const target = zoneSubjectHref(locale, zoneId, subjectId, view);
-      return (
-        <Link to={target} lang={lang} className={className}>
-          {children}
-        </Link>
-      );
+      return <Link to={target} {...props} />;
     } catch {
       /* Fall through to a plain localized address. */
     }
   }
   if (destinations && href.startsWith(`/${destinations.locale}/zones/${destinations.zoneId}`))
-    return (
-      <a href={href} lang={lang} className={className}>
-        {children}
-      </a>
-    );
-  return (
-    <PlainLink href={href} lang={lang} className={className}>
-      {children}
-    </PlainLink>
-  );
+    return <a href={href} {...props} />;
+  return <PlainLink href={href} {...props} />;
 }
 
 /** Configured Zone pages keep TypeList continuation and subject cards on the Zone route. */

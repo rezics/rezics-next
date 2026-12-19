@@ -29,12 +29,8 @@ import type { LinkProps } from './shared';
 import { CatalogueSecondary, CatalogueTargetLink } from './catalogue-list-context/secondary';
 import { catalogueText, type CatalogueRowContext } from './catalogue-list-context/model';
 
-export function ExactEditionLink({ href, lang, className, children }: LinkProps) {
-  return (
-    <a href={href} lang={lang} className={className} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  );
+export function ExactEditionLink(props: LinkProps) {
+  return <a {...props} target="_blank" rel="noopener noreferrer" />;
 }
 
 export function isExactEdition(item: Item): boolean {

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
+import { renderedDocument } from './support/rendered-document';
 import { loadShellCommunities, SHELL_COMMUNITY_LIMIT } from '../src/shell/community-navigation';
 
 mock.module('@tanstack/react-start', () => start);
@@ -217,7 +218,8 @@ test('the rail keeps All first even with empty or unavailable subscriptions', ()
         ]}
       />,
     );
-    expect(communities).toContain('href="/en/realms/reading" title="Reading together" aria-current="page"');
+    const activeRealm = renderedDocument(communities).querySelector('a[href="/en/realms/reading"][aria-current="page"]');
+    expect(activeRealm?.textContent).toContain('Reading together');
     expect(communities.match(/data-slot="avatar"/g)).toHaveLength(3);
     const [zones, realms] = communities.match(/<details[\s\S]*?<\/details>/gu) ?? [];
     expect(zones).toContain('data-shell-navigation-group="zones"');

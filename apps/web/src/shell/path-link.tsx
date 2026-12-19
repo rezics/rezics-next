@@ -1,16 +1,23 @@
 import { useLinkProps, useRouter, type AnyRouter } from '@tanstack/react-router';
+import { ResourcePreview, type ResourcePreviewData } from '@rezics/ui/resource-preview';
 import type { ComponentProps } from 'react';
 
 type ShellPathLinkProps = Omit<ComponentProps<'a'>, 'href' | 'ref'> & {
   href: string;
   path?: `/${string}` | undefined;
   search?: Record<string, string> | undefined;
+  linkPreview?: ResourcePreviewData | undefined;
 };
 
 /** Retain the localized anchor and caller-owned current state, with optional application routing. */
 export function ShellPathLink({ path, search, ...anchor }: ShellPathLinkProps) {
   const router = useRouter({ warn: false });
-  return path && router ? <RoutedShellPathLink path={path} search={search} {...anchor} /> : <a {...anchor} />;
+  return path && router ? <RoutedShellPathLink path={path} search={search} {...anchor} /> : <ShellAnchor {...anchor} />;
+}
+
+function ShellAnchor({ linkPreview, ...anchor }: ComponentProps<'a'> & Pick<ShellPathLinkProps, 'linkPreview'>) {
+  const link = <a {...anchor} />;
+  return linkPreview ? <ResourcePreview {...linkPreview}>{link}</ResourcePreview> : link;
 }
 
 function RoutedShellPathLink({
@@ -18,6 +25,7 @@ function RoutedShellPathLink({
   search,
   href,
   target,
+  linkPreview,
   'aria-current': current,
   ...anchor
 }: ShellPathLinkProps & { path: `/${string}` }) {
@@ -28,5 +36,5 @@ function RoutedShellPathLink({
     ...(search ? { search } : {}),
     preload: false,
   });
-  return <a {...link} href={href} aria-current={current} />;
+  return <ShellAnchor {...link} href={href} aria-current={current} linkPreview={linkPreview} />;
 }

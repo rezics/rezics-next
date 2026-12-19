@@ -189,6 +189,28 @@ export function CoverCard({
       className={`w-full self-center ${independentControlsClassName}`}
     />
   );
+  const previewRatio = ratio ?? cover.ratio;
+  const previewCover = cover.cover && !cover.cover.withheld ? cover.cover : null;
+  const linkPreview =
+    previewCover || cover.subject.byline
+      ? {
+          title,
+          lang: titleLang,
+          subtitle: cover.subject.byline,
+          visual: previewCover && (
+            <Cover
+              subject={cover.subject}
+              cover={previewCover}
+              src={cover.src}
+              size="sm"
+              maxBlockSize={144}
+              {...(listPresentation ? { listPresentation } : {})}
+              {...(previewRatio ? { ratio: previewRatio } : {})}
+              decorative
+            />
+          ),
+        }
+      : undefined;
   const actions =
     menu != null || menuEntries != null || menuTrigger != null ? (
       <span data-slot="cover-card-actions" className="relative z-20 flex shrink-0 items-center justify-center">
@@ -291,7 +313,8 @@ export function CoverCard({
               href={href}
               lang={titleLang}
               aria-label={linkLabel}
-              title={small || compactTitle ? title : undefined}
+              title={!linkPreview && (small || compactTitle) ? title : undefined}
+              linkPreview={linkPreview}
               onClick={onClick}
               data-slot="cover-card-title"
               // Anchor the stretched link to the tile even inside a row's independent controls.

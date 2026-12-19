@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { ResourcePreviewData } from './resource-preview.tsx';
 import { ContentItemHeading, ContentItemTitleLink } from './content-item.tsx';
 import { ListRow, ListRowControl } from './list-row.tsx';
 
@@ -7,6 +8,7 @@ export type SearchResultRowProps = {
   title: ReactNode;
   href: string;
   titleLang?: string | undefined;
+  linkPreview?: ResourcePreviewData | undefined;
   titleLabel?: string | undefined;
   visual?: ReactNode;
   matchEvidence?: ReactNode;
@@ -22,6 +24,7 @@ export function SearchResultRow({
   title,
   href,
   titleLang,
+  linkPreview,
   titleLabel,
   visual,
   matchEvidence,
@@ -50,6 +53,7 @@ export function SearchResultRow({
           >
             <ContentItemTitleLink
               href={href}
+              linkPreview={linkPreview}
               aria-label={titleLabel}
               lang={titleLang}
               data-slot="list-row-link"

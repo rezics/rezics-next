@@ -4,6 +4,7 @@ import { continueProgress } from '../../library/continue-source';
 import { progressView } from '../../library/progress-label';
 import { localizedUnitPresentation } from '../../library/profiles';
 import { progressUnitFields } from '../../library/progress-profile';
+import { coverOf } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { PostImageGallery } from '../../threads/post-image-gallery';
@@ -19,6 +20,7 @@ import {
   FeedCardSubjectContext,
   FeedCardVisual,
   feedCardKind,
+  feedCardKindLabel,
 } from './card-presentation';
 import type { FeedActionBarProps } from './action-bar';
 import { admittedFeedWorkId } from './home-work-library/contract';
@@ -57,6 +59,19 @@ export function homeFeedItemPresentation(
   const kind = feedCardKind(item);
   const conversation = kind === 'discussion' || kind === 'review' || kind === 'reply';
   const visual = FeedCardVisual({ item, title });
+  const linkPreview =
+    href && !conversation && kind !== 'collection'
+      ? {
+          title,
+          lang: 'label' in summary ? summary.label?.language : undefined,
+          subtitle: 'handle' in summary && summary.handle ? `@${summary.handle}` : feedCardKindLabel(kind, locale),
+          description: 'address' in summary ? summary.summary : undefined,
+          visual:
+            'label' in summary
+              ? summary.cover && !coverOf(summary)?.withheld && visual
+              : 'avatar' in summary && summary.avatar && visual,
+        }
+      : undefined;
   const parentContext = 'parentContext' in summary ? summary.parentContext : undefined;
   const parent = parentContext?.kind === 'reply' ? parentContext.parent : undefined;
   const parentKey = [
@@ -74,6 +89,7 @@ export function homeFeedItemPresentation(
     'data-feed-source': item.source,
     ...(href === undefined ? {} : { href }),
     title,
+    linkPreview,
     ...(leadWork ? { titleDataSlot: 'home-lead-work' } : {}),
     ...('label' in summary && summary.label?.language ? { titleLang: summary.label.language } : {}),
     railPlacement: 'below',

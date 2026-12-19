@@ -42,6 +42,19 @@ Place **More** after the last visible item in a short list. Expand in place and 
 item. Omit the control when the list fits. When people need a separate view for grouping, qualifiers or
 pagination, link **More** directly to that view. A trailing chevron can mark a destination.
 
+### Resource link previews
+
+Help people decide whether to follow a link without losing their place. For account avatars, Realm and Zone
+identities and Subject covers, use the shared [ResourcePreview](../../packages/ui/src/components/resource-preview.tsx)
+on the existing link. Show the resource name, an optional portrait or cover and a short distinguishing detail
+such as a handle, byline or introduction. Use only the current page's disclosed summary. Omit withheld images
+and concealed spoilers. A preview makes no additional profile or catalogue request.
+
+Open after a short hover or keyboard focus. Let people move the pointer onto the card to read it. Escape
+dismisses the card and leaves focus on the link. Keep the card read-only and leave click, Enter and touch
+navigation on the original destination. Keep an avatar and its linked name in one keyboard stop. Put independent
+actions beside the link and leave essential information available without hover.
+
 ## Presentation surfaces
 
 Use typography, spacing and alignment for ordinary content, flat rows for feeds and a shared surface color

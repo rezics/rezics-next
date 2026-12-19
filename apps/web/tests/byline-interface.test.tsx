@@ -67,7 +67,8 @@ describe('Complete readable author bylines', () => {
         const links = [...body.querySelectorAll('a')];
         expect(links).toHaveLength(1);
         expect(links[0]!.getAttribute('href')).toBe(`/${locale}/@${encodeURIComponent(handle)}`);
-        expect(links[0]!.textContent).toBe(name ?? `@${handle}`);
+        expect(links[0]!.textContent).toContain(name ?? `@${handle}`);
+        expect(links[0]!.querySelector('[data-slot="avatar"][aria-hidden="true"]')).not.toBeNull();
         expect(body.querySelector('ordinary, a a, button, [tabindex]')).toBeNull();
       }
       expect(render({ locale }).body.querySelector('a')?.getAttribute('href')).toBe(`/${locale}/@carol`);
@@ -115,7 +116,8 @@ describe('Complete readable author bylines', () => {
 
   test('public automation retains admitted identity while operator data remains absent', () => {
     const { body, html } = render({ author: { ...carol, automated: true, operatorId: poison.operatorId } });
-    expect(body.querySelector('a')?.textContent).toBe('Carol');
+    expect(body.querySelector('a')?.textContent).toContain('Carol');
+    expect(body.textContent).toContain(m.home_card_automated());
     expect(body.querySelector('a')?.getAttribute('href')).toBe(`/${getLocale()}/@carol`);
     expect(html).not.toContain(poison.operatorId);
   });

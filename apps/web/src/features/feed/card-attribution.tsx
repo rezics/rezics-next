@@ -1,4 +1,5 @@
 import { Cover, type CoverSummary } from '@rezics/ui/cover';
+import { ResourcePreview } from '@rezics/ui/resource-preview';
 import { LanguageTag, SpoilerBlur } from '../pages/values';
 import { accountLookupHref, subjectHref } from '../../subject/subject-href';
 import { coverSrc } from '../../media/cover-src';
@@ -29,20 +30,20 @@ export function FeedCardByline({ item, locale }: { item: FeedItem; locale: strin
   const authorAvatar = (author && 'avatar' in author ? author.avatar : null) as CoverSummary | null;
   const options = { locale: locale as Locale };
   const name = author?.displayName || (author?.handle ? `@${author.handle}` : m.thread_author_unknown({}, options));
+  const portrait = authorAvatar && !authorAvatar.withheld ? (
+    <Cover
+      subject={{ id: item.id, title: name, types: [] }}
+      cover={{ ...authorAvatar, variants: [...authorAvatar.variants] }}
+      ratio="1:1"
+      size="fill"
+      src={coverSrc}
+      inline
+      decorative
+    />
+  ) : null;
   const identity = (
     <span className="inline-flex min-w-0 max-w-full items-center gap-2 [overflow-wrap:anywhere]">
-      {authorAvatar ? (
-        <span className="block w-8 shrink-0 overflow-hidden rounded-full">
-          <Cover
-            subject={{ id: item.id, title: name, types: [] }}
-            cover={{ ...authorAvatar, variants: [...authorAvatar.variants] }}
-            ratio="1:1"
-            size="fill"
-            src={coverSrc}
-            decorative
-          />
-        </span>
-      ) : null}
+      {portrait && <span className="block w-8 shrink-0 overflow-hidden rounded-full">{portrait}</span>}
       <span className="min-w-0">
         <bdi>{name}</bdi>
         {author?.displayName && author.handle && author.displayName !== `@${author.handle}` ? (
@@ -58,9 +59,15 @@ export function FeedCardByline({ item, locale }: { item: FeedItem; locale: strin
     <>
       <span className="inline-flex min-w-0 max-w-full" data-feed-card-author>
         {href ? (
-          <a href={href} className={feedCardLinkClassName}>
-            {identity}
-          </a>
+          <ResourcePreview
+            title={name}
+            subtitle={author?.handle && `@${author.handle}`}
+            visual={portrait && <div className="w-14 overflow-hidden rounded-full">{portrait}</div>}
+          >
+            <a href={href} className={feedCardLinkClassName}>
+              {identity}
+            </a>
+          </ResourcePreview>
         ) : (
           identity
         )}

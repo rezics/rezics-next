@@ -252,6 +252,16 @@ export function ResultRow({
   const remaining = reasons.filter(
     (reason) => reason !== titleMatch && reason !== descriptionMatch && !aliasMatches.includes(reason),
   );
+  const artwork = (
+    <Cover
+      subject={subject}
+      cover={cover}
+      src={coverSrc}
+      size="fill"
+      decorative
+      {...(listPresentation ? { listPresentation } : {})}
+    />
+  );
   return (
     <SearchResultRow
       as={as}
@@ -259,20 +269,21 @@ export function ResultRow({
       titleLabel={titleMatch ? title : undefined}
       titleLang={label.lang}
       href={subjectLink}
+      linkPreview={{
+        title,
+        lang: label.lang,
+        subtitle: typeName.text,
+        description: description.text,
+        descriptionLang: description.lang,
+        visual: cover && !cover.withheld && <div className="w-20">{artwork}</div>,
+      }}
       forceOverlay={hit.storyOverlay ?? false}
       visual={
         <div
           data-slot="member-list-row-cover"
           className={listPresentation?.imageAspect === 'landscape' ? 'w-32 sm:w-48' : 'w-[72px] sm:w-24'}
         >
-          <Cover
-            subject={subject}
-            cover={cover}
-            src={coverSrc}
-            size="fill"
-            decorative
-            {...(listPresentation ? { listPresentation } : {})}
-          />
+          {artwork}
         </div>
       }
       matchEvidence={
