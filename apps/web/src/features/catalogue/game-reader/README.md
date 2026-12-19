@@ -54,6 +54,12 @@ Editors choose **Browser play URL** (`rezics:gamePlayUrl`), **Download URL** (`s
 A work holds links for the work. Put edition-specific links and the published `schema:softwareVersion` on the
 exact game release (`wd:Q20631656`). Cite the relevant source on the statement and use ordinary candidate review.
 
+When the overview links to Contents, name Play and Download only for admitted work destinations.
+In Contents, show the default external host beside the action before activation, including a single
+download with no chooser. Keep same-host paths and ordinals visible when needed. The exact release
+also shows its own default host. Harbour Lights packages and their prices come from a Storybook
+provider. A software release or an add-on by itself supplies neither a package nor a price.
+
 The [Subject Buy control](../../pages/README.md#subject-purchase-entry-slot) lists admitted Store URLs with
 the neutral Store label and their actual hosts. A matching structured channel keeps its Platform name and
 the Store statement's source links. Standalone details and the release companion retain direct Store links.
@@ -110,7 +116,10 @@ unavailable, not an empty set of qualifiers; a missing summary never supplies a 
 labels do not select another assertion. Inspection uses the exact admitted row object, and page replacement removes
 it even when an equal response or the same row object returns. Spoiler hiding also hides its inspection.
 
-The Editions disclosure keeps each admitted release title with its platform, language and date at the
+The Editions disclosure filters the current window by title and distinguishing release attributes.
+Changing a filter closes inspection and comparison. A hidden membership contributes no filter values.
+An empty page retains its continuation without prompting a retry for comparison data.
+Keep each admitted release title with its platform, language and date at the
 supplied precision. Comparison exposes the release fields and names each field's evidence control.
 Long labels and evidence wrap within the available column. The association opener toggles the adjacent
 panel for that exact membership. It identifies the open panel and keeps comparison disclosure independent.

@@ -506,6 +506,10 @@ export const PlayChannels: Story = {
     await expect(play).toHaveAttribute('href', 'https://play.north-quay.example/harbour');
     await expect(play).toHaveAttribute('target', '_blank');
     await expect(play).toHaveTextContent(m.game_reader_external_play());
+    const host = play.querySelector('bdi')!;
+    await expect(host.textContent).toContain('play.north-quay.example');
+    await expect(host.getBoundingClientRect().width).toBeGreaterThan(1);
+    await expect(play.scrollWidth).toBeLessThanOrEqual(play.clientWidth + 1);
     await expect(await page.findByRole('button', { name: m.offer_buy() }, { timeout: 15000 })).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: m.game_play_channels() }));
     const menu = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));

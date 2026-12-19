@@ -11,6 +11,7 @@ import { spoilerLevel } from '../../../pages/shared';
 import { SpoilerBlur } from '../../../pages/values';
 import type { WorkReadingLink } from '../../work-reading-port';
 import type { GameReaderReady } from '../model';
+import { useEditionFilters } from '../../edition-filters';
 import { WorkReleaseComparison } from './comparison';
 import { action } from './controls';
 import { EditionInspection, type EditionSelection } from './edition';
@@ -31,8 +32,37 @@ type EditionProps = {
   navigate: MouseEventHandler<HTMLAnchorElement>;
 };
 
+function ReleaseWindow(props: EditionProps) {
+  const { page, locale, spoiler } = props;
+  const items = page.editions.map((row) => ({
+    row,
+    id: row.subject,
+    statement: row.statement,
+    label: { text: row.summary?.label?.value ?? '' },
+    gated:
+      !row.assertion ||
+      spoilerLevel(row.assertion) > spoiler ||
+      !row.summary ||
+      row.summary.id !== row.subject ||
+      !page.editionTypes.includes(row.summary.type),
+  }));
+  const filters = useEditionFilters(
+    { work: page.public.subject.id, rows: page.editions, cards: page.caughtUp && page.workReleaseCards, items },
+    locale,
+    spoiler,
+  );
+  const visible = items.filter(filters.matches);
+  return (
+    <>
+      {filters.controls}
+      <ReleaseRows key={filters.selectionKey} {...props} rows={visible.map(({ row }) => row)} />
+    </>
+  );
+}
+
 /** The exact assertion owns inspection. Replacement and spoiler hiding both discard the selected row. */
 function ReleaseRows({
+  rows,
   page,
   locale,
   realm,
@@ -42,13 +72,13 @@ function ReleaseRows({
   navigate,
   destinations,
   visitHref,
-}: EditionProps) {
+}: EditionProps & { rows: GameReaderReady['editions'] }) {
   const o = { locale: locale as never };
   const inspectionId = useId();
   const [selected, setSelected] = useState<EditionSelection>();
   return (
-    <ul className="min-w-0 divide-y divide-border border-y border-border">
-      {page.editions.map((row) => {
+    <ul className="min-w-0 divide-y divide-border border-y border-border empty:hidden">
+      {rows.map((row) => {
         const summary = row.summary;
         const title = summary?.label;
         const statement = row.assertion;
@@ -226,7 +256,7 @@ export function GameReleases({
             <p role="status">{m.game_reader_editions_unsupported({}, o)}</p>
           ) : (
             <>
-              {page.workReleaseCards?.state !== 'available' ? (
+              {page.editions.length > 0 && page.workReleaseCards?.state !== 'available' ? (
                 <div role="status" className="space-y-3 rounded-md bg-muted/30 p-3">
                   <p>{m.game_reader_compare_unavailable({}, o)}</p>
                   <button
@@ -239,11 +269,11 @@ export function GameReleases({
                   </button>
                 </div>
               ) : null}
-              {!page.editions.length ? <p>{m.game_reader_editions_empty({}, o)}</p> : null}
-              <ReleaseRows {...props} />
+              {page.caughtUp && !page.editions.length ? <p>{m.game_reader_editions_empty({}, o)}</p> : null}
+              {page.editions.length > 0 && <ReleaseWindow {...props} />}
               {!page.caughtUp ? (
                 <p role="status">{m.work_parts_pending({}, o)}</p>
-              ) : !page.next ? (
+              ) : !page.next && page.editions.length > 0 ? (
                 <p className="text-sm text-muted-foreground">{m.game_reader_window_complete({}, o)}</p>
               ) : null}
               {page.next ? (
@@ -294,7 +324,7 @@ export function GameReleases({
                     : m.game_reader_current_address({}, o)}
               </p>
               <p className="text-sm">
-                <code>{window.requested.cursor ?? m.game_reader_first_window({}, o)}</code>
+                <code className="whitespace-pre-wrap wrap-anywhere">{window.requested.cursor ?? m.game_reader_first_window({}, o)}</code>
               </p>
             </div>
           </details>

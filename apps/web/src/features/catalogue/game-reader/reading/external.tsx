@@ -114,7 +114,12 @@ export function GameExternalLinks({
           />
         </GameStoreContext>
         {links.length > 0 && (
-          <div ref={group} data-slot="game-external-links" tabIndex={-1} className="flex min-w-0 flex-wrap gap-3">
+          <div
+            ref={group}
+            data-slot="game-external-links"
+            tabIndex={-1}
+            className="flex min-w-0 max-w-full flex-wrap gap-3 max-sm:w-full"
+          >
             {(['rezics:gamePlayUrl', 'schema:downloadUrl', 'rezics:gameStoreUrl'] as const).map((property) => (
               <GameChannel
                 key={property}
@@ -194,12 +199,15 @@ function GameActions({
         href={url.href}
       >
         <Icon aria-hidden="true" className={property === 'rezics:gamePlayUrl' ? 'fill-current' : undefined} />
-        <span className="flex min-w-0 flex-wrap items-center gap-x-3 wrap-anywhere whitespace-normal">
+        <span className={cn(
+          'flex min-w-0 flex-wrap items-center gap-x-3 wrap-anywhere whitespace-normal',
+          inLead && primary && release && 'justify-center',
+        )}>
           {labels[property]}
           <bdi
             className={cn(
               'min-w-0 wrap-anywhere text-xs font-normal opacity-80',
-              inLead && primary && release && 'sr-only',
+              inLead && primary && release && 'basis-full text-center',
             )}
             dir="ltr"
           >
@@ -337,20 +345,23 @@ function GameChannel({
   const external = { target: '_blank', rel: 'noopener noreferrer nofollow', onClick: navigate, onAuxClick: navigate };
   const variant = store ? 'default' : 'outline';
   return (
-    <ButtonGroup aria-label={title} className="w-44 max-w-full">
+    <ButtonGroup aria-label={title} className="min-w-0 max-w-full max-sm:w-full sm:w-60">
       <a
         {...external}
         href={first.url.href}
         data-slot="button"
-        className={cn(buttonVariants({ variant, size: 'lg' }), 'ui-control-lg min-w-0 flex-1')}
+        className={cn(buttonVariants({ variant, size: 'lg' }), 'ui-control-lg h-auto min-w-0 flex-1 gap-3 py-2')}
       >
         <Icon aria-hidden="true" className={play ? 'fill-current' : undefined} />
-        {label}
-        <bdi className="sr-only" dir="ltr">
-          {first.url.host}
-          {first.path}
-          {first.ordinal && ' (' + first.ordinal + ')'}
-        </bdi>
+        <span className="min-w-0 text-start whitespace-normal wrap-anywhere">
+          {label}
+          <bdi className="block text-xs font-normal opacity-80" dir="ltr">
+            {first.url.host}
+            {first.path}
+            {first.ordinal && ' (' + first.ordinal + ')'}
+          </bdi>
+        </span>
+        <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
       </a>
       {(play || links.length > 1 || first.sources.length > 0) && (
         <Menu
