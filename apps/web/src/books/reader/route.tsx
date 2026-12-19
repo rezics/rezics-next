@@ -51,7 +51,7 @@ import { DevicePassageBookmarks } from './device-passage-bookmarks-panel';
 import { createPassageReopen } from './passage-reopen';
 import { PassageDestination } from './passage-destination';
 import type { NativeHostedBookAdmissionSource } from './native-source';
-import type { BookPage } from './source';
+import type { BookChapterPage, BookPage } from './source';
 import type { ReaderPassagePosition } from './checkpoint-position';
 import type { BookReaderFocus, BookReaderNavigation } from './reader-state';
 import type { HostedBookReaderProps } from './hosted-book-reader';
@@ -847,6 +847,37 @@ export function HostedBookVisitView({
           ? {
               renderCheckpoint: (page: BookPage, isCurrent: () => boolean, position: ReaderPassagePosition) => {
                 const chapter = page.kind === 'chapter' ? passageBookmarkChapterOf(page) : null;
+                return (
+                  <>
+                    {subjectId && (
+                      <HostedBookCheckpoint
+                        subjectId={subjectId}
+                        viewer={viewer.subject}
+                        page={page}
+                        position={position}
+                        workReturn={workReturn}
+                        catalogueReturn={catalogueReturn}
+                        locale={locale}
+                        isCurrent={isCurrent}
+                        reload={reload}
+                        navigate={navigate}
+                      />
+                    )}
+                    {chapter && page.kind === 'chapter' && passageOwner && (
+                      <PassageDestination
+                        key={JSON.stringify([passageOwner, chapter])}
+                        locale={locale}
+                        position={position}
+                        isCurrent={isCurrent}
+                        take={() => coordinates.passage.take(passageOwner, page)}
+                      />
+                    )}
+                  </>
+                );
+              },
+              renderBookmarks: (page: BookChapterPage, isCurrent: () => boolean, position: ReaderPassagePosition) => {
+                const chapter = passageBookmarkChapterOf(page);
+                if (!chapter) return null;
                 const reopen = (address: DevicePassageAddress) => {
                   if (!passageOwner || !isCurrent()) return;
                   const href = withBookCatalogueReturn(
@@ -867,51 +898,26 @@ export function HostedBookVisitView({
                 };
                 return (
                   <>
-                    {subjectId && (
-                      <HostedBookCheckpoint
-                        subjectId={subjectId}
-                        viewer={viewer.subject}
+                    <AccountPassageBookmarks
+                      reopen={reopen}
+                      key={viewer.subject}
+                      chapter={chapter}
+                      viewer={viewer.subject}
+                      locale={locale}
+                      isCurrent={isCurrent}
+                      position={position}
+                    />
+                    {passageOwner && (
+                      <DevicePassageBookmarks
+                        key={passageOwner}
+                        chapter={chapter}
                         page={page}
-                        position={position}
+                        viewer={viewer.subject}
                         locale={locale}
                         isCurrent={isCurrent}
-                        reload={reload}
-                        navigate={navigate}
+                        position={position}
+                        reopen={reopen}
                       />
-                    )}
-                    {chapter && page.kind === 'chapter' && (
-                      <>
-                        {passageOwner && (
-                          <PassageDestination
-                            key={JSON.stringify([passageOwner, chapter])}
-                            locale={locale}
-                            position={position}
-                            isCurrent={isCurrent}
-                            take={() => coordinates.passage.take(passageOwner, page)}
-                          />
-                        )}
-                        <AccountPassageBookmarks
-                          reopen={reopen}
-                          key={viewer.subject}
-                          chapter={chapter}
-                          viewer={viewer.subject}
-                          locale={locale}
-                          isCurrent={isCurrent}
-                          position={position}
-                        />
-                        {passageOwner && (
-                          <DevicePassageBookmarks
-                            key={passageOwner}
-                            chapter={chapter}
-                            page={page}
-                            viewer={viewer.subject}
-                            locale={locale}
-                            isCurrent={isCurrent}
-                            position={position}
-                            reopen={reopen}
-                          />
-                        )}
-                      </>
                     )}
                   </>
                 );
