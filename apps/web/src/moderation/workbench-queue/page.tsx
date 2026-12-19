@@ -414,7 +414,19 @@ export function WorkbenchPage({
             )
           : null;
       const queueHeading = boundary.current?.querySelector<HTMLElement>('[data-workbench-current-queue]');
-      (relatedToggle ?? returnTarget ?? queueHeading ?? boundary.current?.querySelector<HTMLElement>('article'))?.focus();
+      const next =
+        focus.kind === 'case-return' && focus.advance
+          ? [
+              ...(boundary.current?.querySelectorAll<HTMLAnchorElement>('[data-workbench-report-activator]') ?? []),
+            ].find((link) => link.dataset.workbenchReportActivator !== encodeURIComponent(focus.reportId))
+          : null;
+      (
+        next ??
+        relatedToggle ??
+        returnTarget ??
+        queueHeading ??
+        boundary.current?.querySelector<HTMLElement>('article')
+      )?.focus();
     } else if (historyFocus) {
       const row = historyFocus.row
         ? [...(boundary.current?.querySelectorAll<HTMLElement>('[data-history-receipt]') ?? [])].find(

@@ -1,3 +1,4 @@
+import { Assignment } from '../triage-panel';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { ArrowLeft } from 'lucide-react';
@@ -46,6 +47,7 @@ export type WorkbenchViewProps = {
     Partial<
       Pick<
         WorkbenchRead,
+        | 'readerOrigin'
         | 'readKey'
         | 'generation'
         | 'reports'
@@ -79,6 +81,7 @@ export type WorkbenchViewProps = {
 
 function CaseRow({
   item,
+  viewer,
   search,
   identity,
   selection,
@@ -89,6 +92,7 @@ function CaseRow({
   requestDeparture,
 }: {
   item: WorkbenchCase;
+  viewer?: string | undefined;
   search: WorkbenchSearch;
   identity: string;
   selection?: ReportsBulkAction;
@@ -146,6 +150,7 @@ function CaseRow({
           {selection && item.kind === 'report' ? (
             <WorkbenchReportSelect controller={selection} reportId={item.id} number={number} />
           ) : null}
+          {item.kind === 'report' && item.outcome === null ? <Assignment state={item.triage} viewer={viewer} /> : null}
           <WorkbenchTriageCase item={item} identity={identity} />
         </div>
         {caseLink(item)}
@@ -478,6 +483,35 @@ export function WorkbenchView({
               ) : null}
             </div>
           ) : null}
+          {!search.history && search.queue === 'reports' ? (
+            <div role="group" aria-label={m.staff_triage_team()} className="flex min-w-0 flex-wrap gap-2">
+              {(
+                [
+                  ['all', m.staff_triage_all()],
+                  ['urgent', m.staff_triage_urgent()],
+                  ['unassigned', m.staff_triage_unassigned()],
+                  ['mine', m.staff_triage_mine()],
+                ] as const
+              ).map(([value, label]) => {
+                const selected = (search.triage ?? 'all') === value;
+                return (
+                  <Button
+                    key={value}
+                    type="button"
+                    variant={selected ? 'secondary' : 'outline'}
+                    className={control}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      if (!selected)
+                        changeSearch(workbenchSearch({ ...workbenchWithoutContinuation(search), triage: value }));
+                    }}
+                  >
+                    {label}
+                  </Button>
+                );
+              })}
+            </div>
+          ) : null}
           {!search.history && !search.case && usesCursorPaging && onRefresh ? (
             <Button
               type="button"
@@ -547,11 +581,44 @@ export function WorkbenchView({
                   {...(onRefresh ? { onRefresh } : {})}
                 />
               ) : null}
-              <ul key={identity} className="min-w-0 divide-y divide-border">
+              {page.cases.length > 1 ? <p className="text-xs text-muted-foreground">{m.staff_triage_keys()}</p> : null}
+              <ul
+                key={identity}
+                className="min-w-0 divide-y divide-border"
+                onKeyDown={(event) => {
+                  if (
+                    event.altKey ||
+                    event.ctrlKey ||
+                    event.metaKey ||
+                    event.shiftKey ||
+                    event.defaultPrevented ||
+                    !(event.target instanceof HTMLAnchorElement) ||
+                    isCurrent?.() === false
+                  )
+                    return;
+                  const links = [
+                    ...event.currentTarget.querySelectorAll<HTMLAnchorElement>(
+                      '[data-workbench-report-activator], [data-workbench-appeal-activator]',
+                    ),
+                  ];
+                  const index = links.indexOf(event.target);
+                  if (index < 0) return;
+                  const direction =
+                    event.key === 'ArrowDown' || event.key === 'j'
+                      ? 1
+                      : event.key === 'ArrowUp' || event.key === 'k'
+                        ? -1
+                        : 0;
+                  if (!direction) return;
+                  event.preventDefault();
+                  links[index + direction]?.focus();
+                }}
+              >
                 {page.cases.map((item, index) => (
                   <CaseRow
                     key={`${item.kind}:${item.id}`}
                     item={item}
+                    viewer={page.readerOrigin?.subject}
                     search={search}
                     identity={identity}
                     number={index + 1}

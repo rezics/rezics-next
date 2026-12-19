@@ -38,6 +38,7 @@ export function ReportReviewCard({
   takenDown,
   onAction,
   onTakenDown,
+  onConfirmed,
   onRefresh,
   intentOwner,
   bulkBlocked = false,
@@ -56,6 +57,7 @@ export function ReportReviewCard({
   takenDown: boolean;
   onAction: ReportQueueAction;
   onTakenDown: () => void;
+  onConfirmed?: () => boolean;
   onRefresh?: () => Promise<void>;
 }) {
   const id = useId();
@@ -204,7 +206,7 @@ export function ReportReviewCard({
     if (focus && settlementFocus.current === focus) focus.confirmation = confirmation;
     setConfirmed(confirmation);
     if (confirmation.action === 'take-down') onTakenDown();
-    if (onRefresh) void refreshReceipt(onRefresh);
+    if (!onConfirmed?.() && onRefresh) void refreshReceipt(onRefresh);
   }
 
   const canRetryRead = () => intentOwner?.canRetryRead(report.id) ?? false;

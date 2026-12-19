@@ -20,6 +20,15 @@ its reports. A Subject is never converted to a board, thread or post target. An 
 `/moderation/workbench?queue=appeals&place={boardId}&case={appealId}` with the same cursor. Native `inspect` must select that exact ID independently of the pending page, including
 resolved appeals. Missing inspection is unavailable and never triggers scanning or a refill. This report case page does not imply a platform-wide appeal.
 
+## Team coordination
+
+A publication, Realm or exact catalogue case displays the current assignment and the ten most recent internal
+notes from its admitted moderator read. Current dismissal advice gates edits. Claiming, releasing, offering a
+transfer, cancelling an offer, changing priority and writing a note use the [Content triage contract](../../../../services/kernel/src/content/README.md#report-assignments-priority-and-internal-notes).
+Offers leave the original moderator responsible until the recipient accepts. An acknowledged command triggers
+a separate exact inspection. A missing response retains its key, revision and intent for retry. An intervening
+revision requires a new observation before the next command. The prepared reader origin must still match.
+
 ## Read and disclosure boundary
 
 The route makes one exact report-resource read. The moderator response composes the retained report, its exact

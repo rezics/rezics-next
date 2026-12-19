@@ -1,3 +1,7 @@
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import type { PrivateReaderOrigin } from '../private-reader-origin';
+import { TriagePanel } from '../triage-panel';
 import { QueryClientContext } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import {
@@ -168,10 +172,11 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
     windowHistory,
   ]);
 
-  function returnToQueue(source?: HTMLElement) {
+  function returnToQueue(source?: HTMLElement, advance = false) {
     if (!props.onReturnQueue) return;
     if (props.search && current.isCurrent())
       windowHistory?.beginCaseReturn({
+        advance,
         visitId: props.navigation?.visitId,
         page: props.page,
         search: props.search,
@@ -210,6 +215,17 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
     <WorkbenchCaseDetail
       key={current.page.generation}
       report={result.report}
+      {...(currentPage.page.readerOrigin && currentPage.page.inspection
+        ? {
+            origin: currentPage.page.readerOrigin,
+            canTriage: () => currentPage.isCurrent() && currentPage.owner?.canCommand() === true,
+          }
+        : {})}
+      {...(props.search?.queue === 'reports' && props.onReturnQueue
+        ? {
+            onContinue: (source: HTMLElement) => returnToQueue(source, true),
+          }
+        : {})}
       {...(currentPage.input.boardId ? { boardId: currentPage.input.boardId } : {})}
       target={result.target}
       revision={result.revision}
@@ -239,6 +255,9 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
 }
 
 export function WorkbenchCaseDetail({
+  origin,
+  canTriage,
+  onContinue,
   report,
   boardId,
   target,
@@ -254,6 +273,9 @@ export function WorkbenchCaseDetail({
   onAction,
   onRefresh,
 }: {
+  origin?: PrivateReaderOrigin;
+  canTriage?: () => boolean;
+  onContinue?: (source: HTMLElement) => void;
   report: Report;
   boardId?: string;
   target: Parameters<typeof ReportReviewCard>[0]['target'];
@@ -270,6 +292,9 @@ export function WorkbenchCaseDetail({
   onRefresh?: () => Promise<void>;
 }) {
   const [controller] = useState(() => createReportsBulkAction([report], isCurrent));
+  const [settled, setSettled] = useState(false);
+  const [advance, setAdvance] = useState(false);
+  const continuation = useRef<HTMLDivElement>(null);
   const [takenDown, setTakenDown] = useState(false);
   const currentAvailable = !currentState || currentState === 'available';
   const postId = report.target.kind === 'post' ? report.target.id : undefined;
@@ -300,11 +325,35 @@ export function WorkbenchCaseDetail({
         <header className="space-y-4">
           {boardId ? <ModerationScope kind="board" id={boardId} label={boardLabel(boardId)} /> : null}
           {report.target.kind === 'realm' ? <ModerationScope kind="realm" id={report.target.id} /> : null}
-          <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere">
-            {m.moderation_queue_submission()}
-          </h1>
+          <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere">{m.moderation_queue_submission()}</h1>
         </header>
+        {origin && canTriage ? (
+          <TriagePanel
+            report={report}
+            origin={origin}
+            canWrite={!!actionAdvice?.dismiss && !settled && report.outcome === null}
+            isCurrent={canTriage}
+          />
+        ) : null}
+        {onContinue && !settled && report.outcome === null && (actionAdvice?.dismiss || actionAdvice?.takeDown) ? (
+          <div ref={continuation}>
+            <Field orientation="horizontal">
+              <Checkbox
+                id="return-after-resolution"
+                checked={advance}
+                onCheckedChange={(value) => setAdvance(value === true)}
+              />
+              <FieldLabel htmlFor="return-after-resolution">{m.staff_triage_continue()}</FieldLabel>
+            </Field>
+          </div>
+        ) : null}
         <ReportReviewCard
+          onConfirmed={() => {
+            setSettled(true);
+            if (!onContinue || !advance || !isCurrent() || !continuation.current) return false;
+            onContinue(continuation.current);
+            return true;
+          }}
           report={report}
           currentContext={
             !currentAvailable ? (
@@ -319,10 +368,7 @@ export function WorkbenchCaseDetail({
               </p>
             ) : threadId ? (
               <nav aria-label={m.moderation_current_destination()}>
-                <a
-                  className={moderationLink}
-                  href={threadLocation(getLocale(), { id: threadId }, undefined, postId)}
-                >
+                <a className={moderationLink} href={threadLocation(getLocale(), { id: threadId }, undefined, postId)}>
                   {postId ? m.moderation_signals_open() : m.board_feed_open_thread()}
                 </a>
               </nav>

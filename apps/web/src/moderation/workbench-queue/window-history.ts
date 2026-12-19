@@ -27,6 +27,7 @@ type QueueIdentity = {
   queue: WorkbenchQueueKindWindow;
   targetKind: WorkbenchSearch['targetKind'];
   order: WorkbenchSearch['order'];
+  triage?: WorkbenchSearch['triage'];
   directory?: true;
   directoryCursor?: string;
   directoryRealm?: string;
@@ -46,7 +47,7 @@ type FocusTicket = {
   cancel: () => void;
 };
 
-type CaseVisit = { reportId: string; relatedAnchorId?: string };
+type CaseVisit = { reportId: string; relatedAnchorId?: string; advance?: boolean };
 
 type WindowState = {
   visitId: string;
@@ -112,6 +113,7 @@ function identityOf(search: WorkbenchSearch): QueueIdentity | null {
     queue: search.queue,
     targetKind: search.targetKind,
     order: search.order,
+    ...(search.triage ? { triage: search.triage } : {}),
     ...(search.directory ? { directory: true } : {}),
     ...(search.directoryCursor ? { directoryCursor: search.directoryCursor } : {}),
     ...(search.directoryRealm ? { directoryRealm: search.directoryRealm } : {}),
@@ -127,6 +129,7 @@ function sameIdentity(a: QueueIdentity, b: QueueIdentity): boolean {
     a.queue === b.queue &&
     a.targetKind === b.targetKind &&
     a.order === b.order &&
+    a.triage === b.triage &&
     a.directory === b.directory &&
     a.directoryCursor === b.directoryCursor &&
     a.directoryRealm === b.directoryRealm
@@ -172,6 +175,7 @@ function caseSearchMatchesQueue(identity: QueueIdentity, address: WorkbenchAddre
     search.status === (identity.queue === 'resolved' ? 'resolved' : 'pending') &&
     search.targetKind === identity.targetKind &&
     search.order === identity.order &&
+    search.triage === identity.triage &&
     (search.cursor ?? null) === address &&
     search.directory === identity.directory &&
     search.directoryCursor === identity.directoryCursor &&
@@ -493,6 +497,7 @@ export class WorkbenchQueueWindowHistory {
   }
 
   beginCaseReturn(input: {
+    advance?: boolean;
     visitId: string | undefined;
     page: WorkbenchPrivateVisit;
     search: WorkbenchCaseSearch;
@@ -517,6 +522,7 @@ export class WorkbenchQueueWindowHistory {
       this.clearForVisit(input.visitId);
       return false;
     }
+    if (input.advance && state.caseVisit) state.caseVisit.advance = true;
     state.pending = { kind: 'case-return' };
     state.transitionApproved = false;
     state.focus?.cancel();

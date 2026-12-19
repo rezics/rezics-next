@@ -1,0 +1,17 @@
+# Staff moderation tasks
+
+The overview starts with one admitted moderation directory page. A moderator can choose one permitted
+scope on that page. Pending and urgent counts come from the same first window of up to 20 visible reports.
+A publication place also reads one pending appeals window. Counts describe the visible window only.
+Each number opens the corresponding [workbench queue](../../moderation/workbench-queue/README.md).
+A denied or unavailable queue never contributes a zero.
+
+My tasks previews three assignment references. The expanded view at `/platform/staff?view=tasks` reads
+at most 20 per page, retains up to eight previous addresses and supports a restart. Only matching live
+assignments and transfer offers can appear. Exact Staff search supplies one report ID and shares these
+disclosure rules without requiring assignment. Publication, Realm and catalogue links go to their existing
+case readers. The Staff workspace carries no command advice, evidence, notes or reporter identity.
+
+All reads are private and abort on replacement. Session identity, subscription revision, origin fingerprint,
+locale and the earlier of the directory horizon or one minute bound the observation. Explicit refresh
+requests current data. Only Content can [admit or update an assignment](../../../../../services/kernel/src/content/README.md#report-assignments-priority-and-internal-notes).

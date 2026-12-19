@@ -1,3 +1,4 @@
+import { TriagePanel } from './triage-panel';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
@@ -51,6 +52,7 @@ const control = 'ui-control';
 
 export type CatalogueReportsViewProps = {
   readerOrigin?: CatalogueReportsRead['readerOrigin'];
+  isCurrent?: () => boolean;
   queue?: WorkbenchSearch;
   exact?: boolean;
   hasCursor?: boolean;
@@ -152,6 +154,7 @@ type Loaded = Extract<CatalogueReportsPageState, { state: 'loaded' }>;
 function CatalogueReview({
   page,
   readerOrigin,
+  isCurrent,
   queue,
   exact,
   hasCursor,
@@ -455,6 +458,11 @@ function CatalogueReview({
                     disabled={appealUnresolved || unsettled}
                     outcome={outcomeLabel}
                   />
+                ) : null}
+                {exact && isCurrent && readerOrigin && selected.canTriage !== undefined ? (
+                  <TriagePanel key={selected.id} report={selected} origin={readerOrigin}
+                    canWrite={selected.canTriage && !locked && !appealUnresolved && selected.outcome === null}
+                    isCurrent={isCurrent} />
                 ) : null}
                 <CatalogueTarget page={page} selected={selected} onRetrySubject={onRetrySubject} />
                 {manuscript && readerOrigin && !locked ? (
@@ -820,6 +828,7 @@ export function CatalogueReportsCurrent({
     <CatalogueReportsView
       page={page}
       readerOrigin={initial.readerOrigin}
+      isCurrent={journey.isCurrent}
       exact={initial.reportId != null}
       hasCursor={initial.cursor != null}
       {...(queue ? { queue } : {})}
