@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:27226a1fe43ddcf2512f5fa7a290f5e3efacf45f3d0dcc0812578ffa1460337e",
+  "digest": "sha256:3ac157abfa3157ad2036e6f9a422f511dc1958a650708d2d4ed4f93ea33168c9",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -148,6 +148,7 @@
         "mappings": ["wd:Q209163"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -252,6 +253,7 @@
         "mappings": [],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -361,6 +363,7 @@
         "mappings": ["wd:Q3331189"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -465,6 +468,7 @@
         "mappings": ["wd:Q47461344"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -613,6 +617,7 @@
         "mappings": [],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -699,6 +704,7 @@
         "mappings": ["wd:Q11424"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -1065,6 +1071,7 @@
         "mappings": ["wd:Q1983062"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -1176,6 +1183,7 @@
         "mappings": ["wd:Q3464665"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -1287,6 +1295,7 @@
         "mappings": ["wd:Q5398426"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -1403,6 +1412,7 @@
         "mappings": ["wd:Q7889"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -1504,6 +1514,7 @@
         "mappings": ["wd:Q277759"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -1587,6 +1598,7 @@
         "mappings": ["wd:Q482994"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -1671,6 +1683,7 @@
         "mappings": ["wd:Q21198342"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -2051,6 +2064,7 @@
         "mappings": ["wd:Q166142"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:clientOf",
           "rezics:culturalImpact",
@@ -4537,7 +4551,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.30" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.31" },
     "generator": { "name": "@neverblink/linkml", "version": "0.19.2" },
     "properties": {
       "wdt:P31": {
@@ -15184,6 +15198,47 @@
           "ko": "이 버전의 원본 벤치마크를 선택하세요. 공개된 버전 명칭과 출처는 별도로 기록하세요.",
           "zh-Hans": "选择该版本所属的基准测试。请另行填写公开的版本号并注明出处。",
           "zh-Hant": "選擇此版本所屬的基準測試。請另行填寫公開的版本號並註明出處。"
+        }
+      },
+      "rezics:aboutPost": {
+        "iri": "https://rezics.com/vocab/aboutPost",
+        "labels": {
+          "de": "Einführungsbeitrag",
+          "en": "Introduction post",
+          "es": "Publicación de introducción",
+          "fr": "Publication de présentation",
+          "ja": "紹介記事",
+          "ko": "소개 게시물",
+          "zh-Hans": "介绍帖",
+          "zh-Hant": "介紹文"
+        },
+        "mappings": [],
+        "datatype": "monolingualtext",
+        "multivalued": true,
+        "qualifiers": [],
+        "value": {
+          "type": "object",
+          "required": ["text", "language"],
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1500,
+              "pattern": "^/posts/[0-9a-f-]+/revisions/[0-9a-f-]+$"
+            },
+            "language": { "type": "string", "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$" }
+          }
+        },
+        "descriptions": {
+          "de": "Füge den Link zu einer veröffentlichten Version ein, die diesen Eintrag nennt. Wähle die Sprache des Beitrags.",
+          "en": "Paste the link to a published revision that names this subject. Choose the language of the post.",
+          "es": "Pega el enlace a una revisión publicada que mencione esta ficha. Elige el idioma de la publicación.",
+          "fr": "Collez le lien vers une version publiée qui cite cette fiche. Choisissez la langue de la publication.",
+          "ja": "この項目に言及している公開済みの版へのリンクを貼り付け、記事の言語を選んでください。",
+          "ko": "이 항목을 언급한 공개 버전의 링크를 붙여넣고 게시물 언어를 선택하세요.",
+          "zh-Hans": "粘贴提及此条目的已发布版本链接，选择帖子语言。",
+          "zh-Hant": "貼上提及此條目的已發佈版本連結，選擇文章語言。"
         }
       }
     },

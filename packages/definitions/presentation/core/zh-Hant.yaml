@@ -12,6 +12,7 @@ types:
   schema:Country: '國家'
   schema:Event: '活動'
 properties:
+  rezics:aboutPost: '介紹文'
   rezics:background: '背景'
   rezics:history: '歷史'
   rezics:culturalImpact: '文化影響'
@@ -158,6 +159,7 @@ inverseProperties:
   rezics:releaseGroup: '此發佈組的檔案'
   schema:containedInPlace: '包含地點'
 propertyDescriptions:
+  rezics:aboutPost: '貼上提及此條目的已發佈版本連結，選擇文章語言。'
   rezics:background: '介紹起源或創作背景，並註明出處。'
   rezics:history: '梳理發展歷程，並註明出處。'
   rezics:culturalImpact: '根據資料介紹各界反響及後續影響，並註明出處。'

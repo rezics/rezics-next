@@ -1,9 +1,7 @@
-import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromMarkdown } from '@rezics/document';
-import type { AboutPlacement } from '../../about-post';
 import type { ExactRevision } from '../../threads/exact-revision';
 import type { FakeRoute } from '../fake-modules';
-import { game, gameId, gameSource } from '../fixtures/game-showcase';
+import { game, gameId, gameIntroduction, gameSource } from '../fixtures/game-showcase';
 import media from '../fixtures/game-gallery-media.json';
 import { authoredReadingPage } from './thread-reading-page';
 import { communityThread } from './subject-community';
@@ -66,27 +64,17 @@ Turn the lens to catch each of the beacons. Watch for the answering flashes acro
   const base = communityThread('discussion', false, game);
   const post = {
     ...base.firstPost,
-    id: gameId(2120 + index),
+    id: gameIntroduction[language]!.postId,
     threadId: gameId(2130 + index),
-    revisionId: gameId(2140 + index),
+    revisionId: gameIntroduction[language]!.revisionId,
     licence: 'CC0-1.0',
     sha256: String(index + 1).repeat(64),
     mediaIds: [image],
     body: fromMarkdown(text(image)),
   } satisfies ExactRevision;
   const thread = { ...base, id: post.threadId, title, firstPost: post, licence: post.licence };
-  const placement: AboutPlacement = {
-    owner: { kind: 'subject', id: game.id, context: PAGE_GLOBAL_CONTEXT },
-    postId: post.id,
-    revisionId: post.revisionId,
-    language,
-  };
-  return { placement, thread, post };
+  return { thread, post };
 });
-
-export function gameAbout(locale: string) {
-  return (articles.find(({ placement }) => placement.language === locale) ?? articles[2]!).placement;
-}
 
 export const routes: FakeRoute[] = [
   ...articles.flatMap(({ post, thread }): FakeRoute[] => [

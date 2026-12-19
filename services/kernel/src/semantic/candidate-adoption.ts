@@ -1,3 +1,4 @@
+import { ABOUT_POST, aboutPostStatement } from '@rezics/definitions/about-post';
 import {
   beginSemanticRecordSourceSet,
   collectSemanticCandidateSource,
@@ -266,6 +267,17 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
         if (beforeFacts) {
           const afterFacts = (await slotView(tx, options.subject, options.property, options.context, defaults, slot))
             .facts;
+          if (options.property === ABOUT_POST && options.mode === 'replace') {
+            // The existing slot read also carries rejected history. Check only the exact replacement.
+            const selected = new Map(afterFacts.map((fact) => [fact.statement_id, fact.body]));
+            const languages = new Set<string>();
+            for (const [index, entry] of selection.entries()) {
+              const target = aboutPostStatement(selected.get(entry.candidate));
+              if (!target || languages.has(target.language))
+                throw new SubjectInputError([{ pointer: `/selection/${index}/candidate`, code: 'invalid_format' }]);
+              languages.add(target.language);
+            }
+          }
           const metadata = {
             subject: options.subject,
             release: options.release.release,

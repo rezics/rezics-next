@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
+  atlasIntroduction,
   book,
   bookAuthor,
   bookCoauthor,
@@ -69,6 +70,39 @@ export const Home: Story = {
     docs: { description: { story: 'Reviewer totals, tags and following are local Storybook samples.' } },
   },
   render: () => <BookStory />,
+  play: async (context) => {
+    await bookReady(context);
+    await pinnedArticle(context);
+  },
+};
+
+async function pinnedArticle({ canvasElement }: Context) {
+  await waitFor(() => {
+    const article = canvasElement.querySelector('[data-slot="about-post"]');
+    expect(article).toHaveTextContent('the harbour clock strikes thirteen');
+    expect(article).not.toHaveTextContent('A new map of the east quay');
+    expect(article?.querySelector('a[href*="/revisions/"]')).toHaveAttribute(
+      'href',
+      `/${getLocale()}/posts/${atlasIntroduction.postId}/revisions/${atlasIntroduction.revisionId}`,
+    );
+  }, { timeout: 15000 });
+}
+
+export const RetryIntroduction: Story = {
+  name: 'Retry the introduction as a visitor',
+  render: () => <BookStory state="about-retry" member={false} />,
+  play: async (context) => {
+    await bookReady(context);
+    const page = within(context.canvasElement);
+    await page.findByText(m.exact_revision_problem());
+    await userEvent.click(page.getByRole('button', { name: m.exact_revision_retry() }));
+    await pinnedArticle(context);
+  },
+};
+
+export const WithdrawnIntroduction: Story = {
+  name: 'Synopsis after the introduction is withdrawn',
+  render: () => <BookStory state="about-withdrawn" />,
   play: bookReady,
 };
 

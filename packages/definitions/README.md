@@ -58,6 +58,11 @@ retains no release, caller data or published authority. Publication and injected
 
 ## Subject reading and citations
 
+Release 1.0.31 adds `rezics:aboutPost` to Book works and editions, creative work series, launch works
+and software applications. Its monolingual text is the exact path `/posts/{postId}/revisions/{revisionId}`
+with a canonical article language. [Long introductions](../../docs/subject-pages.md#long-introductions)
+require an existing Subject and a reviewed selection. The path carries no host, display locale or visit state.
+
 Release 1.0.28 adds three independent authored documents to the profiles that admit further reading.
 Use `rezics:background` for origins or creation, `rezics:history` for developments over time and
 `rezics:culturalImpact` for documented reception and influence. Each property has its own language

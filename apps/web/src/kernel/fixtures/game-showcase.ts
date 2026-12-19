@@ -796,6 +796,16 @@ export function gameSummary(id: string, locale = 'en'): Summary {
         : null,
   };
 }
+export const gameIntroduction = Object.fromEntries(
+  ['zh-Hant', 'zh-Hans', 'en'].map((language, index) => [
+    language,
+    { postId: gameId(2120 + index), revisionId: gameId(2140 + index) },
+  ]),
+);
+primary.statements['rezics:aboutPost'] = Object.entries(gameIntroduction).map(([language, target]) =>
+  gameStatement('rezics:aboutPost', { language, text: `/posts/${target.postId}/revisions/${target.revisionId}` }),
+);
+
 export function gameSubjectRead(id: string, locale = 'en', context = PAGE_GLOBAL_CONTEXT): SubjectRead {
   const item = gameSubjectMap.get(id)!;
   const targets = Object.values(item.statements)
