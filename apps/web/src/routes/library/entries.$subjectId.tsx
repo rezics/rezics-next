@@ -17,6 +17,7 @@ import { useReaderCurrentOrigin } from '../../session/reader';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { PageHeading } from '../../shell/page-heading';
+import { ShellPathLink } from '../../shell/path-link';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -39,9 +40,15 @@ export const Route = createFileRoute('/library/entries/$subjectId')({
     }),
   staleTime: 0,
   gcTime: 0,
-  head: ({ match }) =>
+  head: ({ match, loaderData }) =>
     pageHead(
-      { title: m.library_entry_management_generic(), robots: 'noindex, nofollow' },
+      {
+        title:
+          loaderData?.state === 'ready'
+            ? libraryEntryTitle(loaderData.subject.type, loaderData.locale)
+            : m.library_entry_management_generic(),
+        robots: 'noindex, nofollow',
+      },
       pageHeadContext(match.pathname),
     ),
   component: EntryRoute,
@@ -117,15 +124,23 @@ function EntryRoute() {
     work,
     locale,
   );
+  const target = new URL(returnTo, 'https://rezics.invalid');
+  const workLink = {
+    href: returnTo,
+    path: target.pathname.startsWith(`/${locale}/`)
+      ? (target.pathname.slice(locale.length + 1) as `/${string}`)
+      : undefined,
+    search: Object.fromEntries(target.searchParams),
+  };
   return (
     <section aria-labelledby="entry-title" className="mx-auto w-full min-w-0 max-w-2xl space-y-6 pb-12">
       {fromShelf ? (
         <PersonalToolReturn locale={locale} />
       ) : (
-        <a href={returnTo} className={`${personalToolLink} text-muted-foreground hover:text-foreground`}>
+        <ShellPathLink {...workLink} className={`${personalToolLink} text-muted-foreground hover:text-foreground`}>
           <ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0" />
           {m.library_entry_management_back()}
-        </a>
+        </ShellPathLink>
       )}
       <header className="flex min-w-0 items-center gap-4 sm:gap-6">
         <SubjectCover subject={subject} ratio={rowRatio([subject])} priority />
@@ -133,9 +148,9 @@ function EntryRoute() {
           <PageHeading id="entry-title">{libraryEntryTitle(subject.type, locale)}</PageHeading>
           <p className="text-lg font-medium wrap-anywhere">
             {fromShelf ? (
-              <a href={returnTo} className="underline underline-offset-4">
+              <ShellPathLink {...workLink} className="underline underline-offset-4">
                 <LibraryTitle label={subject.label} locale={locale} />
-              </a>
+              </ShellPathLink>
             ) : (
               <LibraryTitle label={subject.label} locale={locale} />
             )}

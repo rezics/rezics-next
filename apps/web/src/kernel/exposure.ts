@@ -147,6 +147,9 @@ export type LibraryLabelOperation =
   | 'library_label.unassign'
   | 'library_label.assignment_list';
 type LibraryOperation =
+  | 'library_entry_state_history.list'
+  | 'library_entry_state_history.review'
+  | 'library_entry_state_history.restore'
   | 'library_operation.preview'
   | 'library_operation.confirm'
   | 'library_operation.get'

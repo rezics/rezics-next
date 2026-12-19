@@ -77,22 +77,20 @@ Focused native coverage is in `services/kernel/test/library/personal-http.test.t
 
 ## Web receiving
 
-The generated Kernel HTTP client includes the typed page, addressed review and restore routes in
-`packages/client/src/kernel/library/personal-routes.d.ts`. The remaining Web work is their Subject Library binding;
-it does not require a second client or new native route. State history remains distinct from the occurrence diary.
+The signed-in [status management page](../apps/web/src/library/README.md#manage-one-subjects-status)
+uses the typed page, addressed review and restore routes in
+`packages/client/src/kernel/library/personal-routes.d.ts`. Discovery supplies each visible operation to
+accounts with its corresponding scope. The native request independently authorizes the current reader.
+The public Subject actions issue no history read.
 
-Bind every request and received response to the current private viewer, and retain the original restore key and
-operands for an explicit retry. Review must precede
-deliberate restore; stale incarnation/revision requires a new review, and restore must not recreate a missing entry.
-The native page cap remains the documented maximum of 50 with default 20; Web must retain only that addressed page
-and the fixed review/restore/readback sequence. Pruned coverage is partial, pre-install coverage unknown, and an empty
-page does not establish completeness. The current released profile supplies presentation labels when available;
-historical state identifiers remain exact recorded evidence.
+The page previews the three newest transitions with timestamps and released labels. Expanding the list
+reveals the rest of the received page and its navigation. The reader retains one newest-first page at a
+time, with an explicit signed continuation and a 20 or 50 row choice. Pruned coverage is partial and
+pre-install coverage is unknown. An empty page does not establish completeness.
 
-The Subject Library slot mounts the private Web journey in `apps/web/src/library/entry-state-history`. It requests
-one newest-first page at a time, with an explicit signed continuation and a 20 or 50 row choice. An addressed review
+An addressed review
 must still match the visible entry incarnation, revision and selected change before the restore button appears.
-Restore sends the reviewed incarnation and current revision with one idempotency key; an uncertain response retains
+Restore sends the reviewed incarnation and current revision with one idempotency key. An uncertain response retains
 that exact command for an explicit retry. A recorded restore receipt remains distinct from the following current-entry
 readback, including when that readback is unavailable. Slot reader, source, entry basis and operation admission retire
 the page and review before late responses can disclose or act on them.

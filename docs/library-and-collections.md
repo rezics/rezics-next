@@ -1292,9 +1292,10 @@ navigation replaces the current page, and leaving cancels its continuation. Addr
 existing progress-session page for journal correction, reopen and retirement. Acknowledged retirement refreshes the
 caller and returns to the diary; it does not withdraw any public snapshot.
 
-The installed generated client does not expose the state-history list/review/restore method family. The Subject
-Library visit says that state history is unavailable and keeps it distinct from the occurrence diary. No Web history
-or restoration endpoint is fabricated. See [state-history Web receiving](library-entry-state-history.md#web-receiving).
+The [status management page](../apps/web/src/library/README.md#manage-one-subjects-status) owns a single
+Entry’s saved state, [state history and recovery](library-entry-state-history.md#web-receiving), individual
+reading status export and confirmed removal. Both the Subject status menu and the shelf row link to that page.
+The consumption diary remains independent.
 
 ## Personal shelf ordering
 

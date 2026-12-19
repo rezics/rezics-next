@@ -44,6 +44,9 @@ Keep the byline and rating together and avoid repeating these facts above the sy
 
 Center the stacked [Library actions](../apps/web/src/library/subject-collection-journey.md#placement-on-subject-pages)
 within their column. Keep the state and collection controls equally wide when the column expands.
+Selecting a new status saves it immediately. The status menu links to the reader’s private
+[management page](../apps/web/src/library/README.md#manage-one-subjects-status). Keep personal status
+history, export and removal there. Public Subject tabs describe the work.
 
 When supplied, show public current activity and intent together with small groups of portraits. Use the
 appropriate verbs for reading, watching, listening, playing or using the work. The game intent is a wish list.
@@ -2243,9 +2246,9 @@ Decision: render the existing composition-owned header and primary actions once 
 1. **Identity and next action.** Cover; title in the reader's language with the original title quietly beside it;
    type and date; principal creators, linked; the headline score with its population and count; the reader's own
    status, progress and rating with one primary action (Continue, Start, Add). On phones the cover is a thumbnail
-   beside the title. The primary action area follows that row at the full available width on phones: Library,
-   progress, copies, Follow and Contribute retain their owner controls and never compete with the thumbnail for a
-   narrow column. On larger screens the header's top right holds the reaction cluster (like, love, laugh, insightful and sad, each with its count; a
+   beside the title. The primary action area follows that row on phones. Keep the common width limit on the
+   two Library controls. The collection chooser includes progress and copies. Follow and Contribute retain
+   their own controls. On larger screens the header's top right holds the reaction cluster (like, love, laugh, insightful and sad, each with its count; a
    subject has no upvote or downvote because its score is its rating) and an overflow menu that carries copy link
    and report. One reaction per reader; choosing another kind replaces it. Signed-out readers see the counts and a
    sign-in link. Signed-in readers can retry a failed own-reaction read from the header; each retry starts a fresh

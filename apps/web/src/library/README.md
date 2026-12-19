@@ -1,13 +1,32 @@
 # Saved Library views
 
+## Manage one Subject’s status
+
+The last item in a Subject’s status menu and the matching action on a Library row open
+[`/{locale}/library/entries/{subjectId}`](../routes/library/entries.$subjectId.tsx). The independent private
+page keeps the site navigation. Its heading names the activity for the Subject, such as reading or playing.
+A validated Subject address in navigation state preserves the reader’s return. A shelf visit returns to Library.
+A direct visit links to the canonical work. Entry data and return addresses stay out of the query string.
+
+The page reads the signed-in reader’s FULL Entry, identity and released status choices. A missing Entry permits
+a first save after the Subject has been resolved. A failed or mismatched read permits no write. Show the cover,
+title, saved status and available update time. Selecting a new status here creates a draft. **Save changes**
+commits it against the displayed revision and incarnation. A changed account, Subject or access retires old
+controls. An uncertain write can retry only its original request.
+
+[Status history](../../../../docs/library-entry-state-history.md#web-receiving) and other actions belong here.
+Removal requires confirmation for the displayed status. Offer Undo only for an admitted receipt. Progress,
+copies and notes have their own controls and remain unchanged by status edits.
+
 ## Export one book’s reading status
 
-On a Book or edition, open **Export this book’s reading status** in Library. Check the title and the
+On **Manage reading status** for a Book or edition, open **Export this book’s reading status** under
+**Other actions**. Check the title and the
 last saved state shown. **Check the file contents** reveals the exact JSON. **Download JSON** offers one
 file named `rezics-reading-status.json`. **Share file** appears when the device accepts that type of
 file. The reader chooses the destination. REZICS cannot retrieve copies from other apps.
 
-[ReadingStatusTransfer](reading-status-transfer.tsx) uses the Subject’s existing private Entry observation
+[ReadingStatusTransfer](reading-status-transfer.tsx) uses the management page’s private Entry observation
 and matching released label. A different Subject, a missing or ambiguous state, a pending or uncertain
 Entry change, a retired reader or the external save review cannot start a handoff. Previewing the file
 makes no request. Changing the received entry or leaving closes the preview. The normal public book link

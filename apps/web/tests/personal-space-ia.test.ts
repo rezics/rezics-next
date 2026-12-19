@@ -235,7 +235,7 @@ test('Library composes actual owner Collections and bounded pin targets into Col
   queryClient.clear();
 });
 
-test('an existing entry without profile states stays visible as Other and can be removed', () => {
+test('an existing entry without profile states stays visible as Other and links to private status management', () => {
   const queryClient = new QueryClient();
   queryClient.setQueryData(['exposure', 'anonymous'], ['personal_library']);
   const html = renderToStaticMarkup(
@@ -264,7 +264,8 @@ test('an existing entry without profile states stays visible as Other and can be
 
   expect(html).toContain('data-library-entry-state');
   expect(html).toContain(m.library_other());
-  expect(html).toContain(m.library_subject_remove());
+  expect(html).toContain(m.library_entry_management_generic());
+  expect(html).not.toContain('data-entry-removal-trigger');
   expect(html).not.toContain(`aria-label="${m.library_subject_entry()}"`);
   queryClient.clear();
 });

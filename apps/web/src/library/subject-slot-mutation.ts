@@ -40,6 +40,7 @@ export async function applySubjectLibraryMutation(
               subjectId: removed.entry.subjectId,
               state: removed.entry.state,
               revision: removed.entry.revision,
+              updatedAt: removed.entry.updatedAt,
               ...(removed.entry.incarnationId === undefined ? {} : { incarnationId: removed.entry.incarnationId }),
             },
           };
@@ -64,6 +65,7 @@ export async function applySubjectLibraryMutation(
             subjectId: saved.entry.subjectId,
             state: saved.entry.state,
             revision: saved.entry.revision,
+            updatedAt: saved.entry.updatedAt,
             ...(saved.entry.incarnationId === undefined ? {} : { incarnationId: saved.entry.incarnationId }),
           },
         };
@@ -75,15 +77,13 @@ export async function applySubjectLibraryMutation(
     if (!authorization) return { result: 'unavailable' };
     const client = kernelClient();
     if (!input.collectionId) return { result: 'unavailable' };
-    const added = await client
-      .collections({ collectionId: input.collectionId })
-      .members.post(
-        { subjectId: input.subjectId },
-        {
-          headers: kernelHeaders(authorization, input.idempotencyKey),
-          fetch: { cache: 'no-store', redirect: 'manual' },
-        },
-      );
+    const added = await client.collections({ collectionId: input.collectionId }).members.post(
+      { subjectId: input.subjectId },
+      {
+        headers: kernelHeaders(authorization, input.idempotencyKey),
+        fetch: { cache: 'no-store', redirect: 'manual' },
+      },
+    );
     if (added.error) {
       if (isPlatformClosedProblem(added.status, added.error.value)) return { result: 'closed' };
       if (added.status === 409 && problemCode(added.error) === 'collection_full') return { result: 'collection-full' };

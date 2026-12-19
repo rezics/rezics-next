@@ -7,16 +7,7 @@ import { sessionQuery, type useSession } from '../session';
 import type { SubjectReference } from './subject-ref';
 import { subjectSlotReturnTo } from './subject-slot-return-context';
 
-type HistoryOperation =
-  | 'library_entry_state_history.list'
-  | 'library_entry_state_history.review'
-  | 'library_entry_state_history.restore';
-type Operation = Parameters<typeof operationIsAdmitted>[0] | HistoryOperation;
-// The native history routes advertise exact operation keys outside Web's current shared exposure catalogue.
-const isAdmitted = (operation: Operation, admitted: readonly string[] | undefined) =>
-  operation.startsWith('library_entry_state_history.')
-    ? (admitted?.includes(operation) ?? false)
-    : operationIsAdmitted(operation as Parameters<typeof operationIsAdmitted>[0], admitted);
+type Operation = Parameters<typeof operationIsAdmitted>[0];
 export type SlotFamily = 'entry' | 'labels' | 'collections';
 export type SlotLifetime = { seed: string; active: boolean; current: (...operations: Operation[]) => boolean };
 const operations = {
@@ -51,7 +42,13 @@ export function useSubjectLibraryObservation(subject: SubjectReference, locale: 
   const router = useRouter();
   const observation = useMemo(() => {
     const exposureLifetime = viewerExposureLifetime(client);
-    let address = subjectSlotReturnTo(router.state.location.publicHref, subject, locale);
+    const slotAddress = (href: string | undefined) => {
+      const path = href?.split(/[?#]/, 1)[0]?.replace(/\/$/, '');
+      return path === `/${locale}/library/entries/${subject.id}` || path === `/library/entries/${subject.id}`
+        ? path
+        : subjectSlotReturnTo(href, subject, locale);
+    };
+    let address = slotAddress(router.state.location.publicHref);
     let mounted = false;
     let value = {
       scope: 0,
@@ -118,9 +115,9 @@ export function useSubjectLibraryObservation(subject: SubjectReference, locale: 
         viewer: sessionReady ? viewer.subject! : null,
         credential: sessionReady ? viewer.csrfToken : null,
         admitted,
-        entryAdmitted: isAdmitted('library_entry.get', admitted),
-        labelsAdmitted: isAdmitted('library_label.assignment_list', admitted),
-        collectionsAdmitted: isAdmitted('collection.list', admitted),
+        entryAdmitted: operationIsAdmitted('library_entry.get', admitted),
+        labelsAdmitted: operationIsAdmitted('library_label.assignment_list', admitted),
+        collectionsAdmitted: operationIsAdmitted('collection.list', admitted),
       };
       if (identityChanged) {
         next.scope++;
@@ -129,10 +126,10 @@ export function useSubjectLibraryObservation(subject: SubjectReference, locale: 
       const nextGates = Object.fromEntries(
         families.map((family) => [
           family,
-          JSON.stringify(operations[family].map((operation) => isAdmitted(operation, admitted))),
+          JSON.stringify(operations[family].map((operation) => operationIsAdmitted(operation, admitted))),
         ]),
       );
-      const allGates = JSON.stringify(allOperations.map((operation) => isAdmitted(operation, admitted)));
+      const allGates = JSON.stringify(allOperations.map((operation) => operationIsAdmitted(operation, admitted)));
       const gateChange = previousAllGates !== allGates;
       previousAllGates = allGates;
       for (const family of families) {
@@ -194,7 +191,7 @@ export function useSubjectLibraryObservation(subject: SubjectReference, locale: 
           reconcile();
         });
         const navigation = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
-          const next = subjectSlotReturnTo(toLocation.publicHref, subject, locale);
+          const next = slotAddress(toLocation.publicHref);
           if (address !== next) {
             address = next;
             reconcile();
