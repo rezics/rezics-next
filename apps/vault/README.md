@@ -9,7 +9,7 @@ The source is licensed under AGPL-3.0-only.
 
 ## Build from a source archive
 
-From a REZICS checkout, run `apps/vault/scripts/source.sh HEAD > vault.tar`. Replace `HEAD`
+From a REZICS checkout, create `.temp/` and run `apps/vault/scripts/source.sh HEAD > .temp/vault.tar`. Replace `HEAD`
 with a commit to reproduce an earlier revision. The archive includes the Vault clients, shared UI,
 Rust core, sync service, build inputs and license. Other workspaces contribute their manifests
 for Bun dependency resolution. Generated apps, local profiles and signing material stay outside
@@ -66,7 +66,7 @@ frontend, runs custody locally and stores encrypted records in `vault.sqlite3` u
 data directory.
 
 - **Android** needs a JDK, Android SDK tools, a side-by-side NDK, `JAVA_HOME`, `ANDROID_HOME` and
-  `NDK_HOME`. Install Android SDK platforms 36 and 37 and build tools 37. The app compiles against
+  `NDK_HOME`. Install Android SDK platforms 36 and 37 and build tools 36 and 37. The app compiles against
   37 and its current Tauri plugins compile against 36. Install the Android Rust targets with
   `rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android`.
   Use a current Android System WebView. Package with `bun run tauri android build` and configure
