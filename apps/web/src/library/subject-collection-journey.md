@@ -9,7 +9,8 @@ managers, discovery feeds and publication remain their own journeys.
 
 The shared Library slot groups the state control with Add to collection. On Subject overviews the two
 stacked controls fill the width of their column. A Read or Resume link and its attached state dropdown
-share that width. The surrounding column and collection chooser size independently.
+share that width. Keep the confirmed state visible below the split control on a return visit.
+A guest can open readable content directly and sign in separately to save the work. The surrounding column and collection chooser size independently.
 
 Activating a different status saves once and shows a brief confirmation. Choosing the saved status sends
 nothing. The final option opens [status management](README.md#manage-one-subjects-status). Keep history,

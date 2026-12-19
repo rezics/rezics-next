@@ -189,6 +189,7 @@ function makeHarness(initialSession: Session, initialPage: Page, observerCount =
         returnTo: `/${page.locale}/subjects/${page.subjectId}/reader`,
         session: session.state,
         own,
+        ownRatingRetry: personal.ownRatingRetry,
         binding,
         write,
       }),
@@ -378,7 +379,17 @@ test('subject preferences and own rating retire across the complete mounted read
       await gated.flush();
       expect(currentKey(gated, 'data-rating-query')).not.toEqual(first);
       expect(gated.ratings).toHaveLength(2);
-      await resolvePair(gated, 1, 1, 1, 8);
+      await act(async () => {
+        gated.ratings[1]!.resolve({ reader: 'reader-a', kind: 'unavailable' });
+      });
+      await gated.flush();
+      const retry = panel(gated).querySelector<HTMLButtonElement>('button:not([data-intent])')!;
+      await act(async () => retry.click());
+      await gated.flush();
+      expect(gated.ratings).toHaveLength(3);
+      expect(gated.readers).toHaveLength(2);
+      expect(gated.writes).toHaveLength(0);
+      await resolvePair(gated, 1, 2, 1, 8);
       await resolvePair(gated, 0, 0, 2, 16);
       expect(value(gated, 'own-rating')).toBe('8');
       expect(value(gated, 'preferences')).toBe('1:blur');

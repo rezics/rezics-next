@@ -100,6 +100,7 @@ export function BookRatingStars({
   state,
   locked = false,
   uncertain = false,
+  saving = false,
   locale,
   returnTo,
   onSet,
@@ -110,6 +111,7 @@ export function BookRatingStars({
   state: RatingControlState;
   locked?: boolean;
   uncertain?: boolean;
+  saving?: boolean;
   locale: string;
   returnTo: string;
   onSet?: (units: number) => void;
@@ -187,10 +189,9 @@ export function BookRatingStars({
         <a
           className="flex w-full max-w-full flex-col items-center gap-1.5 rounded-md text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           href={websiteSignInHref(returnTo)}
-          aria-label={m.subject_rating_control_signed_out({}, options)}
         >
           <span className="flex w-full max-w-full justify-center">{marks}</span>
-          <span className="text-sm">{label}</span>
+          <span className="text-sm wrap-anywhere">{m.subject_rating_control_signed_out({}, options)}</span>
         </a>
       ) : (
         <>
@@ -208,13 +209,15 @@ export function BookRatingStars({
                 ? m.subject_rating_control_preparing({}, options)
                 : state.kind === 'unavailable'
                   ? m.subject_rating_control_unavailable({}, options)
-                  : uncertain || score === null
-                    ? label
-                    : bookRatingText(score, locale)}
+                  : saving
+                    ? m.subject_rating_control_saving({}, options)
+                    : uncertain || score === null
+                      ? label
+                      : bookRatingText(score, locale)}
             </p>
             {state.kind === 'ready' && state.units !== null && onClear && (
               <Button
-                className="size-8 rounded-full"
+                className="size-9 shrink-0 rounded-full pointer-coarse:size-11"
                 type="button"
                 variant="ghost"
                 size="icon"

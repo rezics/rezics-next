@@ -64,6 +64,7 @@ export function BookRatingProvider({
       question={question?.kind === 'ready' ? question.value : undefined}
       locale={locale}
       own={personal.own}
+      ownRatingRetry={personal.ownRatingRetry}
       returnTo={personal.returnTo}
       session={personal.session}
       subjectId={subjectId}

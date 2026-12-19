@@ -16,7 +16,7 @@ import {
 } from '../../library/score-write';
 import { subjectOwnRatingQuery, subjectRatingQuery } from './subject-queries';
 import { type RatingQuestion, type SubjectOwnRating } from './subject-ratings';
-import type { SubjectPersonalLease } from './subject-personal-reader';
+import type { OwnRatingRetry, SubjectPersonalLease } from './subject-personal-reader';
 
 export type RatingControlState =
   | { kind: 'unknown' }
@@ -182,6 +182,7 @@ export function RatingControlView({
           state={state}
           locked={pending || recovering}
           uncertain={recovering}
+          saving={pending && !recovering}
           locale={locale}
           returnTo={returnTo}
           onSet={onSet}
@@ -581,6 +582,7 @@ type SubjectRatingControlProps = {
   returnTo: string;
   session: 'unknown' | 'unavailable' | 'signed-out' | 'signed-in';
   own: SubjectOwnRating | undefined;
+  ownRatingRetry?: OwnRatingRetry | undefined;
   binding?: SubjectPersonalLease;
   initialResult?: SubjectRatingFormHint;
   initialFailure?: boolean;
@@ -615,6 +617,7 @@ function MountedSubjectRatingControl({
   returnTo,
   session,
   own,
+  ownRatingRetry,
   binding,
   initialResult,
   initialFailure = false,
@@ -780,6 +783,20 @@ function MountedSubjectRatingControl({
         state={state}
         subjectId={subjectId}
       />
+      {!original && state.kind === 'unavailable' && session === 'signed-in' && ownRatingRetry && (
+        <Button
+          className="ui-control-sm mx-auto flex"
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={pending || ownRatingRetry.pending}
+          onClick={ownRatingRetry.retry}
+        >
+          {ownRatingRetry.pending
+            ? m.subject_rating_control_reading({}, { locale: locale as never })
+            : m.subject_section_retry({}, { locale: locale as never })}
+        </Button>
+      )}
       {original && (
         <RatingRecoveryView
           original={original.request}

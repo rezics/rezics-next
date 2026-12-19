@@ -382,6 +382,7 @@ test('Book reading follows the active role and stays separate from editing the s
   await paint();
   expect(read()?.textContent).toBe(m.book_reader_checkpoint_resume());
   expect(read()?.getAttribute('href')).toBe(reading.href);
+  expect(host.querySelector('[data-library-entry-state]')?.textContent).toBe('Started');
   await focusOnly([read()!, trigger()]);
   await act(async () => read()!.click());
   expect(visits).toBe(1);
