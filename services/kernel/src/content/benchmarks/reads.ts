@@ -1,0 +1,236 @@
+import type { BenchmarkPage, BenchmarkQuery, BenchmarkDetail, BenchmarkBattle } from '@rezics/document/benchmarks';
+import { canRunBenchmarks, listBenchmarkProviders } from '../../benchmarks/provider.ts';
+import { accessCheck, type Actor } from '../../request/access.ts';
+import { routeOf } from '../../route/route.ts';
+import { withReadTransaction } from '../../semantic/read.ts';
+import { KnowledgeNotFoundError, type KnowledgeDependencies } from '../knowledge-model.ts';
+import { references, visible } from './disclosure.ts';
+import {
+  beforeAll,
+  choices,
+  digest,
+  invalid,
+  judgmentScore,
+  query,
+  reversed,
+  swap,
+  type Compact,
+  type Result,
+  type Version,
+} from './model.ts';
+import { rankingTable } from './rankings.ts';
+import version from './version.sql';
+import directory from './directory.sql';
+import entries from './entries.sql';
+import responses from './responses.sql';
+import load from './load.sql';
+
+type Header = Omit<Version, 'tasks' | 'route'>;
+type Entry = {
+  id: string;
+  author_id: string;
+  task: number;
+  state: 'ready' | 'pending' | 'running' | 'failed';
+  created_at: Date;
+  summary: Compact;
+  release_id: string;
+  opponent_id: string | null;
+};
+type Response = { task: number; target_id: string; value: number; n: number; mine: boolean };
+function summary(v: Header, viewer: string | null, taskCount: number) {
+  return {
+    ...v.info,
+    id: v.id,
+    owned: v.owner_id === viewer,
+    publisher: v.handle ?? digest(v.owner_id).slice(0, 16),
+    createdAt: v.created_at.toISOString(),
+    taskCount,
+  };
+}
+
+function tallies(rows: Response[]) {
+  const table = new Map<string, { counts: number[]; mine: number }>();
+  for (const row of rows) {
+    const key = row.target_id + ':' + row.task;
+    const group = table.get(key) ?? { counts: [0, 0, 0, 0, 0], mine: 0 };
+    group.counts[row.value - 1] = row.n;
+    if (row.mine) group.mine = row.value;
+    table.set(key, group);
+  }
+  return (id: string, task: number) => table.get(id + ':' + task) ?? { counts: [0, 0, 0, 0, 0], mine: 0 };
+}
+function presentBattle(
+  row: Entry,
+  result: Result,
+  viewer: string | null,
+  counts: number[],
+  mine: number,
+): BenchmarkBattle {
+  const owned = row.author_id === viewer;
+  const flip = reversed(result.seed!, viewer ?? 'anonymous');
+  const [left, right] = flip ? [result.right!, result.left] : [result.left, result.right!];
+  const choice = choices[mine - 1];
+  return {
+    id: row.id,
+    task: row.task,
+    createdAt: row.created_at.toISOString(),
+    owned,
+    left: left.output,
+    right: right.output,
+    ...(owned || mine
+      ? {
+          reveal: {
+            left,
+            right,
+            ...(choice ? { choice: flip ? swap(choice) : choice } : {}),
+            votes: { left: counts[flip ? 1 : 0]!, right: counts[flip ? 0 : 1]!, tie: counts[2]!, neither: counts[3]! },
+          },
+        }
+      : {}),
+  };
+}
+
+async function loadDetail(
+  deps: KnowledgeDependencies,
+  id: string,
+  viewer: string | null,
+  filter: BenchmarkQuery,
+  deadline: number,
+) {
+  const snapshot = await withReadTransaction(
+    deps.pool,
+    async (client) => {
+      const v = (await query<Version>(client)(version, { id, viewer })).rows[0];
+      if (!v || (filter.subjectId && filter.subjectId !== v.info.subjectId)) throw new KnowledgeNotFoundError();
+      if (filter.releaseId && v.info.mode === 'arena') invalid();
+      const all = (await query<Entry>(client)(entries, { version: id, viewer })).rows;
+      const selected = all.filter(
+        (row) =>
+          row.state === 'ready' &&
+          row.id < (filter.cursor ?? beforeAll) &&
+          (!filter.releaseId || row.release_id === filter.releaseId),
+      );
+      const page = selected.slice(0, 16).map((e) => e.id);
+      const loaded = await query<{ id: string; payload: Result }>(client)(load, { version: id, entries: page });
+      const answers = (await query<Response>(client)(responses, { version: id, viewer })).rows;
+      return {
+        v,
+        all,
+        answers,
+        payloads: new Map(loaded.rows.map((row) => [row.id, row.payload])),
+        nextCursor: selected.length > 16 ? page[15]! : null,
+      };
+    },
+    deadline,
+  );
+  const { v, all, answers, payloads, nextCursor } = snapshot;
+  if (!(await visible(deps, references(v.info, v.tasks), deadline))) throw new KnowledgeNotFoundError();
+  const releases = [
+    ...new Set(all.flatMap((row) => (row.opponent_id ? [row.release_id, row.opponent_id] : [row.release_id]))),
+  ];
+  const allowed = new Set<string>();
+  async function disclose(ids: string[]): Promise<void> {
+    if (!ids.length) return;
+    if (await visible(deps, ids, deadline)) {
+      for (const id of ids) allowed.add(id);
+    } else if (ids.length > 1) {
+      const half = ids.length >> 1;
+      await disclose(ids.slice(0, half));
+      await disclose(ids.slice(half));
+    }
+  }
+  for (let i = 0; i < releases.length; i += 100) await disclose(releases.slice(i, i + 100));
+  const tally = tallies(answers);
+  const tasks = v.tasks.map(({ expected, ...task }, index) => {
+    const { counts, mine } = tally(id, index);
+    return {
+      ...task,
+      digest: digest(task.input),
+      ...(mine ? { myRating: mine } : {}),
+      ...(counts.reduce((a, b) => a + b, 0) >= 5 ? { ratings: counts } : {}),
+    };
+  });
+  const detail: BenchmarkDetail = {
+    ...summary(v, viewer, tasks.length),
+    tasks,
+    runs: [],
+    jobs: [],
+    battles: [],
+    rankings: [],
+  };
+  const board = rankingTable(!!v.info.lowerIsBetter);
+  let blind = false;
+  for (const row of all) {
+    if (row.state !== 'ready') {
+      detail.jobs.push({ id: row.id, task: row.task, state: row.state === 'failed' ? 'failed' : 'pending' });
+      continue;
+    }
+    if (!allowed.has(row.release_id) || (row.opponent_id && !allowed.has(row.opponent_id))) continue;
+    const result = payloads.get(row.id);
+    const { left, right, prediction } = row.summary;
+    if (right) {
+      const { counts, mine } = tally(row.id, row.task);
+      if (!mine && row.author_id !== viewer) blind = true;
+      if (result) detail.battles.push(presentBattle(row, result, viewer, counts, mine));
+      const n = counts.reduce((a, b) => a + b, 0);
+      board.add(left, row.task, n ? (counts[0]! + counts[2]! / 2) / n : undefined);
+      board.add(right, row.task, n ? (counts[1]! + counts[2]! / 2) / n : undefined);
+    } else {
+      const score = prediction ? judgmentScore(prediction, tally(id, row.task).counts) : row.summary.score;
+      board.add(left, row.task, score);
+      if (result)
+        detail.runs.push({
+          ...result.left,
+          id: row.id,
+          owned: row.author_id === viewer,
+          task: row.task,
+          createdAt: row.created_at.toISOString(),
+          ...(score !== undefined ? { score } : {}),
+          ...(prediction ? { prediction } : {}),
+          ...(result.judge ? { judge: result.judge } : {}),
+        });
+    }
+  }
+  if (!blind) detail.rankings = board.results();
+  return { detail, nextCursor };
+}
+
+export async function readBenchmarks(
+  deps: KnowledgeDependencies,
+  actor: Actor,
+  filter: BenchmarkQuery,
+  deadline: number,
+): Promise<BenchmarkPage> {
+  let viewer: string | null = null;
+  if (actor.kind === 'account' && actor.scopes.includes('account:read')) {
+    const check = await accessCheck(
+      deps.access,
+      actor,
+      'account:read',
+      { route: routeOf(actor.accountId)!, id: actor.accountId },
+      { pool: deps.pool, deadline },
+    );
+    if (await withReadTransaction(deps.pool, (client) => check(client), deadline)) viewer = actor.accountId;
+  }
+  const providers = viewer && canRunBenchmarks(viewer) ? listBenchmarkProviders() : [];
+  const page: BenchmarkPage = { items: [], providers: [], nextCursor: null };
+  for (const p of providers) if (await visible(deps, [p.releaseId], deadline)) page.providers.push(p);
+  if (filter.id) return { ...page, ...(await loadDetail(deps, filter.id, viewer, filter, deadline)) };
+  if (filter.releaseId && !(await visible(deps, [filter.releaseId], deadline))) return page;
+  const candidates = await withReadTransaction(
+    deps.pool,
+    (client) =>
+      query<Header & { task_count: number }>(client)(directory, {
+        subject: filter.subjectId ?? null,
+        release: filter.releaseId ?? null,
+        viewer,
+        before: filter.cursor ?? beforeAll,
+      }),
+    deadline,
+  );
+  for (const v of candidates.rows.slice(0, 12)) {
+    if (await visible(deps, references(v.info), deadline)) page.items.push(summary(v, viewer, v.task_count));
+  }
+  if (candidates.rows.length > 12) page.nextCursor = candidates.rows[11]!.id;
+  return page;
+}
