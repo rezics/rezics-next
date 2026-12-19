@@ -32,7 +32,7 @@ test('pending screens use only known route metadata, with one named busy region'
     for (const [routeId, layout, language, title] of [
       ['/search', 'feed', 'zh-Hant', m.route_loading_feed],
       ['/subjects/$id', 'detail', 'fr', m.route_loading_detail],
-      ['/collections/new', 'form', 'ja', m.route_loading_form],
+      ['/discussions_/new/$placeId', 'form', 'ja', m.route_loading_form],
       ['/unknown', 'page', 'en', m.route_loading_page],
     ] as const) {
       setLocale(language, { reload: false });
@@ -41,7 +41,7 @@ test('pending screens use only known route metadata, with one named busy region'
       expect(view.querySelectorAll('h1')).toHaveLength(1);
       expect(view.querySelector('h1')?.textContent).toBe(title());
       expect(view.querySelector('[role=region][aria-busy=true]')?.getAttribute('aria-label')).toBe(title());
-      expect(view.querySelector('[role=status]')?.textContent).toBe(m.route_loading_description());
+      expect(view.querySelector('[role=status]')?.textContent).toBe(title());
       const blocks = view.querySelectorAll('[aria-hidden=true] [data-skeleton-block]');
       expect(blocks.length).toBeGreaterThan(0);
       expect(blocks.length).toBeLessThanOrEqual(12);
@@ -203,17 +203,23 @@ test('original loaders recover once per explicit retry, retire old visits/reader
         retry().click();
       });
       expect(reads).toBe(2);
+      const leave = nav.querySelector('button')!;
+      leave.focus();
       await settle(() => reject(failure));
+      expect(window.document.activeElement).toBe(leave);
       expect(main.textContent).toContain(m.route_retry_failed());
       expect(main.textContent).not.toContain(privateText);
       expect(host.querySelector('main')).toBe(main);
       expect(host.querySelector('nav')).toBe(nav);
       await settle(() => {
+        retry().focus();
         retry().click();
         retry().click();
       });
       expect(reads).toBe(3);
+      leave.focus();
       await settle(() => resolve('safe current response'));
+      expect(window.document.activeElement).toBe(leave);
       expect(main.textContent).toContain('Current content');
       expect(main.querySelectorAll('h1')).toHaveLength(1);
       // A pending direct visit may leave without an old completion restoring its private content.

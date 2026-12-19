@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { runInNewContext } from 'node:vm';
+import { renderedDocument } from './support/rendered-document';
 import { createElement, type ComponentType, type ReactElement } from 'react';
 import { adaptUnavailableDocument, documentFailureIntent } from '../src/shell/dependency-recovery/document';
 import { applyDependencyErrorComponents } from '../src/shell/dependency-recovery/route-error';
@@ -50,9 +52,28 @@ test('sign-in discovery failure becomes a localized document with one safe retry
   const html = await response.text();
   expect(html).toContain('<html lang="ja"');
   expect(html).toContain('サービスは一時的に利用できません');
-  expect(html).toContain('data-dependency-retry');
-  expect(html).toContain('aria-disabled="true"');
-  expect(html).toContain('hidden=""');
+  // At script execution time the parser has only created the preceding elements.
+  const script = /<script nonce="test-nonce">([^]*?)<\/script>/.exec(html)!;
+  const document = renderedDocument(html.slice(0, script.index));
+  const retry = document.querySelector<HTMLAnchorElement>('[data-dependency-retry]')!;
+  expect(retry.hidden).toBe(true);
+  expect(retry.getAttribute('aria-disabled')).toBe('true');
+  let release!: () => void;
+  runInNewContext(script[1]!, {
+    document,
+    window: {
+      setTimeout(callback: () => void, delay: number) {
+        expect(delay).toBe(2000);
+        release = callback;
+      },
+    },
+  });
+  expect(retry.hidden).toBe(true);
+  release();
+  expect(retry.hidden).toBe(false);
+  expect(retry.hasAttribute('aria-disabled')).toBe(false);
+  expect(retry.hasAttribute('tabindex')).toBe(false);
+  expect(document.querySelector('[data-route-recovery]')).toBeNull();
   expect(html).toContain('/auth/sign-in?return_to=%2Fja%2Flibrary');
   expect(html).toContain('href="/ja/library"');
   expect(html).not.toContain('url-secret');

@@ -10,6 +10,11 @@ export type PendingLayout = 'page' | 'feed' | 'detail' | 'form';
 const layouts: Readonly<Record<string, PendingLayout>> = {
   '/': 'feed',
   '/search': 'feed',
+  '/books': 'feed',
+  '/feeds': 'feed',
+  '/feeds_/$feedId': 'feed',
+  '/drafts': 'feed',
+  '/inbox': 'feed',
   '/discussions': 'feed',
   '/templates/': 'feed',
   '/templates/$id': 'detail',
@@ -26,6 +31,12 @@ const layouts: Readonly<Record<string, PendingLayout>> = {
   '/catalogue/': 'feed',
   '/catalogue/new': 'form',
   '/contexts/new': 'form',
+  '/my/contexts/new': 'form',
+  '/my/zones/new': 'form',
+  '/knowledge/new': 'form',
+  '/realms/new': 'form',
+  '/atlases/new': 'form',
+  '/discussions_/new/$placeId': 'form',
   '/collections/new': 'form',
   '/subjects/$id_/publish/$placeId/$kind': 'form',
 };
@@ -58,12 +69,11 @@ export function RouteLoading({ layout = 'page' }: { layout?: PendingLayout | und
       aria-busy="true"
       aria-label={label}
       data-route-pending={layout}
-      className="mx-auto w-full min-w-0 space-y-6 py-4 md:py-8"
+      className="mx-auto w-full min-w-0 space-y-4"
     >
-      <PageHeading className="text-2xl sm:text-3xl">{label}</PageHeading>
-      <p role="status" className="text-sm text-muted-foreground">
-        {m.route_loading_description()}
-      </p>
+      <div role="status">
+        <PageHeading className="text-2xl sm:text-3xl">{label}</PageHeading>
+      </div>
       <div aria-hidden="true" className="space-y-6" data-slot="route-skeleton">
         <div data-skeleton-block className={`${block} h-5 w-2/3 max-w-96`} />
         {layout === 'feed' ? (
