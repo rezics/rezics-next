@@ -329,8 +329,8 @@ export function Session({ initialPage = 'all' }: { initialPage?: Page }) {
   if (state.locked || !state.profileId)
     return (
       <Gate
-        key={state.profileId ?? 'empty'}
-        existing={!!state.profileId}
+        profileId={state.profileId}
+        approved={state.signedIn && !state.lastSync}
         refreshServer={state.refreshServer}
         onCode={setRecovery}
       />

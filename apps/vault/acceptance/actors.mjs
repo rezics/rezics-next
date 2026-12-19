@@ -10,19 +10,23 @@ const dialog = (page) => page.getByRole('dialog');
 const title = 'Synthetic login';
 const account = 'vault-fixture@example.invalid';
 
-async function onboard(page) {
-  await field(page, 'New master password').fill(pass);
-  await field(page, 'Repeat master password').fill(pass);
+export async function createProfile(page, password = pass) {
+  await field(page, 'New master password').fill(password);
+  await field(page, 'Repeat master password').fill(password);
   await click(page, 'Create a local profile');
-  await button(page, 'I saved the code').waitFor();
-  const recovery = await page.locator('.font-mono').first().innerText();
-  assert.ok(recovery.startsWith('RV1-'));
+  const recovery = await page.getByText(/^RV1-/).innerText();
   await click(page, 'I saved the code');
+  await field(page, 'Last four characters').fill(recovery.slice(-4));
+  await click(page, 'Confirm recovery code');
+  return recovery;
+}
+
+async function onboard(page) {
+  const recovery = await createProfile(page);
   await click(page.locator('main'), 'Create vault');
   await field(page, 'Vault name').fill('Synthetic vault');
   await click(dialog(page), 'Create vault');
-  await button(page, 'I saved the code').waitFor();
-  const code = await page.locator('.font-mono').first().innerText();
+  const code = await page.getByText(/^DV1-/).innerText();
   assert.ok(code.length >= 43);
   await click(page, 'I saved the code');
   await button(page, 'New item').waitFor();
@@ -57,8 +61,8 @@ export async function attach(page, name, buffer) {
   await page.getByRole('heading', { name, exact: true }).waitFor();
 }
 
-async function pair(page, ctx, owner) {
-  await click(page, 'Connect to a server');
+async function pair(page, ctx, owner, action = 'Connect to a server') {
+  await click(page, action);
   await field(page, 'Vault server URL').fill(ctx.sync);
   await click(page, 'Continue');
   await button(page, 'Continue in browser').waitFor();

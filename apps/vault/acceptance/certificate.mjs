@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes, X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createProfile } from './actors.mjs';
 import { fixture } from './fixture.mjs';
 
 const keyTitle = 'Synthetic service key';
@@ -103,10 +104,7 @@ await fixture(async ({ browser, workspace, url }) => {
   await page.context().setOffline(true);
   const dialog = page.getByRole('dialog');
   const pass = randomBytes(24).toString('hex');
-  await field(page, 'New master password').fill(pass);
-  await field(page, 'Repeat master password').fill(pass);
-  await click(page, 'Create a local profile');
-  await click(page, 'I saved the code');
+  await createProfile(page, pass);
   await click(page.locator('main'), 'Create vault');
   await field(dialog, 'Vault name').fill('Local certificates');
   await click(dialog, 'Create vault');

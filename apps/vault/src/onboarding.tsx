@@ -1,5 +1,5 @@
-import { useCallback, useState, type ReactNode } from 'react';
-import { ArrowLeft, Cloud, FileUp, LockKeyhole } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { ArrowLeft, Cloud, FileUp, KeyRound, LockKeyhole } from 'lucide-react';
 import { isTauri } from '@tauri-apps/api/core';
 import { FormSection } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -19,6 +19,39 @@ export function Center({ children }: { children: ReactNode }) {
 }
 
 export function SaveCode({ code, recovery, done }: { code: string; recovery: boolean; done: () => void }) {
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState('');
+  if (checking)
+    return (
+      <Center>
+        <FormSection headingLevel={1} title={text.checkRecovery} description={text.checkHelp}>
+          <form
+            autoComplete="off"
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = String(new FormData(event.currentTarget).get('suffix')).trim();
+              if (value === code.slice(-4) || value === code) done();
+              else setError(text.codeMismatch);
+            }}
+          >
+            <Field name="suffix" type="password" label={text.lastFour} required />
+            <Failure message={error} />
+            <Button type="submit">{text.confirmRecovery}</Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setError('');
+                setChecking(false);
+              }}
+            >
+              {text.showAgain}
+            </Button>
+          </form>
+        </FormSection>
+      </Center>
+    );
   return (
     <Center>
       <FormSection
@@ -29,48 +62,81 @@ export function SaveCode({ code, recovery, done }: { code: string; recovery: boo
         <div className="rounded-xl bg-muted px-4 py-5">
           <Value label={recovery ? text.recovery : text.destructionCode} value={code} />
         </div>
-        <Button onClick={done}>{text.kept}</Button>
+        <Button onClick={recovery ? () => setChecking(true) : done}>{text.kept}</Button>
       </FormSection>
     </Center>
   );
 }
 
-export function Gate({
-  existing,
-  refreshServer,
-  onCode,
-}: {
-  existing: boolean;
+type Route = 'connect' | 'restore' | 'refresh' | 'recover' | 'import';
+type GateProps = {
+  profileId?: string;
   refreshServer?: string;
+  approved: boolean;
   onCode: (code: string) => void;
-}) {
-  const client = useClient();
-  const [mode, setMode] = useState<'create' | 'unlock' | 'recover' | 'import' | 'connect'>(
-    existing ? 'unlock' : 'create',
-  );
-  const [useRecovery, setUseRecovery] = useState(false);
-  const back = useCallback(() => setMode(existing ? 'unlock' : 'create'), [existing]);
-  const { pending, error, run } = useTask();
-  if (mode === 'connect')
+};
+
+export function Gate({ profileId, refreshServer, approved, onCode }: GateProps) {
+  // Approval installs a locked profile. Preserve only the chosen route across that transition.
+  const [route, go] = useState<Route>();
+  if ((!profileId && (route === 'connect' || route === 'restore')) || (refreshServer && route === 'refresh'))
     return (
       <Center>
-        <SignIn headingLevel={1} done={back} server={refreshServer} refresh={existing} />
+        <SignIn key={profileId} headingLevel={1} done={() => go(undefined)} server={refreshServer} mode={route} />
       </Center>
     );
-  const creating = mode === 'create' || mode === 'recover';
+  const mode = profileId
+    ? route === 'recover' || route === 'restore'
+      ? 'recover'
+      : 'unlock'
+    : route === 'import'
+      ? 'import'
+      : 'create';
+  return (
+    <Credentials
+      key={(profileId ?? 'empty') + '/' + mode}
+      mode={mode}
+      approved={approved}
+      refreshServer={refreshServer}
+      onCode={onCode}
+      go={go}
+    />
+  );
+}
+
+function Credentials({
+  mode,
+  approved,
+  refreshServer,
+  onCode,
+  go,
+}: Omit<GateProps, 'profileId'> & {
+  mode: 'create' | 'unlock' | 'recover' | 'import';
+  go: (route?: Route) => void;
+}) {
+  const client = useClient();
+  const [useRecovery, setUseRecovery] = useState(false);
+  const { pending, error, run } = useTask();
+  const recovering = mode === 'recover' || useRecovery;
+  const creating = mode === 'create' || recovering;
   const title = { create: text.welcome, unlock: text.locked, import: text.import, recover: text.recover };
   const labels = { create: text.create, unlock: text.unlock, import: text.import, recover: text.recover };
+  const help = {
+    create: text.welcomeDetail,
+    unlock: approved ? text.approved : undefined,
+    import: text.importHelp,
+    recover: approved ? text.recoverApproved : text.recoverLocal,
+  };
   return (
     <Center>
       <div className="grid gap-2">
         <h1 className="text-2xl font-bold tracking-tight">{title[mode]}</h1>
-        {mode === 'create' && <p className="text-muted-foreground">{text.welcomeDetail}</p>}
-        {!existing && !isTauri() && import.meta.env.MODE !== 'extension' && (
+        {help[mode] && <p className="text-muted-foreground">{help[mode]}</p>}
+        {(mode === 'create' || mode === 'import') && !isTauri() && import.meta.env.MODE !== 'extension' && (
           <p className="text-xs text-muted-foreground">{text.privateWindow}</p>
         )}
       </div>
       <form
-        key={mode}
         autoComplete="off"
         className="grid gap-4"
         onSubmit={(event) => {
@@ -79,10 +145,16 @@ export function Gate({
           const password = String(data.get('password'));
           run(async () => {
             if (creating && password !== data.get('confirm')) throw Error(text.mismatch);
+            const code = String(data.get('code') ?? '').trim();
+            if (recovering && !code.startsWith('RV1-')) throw Error(text.invalidRecovery);
             if (mode === 'create') onCode(await client.create(password));
             else if (mode === 'unlock') await client.unlock(password);
-            else if (mode === 'recover') await client.recover(String(data.get('code')).trim(), password);
-            else await client.importBackup(await (data.get('file') as File).text(), password, useRecovery);
+            else if (mode === 'recover') await client.recover(code, password);
+            else {
+              const archive = await (data.get('file') as File).text();
+              if (useRecovery) await client.importBackup(archive, code, password);
+              else await client.importBackup(archive, password);
+            }
           });
         }}
       >
@@ -90,15 +162,20 @@ export function Gate({
           <>
             <Field type="file" label={text.backup} name="file" required />
             <Label className="ui-touch-target">
-              <Checkbox checked={useRecovery} onCheckedChange={setUseRecovery} />
+              <Checkbox checked={useRecovery} onCheckedChange={setUseRecovery} disabled={pending} />
               {text.useRecovery}
             </Label>
           </>
         )}
-        {mode === 'recover' && <Field label={text.recovery} name="code" type="password" required />}
+        {recovering && (
+          <>
+            <Field label={text.recovery} name="code" type="password" required />
+            <p className="text-xs text-muted-foreground">{text.whichCode}</p>
+          </>
+        )}
         <Field
           key={String(useRecovery)}
-          label={creating ? text.newPassword : mode === 'import' && useRecovery ? text.recovery : text.password}
+          label={creating ? text.newPassword : text.password}
           name="password"
           type="password"
           autoComplete={creating ? 'new-password' : 'off'}
@@ -117,41 +194,44 @@ export function Gate({
           {labels[mode]}
         </Button>
       </form>
-      <div className="flex flex-wrap justify-center gap-2">
-        {mode === 'create' ? (
-          <>
-            <Button variant="outline" disabled={pending} onClick={() => setMode('import')}>
-              <FileUp />
-              {text.import}
-            </Button>
-            <Button variant="ghost" disabled={pending} onClick={() => setMode('connect')}>
-              <Cloud />
-              {text.connect}
-            </Button>
-          </>
-        ) : mode === 'unlock' ? (
-          <>
-            {refreshServer && (
-              <Button
-                variant="outline"
-                className="ui-control whitespace-normal"
-                disabled={pending}
-                onClick={() => setMode('connect')}
-              >
-                {text.refreshPassword}
-              </Button>
-            )}
-            <Button variant="ghost" disabled={pending} onClick={() => setMode('recover')}>
-              {text.useRecovery}
-            </Button>
-          </>
-        ) : (
-          <Button variant="ghost" disabled={pending} onClick={back}>
-            <ArrowLeft />
-            {text.back}
+      {mode === 'create' ? (
+        <div className="grid gap-2">
+          <h2 className="text-sm font-medium">{text.returning}</h2>
+          <Button variant="outline" disabled={pending} onClick={() => go('connect')}>
+            <Cloud />
+            {text.connect}
           </Button>
-        )}
-      </div>
+          <Button variant="outline" disabled={pending} onClick={() => go('restore')}>
+            <KeyRound />
+            {text.recoverSynced}
+          </Button>
+          <Button variant="ghost" disabled={pending} onClick={() => go('import')}>
+            <FileUp />
+            {text.import}
+          </Button>
+        </div>
+      ) : mode === 'unlock' ? (
+        <div className="flex flex-wrap justify-center gap-2">
+          {refreshServer && (
+            <Button
+              variant="outline"
+              className="ui-control whitespace-normal"
+              disabled={pending}
+              onClick={() => go('refresh')}
+            >
+              {text.refreshPassword}
+            </Button>
+          )}
+          <Button variant="ghost" disabled={pending} onClick={() => go('recover')}>
+            {text.useRecovery}
+          </Button>
+        </div>
+      ) : (
+        <Button variant="ghost" disabled={pending} onClick={() => go()}>
+          <ArrowLeft />
+          {text.back}
+        </Button>
+      )}
     </Center>
   );
 }

@@ -128,17 +128,18 @@ the screen before Vault receives the suspension signal.
 
 ## Use and recover a vault
 
-1. Create a local profile and store the recovery code separately. Create a vault and save its independent
-   destruction code. Each code appears once. Lock from the header when leaving. Vault also locks after
-   five minutes without interaction.
+1. Create a local profile. Save the **RV1-** recovery code away from this device and your backups.
+   Confirm the last four characters from your saved copy. Use **Show code again** if you need to
+   correct the copy. After confirmation you cannot display the code again. Create a vault and store
+   its separate **DV1-** destruction code. It authorizes permanent erasure and cannot unlock Vault.
+   Lock from the header when leaving. Vault also locks after five minutes without interaction.
 2. Add items. Use folders, tag records and related items to organize them. For an authenticator, enter the Base32
    key manually or choose **Import setup link** and paste an `otpauth://totp/` link. Review the account,
    issuer, algorithm, digits and period locally before saving. Treat the link like a password. Store
    recovery codes one per line and mark each used code.
    Keep private keys separate from certificate chains. Exported attachments and copied values are plaintext.
-3. Open **Settings** to export an encrypted backup containing history. On an empty installation choose
-   **Import backup** with the password used at export or the recovery code. Use **Reset master password**
-   on a locked profile to recover access. **Remove local copy** deletes unsynced work on this installation.
+3. Open **Settings** to export an encrypted backup containing history. Keep it outside the app for
+   [offline recovery](#recover-access). **Remove local copy** deletes unsynced work on this installation.
 4. For optional sync, enter the trusted API origin under **Settings**. Open the approval site and
    enter the 12 characters shown on your device before the displayed expiry time. Check the server
    and account before approving. Never approve someone else's code. To pair another empty installation,
@@ -165,6 +166,30 @@ the screen before Vault receives the suspension signal.
 7. Moving an item to trash is reversible. To permanently erase a superseded version, item or vault, the owner
    must confirm the target and supply the vault's destruction code. Other copies and exports can survive.
    See the server guide for backup custody and recovery.
+
+## Recover access
+
+**Lost all devices after syncing?** On an empty installation, choose **Recover synced Vault**.
+Enter your original Vault server URL. Follow **Continue in browser** and approve this device
+with the same REZICS Account you used for sync. If you cannot sign in, choose **Forgot your password?**
+at account sign-in and follow the link sent by email. Return to the approval page and check the account
+and server. If the approval code expired, choose **Start again** in Vault. Self-hosted deployments
+use their configured sign-in provider.
+
+Only enter the 12-character device verification code on the approval page. Email recovery restores
+website access and cannot unlock Vault. Return to the Vault app, enter your saved **RV1-** recovery
+code and choose a new master password. Vault checks the code locally and downloads the latest synced
+items. If interrupted, choose **Resume sync**. Check your items and revoke lost devices in **Settings**.
+Changes that never reached the server require a local copy or backup containing them.
+
+**Still have the locked profile?** Choose **Use a recovery code** on the lock screen, enter the
+**RV1-** code and set a new master password. This works offline. A connected profile publishes
+the change on sync. Your recovery code stays the same.
+
+**Have an encrypted backup?** Choose **Import backup** on an empty installation and select the file.
+Enter the master password used at export, or choose **Use a recovery code** and set a new master
+password for the restored copy. Both paths work offline. The original file is unchanged. Reconnect
+in **Settings** to resume sync.
 
 ## Change a master password
 
