@@ -231,7 +231,9 @@ export async function readFeedPage(
           continue;
         }
         for (const { credits, ...entry } of result.value) {
-          const source = credits ? { ...row.current, credits } : row.current;
+          // Channel reads check the actual author ID. Discussion subjects and Realms are context only.
+          const roles = entry.event === 'posts' || entry.event === 'replies' ? ['author' as const] : credits;
+          const source = roles ? { ...row.current, credits: roles } : row.current;
           page.entries.push({ ...entry, source });
         }
       }
