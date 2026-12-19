@@ -42,6 +42,9 @@ a specific edition. Show words for books, chapters for manga, runtime for films 
 counts for television series and seasons, and disclosed membership counts for series. Omit missing values.
 Keep the byline and rating together and avoid repeating these facts above the synopsis.
 
+Center the stacked [Library actions](../apps/web/src/library/subject-collection-journey.md#placement-on-subject-pages)
+within their column. Keep the state and collection controls equally wide when the column expands.
+
 When supplied, show public current activity and intent together with small groups of portraits. Use the
 appropriate verbs for reading, watching, listening, playing or using the work. The game intent is a wish list.
 Use only aggregates and portraits disclosed for this Subject and population. A person's private Library entry,
@@ -53,17 +56,19 @@ wish, review or rating supplies none of these figures.
   view navigation arrives. About the author presents the first admitted author in the native author order below
   the navigation. The title byline and Credits view retain the other admitted credits. Related works and community
   content remain below the navigation. On narrow screens, align the cover beside the title, byline and score.
-  Place the full-width actions below that pair, followed by the synopsis, tags and publication facts.
+  Place the action area below that pair, followed by the synopsis, tags and publication facts.
   Present the Library state and collection actions as two aligned controls with the same width and height.
   Use the theme's primary fill for Library state and its outline treatment for the collection action. Put hosted
   reading, admitted public offers and the personal rating under the cover. Let a long expanded control scroll
   with the page. Keep edition and relation links with the bibliography.
 - **Film, television and animation.** Present production credits, release facts, synopsis and any admitted
   media beside the cover. Keep cast, seasons and episodes easy to scan. A clip is identified as a clip.
-- **Games and visual novels.** Put the title above a mixed gallery and a narrower column with the cover,
-  studio, public score, short description, tags and publication facts. Keep personal ratings and the invitation
-  to write a review in the shared community section. Below the tabs, preview the contents and show the
-  long introduction alongside useful platform, language and player facts. Contents owns Play, Buy and Download.
+- **Games and visual novels.** Below the title, put the cover, studio, public score, short description, tags
+  and publication facts in the narrow left column. Stack Library state above Add to collection in that column.
+  Put the mixed gallery on the right, with playing and wish-list counts in one strip directly beneath it.
+  Preserve the reader's desktop navigation setting. Keep personal ratings and the invitation to write a
+  review in the shared community section. Below the tabs, preview the contents and show the long introduction
+  with platform, language and player facts on the right. Contents owns Play, Buy and Download.
 - **Manga, series and story arcs.** Lead from the work to its volumes, chapters or members in native order.
   Keep the parent series and the return to an exact volume or chapter available.
 - **Music.** Show artists, album artwork, publication facts, editions and track order. A recording keeps its

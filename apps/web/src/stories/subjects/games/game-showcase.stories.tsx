@@ -234,17 +234,21 @@ export const Visitor: Story = { name: 'Signed-out overview', args: { entry: 'vis
 export const Main: Story = {
   name: 'Work Overview',
   play: async ({ canvasElement }) => {
-    const lead = await waitFor(
-      () => {
-        const header = canvasElement.querySelector<HTMLElement>('[data-game-lead]');
-        if (!header) throw new Error('Waiting for the game page');
-        return within(header);
-      },
-      { timeout: 15_000 },
-    );
+    const page = within(canvasElement);
+    const title = gameSummary(game.id, getLocale()).label.value;
+    const heading = await page.findByRole('heading', { level: 1, name: title }, { timeout: 15_000 });
+    const header = heading.closest<HTMLElement>('[data-game-lead]')!;
+    const lead = within(header);
+    const cover = header.querySelector<HTMLElement>('[data-slot="game-cover"]')!;
+    const media = header.querySelector<HTMLElement>('[data-slot="game-lead-media"]')!;
+    const viewport = canvasElement.ownerDocument.defaultView!;
+    if (viewport.matchMedia('(min-width: 48rem)').matches) {
+      await expect(canvasElement.querySelector('[data-shell-rail-toggle]')).toBeVisible();
+    }
     await expect(lead.queryByRole('link', { name: /play\.north-quay\.example/ })).toBeNull();
-    await expect(canvasElement.querySelector('[data-slot="game-cover"]')).toBeVisible();
-    await expect(lead.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(cover).toBeVisible();
+    await expect(media).toBeVisible();
+    await expect(heading).toBeVisible();
     const audience = lead.getByRole('list', { name: m.work_audience_playing_status() });
     await expect(audience).toHaveTextContent(
       m.work_audience_wishlist({ count: new Intl.NumberFormat(getLocale()).format(38210) }),
@@ -253,15 +257,36 @@ export const Main: Story = {
     const collection = await lead.findByRole('button', { name: m.library_subject_add_collection() });
     const [playing, wishlist] = within(audience).getAllByRole('listitem');
     await expect(playing!.getBoundingClientRect().right).toBeLessThanOrEqual(wishlist!.getBoundingClientRect().left);
-    await expect(state.getBoundingClientRect().right).toBeLessThanOrEqual(collection.getBoundingClientRect().left);
-    if (canvasElement.ownerDocument.defaultView!.matchMedia('(min-width: 64rem)').matches) {
-      await expect(audience.getBoundingClientRect().right).toBeLessThanOrEqual(state.getBoundingClientRect().left);
-      await expect(Math.abs(state.getBoundingClientRect().top - collection.getBoundingClientRect().top)).toBeLessThan(
-        2,
-      );
-    }
-    const packages = await within(canvasElement).findByRole('heading', { name: m.game_overview_editions() });
+    const status = state.getBoundingClientRect();
+    const add = collection.getBoundingClientRect();
+    const strip = audience.getBoundingClientRect();
+    const gallery = media.getBoundingClientRect();
+    await expect(status.bottom).toBeLessThanOrEqual(add.top);
+    await expect(status.left).toBeCloseTo(add.left);
+    await expect(status.width).toBeCloseTo(add.width);
+    await expect(gallery.bottom).toBeLessThanOrEqual(strip.top);
+    await expect(strip.left).toBeCloseTo(gallery.left);
+    await expect(strip.width).toBeCloseTo(gallery.width);
+    const packages = await page.findByRole('heading', { name: m.game_overview_editions() });
     const section = packages.closest('section')!;
+    const sidebar = page.getByRole('complementary', { name: m.subject_details() });
+    await expect(sidebar).toBeVisible();
+    const rem = Number.parseFloat(viewport.getComputedStyle(canvasElement.ownerDocument.documentElement).fontSize);
+    const actions = collection.closest('[data-slot="subject-primary-actions"]')!.getBoundingClientRect();
+    await expect(add.width).toBeCloseTo(Math.min(actions.width, 15 * rem), 0);
+    await expect(add.left + add.width / 2).toBeCloseTo(actions.left + actions.width / 2, 0);
+    if (header.getBoundingClientRect().width >= 42 * rem) {
+      const artwork = cover.getBoundingClientRect();
+      await expect(artwork.right).toBeLessThanOrEqual(gallery.left);
+      await expect(artwork.width).toBeLessThan(gallery.width);
+      await expect(
+        header.querySelector('[data-slot="subject-identity"]')!.getBoundingClientRect().bottom,
+      ).toBeLessThanOrEqual(status.top);
+      await expect(add.right).toBeLessThanOrEqual(artwork.right);
+      await expect(section.getBoundingClientRect().right).toBeLessThanOrEqual(sidebar.getBoundingClientRect().left);
+    } else {
+      await expect(strip.bottom).toBeLessThanOrEqual(cover.getBoundingClientRect().top);
+    }
     await expect(
       within(section).getByText(m.game_overview_includes({ count: new Intl.NumberFormat(getLocale()).format(3) })),
     ).toBeVisible();
@@ -271,7 +296,7 @@ export const Main: Story = {
     await waitFor(() => expect(canvasElement.querySelector('[data-slot="about-post"]')).toBeVisible(), {
       timeout: 15000,
     });
-    const invitation = await within(canvasElement).findByRole('link', { name: m.subject_community_review() });
+    const invitation = await page.findByRole('link', { name: m.subject_community_review() });
     await expect(invitation.closest('[data-slot="subject-ratings-and-reviews"]')).toBeVisible();
     await expect(invitation).toHaveAttribute('href', expect.stringContaining('/review'));
     await expect(section.querySelector('a[href*="/requirements"]')).toBeNull();

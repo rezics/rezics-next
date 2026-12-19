@@ -51,6 +51,7 @@ import {
   SubjectEntryStateReview,
   captureEntryStateBasis,
   entryStateBasisMatches,
+  libraryActionWidth,
   type EntryStateConflictIntent,
   type ReviewedEntryState,
 } from './subject-entry-state-review/review';
@@ -1768,7 +1769,7 @@ function SubjectLibrarySlotView({
       className={cn(
         primaryClass,
         'h-auto min-h-11 min-w-0 rounded-full py-2 text-center whitespace-normal wrap-anywhere focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring',
-        canChooseState ? 'flex-1 rounded-e-none' : 'w-full',
+        canChooseState ? 'flex-1 rounded-e-none' : libraryActionWidth,
       )}
     >
       {continuing ? m.book_reader_checkpoint_resume() : m.book_subject_read()}
@@ -1889,7 +1890,7 @@ function SubjectLibrarySlotView({
       ) : null}
       <div
         data-slot="library-primary-actions"
-        className={bookLayout ? 'grid min-w-0 auto-cols-fr items-start gap-3 empty:hidden' : 'contents'}
+        className={bookLayout ? 'grid min-w-0 grid-cols-1 items-start gap-3 empty:hidden' : 'contents'}
       >
         {canChooseState ? (
           <Exposure operation="library_entry.put">
@@ -1941,7 +1942,10 @@ function SubjectLibrarySlotView({
                   variant="outline"
                   className={
                     bookLayout
-                      ? 'h-11 min-h-11 w-full min-w-0 justify-center rounded-full border-2 border-primary bg-background px-3 py-0 text-center text-primary hover:bg-primary/5 aria-expanded:bg-primary/5'
+                      ? cn(
+                          libraryActionWidth,
+                          'h-11 min-h-11 min-w-0 justify-center rounded-full border-2 border-primary bg-background px-3 py-0 text-center text-primary hover:bg-primary/5 aria-expanded:bg-primary/5',
+                        )
                       : 'ui-control'
                   }
                 >

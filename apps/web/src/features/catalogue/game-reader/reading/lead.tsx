@@ -11,7 +11,7 @@ export function GameReleaseAction() {
 }
 
 export const gameColumns =
-  'grid min-w-0 items-start gap-y-5 lg:grid-cols-[minmax(0,1fr)_clamp(20rem,31%,24rem)] lg:gap-x-8 xl:gap-x-10';
+  'grid min-w-0 items-start gap-y-5 [--game-rail:clamp(16rem,31%,24rem)] @2xl/game:gap-x-6 @5xl/game:gap-x-10';
 
 export function GameLeadLayout({
   title,
@@ -40,43 +40,51 @@ export function GameLeadLayout({
       id="subject-identity"
       data-slot="subject-header"
       data-game-lead=""
-      className="min-w-0 space-y-4 pt-3 wrap-anywhere sm:pt-5"
+      className="@container/game min-w-0 space-y-4 pt-3 wrap-anywhere sm:pt-5"
     >
       <div className="flex min-w-0 items-start justify-between gap-4">
         <div className="min-w-0">{title}</div>
         {menu}
       </div>
-      <div className={cn(gameColumns, !gallery && !portrait && 'lg:grid-cols-1')}>
-        {gallery && (
-          <div data-slot="game-lead-media" className="min-w-0">
-            {gallery}
-          </div>
+      <div
+        className={cn(
+          gameColumns,
+          gallery && '@2xl/game:grid-cols-[var(--game-rail)_minmax(0,1fr)] [reading-flow:grid-rows]',
         )}
-        {!gallery && portrait && <div className="w-full max-w-lg">{portrait}</div>}
-        <div data-slot="subject-identity" className="min-w-0 space-y-3">
-          {gallery && portrait && (
-            <div data-slot="game-cover" className="w-full max-w-sm max-lg:float-start max-lg:me-4 max-lg:w-1/3">
-              {portrait}
+      >
+        <div className="min-w-0 space-y-4">
+          <div data-slot="subject-identity" className="min-w-0 space-y-3">
+            {portrait && (
+              <div
+                data-slot="game-cover"
+                className={cn(
+                  'w-full max-w-sm',
+                  gallery && '@max-2xl/game:float-start @max-2xl/game:me-4 @max-2xl/game:w-1/3',
+                )}
+              >
+                {portrait}
+              </div>
+            )}
+            <div className="space-y-2 empty:hidden">
+              {identity}
+              {rating}
             </div>
-          )}
-          <div className="space-y-2 empty:hidden">
-            {identity}
-            {rating}
+            <div className="clear-both space-y-3 text-[0.9375rem] leading-relaxed empty:hidden">
+              {summary}
+              {tags}
+              <GamePublication />
+            </div>
           </div>
-          <div className="clear-both space-y-3 text-[0.9375rem] leading-relaxed empty:hidden">
-            {summary}
-            {tags}
-            <GamePublication />
+          <div
+            data-slot="subject-primary-actions"
+            className={cn('grid min-w-0 grid-cols-1 gap-3 empty:hidden', !gallery && 'max-w-sm')}
+          >
+            {actions}
           </div>
         </div>
-      </div>
-      <div className={cn(gameColumns, 'items-center gap-y-3')}>
-        {audience && <div className="min-w-0 empty:hidden">{audience}</div>}
-        <div
-          data-slot="subject-primary-actions"
-          className="min-w-0 empty:hidden lg:col-start-2 lg:row-start-1 [&_[data-slot=library-primary-actions]:has([data-entry-state-trigger])]:grid-flow-col"
-        >
-          {actions}
+        <div className={cn('min-w-0 space-y-4 empty:hidden', gallery && '@max-2xl/game:order-first')}>
+          {gallery && <div data-slot="game-lead-media">{gallery}</div>}
+          {audience}
         </div>
       </div>
     </header>
