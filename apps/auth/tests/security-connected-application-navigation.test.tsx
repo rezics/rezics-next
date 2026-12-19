@@ -191,6 +191,38 @@ test('current reload keeps accepted history and backward navigation uses exact c
   expect(fetchCalls.filter(({ path, method }) => path === '/consent' && method === 'POST')).toEqual([]);
 });
 
+test('removing sign-in-only access keeps the session and rechecks just the current permissions page', async () => {
+  const name = 'Book club';
+  const clientId = 'app-a2644599-13e2-445c-943b-4817793b9cc8';
+  const ordinary = consent('app-ordinary', 'Ordinary app', ['openid']);
+  const connected = consent(clientId, name, ['openid']);
+  let removed = false;
+  await mount(
+    sourceFor((cursor) => (cursor === undefined ? ready([ordinary], nextCursor) : ready(removed ? [] : [connected]))),
+  );
+  await flush(() => click(m.auth_inventory_remove_named({ name: 'Ordinary app' })));
+  expect(consentSection()?.textContent).toContain(m.auth_inventory_remove_confirm({ name: 'Ordinary app' }));
+  await flush(() => click(m.auth_inventory_cancel()));
+  await flush(() => click(m.auth_inventory_next()));
+  await waitText(name);
+  expect(consentSection()?.textContent).toContain(m.auth_inventory_signin_only());
+  await flush(() => click(m.auth_inventory_remove_named({ name })));
+  expect(consentSection()?.textContent).toContain(m.auth_inventory_remove_signin_confirm({ name }));
+  expect(consentSection()?.textContent).not.toContain(m.auth_inventory_remove_confirm({ name }));
+  fetchHandler = async () => {
+    removed = true;
+    return Response.json({ client_id: clientId, scope: [] });
+  };
+  await flush(() => click(m.auth_inventory_remove()));
+  await waitReady(0);
+  expect(fetchCalls).toEqual([{ method: 'POST', path: '/consent', body: { client_id: clientId, scope: [] } }]);
+  expect(readCalls.map(({ cursor }) => cursor)).toEqual([undefined, nextCursor, nextCursor, nextCursor]);
+  expect(host.textContent).toContain(m.auth_connected_operation_acknowledged());
+  expect(host.querySelector<HTMLInputElement>('#security-new-password')?.readOnly).toBe(false);
+  await flush(() => click(m.auth_inventory_previous()));
+  await waitText('Ordinary app');
+});
+
 test('failed Next and Previous keep exact targets for one deliberate retry', async () => {
   const first = consent('first', 'First observation', ['subject:read']);
   const second = consent('second', 'Second observation', ['profile:write']);

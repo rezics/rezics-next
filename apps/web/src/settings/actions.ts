@@ -1,9 +1,10 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
-import { kernelClient } from '../kernel/client';
+import { hasKernelOrigin, kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
+import { parseAccountExport, type AccountExportResult } from './account-export';
 import { runReadProfile, runSaveProfile } from './profile-server';
 import { parseProfileWrite } from './profile-write-input';
 import {
@@ -38,6 +39,18 @@ import {
   type WatchRead,
 } from './watch-native';
 import { settingsMediaFailure, settingsThreadHref } from './adapters/content';
+
+/** A fresh POST keeps the account selector out of URLs and binds every read to the installed session. */
+export const readAccountExport = createServerFn({ method: 'POST' })
+  .validator(parseAccountExport)
+  .handler(async ({ data }): Promise<AccountExportResult> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    if (!hasKernelOrigin()) return { state: 'unavailable', categories: data.categories };
+    const { loadAccountExport } = await import('./account-export-data');
+    return loadAccountExport(getRequest(), env as Partial<SessionEnv>, data, (authorization) =>
+      kernelClient(undefined, authorization),
+    );
+  });
 
 /** One bounded owner read for one page, made only by the browser query. */
 export const readOwnedCollectionsPage = createServerFn({ method: 'GET' })

@@ -3,6 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, t
 import { useOperation } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
+import { useLibraryWorkspaceAdmission } from '../application';
 import { PassageNotebookDownload } from '../passage-notebook/controls';
 import { createExportJourney, type ExportJourney, type ExportJourneySnapshot } from './controller';
 import type { ExportFileDelivery } from './contract';
@@ -115,8 +116,23 @@ function CurrentExportSession(runtime: ExportRuntime) {
   return <ExportSession key={visit.key} visit={visit} {...runtime} />;
 }
 
-function ExportSession({ visit, ...runtime }: { visit: ExportVisit } & ExportRuntime) {
-  const port = useLibraryExportPort();
+const exportOperations = [
+  'library_export.create',
+  'library_entry.list',
+  'collection.list',
+  'progress_session.list',
+] as const;
+
+export function SettingsLibraryExport({ accountId, csrfToken }: { accountId: string; csrfToken: string }) {
+  const { value } = useLibraryWorkspaceAdmission(exportOperations);
+  const visit = useExportVisit();
+  if (!value.allowed.every(Boolean) || !visit || visit.subject !== accountId || visit.csrfToken !== csrfToken)
+    return <p role="status">{m.library_export_unavailable()}</p>;
+  return <ExportSession key={visit.key} visit={visit} embedded />;
+}
+
+function ExportSession({ visit, embedded, ...runtime }: { visit: ExportVisit; embedded?: boolean } & ExportRuntime) {
+  const port = useLibraryExportPort(visit);
   const focus = useExportTransitionFocus();
   const publish = useRef<(snapshot: ExportJourneySnapshot) => void>(() => {});
   const journey = useRef<ExportJourney | null>(null);
@@ -132,7 +148,17 @@ function ExportSession({ visit, ...runtime }: { visit: ExportVisit } & ExportRun
   }
   const [snap, setSnap] = useState<ExportJourneySnapshot>(() => journey.current!.snapshot());
   publish.current = setSnap;
-  useEffect(() => () => journey.current?.retire(), [visit]);
+  // StrictMode can reconnect this visit synchronously. Real departure still retires it before the next action.
+  const attached = useRef(false);
+  useLayoutEffect(() => {
+    attached.current = true;
+    return () => {
+      attached.current = false;
+      queueMicrotask(() => {
+        if (!attached.current) journey.current?.retire();
+      });
+    };
+  }, [visit]);
   useEffect(() => {
     if (!snap.hasArtifact || !snap.expiresAt) return;
     const current = journey.current!;
@@ -158,7 +184,8 @@ function ExportSession({ visit, ...runtime }: { visit: ExportVisit } & ExportRun
       headingRef={focus.heading}
       onAction={(event, action) => void act(event, (current) => current[action]())}
       onLeave={() => journey.current?.retire()}
-      passageNotebook={<PassageNotebookDownload visit={visit} />}
+      embedded={!!embedded}
+      passageNotebook={embedded ? null : <PassageNotebookDownload visit={visit} />}
     />
   );
 }
@@ -174,6 +201,7 @@ export function ExportVisitView({
   onAction,
   onLeave,
   passageNotebook,
+  embedded = false,
 }: {
   snapshot: ExportJourneySnapshot;
   headingRef?: Ref<HTMLHeadingElement>;
@@ -182,6 +210,7 @@ export function ExportVisitView({
   onAction: (event: MouseEvent<HTMLButtonElement>, action: ExportVisitAction) => void;
   onLeave: () => void;
   passageNotebook?: ReactNode;
+  embedded?: boolean;
 }) {
   const headingId = useId();
   const locked = snap.notice?.kind === 'unknown';
@@ -199,9 +228,16 @@ export function ExportVisitView({
       : null;
   const text = noticeText(snap.notice);
 
+  const Wrapper = embedded ? 'div' : 'main';
   return (
-    <main className="mx-auto min-w-0 w-full max-w-4xl space-y-6 px-4 py-5 sm:py-7 [overflow-wrap:anywhere]">
-      <PageHeading>{m.library_export_title()}</PageHeading>
+    <Wrapper
+      className={
+        embedded
+          ? 'min-w-0 space-y-4'
+          : 'mx-auto min-w-0 w-full max-w-4xl space-y-6 px-4 py-5 sm:py-7 [overflow-wrap:anywhere]'
+      }
+    >
+      {!embedded && <PageHeading>{m.library_export_title()}</PageHeading>}
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {announcement(snap)}
       </p>
@@ -268,16 +304,16 @@ export function ExportVisitView({
           <ExportTerminal stage={terminal} notice={text} onRestart={(event) => onAction(event, 'restart')} />
         ) : null}
       </section>
-      <ArchiveRecoveryDestinations current="export" />
+      {!embedded && <ArchiveRecoveryDestinations current="export" />}
       {passageNotebook}
-      {!terminal ? <LibraryReturnLink /> : null}
+      {!embedded && !terminal ? <LibraryReturnLink /> : null}
       <ExportDeparture
         active={snap.stage !== 'coverage' && !terminal}
         locked={locked}
         completed={complete}
         onLeave={onLeave}
       />
-    </main>
+    </Wrapper>
   );
 }
 

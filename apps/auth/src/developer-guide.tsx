@@ -1,0 +1,70 @@
+import { CodeXml } from 'lucide-react';
+import { authFocusClass } from './auth-task-view';
+import { useHydrated } from './button';
+import { developerMessages } from './developer-messages';
+import { useInterfaceLocale } from './locale-observation';
+import { websiteOrigin } from './recovery-navigation';
+
+const endpoints = [
+  ['GET', '/connect/authorize'],
+  ['POST', '/connect/token'],
+  ['GET', '/connect/userinfo'],
+  ['GET', '/connect/.well-known/openid-configuration'],
+  ['GET', '/.well-known/jwks.json'],
+];
+
+export function DeveloperGuide() {
+  const locale = useInterfaceLocale();
+  const t = developerMessages(locale);
+  const origin = websiteOrigin(import.meta.env.PUBLIC_ORIGIN ?? 'https://rezics.com');
+  const hydrated = useHydrated();
+  return (
+    <aside
+      id="guide"
+      tabIndex={-1}
+      aria-labelledby="guide-heading"
+      className={'grid scroll-mt-6 gap-4 rounded-2xl bg-muted/55 p-5 text-sm/relaxed ' + authFocusClass}
+    >
+      <h2 id="guide-heading" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+        <CodeXml aria-hidden="true" size={20} />
+        {t.guide}
+      </h2>
+      <p>{t.publicClient}</p>
+      <dl className="grid gap-2">
+        <div className="mb-1">
+          <dt className="text-muted-foreground">{t.issuer}</dt>
+          <dd>
+            <code dir="ltr" className="select-all">
+              {hydrated ? window.location.origin : ''}/connect
+            </code>
+          </dd>
+        </div>
+        {endpoints.map(([method, path]) => (
+          <div key={path} className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-baseline font-mono text-[0.8125rem]">
+            <dt className="text-xs font-semibold text-muted-foreground">{method}</dt>
+            <dd dir="ltr" className="select-all">
+              {path}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <code className="grid gap-1 border-t pt-4 text-[0.8125rem]" dir="ltr">
+        <span>response_type=code</span>
+        <span>scope=openid</span>
+        <span>code_challenge_method=S256</span>
+        <span>grant_type=authorization_code</span>
+      </code>
+      <p>{t.parameters}</p>
+      <p className="text-muted-foreground">{t.subject}</p>
+      {origin ? (
+        <a
+          href={`${origin}/${locale}/save`}
+          referrerPolicy="no-referrer"
+          className={'w-fit underline underline-offset-4 ' + authFocusClass}
+        >
+          {t.saveLink}
+        </a>
+      ) : null}
+    </aside>
+  );
+}

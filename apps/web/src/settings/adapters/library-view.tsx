@@ -1,7 +1,17 @@
-import type { ComponentProps } from 'react';
+import { lazy, type ComponentProps } from 'react';
+import { loadSettingsLibraryExport } from '../../library/settings-adapter';
+import { m } from '../../paraglide/messages.js';
 import { CollectionPrivacySection, CollectionPrivacyView } from '../collection-privacy';
 import { ShelfPreferencesCard } from '../shelf-preferences';
 import { readSettingsShelfTypes } from './library.ts';
+
+export const BoundLibraryExport = lazy(async (): ReturnType<typeof loadSettingsLibraryExport> => {
+  try {
+    return await loadSettingsLibraryExport();
+  } catch {
+    return { default: () => <p role="status">{m.library_export_unavailable()}</p> };
+  }
+});
 
 /** Route composition binds Library type discovery into the existing Shelf editor. */
 export function BoundShelfPreferencesCard(

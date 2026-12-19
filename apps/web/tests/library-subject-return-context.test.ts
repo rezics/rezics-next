@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { deLocalizeUrl, locales, localizeUrl } from '../src/paraglide/runtime.js';
+import { saveLink } from '../src/library/save-link';
 import { subjectSlotReturnTo } from '../src/library/subject-slot-return-context';
 import { subjectHref } from '../src/subject/subject-href';
 import recording from '../src/kernel/recorded/subject.json';
@@ -30,6 +31,28 @@ describe('Library sign-in returns only to the validated local Subject reader', (
     const edition = { ...subject, id: '00000000-0000-8000-8000-000000000010' };
     const editionView = `/en/subjects/${edition.id}/selected-edition/contents?realm=${realm}`;
     expect(subjectSlotReturnTo(editionView, edition, 'en')).toBe(editionView);
+  });
+
+  test('a publisher can select a public Subject but cannot supply its title, status or sign-in destination', () => {
+    const origin = 'https://rezics.test';
+    const pasted = `${origin}/en/subjects/${subject.id}/publisher-title`;
+    const link = saveLink(pasted, origin, 'ja');
+    expect(link?.href).toBe(`${origin}/ja/subjects/${subject.id}?slot=save`);
+    expect(link?.html).not.toContain('publisher-title');
+    expect(link?.html).toContain('rel="noopener noreferrer"');
+    expect(saveLink(subject.id.toUpperCase(), origin, 'ja')).toEqual(link);
+    for (const invalid of [
+      pasted.replace(origin, 'https://publisher.test'),
+      `${pasted}?return_to=https://publisher.test`,
+      `${pasted}#private`,
+      `${pasted}/edit`,
+      `${subject.id}?state=completed`,
+    ]) {
+      expect(saveLink(invalid, origin, 'en')).toBeUndefined();
+    }
+    const extra = 'return_to=https://publisher.test&state=completed&token=private';
+    expect(subjectSlotReturnTo(`${canonical}?slot=save&${extra}#extra`, subject, 'en')).toBe(`${canonical}?slot=save`);
+    expect(subjectSlotReturnTo(`${canonical}?slot=save&slot=collections`, subject, 'en')).toBe(canonical);
   });
 
   test('rejects external, protocol-relative, backslash, encoded and malformed path tricks', () => {

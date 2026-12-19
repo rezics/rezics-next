@@ -219,7 +219,13 @@ export function SecurityEmailChangeView({ target, disabled, begin, stepUp, sessi
 
   const newChange = state?.kind === 'idle' || (state?.kind === 'applied' && state.notification === 'sent');
   return (
-    <section aria-labelledby="security-email-change-heading" aria-busy={busy} className="auth-login-form">
+    <section
+      id="email"
+      tabIndex={-1}
+      aria-labelledby="security-email-change-heading"
+      aria-busy={busy}
+      className="auth-login-form"
+    >
       <h2 id="security-email-change-heading" ref={heading} tabIndex={-1}>
         {m.auth_security_email_change_heading()}
       </h2>

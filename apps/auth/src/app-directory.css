@@ -1,0 +1,7 @@
+.auth-card:has(.app-directory) {
+  width: min(100%, 72rem);
+}
+
+.app-directory-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+}

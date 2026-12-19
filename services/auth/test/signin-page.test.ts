@@ -22,3 +22,17 @@ test('sign-in page bounds its query and drops unsafe local returns', () => {
   expect(signInPage('return_to=https%3A%2F%2Fevil.example', origin, signedOut)?.continuation.href).toBe('/security');
   expect(signInPage('x'.repeat(4097), origin, signedOut)).toBeNull();
 });
+
+test('a developer login returns only to the console or an issuer-local app review', () => {
+  const client_id = 'app-4a3515dd-3b22-4e32-8264-2af070368f04';
+  const review =
+    '/connect/authorize?' +
+    new URLSearchParams({ client_id, redirect_uri: 'https://reader.example/return', scope: 'openid' });
+  for (const return_to of ['/developers', review]) {
+    const query = new URLSearchParams({ return_to, prompt: 'select_account' }).toString();
+    expect(signInPage(query, origin, signedOut)?.continuation).toEqual({ href: return_to, requires_sign_in: true });
+  }
+  expect(signInPage('return_to=/connect/authorize%3Fclient_id%3Dlogin', origin, signedOut)?.continuation.href).toBe(
+    '/security',
+  );
+});

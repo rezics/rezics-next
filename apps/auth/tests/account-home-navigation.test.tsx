@@ -9,6 +9,7 @@ import { Route } from '../src/routes/index';
 test('the account shell and signed-out guide disclose only fixed destinations without reading private identity', async () => {
   const previousFetch = globalThis.fetch;
   const previousLocale = getLocale();
+  const website = new URL(import.meta.env.PUBLIC_ORIGIN ?? 'https://rezics.com').origin;
   let requests = 0;
   globalThis.fetch = (async () => {
     requests++;
@@ -36,13 +37,27 @@ test('the account shell and signed-out guide disclose only fixed destinations wi
       expect(destinations.sort()).toEqual([
         '/account/delete',
         '/account/rename',
+        '/activity',
+        '/apps',
         '/automated/new',
+        '/developers',
+        '/device',
         '/login',
         '/organizations/new',
         '/privacy-contact',
         '/recovery',
-        '/security',
+        '/security#applications',
+        '/security#authenticator',
+        '/security#checkup',
+        '/security#connections',
+        '/security#devices',
+        '/security#email',
+        '/security#passkeys',
+        '/security#password',
         '/signup',
+        `${website}/${locale}/accounts`,
+        `${website}/${locale}/settings#account`,
+        `${website}/${locale}/settings#profile`,
       ]);
       expect(guide).not.toMatch(/<(form|input|button)\b/);
       const preparation = guide.match(/<details\b[^>]*>.*?<\/details>/s)?.[0];

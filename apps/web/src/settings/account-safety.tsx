@@ -224,13 +224,7 @@ const accountRow = 'grid min-w-0 grid-cols-1 items-center gap-2 @lg:grid-cols-[m
 const actionClass = 'ui-control w-full min-w-0 text-center';
 
 /** Native document submission has no in-page success receipt. Recovery never resubmits it. */
-function AccountSignOut({
-  props,
-  id,
-}: {
-  props: Extract<AccountSafetyProps, { state: 'signed-in' }>;
-  id: string;
-}) {
+function AccountSignOut({ props, id }: { props: Extract<AccountSafetyProps, { state: 'signed-in' }>; id: string }) {
   const navigation = useSettingsNavigationOwner();
   const [phase, setPhase] = useState<'idle' | 'csrf' | 'failed' | 'uncertain'>('idle');
   const [recovering, setRecovering] = useState(false);
@@ -383,15 +377,31 @@ export function AccountSafetyCard(props: AccountSafetyProps) {
                 <p id={`${id}-security`} className="text-sm text-muted-foreground">
                   {m.settings_account_safety_text()}
                 </p>
-                <a
-                  href={links.security}
-                  referrerPolicy="no-referrer"
-                  aria-describedby={`${id}-security`}
-                  className={cn(buttonVariants(), actionClass)}
-                >
-                  <ShieldCheck aria-hidden="true" />
-                  {m.account_security_settings()}
-                </a>
+                <div className="grid min-w-0 gap-2">
+                  <a
+                    href={links.security}
+                    referrerPolicy="no-referrer"
+                    aria-describedby={`${id}-security`}
+                    className={cn(buttonVariants(), actionClass)}
+                  >
+                    <ShieldCheck aria-hidden="true" />
+                    {m.account_security_settings()}
+                  </a>
+                  <a
+                    href={new URL('/', links.security).href}
+                    referrerPolicy="no-referrer"
+                    className={cn(buttonVariants({ variant: 'outline' }), actionClass)}
+                  >
+                    {m.account_home_rezics()}
+                  </a>
+                  <a
+                    href={new URL('/developers', links.security).href}
+                    referrerPolicy="no-referrer"
+                    className={cn(buttonVariants({ variant: 'outline' }), actionClass)}
+                  >
+                    {m.account_developer_console()}
+                  </a>
+                </div>
               </div>
             ) : (
               <p role="status" className="text-sm text-muted-foreground">

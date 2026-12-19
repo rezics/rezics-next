@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { AccountHome } from '../../../account-home-view';
-import type { AccountIdentityResult, AccountIdentitySource } from '../../../account-identity';
+import type { HomeIdentityResult, HomeIdentitySource } from '../../../account-identity';
 import { AuthButton } from '../../../button';
 import { AuthShell } from '../../../frame';
-import { m } from '../../../paraglide/messages.js';
-import { authLocale, button, reviewParameters, waitFor } from '../../support/auth-story';
+import { authLocale, reviewParameters } from '../../support/auth-story';
 
 type IdentityState =
   | 'signed-in'
+  | 'new-activity'
   | 'without-email'
   | 'signed-out'
   | 'loading'
@@ -20,18 +20,20 @@ const presentAccount = {
   kind: 'ready',
   accountId: 'sample-account',
   email: 'reader@example.test',
-} satisfies AccountIdentityResult;
+  unreviewed: false,
+} satisfies HomeIdentityResult;
 
 const identityResults = {
   'signed-in': presentAccount,
+  'new-activity': { ...presentAccount, unreviewed: true },
   'without-email': { ...presentAccount, email: null },
   'signed-out': { kind: 'signed-out' },
   denied: { kind: 'denied' },
   unavailable: { kind: 'unavailable' },
-} satisfies Record<Exclude<IdentityState, 'loading' | 'recovers-on-retry'>, AccountIdentityResult>;
+} satisfies Record<Exclude<IdentityState, 'loading' | 'recovers-on-retry'>, HomeIdentityResult>;
 
 function AccountHomeExample({ identity }: HomeArgs) {
-  const source = useMemo<AccountIdentitySource>(() => {
+  const source = useMemo<HomeIdentitySource>(() => {
     if (identity === 'loading') return () => new Promise(() => {});
     if (identity === 'recovers-on-retry') {
       let reads = 0;
@@ -56,7 +58,7 @@ export default {
       story: { inline: false },
       description: {
         component:
-          'Choose an identity read outcome to compare which private details and recovery links the account home shows. The fixture supplies the production account home’s identity source. The task links belong to the Auth site. For separate catalogue examples, open [Sign-in](/?path=/story/pages-account-sign-in--signed-out) or [Language choice](/?path=/story/account-site-language--editable-draft).',
+          'Choose an identity state to compare the private details and recovery actions. The task groups link to Security, the developer console and localized website settings. Try Retry in the recoverable example or compare [Account security](/?path=/story/pages-account-account-security--owner).',
       },
     },
   },
@@ -67,6 +69,7 @@ export default {
       control: { type: 'select' },
       options: [
         'signed-in',
+        'new-activity',
         'without-email',
         'signed-out',
         'loading',
@@ -80,26 +83,20 @@ export default {
 };
 
 export const SignedIn = { tags: ['autodocs'] };
+export const NewActivity = { args: { identity: 'new-activity' } satisfies HomeArgs };
 export const SignedOut = { args: { identity: 'signed-out' } satisfies HomeArgs };
 export const SignedInWithoutEmail = { args: { identity: 'without-email' } satisfies HomeArgs };
 export const IdentityLoading = { args: { identity: 'loading' } satisfies HomeArgs };
 export const AccessDenied = { args: { identity: 'denied' } satisfies HomeArgs };
 export const IdentityUnavailable = { args: { identity: 'unavailable' } satisfies HomeArgs };
 
-export const IdentityRecoversOnRetry = {
-  args: { identity: 'recovers-on-retry' } satisfies HomeArgs,
-  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    (await waitFor(() => button(canvasElement, m.auth_home_identity_retry()))).click();
-    await waitFor(
-      () => canvasElement.querySelector('.auth-account-identity [role="status"]')?.textContent === presentAccount.email,
-    );
-  },
-};
+export const IdentityRecoversOnRetry = { args: { identity: 'recovers-on-retry' } satisfies HomeArgs };
 
-const firstSource: AccountIdentitySource = async () => ({
+const firstSource: HomeIdentitySource = async () => ({
   kind: 'ready',
   accountId: 'first-account',
   email: 'first@example.test',
+  unreviewed: true,
 });
 
 function ReplacementPage() {
@@ -107,10 +104,15 @@ function ReplacementPage() {
   const [finish, setFinish] = useState<(() => void) | null>(null);
 
   function replaceRead() {
-    const replacement = Promise.withResolvers<AccountIdentityResult>();
+    const replacement = Promise.withResolvers<HomeIdentityResult>();
     setSource(() => () => replacement.promise);
     setFinish(() => () => {
-      replacement.resolve({ kind: 'ready', accountId: 'replacement-account', email: 'replacement@example.test' });
+      replacement.resolve({
+        kind: 'ready',
+        accountId: 'replacement-account',
+        email: 'replacement@example.test',
+        unreviewed: false,
+      });
       setFinish(null);
     });
   }

@@ -1,3 +1,4 @@
+import { developerReturn } from '@rezics/auth-contract';
 import { observeLogin, loginResultPhase, type LoginPhaseObserver } from './login-return';
 import type { AuthPostResult } from './api';
 import {
@@ -106,6 +107,8 @@ export function signInTarget(query: string, origin?: string): string {
     }
   }
   // Only a listed path is honoured, so return_to can never name another origin or an arbitrary page.
-  if (returnTo === '/device') return localTarget(returnTo);
+  const developer = developerReturn(returnTo);
+  if (developer) return localTarget(developer);
+  if (returnTo === '/device' || returnTo === '/activity') return localTarget(returnTo);
   return localTarget(STEP_UP_RETURN_PATHS.find((path) => path === returnTo) ?? DEFAULT_RETURN_PATH);
 }

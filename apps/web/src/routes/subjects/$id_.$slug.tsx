@@ -41,6 +41,8 @@ import { pageHeadContext } from '../../shell/head-context';
 import { awaitSubjectRoute, readSubjectCanonicalQuery } from '../../features/pages/subject-canonical-lifetime';
 import { PageReadError } from '../../features/pages/page-read-failure';
 import { SubjectOverview } from './-overview';
+import { subjectFrame } from '../../features/pages/subject-frame-model';
+import { SubjectSaveReview } from '../../features/pages/subject-save-review';
 
 // Page documents type their props as unknown. The kernel already returned JSON.
 const readSubject = createServerFn({ method: 'GET', strict: false })
@@ -205,7 +207,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
     streamProperty?: string | undefined;
     streamDirection?: 'forward' | 'inverse' | undefined;
     fileSource?: string | undefined;
-    slot?: 'collections';
+    slot?: 'collections' | 'save';
     slotResult?: string;
     ratingFailure?: true;
     ratingResult?: SubjectRatingFormHint;
@@ -215,6 +217,11 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
     undoRevision?: string;
     undoKey?: string;
   } => {
+    // A publisher selects only a public Subject. No Context, command or return address comes with it.
+    if (search.slot === 'save') {
+      if (Object.keys(search).length !== 1) throw notFound();
+      return { slot: 'save' };
+    }
     const node = validatePageNode(search.node);
     const streamProperty = search.streamProperty;
     const streamDirection = search.streamDirection;
@@ -303,7 +310,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
       );
     const view = 'overview' as const;
     const pageQuery = subjectPageQuery(params.id, locale, view, deps.realm, reader, deps.board);
-    const serverRendering = typeof window === 'undefined';
+    const renderRatingForm = typeof window === 'undefined' && deps.slot !== 'save';
     const combined =
       !deps.realm &&
       !deps.board &&
@@ -312,7 +319,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(params.id);
     const readQuestion = () => context.queryClient.prefetchQuery(subjectRatingQuery(params.id, locale, 'question'));
     // The script-free form's public question is shared by locale and has no Subject operand.
-    let publicQuestion = serverRendering && combined ? readQuestion() : undefined;
+    let publicQuestion = renderRatingForm && combined ? readQuestion() : undefined;
     const cachedPage = combined ? context.queryClient.getQueryState(pageQuery.queryKey) : undefined;
     const attempt = combined
       ? await awaitSubjectRoute(signal, () => readPublicSubjectOverview(params.id, params.slug, locale, signal)).then(
@@ -335,7 +342,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
         : await canonical();
     if (attempt && 'error' in attempt) throw attempt.error;
     if (observed?.kind === 'address') throw new PageReadError('dependency_unavailable', 503);
-    if (!publicQuestion && serverRendering && data.publicBook && !deps.board) publicQuestion = readQuestion();
+    if (!publicQuestion && renderRatingForm && data.publicBook && !deps.board) publicQuestion = readQuestion();
     // Retain only a full reading under the shared page key. The address probe is specific to this route visit.
     const page = observed ?? (await awaitSubjectRoute(signal, () => context.queryClient.fetchQuery(pageQuery)));
     signal.throwIfAborted();
@@ -372,9 +379,11 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
     const subjectId = page.page.subject!;
     const [documentLabels] = await awaitSubjectRoute(signal, () =>
       Promise.all([
-        readSubjectDocumentLabels(subjectId, locale, deps.labelResult, deps.labelUndo, deps.undoKey),
+        deps.slot === 'save'
+          ? undefined
+          : readSubjectDocumentLabels(subjectId, locale, deps.labelResult, deps.labelUndo, deps.undoKey),
         // The script-free form needs the public question in the HTML. The browser still owns private answers.
-        serverRendering && !page.page.account && !subjectPageRealm(page.page)
+        renderRatingForm && !page.page.account && !subjectPageRealm(page.page)
           ? (publicQuestion ?? context.queryClient.prefetchQuery(subjectRatingQuery(subjectId, locale, 'question')))
           : undefined,
       ]),
@@ -419,5 +428,12 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
 });
 
 function SubjectRoute() {
-  return <SubjectOverview data={Route.useLoaderData()} search={Route.useSearch()} />;
+  const data = Route.useLoaderData();
+  const search = Route.useSearch();
+  if (search.slot === 'save') {
+    const frame = subjectFrame(data.page, getLocale());
+    if (!frame || frame.id !== data.page.subject || data.page.account || subjectPageRealm(data.page)) throw notFound();
+    return <SubjectSaveReview key={frame.id} frame={frame} typeLabel={data.type.label} />;
+  }
+  return <SubjectOverview data={data} search={search} />;
 }

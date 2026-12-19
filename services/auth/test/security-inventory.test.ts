@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
-import { exportJWK, generateKeyPair } from 'jose';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createLocalJWKSet, exportJWK, generateKeyPair, jwtVerify } from 'jose';
 import { Pool } from 'pg';
 import { testDatabase } from '../scripts/database.ts';
 import { createAuthService, type AccessAccount, type AuthService } from '../src/index.ts';
@@ -291,4 +291,252 @@ test('native session account epoch consent fence and origin denial or unavailabl
       [person, web],
     );
   }
+});
+
+test('a reviewed app signs in with a pairwise subject and disconnects without retiring other sessions', async () => {
+  const post = (path: string, body: object, session = cookie) =>
+    service.handler(
+      new Request(issuer + path, { method: 'POST', headers: headers(session), body: JSON.stringify(body) }),
+    );
+  const redirect_uri = 'https://reader.example.test/callback';
+  const registration = { account_id: person, action: 'create', platform: 'web', name: 'Lumi Reader', redirect_uri };
+  expect((await post('/developer/apps', registration, otherCookie)).status).toBe(409);
+  const created = await post('/developer/apps', registration);
+  expect(created.status).toBe(200);
+  const app = (await created.json()).apps[0];
+  expect(app.status).toBe('testing');
+  const { client_id } = app;
+  const code_verifier = randomBytes(32).toString('base64url');
+  const state = randomBytes(24).toString('base64url');
+  const nonce = randomBytes(24).toString('base64url');
+  const query = new URLSearchParams({
+    client_id,
+    response_type: 'code',
+    scope: 'openid',
+    redirect_uri,
+    code_challenge_method: 'S256',
+    code_challenge: createHash('sha256').update(code_verifier).digest('base64url'),
+    state,
+    nonce,
+  }).toString();
+  expect((await post('/connect/review', { query }, otherCookie)).status).toBe(403);
+  expect((await post('/connect/review', { query: query + '&scope=openid' })).status).toBe(400);
+  const publication = {
+    homepage: 'https://reader.example.test/',
+    privacy: 'https://reader.example.test/privacy',
+    support: 'https://reader.example.test/help',
+    listed: true,
+  };
+  const submit = { action: 'submit', account_id: person, client_id, publication };
+  const directory = async () => (await request('/connect/apps', '')).json();
+  expect(
+    (
+      await post('/developer/apps', {
+        ...submit,
+        publication: { ...publication, support: 'https://another.example.test/help' },
+      })
+    ).status,
+  ).toBe(400);
+  expect((await post('/developer/apps', submit)).status).toBe(200);
+  expect(await directory()).toEqual({ apps: [], next: null });
+  const pending = (await service.internal.developerReviewQueue()).apps[0]!;
+  expect(pending).toMatchObject({ ...app, owner: person, status: 'submitted', publication });
+  await service.internal.reviewDeveloperApp({ ...pending, decision: 'reject', reason: 'identity' });
+  const changes = await (await post('/developer/apps', { action: 'list' })).json();
+  expect(changes.apps[0]).toMatchObject({ status: 'testing', feedback: 'identity', publication: { listed: false } });
+  expect((await post('/developer/apps', submit)).status).toBe(200);
+  await expect(service.internal.reviewDeveloperApp({ ...pending, decision: 'publish' })).rejects.toMatchObject({
+    status: 409,
+  });
+  const current = (await service.internal.developerReviewQueue()).apps[0]!;
+  await expect(
+    service.internal.reviewDeveloperApp({
+      ...current,
+      publication: { ...publication, listed: false },
+      decision: 'publish',
+    }),
+  ).rejects.toMatchObject({ status: 409 });
+  await service.internal.reviewDeveloperApp({ ...current, decision: 'publish' });
+  expect((await service.internal.developerReviewQueue()).apps).toEqual([]);
+  expect(await directory()).toEqual({
+    apps: [
+      {
+        app_id: app.app_id,
+        name: app.name,
+        platform: 'web',
+        homepage: publication.homepage,
+        privacy: publication.privacy,
+        support: publication.support,
+      },
+    ],
+    next: null,
+  });
+  const publisher = accounts.get(person)!;
+  publisher.state = 'suspended';
+  try {
+    expect(await directory()).toEqual({ apps: [], next: null });
+  } finally {
+    publisher.state = 'active';
+  }
+  const oldReview = await (await post('/connect/review', { query }, otherCookie)).json();
+  expect(oldReview.publication).toEqual(publication);
+  expect((await post('/developer/apps', { action: 'unlist', client_id, account_id: person })).status).toBe(200);
+  expect(await directory()).toEqual({ apps: [], next: null });
+  expect(
+    (
+      await post(
+        '/connect/decision',
+        {
+          query,
+          review: oldReview.review,
+          until: oldReview.until,
+          allow: true,
+        },
+        otherCookie,
+      )
+    ).status,
+  ).toBe(409);
+  const review = await (await post('/connect/review', { query }, otherCookie)).json();
+  expect(review.publication).toEqual({ ...publication, listed: false });
+  const decision = { query, review: review.review, until: review.until, allow: true };
+  expect((await post('/connect/decision', decision)).status).toBe(409);
+  const refused = await post('/connect/decision', { ...decision, allow: false }, otherCookie);
+  const declined = new URL((await refused.json()).redirect);
+  expect(declined.searchParams.get('error')).toBe('access_denied');
+  expect(declined.searchParams.has('code')).toBe(false);
+  const approved = await post('/connect/decision', decision, otherCookie);
+  expect(approved.status).toBe(200);
+  const target = new URL((await approved.json()).redirect);
+  expect(target.searchParams.get('state')).toBe(state);
+  const code = target.searchParams.get('code')!;
+  const redeem = (uri: string) =>
+    service.handler(
+      new Request(issuer + '/connect/token', {
+        method: 'POST',
+        body: new URLSearchParams({
+          code,
+          grant_type: 'authorization_code',
+          code_verifier,
+          client_id,
+          redirect_uri: uri,
+        }),
+      }),
+    );
+  expect((await redeem(redirect_uri + '/other')).status).toBe(400);
+  const tokens = await redeem(redirect_uri);
+  expect(tokens.status).toBe(200);
+  const { access_token, id_token } = await tokens.json();
+  expect((await redeem(redirect_uri)).status).toBe(400);
+  const jwks = await (await request('/.well-known/jwks.json')).json();
+  const { payload } = await jwtVerify(id_token, createLocalJWKSet(jwks), {
+    issuer: issuer + '/connect',
+    audience: client_id,
+    algorithms: ['ES256'],
+  });
+  expect(payload.nonce).toBe(nonce);
+  expect(payload.sub).toBeTruthy();
+  expect(payload.sub).not.toBe(other);
+  expect(payload.email).toBeUndefined();
+  const info = () => request('/connect/userinfo', '', { authorization: 'Bearer ' + access_token });
+  expect(await (await info()).json()).toEqual({ sub: payload.sub });
+  expect((await post('/consent', { client_id, scope: [] }, otherCookie)).status).toBe(200);
+  expect((await info()).status).toBe(401);
+  expect((await request('/session', otherCookie)).status).toBe(200);
+  const history = await post('/security-activity', {}, otherCookie);
+  expect(history.headers.get('cache-control')).toBe('private, no-store');
+  const snapshot = await history.json();
+  expect(snapshot).toMatchObject({
+    account_id: other,
+    unreviewed: true,
+    events: [{ kind: 'app_disconnected' }, { kind: 'app_connected' }, { kind: 'sign_in' }],
+  });
+  expect((await post('/security-activity', { account_id: other })).status).toBe(400);
+  const mark = { account_id: other, revision: snapshot.revision };
+  const pendingActivity = async () =>
+    (await (await post('/account-identity', { activity: true }, otherCookie)).json()).unreviewed;
+  expect(await pendingActivity()).toBe(true);
+  expect((await post('/security-activity/review', mark)).status).toBe(409);
+  expect(await pendingActivity()).toBe(true);
+  const reviewed = await post('/security-activity/review', mark, otherCookie);
+  expect(await reviewed.json()).toEqual({ ...mark, unreviewed: false });
+  expect(await pendingActivity()).toBe(false);
+  const retained = await (await post('/security-activity', {}, otherCookie)).json();
+  expect(retained).toEqual({ ...snapshot, unreviewed: false });
+  const owner = await (await post('/security-activity', {})).json();
+  expect(owner.events.some((event: { kind: string }) => event.kind === 'app_connected')).toBe(false);
+  expect((await post('/connect/decision', decision, otherCookie)).status).toBe(409);
+  // One product can recognize an existing reader on another platform. A second
+  // product from the same publisher gets an unrelated subject, even on the same origin.
+  async function signInToClient(name: string, path: string, group?: string) {
+    const uri = 'https://reader.example.test/' + path;
+    const registered = await post('/developer/apps', {
+      ...registration,
+      name,
+      app_id: group,
+      platform: 'mobile',
+      redirect_uri: uri,
+    });
+    const client = (await registered.json()).apps.find((row: { redirect_uri: string }) => row.redirect_uri === uri);
+    expect(client).toBeTruthy();
+    await post('/developer/apps', { ...submit, client_id: client.client_id });
+    const inspected = (await service.internal.developerReviewQueue()).apps[0]!;
+    expect(inspected.client_id).toBe(client.client_id);
+    await service.internal.reviewDeveloperApp({ ...inspected, decision: 'publish' });
+    const params = new URLSearchParams(query);
+    params.set('client_id', client.client_id);
+    params.set('redirect_uri', uri);
+    params.set('nonce', randomBytes(24).toString('base64url'));
+    params.set('state', randomBytes(24).toString('base64url'));
+    const review = await (await post('/connect/review', { query: params.toString() }, otherCookie)).json();
+    const approval = await post(
+      '/connect/decision',
+      {
+        query: params.toString(),
+        review: review.review,
+        until: review.until,
+        allow: true,
+      },
+      otherCookie,
+    );
+    const returned = new URL((await approval.json()).redirect);
+    const exchanged = await service.handler(
+      new Request(issuer + '/connect/token', {
+        method: 'POST',
+        body: new URLSearchParams({
+          code: returned.searchParams.get('code')!,
+          grant_type: 'authorization_code',
+          code_verifier,
+          client_id: client.client_id,
+          redirect_uri: uri,
+        }),
+      }),
+    );
+    const token = (await exchanged.json()).id_token;
+    return (
+      await jwtVerify(token, createLocalJWKSet(jwks), {
+        issuer: issuer + '/connect',
+        audience: client.client_id,
+        algorithms: ['ES256'],
+      })
+    ).payload.sub;
+  }
+  expect(await signInToClient(registration.name, 'mobile', app.app_id)).toBe(payload.sub);
+  expect((await post('/security-activity/review', mark, otherCookie)).status).toBe(409);
+  expect(await pendingActivity()).toBe(true);
+  const different = await signInToClient('Lumi Notes', 'notes');
+  expect(different).toBeTruthy();
+  expect(different).not.toBe(payload.sub);
+  expect((await directory()).apps).toHaveLength(2);
+  // A suspended client cannot remain a directory representative or sign in.
+  const listing = await (await post('/developer/apps', { action: 'list' })).json();
+  const mobile = listing.apps.find(
+    (row: { platform: string; app_id: string }) => row.platform === 'mobile' && row.app_id === app.app_id,
+  );
+  const { reviewCandidate } = await import('../src/developer-apps.ts');
+  const inspected = await reviewCandidate(database, mobile.client_id);
+  await service.internal.reviewDeveloperApp({ ...inspected, decision: 'suspend', reason: 'policy' });
+  expect((await directory()).apps).toHaveLength(1);
+  expect((await post('/developer/apps', { ...submit, client_id: mobile.client_id })).status).toBe(409);
+  expect((await post('/developer/apps', { action: 'retire', account_id: person, client_id })).status).toBe(200);
+  expect((await post('/connect/review', { query }, otherCookie)).status).toBe(403);
 });

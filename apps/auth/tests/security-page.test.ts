@@ -54,6 +54,56 @@ test('unsupported WebAuthn retains saved passkeys and native removal, with parti
   expect(view.host.querySelector('#security-passkey-name')).toBeNull();
   expect(view.host.textContent).toContain(m.auth_security_sessions_failed());
   expect(view.host.textContent).not.toContain(m.auth_security_sessions_empty());
+  expect(view.host.querySelector('#checkup a[href="#devices"]')?.textContent).toContain(
+    m.auth_security_checkup_unavailable(),
+  );
+  expect(view.host.querySelector('#checkup a[href="#passkeys"]')?.textContent).toContain(
+    m.auth_security_checkup_passkeys({ count: 1 }),
+  );
+});
+
+test('the requested Security section receives focus after loading, without starting a review or a second read', async () => {
+  const original = window.location.href;
+  window.history.replaceState(null, '', '/security#connections');
+  const pending = Promise.withResolvers<SecurityLoadResult>();
+  let reads = 0;
+  try {
+    const view = await open(
+      createElement(SecurityPage, {
+        ...props,
+        securitySource: {
+          load: () => {
+            reads++;
+            return pending.promise;
+          },
+          read: async () => ({ kind: 'unavailable' as const }),
+          act: async () => ({ kind: 'unknown' as const }),
+          authenticator: { read: async () => null, send: async () => ({ kind: 'unknown' as const }) },
+        },
+      }),
+      {},
+    );
+    expect(view.host.querySelector('#connections')).toBeNull();
+    const page = envelope();
+    page.passkeys = { kind: 'ready', rows: [], truncated: true, limit: 32 };
+    await flush(() => pending.resolve(ready(page)));
+    const section = view.host.querySelector('#connections');
+    expect(section?.querySelector('h2')?.textContent).toBe(m.auth_inventory_consents_heading());
+    expect(document.activeElement).toBe(section);
+    expect(view.host.querySelector('#authenticator')?.textContent).toContain(m.auth_factor_unavailable());
+    expect(view.host.querySelector('#checkup a[href="#passkeys"]')?.textContent).toContain(
+      m.auth_security_checkup_incomplete(),
+    );
+    expect(view.host.textContent).not.toContain(m.auth_security_checkup_no_passkeys());
+    expect(view.host.textContent).not.toContain(m.auth_security_passkeys_empty());
+    expect(view.host.querySelector('#checkup a[href="#devices"]')?.textContent).toContain(
+      m.auth_security_checkup_sessions({ count: 1 }),
+    );
+    expect(reads).toBe(1);
+    expect(view.calls).toHaveLength(0);
+  } finally {
+    window.history.replaceState(null, '', original);
+  }
 });
 
 test('a selected session reconciles native advice and old targets retire on refresh, account replacement and sign-out', async () => {
@@ -69,6 +119,7 @@ test('a selected session reconciles native advice and old targets retire on refr
   });
   const next = structuredClone(page);
   if (next.sessions.kind === 'ready') next.sessions.rows = next.sessions.rows.filter((row) => row.id !== 'other');
+  next.passkeys = { kind: 'unavailable' };
   const actions: string[] = [];
   let loaded: SecurityLoadResult = ready(next);
   const source = {
@@ -86,6 +137,7 @@ test('a selected session reconciles native advice and old targets retire on refr
     }),
   };
   const view = await open(createElement(SecurityPage, { ...props, initial: ready(page), securitySource: source }), {});
+  expect(view.host.querySelector('#passkeys')?.textContent).toContain('Security key');
   const row = [...view.host.querySelectorAll('li')].find((row) =>
     row.textContent?.includes('Reading companion on the laptop'),
   )!;
@@ -101,6 +153,11 @@ test('a selected session reconciles native advice and old targets retire on refr
   await flush(() => oldButton.click());
   expect(actions).toEqual(['other']);
   expect(view.host.textContent).toContain(m.auth_security_session_absent());
+  expect(view.host.querySelector('#passkeys')?.textContent).not.toContain('Security key');
+  expect(view.host.querySelector('#passkeys')?.textContent).toContain(m.auth_security_passkeys_failed());
+  expect(view.host.querySelector('#checkup a[href="#passkeys"]')?.textContent).toContain(
+    m.auth_security_checkup_unavailable(),
+  );
   expect(view.host.querySelector('[aria-labelledby="security-sessions-heading"]')!.querySelectorAll('li')).toHaveLength(
     1,
   );

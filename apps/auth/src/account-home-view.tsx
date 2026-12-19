@@ -1,14 +1,17 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Bell, CircleUserRound } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
-import type { AccountIdentitySource, AccountIdentityState } from './account-identity';
+import type { HomeIdentitySource, HomeIdentityState } from './account-identity';
 import { useAccountHomeIdentity } from './account-home';
 import { AccountHomeGuide } from './account-home-guide';
+import { activityMessages } from './activity-messages';
+import { AuthNotice, authFocusClass } from './auth-task-view';
 import { useInterfaceLocale } from './locale-observation';
 import { AuthButton, authLinkClass } from './button';
 import { AuthPage } from './frame';
 import { m } from './paraglide/messages.js';
 
-export function AccountHome({ source }: { source?: AccountIdentitySource }) {
+export function AccountHome({ source }: { source?: HomeIdentitySource | undefined }) {
   const identity = useAccountHomeIdentity(source);
   return <AccountHomeView {...identity} />;
 }
@@ -18,33 +21,42 @@ export function AccountHomeView({
   retry,
   retryFocusVersion,
 }: {
-  state: AccountIdentityState;
+  state: HomeIdentityState;
   retry: () => void;
   retryFocusVersion: number;
 }) {
-  useInterfaceLocale();
+  const locale = useInterfaceLocale();
+  const activity = activityMessages(locale);
   const status = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     if (retryFocusVersion > 0) status.current?.focus({ preventScroll: true });
   }, [retryFocusVersion]);
 
   const identityMessage =
-    state.kind === 'loading'
-      ? m.auth_home_identity_loading()
-      : state.kind === 'ready'
-        ? state.email
-          ? <bdi dir="auto">{state.email}</bdi>
-          : m.auth_home_identity_missing_email()
-        : state.kind === 'signed-out'
-          ? m.auth_home_identity_signed_out()
-          : state.kind === 'denied'
-            ? m.auth_home_identity_denied()
-            : m.auth_home_identity_unavailable();
+    state.kind === 'loading' ? (
+      m.auth_home_identity_loading()
+    ) : state.kind === 'ready' ? (
+      state.email ? (
+        <bdi dir="auto">{state.email}</bdi>
+      ) : (
+        m.auth_home_identity_missing_email()
+      )
+    ) : state.kind === 'signed-out' ? (
+      m.auth_home_identity_signed_out()
+    ) : state.kind === 'denied' ? (
+      m.auth_home_identity_denied()
+    ) : (
+      m.auth_home_identity_unavailable()
+    );
 
   return (
-    <AuthPage heading={m.auth_home_heading()}>
+    <AuthPage heading={m.auth_security_rezics_account()}>
       <div className="auth-account-home">
-        <section className="auth-account-identity" data-state={state.kind} aria-label={m.auth_home_identity_heading()}>
+        <section className="auth-account-identity" data-state={state.kind} aria-labelledby="auth-home-identity">
+          <h2 id="auth-home-identity" className="flex items-center gap-2">
+            <CircleUserRound aria-hidden="true" size={20} />
+            {m.auth_home_identity_heading()}
+          </h2>
           <p ref={status} className="auth-account-home-status" role="status" tabIndex={-1}>
             {identityMessage}
           </p>
@@ -54,28 +66,44 @@ export function AccountHomeView({
             </AuthButton>
           ) : null}
           {state.kind === 'ready' ? (
-            <details>
-              <NativeDisclosureSummary className="auth-disclosure">{m.auth_home_account_id()}</NativeDisclosureSummary>
-              <code dir="ltr">{state.accountId}</code>
-            </details>
+            <>
+              <details>
+                <NativeDisclosureSummary className="auth-disclosure">
+                  {m.auth_home_account_id()}
+                </NativeDisclosureSummary>
+                <code dir="ltr">{state.accountId}</code>
+              </details>
+              {state.unreviewed === true ? (
+                <AuthNotice role="alert" className="gap-2 border border-primary/30 bg-primary/5">
+                  <p className="flex items-start gap-2 font-medium">
+                    <Bell size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    {activity.unreviewed}
+                  </p>
+                  <a href="/activity" className={authFocusClass + ' w-fit underline underline-offset-4'}>
+                    {activity.reviewActivity}
+                  </a>
+                </AuthNotice>
+              ) : null}
+              <a className={authLinkClass('outline', 'w-full')} href="/login">
+                {m.auth_login_switch_account()}
+              </a>
+            </>
+          ) : null}
+          {state.kind === 'signed-out' || state.kind === 'unavailable' ? (
+            <nav className="auth-home-entries" aria-label={m.auth_home_signed_out_heading()}>
+              <a className={authLinkClass('default')} href="/login">
+                {m.auth_home_sign_in()}
+              </a>
+              <a className={authLinkClass('outline')} href="/signup">
+                {m.auth_home_sign_up()}
+              </a>
+              <a className={authLinkClass('outline')} href="/recovery">
+                {m.auth_home_recovery()}
+              </a>
+            </nav>
           ) : null}
         </section>
-
-        {state.kind === 'signed-out' || state.kind === 'unavailable' ? (
-          <nav className="auth-home-entries" aria-label={m.auth_home_signed_out_heading()}>
-            <a className={authLinkClass('default', 'auth-home-entry-link justify-center')} href="/login">
-              {m.auth_home_sign_in()}
-            </a>
-            <a className={authLinkClass('outline', 'auth-home-entry-link justify-center')} href="/signup">
-              {m.auth_home_sign_up()}
-            </a>
-            <a className={authLinkClass('outline', 'auth-home-entry-link justify-center')} href="/recovery">
-              {m.auth_home_recovery()}
-            </a>
-          </nav>
-        ) : null}
-
-        <AccountHomeGuide />
+        <AccountHomeGuide locale={locale} />
       </div>
     </AuthPage>
   );

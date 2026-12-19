@@ -92,8 +92,10 @@ export function SubjectLibraryLeaf({
   frame,
   locale,
   session,
+  saveOnly = false,
 }: {
   frame: SubjectFrameData;
+  saveOnly?: boolean;
   locale: string;
   session: ReaderSession;
 }) {
@@ -129,6 +131,7 @@ export function SubjectLibraryLeaf({
   const credential = useRef(session.csrfToken);
   credential.current = session.csrfToken;
   useEffect(() => {
+    lifetime.active = true;
     return () => {
       lifetime.active = false;
     };
@@ -189,6 +192,33 @@ export function SubjectLibraryLeaf({
     publicCollectionsNext: publicPage.current.next,
     ...(publicPage.current.count ? { publicCollectionsCount: publicPage.current.count } : {}),
   };
+  if (saveOnly) {
+    if (!current.entryAvailable || !current.stateOptions?.length || !current.csrfToken) {
+      if (isFetching || !admitted) return <p role="status">{m.save_to_rezics_loading()}</p>;
+      return (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert">{m.save_to_rezics_unavailable()}</p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              if (isCurrent()) void refetch();
+            }}
+          >
+            {m.library_follow_retry()}
+          </Button>
+        </div>
+      );
+    }
+    return (
+      <SubjectLibrarySlot
+        presentation="save"
+        subject={{ id: frame.id, type: frame.type, label: frame.title.text }}
+        locale={locale}
+        data={current}
+      />
+    );
+  }
   return (
     <div className="min-h-9">
       <SubjectLibrarySlot

@@ -450,6 +450,44 @@ Keep account, operator, credential, client and grant distinct. The website and i
 consent within their registered ceilings. Each Launcher session needs explicit approval. Third-party clients
 require explicit consent and can be revoked. A client or signed-in identity confers no resource grant.
 
+### Sign in with REZICS
+
+From the [Account home](../apps/auth/README.md#account-home) open Security to check credentials, sessions,
+devices and connected applications. [Recent security activity](../apps/auth/README.md#recent-security-activity)
+shows up to 20 recent successful events without collecting additional device identifiers. Home signals
+new security activity until the person marks that exact history reviewed. Reviewing events never authorizes
+the underlying actions or changes access. Profile, privacy choices, personal export and the account directory
+remain with Web. Developer console is a separate destination for creating and managing apps.
+
+An **app** is a developer product with a stable ID and one or more registered **clients**. Each client
+identifies one platform and exact callback. Its owner can test it, submit it for operator review or retire
+it. Testing and submitted clients accept only their owner. Publishing one HTTPS client opens only that
+client. The shared name is a publisher label. A name, a catalogue entry or a link to a Subject never
+establishes control of a publisher or a callback. Owners must register public service endpoints and
+labels only. No third-party contact or personal data belongs in either field.
+
+For publication, supply a public homepage, privacy policy and support page on the exact HTTPS callback
+origin. [Operator review](../services/auth/review-apps.md) checks control and the complete submission. A
+rejected client returns to testing with a reason. Only a fresh submission can then be approved. Published
+clients show the reviewed links during sign-in. Suspension permanently retires that client.
+
+The public [app directory](../apps/auth/README.md#app-directory) is opt-in for each published client.
+Opening a service homepage grants no permissions. Unlisting one client leaves sign-in and existing connections
+intact. The app remains visible if another eligible client is still listed.
+
+A person can use REZICS to sign in to a service that uses no other REZICS product. A separate review shows
+the account, app, callback, test status and existing access. On approval the service receives a pairwise
+subject shared across clients of that app. It receives no REZICS account ID, email, public profile,
+membership, Library data or authority to speak as the person. Changing the selected account requires
+another review. Removing one Connect client invalidates its outstanding code and UserInfo capability.
+This identity-only consent never issues a Kernel bearer or changes the authentication floor. Other
+account-wide reductions keep the barrier rules below. [Protocol and review](../services/auth/README.md#developer-clients-and-sign-in-with-rezics)
+
+Public identity, personal data access, installation into an organization or Realm and autonomous operation
+are independent decisions. The developer client does not create an automated account. Future data products
+must admit explicit actions, exact resources, duration and revocation before their permissions appear in
+a review. No automatic conversion of a sign-in into a data grant is permitted.
+
 ### Launcher device authorization
 
 The desktop Launcher and headless CLI share the public first-party client `rezics-launcher`. A trusted operator
@@ -490,7 +528,7 @@ differences remain explicit gaps. Website-only `media:complete` is not importer 
 requests stay proposal-only; explicit local review acceptance and adoption are separate exact-intent native commands.
 
 Consent means current consent. Issuance requires a registered ready client and readable current consent. Every
-account-wide reduction of consent or client rights is Access-first: prevent new issuance, fence each live credential owner and
+account-wide reduction of API consent or API client rights is Access-first: prevent new issuance, fence each live credential owner and
 advance its floor before the reducing Auth write. Deleted owners need no new barrier. Automated consent can be
 widened only by an approved operator opening for its exact client/scopes; consent endpoints and an operator-opened
 session may reduce it. Barrier completion clears only its own fence, and fresh sign-in while fenced is refused.
@@ -772,8 +810,10 @@ batches, then commit before maintenance. Production preference SQL and cost boun
 There is no email delivery or backfill. Web and Performance own Settings/account-page presentation; Content owns
 notice delivery. Consumers do not own native preference policy or infer success from an ambiguous response.
 Settings verification keeps original-command retry only while the command is uncertain without a matching receipt.
-Portability launches through the published privacy contact. Auth's public `/privacy-contact` page links to the same configured
-contact as deletion review and is available before or after account deletion. Self-service account export, block/mute
+[Download my data](../apps/web/src/settings/README.md#download-my-data) offers selected profile, preference
+and watch data plus the separate private Library and Collections archive. For remaining categories and
+after deletion use the published privacy contact. Auth's public `/privacy-contact` page links to the same configured
+contact as deletion review and is available before or after account deletion. A complete cross-product archive, account block/mute
 and expiry policy are outside these account interfaces.
 
 Auth is the configured OIDC issuer at `auth.rezics.com`; signing keys and its database credentials stay out of
@@ -789,8 +829,9 @@ Approved account operations use the actual same-host Auth assembly: start `creat
 with their deduplicated union as its ceiling. Login stays scope-empty; website scopes are not unioned into it.
 Operation key/body, initiating account and normal confirmation survive step-up and are bound to fresh approval.
 The [Accounts/Auth report](research/accounts-design-accounts-auth-deletion.md) distinguishes this implemented
-assembly from missing production page triggers and general management UI. Additional management clients,
-owned-client inventory and credential-control methods require their own concrete adopted transport; native
+assembly from missing production page triggers and general management UI. The authenticated [client inventory](../services/auth/README.md#security-and-deletion-preflight-inventory)
+and [developer console](../apps/auth/developers.md) have dedicated transports. Other operations require their
+own concrete adopted transport. Native
 methods, descriptors or proposed ports are not callable page APIs. Comparative password, confirmation,
 controller-review and security-notification recommendations do not change their existing policy here.
 

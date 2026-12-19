@@ -3,8 +3,9 @@
 For the complete loopback stack, generated keys, persona and reset command, see
 [Local development stack](../../docs/development/local-stack.md). Run `task dev:infra` then `task dev` from the repository root.
 
-Auth is a TanStack Start app on Cloudflare Workers. Its page frame is served at unprefixed paths including /login,
-/signup, /consent, /device, /recovery, /privacy-contact, /security and /step-up. Each page contains the REZICS
+Auth is a TanStack Start app on Cloudflare Workers. Its page frame is served at unprefixed paths including /,
+/login, /signup, /consent, /device, /recovery, /privacy-contact, /security, /developers, /apps, /activity, /connect/authorize and
+/step-up. Each page contains the REZICS
 brand header and a localized heading.
 Paraglide supplies the eight launch locales.
 
@@ -139,20 +140,24 @@ actual browser-storage unavailability follows the existing mounted memory fallba
 
 ## Account home
 
-The Auth brand and `/` open the localized account home. It uses one existing private `POST /account-identity` read to
-show only the current own account, with a missing email left missing. Signed-out, refused and unavailable reads stay
-distinct; unavailable has an explicit Retry and sign-in/recovery exits without assuming the visitor is signed out.
-The technical account ID is behind a disclosure; email and ID are display-only and establish no permissions, human
-kind or operator status. Public task groups remain usable in every read state. Destructive deletion has a distinct
-review entry with consequence guidance, never a submit control.
+The Auth brand and `/` open REZICS Account. The identity panel sits beside task groups on desktop and stacks
+above them on a narrow screen. One private `POST /account-identity` supplies the current account's email when
+present and its ID behind a disclosure. Neither establishes permissions, human kind or operator status. A signed-in
+visitor can switch accounts through the existing sign-in chooser. Signed-out, refused and unavailable reads stay
+distinct. The unavailable state offers Retry, sign-in and recovery without assuming sign-out.
 
-Security, handle rename, personal deletion, organization creation and automated-account creation use ordinary links
-to the installed zero-selector review pages. Destination-native advice determines current action availability and
-authentication requirements. Home availability is unknown; even a successful private identity read grants nothing.
-Creation keeps the native forms, deliberate review, continuation markers and Stay/Leave protections with their owners.
+Task groups stay available in every read state. Links open [Security](#security) at the requested section,
+`/device` for a device code, the [developer console](developers.md), handle rename, privacy contact and
+organization or automated-account creation. Account deletion has a separate review link with a permanence
+warning. The destination checks current sign-in and permission requirements before any change.
 
-Home groups personal actions, including a single Security link, beside account creation. A disclosure below the
-links explains how to prepare for tasks that require a specific account. There is no local account directory.
+The website owns profile editing, account settings, data downloads and the account directory. Home builds links
+to `/{locale}/settings#profile`, `/{locale}/settings#account` and `/{locale}/accounts` using the interface locale
+and the deployment's validated `PUBLIC_ORIGIN` (default `https://rezics.com`). Invalid origin configuration omits
+these links. The website resolves its own session. No account identifier or email travels in the link.
+An in-app alert links to [recent security activity](#recent-security-activity) when there is unreviewed
+activity. No event details appear on Home. Session types without interactive access receive no alert data.
+The disclosure below the groups explains how to start a task that requires a selected account.
 
 Membership needs an exact organization selection; organization deletion needs its exact ID. Operator transfer needs
 the exact actor/source/destination request and destination acceptance before source submission. Session opening needs
@@ -161,9 +166,9 @@ selectors, guessing public-profile targets or preparing drafts. Native authentic
 checks remain on their owning flows. An uncertain result is never presented as deletion or cleanup completion.
 
 Whole-call home cost: rendering, task navigation and language changes make zero home requests. Mount, explicit Retry
-or persisted `pageshow` makes one `POST /account-identity` with `{}`. The shared `privateAuthRead` races a single
+or persisted `pageshow` makes one `POST /account-identity` with `{activity:true}`. The shared `privateAuthRead` races a single
 five-second deadline through headers and body even if transport ignores abort; timeout becomes unavailable with Retry.
-The receiver bounds the successful DTO to the native contract's 1,578 UTF-8 bytes before parsing and passes that same
+The receiver bounds the successful DTO to the native contract's 1,597 UTF-8 bytes before parsing and passes that same
 effective read signal through body consumption.
 `pagehide` synchronously clears private data and aborts the old generation; source replacement makes one fresh read.
 Late results cannot restore identity or focus. There is no polling, automatic retry, inventory fan-out, command prepare,
@@ -602,12 +607,55 @@ use native C-independent budgets, while inventory and session retain the same tr
 its native 16,384-byte allowance, five-second full-call bound and request count: zero extra requests. Browser
 parsing/migration and native journey qualification remain separate work.
 
+## App directory
+
+The Account home and [developer console](developers.md) link to `/apps`. Anyone can browse reviewed
+[Sign in with REZICS](../../docs/accounts.md#sign-in-with-rezics) apps that opted into publication. Read
+one page of up to 20 public apps at a time from `GET /connect/apps`. Follow the returned cursor even
+if no publisher on this page is eligible. No account or consent read is needed. Each app appears once,
+with a representative platform, the service origin, homepage, privacy policy and support. External links
+send no referrer. A visit leaves account permissions unchanged. Personal connections remain in Security.
+
+## Recent security activity
+
+Account and Security open `/activity`. An interactive human session can see up to 20 recent events
+for their signed-in account grouped by local day. Follow the links to check devices and connections,
+change a password or open recovery. No entry makes a risk or device-identity claim. Sign-in can return
+to the fixed activity page. One private `POST /security-activity` with an empty object on entry, manual
+refresh or persisted return waits at most five seconds for a complete 4 KiB response. Leaving retires
+private rows and in-flight callbacks. Malformed or unavailable history never renders as no activity.
+
+Only **Mark reviewed** sends a private `POST /security-activity/review` for the exact account and revision.
+Looking at the page never clears the alert. A changed account or event history requires another read. A lost
+response may mean the review was recorded. Reload to see the current state. Marking a history reviewed
+leaves the events available and has no effect on sessions, app connections or credentials.
+
 ## Security
 
-The security page has Password, Passkeys, Sessions and Organizations sections, followed by Delete account, in a
-content column up to 42rem wide. Organizations links to `/organizations/new`; Delete account explains the result and
-links to `/account/delete` with a destructive outline control. It reads the
-current viewer, validated session/passkey inventories and per-target action advice from one native `GET /security-page`, through the existing private BFF. One separate native `GET /registration-page` supplies password length limits. The view makes no kernel reads. A password change uses three Auth calls.
+Security opens with the current identity and a checkup. The checkup shows session and passkey counts only for
+complete, available inventories outside an active operation. It distinguishes an empty passkey list from a
+partial or unavailable list. It makes no claim about account safety or the outcome of a previous request.
+The sign-in, device and access links focus the selected section after the initial private read. A fragment
+selects no account, client, credential or action. Moving within the page preserves drafts. Refresh and
+cached return do not repeat the initial focus jump.
+
+| Destination               | Task                                                        |
+| ------------------------- | ----------------------------------------------------------- |
+| `/security#checkup`       | Review sign-in methods, sessions and app access             |
+| `/security#email`         | Change sign-in and recovery email                           |
+| `/security#password`      | Add or change a password                                    |
+| `/security#authenticator` | Manage a phone authenticator and backup codes               |
+| `/security#passkeys`      | Review, add, rename or remove passkeys                      |
+| `/security#devices`       | Review signed-in devices, Launcher permissions and sessions |
+| `/security#connections`   | Review or remove access granted to applications             |
+| `/security#applications`  | Inspect owned applications and open the developer console   |
+
+The page also links to `/organizations/new` and the destructive review at `/account/delete`.
+One private BFF read of `GET /security-page` supplies the viewer, inventories and action advice. One
+`GET /registration-page` supplies password limits. The ready view also reads the identity, authenticator
+status and first pages of owned and connected applications. The checkup and section navigation add zero
+requests. An unavailable authenticator shows no factor state and offers an explicit Retry of the existing
+`POST /authenticator/status` for the same account and session. The view makes no kernel reads.
 
 Decision: exact-target removal reuses the admitted account-session reader and trusted
 `AUTH_SECURITY_SCOPE_CONFIGURATION`; only a complete endpoint-specific native envelope settles a command.
@@ -706,6 +754,7 @@ account, return requires fresh explicit readback and confirmation; a different a
 reads offer Reload, ended sessions offer sign-in, and return never replays a credential or consent command.
 
 Owned applications use the existing bounded native clients inventory, independently of granted consents.
+The owned-app section links to `/developers` outside the deletion preflight.
 Each row shows its exact client identifier, admitted public name or localized unnamed fallback, and native
 enabled/disabled state. Local details show all returned configured scope tokens with the existing permission
 presentation, including unknown-token wording. These capabilities and ownership are not consent to act as the
@@ -740,6 +789,12 @@ at the bound, and clear history on an accepted explicit first-page restart or li
 The selected application's permission list becomes the review. Each exact scope appears once under retained
 or removed permissions. Keep the application identity and status in place, then return focus to the review
 action after cancellation. Announce the page count and keep the visible empty state and paging controls.
+
+For a sign-in-only app in the reserved developer client namespace, explain that the application can identify the
+person at sign-in and cannot act on their behalf. Removal leaves the current sessions intact. An acknowledged
+removal reloads exactly one `/consents` page at the accepted cursor and keeps its navigation history. The existing
+acknowledgement remains separate from the new observation. A signed-out read still clears private presentation.
+Other clients retain their session-ending removal confirmation, including ordinary clients with only `openid`.
 
 Connected-application reviews use one page-local controller and acquire the same write boundary until cancellation or a determinate result. Nonempty reductions carry the exact reviewed grant set to the native writer, which rechecks it under the consent lock before publishing a reduction barrier. If it changed, the page refreshes the current permissions and requires a new explicit decision; it never changes the reduction into Allow or resubmits. Explicit remove-all retains its existing meaning, pending reductions keep their ceiling, and uncertain reductions keep all security writes blocked without replay. Independent owned-client navigation remains available and consent navigation cannot discard a review.
 
@@ -799,18 +854,20 @@ read. It offers sign-in and account recovery; a fresh password form appears only
 an earlier unknown result and a current allowed Security review. Exact retry is unavailable after the original
 attempt is retired. Review current Security performs no command: it reuses the existing Security page and
 password-requirements reads (two Auth reads), current account-identity read, and one bounded first page each for
-clients and consents (five reads total). It performs no inventory scan or per-row authority reads. The existing single
-Stay/Leave decision remains the only departure choice.
+clients and consents, plus authenticator status (six reads total). It performs no inventory scan or per-row
+authority reads. The existing single Stay/Leave decision remains the only departure choice.
 
 Mounted return history keeps only the most advanced interrupted phase and whether an apply receipt was observed; read Retry preserves that history, while fresh work requires explicit acknowledgement and current native advice.
 
-Sessions are a list of outlined items spaced by the list's gap, with no separators between them. A local browser and system map formats recognized user agents as a device;
-unrecognized values show a localized unknown-device label, and user agents are never sent elsewhere. The muted
+Session rows use the shared item list. A local browser and system map formats recognized user agents as a device.
+Unrecognized values show a localized unknown-device label, and user agents are never sent elsewhere. The muted
 description contains the app name and signed-in and expiry dates formatted for the page locale and time zone. A
 response `client_display_name` is used when present; `login` maps to the localized REZICS account name,
 `rezics-website` maps to REZICS, and other client ids remain muted monospace. The current session appears first and is
 marked This device. Each row offers Sign out with an accessible name containing its device. Signing out asks for
-confirmation. An accepted response for another session leaves the row until an explicit current inventory read; an accepted current-session revocation clears private page data and requires sign-in.
+confirmation. An accepted response for another session triggers a current inventory read. If passkeys are
+unavailable in that response, both the checkup and the list drop the earlier observation. An accepted
+current-session revocation clears private page data and requires sign-in.
 
 Named Launcher rows use the optional `device` projection with only `name` and `scopes`. Display the supplied
 name as isolated text and keep the registered application, dates and exact target separate. The expandable list
@@ -1519,7 +1576,7 @@ without republishing their former choice. Pending local selections are discarded
 The mounted registration form keeps its challenge language so changing shell presentation does not retire a
 Turnstile generation or its token. A new form uses the current interface language.
 
-When AUTH_ORIGIN is set during development, every path outside the six pages and /auth-assets/ is sent to that
+When AUTH_ORIGIN is set during development, every path outside the page routes and /auth-assets/ is sent to that
 origin with its method, path, query, headers and streamed body. Redirects are returned without following them; Auth's
 response headers and body pass through unchanged.
 
@@ -1528,7 +1585,8 @@ X-Frame-Options: DENY.
 
 ## Production routes
 
-The Worker is attached to auth.rezics.com for `/`, `/login`, `/signup`, `/consent`, `/recovery`, `/privacy-contact`,
+The Worker is attached to auth.rezics.com for `/`, `/login`, `/signup`, `/consent`, `/device`, `/developers`, `/apps`, `/activity`,
+`/connect/authorize`, `/recovery`, `/privacy-contact`,
 `/security`, `/step-up`, `/account/delete`, `/account/rename`, `/organizations/new`, `/automated/new`, `/automated/open`,
 `/organizations/delete`, `/organizations/members`, `/operators/transfer` and the `/auth-assets/*` static asset
 prefix. Auth's own issuer endpoints stay on that host without passing through this Worker. Production does not set
@@ -1546,7 +1604,7 @@ submission. Recovery and step-up each make one Auth request per submit. Successf
 ### Account home
 
 - **Touches:** one same-origin `POST /account-identity` on entry, explicit Retry or BFCache return; one five-second deadline through body validation, even if transport ignores abort
-- **Bound:** 1 Auth read per entry or renewal, 0 kernel reads and 0 mutations; no inventory reads
+- **Bound:** 1 Auth request per entry or renewal, including at most one indexed alert flag lookup and no event list or mutations
 - **Growth check:** `tests/account-home.test.tsx`: separate viewers and each explicit renewal own one independent read
 
 ### Passkey sign-in
@@ -1594,7 +1652,7 @@ submission. Recovery and step-up each make one Auth request per submit. Successf
 
 ## Security headers
 
-GET and HEAD responses for the six page paths use a fresh 16-byte cryptographic nonce per response. TanStack Start
+GET and HEAD responses for page paths use a fresh 16-byte cryptographic nonce per response. TanStack Start
 passes it to its scripts through the router's `ssr.nonce`; Vite's development scripts and styles use its CSP nonce
 marker. The policy trusts nonced scripts with `strict-dynamic`, allows Turnstile scripts and frames at
 `https://challenges.cloudflare.com`, and limits styles to this origin and the nonce. Style attributes are allowed.

@@ -59,6 +59,11 @@ export {
   readShelfTypesCurrent,
 };
 
+export async function loadSettingsLibraryExport() {
+  const { SettingsLibraryExport } = await import('./private-export/page');
+  return { default: SettingsLibraryExport };
+}
+
 export function createShelfTypeWindowNavigation() {
   return new ShelfTypeWindowNavigation();
 }

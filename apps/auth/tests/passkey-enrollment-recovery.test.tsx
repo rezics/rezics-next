@@ -159,7 +159,7 @@ test('an empty possibly truncated review stays unverified until the person finis
   await flush(() => Promise.resolve());
   expect(host.textContent).toContain(m.auth_security_inventory_truncated());
   expect(host.textContent).toContain(m.auth_security_passkey_registration_reviewed());
-  expect(host.textContent).toContain(m.auth_security_passkeys_empty());
+  expect(host.textContent).not.toContain(m.auth_security_passkeys_empty());
   expect(host.textContent).not.toContain(m.auth_security_passkey_history_acknowledged());
   expect(button(host, m.auth_security_passkey_registration_continue())).toBeDefined();
   expect(requests.filter(({ path }) => path === '/passkeys/register')).toHaveLength(1);

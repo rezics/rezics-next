@@ -532,6 +532,11 @@ export interface AuthService {
         | { boundedCleanup: true; barrier: InvalidationReceipt }
         | { original: NativeSessionRevocationBinding; deadline: number },
     ): Promise<void>;
+    developerReviewQueue(after?: string): Promise<{
+      apps: import('./developer-apps.ts').ReviewClient[];
+      next: string | null;
+    }>;
+    reviewDeveloperApp(input: import('./developer-apps.ts').AppReview): Promise<void>;
     registerWebsiteClient(input: WebsiteClientRegistration): Promise<void>;
     registerClient(input: {
       clientId: string;

@@ -113,7 +113,8 @@ pending until the workflow has the evidence described below. The status read gra
    regardless of account. The relay commits rows before advancing the checkpoint; `workflow_until` is recorded after
    that frontier passes. Rows opened later do not hold the erasure. Done and resolved rows remain.
 8. **First scope.** A coordinator plus each owner's cleanup uses the existing PostgreSQL, DBOS, OpenSearch and R2
-   APIs. Account restore, a legal-hold engine, self-service export, a separate deletion service and per-account
+   APIs. [Selected personal exports](../apps/web/src/settings/README.md#download-my-data) require a live account.
+   Account restore, a legal-hold engine, a separate deletion service and per-account
    encryption are not built.
 
 Each owner documents in its README which records it soft-deletes, how restore works, and its purge job's bound.

@@ -37,7 +37,17 @@ const unavailableIdentity: AccountIdentitySource = async () => ({ kind: 'unavail
 export const Owner = {
   render: () => (
     <AuthStory>
-      <SecurityPage identitySource={identitySource} initial={initial} inventorySource={populatedInventory} />
+      <SecurityPage
+        identitySource={identitySource}
+        initial={otherSessionsInitial}
+        inventorySource={populatedInventory}
+        securitySource={{
+          authenticator: authenticatorSetup,
+          emailChange: async ({ action }) => (action === 'status' ? { kind: 'idle' } : { kind: 'unknown' }),
+          read: async () => ({ kind: 'unavailable' }),
+          act: async () => ({ kind: 'unknown' }),
+        }}
+      />
     </AuthStory>
   ),
 };
@@ -73,8 +83,31 @@ export const Empty = {
     <AuthStory>
       <SecurityPage
         identitySource={identitySource}
-        initial={{ ...initial, sessions: [], passkeys: { kind: 'ready', passkeys: [] } }}
+        initial={{
+          ...initial,
+          passkeys: { kind: 'ready', passkeys: [] },
+          page: { ...initial.page!, passkeys: { kind: 'ready', limit: 32, truncated: false, rows: [] } },
+        }}
         inventorySource={emptyInventory}
+      />
+    </AuthStory>
+  ),
+};
+export const IncompleteCheckup = {
+  render: () => (
+    <AuthStory>
+      <SecurityPage
+        identitySource={identitySource}
+        initial={{
+          ...otherSessionsInitial,
+          page: {
+            ...otherSessionsInitial.page,
+            sessions: { ...otherSessionsInitial.page.sessions, truncated: true },
+            passkeys: { kind: 'unavailable' },
+          },
+          passkeys: { kind: 'failure', message: m.auth_security_passkeys_failed() },
+        }}
+        inventorySource={populatedInventory}
       />
     </AuthStory>
   ),

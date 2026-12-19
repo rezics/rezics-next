@@ -291,6 +291,78 @@ test('an unknown hydration session cannot mount a prepared account preference fo
   }
 });
 
+function accountSession(session: { credential: () => Promise<unknown>; signedIn?: () => Promise<unknown> }) {
+  return {
+    SITE_ORIGINS: 'https://site.example.test',
+    AUTH_ISSUER: 'https://auth.example.test',
+    API_RESOURCE: 'https://api.rezics.test',
+    WEBSITE_SCOPES: 'openid account:read',
+    WEBSITE_CLIENT_ID: 'settings-viewer',
+    WEBSITE_CLIENT_KEY: 'unused-by-this-read',
+    SESSIONS: { idFromName: (name: string) => name, get: () => session },
+  } as unknown as Partial<SessionEnv>;
+}
+
+test('the account file contains only selected owner values and is withheld after session replacement', async () => {
+  mock.module('cloudflare:workers', () => ({ env: {} }));
+  const { loadAccountExport } = await import('../src/settings/account-export-data');
+  const { default: preferences } = await import('../src/kernel/recorded/settings-preferences.json');
+  const csrfToken = newCsrfToken();
+  const accountId = 'immutable-account';
+  const credential = { status: 'active', subject: accountId, accessToken: 'private-viewer-token', csrfToken };
+  let current = { signedIn: true, subject: accountId, csrfToken };
+  const env = accountSession({ credential: async () => credential, signedIn: async () => current });
+  const paths: string[] = [];
+  const request = () =>
+    new Request('https://site.example.test/en/settings', {
+      method: 'POST',
+      headers: {
+        cookie: `__Host-rezics_session=${'a'.repeat(43)}`,
+        origin: 'https://site.example.test',
+        'X-CSRF-Token': csrfToken,
+      },
+    });
+  const read = (expected: string) =>
+    loadAccountExport(request(), env, { accountId: expected, categories: ['preferences'] }, (authorization) =>
+      createKernelClient('https://kernel.example.test', {
+        headers: { authorization },
+        fetch: (async (input, init) => {
+          const call = new Request(input, init);
+          paths.push(new URL(call.url).pathname);
+          expect(call.headers.get('authorization')).toBe('Bearer private-viewer-token');
+          return Response.json({ ...preferences, accessToken: credential.accessToken, csrfToken });
+        }) as typeof fetch,
+      }),
+    );
+  expect(await read('another-account')).toEqual({ state: 'denied' });
+  expect(paths).toEqual([]);
+  const result = await read(accountId);
+  if (result.state !== 'ready') throw new Error('Missing account file');
+  expect(JSON.parse(result.json)).toEqual({
+    format: 'rezics-account',
+    version: 1,
+    accountId,
+    exportedAt: expect.any(String),
+    privacy: 'private',
+    fullExport: false,
+    categories: ['preferences'],
+    data: {
+      preferences: {
+        version: preferences.version,
+        spoilerLevel: preferences.spoilerLevel,
+        suitability: preferences.suitability,
+        shelf: preferences.shelf,
+        editor: preferences.editor,
+        sidebar: preferences.sidebar,
+        notifications: preferences.notifications,
+      },
+    },
+  });
+  expect(paths).toEqual(['/v1/accounts/immutable-account/preferences']);
+  current = { ...current, csrfToken: newCsrfToken() };
+  expect(await read(accountId)).toEqual({ state: 'denied' });
+});
+
 test('the prepared preference loader carries only an established native account identity, including failures', async () => {
   let sessionUnavailable = false;
   let preferencesUnavailable = false;
@@ -304,27 +376,12 @@ test('the prepared preference loader carries only an established native account 
       return Response.json({ spoilerLevel: 1, suitability: 'blur', version: 7 });
     }) as typeof fetch,
   });
-  const env = {
-    AUTH_ISSUER: 'https://auth.example.test',
-    API_RESOURCE: 'https://api.rezics.test',
-    WEBSITE_SCOPES: 'openid account:read',
-    WEBSITE_CLIENT_ID: 'settings-viewer',
-    WEBSITE_CLIENT_KEY: 'unused-by-this-read',
-    SESSIONS: {
-      idFromName: (name: string) => name,
-      get: () => ({
-        async credential() {
-          if (sessionUnavailable) throw new Error('Session unavailable');
-          return {
-            status: 'active',
-            subject: 'immutable-account',
-            accessToken: 'current-viewer',
-            csrfToken: 'current',
-          };
-        },
-      }),
+  const env = accountSession({
+    async credential() {
+      if (sessionUnavailable) throw new Error('Session unavailable');
+      return { status: 'active', subject: 'immutable-account', accessToken: 'current-viewer', csrfToken: 'current' };
     },
-  } as unknown as Partial<SessionEnv>;
+  });
   const request = () =>
     new Request('https://site.example.test/en/settings', {
       headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },

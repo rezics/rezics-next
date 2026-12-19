@@ -1,0 +1,25 @@
+.auth-card:has(.developer-console) {
+  width: min(100%, 72rem);
+}
+
+.developer-workspace {
+  display: grid;
+  align-items: start;
+  gap: 2rem;
+  margin-block-start: 1.5rem;
+}
+
+.developer-console code {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 60rem) {
+  .developer-workspace {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+  }
+
+  .developer-guide-link {
+    display: none;
+  }
+}

@@ -11,6 +11,7 @@ import { useLayoutEffect, useRef, useState, type FormEvent, type MutableRefObjec
 import { flushSync } from 'react-dom';
 import { m } from './paraglide/messages.js';
 import { SecurityDeviceGrant } from './security-device-grant';
+import { SecurityCheckup, useSecurityEntry } from './security-checkup';
 import { SecurityDepartureDialog } from './security-departure-dialog';
 import { AuthPage } from './frame';
 import { useAccountIdentity, type AccountIdentitySource } from './account-identity';
@@ -157,7 +158,8 @@ export function SecurityPage(props: SecurityPageProps = {}) {
 function RoutedSecurityPage(props: SecurityPageProps) {
   const departure = useRef<DepartureState>({ protected: false, allow: false });
   const blocker = useBlocker({
-    shouldBlockFn: () => departure.current.protected && !departure.current.allow,
+    shouldBlockFn: ({ current, next }) =>
+      departure.current.protected && !departure.current.allow && current.pathname !== next.pathname,
     enableBeforeUnload: () => departure.current.protected && !departure.current.allow,
     withResolver: true,
   }) as DepartureBlocker;
@@ -202,6 +204,7 @@ function SecurityPageView({
   blocker,
 }: SecurityPageProps & { departure?: MutableRefObject<DepartureState>; blocker?: DepartureBlocker }) {
   const [loadState, setLoadState] = useState<LoadState>('loading');
+  useSecurityEntry(loadState === 'ready');
   const [accountId, setAccountId] = useState('');
   const [page, setPage] = useState<SecurityPageEnvelope | null>(null);
   const [sessions, setSessions] = useState<SecuritySession[]>([]);
@@ -684,6 +687,18 @@ function SecurityPageView({
     blocker.proceed();
   }
 
+  function replaceInventory(current: SecurityPageEnvelope) {
+    setPage(current);
+    setSessions(current.sessions.kind === 'ready' ? current.sessions.rows : []);
+    if (current.passkeys.kind === 'ready') {
+      setPasskeys(current.passkeys.rows);
+      setPasskeysLoad({ kind: 'ready', passkeys: current.passkeys.rows });
+    } else {
+      setPasskeys([]);
+      setPasskeysLoad({ kind: 'failure', message: m.auth_security_passkeys_failed() });
+    }
+  }
+
   async function recoverTarget() {
     const held = activeOperation.current;
     if (held?.kind !== 'recovery' || held.reading) return;
@@ -708,9 +723,11 @@ function SecurityPageView({
       return;
     }
     setSessionError('');
-    if (result.page) setPage(result.page);
-    setSessions(result.sessions);
-    if (result.passkeys) setPasskeys(result.passkeys);
+    if (result.page) replaceInventory(result.page);
+    else {
+      setSessions(result.sessions);
+      if (result.passkeys) setPasskeys(result.passkeys);
+    }
     if (result.presence === 'absent') {
       returnTargetFocus.current = target.kind;
       updateOperation(null);
@@ -924,15 +941,7 @@ function SecurityPageView({
       return;
     }
     adviceGeneration.current++;
-    setPage(current);
-    setSessions(current.sessions.rows);
-    if (current.passkeys.kind === 'ready') {
-      setPasskeys(current.passkeys.rows);
-      setPasskeysLoad({ kind: 'ready', passkeys: current.passkeys.rows });
-    } else {
-      setPasskeys([]);
-      setPasskeysLoad({ kind: 'failure', message: m.auth_security_passkeys_failed() });
-    }
+    replaceInventory(current);
     if (held.outcome === 'unknown')
       setSessionNotice(
         !current.sessions.truncated && current.sessions.rows.every((session) => session.current)
@@ -1428,6 +1437,8 @@ function SecurityPageView({
     operation.target.kind === kind &&
     operation.target.id === id;
   const orderedSessions = [...sessions].sort((left, right) => Number(right.current) - Number(left.current));
+  const showEmail = !initial || Boolean(securitySource?.emailChange);
+  const showAuthenticator = !initial || Boolean(securitySource?.authenticator);
 
   return (
     <>
@@ -1514,7 +1525,17 @@ function SecurityPageView({
                 finish={finishRegistrationReview}
               />
               {passkeyError ? <ErrorAlert>{passkeyError}</ErrorAlert> : null}
-              {page && (!initial || securitySource?.emailChange) ? (
+              {page ? (
+                <SecurityCheckup
+                  page={page}
+                  reviewing={operationBlocked}
+                  email={showEmail}
+                  password={showPasswordForm}
+                  authenticator={showAuthenticator}
+                  passkeys={passkeysLoad.kind !== 'hidden'}
+                />
+              ) : null}
+              {page && showEmail ? (
                 <SecurityEmailChangeView
                   key={`email-change:${renderGeneration}:${page.viewer.account_id}:${page.viewer.session_id}`}
                   target={{ accountId: page.viewer.account_id, sessionId: page.viewer.session_id }}
@@ -1552,7 +1573,7 @@ function SecurityPageView({
                 />
               ) : null}
 
-              {page && (!initial || securitySource?.authenticator) ? (
+              {page && showAuthenticator ? (
                 <SecurityAuthenticatorView
                   key={`authenticator:${renderGeneration}:${page.viewer.account_id}:${page.viewer.session_id}`}
                   target={{ accountId: page.viewer.account_id, sessionId: page.viewer.session_id }}
@@ -1568,7 +1589,7 @@ function SecurityPageView({
               ) : null}
 
               {passkeysLoad.kind === 'hidden' ? null : (
-                <section aria-labelledby="security-passkeys-heading">
+                <section id="passkeys" tabIndex={-1} aria-labelledby="security-passkeys-heading">
                   <h2 id="security-passkeys-heading" tabIndex={-1}>
                     {m.auth_security_passkeys_heading()}
                   </h2>
@@ -1655,9 +1676,10 @@ function SecurityPageView({
                             </Item>
                           ))}
                         </ItemGroup>
-                      ) : (
+                      ) : (page?.passkeys.kind === 'ready' && !page.passkeys.truncated) ||
+                        (registrationRecovery?.phase === 'reviewed' && !registrationRecovery.truncated) ? (
                         <p>{m.auth_security_passkeys_empty()}</p>
-                      )}
+                      ) : null}
                       {page?.passkeys.kind === 'ready' && page.passkeys.truncated ? (
                         <p>{m.auth_security_inventory_truncated()}</p>
                       ) : null}
@@ -1694,7 +1716,7 @@ function SecurityPageView({
                 </section>
               )}
 
-              <section aria-labelledby="security-sessions-heading">
+              <section id="devices" tabIndex={-1} aria-labelledby="security-sessions-heading">
                 <h2 id="security-sessions-heading" tabIndex={-1}>
                   {m.auth_security_sessions_heading()}
                 </h2>

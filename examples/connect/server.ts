@@ -1,0 +1,93 @@
+import * as oidc from 'openid-client';
+
+const origin = 'http://127.0.0.1:4317';
+const redirect_uri = origin + '/return';
+const id = process.env.REZICS_CLIENT_ID;
+if (!id) throw new Error('Set REZICS_CLIENT_ID to the test client shown in the developer console.');
+const issuer = new URL(process.env.REZICS_ISSUER ?? 'https://auth.rezics.com/connect');
+const loopback = issuer.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(issuer.hostname);
+const config = await oidc.discovery(
+  issuer,
+  id,
+  {
+    token_endpoint_auth_method: 'none',
+    id_token_signed_response_alg: 'ES256',
+  },
+  oidc.None(),
+  { execute: [...(loopback ? [oidc.allowInsecureRequests] : []), oidc.enableNonRepudiationChecks] },
+);
+
+type Attempt = { state: string; nonce: string; verifier: string; expires: number };
+const pending = new Map<string, Attempt>();
+function reply(text: string, status = 200, extra: Record<string, string> = {}) {
+  return new Response(text, {
+    status,
+    headers: {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+      ...extra,
+    },
+  });
+}
+
+Bun.serve({
+  hostname: '127.0.0.1',
+  port: 4317,
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.origin !== origin || request.method !== 'GET') return reply('Invalid request.', 400);
+    if (url.pathname === '/')
+      return reply(
+        '<!doctype html><title>Reader</title><h1>Reader</h1><a href="/start">Continue with REZICS</a>',
+        200,
+        { 'Content-Type': 'text/html; charset=utf-8' },
+      );
+    if (url.pathname === '/start') {
+      for (const [key, value] of pending) if (value.expires <= Date.now()) pending.delete(key);
+      if (pending.size >= 64) return reply('Try again later.', 429);
+      const verifier = oidc.randomPKCECodeVerifier();
+      const state = oidc.randomState();
+      const nonce = oidc.randomNonce();
+      const key = crypto.randomUUID();
+      const authorization = oidc.buildAuthorizationUrl(config, {
+        redirect_uri,
+        response_type: 'code',
+        scope: 'openid',
+        state,
+        nonce,
+        code_challenge_method: 'S256',
+        code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
+      });
+      pending.set(key, { state, nonce, verifier, expires: Date.now() + 300_000 });
+      return reply('', 303, {
+        Location: authorization.href,
+        'Set-Cookie': `reader_attempt=${key}; Path=/return; HttpOnly; SameSite=Lax; Max-Age=300`,
+      });
+    }
+    if (url.pathname !== '/return') return reply('Not found.', 404);
+    const key = /(?:^|; )reader_attempt=([a-f0-9-]+)/.exec(request.headers.get('cookie') ?? '')?.[1];
+    const attempt = key && pending.get(key);
+    if (!key || !attempt || Date.now() >= attempt.expires || url.searchParams.get('state') !== attempt.state)
+      return reply('Restart sign-in.', 400);
+    pending.delete(key);
+    const clear = { 'Set-Cookie': 'reader_attempt=; Path=/return; HttpOnly; SameSite=Lax; Max-Age=0' };
+    try {
+      const result = await oidc.authorizationCodeGrant(config, url, {
+        expectedState: attempt.state,
+        expectedNonce: attempt.nonce,
+        pkceCodeVerifier: attempt.verifier,
+        idTokenExpected: true,
+      });
+      const subject = result.claims()?.sub;
+      if (!subject) throw new Error();
+      await oidc.fetchUserInfo(config, result.access_token, subject);
+      // A real app can now open a local session keyed by [issuer.href, subject].
+      return reply('Signed in to Reader with REZICS. You can close this tab.', 200, clear);
+    } catch {
+      return reply('Sign-in was declined or could not be verified. Return to Reader to try again.', 400, clear);
+    }
+  },
+});
+console.log(`Open ${origin}`);

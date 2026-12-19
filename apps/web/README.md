@@ -296,6 +296,7 @@ live ESM TypeBox stubs, so workerd never resolves `typebox/type` as `elysia/dist
 Browser tests wait for `html[data-hydrated]` before interacting with a page.
 Browser tests start the dev server through `tests/support/dev-server.ts`, whose errors name the phase that failed; a test never imports another test file.
 Subject page reads and public collections work without JavaScript; Library writes use JavaScript and stay disabled until the page hydrates.
+Publishers can [add Save to REZICS](save-to-rezics.md) using the public link generator at `/{locale}/save`.
 
 The settings page at `/settings` presents one category at a time using the existing hashes: `reading`, `display`,
 `notifications`, `privacy`, `verification`, `profile`, `public-activity` and `account`. Reading is the default, including

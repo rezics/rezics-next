@@ -1,0 +1,8 @@
+{
+  "name": "rezics-connect-example",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "openid-client": "6.9.1"
+  }
+}

@@ -52,6 +52,36 @@ destination. Payment methods and contribution progress keep their own access che
 [withdrawn proposals](../features/catalogue/README.md#returning-to-a-recovered-proposal) on the same private
 page as the encyclopedia. Settings never loads the author's proposal list.
 
+## Download my data
+
+Open **Settings → Account → Download my data** on your personal account. Choose any combination of
+profile, saved preferences and watches, then choose **Download selected data**. Keep the JSON file private.
+Sign-in details, posts, messages and orders are outside this export. Use the
+[privacy contact](../features/feed/community-feed-layout.tsx) to request other records, including after
+account deletion. Managed accounts do not offer this action.
+
+The account file `rezics-account.json` identifies the account, export time, format `rezics-account`,
+version 1, private audience and `fullExport: false`. Only selected categories appear under `data`.
+
+- `profile` includes the handle, display name, biography, links, avatar reference and public activity choices.
+- `preferences` includes reading, notifications, Library views, editor and sidebar settings confirmed by
+  the current account read. Browser-only preferences and unsaved drafts stay on the device.
+- `watches` covers up to five pages of 20 subscriptions per kind, including empty continuation pages.
+  A concealed target remains null. Each kind has its own `truncated` flag and the page warns if more exist.
+
+One deliberate download sends one private, uncached POST. The server checks the origin, CSRF token and
+expected account against the session. It uses one native read for each selected profile or preferences
+category and at most ten reads for watches, all within one ten-second deadline. It checks the current
+session again before returning any bytes. If a category fails, retry or clear that selection. A failed
+read never produces an apparently empty category. The browser checks the original owner before dispatch
+and delivery. Closing the disclosure, changing sections or replacing the session prevents late delivery.
+The browser offers the file locally without saving the response in a shared cache, URL or browser storage.
+
+**Export Library and Collections as a separate file** opens the existing
+[private Library export](../library/private-export/README.md) in place. This separate action preserves
+the original manifest, native limits and recovery format. It requires current Library export, Library,
+Collection and reading progress access. Opening Settings starts neither export.
+
 ## Browser game save privacy
 
 Under **Settings → Account**, open **Browser game cloud saves** and choose a registered game by name
@@ -510,7 +540,7 @@ stays open, normal navigation still reviews unresolved drafts and never resubmit
 
 ### Cost: Auth-owned safety navigation
 
-- Touches: Settings builds `/security`, `/account/rename` and `/account/delete` only from the trusted issuer origin. It does not read `GET /security-page`, passkeys, sessions or consent, and supplies no account, scope, approval or return target.
+- Touches: Settings builds `/`, `/developers`, `/security`, `/account/rename` and `/account/delete` only from the trusted issuer origin. It does not read `GET /security-page`, passkeys, sessions or consent, and supplies no account, scope, approval or return target.
 - Bound: constant URL construction. Rename availability still requires the current native `account:update` observation plus the configured issuer route.
 - Growth check: Auth `test/growth-pages-reads.test.ts` measures consent and sessions GETs, not these Settings handoff URLs. Native Auth page examined work is not consumed and is unavailable as Settings nested evidence.
 
