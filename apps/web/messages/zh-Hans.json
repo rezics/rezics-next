@@ -1068,6 +1068,8 @@
   "benchmark_tie": "平局",
   "benchmark_title": "基准测试",
   "benchmark_unavailable": "无法加载基准测试数据。",
+  "benchmark_value": "各预算下的最佳表现",
+  "benchmark_value_help": "按成绩来源分别比较，只保留各预算下的最佳成绩。每道题都须有得分，每次运行都须有成本记录。",
   "benchmark_versions": "版本",
   "benchmark_video": "视频",
   "benchmark_vote_recorded": "我的选择",

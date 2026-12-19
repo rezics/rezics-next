@@ -219,3 +219,22 @@ export function benchmarkPrompt(info: Pick<BenchmarkDetail, 'mode' | 'instructio
   const instruction = info.mode === 'judgment' ? judgmentInstruction : info.instruction;
   return instruction ? instruction + '\n\n' + task.input : task.input;
 }
+
+/** The price frontier at a fixed task set. Keep exact ties and compare evidence of the same origin. */
+export function benchmarkPriceFrontier(
+  detail: Pick<BenchmarkDetail, 'taskCount' | 'lowerIsBetter'>,
+  rows: BenchmarkRanking[],
+) {
+  const order = detail.lowerIsBetter ? -1 : 1;
+  const measured = rows.filter((row) => row.tasks === detail.taskCount && row.score !== null && row.costUsd !== null);
+  measured.sort((a, b) => a.costUsd! - b.costUsd! || order * (b.score! - a.score!));
+  const best = new Map<BenchmarkRanking['origin'], BenchmarkRanking>();
+  return measured.filter((row) => {
+    const prior = best.get(row.origin);
+    if (!prior || order * (row.score! - prior.score!) > 0) {
+      best.set(row.origin, row);
+      return true;
+    }
+    return prior.score === row.score && prior.costUsd === row.costUsd;
+  });
+}

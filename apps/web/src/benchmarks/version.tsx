@@ -1,5 +1,11 @@
 import { ExportAnswers } from './conversation';
-import { cohortKey, judgmentInstruction, type BenchmarkDetail, type BenchmarkRun } from '@rezics/document/benchmarks';
+import {
+  benchmarkPriceFrontier,
+  cohortKey,
+  judgmentInstruction,
+  type BenchmarkDetail,
+  type BenchmarkRun,
+} from '@rezics/document/benchmarks';
 import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -39,12 +45,14 @@ function Rankings({ detail }: { detail: BenchmarkDetail }) {
   const [source, filter] = useState('');
   const [cost, capCost] = useState('');
   const [time, capTime] = useState('');
-  const filtered = detail.rankings.filter(
+  const [efficient, setEfficient] = useState(false);
+  const candidates = detail.rankings.filter(
     (item) =>
       (!source || item.origin === source) &&
       (!cost || (item.costUsd !== null && item.costUsd <= Number(cost))) &&
       (!time || (item.durationMs !== null && item.durationMs <= Number(time))),
   );
+  const filtered = efficient ? benchmarkPriceFrontier(detail, candidates) : candidates;
   const ascending = sort === 'durationMs' || sort === 'costUsd' || (sort === 'score' && detail.lowerIsBetter);
   filtered.sort((a, b) => {
     const x = a[sort],
@@ -115,6 +123,22 @@ function Rankings({ detail }: { detail: BenchmarkDetail }) {
             value={time}
             onChange={(e) => capTime(e.currentTarget.value)}
           />
+        </div>
+      )}
+      {(efficient || detail.rankings.some((item) => item.costUsd !== null && item.tasks === detail.taskCount)) && (
+        <div className={row}>
+          <Button
+            size="sm"
+            variant={efficient ? 'default' : 'outline'}
+            aria-pressed={efficient}
+            onClick={() => {
+              setEfficient(!efficient);
+              setPage(0);
+            }}
+          >
+            {m.benchmark_value()}
+          </Button>
+          {efficient && <p className={help}>{m.benchmark_value_help()}</p>}
         </div>
       )}
       {!rankings.length ? (

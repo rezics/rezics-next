@@ -1068,6 +1068,8 @@
   "benchmark_tie": "Empate",
   "benchmark_title": "Evaluaciones",
   "benchmark_unavailable": "No se pudieron cargar los datos de evaluación.",
+  "benchmark_value": "Mejor resultado por presupuesto",
+  "benchmark_value_help": "Muestra los mejores resultados para cada presupuesto y origen. Todas las tareas deben tener una puntuación y cada ejecución debe tener un precio.",
   "benchmark_versions": "Versiones",
   "benchmark_video": "Vídeo",
   "benchmark_vote_recorded": "Tu voto",

@@ -78,6 +78,11 @@ The result estimates that audience's reactions, with no claim that it represents
   pair to the voter. The complete table is available after all of the viewer's decisions.
   A judgment of preference and a prediction of reader ratings measure different things.
 
+Use the price frontier to identify the best available score for each budget. Apply the filters first.
+Compare only complete task sets with cost recorded for every sample. Keep a model when no model of
+the same origin is cheaper at the same score or better for the same or lower cost. Preserve exact ties.
+A missing price makes the cohort cost unknown. Judge charges remain separate.
+
 Keep release, provider, origin and generation settings separate. Compare cost in USD and latency in
 milliseconds per run, and output tokens per elapsed second where known. Repeated runs first contribute
 to a task mean. Each scored task has equal weight. Always read coverage beside a score. For a weighted

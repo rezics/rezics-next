@@ -1068,6 +1068,8 @@
   "benchmark_tie": "引き分け",
   "benchmark_title": "ベンチマーク",
   "benchmark_unavailable": "ベンチマークのデータを読み込めませんでした。",
+  "benchmark_value": "予算別の最高スコア",
+  "benchmark_value_help": "データの出所ごとに、各予算で得られる最高スコアを表示します。全課題のスコアと全実行の費用が必要です。",
   "benchmark_versions": "バージョン",
   "benchmark_video": "動画",
   "benchmark_vote_recorded": "あなたの投票",

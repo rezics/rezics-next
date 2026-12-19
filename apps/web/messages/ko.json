@@ -1068,6 +1068,8 @@
   "benchmark_tie": "무승부",
   "benchmark_title": "벤치마크",
   "benchmark_unavailable": "벤치마크 데이터를 불러올 수 없습니다.",
+  "benchmark_value": "예산별 최고 점수",
+  "benchmark_value_help": "출처별로 각 예산에서 얻을 수 있는 최고 점수를 표시합니다. 모든 과제의 점수와 모든 실행의 비용이 필요합니다.",
   "benchmark_versions": "버전",
   "benchmark_video": "동영상",
   "benchmark_vote_recorded": "내 투표",

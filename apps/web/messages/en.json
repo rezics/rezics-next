@@ -1068,6 +1068,8 @@
   "benchmark_tie": "Tie",
   "benchmark_title": "Benchmarks",
   "benchmark_unavailable": "Could not load benchmark data.",
+  "benchmark_value": "Best value by budget",
+  "benchmark_value_help": "For each evidence source, keep the best scores at each budget. Every task needs a score and every run needs a price.",
   "benchmark_versions": "Versions",
   "benchmark_video": "Video",
   "benchmark_vote_recorded": "Your vote",

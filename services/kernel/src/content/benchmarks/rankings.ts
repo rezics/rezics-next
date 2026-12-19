@@ -44,7 +44,8 @@ export function rankingTable(lower: boolean) {
             tasks: values.filter((s) => s.scores.length).length,
             samples,
             score: average('scores'),
-            costUsd: average('cost'),
+            // A provider missing even one charge cannot look cheaper by omitting it.
+            costUsd: values.reduce((n, value) => n + value.cost.length, 0) === samples ? average('cost') : null,
             durationMs: average('time'),
             tokensPerSecond: average('speed'),
           };

@@ -1,4 +1,4 @@
-import { benchmarkPrompt } from '@rezics/document/benchmarks';
+import { benchmarkPriceFrontier, benchmarkPrompt } from '@rezics/document/benchmarks';
 import { expect, test } from 'bun:test';
 import { postPublicationFixture } from './support/post-publication-fixture.ts';
 import { evaluate, judgmentScore, type Info } from '../../src/content/benchmarks/model.ts';
@@ -39,6 +39,21 @@ test('delayed reader evidence affects scoring but cannot enter the prediction re
     { origin: 'declared', score: 0.5, samples: 3, tasks: 2 },
     { origin: 'platform', score: 0, samples: 1, tasks: 1 },
   ]);
+});
+
+test('price comparisons preserve provider ties, separate sources and reject partial costs', () => {
+  const board = rankingTable(true);
+  const model = { releaseId: crypto.randomUUID(), origin: 'declared' as const };
+  board.add({ ...model, provider: 'Incomplete', costUsd: 0 }, 0, 0);
+  board.add({ ...model, provider: 'Incomplete' }, 0, 0);
+  board.add({ ...model, provider: 'Cheap', costUsd: 1 }, 0, 3);
+  board.add({ ...model, provider: 'Tie', costUsd: 1 }, 0, 3);
+  board.add({ ...model, provider: 'Worse', costUsd: 1 }, 0, 4);
+  board.add({ ...model, provider: 'Better', costUsd: 2 }, 0, 2);
+  board.add({ ...model, provider: 'Verified', costUsd: 3, origin: 'platform' }, 0, 5);
+  const best = benchmarkPriceFrontier({ taskCount: 1, lowerIsBetter: true }, board.results());
+  expect(best.map((row) => row.provider)).toEqual(['Cheap', 'Tie', 'Better', 'Verified']);
+  expect(benchmarkPriceFrontier({ taskCount: 2 }, board.results())).toEqual([]);
 });
 
 test('a blind voter sees no model metadata before choosing, and cannot revise the vote after reveal', async () => {

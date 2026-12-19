@@ -1068,6 +1068,8 @@
   "benchmark_tie": "平手",
   "benchmark_title": "基準測試",
   "benchmark_unavailable": "無法載入基準測試資料。",
+  "benchmark_value": "各預算下的最佳表現",
+  "benchmark_value_help": "依成績來源分別比較，只保留各預算下的最佳成績。每道題都須有得分，每次執行都須有成本紀錄。",
   "benchmark_versions": "版本",
   "benchmark_video": "影片",
   "benchmark_vote_recorded": "我的選擇",

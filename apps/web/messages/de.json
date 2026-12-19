@@ -1068,6 +1068,8 @@
   "benchmark_tie": "Unentschieden",
   "benchmark_title": "Benchmarks",
   "benchmark_unavailable": "Benchmark-Daten konnten nicht geladen werden.",
+  "benchmark_value": "Preis und Leistung",
+  "benchmark_value_help": "Zeigt für jede Herkunft die besten Ergebnisse je Budget. Jede Aufgabe braucht eine Bewertung und jeder Lauf einen Preis.",
   "benchmark_versions": "Versionen",
   "benchmark_video": "Video",
   "benchmark_vote_recorded": "Deine Stimme",
